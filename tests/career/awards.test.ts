@@ -100,3 +100,10 @@ test('내 선수가 수상하면 me.awards에 기록, 올스타면 소식', () =
   expect(w.me.awards.some(a => a.includes('MVP') && a.includes('AL') && a.includes(String(w.year)))).toBe(true)
   expect(w.news.some(n => n.text.includes('MVP'))).toBe(true)
 })
+test('올스타: IL 선수는 뽑지 않아 올스타전이 예외 없이 열린다', () => {
+  const w = newWorld(1)
+  for (const id of hitters(w, 'AL').slice(0, 30)) { star(w, id, 1.5); w.status[id].il = { sinceDay: 0, minDays: 15, long: false } }
+  const s = selectAllStars(w)
+  expect(s.AL.some(id => w.status[id].il)).toBe(false)
+  expect(() => playAllStarGame(w)).not.toThrow()
+})

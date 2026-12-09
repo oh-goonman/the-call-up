@@ -50,7 +50,7 @@ const top = (ids: string[], f: (id: string) => number, n: number) => [...ids].so
 export function selectAllStars(world: World): { AL: string[]; NL: string[] } {
   const out = { AL: [] as string[], NL: [] as string[] }
   for (const lg of LEAGUES) {
-    const ids = mlbIds(world, lg)
+    const ids = mlbIds(world, lg).filter(id => !world.status[id].il)
     const score = (id: string) => starScore(world, id)
     const picked = new Set<string>()
     const take = (id: string | undefined) => { if (id && !picked.has(id)) picked.add(id) }
