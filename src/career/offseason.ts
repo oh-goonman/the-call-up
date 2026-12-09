@@ -11,7 +11,7 @@ import { hitterValue, overall, pitcherValue } from './overall'
 import { acceptCandidate, declineCandidate, positionCandidates } from './positions'
 import { HITTER_SLOTS, PITCHER_COUNT } from './rules'
 import { buildSchedule } from './schedule'
-import { addToForty, canSendDown, syncForty } from './roster'
+import { addToForty, canSendDown, optionsLeft, syncForty } from './roster'
 import { addNews, clubKey, statOf, worldRng, type World } from './world'
 
 const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x))
@@ -36,7 +36,9 @@ export function moveMe(world: World, to: Level, consented = false): void {
   const wasMlb = world.me.level === 'MLB'
   if (LEVELS.indexOf(to) < LEVELS.indexOf(world.me.level)) {
     const c = canSendDown(world, id)
-    if (!c.ok && !(consented && c.reason !== 'option')) throw new Error('마이너로 내릴 수 없습니다')
+    // 옵션 소진은 동의로도 우회할 수 없다(canSendDown의 사유 순서와 무관하게 직접 확인)
+    const noOption = wasMlb && world.forty[world.me.teamId].includes(id) && optionsLeft(world.status[id]) === 0
+    if (!c.ok && (!consented || noOption)) throw new Error('마이너로 내릴 수 없습니다')
   }
   const from = clubKey(world.me.teamId, world.me.level), target = clubKey(world.me.teamId, to)
   const isP = world.players[id].position === 'P'
@@ -70,6 +72,8 @@ export function respondConsent(world: World, accept: boolean): void {
   world.me.pendingConsent = null
   if (!accept) { adjustTrust(world, 'front', -1); remember(world, 'front', '마이너행 요청을 거절함'); addNews(world, '마이너행 요청을 거절했습니다'); return }
   if (world.me.level !== 'MLB' || world.status[world.me.playerId].il) return // 그 사이 상황이 바뀌었으면 무효
+  const st = world.status[world.me.playerId]
+  if (world.forty[world.me.teamId].includes(world.me.playerId) && optionsLeft(st) === 0) { addNews(world, '옵션이 남지 않아 강등할 수 없습니다'); return }
   moveMe(world, c.to, true); noteFront(world, 'demote')
   addNews(world, `${teamDisplayName(world.me.teamId, world.me.level)}(으)로 내려갑니다. 동의했습니다`)
 }

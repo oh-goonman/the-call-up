@@ -324,3 +324,20 @@ test('rebalanceOrg 뒤 40인이 클럽과 맞는다: 레벨을 섞어도 30개 �
   }
   expect(rosterProblems(w)).toEqual([])
 })
+
+test('동의가 있어도 옵션 소진은 우회할 수 없다: moveMe(consented)는 noDemotion+옵션 소진에서 Error', () => {
+  const w = newWorld(1)
+  const id = toMlb(w); w.status[id].noDemotion = true; w.status[id].optionsUsed = OPTION_YEARS
+  expect(() => moveMe(w, 'AAA', true)).toThrow()
+  expect(w.me.level).toBe('MLB')
+})
+
+test('respondConsent(true): 그 사이 옵션이 소진되면 예외 없이 이동 안 하고 요청을 지우고 소식을 남긴다', () => {
+  const w = newWorld(1)
+  const id = toMlb(w); w.status[id].mlbDays = 860
+  w.me.pendingConsent = { to: 'AAA', reason: 'service' }
+  w.status[id].optionsUsed = OPTION_YEARS
+  expect(() => respondConsent(w, true)).not.toThrow()
+  expect([w.me.level, w.me.pendingConsent]).toEqual(['MLB', null])
+  expect(w.news.some(n => JSON.stringify(n).includes('옵션이 남지 않아 강등할 수 없습니다'))).toBe(true)
+})
