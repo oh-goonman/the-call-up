@@ -38,6 +38,12 @@ export function seedPostseason(world: World): PostseasonState {
   return { seeds, round: 'WC', series, champion: null, eliminated: [] }
 }
 
+/** 이 시리즈의 다음 경기 홈·원정. */
+export function seriesGame(s: Series): { home: string; away: string } {
+  const homeIsHigh = HOME_PATTERN[2 * s.need - 1][s.games] === 'H'
+  return homeIsHigh ? { home: s.high, away: s.low! } : { home: s.low!, away: s.high }
+}
+
 export const postseasonTeams = (s: PostseasonState): string[] => [...s.seeds.AL, ...s.seeds.NL]
 
 /** 지금 라운드가 모두 끝났으면 다음 라운드 시리즈를 만든다(월드시리즈가 끝나면 챔피언을 정한다). */
@@ -75,8 +81,8 @@ export function playPostseasonDay(world: World): { finished: boolean } {
   const day = world.dayIndex
   const played = new Set<string>()
   for (const s of st.series.filter(x => x.round === st.round && x.winner === null)) {
-    const homeIsHigh = HOME_PATTERN[2 * s.need - 1][s.games] === 'H'
-    const g = { level: 'MLB' as const, home: homeIsHigh ? s.high : s.low!, away: homeIsHigh ? s.low! : s.high }
+    const g = { level: 'MLB' as const, ...seriesGame(s) }
+    const homeIsHigh = g.home === s.high
     if (weatherFor(world.seed, world.year, day, g, false).rain) continue
     const out = playScheduledGame(world, g, day, { makeup: false, postseason: true })
     if (!out) throw new Error(`포스트시즌 경기를 할 수 없습니다: ${g.home} vs ${g.away}`)

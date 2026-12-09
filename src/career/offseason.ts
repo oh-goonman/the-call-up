@@ -1,0 +1,149 @@
+import { createRng } from '../sim/rng'
+import { LEVELS, teamDisplayName, TEAMS, type Level } from '../data/teams'
+import { BASE_DIST, BATTER_STYLES, PITCHER_STYLES } from '../sim/styles'
+import type { BatterStyles, PitcherStyles, Player } from '../sim/types'
+import type { Decisions } from './decisions'
+import type { CareerEvent } from './events'
+import { jitterDist } from './generate'
+import { forceRetire, growWorld } from './growth'
+import { hitterValue, overall, pitcherValue } from './overall'
+import { acceptCandidate, declineCandidate, positionCandidates } from './positions'
+import { HITTER_SLOTS, PITCHER_COUNT } from './rules'
+import { buildSchedule } from './schedule'
+import { addNews, clubKey, statOf, worldRng, type World } from './world'
+
+const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x))
+const me = (w: World): Player => w.players[w.me.playerId]
+
+/** 타자 OPS·투수 평균자책으로 만든 성적 보정(−4~4). 표본이 작으면 0. */
+export function perfBonus(world: World, id: string): number {
+  const p = world.players[id], s = statOf(world, id)
+  if (p.position === 'P') return s.pitch.outs >= 45 ? clamp((4.1 - (s.pitch.r * 27) / s.pitch.outs) * 2, -4, 4) : 0
+  const b = s.bat
+  if (b.pa < 60) return 0
+  const obpDen = b.ab + b.bb + b.hbp + b.sf
+  const obp = obpDen ? (b.h + b.bb + b.hbp) / obpDen : 0
+  const slg = b.ab ? (b.h - b.d - b.t - b.hr + 2 * b.d + 3 * b.t + 4 * b.hr) / b.ab : 0
+  return clamp((obp + slg - 0.72) * 20, -4, 4)
+}
+
+/** 내 선수를 같은 구단의 다른 레벨로 옮긴다. 목표 레벨에서 같은 종류 중 overall이 가장 낮은 선수와 자리를 맞바꾼다. */
+export function moveMe(world: World, to: Level): void {
+  const id = world.me.playerId
+  const from = clubKey(world.me.teamId, world.me.level), target = clubKey(world.me.teamId, to)
+  const isP = world.players[id].position === 'P'
+  const pool = world.clubs[target].filter(x => (world.players[x].position === 'P') === isP)
+  const swap = pool.reduce((a, b) => (overall(world.players[b]) < overall(world.players[a]) ? b : a))
+  world.clubs[from][world.clubs[from].indexOf(id)] = swap
+  world.clubs[target][world.clubs[target].indexOf(swap)] = id
+  world.me.level = to
+}
+
+export function respondPosition(world: World, accept: boolean): void {
+  const offer = world.me.pendingOffer
+  if (!offer) return
+  if (accept) acceptCandidate(world, world.me.playerId, offer)
+  else declineCandidate(world)
+}
+
+export function requestRetire(world: World): void {
+  world.me.retired = true
+  addNews(world, '은퇴를 선언했습니다')
+}
+
+/** 구단의 6개 클럽 선수를 다시 나눈다: 투수는 가치순으로 위 레벨부터, 야수는 포지션 슬롯별 최고. 내 선수는 자기 클럽에 그대로 있다. */
+export function rebalanceOrg(world: World, teamId: string): void {
+  const myId = world.me.playerId
+  const levels = [...LEVELS].reverse() // MLB → ROK
+  const all = levels.flatMap(l => world.clubs[clubKey(teamId, l)])
+  const pool = all.filter(id => id !== myId).map(id => world.players[id])
+  const pit = pool.filter(p => p.position === 'P').sort((a, b) => pitcherValue(b) - pitcherValue(a))
+  const hit = pool.filter(p => p.position !== 'P')
+  const mineHere = all.includes(myId)
+  const myIsP = mineHere && world.players[myId].position === 'P'
+  const slotsP = (l: Level) => PITCHER_COUNT - (mineHere && myIsP && l === world.me.level ? 1 : 0)
+  const slotsH = (l: Level) => HITTER_SLOTS.slice(0, HITTER_SLOTS.length - (mineHere && !myIsP && l === world.me.level ? 1 : 0))
+  const need = levels.reduce((n, l) => n + slotsP(l), 0)
+  if (pit.length !== need || hit.length !== levels.reduce((n, l) => n + slotsH(l).length, 0)) throw new Error(`구단 선수 구성이 맞지 않습니다: ${teamId}`)
+
+  const next: Record<string, string[]> = {}
+  for (const l of levels) {
+    const ids = pit.splice(0, slotsP(l)).map(p => p.id)
+    for (const slot of slotsH(l)) {
+      const same = hit.filter(p => p.position === slot)
+      const from = same.length ? same : hit
+      const best = from.reduce((a, b) => (hitterValue(b) > hitterValue(a) ? b : a))
+      hit.splice(hit.indexOf(best), 1); ids.push(best.id)
+    }
+    if (mineHere && l === world.me.level) ids.push(myId)
+    next[clubKey(teamId, l)] = ids
+  }
+  Object.assign(world.clubs, next)
+}
+
+export function changeStyle(world: World, axis: 's1' | 's2' | 's3', value: string): { ok: boolean; reason?: string } {
+  if (world.phase !== 'offseason' || world.offseasonWeek > 4) return { ok: false, reason: '플레이스타일은 비시즌 전반(0~4주)에만 바꿀 수 있습니다' }
+  if (world.me.styleChanged[axis]) return { ok: false, reason: '이번 비시즌에 이미 이 축을 바꿨습니다' }
+  const p = me(world)
+  const pitcher = p.position === 'P'
+  const table = pitcher ? PITCHER_STYLES[axis] : BATTER_STYLES[axis]
+  if (!Object.prototype.hasOwnProperty.call(table, value)) return { ok: false, reason: '올바른 스타일이 아닙니다' }
+  const cur = pitcher ? p.pitchStyles![axis] : p.batStyles[axis]
+  if (cur === value) return { ok: false, reason: '이미 그 스타일입니다' }
+  if (pitcher) p.pitchStyles = { ...p.pitchStyles!, [axis]: value } as PitcherStyles
+  else p.batStyles = { ...p.batStyles, [axis]: value } as BatterStyles
+  const s1 = pitcher ? PITCHER_STYLES.s1[p.pitchStyles!.s1].dist : BATTER_STYLES.s1[p.batStyles.s1].dist
+  p.dist = jitterDist(worldRng(world), { ...BASE_DIST, ...s1 })
+  world.me.styleChanged[axis] = true
+  return { ok: true }
+}
+
+function startNextSeason(world: World): void {
+  const rng = worldRng(world)
+  world.year++; world.dayIndex = 0; world.phase = 'season'; world.offseasonWeek = 0
+  world.scheduleSeed = Math.floor(rng.next() * 2 ** 32) >>> 0
+  world.schedule = buildSchedule(createRng(world.scheduleSeed))
+  for (const k of Object.keys(world.standings)) world.standings[k] = { w: 0, l: 0, rs: 0, ra: 0 }
+  world.stats = {}; world.makeups = {}; world.postseason = null; world.allStars = null
+  const changed = Object.values(world.me.styleChanged).some(Boolean)
+  for (const [id, st] of Object.entries(world.status)) {
+    st.fatigue = 0; st.availableFromDay = -99; st.lastStartDay = -99 // 부상 일수는 그대로 이어진다
+    if (id === world.me.playerId && changed) st.adaptDays = 30
+  }
+  world.me.styleChanged = { s1: false, s2: false, s3: false }
+  world.me.coachBonus = null
+}
+
+/** 비시즌 한 주. 주 0 시상 정리 / 1 성장·은퇴 / 2 조직 재편·레벨 이동 / 3 스타일 창 안내 / 4 포지션 제안 / 5 다음 시즌 시작. */
+export async function advanceWeek(world: World, decisions: Decisions): Promise<CareerEvent[]> {
+  if (world.me.retired || world.phase !== 'offseason') return []
+  const events: CareerEvent[] = []
+  const note = (kind: CareerEvent['kind'], text: string) => { addNews(world, text); events.push({ kind, text }) }
+  const week = world.offseasonWeek
+  if (week === 0) note('news', `${world.year}년 시상식이 끝났습니다`)
+  else if (week === 1) {
+    growWorld(world)
+    if (forceRetire(me(world))) { world.me.retired = true; note('retired', '더 이상 선수 생활을 이어가기 어렵습니다. 은퇴합니다') }
+  } else if (week === 2) {
+    for (const t of TEAMS) rebalanceOrg(world, t.id)
+    const p = me(world)
+    const r = await decisions.front({ player: p, level: world.me.level, perfBonus: perfBonus(world, p.id), age: p.age })
+    const i = LEVELS.indexOf(world.me.level)
+    if (r.move === 'promote' && i < LEVELS.length - 1) { moveMe(world, LEVELS[i + 1]); note('promotion', `${teamDisplayName(world.me.teamId, world.me.level)}(으)로 승격했습니다. ${r.line}`) }
+    else if (r.move === 'demote' && i > 0) { moveMe(world, LEVELS[i - 1]); note('demotion', `${teamDisplayName(world.me.teamId, world.me.level)}(으)로 내려갑니다. ${r.line}`) }
+  } else if (week === 3) note('news', '플레이스타일을 바꿀 수 있는 마지막 주입니다')
+  else if (week === 4) {
+    const p = me(world)
+    const candidates = p.position === 'P' || world.me.pendingOffer ? [] : positionCandidates(world, p.id)
+    if (candidates.length) {
+      const r = await decisions.positionAdvice({ player: p, candidates })
+      if (r.pick) { world.me.pendingOffer = r.pick; note('positionOffer', r.line || '감독이 포지션 변경을 권합니다') }
+    }
+  } else if (week === 5) {
+    startNextSeason(world)
+    note('phase', `${world.year}년 시즌이 시작됩니다`)
+    return events
+  }
+  world.offseasonWeek++
+  return events
+}

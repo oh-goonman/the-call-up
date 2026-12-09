@@ -65,7 +65,7 @@ function randomPitchStyles(rng: Rng): PitcherStyles {
   }
 }
 
-function jitterDist(rng: Rng, base: BattedBallDist): BattedBallDist {
+export function jitterDist(rng: Rng, base: BattedBallDist): BattedBallDist {
   const j = () => clamp(normal(rng, 0, 0.02), -0.04, 0.04)
   const raw = (['GB', 'LD', 'FB', 'PU'] as const).map(k => Math.max(0.02, base[k] + j()))
   const sum = raw.reduce((a, b) => a + b, 0)
