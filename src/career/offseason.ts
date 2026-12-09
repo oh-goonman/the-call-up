@@ -1,4 +1,5 @@
 import { createRng } from '../sim/rng'
+import { perfBonus } from './perf'
 import { LEVELS, teamDisplayName, TEAMS, type Level } from '../data/teams'
 import { BASE_DIST, BATTER_STYLES, PITCHER_STYLES } from '../sim/styles'
 import type { BatterStyles, PitcherStyles, Player } from '../sim/types'
@@ -17,19 +18,8 @@ import { addToForty, canSendDown, optionsLeft, syncForty } from './roster'
 import { addNews, clubKey, statOf, worldRng, type World } from './world'
 
 const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x))
+export { perfBonus }
 const me = (w: World): Player => w.players[w.me.playerId]
-
-/** 타자 OPS·투수 평균자책으로 만든 성적 보정(−4~4). 표본이 작으면 0. */
-export function perfBonus(world: World, id: string): number {
-  const p = world.players[id], s = statOf(world, id)
-  if (p.position === 'P') return s.pitch.outs >= 45 ? clamp((4.1 - (s.pitch.r * 27) / s.pitch.outs) * 2, -4, 4) : 0
-  const b = s.bat
-  if (b.pa < 60) return 0
-  const obpDen = b.ab + b.bb + b.hbp + b.sf
-  const obp = obpDen ? (b.h + b.bb + b.hbp) / obpDen : 0
-  const slg = b.ab ? (b.h - b.d - b.t - b.hr + 2 * b.d + 3 * b.t + 4 * b.hr) / b.ab : 0
-  return clamp((obp + slg - 0.72) * 20, -4, 4)
-}
 
 /** 내 선수를 같은 구단의 다른 레벨로 옮긴다. 목표 레벨에서 같은 종류 중 overall이 가장 낮은 선수와 자리를 맞바꾼다. */
 export function moveMe(world: World, to: Level, consented = false): void {

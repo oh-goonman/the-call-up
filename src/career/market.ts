@@ -1,7 +1,7 @@
 import { createRng, hashSeed } from '../sim/rng'
 import { TEAMS } from '../data/teams'
 import { isUtility } from './generate'
-import { perfBonus } from './offseason'
+import { perfBonus } from './perf'
 import { overall } from './overall'
 import {
   AGE_DECLINE_PER_YEAR, AGE_DECLINE_START, MARKET_BASE_OVERALL, MARKET_K, MINOR_SALARY_K, MIN_SALARY_K,
