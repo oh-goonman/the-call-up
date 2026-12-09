@@ -96,6 +96,7 @@ export function clubOf(world: World, id: string): ClubKey {
 
 export function createWorld(input: { seed: number; me: MyPlayerInput }): World {
   const rng = createRng(input.seed)
+  const usedNames = new Set([input.me.name.trim()]) // 내 이름과 같은 AI 선수가 나오지 않게
   const players: Record<string, Player> = {}
   const status: Record<string, PlayerStatus> = {}
   const clubs: Record<ClubKey, string[]> = {}
@@ -112,8 +113,8 @@ export function createWorld(input: { seed: number; me: MyPlayerInput }): World {
   for (const team of TEAMS) for (const level of LEVELS) {
     const key = clubKey(team.id, level)
     clubs[key] = []; standings[key] = { w: 0, l: 0, rs: 0, ra: 0 }
-    for (const position of HITTER_SLOTS) add(key, generatePlayer(rng, { level, position }))
-    for (let i = 0; i < PITCHER_COUNT; i++) add(key, generatePlayer(rng, { level, position: 'P' }))
+    for (const position of HITTER_SLOTS) add(key, generatePlayer(rng, { level, position, usedNames }))
+    for (let i = 0; i < PITCHER_COUNT; i++) add(key, generatePlayer(rng, { level, position: 'P', usedNames }))
   }
 
   const level = startLevel(input.me.age)

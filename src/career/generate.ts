@@ -121,12 +121,24 @@ function build(rng: Rng, o: {
   }
 }
 
-function randomName(rng: Rng, nat: Nationality): string {
-  const first = pick(rng, NAMES[nat].first), last = pick(rng, NAMES[nat].last)
-  return nat === 'KOR' ? `${last}${first}` : nat === 'JPN' ? `${last} ${first}` : `${first} ${last}`
+// 전체 이름은 항상 "이름 성". used가 있으면 겹치지 않게 다시 뽑고, 그래도 겹치면 중간 이니셜을 넣는다.
+function randomName(rng: Rng, nat: Nationality, used?: Set<string>): string {
+  let first = pick(rng, NAMES[nat].first), last = pick(rng, NAMES[nat].last)
+  let name = `${first} ${last}`
+  if (used) {
+    for (let i = 0; i < 20 && used.has(name); i++) { first = pick(rng, NAMES[nat].first); last = pick(rng, NAMES[nat].last); name = `${first} ${last}` }
+    const initials = new Set<string>()
+    while (used.has(name)) {
+      if (initials.size >= 26) throw new Error('이름을 만들 수 없습니다')
+      const c = String.fromCharCode(65 + randInt(rng, 0, 25)); initials.add(c)
+      name = `${first} ${c}. ${last}`
+    }
+    used.add(name)
+  }
+  return name
 }
 
-export function generatePlayer(rng: Rng, opts: { level: Level; position: Position; mean?: number }): Player {
+export function generatePlayer(rng: Rng, opts: { level: Level; position: Position; mean?: number; usedNames?: Set<string> }): Player {
   const isP = opts.position === 'P'
   const nationality = pickWeighted(rng, NATIONALITY_WEIGHTS)
   const rightOnly = ['C', '2B', '3B', 'SS'].includes(opts.position)
@@ -134,7 +146,7 @@ export function generatePlayer(rng: Rng, opts: { level: Level; position: Positio
     mean: opts.mean ?? LEVEL_MEAN[opts.level],
     position: opts.position,
     nationality,
-    name: randomName(rng, nationality),
+    name: randomName(rng, nationality, opts.usedNames),
     age: randInt(rng, ...AGE_RANGE[opts.level]),
     body: { heightCm: clamp(normal(rng, isP ? 188 : 185, 6), 165, 210), weightKg: clamp(normal(rng, 88, 9), 65, 130) },
     bats: pickWeighted(rng, { R: 60, L: 32, S: 8 }),

@@ -64,3 +64,25 @@ test('경계값 입력은 통과', () => {
   expect(() => createMyPlayer(createRng(1), { ...validInput, name: 'a', age: 16, heightCm: 150, weightKg: 45 }, 'A')).not.toThrow()
   expect(() => createMyPlayer(createRng(1), { ...validInput, name: 'a'.repeat(30), age: 40, heightCm: 220, weightKg: 170 }, 'A')).not.toThrow()
 })
+
+test('생성 이름은 "이름 성" 영문 형식이고 30자 이하', () => {
+  const r = createRng(1)
+  for (let i = 0; i < 500; i++) {
+    const p = generatePlayer(r, { level: 'MLB', position: 'SS' })
+    expect(p.name).toMatch(/^\p{L}[\p{L}'.\- ]*\p{L}$/u)
+    expect(p.name).toContain(' ')
+    expect(p.name.length).toBeLessThanOrEqual(30)
+  }
+})
+test('usedNames: 같은 전체 이름이 두 번 나오지 않고 집합에 기록된다', () => {
+  const r = createRng(2), used = new Set<string>()
+  const names = Array.from({ length: 3000 }, () => generatePlayer(r, { level: 'A', position: 'P', usedNames: used }).name)
+  expect(new Set(names).size).toBe(3000)
+  expect(used.size).toBe(3000)
+  expect(names.every(n => n.length <= 30)).toBe(true)
+})
+test('usedNames가 비어 있으면 난수 소비와 결과가 기존과 같다', () => {
+  const a = generatePlayer(createRng(9), { level: 'MLB', position: '1B' })
+  const b = generatePlayer(createRng(9), { level: 'MLB', position: '1B', usedNames: new Set() })
+  expect(b).toEqual(a)
+})

@@ -74,3 +74,13 @@ test('overall: 99/1 경계와 투수·타자 구분', () => {
   const mixed = { ...h, bat: { contact: 80, power: 60, eye: 40, speed: 50, fielding: 70, arm: 30 } }
   expect(overall(mixed)).toBeCloseTo(80 * .25 + 60 * .25 + 40 * .15 + 50 * .10 + 70 * .15 + 30 * .10, 6)
 })
+
+test('월드 전체에서 선수 전체 이름이 모두 다르고, 내 이름과 같은 AI 선수가 없다', () => {
+  const w = newWorld(1)
+  const names = Object.values(w.players).map(p => p.name)
+  expect(new Set(names).size).toBe(names.length)
+  const ai = names.find(n => n !== w.players[w.me.playerId].name)!
+  const mine = newWorld(1, { name: ai })
+  const all = Object.values(mine.players).map(p => p.name)
+  expect(new Set(all).size).toBe(all.length)
+})
