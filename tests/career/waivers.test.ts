@@ -1,4 +1,7 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import { advanceWeek, moveMe } from '../../src/career/offseason'
+import { stepDay } from '../../src/career/career'
+import { ruleDecisions } from '../../src/career/decisions'
 import { claimants, dfa, resolveWaivers } from '../../src/career/waivers'
 import { overall } from '../../src/career/overall'
 import { rosterProblems } from '../../src/career/roster'
@@ -172,5 +175,40 @@ describe('resolveWaivers', () => {
     const r0 = fromJson(toJson(w)); if (!r0.ok) throw new Error('load'); const w2 = r0.world
     w.dayIndex += 7; w2.dayIndex += 7
     expect(resolveWaivers(w2)).toEqual(resolveWaivers(w))
+  })
+})
+
+describe('내 선수의 웨이버 정산', () => {
+  const dfaMe = (w: World) => { moveMe(w, 'MLB'); w.status[w.me.playerId].optionsUsed = 3; return w.me.playerId }
+  it('비시즌 2주차 DFA는 3주차에 결판나 다음 시즌에 남지 않는다', async () => {
+    const w = newWorld(1)
+    const id = dfaMe(w)
+    w.phase = 'offseason'; w.offseasonWeek = 2; w.dayIndex = 200
+    const d = { ...ruleDecisions, front: async () => ({ move: 'demote' as const, line: '테스트' }) }
+    await advanceWeek(w, d)
+    expect(w.waivers.map(x => x.id)).toEqual([id])
+    while (w.phase === 'offseason') await advanceWeek(w, d)
+    expect(w.waivers).toEqual([])
+    const k = clubOf(w, id)
+    expect(k).toBe(clubKey(w.me.teamId, w.me.level))
+    expect(rosterProblems(w)).toEqual([])
+  })
+  it('청구되면 pendingOffer·pendingConsent가 지워진다', () => {
+    const w = newWorld(1)
+    const id = dfaMe(w); setAll(w, id, 99)
+    w.me.pendingOffer = 'CF' as never; w.me.pendingConsent = { to: 'AAA', reason: 'option' } as never
+    dfa(w, w.me.teamId, id)
+    const r = resolveWaivers(w, { all: true })
+    expect(r.claimed.map(c => c.id)).toEqual([id])
+    expect([w.me.pendingOffer, w.me.pendingConsent]).toEqual([null, null])
+  })
+  it('웨이버 대기 중에는 프런트 LLM을 부르지 않는다', async () => {
+    const w = newWorld(1)
+    const id = dfaMe(w); w.phase = 'season'; w.dayIndex = 13
+    dfa(w, w.me.teamId, id)
+    const front = vi.fn(async () => ({ move: 'hold' as const, line: '' }))
+    await stepDay(w, { kind: 'rest' }, { ...ruleDecisions, front }, { fast: true })
+    expect(w.dayIndex).toBe(14)
+    expect(front).not.toHaveBeenCalled()
   })
 })

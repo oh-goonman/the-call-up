@@ -10,7 +10,7 @@ import { stopEvent, type CareerEvent } from './events'
 import { applyFront, perfBonus } from './offseason'
 import { clearIL, processIL, settleSeason } from './roster'
 import { runGmCheck } from './gm-ai'
-import { resolveWaivers } from './waivers'
+import { settleWaivers } from './waivers'
 import { positionCandidates } from './positions'
 import { playPostseasonDay, postseasonTeams, seedPostseason, seriesGame } from './postseason'
 import { canTradeMe, runTrades } from './trade'
@@ -146,9 +146,7 @@ export async function stepDay(world: World, action: MyAction, decisions: Decisio
   const il = processIL(world) // 포스트시즌에도 다 나은 선수가 복귀하도록 비시즌 전까지 매일
   if (il.placed.includes(me.playerId)) note('injury', '부상자 명단에 올랐습니다')
   if (il.activated.includes(me.playerId)) note('recovered', '부상자 명단에서 돌아왔습니다')
-  const wv = resolveWaivers(world)
-  if (wv.claimed.some(c => c.id === me.playerId)) note('trade', '웨이버 청구로 다른 구단으로 옮겼습니다')
-  if (wv.outrighted.includes(me.playerId)) note('demotion', '아웃라이트로 40인 명단에서 제외됐습니다')
+  settleWaivers(world, note)
   if (world.phase === 'season' && world.dayIndex > 0 && world.dayIndex % GM_INTERVAL_DAYS === 7) runGmCheck(world)
 
   const t = tone(report)
@@ -161,7 +159,7 @@ export async function stepDay(world: World, action: MyAction, decisions: Decisio
   }
 
   if (world.phase === 'season' && world.dayIndex > 0 && world.dayIndex % GM_INTERVAL_DAYS === 0) runTrades(world)
-  if (world.phase === 'season' && world.dayIndex > 0 && world.dayIndex % 14 === 0 && !status().il) {
+  if (world.phase === 'season' && world.dayIndex > 0 && world.dayIndex % 14 === 0 && !status().il && !world.waivers.some(w => w.id === me.playerId)) {
     const p = player()
     const r = await decisions.front({ player: p, level: me.level, perfBonus: perfBonus(world, p.id), age: p.age, canTrade: canTradeMe(world) })
     applyFront(world, r.move, r.line, note)
