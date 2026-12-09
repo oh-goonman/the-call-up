@@ -5,6 +5,7 @@ import type { BattingLine, PitchingLine } from '../sim/game'
 import { createMyPlayer, generatePlayer, type MyPlayerInput } from './generate'
 import { overall } from './overall'
 import type { AwardResult } from './awards'
+import type { PostseasonState } from './postseason'
 import type { PositionCandidate } from './positions'
 import { HITTER_SLOTS, PITCHER_COUNT } from './rules'
 import { buildSchedule, type ScheduleDay, type ScheduledGame } from './schedule'
@@ -50,7 +51,7 @@ export type World = {
   stats: Record<string, StatLine>
   makeups: Record<number, ScheduledGame[]>
   me: MyState
-  postseason: unknown                      // Task 10이 PostseasonState | null로 바꾼다
+  postseason: PostseasonState | null       // 포스트시즌 진행 상태(없으면 null)
   allStars: { AL: string[]; NL: string[] } | null
   lastAwards: AwardResult[] | null         // 지난 시즌 시상 결과
   news: NewsItem[]                         // 최대 200개, 오래된 것부터 버린다
