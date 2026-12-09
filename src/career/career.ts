@@ -8,7 +8,7 @@ import { buildSide } from './lineup'
 import { hitterValue } from './overall'
 import { stopEvent, type CareerEvent } from './events'
 import { moveMe, perfBonus } from './offseason'
-import { settleSeason } from './roster'
+import { clearIL, processIL, settleSeason } from './roster'
 import { positionCandidates } from './positions'
 import { playPostseasonDay, postseasonTeams, seedPostseason, seriesGame } from './postseason'
 import { POSITION_KO } from './rules'
@@ -140,6 +140,11 @@ export async function stepDay(world: World, action: MyAction, decisions: Decisio
     remember(world, 'medical', `${inj.name}으로 쉬어야 함`)
     note('injury', m.line)
   } else if (hadInjury && !inj) note('recovered', '부상에서 회복했습니다')
+  if (world.phase === 'season') {
+    const il = processIL(world)
+    if (il.placed.includes(me.playerId)) note('injury', '부상자 명단에 올랐습니다')
+    if (il.activated.includes(me.playerId)) note('recovered', '부상자 명단에서 돌아왔습니다')
+  }
 
   const t = tone(report)
   if (t) {
@@ -150,7 +155,7 @@ export async function stepDay(world: World, action: MyAction, decisions: Decisio
     note('news', m.line)
   }
 
-  if (world.phase === 'season' && world.dayIndex > 0 && world.dayIndex % 14 === 0) {
+  if (world.phase === 'season' && world.dayIndex > 0 && world.dayIndex % 14 === 0 && !status().il) {
     const p = player()
     const r = await decisions.front({ player: p, level: me.level, perfBonus: perfBonus(world, p.id), age: p.age })
     const i = LEVELS.indexOf(me.level)
@@ -174,6 +179,7 @@ export async function stepDay(world: World, action: MyAction, decisions: Decisio
     me.seasons.push({ year: world.year, teamId: me.teamId, level: me.level, stat: structuredClone(statOf(world, me.playerId)) })
     for (const t of TEAMS) for (const id of world.clubs[clubKey(t.id, 'MLB')]) if ((world.stats[id]?.g ?? 0) > 0) world.status[id].mlbSeasons++
     world.phase = 'offseason'; world.offseasonWeek = 0
+    clearIL(world)
     settleSeason(world)
     for (const a of me.awards.slice(before)) events.push({ kind: 'award', text: a })
     note('phase', '시즌이 모두 끝났습니다. 비시즌에 들어갑니다')

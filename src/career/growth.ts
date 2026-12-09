@@ -2,6 +2,7 @@ import { normal, type Rng } from '../sim/rng'
 import type { Player } from '../sim/types'
 import { clampRating, generatePlayer } from './generate'
 import { overall } from './overall'
+import { removeFromForty } from './roster'
 import { clubKey, freshStatus, worldRng, type Rating, type World } from './world'
 
 export const TRAIN_EXP_PER_POINT = 100
@@ -48,6 +49,7 @@ export function growWorld(world: World): { retired: string[] } {
       if (id === myId || !aiRetires(rng, p)) continue
       retired.push(id)
       ids.splice(ids.indexOf(id), 1)
+      removeFromForty(world, teamId, id)
       delete world.players[id]; delete world.status[id]
       const rookie = generatePlayer(rng, { level: 'ROK', position: p.position })
       let rid = rookie.id, n = 1

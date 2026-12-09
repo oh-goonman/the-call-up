@@ -13,7 +13,7 @@ const MIN_REQUEST = 40 // 비시즌 요청이 받아들여지는 최소 숙련�
 /** 설계 8절: 막힘(blocked) → 맞지 않음(misfit) → 기회(opportunity) 순으로 최대 3개. */
 export function positionCandidates(world: World, playerId: string): PositionCandidate[] {
   const p = world.players[playerId]
-  if (p.position === 'P' || p.position === 'DH' || !p.posSkill) return []
+  if (p.position === 'P' || p.position === 'DH' || !p.posSkill || world.status[playerId].il) return []
   const primary = p.position
   const mates = world.clubs[clubOf(world, playerId)].map(id => world.players[id]).filter(q => q.id !== p.id && q.position !== 'P')
   const mine = hitterValue(p)

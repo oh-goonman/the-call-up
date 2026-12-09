@@ -17,7 +17,7 @@ export function buildSideFrom(world: World, ids: string[], teamId: string, day: 
   const players = new Map(ids.map(id => [id, world.players[id]]))
   const st = (p: Player) => world.status[p.id]
   const injured = (p: Player) => st(p).injury !== null
-  const all = ids.map(id => world.players[id])
+  const all = ids.filter(id => world.status[id].il === null).map(id => world.players[id]) // IL 선수는 비상 배치에도 쓰지 않는다
 
   // ---- 야수: 쉰 선수 → 피로한 선수 → 부상자 순으로 9명 이상 후보를 모은다
   const hit = all.filter(p => p.position !== 'P')

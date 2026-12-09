@@ -31,9 +31,10 @@ export function perfBonus(world: World, id: string): number {
 /** 내 선수를 같은 구단의 다른 레벨로 옮긴다. 목표 레벨에서 같은 종류 중 overall이 가장 낮은 선수와 자리를 맞바꾼다. */
 export function moveMe(world: World, to: Level): void {
   const id = world.me.playerId
+  if (world.status[id].il) throw new Error('부상자 명단 중에는 이동할 수 없습니다')
   const from = clubKey(world.me.teamId, world.me.level), target = clubKey(world.me.teamId, to)
   const isP = world.players[id].position === 'P'
-  const pool = world.clubs[target].filter(x => (world.players[x].position === 'P') === isP)
+  const pool = world.clubs[target].filter(x => (world.players[x].position === 'P') === isP && world.status[x].il === null)
   const swap = pool.reduce((a, b) => (overall(world.players[b]) < overall(world.players[a]) ? b : a))
   world.clubs[from][world.clubs[from].indexOf(id)] = swap
   world.clubs[target][world.clubs[target].indexOf(swap)] = id
@@ -128,10 +129,10 @@ export async function advanceWeek(world: World, decisions: Decisions): Promise<C
   } else if (week === 2) {
     for (const t of TEAMS) rebalanceOrg(world, t.id)
     const p = me(world)
-    const r = await decisions.front({ player: p, level: world.me.level, perfBonus: perfBonus(world, p.id), age: p.age })
+    const r = world.status[p.id].il ? null : await decisions.front({ player: p, level: world.me.level, perfBonus: perfBonus(world, p.id), age: p.age })
     const i = LEVELS.indexOf(world.me.level)
-    if (r.move === 'promote' && i < LEVELS.length - 1) { moveMe(world, LEVELS[i + 1]); noteFront(world, 'promote'); note('promotion', `${teamDisplayName(world.me.teamId, world.me.level)}(으)로 승격했습니다. ${r.line}`) }
-    else if (r.move === 'demote' && i > 0) { moveMe(world, LEVELS[i - 1]); noteFront(world, 'demote'); note('demotion', `${teamDisplayName(world.me.teamId, world.me.level)}(으)로 내려갑니다. ${r.line}`) }
+    if (r?.move === 'promote' && i < LEVELS.length - 1) { moveMe(world, LEVELS[i + 1]); noteFront(world, 'promote'); note('promotion', `${teamDisplayName(world.me.teamId, world.me.level)}(으)로 승격했습니다. ${r.line}`) }
+    else if (r?.move === 'demote' && i > 0) { moveMe(world, LEVELS[i - 1]); noteFront(world, 'demote'); note('demotion', `${teamDisplayName(world.me.teamId, world.me.level)}(으)로 내려갑니다. ${r.line}`) }
   } else if (week === 3) note('news', '플레이스타일을 바꿀 수 있는 마지막 주입니다')
   else if (week === 4) {
     const p = me(world)

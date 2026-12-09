@@ -1,6 +1,6 @@
 import { LEVELS, TEAMS } from '../data/teams'
 import { overall } from './overall'
-import { ACTIVE_SIZE, OPTION_MINOR_DAYS, OPTION_YEARS, ROSTER_FORTY, SERVICE_DAYS_PER_YEAR } from './rules'
+import { ACTIVE_SIZE, IL_LONG_DAYS, IL_MIN_DAYS, OPTION_MINOR_DAYS, OPTION_YEARS, ROSTER_FORTY, SERVICE_DAYS_PER_YEAR } from './rules'
 import { clubKey, type PlayerStatus, type World } from './world'
 
 export const serviceYears = (st: PlayerStatus): number => Math.floor(st.mlbDays / SERVICE_DAYS_PER_YEAR)
@@ -74,4 +74,71 @@ export function settleSeason(world: World): void {
     if (st.minorDays >= OPTION_MINOR_DAYS) st.optionsUsed = Math.min(OPTION_YEARS, st.optionsUsed + 1)
   }
   for (const st of Object.values(world.status)) { st.seasonMlbDays = 0; st.minorDays = 0 }
+}
+
+const isP = (world: World, id: string): boolean => world.players[id].position === 'P'
+const byId = (a: string, b: string): number => (a < b ? -1 : 1)
+
+/** 같은 종류의 부상 없는 마이너 최고 선수를 MLB 클럽으로 올리고 40인에 넣는다. AAA부터 아래로 찾는다. */
+function callUp(world: World, teamId: string, pitcher: boolean): void {
+  const mlb = world.clubs[clubKey(teamId, 'MLB')]
+  for (const lv of [...LEVELS].reverse().slice(1)) {
+    const club = world.clubs[clubKey(teamId, lv)]
+    const cands = club.filter(id => isP(world, id) === pitcher && id !== world.me.playerId && world.status[id].injury === null)
+    if (!cands.length) continue
+    const best = cands.reduce((a, b) => (overall(world.players[b]) > overall(world.players[a]) ? b : a))
+    club.splice(club.indexOf(best), 1); mlb.push(best)
+    addToForty(world, teamId, best)
+    return
+  }
+  throw new Error(`대체 콜업할 선수가 없습니다: ${teamId}`)
+}
+
+/** IL에서 돌아온 선수 대신 같은 종류의 비IL MLB 현역 중 overall 최저를 AAA로 보낸다(40인에는 남는다). */
+function sendDown(world: World, teamId: string, back: string): void {
+  const mlb = world.clubs[clubKey(teamId, 'MLB')], myId = world.me.playerId
+  const same = mlb.filter(id => id !== back && world.status[id].il === null && isP(world, id) === isP(world, back))
+  const cands = same.filter(id => id !== myId)
+  const low = (cands.length ? cands : same).reduce((a, b) => (overall(world.players[b]) < overall(world.players[a]) ? b : a))
+  mlb.splice(mlb.indexOf(low), 1); world.clubs[clubKey(teamId, 'AAA')].push(low)
+  if (low === myId) world.me.level = 'AAA'
+}
+
+function activate(world: World, teamId: string, id: string): void {
+  const st = world.status[id]
+  if (st.il!.long) addToForty(world, teamId, id)
+  st.il = null
+  sendDown(world, teamId, id)
+}
+
+/** 정규시즌 하루 끝(medical 결정 반영 뒤): 등재→대체 콜업→복귀→내려보내기, 각각 선수 id 오름차순. */
+export function processIL(world: World): { placed: string[]; activated: string[] } {
+  const placed: string[] = [], activated: string[] = []
+  for (const t of TEAMS) {
+    const mlb = world.clubs[clubKey(t.id, 'MLB')]
+    for (const id of [...mlb].sort(byId)) {
+      const st = world.status[id]
+      const minDays = isP(world, id) ? IL_MIN_DAYS.pitcher : IL_MIN_DAYS.hitter
+      if (st.il || !st.injury || st.injury.daysLeft < minDays) continue
+      st.il = { sinceDay: world.dayIndex, minDays, long: st.injury.daysLeft >= IL_LONG_DAYS }
+      if (st.il.long) removeFromForty(world, t.id, id)
+      callUp(world, t.id, isP(world, id))
+      placed.push(id)
+    }
+    for (const id of mlb.filter(x => world.status[x].il !== null).sort(byId)) {
+      const st = world.status[id]
+      if (st.injury !== null || world.dayIndex - st.il!.sinceDay < st.il!.minDays) continue
+      activate(world, t.id, id)
+      activated.push(id)
+    }
+  }
+  return { placed, activated }
+}
+
+/** 시즌 끝: 모든 IL을 풀고, 콜업으로 늘어난 만큼 같은 종류 최저 선수를 AAA로 보내 MLB 클럽을 26명으로 되돌린다. */
+export function clearIL(world: World): void {
+  for (const t of TEAMS) {
+    const mlb = world.clubs[clubKey(t.id, 'MLB')]
+    for (const id of mlb.filter(x => world.status[x].il !== null).sort(byId)) activate(world, t.id, id)
+  }
 }
