@@ -4,6 +4,7 @@ import { clubKey, emptyStat, type World } from '../../src/career/world'
 import { pitcherValue } from '../../src/career/overall'
 import { newWorld, pitcherInput } from './fixtures'
 import { vi } from 'vitest'
+import { seedPostseason } from '../../src/career/postseason'
 
 const force = vi.hoisted(() => ({ injury: false }))
 vi.mock('../../src/career/status', async orig => {
@@ -173,4 +174,13 @@ test('dayBrief: 오늘 경기와 가능한 행동', () => {
   expect(b).toMatchObject({ dayIndex: 0, month: 3, dom: 27, phase: 'season', level: 'A' })
   expect(b.game).not.toBeNull(); expect(b.actions).toContain('batting'); expect(b.actions).not.toContain('pitching')
   expect(dayBrief(newWorld(1, pitcherInput)).actions).toContain('pitching')
+})
+
+test('(최종 리뷰) 포스트시즌에서 시즌 끝까지는 비시즌까지 진행한다', async () => {
+  const w = newWorld(1)
+  w.dayIndex = w.schedule.length; w.phase = 'postseason'; w.postseason = seedPostseason(w)
+  let guard = 0
+  while (w.phase === 'postseason' && guard++ < 10) await fastForward(w, 'seasonEnd', ruleDecisions)
+  expect(w.phase).toBe('offseason')
+  expect(guard).toBeLessThanOrEqual(3) // 이벤트(탈락·수상 등)로 멈춰도 몇 번 안에 끝난다
 })

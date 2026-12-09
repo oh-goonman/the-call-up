@@ -28,8 +28,9 @@ export function renderCreate(ctx: Ctx): HTMLElement {
   const isP = i.position === 'P'
   const set = (patch: Partial<MyPlayerInput>) => { Object.assign(i, patch); ctx.refresh() }
   const field = (label: string, control: HTMLElement) => h('label', { className: 'field' }, h('span', {}, label), control)
+  // 입력 칸을 벗어날 때 화면 전체를 다시 그리면 그 순간 누른 버튼이 사라져 클릭이 무시된다: 미리보기만 갱신한다
   const num = (key: 'age' | 'heightCm' | 'weightKg', min: number, max: number) =>
-    h('input', { type: 'number', min, max, value: i[key], onchange: (e: Event) => set({ [key]: Number((e.target as HTMLInputElement).value) }) })
+    h('input', { type: 'number', min, max, value: i[key], onchange: (e: Event) => { i[key] = Number((e.target as HTMLInputElement).value); previewBox.replaceChildren(buildPreview()) } })
   const select = (opts: [string, string][], value: string, on: (v: string) => void) =>
     h('select', { value, onchange: (e: Event) => on((e.target as HTMLSelectElement).value) }, ...opts.map(([v, t]) => h('option', { value: v }, t)))
 
@@ -43,24 +44,26 @@ export function renderCreate(ctx: Ctx): HTMLElement {
       ctx.refresh()
     })))
 
-  let preview: HTMLElement
+  const buildPreview = (): HTMLElement => {
   try {
     const p = createMyPlayer(myRng(d.seed), { ...i, name: i.name.trim() || '이름' }, startLevel(i.age))
     const entries = isP ? Object.entries(p.pitch!) : Object.entries(p.bat)
-    preview = h('div', {}, h('p', {}, `시작 레벨: ${LEVEL_NAME_KO[startLevel(i.age) as 'ROK'] ?? '메이저리그'}`),
+    return h('div', {}, h('p', {}, `시작 레벨: ${LEVEL_NAME_KO[startLevel(i.age) as 'ROK'] ?? '메이저리그'}`),
       table(['능력치', '값'], entries.map(([k, v]) => [ratingLabel(k as never), v])))
-  } catch (e) { preview = h('p', { className: 'error' }, e instanceof Error ? e.message : '입력을 확인하세요') }
+  } catch (e) { return h('p', { className: 'error' }, e instanceof Error ? e.message : '입력을 확인하세요') }
+  }
+  const previewBox = h('div', {}, buildPreview())
 
   return h('main', {},
     h('h2', {}, '선수 만들기'),
-    field('이름', h('input', { type: 'text', maxLength: 30, value: i.name, placeholder: '이름', oninput: (e: Event) => { i.name = (e.target as HTMLInputElement).value } , onchange: () => ctx.refresh() })),
+    field('이름', h('input', { type: 'text', maxLength: 30, value: i.name, placeholder: '이름', oninput: (e: Event) => { i.name = (e.target as HTMLInputElement).value } })),
     field('포지션', select(POSITIONS.map(p => [p, p === 'P' ? '투수' : POSITION_KO[p]]), i.position, v => set({ position: v as Position }))),
     field('국적', select((Object.keys(NATIONALITY_WEIGHTS) as Nationality[]).map(n => [n, NATIONALITY_KO[n]]), i.nationality, v => set({ nationality: v as Nationality }))),
     field('나이', num('age', 16, 40)), field('키(cm)', num('heightCm', 150, 220)), field('몸무게(kg)', num('weightKg', 45, 170)),
     field('타석', select([['R', '우타'], ['L', '좌타'], ['S', '양타']], i.bats, v => set({ bats: v as 'L' | 'R' | 'S' }))),
     field('투구', select([['R', '우투'], ['L', '좌투']], i.throws, v => set({ throws: v as 'L' | 'R' }))),
     h('h3', {}, isP ? '투구 스타일' : '타격 스타일'), ...styles,
-    h('h3', {}, '시작 능력치 미리보기'), preview,
+    h('h3', {}, '시작 능력치 미리보기'), previewBox,
     h('div', { className: 'row' },
       h('button', { onclick: () => {
         if (!i.name.trim()) return ctx.say('이름을 입력하세요')

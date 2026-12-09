@@ -18,7 +18,7 @@ export function renderSettings(ctx: Ctx): HTMLElement {
       h('button', { id: 'export', onclick: () => {
         const url = URL.createObjectURL(new Blob([toJson(w)], { type: 'application/json' }))
         const a = h('a', { href: url, download: `baseball-career-${w.year}.json` })
-        document.body.append(a); a.click(); a.remove(); URL.revokeObjectURL(url)
+        document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 10_000) // 바로 해제하면 일부 브라우저에서 다운로드가 취소된다
       } }, '파일로 내보내기'),
       h('button', { onclick: () => pick.click() }, '파일 불러오기'), pick,
       h('button', { onclick: () => ctx.go('start') }, '처음 화면으로')),

@@ -26,7 +26,13 @@ function lastResult(ctx: Ctx): HTMLElement | null {
   return h('p', {}, `${formatDate(r.dayIndex)}: ${score}${g.innings > 9 ? ` (${g.innings}회)` : ''} — ${line}`)
 }
 
+/** 상태를 바꾸는 동작: 자동 저장까지 하고(ctx.run) 결과 문구를 보여 준다. */
+function actOf(ctx: Ctx) {
+  return async (fn: () => string) => { let msg = ''; await ctx.run(async () => { msg = fn() }); if (msg) ctx.say(msg) }
+}
+
 function offseasonPanel(ctx: Ctx): HTMLElement {
+  const doIt = actOf(ctx)
   const w = ctx.world!, me = w.players[w.me.playerId]
   const isP = me.position === 'P'
   const table = (isP ? PITCHER_STYLES : BATTER_STYLES) as Record<'s1' | 's2' | 's3', Record<string, { nameKo: string }>>
@@ -34,7 +40,7 @@ function offseasonPanel(ctx: Ctx): HTMLElement {
   let axis: 's1' | 's2' | 's3' = 's1', value = cur.s1, kind: 'change' | 'expand' = 'expand', pos: FieldPosition = 'C'
   const sel = (opts: [string, string][], v: string, on: (x: string) => void) =>
     h('select', { value: v, onchange: (e: Event) => on((e.target as HTMLSelectElement).value) }, ...opts.map(([k, t]) => h('option', { value: k }, t)))
-  const valueSel = h('select', {}, ...Object.entries(table.s1).map(([k, v]) => h('option', { value: k }, v.nameKo)))
+  const valueSel = h('select', { value: cur.s1 }, ...Object.entries(table.s1).map(([k, v]) => h('option', { value: k }, v.nameKo)))
   const fillValues = () => { valueSel.replaceChildren(...Object.entries(table[axis]).map(([k, v]) => h('option', { value: k }, v.nameKo))); (valueSel as HTMLSelectElement).value = value = cur[axis] }
   valueSel.addEventListener('change', () => { value = (valueSel as HTMLSelectElement).value })
   return h('section', {},
@@ -42,12 +48,12 @@ function offseasonPanel(ctx: Ctx): HTMLElement {
     h('button', { disabled: ctx.ui.busy, onclick: () => ctx.week() }, '한 주 진행'),
     w.offseasonWeek <= 4 ? h('div', { className: 'row' }, '플레이스타일 변경: ',
       sel(Object.keys(AXIS_KO).map(k => [k, AXIS_KO[k as 's1']]), axis, v => { axis = v as typeof axis; fillValues() }), valueSel,
-      h('button', { onclick: () => { const r = changeStyle(w, axis, value); ctx.say(r.ok ? '스타일을 바꿨습니다. 다음 시즌 초반 30일은 적응 기간입니다.' : r.reason ?? '바꿀 수 없습니다') } }, '바꾸기')) : null,
+      h('button', { onclick: () => doIt(() => { const r = changeStyle(w, axis, value); return r.ok ? '스타일을 바꿨습니다. 다음 시즌 초반 30일은 적응 기간입니다.' : r.reason ?? '바꿀 수 없습니다' }) }, '바꾸기')) : null,
     !isP ? h('div', { className: 'row' }, '포지션 요청: ',
       sel([['expand', '확대(연습)'], ['change', '변경']], kind, v => { kind = v as typeof kind }),
       sel(FIELD.map(p => [p, POSITION_KO[p]]), pos, v => { pos = v as FieldPosition }),
-      h('button', { onclick: () => { const r = requestPosition(w, w.me.playerId, kind, pos); ctx.say(r.ok ? '요청이 받아들여졌습니다.' : r.reason ?? '요청할 수 없습니다') } }, '요청')) : null,
-    h('button', { className: 'danger', onclick: () => { if (confirm('정말 은퇴할까요? 되돌릴 수 없습니다.')) { requestRetire(w); ctx.refresh() } } }, '은퇴'))
+      h('button', { onclick: () => doIt(() => { const r = requestPosition(w, w.me.playerId, kind, pos); return r.ok ? '요청이 받아들여졌습니다.' : r.reason ?? '요청할 수 없습니다' }) }, '요청')) : null,
+    h('button', { className: 'danger', onclick: () => { if (confirm('정말 은퇴할까요? 되돌릴 수 없습니다.')) doIt(() => { requestRetire(w); return '' }) } }, '은퇴'))
 }
 
 export function renderDay(ctx: Ctx): HTMLElement {
@@ -55,6 +61,7 @@ export function renderDay(ctx: Ctx): HTMLElement {
   const me = w.players[w.me.playerId]
   if (w.me.retired) return h('main', {}, h('h2', {}, '은퇴'), h('p', {}, `${me.name} 선수는 은퇴했습니다. 기록 화면에서 커리어를 볼 수 있습니다.`),
     h('button', { onclick: () => ctx.go('start') }, '처음으로'))
+  const doIt = actOf(ctx)
   const b = dayBrief(w)
   const offseason = w.phase === 'offseason'
   const act = (k: MyAction['kind']): MyAction => (k === 'fielding' ? { kind: 'fielding' } : ({ kind: k } as MyAction))
@@ -75,7 +82,7 @@ export function renderDay(ctx: Ctx): HTMLElement {
     ...ctx.ui.lastEvents.map(e => h('p', { className: `event ${e.kind}` }, e.text)),
     w.me.pendingOffer ? h('section', { className: 'offer' },
       h('p', {}, `포지션 제안: ${POSITION_KO[w.me.pendingOffer.position]} ${w.me.pendingOffer.kind === 'change' ? '변경' : '확대'}`),
-      h('button', { onclick: () => { respondPosition(w, true); ctx.refresh() } }, '수락'), h('button', { onclick: () => { respondPosition(w, false); ctx.refresh() } }, '거절')) : null,
+      h('button', { onclick: () => doIt(() => { respondPosition(w, true); return '' }) }, '수락'), h('button', { onclick: () => doIt(() => { respondPosition(w, false); return '' }) }, '거절')) : null,
     offseason ? offseasonPanel(ctx) : h('section', {},
       h('h3', {}, '오늘 할 일'),
       h('div', { className: 'row' }, ...KINDS.map(k => h('button', { className: JSON.stringify(chosen) === JSON.stringify(act(k)) ? 'on' : '', disabled: !usable(k) || ctx.ui.busy, 'data-action': k,

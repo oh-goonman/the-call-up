@@ -145,6 +145,7 @@ export async function stepDay(world: World, action: MyAction, decisions: Decisio
 /** 한 번에 최대 400일. 매일의 행동은 routine(경기 있는 날 gameDay, 없는 날 offDay, 부상 중이면 휴식). */
 export async function fastForward(world: World, mode: FastMode, decisions: Decisions): Promise<{ days: number; stoppedFor: CareerEvent['kind'] | 'done' }> {
   let days = 0
+  const startPhase = world.phase // seasonEnd: 정규시즌이면 포스트시즌 진입까지, 포스트시즌이면 비시즌까지
   while (days < 400) {
     if (world.me.retired) return { days, stoppedFor: 'retired' }
     if (world.phase === 'offseason') return { days, stoppedFor: 'phase' }
@@ -153,11 +154,12 @@ export async function fastForward(world: World, mode: FastMode, decisions: Decis
     if (validateAction(world, action) !== null) action = { kind: 'rest' }
     const { events } = await stepDay(world, action, decisions)
     days++
+    if (days % 7 === 0) await new Promise(r => setTimeout(r)) // 브라우저가 화면을 그릴 틈을 준다
     const ev = stopEvent(events)
     if (ev) return { days, stoppedFor: ev.kind }
     if (mode === 'nextGame' && hasGame) return { days, stoppedFor: 'done' }
     if (mode === 'week' && days >= 7) return { days, stoppedFor: 'done' }
-    if (mode === 'seasonEnd' && world.phase !== 'season') return { days, stoppedFor: 'done' }
+    if (mode === 'seasonEnd' && world.phase !== startPhase) return { days, stoppedFor: 'done' }
   }
   return { days, stoppedFor: 'done' }
 }
