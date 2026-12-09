@@ -53,7 +53,7 @@ test.each([
   ['AbortError', { reject: new DOMException('', 'AbortError') }, 'timeout', undefined],
 ] as const)('오류 분류: %s', async (_n, res, kind, retry) => {
   const { f } = fake(res as never)
-  const e = await createOllama({ baseUrl: 'http://x', model: 'm', fetch: f })(req).catch((x: LlmError) => x)
+  const e = (await createOllama({ baseUrl: 'http://x', model: 'm', fetch: f })(req).catch((x: unknown) => x)) as LlmError
   expect(e).toBeInstanceOf(LlmError)
   expect(e.kind).toBe(kind)
   expect(e.retryAfterMs).toBe(retry)
