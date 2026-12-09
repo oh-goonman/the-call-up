@@ -1,0 +1,20 @@
+import { createWorld, type World } from '../../src/career/world'
+import type { MyPlayerInput } from '../../src/career/generate'
+
+export const hitterInput: MyPlayerInput = {
+  name: '김테스트', position: 'SS', nationality: 'KOR', age: 19, heightCm: 180, weightKg: 80, bats: 'R', throws: 'R',
+  batStyles: { s1: 'contact', s2: 'speed', s3: 'calm' }, pitchStyles: null,
+}
+export const pitcherInput: MyPlayerInput = {
+  ...hitterInput, name: '박투수', position: 'P', pitchStyles: { s1: 'power', s2: 'aggressive', s3: 'strikeout' },
+}
+
+// 월드 생성은 선수 약 4,700명을 만들어 느리다. 같은 입력은 한 번만 만들고 JSON 복사본을 돌려준다.
+const cache = new Map<string, string>()
+export function newWorld(seed = 1, patch: Partial<MyPlayerInput> = {}): World {
+  const me = { ...hitterInput, ...patch }
+  const key = `${seed}|${JSON.stringify(me)}`
+  let json = cache.get(key)
+  if (!json) { json = JSON.stringify(createWorld({ seed, me })); cache.set(key, json) }
+  return JSON.parse(json) as World
+}

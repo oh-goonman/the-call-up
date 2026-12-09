@@ -1,0 +1,140 @@
+import { createRng, pick, rngFromState, type Rng } from '../sim/rng'
+import { LEVELS, TEAMS, teamDisplayName, type Level } from '../data/teams'
+import type { BatRating, FieldPosition, PitchRating, Player } from '../sim/types'
+import type { BattingLine, PitchingLine } from '../sim/game'
+import { createMyPlayer, generatePlayer, type MyPlayerInput } from './generate'
+import { overall } from './overall'
+import { HITTER_SLOTS, PITCHER_COUNT } from './rules'
+import { buildSchedule, type ScheduleDay, type ScheduledGame } from './schedule'
+
+export const SAVE_VERSION = 1
+export type ClubKey = string
+export const clubKey = (teamId: string, level: Level): ClubKey => `${teamId}:${level}`
+export type Rating = BatRating | PitchRating
+export type InjurySpec = { name: string; severity: 'minor' | 'moderate' | 'major'; minDays: number; maxDays: number }
+export type PlayerStatus = {
+  fatigue: number                          // 0~100
+  injury: { name: string; daysLeft: number; spec: InjurySpec } | null
+  exp: Partial<Record<Rating, number>>
+  availableFromDay: number                 // 투수: 이 날 이전 등판 불가
+  lastStartDay: number                     // 선발 등판일, 없으면 -99
+  practice: FieldPosition[]                // 연습 포지션
+  adaptDays: number                        // 스타일 변경 적응 남은 일수
+  mlbSeasons: number
+}
+export type StatLine = { g: number; gs: number; bat: BattingLine; pitch: PitchingLine; field: number }
+export type Standing = { w: number; l: number; rs: number; ra: number }
+export type NewsItem = { year: number; dayIndex: number; text: string }
+export type MyAction =
+  | { kind: 'batting' } | { kind: 'fielding'; position?: FieldPosition } | { kind: 'conditioning' }
+  | { kind: 'pitching' } | { kind: 'rest' } | { kind: 'coach' }
+export type SeasonLine = { year: number; teamId: string; level: Level; stat: StatLine }
+export type MyState = {
+  playerId: string; teamId: string; level: Level; popularity: number      // 0~100
+  seasons: SeasonLine[]; awards: string[]
+  routine: { gameDay: MyAction; offDay: MyAction }
+  coachBonus: Rating | null
+  pendingOffer: unknown                    // Task 7이 PositionCandidate | null로 바꾼다
+  declined: number                          // 거절한 포지션 권유 수(계획 3에서 신뢰도에 반영)
+  retired: boolean
+  styleChanged: { s1: boolean; s2: boolean; s3: boolean }   // 이번 비시즌에 바꿨는지
+}
+export type Phase = 'season' | 'postseason' | 'offseason'
+export type World = {
+  version: number; seed: number; rngState: number; scheduleSeed: number
+  year: number; dayIndex: number; phase: Phase; offseasonWeek: number
+  players: Record<string, Player>; status: Record<string, PlayerStatus>
+  clubs: Record<ClubKey, string[]>; standings: Record<ClubKey, Standing>
+  stats: Record<string, StatLine>
+  makeups: Record<number, ScheduledGame[]>
+  me: MyState
+  postseason: unknown                      // Task 10이 PostseasonState | null로 바꾼다
+  allStars: { AL: string[]; NL: string[] } | null
+  lastAwards: unknown                      // Task 9가 AwardResult[] | null로 바꾼다
+  news: NewsItem[]                         // 최대 200개, 오래된 것부터 버린다
+  schedule: ScheduleDay[]                  // 저장하지 않음(scheduleSeed로 다시 만든다)
+}
+
+const NEWS_LIMIT = 200
+
+export const emptyBat = (): BattingLine => ({ pa: 0, ab: 0, h: 0, d: 0, t: 0, hr: 0, r: 0, rbi: 0, bb: 0, hbp: 0, k: 0, sb: 0, cs: 0, sh: 0, sf: 0 })
+export const emptyPitch = (): PitchingLine => ({ outs: 0, h: 0, r: 0, bb: 0, k: 0, hr: 0, hbp: 0, pitches: 0, bf: 0 })
+export const emptyStat = (): StatLine => ({ g: 0, gs: 0, bat: emptyBat(), pitch: emptyPitch(), field: 0 })
+export const freshStatus = (): PlayerStatus => ({
+  fatigue: 0, injury: null, exp: {}, availableFromDay: -99, lastStartDay: -99, practice: [], adaptDays: 0, mlbSeasons: 0,
+})
+
+export const startLevel = (age: number): Level => (age <= 18 ? 'ROK' : age <= 20 ? 'A' : age <= 22 ? 'A+' : 'AA')
+
+export function worldRng(world: World): Rng {
+  const inner = rngFromState(world.rngState)
+  return {
+    next() { const x = inner.next(); world.rngState = inner.getState(); return x },
+    getState: () => inner.getState(),
+  }
+}
+
+export function statOf(world: World, id: string): StatLine {
+  return (world.stats[id] ??= emptyStat())
+}
+
+export function addNews(world: World, text: string): void {
+  world.news.push({ year: world.year, dayIndex: world.dayIndex, text })
+  if (world.news.length > NEWS_LIMIT) world.news.splice(0, world.news.length - NEWS_LIMIT)
+}
+
+export function clubOf(world: World, id: string): ClubKey {
+  for (const [k, ids] of Object.entries(world.clubs)) if (ids.includes(id)) return k
+  throw new Error(`클럽을 찾을 수 없는 선수: ${id}`)
+}
+
+export function createWorld(input: { seed: number; me: MyPlayerInput }): World {
+  const rng = createRng(input.seed)
+  const players: Record<string, Player> = {}
+  const status: Record<string, PlayerStatus> = {}
+  const clubs: Record<ClubKey, string[]> = {}
+  const standings: Record<ClubKey, Standing> = {}
+  const unique = (p: Player): Player => {
+    let id = p.id, n = 1
+    while (players[id]) id = `${p.id}-${n++}`
+    return id === p.id ? p : { ...p, id }
+  }
+  const add = (key: ClubKey, p: Player) => {
+    const q = unique(p)
+    players[q.id] = q; status[q.id] = freshStatus(); clubs[key].push(q.id)
+  }
+  for (const team of TEAMS) for (const level of LEVELS) {
+    const key = clubKey(team.id, level)
+    clubs[key] = []; standings[key] = { w: 0, l: 0, rs: 0, ra: 0 }
+    for (const position of HITTER_SLOTS) add(key, generatePlayer(rng, { level, position }))
+    for (let i = 0; i < PITCHER_COUNT; i++) add(key, generatePlayer(rng, { level, position: 'P' }))
+  }
+
+  const level = startLevel(input.me.age)
+  const team = pick(rng, TEAMS)
+  const key = clubKey(team.id, level)
+  const me = unique(createMyPlayer(rng, input.me, level))
+  const isP = me.position === 'P'
+  const ids = clubs[key]
+  const out = ids.filter(id => (players[id].position === 'P') === isP).reduce((a, b) => (overall(players[b]) < overall(players[a]) ? b : a))
+  ids[ids.indexOf(out)] = me.id
+  delete players[out]; delete status[out]
+  players[me.id] = me; status[me.id] = freshStatus()
+
+  const scheduleSeed = Math.floor(rng.next() * 2 ** 32) >>> 0
+  const world: World = {
+    version: SAVE_VERSION, seed: input.seed, rngState: 0, scheduleSeed,
+    year: 2027, dayIndex: 0, phase: 'season', offseasonWeek: 0,
+    players, status, clubs, standings, stats: {}, makeups: {},
+    me: {
+      playerId: me.id, teamId: team.id, level, popularity: 20, seasons: [], awards: [],
+      routine: { gameDay: isP ? { kind: 'pitching' } : { kind: 'batting' }, offDay: { kind: 'rest' } },
+      coachBonus: null, pendingOffer: null, declined: 0, retired: false, styleChanged: { s1: false, s2: false, s3: false },
+    },
+    postseason: null, allStars: null, lastAwards: null, news: [],
+    schedule: buildSchedule(createRng(scheduleSeed)),
+  }
+  addNews(world, `${teamDisplayName(team.id, level)}에 입단했습니다`)
+  world.rngState = rng.getState()
+  return world
+}
