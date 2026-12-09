@@ -1,5 +1,5 @@
 import { normal, type Rng } from '../sim/rng'
-import type { Player } from '../sim/types'
+import type { Player, Position } from '../sim/types'
 import { clampRating, generatePlayer } from './generate'
 import { overall } from './overall'
 import { removeFromForty } from './roster'
@@ -35,6 +35,16 @@ export function aiRetires(rng: Rng, p: Player): boolean {
   return rng.next() < clamp((p.age - 34) * 0.1 + Math.max(0, 40 - overall(p)) * 0.01, 0, 0.95)
 }
 
+/** 같은 포지션의 ROK 신인을 만들어 구단 ROK 클럽에 넣고 id를 돌려준다. */
+export function addRookie(world: World, rng: Rng, teamId: string, position: Position): string {
+  const rookie = generatePlayer(rng, { level: 'ROK', position })
+  let rid = rookie.id, n = 1
+  while (world.players[rid]) rid = `${rookie.id}-${n++}`
+  world.players[rid] = { ...rookie, id: rid }; world.status[rid] = freshStatus()
+  world.clubs[clubKey(teamId, 'ROK')].push(rid)
+  return rid
+}
+
 /** 시즌 끝 성장: 모든 선수 성장·나이 +1, AI 은퇴, 은퇴자 수만큼 같은 종류의 ROK 신인을 구단 풀에 넣는다. */
 export function growWorld(world: World): { retired: string[] } {
   const rng = worldRng(world)
@@ -51,12 +61,14 @@ export function growWorld(world: World): { retired: string[] } {
       ids.splice(ids.indexOf(id), 1)
       removeFromForty(world, teamId, id)
       delete world.players[id]; delete world.status[id]
-      const rookie = generatePlayer(rng, { level: 'ROK', position: p.position })
-      let rid = rookie.id, n = 1
-      while (world.players[rid]) rid = `${rookie.id}-${n++}`
-      world.players[rid] = { ...rookie, id: rid }; world.status[rid] = freshStatus()
-      world.clubs[clubKey(teamId, 'ROK')].push(rid)
+      addRookie(world, rng, teamId, p.position)
     }
+  }
+  // 자유계약 풀도 같은 은퇴 규칙(풀 배열 순서대로 rng 소비). 클럽 은퇴 뒤에 처리해 기존 rng 순서를 바꾸지 않는다.
+  for (const id of [...world.freeAgents]) {
+    if (!aiRetires(rng, world.players[id])) continue
+    world.freeAgents.splice(world.freeAgents.indexOf(id), 1)
+    delete world.players[id]; delete world.status[id]
   }
   return { retired }
 }

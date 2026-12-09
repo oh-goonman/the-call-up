@@ -1,0 +1,66 @@
+import { LEVELS, TEAMS } from '../data/teams'
+import { addRookie } from './growth'
+import { overall } from './overall'
+import { addToForty, removeFromForty } from './roster'
+import { clubKey, worldRng, type Contract, type World } from './world'
+
+const isP = (world: World, id: string): boolean => world.players[id].position === 'P'
+
+/** `lv`의 한 단계 아래부터 내려가며 같은 종류(야수는 같은 포지션 우선)의 부상 없는 최고 선수(내 선수·웨이버 대기자 제외)를 찾는다. */
+function bestBelow(world: World, teamId: string, lv: number, pitcher: boolean, position: string): { id: string; level: number } | null {
+  const wait = new Set(world.waivers.map(w => w.id))
+  for (let l = lv - 1; l >= 0; l--) {
+    const ok = world.clubs[clubKey(teamId, LEVELS[l])].filter(id => isP(world, id) === pitcher && id !== world.me.playerId && !wait.has(id) && world.status[id].injury === null)
+    for (const c of pitcher ? [ok] : [ok.filter(id => world.players[id].position === position), ok]) {
+      if (c.length) return { id: c.reduce((a, b) => (overall(world.players[b]) > overall(world.players[a]) ? b : a)), level: l }
+    }
+  }
+  return null
+}
+
+/** 선수를 클럽·40인·웨이버에서 빼 자유계약 풀로 보내고, 빈 자리를 아래 레벨에서 연쇄로 메운다(맨 아래는 ROK 신인). */
+export function releaseToPool(world: World, teamId: string, id: string): void {
+  if (id === world.me.playerId) throw new Error('내 선수는 방출할 수 없습니다')
+  const lv = LEVELS.findIndex(l => world.clubs[clubKey(teamId, l)].includes(id))
+  if (lv < 0) throw new Error(`${teamId} 클럽에 없는 선수입니다: ${id}`)
+  const p = world.players[id], st = world.status[id], pitcher = p.position === 'P'
+  const wasIl = st.il !== null
+  const club = world.clubs[clubKey(teamId, LEVELS[lv])]
+  club.splice(club.indexOf(id), 1)
+  removeFromForty(world, teamId, id)
+  world.waivers = world.waivers.filter(w => w.id !== id)
+  st.il = null; st.contract = null
+  world.freeAgents.push(id)
+  if (wasIl) return // IL 자리는 현역 26명에 영향이 없다
+  const rng = worldRng(world)
+  for (let to = lv; to >= 0; ) {
+    if (to === 0) { addRookie(world, rng, teamId, p.position); return }
+    const up = bestBelow(world, teamId, to, pitcher, p.position)
+    if (!up) throw new Error(`연쇄로 올릴 선수가 없습니다: ${teamId}`)
+    const from = world.clubs[clubKey(teamId, LEVELS[up.level])]
+    from.splice(from.indexOf(up.id), 1)
+    world.clubs[clubKey(teamId, LEVELS[to])].push(up.id)
+    if (LEVELS[to] === 'MLB') addToForty(world, teamId, up.id)
+    to = up.level
+  }
+}
+
+/** 풀의 선수를 영입한다: 같은 종류(야수는 같은 포지션) 비IL·비내 선수 중 overall 최저(동률 id)를 대체하고 그 선수는 풀로 보낸다. */
+export function signFreeAgent(world: World, teamId: string, faId: string, contract: Contract): { released: string } {
+  if (!world.freeAgents.includes(faId) || faId === world.me.playerId) throw new Error(`영입할 수 없는 선수입니다: ${faId}`)
+  const fa = world.players[faId]
+  const cands = LEVELS.flatMap(l => world.clubs[clubKey(teamId, l)]).filter(id => {
+    const q = world.players[id]
+    return id !== world.me.playerId && world.status[id].il === null && (fa.position === 'P' ? q.position === 'P' : q.position === fa.position)
+  })
+  if (!cands.length) throw new Error(`대체할 선수가 없습니다: ${teamId}`)
+  const out = cands.reduce((a, b) => (overall(world.players[b]) < overall(world.players[a]) || (overall(world.players[b]) === overall(world.players[a]) && b < a) ? b : a))
+  for (const l of LEVELS) { const c = world.clubs[clubKey(teamId, l)], i = c.indexOf(out); if (i >= 0) c[i] = faId }
+  const f = world.forty[teamId], i = f.indexOf(out)
+  if (i >= 0) f[i] = faId
+  world.waivers = world.waivers.filter(w => w.id !== out)
+  world.freeAgents.splice(world.freeAgents.indexOf(faId), 1); world.freeAgents.push(out)
+  const so = world.status[out], sf = world.status[faId]
+  so.contract = null; sf.contract = contract; sf.outrighted = false
+  return { released: out }
+}
