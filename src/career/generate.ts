@@ -1,0 +1,163 @@
+import { normal, pick, pickWeighted, randInt, type Rng } from '../sim/rng'
+import { NATIONALITY_WEIGHTS, type Level, type Nationality } from '../data/teams'
+import { NAMES } from '../data/names'
+import { BASE_DIST, BATTER_STYLES, PITCHER_STYLES } from '../sim/styles'
+import type {
+  BatRating, BattedBallDist, BatterStyles, FieldPosition, PitchRating, PitcherStyles, Player, Position,
+} from '../sim/types'
+
+export const LEVEL_MEAN: Record<Level, number> = { ROK: 30, A: 35, 'A+': 39, AA: 43, AAA: 47, MLB: 52 }
+export const RATING_SD = 7
+export const ELIGIBLE_SKILL = 70
+
+const FIELD_POSITIONS: readonly FieldPosition[] = ['C', '1B', '2B', '3B', 'SS', 'LF', 'CF', 'RF']
+const INFIELD: readonly FieldPosition[] = ['1B', '2B', '3B', 'SS']
+const OUTFIELD: readonly FieldPosition[] = ['LF', 'CF', 'RF']
+
+export const ADJACENT_SKILL: Record<FieldPosition, Partial<Record<FieldPosition, number>>> = {
+  C: { '1B': 50 },
+  '1B': { '3B': 40, LF: 40, RF: 40 },
+  '2B': { SS: 60, '3B': 60, '1B': 60 },
+  '3B': { '1B': 70, SS: 50, '2B': 50 },
+  SS: { '2B': 80, '3B': 70 },
+  LF: { RF: 75, CF: 50, '1B': 40 },
+  CF: { LF: 85, RF: 85 },
+  RF: { LF: 75, CF: 50, '1B': 40 },
+}
+
+const AGE_RANGE: Record<Level, [number, number]> = {
+  ROK: [18, 21], A: [19, 23], 'A+': [20, 24], AA: [21, 26], AAA: [22, 29], MLB: [23, 35],
+}
+
+export type MyPlayerInput = {
+  name: string; position: Position; nationality: Nationality; age: number; heightCm: number; weightKg: number
+  bats: 'L' | 'R' | 'S'; throws: 'L' | 'R'; batStyles: BatterStyles; pitchStyles: PitcherStyles | null
+}
+
+export const clampRating = (x: number): number => Math.min(99, Math.max(1, Math.round(x)))
+const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x))
+
+export function eligiblePositions(p: Player): FieldPosition[] {
+  return p.posSkill ? FIELD_POSITIONS.filter(pos => p.posSkill![pos] >= ELIGIBLE_SKILL) : []
+}
+
+export function isUtility(p: Player): boolean {
+  const e = eligiblePositions(p)
+  return e.length >= 3 && e.some(x => INFIELD.includes(x)) && e.some(x => OUTFIELD.includes(x))
+}
+
+const randomId = (rng: Rng) => Math.floor(rng.next() * 36 ** 8).toString(36).padStart(8, '0')
+
+function randomBatStyles(rng: Rng): BatterStyles {
+  return {
+    s1: pick(rng, Object.keys(BATTER_STYLES.s1) as BatterStyles['s1'][]),
+    s2: pick(rng, Object.keys(BATTER_STYLES.s2) as BatterStyles['s2'][]),
+    s3: pick(rng, Object.keys(BATTER_STYLES.s3) as BatterStyles['s3'][]),
+  }
+}
+
+function randomPitchStyles(rng: Rng): PitcherStyles {
+  return {
+    s1: pick(rng, Object.keys(PITCHER_STYLES.s1) as PitcherStyles['s1'][]),
+    s2: pick(rng, Object.keys(PITCHER_STYLES.s2) as PitcherStyles['s2'][]),
+    s3: pick(rng, Object.keys(PITCHER_STYLES.s3) as PitcherStyles['s3'][]),
+  }
+}
+
+function jitterDist(rng: Rng, base: BattedBallDist): BattedBallDist {
+  const j = () => clamp(normal(rng, 0, 0.02), -0.04, 0.04)
+  const raw = (['GB', 'LD', 'FB', 'PU'] as const).map(k => Math.max(0.02, base[k] + j()))
+  const sum = raw.reduce((a, b) => a + b, 0)
+  const [GB, LD, FB, PU] = raw.map(x => x / sum)
+  return { GB, LD, FB, PU, pull: clamp(base.pull + j(), 0.2, 0.6) }
+}
+
+function posSkillFor(position: Position): Record<FieldPosition, number> | null {
+  if (position === 'P') return null
+  const primary: FieldPosition = position === 'DH' ? '1B' : position
+  const skill = Object.fromEntries(FIELD_POSITIONS.map(p => [p, 30])) as Record<FieldPosition, number>
+  Object.assign(skill, ADJACENT_SKILL[primary])
+  skill[primary] = 100
+  return skill
+}
+
+type Body = { heightCm: number; weightKg: number }
+
+function build(rng: Rng, o: {
+  mean: number; position: Position; nationality: Nationality; name: string; age: number; body: Body
+  bats: Player['bats']; throws: Player['throws']; batStyles: BatterStyles; pitchStyles: PitcherStyles | null
+}): Player {
+  const isP = o.position === 'P'
+  const r = (m: number) => normal(rng, m, RATING_SD)
+
+  const batKeys: BatRating[] = ['contact', 'power', 'eye', 'speed', 'fielding', 'arm']
+  const batAlloc = isP ? {} : BATTER_STYLES.s1[o.batStyles.s1].ratings ?? {}
+  const bmiTilt = isP ? 0 : clamp(Math.round(o.body.weightKg / (o.body.heightCm / 100) ** 2 - 24), -3, 3)
+  const bat = Object.fromEntries(batKeys.map(k => {
+    const tilt = k === 'power' ? bmiTilt : k === 'speed' ? -bmiTilt : 0
+    return [k, clampRating(r(isP ? 25 : o.mean) + (batAlloc[k] ?? 0) + tilt)]
+  })) as Record<BatRating, number>
+
+  let pitch: Record<PitchRating, number> | null = null
+  if (isP) {
+    const pitchKeys: PitchRating[] = ['velocity', 'stuff', 'movement', 'control', 'stamina']
+    const alloc = PITCHER_STYLES.s1[o.pitchStyles!.s1].ratings ?? {}
+    const hTilt = clamp(Math.round((o.body.heightCm - 188) / 5), -3, 3)
+    pitch = Object.fromEntries(pitchKeys.map(k => {
+      const tilt = k === 'velocity' ? hTilt : k === 'control' ? -hTilt : 0
+      return [k, clampRating(r(o.mean) + (alloc[k] ?? 0) + tilt)]
+    })) as Record<PitchRating, number>
+  }
+
+  const styleDist = isP ? PITCHER_STYLES.s1[o.pitchStyles!.s1].dist : BATTER_STYLES.s1[o.batStyles.s1].dist
+  return {
+    id: randomId(rng), name: o.name, nationality: o.nationality, age: o.age,
+    heightCm: Math.round(o.body.heightCm), weightKg: Math.round(o.body.weightKg),
+    bats: o.bats, throws: o.throws, position: o.position, bat, pitch,
+    batStyles: o.batStyles, pitchStyles: o.pitchStyles,
+    dist: jitterDist(rng, { ...BASE_DIST, ...styleDist }),
+    posSkill: posSkillFor(o.position),
+  }
+}
+
+function randomName(rng: Rng, nat: Nationality): string {
+  const first = pick(rng, NAMES[nat].first), last = pick(rng, NAMES[nat].last)
+  return nat === 'KOR' ? `${last}${first}` : nat === 'JPN' ? `${last} ${first}` : `${first} ${last}`
+}
+
+export function generatePlayer(rng: Rng, opts: { level: Level; position: Position; mean?: number }): Player {
+  const isP = opts.position === 'P'
+  const nationality = pickWeighted(rng, NATIONALITY_WEIGHTS)
+  const rightOnly = ['C', '2B', '3B', 'SS'].includes(opts.position)
+  const p = build(rng, {
+    mean: opts.mean ?? LEVEL_MEAN[opts.level],
+    position: opts.position,
+    nationality,
+    name: randomName(rng, nationality),
+    age: randInt(rng, ...AGE_RANGE[opts.level]),
+    body: { heightCm: clamp(normal(rng, isP ? 188 : 185, 6), 165, 210), weightKg: clamp(normal(rng, 88, 9), 65, 130) },
+    bats: pickWeighted(rng, { R: 60, L: 32, S: 8 }),
+    throws: rightOnly ? 'R' : pickWeighted(rng, { R: isP ? 72 : 75, L: isP ? 28 : 25 }),
+    batStyles: randomBatStyles(rng),
+    pitchStyles: isP ? randomPitchStyles(rng) : null,
+  })
+  // 생성 야수의 10%는 다른 포지션 1~2개를 익힌 유틸리티 후보
+  if (p.posSkill && rng.next() < 0.1) {
+    const primary = p.position === 'DH' ? '1B' : (p.position as FieldPosition)
+    const others = FIELD_POSITIONS.filter(x => x !== primary && x !== 'C')
+    for (let i = randInt(rng, 1, 2); i > 0; i--) {
+      const pos = pick(rng, others)
+      p.posSkill[pos] = Math.max(p.posSkill[pos], randInt(rng, 70, 85))
+    }
+  }
+  return p
+}
+
+export function createMyPlayer(rng: Rng, input: MyPlayerInput, level: Level): Player {
+  if (input.position === 'P' && !input.pitchStyles) throw new Error('투수는 투구 스타일 3축이 필요합니다')
+  return build(rng, {
+    mean: LEVEL_MEAN[level], position: input.position, nationality: input.nationality, name: input.name, age: input.age,
+    body: { heightCm: input.heightCm, weightKg: input.weightKg }, bats: input.bats, throws: input.throws,
+    batStyles: input.batStyles, pitchStyles: input.position === 'P' ? input.pitchStyles : null,
+  })
+}

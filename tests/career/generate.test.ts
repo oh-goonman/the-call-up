@@ -1,0 +1,56 @@
+import { createRng, pick } from '../../src/sim/rng'
+import { LEVELS, type Level } from '../../src/data/teams'
+import type { BatterStyles, FieldPosition } from '../../src/sim/types'
+import { generatePlayer, createMyPlayer, eligiblePositions, isUtility, type MyPlayerInput } from '../../src/career/generate'
+
+test('능력치는 항상 1~99, 타구 분포 합은 1이고 각 0.02 이상', () => {
+  const r = createRng(1)
+  for (let i = 0; i < 2000; i++) {
+    const p = generatePlayer(r, { level: pick(r, LEVELS), position: pick(r, ['P', 'C', 'SS', 'CF', 'DH'] as const) })
+    for (const v of [...Object.values(p.bat), ...Object.values(p.pitch ?? {})]) { expect(v).toBeGreaterThanOrEqual(1); expect(v).toBeLessThanOrEqual(99) }
+    const { GB, LD, FB, PU } = p.dist
+    expect(GB + LD + FB + PU).toBeCloseTo(1, 6)
+    for (const x of [GB, LD, FB, PU]) expect(x).toBeGreaterThanOrEqual(0.02 - 1e-9)
+  }
+})
+test('극단 신체 입력도 범위 안', () => {
+  const r = createRng(2)
+  const base: MyPlayerInput = { name: '테스트', position: 'P', nationality: 'KOR', age: 18, heightCm: 230, weightKg: 160, bats: 'R', throws: 'R',
+    batStyles: { s1: 'power', s2: 'grind', s3: 'clutch' }, pitchStyles: { s1: 'power', s2: 'maxEffort', s3: 'strikeout' } }
+  const p = createMyPlayer(r, base, 'MLB')
+  for (const v of Object.values(p.pitch!)) { expect(v).toBeGreaterThanOrEqual(1); expect(v).toBeLessThanOrEqual(99) }
+})
+test('포지션 숙련도: 유격수는 SS 100, 2B 80, C 30. 투수는 null', () => {
+  const r = createRng(5)
+  let ss = generatePlayer(r, { level: 'AA', position: 'SS' })
+  while (isUtility(ss) || ss.posSkill!.C !== 30) ss = generatePlayer(r, { level: 'AA', position: 'SS' }) // 유틸리티 보정을 받지 않은 선수
+  expect(ss.posSkill).toMatchObject({ SS: 100, '2B': 80, '3B': 70, C: 30 })
+  expect(generatePlayer(r, { level: 'AA', position: 'P' }).posSkill).toBeNull()
+  expect(generatePlayer(r, { level: 'AA', position: 'DH' }).posSkill?.['1B']).toBe(100)
+})
+test('가능 포지션과 유틸리티 판정', () => {
+  const r = createRng(6)
+  const base = generatePlayer(r, { level: 'AA', position: 'SS' })
+  const skill = (s: Partial<Record<FieldPosition, number>>) => ({ ...base, posSkill: { C: 30, '1B': 30, '2B': 30, '3B': 30, SS: 100, LF: 30, CF: 30, RF: 30, ...s } })
+  expect(eligiblePositions(skill({ '2B': 70, '3B': 69 })).sort()).toEqual(['2B', 'SS'])
+  expect(isUtility(skill({ '2B': 80, '3B': 80 }))).toBe(false)
+  expect(isUtility(skill({ '2B': 80, CF: 75 }))).toBe(true)
+  expect(eligiblePositions(generatePlayer(r, { level: 'AA', position: 'P' }))).toEqual([])
+})
+test('생성 야수 중 일부는 유틸리티', () => {
+  const r = createRng(7)
+  const n = Array.from({ length: 2000 }, () => generatePlayer(r, { level: 'MLB', position: pick(r, ['2B', 'SS', '3B', 'LF', 'CF'] as const) })).filter(isUtility).length
+  expect(n).toBeGreaterThan(20); expect(n).toBeLessThan(300)
+})
+test('레벨이 높을수록 평균 능력치가 높다', () => {
+  const r = createRng(3)
+  const avg = (lv: Level) => { let s = 0; for (let i = 0; i < 300; i++) s += generatePlayer(r, { level: lv, position: 'SS' }).bat.contact; return s / 300 }
+  expect(avg('ROK')).toBeLessThan(avg('AA')); expect(avg('AA')).toBeLessThan(avg('MLB'))
+})
+test('스타일 방향: 장타형은 컨택형보다 파워가 높고 뜬공이 많다', () => {
+  const r = createRng(4)
+  const mk = (s1: BatterStyles['s1']) => createMyPlayer(r, { name: 'a', position: '1B', nationality: 'USA', age: 22, heightCm: 185, weightKg: 85, bats: 'R', throws: 'R', batStyles: { s1, s2: 'firstPitch', s3: 'calm' }, pitchStyles: null }, 'AA')
+  let dp = 0, dfb = 0
+  for (let i = 0; i < 300; i++) { const a = mk('power'), b = mk('contact'); dp += a.bat.power - b.bat.power; dfb += a.dist.FB - b.dist.FB }
+  expect(dp).toBeGreaterThan(0); expect(dfb).toBeGreaterThan(0)
+})
