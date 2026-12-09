@@ -56,7 +56,7 @@ export function renderCreate(ctx: Ctx): HTMLElement {
 
   return h('main', {},
     h('h2', {}, '선수 만들기'),
-    field('이름', h('input', { type: 'text', maxLength: 30, value: i.name, placeholder: '이름', oninput: (e: Event) => { i.name = (e.target as HTMLInputElement).value } })),
+    field('이름', h('input', { type: 'text', maxLength: 30, value: i.name, placeholder: '예: Jake Smith', oninput: (e: Event) => { i.name = (e.target as HTMLInputElement).value } })),
     field('포지션', select(POSITIONS.map(p => [p, p === 'P' ? '투수' : POSITION_KO[p]]), i.position, v => set({ position: v as Position }))),
     field('국적', select((Object.keys(NATIONALITY_WEIGHTS) as Nationality[]).map(n => [n, NATIONALITY_KO[n]]), i.nationality, v => set({ nationality: v as Nationality }))),
     field('나이', num('age', 16, 40)), field('키(cm)', num('heightCm', 150, 220)), field('몸무게(kg)', num('weightKg', 45, 170)),
