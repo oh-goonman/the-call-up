@@ -5,10 +5,11 @@ import { BASE_DIST, BATTER_STYLES, PITCHER_STYLES } from '../sim/styles'
 import type {
   BatRating, BattedBallDist, BatterStyles, FieldPosition, PitchRating, PitcherStyles, Player, Position,
 } from '../sim/types'
+import { ELIGIBLE_SKILL } from '../sim/types'
 
 export const LEVEL_MEAN: Record<Level, number> = { ROK: 30, A: 35, 'A+': 39, AA: 43, AAA: 47, MLB: 52 }
 export const RATING_SD = 7
-export const ELIGIBLE_SKILL = 70
+export { ELIGIBLE_SKILL }
 
 const FIELD_POSITIONS: readonly FieldPosition[] = ['C', '1B', '2B', '3B', 'SS', 'LF', 'CF', 'RF']
 const INFIELD: readonly FieldPosition[] = ['1B', '2B', '3B', 'SS']
@@ -154,9 +155,14 @@ export function generatePlayer(rng: Rng, opts: { level: Level; position: Positio
 }
 
 export function createMyPlayer(rng: Rng, input: MyPlayerInput, level: Level): Player {
+  const name = input.name.trim()
+  if (name.length < 1 || name.length > 30) throw new Error('이름은 1~30자여야 합니다')
+  if (!Number.isInteger(input.age) || input.age < 16 || input.age > 40) throw new Error('나이는 16~40의 정수여야 합니다')
+  if (!Number.isFinite(input.heightCm) || input.heightCm < 150 || input.heightCm > 220) throw new Error('키는 150~220cm여야 합니다')
+  if (!Number.isFinite(input.weightKg) || input.weightKg < 45 || input.weightKg > 170) throw new Error('몸무게는 45~170kg여야 합니다')
   if (input.position === 'P' && !input.pitchStyles) throw new Error('투수는 투구 스타일 3축이 필요합니다')
   return build(rng, {
-    mean: LEVEL_MEAN[level], position: input.position, nationality: input.nationality, name: input.name, age: input.age,
+    mean: LEVEL_MEAN[level], position: input.position, nationality: input.nationality, name, age: input.age,
     body: { heightCm: input.heightCm, weightKg: input.weightKg }, bats: input.bats, throws: input.throws,
     batStyles: input.batStyles, pitchStyles: input.position === 'P' ? input.pitchStyles : null,
   })

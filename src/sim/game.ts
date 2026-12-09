@@ -1,5 +1,5 @@
 import { pick, type Rng } from './rng'
-import type { BattedBallType, FieldPosition, PitcherStyles, Player, Position } from './types'
+import { ELIGIBLE_SKILL, type BattedBallType, type FieldPosition, type PitcherStyles, type Player, type Position } from './types'
 import { BATTER_STYLES, PITCHER_STYLES } from './styles'
 import type { GamePlan } from './plan'
 import { resolvePa } from './pa'
@@ -16,7 +16,7 @@ export type BattingLine = {
   pa: number; ab: number; h: number; d: number; t: number; hr: number; r: number; rbi: number
   bb: number; hbp: number; k: number; sb: number; cs: number; sh: number; sf: number
 }
-export type PitchingLine = { outs: number; h: number; r: number; bb: number; k: number; hr: number; pitches: number; bf: number }
+export type PitchingLine = { outs: number; h: number; r: number; bb: number; k: number; hr: number; hbp: number; pitches: number; bf: number }
 export type GameResult = {
   homeRuns: number; awayRuns: number; innings: number
   batting: Record<string, BattingLine>; pitching: Record<string, PitchingLine>; fieldingChances: Record<string, number>
@@ -33,6 +33,15 @@ export function advanceOnGroundOut(bases: (Player | null)[], rng: Rng, prob: (ru
   if (r2) { if (r1 || (!out[2] && go(r2))) out[2] = r2; else out[1] = r2 }
   if (r1) out[1] = r1
   return { bases: out, scored }
+}
+
+/** 주자를 내보낸 투수(없으면 현재 투수). 득점의 실점은 이 투수 몫이다. */
+export function chargedPitcher(charged: Map<string, Player>, runner: Player, current: Player): Player {
+  return charged.get(runner.id) ?? current
+}
+
+export function canPlayAt(p: Player, pos: Exclude<Position, 'P'>): boolean {
+  return pos === 'DH' || (p.posSkill?.[pos] ?? 0) >= ELIGIBLE_SKILL
 }
 
 export function effectiveFielding(p: Player, pos: Exclude<Position, 'P'>): number {
@@ -76,7 +85,7 @@ export function simulateGame(input: GameInput, rng: Rng): GameResult {
   const pitching: Record<string, PitchingLine> = {}
   const fieldingChances: Record<string, number> = {}
   const bl = (p: Player) => (batting[p.id] ??= { pa: 0, ab: 0, h: 0, d: 0, t: 0, hr: 0, r: 0, rbi: 0, bb: 0, hbp: 0, k: 0, sb: 0, cs: 0, sh: 0, sf: 0 })
-  const pl = (p: Player) => (pitching[p.id] ??= { outs: 0, h: 0, r: 0, bb: 0, k: 0, hr: 0, pitches: 0, bf: 0 })
+  const pl = (p: Player) => (pitching[p.id] ??= { outs: 0, h: 0, r: 0, bb: 0, k: 0, hr: 0, hbp: 0, pitches: 0, bf: 0 })
 
   const makeSide = (s: TeamGameSide): Side => {
     const c = (p: Player) => withCondition(p, input.condition)
@@ -91,6 +100,7 @@ export function simulateGame(input: GameInput, rng: Rng): GameResult {
   const home = makeSide(input.home), away = makeSide(input.away)
   const batIdx = new Map<Side, number>([[home, 0], [away, 0]])
   const faced = new Map<string, number>()
+  const charged = new Map<string, Player>() // 주자 id → 그 주자를 내보낸 투수
   const usedPitchers = new Set<string>([home.pitcher.id, away.pitcher.id])
   const s1Keys = Object.keys(PITCHER_STYLES.s1) as PitcherStyles['s1'][]
   const guess = new Map<string, PitcherStyles['s1']>()
@@ -139,14 +149,17 @@ export function simulateGame(input: GameInput, rng: Rng): GameResult {
     if (inning >= 10 && !input.postseason) {
       const prev = (batIdx.get(b)! + 8) % 9
       bases[1] = b.order[prev] // 연장 자동 주자: 직전 타순 타자
+      charged.set(bases[1].id, f.pitcher)
     }
 
     const score = (runner: Player, batter: Player | null) => {
       if (gameOver && !homerPlay) return // 끝내기 뒤 추가 득점 없음
-      b.runs++; f.pitcherRuns++
+      b.runs++
+      const resp = chargedPitcher(charged, runner, f.pitcher)
+      if (resp.id === f.pitcher.id) f.pitcherRuns++
       bl(runner).r++
       if (batter) bl(batter).rbi++
-      pl(f.pitcher).r++
+      pl(resp).r++
       if (walkOff() && !gameOver) { gameOver = true; walkOffKind = homerPlay ? 'HR' : 'other' }
     }
     const s2Mod = (p: Player, key: 'steal' | 'tactic' | 'advance' | 'dp') => BATTER_STYLES.s2[p.batStyles.s2].pa?.[key] ?? 1
@@ -164,7 +177,7 @@ export function simulateGame(input: GameInput, rng: Rng): GameResult {
       // 대타
       if (pinchOk) {
         const cur = b.order[idx]
-        const ph = b.plan.pinch.hitterIds.map(id => b.bench.find(p => p.id === id)).find(p => p && avgBat(p) >= avgBat(cur) + 8)
+        const ph = b.plan.pinch.hitterIds.map(id => b.bench.find(p => p.id === id)).find(p => p && avgBat(p) >= avgBat(cur) + 8 && canPlayAt(p, b.positions[idx]))
         if (ph) { b.order[idx] = ph; b.bench = b.bench.filter(p => p !== ph) }
         // 대주자
         for (const bi of [1, 2]) {
@@ -173,6 +186,7 @@ export function simulateGame(input: GameInput, rng: Rng): GameResult {
           const pr = b.plan.pinch.runnerIds.map(id => b.bench.find(p => p.id === id)).find(p => p && p.bat.speed >= runner.bat.speed + 15)
           if (!pr) continue
           bases[bi] = pr
+          charged.set(pr.id, chargedPitcher(charged, runner, f.pitcher))
           const slot = b.order.indexOf(runner)
           if (slot >= 0) b.order[slot] = pr
           b.bench = b.bench.filter(p => p !== pr)
@@ -252,12 +266,13 @@ export function simulateGame(input: GameInput, rng: Rng): GameResult {
           break
         }
         case 'BB': case 'HBP': {
-          if (res.outcome === 'BB') { line.bb++; pline.bb++ } else line.hbp++
+          if (res.outcome === 'BB') { line.bb++; pline.bb++ } else { line.hbp++; pline.hbp++ }
           if (bases[0]) {
             if (bases[1]) { if (bases[2]) score(bases[2], batter); bases[2] = bases[1] }
             bases[1] = bases[0]
           }
           bases[0] = batter
+          charged.set(batter.id, f.pitcher)
           break
         }
         case 'HR': {
@@ -273,6 +288,7 @@ export function simulateGame(input: GameInput, rng: Rng): GameResult {
           line.ab++; line.h++; line.t++; pline.h++
           for (const r of bases) if (r) score(r, batter)
           bases.fill(null); bases[2] = batter
+          charged.set(batter.id, f.pitcher)
           break
         }
         case '2B': {
@@ -283,6 +299,7 @@ export function simulateGame(input: GameInput, rng: Rng): GameResult {
           if (r2) score(r2, batter)
           if (r1) { if (hitAndRun || rng.next() < adv(0.45, r1)) score(r1, batter); else bases[2] = r1 }
           bases[1] = batter
+          charged.set(batter.id, f.pitcher)
           break
         }
         case '1B': {
@@ -293,6 +310,7 @@ export function simulateGame(input: GameInput, rng: Rng): GameResult {
           if (r2) { if (rng.next() < adv(0.62, r2)) score(r2, batter); else bases[2] = r2 }
           if (r1) { if (!bases[2] && (hitAndRun || rng.next() < adv(0.3, r1))) bases[2] = r1; else bases[1] = r1 }
           bases[0] = batter
+          charged.set(batter.id, f.pitcher)
           break
         }
         case 'OUT': {

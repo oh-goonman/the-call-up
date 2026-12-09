@@ -15,7 +15,7 @@ test('능력치는 항상 1~99, 타구 분포 합은 1이고 각 0.02 이상', (
 })
 test('극단 신체 입력도 범위 안', () => {
   const r = createRng(2)
-  const base: MyPlayerInput = { name: '테스트', position: 'P', nationality: 'KOR', age: 18, heightCm: 230, weightKg: 160, bats: 'R', throws: 'R',
+  const base: MyPlayerInput = { name: '테스트', position: 'P', nationality: 'KOR', age: 18, heightCm: 220, weightKg: 170, bats: 'R', throws: 'R',
     batStyles: { s1: 'power', s2: 'grind', s3: 'clutch' }, pitchStyles: { s1: 'power', s2: 'maxEffort', s3: 'strikeout' } }
   const p = createMyPlayer(r, base, 'MLB')
   for (const v of Object.values(p.pitch!)) { expect(v).toBeGreaterThanOrEqual(1); expect(v).toBeLessThanOrEqual(99) }
@@ -53,4 +53,14 @@ test('스타일 방향: 장타형은 컨택형보다 파워가 높고 뜬공이 
   let dp = 0, dfb = 0
   for (let i = 0; i < 300; i++) { const a = mk('power'), b = mk('contact'); dp += a.bat.power - b.bat.power; dfb += a.dist.FB - b.dist.FB }
   expect(dp).toBeGreaterThan(0); expect(dfb).toBeGreaterThan(0)
+})
+
+const validInput: MyPlayerInput = { name: '김하늘', position: '1B', nationality: 'KOR', age: 22, heightCm: 185, weightKg: 85, bats: 'R', throws: 'R',
+  batStyles: { s1: 'power', s2: 'grind', s3: 'clutch' }, pitchStyles: null }
+test.each([['이름', { name: '  ' }], ['이름', { name: 'a'.repeat(31) }], ['나이', { age: 15 }], ['나이', { age: 22.5 }], ['키', { heightCm: NaN }], ['몸무게', { weightKg: 0 }]])('입력 오류: %s', (word, patch) => {
+  expect(() => createMyPlayer(createRng(1), { ...validInput, ...patch }, 'A')).toThrow(word)
+})
+test('경계값 입력은 통과', () => {
+  expect(() => createMyPlayer(createRng(1), { ...validInput, name: 'a', age: 16, heightCm: 150, weightKg: 45 }, 'A')).not.toThrow()
+  expect(() => createMyPlayer(createRng(1), { ...validInput, name: 'a'.repeat(30), age: 40, heightCm: 220, weightKg: 170 }, 'A')).not.toThrow()
 })

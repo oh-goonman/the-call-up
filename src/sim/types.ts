@@ -36,3 +36,6 @@ export type Player = {
   dist: BattedBallDist
   posSkill: Record<FieldPosition, number> | null
 }
+
+/** 이 숙련도 이상이면 그 포지션을 소화할 수 있는 선수로 본다. */
+export const ELIGIBLE_SKILL = 70

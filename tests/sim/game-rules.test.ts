@@ -1,6 +1,7 @@
 import { createRng } from '../../src/sim/rng'
 import { generatePlayer } from '../../src/career/generate'
-import { simulateGame, advanceOnGroundOut } from '../../src/sim/game'
+import { simulateGame, advanceOnGroundOut, chargedPitcher } from '../../src/sim/game'
+import type { Player } from '../../src/sim/types'
 import { makeSide, indoor } from './fixtures'
 
 const r0 = createRng(99)
@@ -41,4 +42,44 @@ test('마무리는 세이브 상황 9회에 등판한다', () => {
   }
   expect(saveSpots).toBeGreaterThan(30)
   expect(closerIn / saveSpots).toBeGreaterThan(0.6)
+})
+
+test('chargedPitcher: 내보낸 투수가 있으면 그 투수, 없으면 현재 투수', () => {
+  const [p1, p2, runner] = [0, 1, 2].map(() => generatePlayer(createRng(5), { level: 'MLB', position: 'P' }))
+  const m = new Map<string, Player>([[runner.id, p1]])
+  expect(chargedPitcher(m, runner, p2)).toBe(p1)
+  expect(chargedPitcher(new Map(), runner, p2)).toBe(p2)
+})
+
+function pinchBatters(skill: number) {
+  const r = createRng(31)
+  const side = makeSide(r, 'LAD')
+  const weak = (p: Player, v = 20): Player => ({ ...p, bat: { ...p.bat, contact: v, power: v } })
+  side.lineup = side.lineup.map(s => ({ ...s, player: weak(s.player, s.position === 'DH' ? 99 : 20) })) // 지명타자는 누구나 대타 가능하므로 대체되지 않게 최강으로
+  const star = { ...side.bench[0], bat: { ...side.bench[0].bat, contact: 99, power: 99 },
+    posSkill: Object.fromEntries(['C', '1B', '2B', '3B', 'SS', 'LF', 'CF', 'RF'].map(k => [k, skill])) as Player['posSkill'] }
+  side.bench = [star, ...side.bench.slice(1)]
+  side.plan = { ...side.plan, pinch: { ...side.plan.pinch, fromInning: 1, maxRunDiff: 99, hitterIds: [star.id], runnerIds: [], defenseSubs: [] } }
+  return { r, side, star }
+}
+const starPa = (skill: number) => {
+  const { r, side, star } = pinchBatters(skill)
+  let pa = 0
+  for (let i = 0; i < 100; i++) pa += simulateGame({ home: side, away: makeSide(r, 'SF'), weather: indoor, postseason: false }, r).batting[star.id]?.pa ?? 0
+  return pa
+}
+test('자격 없는 대타는 쓰지 않는다', () => {
+  expect(starPa(0)).toBe(0)
+  expect(starPa(100)).toBeGreaterThan(0)
+})
+test('몸에 맞는 볼은 투수 기록에 남는다', () => {
+  const r = createRng(41)
+  let bat = 0, pit = 0
+  for (let i = 0; i < 200; i++) {
+    const g = simulateGame({ home: makeSide(r, 'LAD'), away: makeSide(r, 'SF'), weather: indoor, postseason: false }, r)
+    bat += Object.values(g.batting).reduce((a, l) => a + l.hbp, 0)
+    pit += Object.values(g.pitching).reduce((a, l) => a + l.hbp, 0)
+  }
+  expect(bat).toBeGreaterThan(0)
+  expect(pit).toBe(bat)
 })
