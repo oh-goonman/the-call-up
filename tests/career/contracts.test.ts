@@ -35,6 +35,21 @@ describe('settleContracts', () => {
     settleContracts(w)
     expect(w.status[id].contract).not.toBeNull()
   })
+  it('renewed는 만료되어 다시 계약한 선수만 센다(null 계약 채움·미만료 제외)', () => {
+    const w = newWorld(), a = other(w, 'NYY', false), b = other(w, 'NYY', false, 1), c = other(w, 'NYY', false, 2)
+    w.status[a].contract = null
+    setup(w, b, 1, 5000, 3)
+    setup(w, c, 1, 5000, 1)
+    const r = settleContracts(w)
+    expect(r.renewed).toContain(c); expect(r.renewed).not.toContain(a); expect(r.renewed).not.toContain(b)
+  })
+  it('은퇴한 내 선수는 계약 뉴스를 남기지 않는다', () => {
+    const w = newWorld(), id = w.me.playerId
+    addToForty(w, clubOf(w, id).split(':')[0], id)
+    setup(w, id, 1, 5000, 1); w.me.retired = true
+    settleContracts(w)
+    expect(w.news.filter(x => x.text.includes(w.players[id].name))).toEqual([])
+  })
   it('서비스 4년 AI: 조정, max(기존, round(시장*0.6))', () => {
     const w = newWorld(), id = other(w, 'NYY', false)
     setup(w, id, 4, 1000, 1)

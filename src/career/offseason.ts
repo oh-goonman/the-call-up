@@ -165,7 +165,7 @@ export async function advanceWeek(world: World, decisions: Decisions): Promise<C
     growWorld(world)
     if (forceRetire(me(world))) { world.me.retired = true; note('retired', '더 이상 선수 생활을 이어가기 어렵습니다. 은퇴합니다') }
     const c = settleContracts(world)
-    note('news', `계약 정산: 재계약 ${c.renewed.length}명, 연봉 조정 ${c.arbitrated.length}명, 논텐더 ${c.nonTendered.length}명, FA ${c.freeAgents.length}명`)
+    if (!world.me.retired) note('news', `계약 정산: 재계약 ${c.renewed.length}명, 연봉 조정 ${c.arbitrated.length}명, 논텐더 ${c.nonTendered.length}명, FA ${c.freeAgents.length}명`)
   } else if (week === 2) {
     for (const t of TEAMS) rebalanceOrg(world, t.id)
     const p = me(world)

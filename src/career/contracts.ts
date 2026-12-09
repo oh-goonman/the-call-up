@@ -17,6 +17,7 @@ export function settleContracts(world: World): ContractResult {
   const teamOf = (id: string) => TEAMS.find(t => world.forty[t.id].includes(id))?.id
   const pending = () => TEAMS.flatMap(t => world.forty[t.id]).filter(id => !done.has(id)).sort()
   const myNews = (id: string) => {
+    if (world.me.retired) return
     const c = world.status[id].contract!
     addNews(world, `${world.players[id].name} 선수가 연봉 ${Math.round(c.salaryK / 10)}만 달러에 ${c.yearsLeft}년 계약했습니다`)
   }
@@ -34,8 +35,10 @@ export function settleContracts(world: World): ContractResult {
       const st = world.status[id], mine = id === world.me.playerId, svc = serviceYears(st)
       const set = (salaryK: number, yearsLeft: number) => { st.contract = { salaryK, yearsLeft } }
       if (!st.contract || svc < ARB_MIN_SERVICE) {
+        const expired = !!st.contract // 계약 없이 채워지는 경우는 재계약이 아니다
         if (st.contract && --st.contract.yearsLeft > 0) continue
-        set(MIN_SALARY_K + 40 * svc, 1); r.renewed.push(id)
+        set(MIN_SALARY_K + 40 * svc, 1)
+        if (expired) r.renewed.push(id)
         if (mine) myNews(id)
         continue
       }

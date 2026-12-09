@@ -105,6 +105,8 @@ test('contractLine 세 경우', () => {
   expect(contractLine(w, f)).toBe('최저 연봉 0.8M$')
   const minor = Object.keys(w.players).find(id => !TEAMS.some(t => w.forty[t.id].includes(id)))!
   expect(contractLine(w, minor)).toBe('마이너 계약')
+  w.status[minor].contract = { salaryK: 5000, yearsLeft: 2 } // 40인에서 빠진 선수에 남은 옛 계약
+  expect(contractLine(w, minor)).toBe('마이너 계약')
 })
 test('payrollRows: 30개, 내림차순, 합이 payroll과 같다', () => {
   const w = newWorld(1)

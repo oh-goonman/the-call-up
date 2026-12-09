@@ -4,7 +4,7 @@ import { replaceable, signFreeAgent } from './freeagents'
 import { marketValue, payrollRoom, salaryOf } from './market'
 import { overall } from './overall'
 import { exchangeMlbAaa, optionsLeft, serviceYears } from './roster'
-import { CONSENT_SERVICE_YEARS, FA_ASK_SPREAD, FA_POOL_MAX, FA_RETIRE_AGE, FA_SIGN_MARGIN, FA_SIGN_PER_WEEK, GM_DFA_MARGIN, GM_SWAP_MARGIN } from './rules'
+import { CONSENT_SERVICE_YEARS, FA_ASK_SPREAD, FA_POOL_MAX, FA_RETIRE_AGE, FA_SIGN_MARGIN, FA_SIGN_PER_WEEK, GM_DFA_MARGIN, GM_SWAP_MARGIN, MIN_SALARY_K } from './rules'
 import { dfa } from './waivers'
 import { clubKey, worldRng, type World } from './world'
 
@@ -58,10 +58,10 @@ export function runFreeAgency(world: World, o: { final?: boolean } = {}): { sign
       if ((count[t] ?? 0) >= FA_SIGN_PER_WEEK) continue
       const w = replaceable(world, t, world.players[f].position, 'MLB')
       if (!w || ov(f) < ov(w) + FA_SIGN_MARGIN) continue
-      const u = createRng(hashSeed(world.seed, 'ask', f, t)).next() * 2 - 1
-      const ask = Math.round(mv.get(f)! * (1 + FA_ASK_SPREAD * u))
+      const u = createRng(hashSeed(world.seed, 'ask', f, t, world.year)).next() * 2 - 1
+      const ask = Math.max(MIN_SALARY_K, Math.round(mv.get(f)! * (1 + FA_ASK_SPREAD * u)))
       if (payrollRoom(world, t) + salaryOf(world, w) < ask) continue
-      const years = 1 + Math.floor(createRng(hashSeed(world.seed, 'years', f, t)).next() * 5)
+      const years = 1 + Math.floor(createRng(hashSeed(world.seed, 'years', f, t, world.year)).next() * 5)
       signFreeAgent(world, t, f, { salaryK: ask, yearsLeft: years }, 'MLB')
       count[t] = (count[t] ?? 0) + 1
       out.signed.push({ id: f, teamId: t, salaryK: ask })

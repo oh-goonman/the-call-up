@@ -5,7 +5,7 @@ import { runFreeAgency, runGmCheck } from '../../src/career/gm-ai'
 import { releaseToPool } from '../../src/career/freeagents'
 import { overall } from '../../src/career/overall'
 import { payroll, payrollRoom, salaryOf } from '../../src/career/market'
-import { FA_POOL_MAX, FA_RETIRE_AGE, FA_SIGN_MARGIN, FA_SIGN_PER_WEEK, ROSTER_FORTY } from '../../src/career/rules'
+import { FA_POOL_MAX, FA_RETIRE_AGE, FA_SIGN_MARGIN, FA_SIGN_PER_WEEK, MIN_SALARY_K, ROSTER_FORTY } from '../../src/career/rules'
 import { rosterProblems } from '../../src/career/roster'
 import { TEAMS } from '../../src/data/teams'
 import { clubKey, type World } from '../../src/career/world'
@@ -178,6 +178,13 @@ describe('runFreeAgency', () => {
     setAll(w, f, 70)
     runFreeAgency(w)
     expect(w.freeAgents).not.toContain(me)
+  })
+  it('시장가가 최저 연봉인 FA도 요구액은 MIN_SALARY_K 미만이 되지 않는다(음의 스프레드)', () => {
+    const w = newWorld(), fs = pool(w, 8)
+    for (const f of fs) setAll(w, f, 40)
+    const signed = [0, 1, 2, 3].flatMap(() => runFreeAgency(w).signed)
+    expect(signed.length).toBeGreaterThanOrEqual(4)
+    for (const s of signed) { expect(s.salaryK).toBeGreaterThanOrEqual(MIN_SALARY_K); expect(w.status[s.id].contract!.salaryK).toBeGreaterThanOrEqual(MIN_SALARY_K) }
   })
   it('결정적', () => {
     const run = () => { const w = newWorld(); pool(w, 8); for (const t of ids) for (const id of w.forty[t]) if (id !== w.me.playerId) w.status[id].contract = null; for (const t of ids) for (const id of mlbP(w, t)) setAll(w, id, 30); const r = runFreeAgency(w); return { r, s: JSON.stringify(w) } }

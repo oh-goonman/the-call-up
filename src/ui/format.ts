@@ -94,6 +94,7 @@ export const formatSalary = (k: number): string => `${(k / 1000).toFixed(1)}M$`
 
 export function contractLine(world: World, id: string): string {
   const c = world.status[id].contract
+  if (!TEAMS.some(t => world.forty[t.id].includes(id))) return '마이너 계약' // 40인에서 빠진 선수의 옛 계약은 무시
   if (c) return `연봉 ${formatSalary(c.salaryK)} · ${c.yearsLeft}년 남음`
   return TEAMS.some(t => world.forty[t.id].includes(id)) ? `최저 연봉 ${formatSalary(MIN_SALARY_K)}` : '마이너 계약'
 }

@@ -1,14 +1,31 @@
-import { expect, test } from 'vitest'
+import { expect, test, vi } from 'vitest'
 import { newWorld } from './fixtures'
 import { clubKey, type World } from '../../src/career/world'
-import { rosterProblems } from '../../src/career/roster'
+import { addToForty, rosterProblems } from '../../src/career/roster'
 import { stepDay } from '../../src/career/career'
 import { advanceWeek } from '../../src/career/offseason'
-import { payroll, teamBudget } from '../../src/career/market'
+import { payroll, salaryOf, teamBudget } from '../../src/career/market'
 import { fromJson, toJson } from '../../src/save'
 import { TEAMS } from '../../src/data/teams'
 import { ruleDecisions } from '../../src/career/decisions'
-import { FA_POOL_MAX } from '../../src/career/rules'
+import { FA_POOL_MAX, MIN_SALARY_K, SERVICE_DAYS_PER_YEAR } from '../../src/career/rules'
+
+// FA 영입 단계만 떼어 구단별 연봉 총액 변화를 기록한다(같은 주의 트레이드가 비교를 흐리지 않게).
+const faLog: { teamId: string; before: number; after: number; budget: number }[] = []
+vi.mock('../../src/career/gm-ai', async orig => {
+  const m = await orig<typeof import('../../src/career/gm-ai')>()
+  const mk = await import('../../src/career/market')
+  const { TEAMS: T } = await import('../../src/data/teams')
+  return {
+    ...m,
+    runFreeAgency: (w: World, o?: { final?: boolean }) => {
+      const before = T.map(t => mk.payroll(w, t.id))
+      const r = m.runFreeAgency(w, o)
+      T.forEach((t, i) => faLog.push({ teamId: t.id, before: before[i], after: mk.payroll(w, t.id), budget: mk.teamBudget(w, t.id) }))
+      return r
+    },
+  }
+})
 
 const rest = { kind: 'rest' } as const
 const snap = (w: World) => JSON.stringify([w.freeAgents, w.forty, Object.values(w.status).map(s => s.contract)])
@@ -21,12 +38,16 @@ async function playSeason(w: World) {
   expect(w.phase).toBe('offseason')
 }
 
-test('계약·FA 두 시즌: 계약 부여, 풀 정리, 예산 가드, 보존, 내 선수 불가침, 저장 동등성', async () => {
+test('계약·FA 세 시즌(내 선수 40인): 계약 부여, 풀 정리, 예산 가드, 보존, 내 선수 불가침, 저장 동등성', async () => {
   const w = newWorld(1)
+  const me0 = w.me.playerId
+  addToForty(w, w.me.teamId, me0) // 서비스 4년차(조정 대상) 40인 선수
+  w.status[me0].mlbDays = 4 * SERVICE_DAYS_PER_YEAR
+  w.status[me0].contract = { salaryK: MIN_SALARY_K, yearsLeft: 1 }
   const start = Object.keys(w.players).length
   const me = w.me.playerId
   let copy: World | null = null, copyWeeks = 0
-  const offseason = async (second: boolean) => {
+  const offseason = async (first: boolean) => {
     while (w.offseasonWeek < 1) await advanceWeek(w, ruleDecisions)
     expect(w.offseasonWeek).toBe(1)
     await advanceWeek(w, ruleDecisions) // 1주차 정산 -> 2주차
@@ -34,20 +55,21 @@ test('계약·FA 두 시즌: 계약 부여, 풀 정리, 예산 가드, 보존, �
       if (id === me) continue
       expect(w.status[id].contract?.yearsLeft).toBeGreaterThanOrEqual(1)
     }
-    // 내 선수가 40인이면 계약이 유효하고, 아니면(육성 중) 기본 계약(null)
-    if (TEAMS.some(t => w.forty[t.id].includes(me))) expect(w.status[me].contract?.yearsLeft).toBeGreaterThanOrEqual(1)
-    else expect(w.status[me].contract).toBeNull()
+    // 내 선수는 40인이고 서비스가 있으니 유효한 계약이 있다(최저 이상, 1년 이상)
+    expect(TEAMS.some(t => w.forty[t.id].includes(me))).toBe(true)
+    expect(w.status[me].contract!.salaryK).toBeGreaterThanOrEqual(MIN_SALARY_K)
+    expect(w.status[me].contract!.yearsLeft).toBeGreaterThanOrEqual(1)
     const year = w.year
     for (let i = 0; i < 20 && w.phase === 'offseason'; i++) {
       const wk = w.offseasonWeek
-      const before = new Map(TEAMS.map(t => [t.id, payroll(w, t.id)]))
-      if (!second && wk === 3) { const r = fromJson(toJson(w)); expect(r.ok).toBe(true); if (r.ok) { copy = r.world; copyWeeks = 0 } }
+      if (first && wk === 3) { const r = fromJson(toJson(w)); expect(r.ok).toBe(true); if (r.ok) { copy = r.world; copyWeeks = 0 } }
       await advanceWeek(w, ruleDecisions)
-      if (copy) { await advanceWeek(copy, ruleDecisions); copyWeeks++ }
-      if (wk >= 4) for (const t of TEAMS) { // 지출을 늘린 구단은 예산 안에서만(기존 초과분은 허용)
-        const after = payroll(w, t.id)
-        if (after > before.get(t.id)!) expect(after).toBeLessThanOrEqual(teamBudget(w, t.id))
-      }
+      if (first && copy) { await advanceWeek(copy, ruleDecisions); copyWeeks++ }
+      for (const l of faLog) if (l.after > l.before) expect(l.after).toBeLessThanOrEqual(l.budget) // FA 영입으로 지출을 늘린 구단은 예산 안에서만(기존 초과분은 허용)
+      if (wk >= 3) expect(faLog.length).toBeGreaterThan(0)
+      faLog.length = 0
+      if (wk >= 2) expect(rosterProblems(w)).toEqual([])
+      for (const t of TEAMS) for (const id of w.forty[t.id]) expect(salaryOf(w, id)).toBeGreaterThanOrEqual(MIN_SALARY_K)
       expect(w.freeAgents).not.toContain(me)
       expect(w.players[me]).toBeDefined()
     }
@@ -59,7 +81,7 @@ test('계약·FA 두 시즌: 계약 부여, 풀 정리, 예산 가드, 보존, �
   }
 
   await playSeason(w)
-  await offseason(false)
+  await offseason(true)
 
   // 3주차에 저장한 월드를 같은 횟수 진행시킨 결과가 원본(첫 비시즌 끝)과 같다
   expect(copyWeeks).toBeGreaterThan(0)
@@ -73,7 +95,9 @@ test('계약·FA 두 시즌: 계약 부여, 풀 정리, 예산 가드, 보존, �
   }
 
   await playSeason(w)
-  await offseason(true)
+  await offseason(false)
+  await playSeason(w)
+  await offseason(false)
   expect(Object.keys(w.players).length).toBeLessThanOrEqual(start * 1.1)
   expect(TEAMS.every(t => w.clubs[clubKey(t.id, 'MLB')].length === 26)).toBe(true)
 }, 600000)

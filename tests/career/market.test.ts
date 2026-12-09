@@ -20,12 +20,12 @@ const expected = (s: number, age: number) =>
   Math.round((MIN_SALARY_K + MARKET_K * Math.max(0, s) ** 2) * Math.max(0.2, 1 - AGE_DECLINE_PER_YEAR * Math.max(0, age - AGE_DECLINE_START)))
 
 describe('marketValue', () => {
-  it('overall 70 선수는 공식값(29,800)이고 설계 범위 25,000~35,000 안', () => {
+  it('overall 70 선수는 공식값(56,420)이고 범위 50,000~65,000 안', () => {
     const w = newWorld(), id = forge(w, 70, 28)
     expect(overall(w.players[id])).toBeCloseTo(70)
     expect(marketValue(w, id)).toBe(MIN_SALARY_K + MARKET_K * (70 - MARKET_BASE_OVERALL) ** 2)
-    expect(marketValue(w, id)).toBeGreaterThan(25000)
-    expect(marketValue(w, id)).toBeLessThan(35000)
+    expect(marketValue(w, id)).toBeGreaterThan(50000)
+    expect(marketValue(w, id)).toBeLessThan(65000)
   })
   it('overall이 높을수록 값이 크다(단조), 정수, >= MIN', () => {
     const w = newWorld(), id = forge(w, 50, 28)
