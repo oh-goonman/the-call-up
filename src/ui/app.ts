@@ -1,6 +1,8 @@
 import { advanceWeek, fastForward, stepDay, type FastMode } from '../career/career'
 import type { CareerEvent } from '../career/events'
-import { ruleDecisions } from '../career/decisions'
+import { createNpcDecisions } from '../npc/decisions'
+import { createRouter, type Router } from '../llm/route'
+import { loadSettings, sanitizeSettings, saveSettings, type LlmSettings } from '../llm/settings'
 import type { DayReport } from '../career/day'
 import type { MyAction, World } from '../career/world'
 import { saveWorld, type KeyValueStore } from '../save'
@@ -21,6 +23,7 @@ export type Ctx = {
   go(screen: Screen): void; refresh(): void; say(message: string): void; setWorld(w: World | null): void
   /** 하루 진행 같은 비동기 동작: 중복 클릭을 막고, 끝나면 자동 저장하고 다시 그린다. */
   run(fn: () => Promise<void>): Promise<void>
+  settings: LlmSettings; setSettings(s: LlmSettings): void; router: Router
   step(action: MyAction): Promise<void>; fast(mode: FastMode): Promise<void>; week(): Promise<void>
 }
 
@@ -29,6 +32,9 @@ const TABS: [Screen, string][] = [['day', '하루'], ['records', '기록'], ['le
 export function mountApp(root: HTMLElement, store: KeyValueStore): void {
   const ui: UiState = { screen: 'start', message: '', busy: false, lastReport: null, lastEvents: [], stopNote: '', selected: null }
   let world: World | null = null
+  let settings = loadSettings(store)
+  const router = createRouter(() => settings)
+  const decide = (fast = false) => createNpcDecisions(world!, router, { fast })
 
   const render = () => {
     root.replaceChildren()
@@ -58,18 +64,18 @@ export function mountApp(root: HTMLElement, store: KeyValueStore): void {
     ui.lastReport = report; ui.lastEvents = events; ui.stopNote = note; ui.selected = null
   }
   const ctxOf = (): Ctx => ({
-    world, store, ui, go, refresh: render, say: m => { ui.message = m; render() },
+    world, store, ui, settings, router, setSettings: s => { settings = sanitizeSettings(s); saveSettings(store, settings) }, go, refresh: render, say: m => { ui.message = m; render() },
     setWorld: w => { world = w; ui.lastReport = null; ui.lastEvents = []; ui.stopNote = ''; ui.selected = null },
     run,
-    step: action => run(async () => { const r = await stepDay(world!, action, ruleDecisions); take(r.events, r.report) }),
+    step: action => run(async () => { const r = await stepDay(world!, action, decide()); take(r.events, r.report) }),
     fast: mode => run(async () => {
       const before = world!.dayIndex
       const events: CareerEvent[] = []
-      const r = await fastForward(world!, mode, ruleDecisions)
+      const r = await fastForward(world!, mode, decide(true))
       events.push(...world!.news.slice(-Math.min(world!.news.length, 5)).map(n => ({ kind: 'news' as const, text: n.text })))
       take(events, null, `${world!.dayIndex - before}일 진행 · ${STOP_KO[r.stoppedFor]}`)
     }),
-    week: () => run(async () => { take(await advanceWeek(world!, ruleDecisions), null) }),
+    week: () => run(async () => { take(await advanceWeek(world!, decide()), null) }),
   })
   render()
 }

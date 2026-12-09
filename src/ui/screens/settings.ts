@@ -1,6 +1,37 @@
 import { fromJson, saveWorld, SAVE_MESSAGES, toJson } from '../../save'
 import type { Ctx } from '../app'
 import { h } from '../dom'
+import { TASKS } from '../../llm/settings'
+import type { Provider, TaskKind } from '../../llm/route'
+import { settingsErrors } from '../format'
+
+const TASK_KO: Record<TaskKind, string> = { manager: '감독', front: '프런트', coach: '코치', medical: '메디컬', media: '미디어·팬' }
+const WHO_KO: Record<Provider | 'rules', string> = { gemini: 'Gemini', local: '로컬 7B', rules: '규칙' }
+
+function llmPanel(ctx: Ctx): HTMLElement {
+  const d = structuredClone(ctx.settings) // 입력 중인 값. 저장 버튼을 눌러야 반영된다
+  const status = h('p', { className: 'note' })
+  const text = (label: string, get: () => string, set: (v: string) => void, type = 'text') =>
+    h('label', { className: 'field' }, h('span', {}, label), h('input', { type, value: get(), autocomplete: 'off', oninput: (e: Event) => set((e.target as HTMLInputElement).value) }))
+  const ping = (p: Provider) => async () => { status.textContent = '확인 중…'; status.textContent = (await ctx.router.ping(p)) ?? `${WHO_KO[p]}: 연결됐습니다` }
+  return h('section', {}, h('h3', {}, 'LLM'),
+    h('label', {}, h('input', { type: 'checkbox', checked: d.enabled, onchange: (e: Event) => { d.enabled = (e.target as HTMLInputElement).checked } }), ' LLM 사용(끄면 모든 결정이 규칙으로 처리됩니다)'),
+    ...TASKS.map(t => h('label', { className: 'field' }, h('span', {}, `${TASK_KO[t]} 담당`),
+      h('select', { value: d.assign[t], onchange: (e: Event) => { d.assign[t] = (e.target as HTMLSelectElement).value as Provider | 'rules' } },
+        ...(Object.keys(WHO_KO) as (Provider | 'rules')[]).map(k => h('option', { value: k }, WHO_KO[k]))))),
+    text('Gemini API 키', () => d.geminiKey, v => { d.geminiKey = v }, 'password'),
+    text('Gemini 모델', () => d.geminiModel, v => { d.geminiModel = v }),
+    text('Gemini 호출 간격(ms)', () => String(d.geminiMinIntervalMs), v => { d.geminiMinIntervalMs = v.trim() === '' ? Number.NaN : Number(v) }),
+    text('Ollama 주소', () => d.ollamaUrl, v => { d.ollamaUrl = v }),
+    text('Ollama 모델', () => d.ollamaModel, v => { d.ollamaModel = v }),
+    h('div', { className: 'row' },
+      h('button', { onclick: () => { const e = settingsErrors(d); if (e.length) return ctx.say(e.join(' ')); ctx.setSettings(d); ctx.say('LLM 설정을 저장했습니다') } }, 'LLM 설정 저장'),
+      h('button', { onclick: ping('local') }, '로컬 연결 확인(저장한 설정)'), h('button', { onclick: ping('gemini') }, 'Gemini 연결 확인(저장한 설정)')),
+    status,
+    h('p', { className: 'note' }, '무료 플랜에서는 보낸 내용이 Google 제품 개선에 쓰일 수 있습니다(보내는 내용은 게임 상태뿐입니다).'),
+    h('p', { className: 'note' }, 'Gemini 키는 이 브라우저에만 저장되며 저장 파일·내보내기에는 들어가지 않습니다. 이 페이지를 공개 배포하면 키가 노출됩니다.'),
+    h('p', { className: 'note' }, 'Ollama를 쓰려면 환경 변수 OLLAMA_ORIGINS에 이 페이지 주소를 설정해야 합니다.'))
+}
 
 export function renderSettings(ctx: Ctx): HTMLElement {
   const w = ctx.world!
@@ -22,5 +53,5 @@ export function renderSettings(ctx: Ctx): HTMLElement {
       } }, '파일로 내보내기'),
       h('button', { onclick: () => pick.click() }, '파일 불러오기'), pick,
       h('button', { onclick: () => ctx.go('start') }, '처음 화면으로')),
-    h('p', {}, 'LLM 설정은 다음 계획에서 추가됩니다.'))
+    llmPanel(ctx))
 }

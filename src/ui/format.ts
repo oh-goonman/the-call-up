@@ -3,6 +3,8 @@ import type { CareerEvent } from '../career/events'
 import type { BattingLine, PitchingLine } from '../sim/game'
 import { RATING_KO } from '../career/decisions'
 import { dateOfDay } from '../career/schedule'
+import type { LlmSettings } from '../llm/settings'
+import { npcOf, ROLE_KO, type NpcRole } from '../npc/state'
 import { clubKey, type MyAction, type Rating, type World } from '../career/world'
 
 export function formatBatLine(l: BattingLine): string {
@@ -37,6 +39,22 @@ export function standingsRows(world: World, level: Level, league: 'AL' | 'NL'): 
     })
     .sort((a, b) => b.p - a.p || b.w - a.w)
     .map(({ team, w, l, pct }) => ({ team, w, l, pct }))
+}
+
+const NPC_ORDER: NpcRole[] = ['manager', 'coach', 'medical', 'front', 'media']
+/** 소식함의 NPC 표: 소속 팀 기준 5역할. 처음 보는 NPC는 이때 만들어진다. */
+export function formatNpcRows(world: World): { role: string; name: string; trust: number; memory: string[] }[] {
+  return NPC_ORDER.map(r => { const n = npcOf(world, r); return { role: ROLE_KO[r], name: n.name, trust: Math.round(n.trust), memory: [...n.memory] } })
+}
+
+/** 설정 입력의 문제(저장 전에 막는다). */
+export function settingsErrors(s: LlmSettings): string[] {
+  const out: string[] = []
+  if (!/^https?:\/\/\S+$/i.test(s.ollamaUrl.trim())) out.push('Ollama 주소는 http:// 또는 https://로 시작해야 합니다.')
+  if (!(s.geminiMinIntervalMs >= 0 && s.geminiMinIntervalMs <= 60_000)) out.push('호출 간격은 0~60000ms여야 합니다.')
+  if (!s.ollamaModel.trim()) out.push('Ollama 모델 이름이 비어 있습니다.')
+  if (!s.geminiModel.trim()) out.push('Gemini 모델 이름이 비어 있습니다.')
+  return out
 }
 
 export const NATIONALITY_KO: Record<Nationality, string> = {

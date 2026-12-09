@@ -35,3 +35,29 @@ test('standingsRows는 승률 내림차순이고 팀 이름이 한국어', () =>
   expect(standingsRows(w, 'A', 'NL')[0].pct).toBe('.000')
   expect(levelLabel('LAD', 'AAA')).toContain('산하'); expect(ratingLabel('contact')).toBe('컨택')
 })
+
+import { formatNpcRows, settingsErrors } from '../../src/ui/format'
+import { DEFAULT_SETTINGS } from '../../src/llm/settings'
+import { toJson } from '../../src/save'
+
+test('formatNpcRows: 5개 역할, 신뢰도가 0~100 정수', () => {
+  const rows = formatNpcRows(newWorld(1))
+  expect(rows.map(r => r.role)).toEqual(['감독', '코치', '메디컬', '프런트', '기자'])
+  for (const r of rows) { expect(Number.isInteger(r.trust)).toBe(true); expect(r.trust).toBeGreaterThanOrEqual(0); expect(r.trust).toBeLessThanOrEqual(100); expect(r.name).toContain(' ') }
+})
+test('formatNpcRows: 팀이 바뀌면 다른 이름', () => {
+  const w = newWorld(1), a = formatNpcRows(w).map(r => r.name)
+  w.me.teamId = w.me.teamId === 'NYY' ? 'LAD' : 'NYY'
+  expect(formatNpcRows(w).map(r => r.name)).not.toEqual(a)
+})
+test('settingsErrors: 정상은 빈 배열, javascript: 주소·범위 밖 간격·빈 모델은 문제를 돌려준다', () => {
+  expect(settingsErrors(DEFAULT_SETTINGS)).toEqual([])
+  expect(settingsErrors({ ...DEFAULT_SETTINGS, ollamaUrl: 'javascript:alert(1)' })).toHaveLength(1)
+  expect(settingsErrors({ ...DEFAULT_SETTINGS, geminiMinIntervalMs: 999_999 })).toHaveLength(1)
+  expect(settingsErrors({ ...DEFAULT_SETTINGS, geminiMinIntervalMs: Number.NaN })).toHaveLength(1)
+  expect(settingsErrors({ ...DEFAULT_SETTINGS, ollamaModel: ' ', geminiModel: '' })).toHaveLength(2)
+})
+test('월드 JSON에는 설정·Gemini 키가 들어가지 않는다', () => {
+  const w = newWorld(1)
+  expect(toJson(w)).not.toContain('geminiKey')
+})
