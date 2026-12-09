@@ -31,7 +31,7 @@ export const BATTER_STYLES: Table<BatterStyles> = {
       dist: { GB: 0.4, LD: 0.27, FB: 0.26, PU: 0.07, pull: 0.38 }, pa: { hr: 0.95 } },
   },
   s2: {
-    firstPitch: { nameKo: '초구공략', originalKo: '적극적 초구 공략형', pa: { inPlay: 1.1, bb: 0.9, k: 0.9, pitches: 0.9 } },
+    firstPitch: { nameKo: '초구공략', originalKo: '적극적 초구 공략형', pa: { bb: 0.9, k: 0.9, pitches: 0.9 } },
     grind: { nameKo: '끈질김', originalKo: '투수 괴롭히기·투구수 유도형', pa: { pitches: 1.15, k: 1.05, bb: 1.1 } },
     speed: { nameKo: '기동력', originalKo: '기동력·작전 연계형', pa: { steal: 1.15, tactic: 1.1, advance: 1.1, dp: 0.9, hard: 0.95 } },
     guess: { nameKo: '노림수', originalKo: '노림수·존 설정형' },

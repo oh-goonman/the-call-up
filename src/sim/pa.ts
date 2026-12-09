@@ -1,0 +1,93 @@
+import type { Rng } from './rng'
+import type { BattedBallType, BatRating, PitchRating, PitcherStyles, Player, Quality } from './types'
+import { BATTER_STYLES, PITCHER_STYLES, type PaMods } from './styles'
+import { HIT_TABLE, LEAGUE, PITCHES_BY_OUTCOME, RATING_BETA } from './league'
+import { hrMultiplier, type Weather } from './weather'
+
+export type { Quality }
+export type PaOutcome = 'K' | 'BB' | 'HBP' | '1B' | '2B' | '3B' | 'HR' | 'OUT'
+export type PaContext = {
+  batter: Player; pitcher: Player; defenseFielding: number; weather: Weather
+  clutch: boolean; timesFaced: number; guessTarget: PitcherStyles['s1'] | null; postseason: boolean
+}
+export type PaResult = { outcome: PaOutcome; bbType: BattedBallType | null; quality: Quality | null; pitches: number }
+
+const toOdds = (p: number) => p / (1 - p)
+
+export const ratingToOdds = (rating: number, leagueRate: number): number =>
+  toOdds(leagueRate) * Math.exp((RATING_BETA * (rating - 50)) / 50)
+
+export function log5(batterOdds: number, pitcherOdds: number, leagueRate: number): number {
+  const o = (batterOdds * pitcherOdds) / toOdds(leagueRate)
+  return o / (1 + o)
+}
+
+function draw<T extends string>(rng: Rng, probs: Record<T, number>): T {
+  const entries = Object.entries(probs) as [T, number][]
+  const total = entries.reduce((s, [, v]) => s + v, 0)
+  let x = rng.next() * total
+  for (const [k, v] of entries) if ((x -= v) < 0) return k
+  return entries[entries.length - 1][0]
+}
+
+/** 양쪽 스타일의 배수 목록과 능력치 가감을 모은다 */
+function styleMods(ctx: PaContext) {
+  const b = ctx.batter.batStyles, p = ctx.pitcher.pitchStyles!
+  const list: PaMods[] = [
+    BATTER_STYLES.s1[b.s1].pa, BATTER_STYLES.s2[b.s2].pa,
+    PITCHER_STYLES.s1[p.s1].pa, PITCHER_STYLES.s2[p.s2].pa,
+  ].filter((m): m is PaMods => !!m)
+  const bClutch = ctx.clutch ? BATTER_STYLES.s3[b.s3].clutch : undefined
+  const pClutch = ctx.clutch ? PITCHER_STYLES.s3[p.s3].clutch : undefined
+  if (bClutch) list.push(bClutch)
+  if (pClutch) list.push(pClutch)
+
+  const mult = (key: Exclude<keyof PaMods, 'ratingDelta'>) => list.reduce((m, x) => m * (x[key] ?? 1), 1)
+  const batterDelta = (BATTER_STYLES.s2[b.s2].pa?.ratingDelta ?? 0) + (bClutch?.ratingDelta ?? 0) + (pClutch?.ratingDelta ?? 0) // 심리전은 타자에게
+  const pitcherDelta = (PITCHER_STYLES.s2[p.s2].pa?.ratingDelta ?? 0) + (ctx.postseason && p.s2 === 'maxEffort' ? 3 : 0)
+  return { mult, batterDelta, pitcherDelta }
+}
+
+export function resolvePa(ctx: PaContext, rng: Rng): PaResult {
+  const { mult, batterDelta, pitcherDelta } = styleMods(ctx)
+  const bat = (k: BatRating) => ctx.batter.bat[k] + batterDelta
+  const pit = (k: PitchRating) => ctx.pitcher.pitch![k] + pitcherDelta
+  const pitches = (base: number) => Math.max(1, Math.round(base * mult('pitches')))
+
+  // 1단계: 승부 결과
+  let k = log5(ratingToOdds(100 - bat('contact'), LEAGUE.k), ratingToOdds((pit('stuff') + pit('velocity')) / 2, LEAGUE.k), LEAGUE.k) * mult('k')
+  let bb = log5(ratingToOdds(bat('eye'), LEAGUE.bb), ratingToOdds(100 - pit('control'), LEAGUE.bb), LEAGUE.bb) * mult('bb')
+  const hbp = LEAGUE.hbp
+  const inPlay = Math.min(0.95, (1 - k - bb - hbp) * mult('inPlay'))
+  const scale = (1 - hbp - inPlay) / (k + bb)
+  k *= scale; bb *= scale
+
+  const first = draw(rng, { K: k, BB: bb, HBP: hbp, BIP: inPlay })
+  if (first !== 'BIP') return { outcome: first, bbType: null, quality: null, pitches: pitches(PITCHES_BY_OUTCOME[first]) }
+
+  // 2단계: 타구 종류
+  const types: BattedBallType[] = ['GB', 'LD', 'FB', 'PU']
+  const bbType = draw(rng, Object.fromEntries(types.map(t =>
+    [t, (ctx.batter.dist[t] * ctx.pitcher.dist[t]) / LEAGUE.dist[t]])) as Record<BattedBallType, number>)
+
+  // 3단계: 타구 질
+  const edge = Math.exp((bat('power') - (pit('stuff') + pit('movement')) / 2) / 50)
+  let weakMult = mult('weak')
+  if (ctx.pitcher.pitchStyles!.s1 === 'funky' && ctx.timesFaced >= 3) weakMult = (weakMult / 1.2) * 1.05
+  let hardMult = mult('hard')
+  if (ctx.batter.batStyles.s2 === 'guess' && ctx.guessTarget) hardMult *= ctx.guessTarget === ctx.pitcher.pitchStyles!.s1 ? 1.25 : 0.92
+  const q = LEAGUE.quality
+  const quality = draw(rng, {
+    weak: (q.weak / edge) * weakMult, medium: q.medium, hard: q.hard * edge * hardMult, barrel: q.barrel * edge * hardMult,
+  })
+
+  // 결과
+  const cell = HIT_TABLE[bbType][quality]
+  const result = (outcome: PaOutcome): PaResult => ({ outcome, bbType, quality, pitches: pitches(PITCHES_BY_OUTCOME.BIP) })
+  if (rng.next() < cell.hr * hrMultiplier(ctx.weather) * mult('hr')) return result('HR')
+  let hitP = cell.hit * (1 - 0.003 * (ctx.defenseFielding - 50)) * mult('hit')
+  if (bbType === 'GB' && (quality === 'weak' || quality === 'medium') && bat('speed') >= 60) hitP += (bat('speed') - 60) * 0.004
+  if (rng.next() >= hitP) return result('OUT')
+  if (rng.next() >= cell.xbh) return result('1B')
+  return result(rng.next() < cell.triple ? '3B' : '2B')
+}
