@@ -119,19 +119,26 @@ export function settleSeason(world: World): void {
 const isP = (world: World, id: string): boolean => world.players[id].position === 'P'
 const byId = (a: string, b: string): number => (a < b ? -1 : 1)
 
-/** 같은 종류의 부상 없는 마이너 최고 선수를 MLB 클럽으로 올리고 40인에 넣는다. AAA부터 아래로 찾는다. */
-function callUp(world: World, teamId: string, pitcher: boolean): void {
-  const mlb = world.clubs[clubKey(teamId, 'MLB')]
-  for (const lv of [...LEVELS].reverse().slice(1)) {
-    const club = world.clubs[clubKey(teamId, lv)]
-    const cands = club.filter(id => isP(world, id) === pitcher && id !== world.me.playerId && world.status[id].injury === null)
-    if (!cands.length) continue
-    const best = cands.reduce((a, b) => (overall(world.players[b]) > overall(world.players[a]) ? b : a))
-    club.splice(club.indexOf(best), 1); mlb.push(best)
-    addToForty(world, teamId, best)
-    return
+/** 같은 종류의 부상 없는 마이너 최고 선수(내 선수·웨이버 대기자 제외)와 그 클럽. AAA부터 아래로 찾고, 야수는 `position`이 있으면 같은 포지션을 먼저 찾는다. */
+export function bestMinor(world: World, teamId: string, pitcher: boolean, position?: string): { id: string; club: string[] } | null {
+  const wait = new Set(world.waivers.map(w => w.id))
+  for (const pos of position && !pitcher ? [position, null] : [null]) {
+    for (const lv of [...LEVELS].reverse().slice(1)) {
+      const club = world.clubs[clubKey(teamId, lv)]
+      const cands = club.filter(id => isP(world, id) === pitcher && (!pos || world.players[id].position === pos)
+        && id !== world.me.playerId && !wait.has(id) && world.status[id].injury === null)
+      if (cands.length) return { id: cands.reduce((a, b) => (overall(world.players[b]) > overall(world.players[a]) ? b : a)), club }
+    }
   }
-  throw new Error(`대체 콜업할 선수가 없습니다: ${teamId}`)
+  return null
+}
+
+/** 같은 종류의 부상 없는 마이너 최고 선수를 MLB 클럽으로 올리고 40인에 넣는다. */
+function callUp(world: World, teamId: string, pitcher: boolean): void {
+  const best = bestMinor(world, teamId, pitcher)
+  if (!best) throw new Error(`대체 콜업할 선수가 없습니다: ${teamId}`)
+  best.club.splice(best.club.indexOf(best.id), 1); world.clubs[clubKey(teamId, 'MLB')].push(best.id)
+  addToForty(world, teamId, best.id)
 }
 
 /** IL에서 돌아온 선수 대신 같은 종류의 비IL MLB 현역 중 overall 최저를 AAA로 보낸다(40인에는 남는다). */

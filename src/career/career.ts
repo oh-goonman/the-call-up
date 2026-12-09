@@ -9,6 +9,7 @@ import { hitterValue } from './overall'
 import { stopEvent, type CareerEvent } from './events'
 import { applyFront, perfBonus } from './offseason'
 import { clearIL, processIL, settleSeason } from './roster'
+import { resolveWaivers } from './waivers'
 import { positionCandidates } from './positions'
 import { playPostseasonDay, postseasonTeams, seedPostseason, seriesGame } from './postseason'
 import { POSITION_KO } from './rules'
@@ -143,6 +144,9 @@ export async function stepDay(world: World, action: MyAction, decisions: Decisio
   const il = processIL(world) // 포스트시즌에도 다 나은 선수가 복귀하도록 비시즌 전까지 매일
   if (il.placed.includes(me.playerId)) note('injury', '부상자 명단에 올랐습니다')
   if (il.activated.includes(me.playerId)) note('recovered', '부상자 명단에서 돌아왔습니다')
+  const wv = resolveWaivers(world)
+  if (wv.claimed.some(c => c.id === me.playerId)) note('trade', '웨이버 청구로 다른 구단으로 옮겼습니다')
+  if (wv.outrighted.includes(me.playerId)) note('demotion', '아웃라이트로 40인 명단에서 제외됐습니다')
 
   const t = tone(report)
   if (t) {
