@@ -2,7 +2,7 @@ import type { Level } from '../data/teams'
 import { simulateGame, type BattingLine, type GameResult, type PitchingLine, type TeamGameSide } from '../sim/game'
 import type { InjurySpec } from './world'
 import type { Weather } from '../sim/weather'
-import { buildSide } from './lineup'
+import { buildSide, reorderLineup } from './lineup'
 import { findMakeupDay, weatherFor, type ScheduledGame } from './schedule'
 import { conditionDelta, midpointDays, pitcherRest, rollInjury } from './status'
 import { addBatting, addPitching, clubKey, statOf, worldRng, type World } from './world'
@@ -25,10 +25,14 @@ function enoughPlayers(world: World, teamId: string, level: Level): boolean {
 }
 
 /** 경기 한 번을 시뮬레이션하고 기록·피로·부상을 반영한다. 우천 판정은 호출한 쪽이 한다. */
-export function playScheduledGame(world: World, g: ScheduledGame, day: number, o: { makeup: boolean; postseason: boolean }): { result: GameResult; weather: Weather } | null {
+export function playScheduledGame(world: World, g: ScheduledGame, day: number, o: { makeup: boolean; postseason: boolean; myOrder?: string[] }): { result: GameResult; weather: Weather } | null {
   if (!enoughPlayers(world, g.home, g.level) || !enoughPlayers(world, g.away, g.level)) return null
   const rng = worldRng(world)
-  const home = buildSide(world, g.home, g.level, day), away = buildSide(world, g.away, g.level, day)
+  let home = buildSide(world, g.home, g.level, day), away = buildSide(world, g.away, g.level, day)
+  if (o.myOrder) { // 감독이 정한 타순(내 팀 쪽만, 순열일 때만)
+    if (g.home === world.me.teamId) home = reorderLineup(home, o.myOrder) ?? home
+    else if (g.away === world.me.teamId) away = reorderLineup(away, o.myOrder) ?? away
+  }
   const condition: Record<string, number> = {}
   for (const p of [...sidePlayers(home), ...sidePlayers(away)]) {
     const st = world.status[p.id]
@@ -95,7 +99,7 @@ function makeupDayFor(world: World, day: number, g: ScheduledGame): number | nul
   }
 }
 
-export function playDay(world: World): DayReport {
+export function playDay(world: World, o: { myOrder?: string[] } = {}): DayReport {
   const day = world.dayIndex
   const entry = world.schedule[day]
   const me = world.me
@@ -105,7 +109,7 @@ export function playDay(world: World): DayReport {
   const mine = (g: ScheduledGame) => g.level === me.level && (g.home === me.teamId || g.away === me.teamId)
 
   const run = (g: ScheduledGame, makeup: boolean) => {
-    const out = playScheduledGame(world, g, day, { makeup, postseason: false })
+    const out = playScheduledGame(world, g, day, { makeup, postseason: false, myOrder: mine(g) ? o.myOrder : undefined })
     if (!out) return
     report.games++
     for (const id of appeared(out.result)) played.add(id)

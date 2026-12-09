@@ -43,3 +43,14 @@ test('parseMedia: ±5 이내 정수, 톤과 반대 방향은 거부', () => {
   expect(parseMedia('bad')({ popularityDelta: -5, line: 'a' })).not.toBeNull()
   expect(parseMedia('bad')({ popularityDelta: -2.5, line: 'a' })).toBeNull()
 })
+
+import { parseLineup } from '../../src/npc/schemas'
+test('parseLineup: 순열만 통과 — 중복·누락·낯선 id·길이 불일치는 null', () => {
+  const ids = ['a', 'b', 'c']
+  expect(parseLineup(ids)({ order: ['c', 'a', 'b'], line: 'x' })).toEqual({ order: ['c', 'a', 'b'], line: 'x' })
+  expect(parseLineup(ids)({ order: ['a', 'a', 'b'], line: 'x' })).toBeNull()
+  expect(parseLineup(ids)({ order: ['a', 'b'], line: 'x' })).toBeNull()
+  expect(parseLineup(ids)({ order: ['a', 'b', 'z'], line: 'x' })).toBeNull()
+  expect(parseLineup(ids)({ order: ['a', 'b', 3], line: 'x' })).toBeNull()
+  expect(parseLineup(ids)({ order: 'abc' })).toBeNull()
+})

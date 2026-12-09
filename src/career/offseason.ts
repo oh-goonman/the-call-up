@@ -2,6 +2,7 @@ import { createRng } from '../sim/rng'
 import { LEVELS, teamDisplayName, TEAMS, type Level } from '../data/teams'
 import { BASE_DIST, BATTER_STYLES, PITCHER_STYLES } from '../sim/styles'
 import type { BatterStyles, PitcherStyles, Player } from '../sim/types'
+import { noteFront, adjustTrust, remember } from '../npc/state'
 import type { Decisions } from './decisions'
 import type { CareerEvent } from './events'
 import { jitterDist } from './generate'
@@ -42,8 +43,8 @@ export function moveMe(world: World, to: Level): void {
 export function respondPosition(world: World, accept: boolean): void {
   const offer = world.me.pendingOffer
   if (!offer) return
-  if (accept) acceptCandidate(world, world.me.playerId, offer)
-  else declineCandidate(world)
+  if (accept) { acceptCandidate(world, world.me.playerId, offer); adjustTrust(world, 'manager', 2); remember(world, 'manager', '포지션 권유를 받아들임') }
+  else { declineCandidate(world); adjustTrust(world, 'manager', -3); remember(world, 'manager', '포지션 권유를 거절함') }
 }
 
 export function requestRetire(world: World): void {
@@ -129,15 +130,15 @@ export async function advanceWeek(world: World, decisions: Decisions): Promise<C
     const p = me(world)
     const r = await decisions.front({ player: p, level: world.me.level, perfBonus: perfBonus(world, p.id), age: p.age })
     const i = LEVELS.indexOf(world.me.level)
-    if (r.move === 'promote' && i < LEVELS.length - 1) { moveMe(world, LEVELS[i + 1]); note('promotion', `${teamDisplayName(world.me.teamId, world.me.level)}(으)로 승격했습니다. ${r.line}`) }
-    else if (r.move === 'demote' && i > 0) { moveMe(world, LEVELS[i - 1]); note('demotion', `${teamDisplayName(world.me.teamId, world.me.level)}(으)로 내려갑니다. ${r.line}`) }
+    if (r.move === 'promote' && i < LEVELS.length - 1) { moveMe(world, LEVELS[i + 1]); noteFront(world, 'promote'); note('promotion', `${teamDisplayName(world.me.teamId, world.me.level)}(으)로 승격했습니다. ${r.line}`) }
+    else if (r.move === 'demote' && i > 0) { moveMe(world, LEVELS[i - 1]); noteFront(world, 'demote'); note('demotion', `${teamDisplayName(world.me.teamId, world.me.level)}(으)로 내려갑니다. ${r.line}`) }
   } else if (week === 3) note('news', '플레이스타일을 바꿀 수 있는 마지막 주입니다')
   else if (week === 4) {
     const p = me(world)
     const candidates = p.position === 'P' || world.me.pendingOffer ? [] : positionCandidates(world, p.id)
     if (candidates.length) {
       const r = await decisions.positionAdvice({ player: p, candidates })
-      if (r.pick) { world.me.pendingOffer = r.pick; note('positionOffer', r.line || '감독이 포지션 변경을 권합니다') }
+      if (r.pick) { world.me.pendingOffer = r.pick; remember(world, 'manager', '포지션 변경·확대를 권함'); note('positionOffer', r.line || '감독이 포지션 변경을 권합니다') }
     }
   } else if (week === 5) {
     startNextSeason(world)

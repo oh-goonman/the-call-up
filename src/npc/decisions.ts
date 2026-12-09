@@ -3,7 +3,7 @@ import { weakestRatings } from '../career/training'
 import type { World } from '../career/world'
 import type { Router } from '../llm/route'
 import { buildRequest, playerBrief } from './prompts'
-import { coachSchema, frontSchema, mediaSchema, medicalSchema, parseCoach, parseFront, parseMedia, parseMedical, parsePosition, positionSchema } from './schemas'
+import { coachSchema, frontSchema, lineupSchema, mediaSchema, medicalSchema, parseCoach, parseFront, parseLineup, parseMedia, parseMedical, parsePosition, positionSchema } from './schemas'
 
 /** LLM 결정을 시도하고, 못 쓰면(담당 없음·실패·검증 탈락) 규칙 결정을 쓴다. 대사만 못 쓰면 규칙 대사로 바꾼다. */
 export function createNpcDecisions(world: World, router: Router, o: { fast?: boolean } = {}): Decisions {
@@ -33,6 +33,13 @@ export function createNpcDecisions(world: World, router: Router, o: { fast?: boo
       if (!ctx.candidates.length) return rule
       const cands = ctx.candidates.map((c, i) => ({ index: i, ...c }))
       const r = await router.ask('manager', buildRequest(world, 'manager', { player: playerBrief(ctx.player), candidates: cands }, '후보 중 하나를 권하거나(index) 권하지 않으면 -1을 고르세요.', positionSchema(cands.length)), parsePosition(ctx.candidates), { fast })
+      return withLine(r, rule, rule)
+    },
+    async lineup(ctx) {
+      const rule = await ruleDecisions.lineup(ctx)
+      const ids = ctx.order.map(x => x.id)
+      if (ids.length !== 9) return rule
+      const r = await router.ask('manager', buildRequest(world, 'manager', { lineup: ctx.order, myId: ctx.myId }, '오늘 타순(1~9번)을 id 순서로 정하세요. 선수는 바꿀 수 없습니다.', lineupSchema(ids.length)), parseLineup(ids), { fast })
       return withLine(r, rule, rule)
     },
     async media(ctx) {

@@ -1,12 +1,16 @@
 import { LEVELS, TEAMS, teamDisplayName, type Level } from '../data/teams'
 import type { Weather } from '../sim/weather'
 import { computeAwards, playAllStarGame, selectAllStars } from './awards'
+import { adjustTrust, noteFront, npcOf, remember } from '../npc/state'
 import type { Decisions } from './decisions'
 import { playDay, type DayReport } from './day'
+import { buildSide } from './lineup'
+import { hitterValue } from './overall'
 import { stopEvent, type CareerEvent } from './events'
 import { moveMe, perfBonus } from './offseason'
 import { positionCandidates } from './positions'
 import { playPostseasonDay, postseasonTeams, seedPostseason, seriesGame } from './postseason'
+import { POSITION_KO } from './rules'
 import { dateOfDay, weatherFor, type ScheduledGame } from './schedule'
 import { applyAction, validateAction, weakestRatings } from './training'
 import { addNews, clubKey, statOf, type MyAction, type Phase, type World } from './world'
@@ -68,7 +72,28 @@ function summarize(report: DayReport): string {
   return b ? `${b.ab}타수 ${b.h}안타${b.hr ? ` ${b.hr}홈런` : ''}` : `${(p!.outs / 3).toFixed(1)}이닝 ${p!.r}실점`
 }
 
-export async function stepDay(world: World, action: MyAction, decisions: Decisions): Promise<StepResult> {
+/** 오늘 내 팀 경기가 있으면 감독에게 타순을 묻는다. 감독 대사 이벤트는 항상 하나 만든다. 결정은 상태를 바꾸지 않는다. */
+async function askLineup(world: World, decisions: Decisions): Promise<{ order: string[] | null; event: CareerEvent } | null> {
+  const tg = todaysGame(world)
+  if (!tg || weatherFor(world.seed, world.year, world.dayIndex, tg.g, tg.makeup).rain) return null
+  const me = world.me
+  let side
+  try { side = buildSide(world, me.teamId, me.level, world.dayIndex) } catch { return null }
+  const order = side.lineup.map(s => ({
+    id: s.player.id, name: s.player.name, position: s.position, bats: s.player.bats,
+    contact: s.player.bat.contact, power: s.player.bat.power, eye: s.player.bat.eye, speed: s.player.bat.speed, value: Math.round(hitterValue(s.player)),
+  }))
+  const r = await decisions.lineup({ order, myId: me.playerId })
+  const final = r.order ?? order.map(x => x.id)
+  const slot = final.indexOf(me.playerId)
+  const spot = side.lineup.find(s => s.player.id === me.playerId)
+  const template = slot >= 0 ? `오늘은 ${slot + 1}번 ${POSITION_KO[spot!.position]}(으)로 나갑니다.`
+    : side.startingPitcher.id === me.playerId ? '오늘 선발로 나갑니다.' : '오늘은 벤치에서 대기합니다.'
+  const text = r.line && (slot >= 0 || side.startingPitcher.id === me.playerId) ? `${npcOf(world, 'manager').name} 감독: "${r.line}"` : template
+  return { order: r.order, event: { kind: 'npc', text } }
+}
+
+export async function stepDay(world: World, action: MyAction, decisions: Decisions, o: { fast?: boolean } = {}): Promise<StepResult> {
   const events: CareerEvent[] = []
   const me = world.me
   if (me.retired) return { report: null, events }
@@ -78,6 +103,10 @@ export async function stepDay(world: World, action: MyAction, decisions: Decisio
   const note = (kind: CareerEvent['kind'], text: string) => { addNews(world, text); events.push({ kind, text }) }
   const player = () => world.players[me.playerId], status = () => world.status[me.playerId]
 
+  // 코치 신뢰도: 훈련하면 조금 오르고, 멀쩡한데 쉬면 조금 내린다
+  if (action.kind === 'coach') adjustTrust(world, 'coach', 1)
+  else if (action.kind === 'rest') { if (!status().injury) adjustTrust(world, 'coach', -0.2) }
+  else adjustTrust(world, 'coach', 0.2)
   if (action.kind === 'coach') {
     const r = await decisions.coachAdvice({ player: player(), weakest: weakestRatings(player()) })
     me.coachBonus = r.rating; note('news', r.line)
@@ -93,7 +122,12 @@ export async function stepDay(world: World, action: MyAction, decisions: Decisio
       if ([...world.allStars.AL, ...world.allStars.NL].includes(me.playerId)) events.push({ kind: 'allstar', text: '올스타에 선정됐습니다' })
     }
     if (kind === 'allstar') playAllStarGame(world)
-    report = playDay(world)
+    let myOrder: string[] | undefined
+    if (!o.fast) {
+      const l = await askLineup(world, decisions)
+      if (l) { events.push(l.event); myOrder = l.order ?? undefined }
+    }
+    report = playDay(world, { myOrder })
   } else {
     playPostseasonDay(world)
   }
@@ -102,6 +136,7 @@ export async function stepDay(world: World, action: MyAction, decisions: Decisio
   if (inj && !hadInjury) {
     const m = await decisions.medical({ injury: inj.spec, fatigue: status().fatigue })
     inj.daysLeft = clamp(Math.round(m.recoveryDays), inj.spec.minDays, inj.spec.maxDays)
+    remember(world, 'medical', `${inj.name}으로 쉬어야 함`)
     note('injury', m.line)
   } else if (hadInjury && !inj) note('recovered', '부상에서 회복했습니다')
 
@@ -109,6 +144,8 @@ export async function stepDay(world: World, action: MyAction, decisions: Decisio
   if (t) {
     const m = await decisions.media({ tone: t, summary: summarize(report!) })
     me.popularity = clamp(me.popularity + m.popularityDelta, 0, 100)
+    const d = dateOfDay(report!.dayIndex), memo = `${d.month}월 ${d.dom}일 ${summarize(report!)}`
+    adjustTrust(world, 'manager', t === 'great' ? 2 : -1); remember(world, 'manager', memo); remember(world, 'media', memo)
     note('news', m.line)
   }
 
@@ -116,12 +153,12 @@ export async function stepDay(world: World, action: MyAction, decisions: Decisio
     const p = player()
     const r = await decisions.front({ player: p, level: me.level, perfBonus: perfBonus(world, p.id), age: p.age })
     const i = LEVELS.indexOf(me.level)
-    if (r.move === 'promote' && i < LEVELS.length - 1) { moveMe(world, LEVELS[i + 1]); note('promotion', `${teamDisplayName(me.teamId, me.level)}(으)로 승격했습니다. ${r.line}`) }
-    else if (r.move === 'demote' && i > 0) { moveMe(world, LEVELS[i - 1]); note('demotion', `${teamDisplayName(me.teamId, me.level)}(으)로 내려갑니다. ${r.line}`) }
+    if (r.move === 'promote' && i < LEVELS.length - 1) { moveMe(world, LEVELS[i + 1]); noteFront(world, 'promote'); note('promotion', `${teamDisplayName(me.teamId, me.level)}(으)로 승격했습니다. ${r.line}`) }
+    else if (r.move === 'demote' && i > 0) { moveMe(world, LEVELS[i - 1]); noteFront(world, 'demote'); note('demotion', `${teamDisplayName(me.teamId, me.level)}(으)로 내려갑니다. ${r.line}`) }
     const candidates = p.position === 'P' || me.pendingOffer ? [] : positionCandidates(world, p.id)
     if (candidates.length) {
       const a = await decisions.positionAdvice({ player: p, candidates })
-      if (a.pick) { me.pendingOffer = a.pick; note('positionOffer', a.line || '감독이 포지션 변경을 권합니다') }
+      if (a.pick) { me.pendingOffer = a.pick; remember(world, 'manager', '포지션 변경·확대를 권함'); note('positionOffer', a.line || '감독이 포지션 변경을 권합니다') }
     }
   }
 
@@ -152,7 +189,7 @@ export async function fastForward(world: World, mode: FastMode, decisions: Decis
     const hasGame = todaysGame(world) !== null
     let action: MyAction = world.status[world.me.playerId].injury ? { kind: 'rest' } : hasGame ? world.me.routine.gameDay : world.me.routine.offDay
     if (validateAction(world, action) !== null) action = { kind: 'rest' }
-    const { events } = await stepDay(world, action, decisions)
+    const { events } = await stepDay(world, action, decisions, { fast: true })
     days++
     if (days % 7 === 0) await new Promise(r => setTimeout(r)) // 브라우저가 화면을 그릴 틈을 준다
     const ev = stopEvent(events)

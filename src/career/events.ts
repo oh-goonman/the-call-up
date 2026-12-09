@@ -1,4 +1,4 @@
-export type CareerEvent = { kind: 'injury' | 'recovered' | 'promotion' | 'demotion' | 'allstar' | 'postseason' | 'phase' | 'award' | 'positionOffer' | 'retired' | 'news'; text: string }
+export type CareerEvent = { kind: 'injury' | 'recovered' | 'promotion' | 'demotion' | 'allstar' | 'postseason' | 'phase' | 'award' | 'positionOffer' | 'retired' | 'news' | 'npc'; text: string }
 
 /** 빠르게 넘기기를 멈추게 하는 이벤트 종류. */
 export const STOP_KINDS: CareerEvent['kind'][] = ['injury', 'promotion', 'demotion', 'allstar', 'postseason', 'positionOffer', 'retired', 'phase']

@@ -1,0 +1,84 @@
+import { dayBrief, respondPosition, stepDay, stopEvent } from '../../src/career/career'
+import { ruleDecisions, type Decisions } from '../../src/career/decisions'
+import { reorderLineup, buildSide } from '../../src/career/lineup'
+import type { World } from '../../src/career/world'
+import { npcOf } from '../../src/npc/state'
+import { newWorld, pitcherInput } from './fixtures'
+
+const REST = { kind: 'rest' } as const
+async function toGameDay(w: World, wantNoGame = false): Promise<void> {
+  for (let i = 0; i < 40; i++) {
+    const b = dayBrief(w)
+    if (wantNoGame ? !b.game : b.game && !b.game.weather?.rain) return
+    await stepDay(w, REST, ruleDecisions, { fast: true })
+  }
+  throw new Error('원하는 날을 찾지 못했습니다')
+}
+const spy = (over: Partial<Decisions> = {}) => { const calls: string[][] = []; return { calls, d: { ...ruleDecisions, async lineup(ctx) { calls.push(ctx.order.map(x => x.id)); return over.lineup ? over.lineup(ctx) : ruleDecisions.lineup(ctx) }, ...over, } as Decisions } }
+const snap = (w: World) => JSON.stringify({ s: w.stats, st: w.standings, r: w.rngState })
+
+test('경기 있는 날 감독에게 타순을 묻고 npc 이벤트가 나온다(뉴스에는 쌓이지 않는다)', async () => {
+  const w = newWorld(1); await toGameDay(w)
+  const { d, calls } = spy(); const news = w.news.length
+  const { events } = await stepDay(w, REST, d)
+  expect(calls).toHaveLength(1); expect(calls[0]).toHaveLength(9)
+  const e = events.find(x => x.kind === 'npc')!
+  expect(e.text).toMatch(/번 .+\(으\)로 나갑니다|벤치에서 대기/)
+  expect(w.news.slice(news).some(n => n.text === e.text)).toBe(false)
+  expect(stopEvent([e])).toBeNull()
+})
+test('LLM 대사가 있으면 감독 이름과 함께 나온다', async () => {
+  const w = newWorld(1); await toGameDay(w)
+  const { d } = spy({ lineup: async () => ({ order: null, line: '오늘도 잘 부탁합니다' }) })
+  const { events } = await stepDay(w, REST, d)
+  const t = events.find(x => x.kind === 'npc')!.text
+  expect(t === `${npcOf(w, 'manager').name} 감독: "오늘도 잘 부탁합니다"` || t.includes('벤치')).toBe(true)
+})
+test('유효한 order는 경기에 반영되고, 순열이 아닌 order는 무시된다(규칙 타순과 결과가 같다)', async () => {
+  const mk = async () => { const w = newWorld(1); await toGameDay(w); return w }
+  const base = await mk(), reversed = await mk(), bad = await mk(), dup = await mk()
+  await stepDay(base, REST, ruleDecisions)
+  await stepDay(reversed, REST, spy({ lineup: async c => ({ order: c.order.map(x => x.id).reverse(), line: '' }) }).d)
+  await stepDay(bad, REST, spy({ lineup: async () => ({ order: ['x', 'y'], line: '' }) }).d)
+  await stepDay(dup, REST, spy({ lineup: async c => ({ order: Array(9).fill(c.order[0].id), line: '' }) }).d)
+  expect(snap(reversed)).not.toBe(snap(base))
+  expect(snap(bad)).toBe(snap(base)); expect(snap(dup)).toBe(snap(base))
+})
+test('reorderLineup: 순열만 허용, 다른 팀 선수가 섞이면 null', () => {
+  const w = newWorld(1), side = buildSide(w, w.me.teamId, w.me.level, 0)
+  const ids = side.lineup.map(s => s.player.id)
+  expect(reorderLineup(side, [...ids].reverse())!.lineup.map(s => s.player.id)).toEqual([...ids].reverse())
+  expect(reorderLineup(side, ids.slice(1))).toBeNull()
+  expect(reorderLineup(side, [...ids.slice(1), ids[1]])).toBeNull()
+  const other = buildSide(w, w.me.teamId === 'NYY' ? 'LAD' : 'NYY', w.me.level, 0)
+  expect(reorderLineup(side, [...ids.slice(1), other.lineup[0].player.id])).toBeNull()
+})
+test('fast: true면 타순을 묻지 않는다', async () => {
+  const w = newWorld(1); await toGameDay(w)
+  const { d, calls } = spy()
+  const { events } = await stepDay(w, REST, d, { fast: true })
+  expect(calls).toHaveLength(0); expect(events.some(e => e.kind === 'npc')).toBe(false)
+})
+test('경기 없는 날은 묻지 않는다', async () => {
+  const w = newWorld(1); await toGameDay(w, true)
+  const { d, calls } = spy(); await stepDay(w, REST, d)
+  expect(calls).toHaveLength(0)
+})
+test('투수는 선발 아니면 대기 문구', async () => {
+  const w = newWorld(1, pitcherInput); await toGameDay(w)
+  const { events } = await stepDay(w, REST, ruleDecisions)
+  expect(events.find(e => e.kind === 'npc')!.text).toMatch(/선발로 나갑니다|벤치에서 대기/)
+})
+test('신뢰도: 코치 면담 +1, 멀쩡한 휴식 −0.2, 포지션 수락 +2·거절 −3, 기억 기록', async () => {
+  const w = newWorld(1)
+  await stepDay(w, { kind: 'coach' }, ruleDecisions, { fast: true })
+  expect(npcOf(w, 'coach').trust).toBeCloseTo(51)
+  await stepDay(w, REST, ruleDecisions, { fast: true })
+  expect(npcOf(w, 'coach').trust).toBeCloseTo(50.8)
+  w.me.pendingOffer = { kind: 'expand', position: '1B', reason: 'opportunity' }; respondPosition(w, true)
+  expect(npcOf(w, 'manager').trust).toBeGreaterThanOrEqual(52)
+  const t = npcOf(w, 'manager').trust
+  w.me.pendingOffer = { kind: 'expand', position: '1B', reason: 'opportunity' }; respondPosition(w, false)
+  expect(npcOf(w, 'manager').trust).toBeCloseTo(t - 3)
+  expect(npcOf(w, 'manager').memory.join()).toContain('거절')
+})

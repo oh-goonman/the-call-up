@@ -26,3 +26,9 @@ export function remember(world: World, role: NpcRole, text: string): void {
   n.memory.push(text.slice(0, SENTENCE_MAX))
   if (n.memory.length > MEMORY_MAX) n.memory.splice(0, n.memory.length - MEMORY_MAX)
 }
+
+/** 프런트 결정이 실제로 적용된 뒤 신뢰도·기억을 갱신한다. */
+export function noteFront(world: World, move: 'promote' | 'demote'): void {
+  adjustTrust(world, 'front', move === 'promote' ? 3 : -3)
+  remember(world, 'front', move === 'promote' ? '승격시킴' : '강등시킴')
+}

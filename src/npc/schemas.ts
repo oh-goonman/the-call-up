@@ -54,3 +54,16 @@ export const parseMedia = (tone: 'great' | 'bad') => (raw: unknown): { line: str
   if ((tone === 'great' && raw.popularityDelta < 0) || (tone === 'bad' && raw.popularityDelta > 0)) return null
   return { popularityDelta: raw.popularityDelta, line: lineOf(raw) }
 }
+
+export const lineupSchema = (n: number): JsonSchema => ({
+  type: 'object',
+  properties: { order: { type: 'array', items: { type: 'string' }, minItems: n, maxItems: n, description: '타순 1~n번 순서의 선수 id' }, line: lineProp },
+  required: ['order', 'line'],
+})
+/** order는 주어진 id의 순열이어야 한다(중복·누락·낯선 id는 거부). */
+export const parseLineup = (ids: string[]) => (raw: unknown): { order: string[]; line: string } | null => {
+  if (!isObj(raw) || !Array.isArray(raw.order) || raw.order.length !== ids.length) return null
+  const order = raw.order
+  if (!order.every(x => typeof x === 'string') || new Set(order).size !== ids.length || !order.every(x => ids.includes(x))) return null
+  return { order: order as string[], line: lineOf(raw) }
+}

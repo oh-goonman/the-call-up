@@ -1,5 +1,5 @@
 import { LEVELS, type Level } from '../data/teams'
-import type { Player } from '../sim/types'
+import type { Player, Position } from '../sim/types'
 import { LEVEL_MEAN } from './generate'
 import { overall } from './overall'
 import type { PositionCandidate } from './positions'
@@ -11,6 +11,7 @@ export const RATING_KO: Record<Rating, string> = {
   velocity: '구속', stuff: '구위', movement: '무브먼트', control: '제구', stamina: '체력',
 }
 
+export type LineupCtx = { order: { id: string; name: string; position: Position; bats: 'R' | 'L' | 'S'; contact: number; power: number; eye: number; speed: number; value: number }[]; myId: string }
 export type FrontContext = { player: Player; level: Level; perfBonus: number; age: number }
 /** NPC가 맡는 결정. 계획 3에서 LLM 구현이 같은 인터페이스로 들어오고, 실패하면 ruleDecisions로 돌아간다. */
 export type Decisions = {
@@ -18,6 +19,7 @@ export type Decisions = {
   coachAdvice(ctx: { player: Player; weakest: Rating[] }): Promise<{ rating: Rating; line: string }>
   front(ctx: FrontContext): Promise<{ move: 'promote' | 'demote' | 'hold'; line: string }>
   positionAdvice(ctx: { player: Player; candidates: PositionCandidate[] }): Promise<{ pick: PositionCandidate | null; line: string }>
+  lineup(ctx: LineupCtx): Promise<{ order: string[] | null; line: string }>
   media(ctx: { tone: 'great' | 'bad'; summary: string }): Promise<{ line: string; popularityDelta: number }>
 }
 
@@ -40,6 +42,9 @@ export const ruleDecisions: Decisions = {
   },
   async positionAdvice() {
     return { pick: null, line: '' } // 설계 9절의 대체 규칙: 권유 안 함
+  },
+  async lineup() {
+    return { order: null, line: '' } // 대체 규칙: 규칙 타순 그대로
   },
   async media({ tone, summary }) {
     return tone === 'great'

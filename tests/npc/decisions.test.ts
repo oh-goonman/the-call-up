@@ -72,3 +72,18 @@ test('fast 옵션이 router.ask까지 전달된다', async () => {
   await createNpcDecisions(w, router).media({ tone: 'great', summary: 's' })
   expect(seen.map(s => s.fast)).toEqual([true, undefined])
 })
+
+test('lineup: 유효하면 사용, 무효·router null·9명이 아니면 order null', async () => {
+  const { w } = me()
+  const order = Array.from({ length: 9 }, (_, i) => ({ id: `p${i}`, name: `n${i}`, position: 'SS' as const, bats: 'R' as const, contact: 50, power: 50, eye: 50, speed: 50, value: 50 }))
+  const ids = order.map(o => o.id)
+  const good = createNpcDecisions(w, fakeRouter(() => ({ order: [...ids].reverse(), line: 'L' })).router)
+  expect(await good.lineup({ order, myId: 'p0' })).toEqual({ order: [...ids].reverse(), line: 'L' })
+  const bad = createNpcDecisions(w, fakeRouter(() => ({ order: ['z'], line: 'L' })).router)
+  expect(await bad.lineup({ order, myId: 'p0' })).toEqual({ order: null, line: '' })
+  const none = createNpcDecisions(w, fakeRouter(() => null).router)
+  expect(await none.lineup({ order, myId: 'p0' })).toEqual({ order: null, line: '' })
+  const { router, seen } = fakeRouter(() => ({ order: ids, line: 'x' }))
+  expect(await createNpcDecisions(w, router).lineup({ order: order.slice(0, 8), myId: 'p0' })).toEqual({ order: null, line: '' })
+  expect(seen).toHaveLength(0)
+})

@@ -58,6 +58,14 @@ export function buildSideFrom(world: World, ids: string[], teamId: string, day: 
   return { teamId, lineup, bench, startingPitcher: starter, bullpen, plan }
 }
 
+/** order가 라인업 선수 id의 순열이면 그 순서로 타순만 바꾼 새 side를, 아니면 null을 돌려준다. */
+export function reorderLineup(side: TeamGameSide, order: unknown): TeamGameSide | null {
+  if (!Array.isArray(order) || order.length !== side.lineup.length) return null
+  const byId = new Map(side.lineup.map(s => [s.player.id, s]))
+  if (new Set(order).size !== order.length || !order.every(id => typeof id === 'string' && byId.has(id))) return null
+  return { ...side, lineup: order.map(id => byId.get(id as string)!) }
+}
+
 export function buildSide(world: World, teamId: string, level: Level, day: number): TeamGameSide {
   return buildSideFrom(world, world.clubs[clubKey(teamId, level)], teamId, day)
 }
