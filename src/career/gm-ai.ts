@@ -10,8 +10,8 @@ const byId = (a: string, b: string): number => (a < b ? -1 : 1)
 /** 모든 구단의 2주 점검: AAA에 확실히 더 나은 선수가 있으면 MLB 선수와 맞바꾸거나(강등 불가·옵션 0이면) DFA한다. 구단당 최대 2건. */
 export function runGmCheck(world: World): { promoted: string[]; demoted: string[]; dfa: string[] } {
   const out = { promoted: [] as string[], demoted: [] as string[], dfa: [] as string[] }
-  const wait = new Set(world.waivers.map(w => w.id)), ov = (id: string) => overall(world.players[id])
-  const free = (id: string) => id !== world.me.playerId && !wait.has(id) && world.status[id].il === null
+  const ov = (id: string) => overall(world.players[id])
+  const free = (id: string) => id !== world.me.playerId && !world.waivers.some(w => w.id === id) && world.status[id].il === null
   for (const t of [...TEAMS].sort((a, b) => byId(a.id, b.id))) {
     const mlbClub = world.clubs[clubKey(t.id, 'MLB')], aaaClub = world.clubs[clubKey(t.id, 'AAA')]
     const isP = (id: string) => world.players[id].position === 'P'
