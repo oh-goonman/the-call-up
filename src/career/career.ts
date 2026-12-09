@@ -140,11 +140,9 @@ export async function stepDay(world: World, action: MyAction, decisions: Decisio
     remember(world, 'medical', `${inj.name}으로 쉬어야 함`)
     note('injury', m.line)
   } else if (hadInjury && !inj) note('recovered', '부상에서 회복했습니다')
-  if (world.phase === 'season') {
-    const il = processIL(world)
-    if (il.placed.includes(me.playerId)) note('injury', '부상자 명단에 올랐습니다')
-    if (il.activated.includes(me.playerId)) note('recovered', '부상자 명단에서 돌아왔습니다')
-  }
+  const il = processIL(world) // 포스트시즌에도 다 나은 선수가 복귀하도록 비시즌 전까지 매일
+  if (il.placed.includes(me.playerId)) note('injury', '부상자 명단에 올랐습니다')
+  if (il.activated.includes(me.playerId)) note('recovered', '부상자 명단에서 돌아왔습니다')
 
   const t = tone(report)
   if (t) {

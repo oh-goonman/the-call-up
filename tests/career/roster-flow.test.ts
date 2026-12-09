@@ -341,3 +341,16 @@ test('respondConsent(true): 그 사이 옵션이 소진되면 예외 없이 이�
   expect([w.me.level, w.me.pendingConsent]).toEqual(['MLB', null])
   expect(w.news.some(n => JSON.stringify(n).includes('옵션이 남지 않아 강등할 수 없습니다'))).toBe(true)
 })
+
+test('포스트시즌 중에도 다 나은 IL 선수는 복귀한다', async () => {
+  const w = newWorld(1)
+  for (let i = 0; i < 60 && w.phase === 'season'; i++) await fastForward(w, 'seasonEnd', ruleDecisions)
+  expect(w.phase).toBe('postseason')
+  const id = w.clubs[clubKey(T, 'MLB')].find(x => x !== w.me.playerId)!
+  w.status[id].injury = { name: '테스트', spec: { minDays: 20, maxDays: 20 }, daysLeft: 20 } as never; processIL(w)
+  expect(w.status[id].il).not.toBeNull()
+  w.status[id].injury = null; w.status[id].il!.sinceDay = w.dayIndex - 30
+  await stepDay(w, { kind: 'rest' }, ruleDecisions, { fast: true })
+  expect(w.status[id].il).toBeNull()
+  expect(rosterProblems(w)).toEqual([])
+}, 30000)
