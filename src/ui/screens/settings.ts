@@ -4,12 +4,14 @@ import { h } from '../dom'
 import { TASKS } from '../../llm/settings'
 import type { Provider, TaskKind } from '../../llm/route'
 import { settingsErrors } from '../format'
+import type { LlmSettings } from '../../llm/settings'
 
 const TASK_KO: Record<TaskKind, string> = { manager: '감독', front: '프런트', coach: '코치', medical: '메디컬', media: '미디어·팬' }
 const WHO_KO: Record<Provider | 'rules', string> = { gemini: 'Gemini', local: '로컬 7B', rules: '규칙' }
 
+let draft: LlmSettings | null = null
 function llmPanel(ctx: Ctx): HTMLElement {
-  const d = structuredClone(ctx.settings) // 입력 중인 값. 저장 버튼을 눌러야 반영된다
+  const d = (draft ??= structuredClone(ctx.settings)) // 입력 중인 값. 저장 버튼을 눌러야 반영되고, 다시 그려도 지워지지 않는다
   const status = h('p', { className: 'note' })
   const text = (label: string, get: () => string, set: (v: string) => void, type = 'text') =>
     h('label', { className: 'field' }, h('span', {}, label), h('input', { type, value: get(), autocomplete: 'off', oninput: (e: Event) => set((e.target as HTMLInputElement).value) }))
@@ -25,7 +27,7 @@ function llmPanel(ctx: Ctx): HTMLElement {
     text('Ollama 주소', () => d.ollamaUrl, v => { d.ollamaUrl = v }),
     text('Ollama 모델', () => d.ollamaModel, v => { d.ollamaModel = v }),
     h('div', { className: 'row' },
-      h('button', { onclick: () => { const e = settingsErrors(d); if (e.length) return ctx.say(e.join(' ')); ctx.setSettings(d); ctx.say('LLM 설정을 저장했습니다') } }, 'LLM 설정 저장'),
+      h('button', { onclick: () => { const e = settingsErrors(d); if (e.length) return ctx.say(e.join(' ')); ctx.setSettings(d); draft = null; ctx.say('LLM 설정을 저장했습니다') } }, 'LLM 설정 저장'),
       h('button', { onclick: ping('local') }, '로컬 연결 확인(저장한 설정)'), h('button', { onclick: ping('gemini') }, 'Gemini 연결 확인(저장한 설정)')),
     status,
     h('p', { className: 'note' }, '무료 플랜에서는 보낸 내용이 Google 제품 개선에 쓰일 수 있습니다(보내는 내용은 게임 상태뿐입니다).'),
@@ -45,13 +47,13 @@ export function renderSettings(ctx: Ctx): HTMLElement {
     } })
   return h('main', {}, h('h2', {}, '설정'),
     h('div', { className: 'row' },
-      h('button', { onclick: async () => { try { await saveWorld(ctx.store, w); ctx.say('저장했습니다') } catch (e) { ctx.say(e instanceof Error ? e.message : '저장하지 못했습니다') } } }, '지금 저장'),
-      h('button', { id: 'export', onclick: () => {
+      h('button', { disabled: ctx.ui.busy, onclick: async () => { try { await saveWorld(ctx.store, w); ctx.say('저장했습니다') } catch (e) { ctx.say(e instanceof Error ? e.message : '저장하지 못했습니다') } } }, '지금 저장'),
+      h('button', { id: 'export', disabled: ctx.ui.busy, onclick: () => {
         const url = URL.createObjectURL(new Blob([toJson(w)], { type: 'application/json' }))
         const a = h('a', { href: url, download: `baseball-career-${w.year}.json` })
         document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 10_000) // 바로 해제하면 일부 브라우저에서 다운로드가 취소된다
       } }, '파일로 내보내기'),
-      h('button', { onclick: () => pick.click() }, '파일 불러오기'), pick,
-      h('button', { onclick: () => ctx.go('start') }, '처음 화면으로')),
+      h('button', { disabled: ctx.ui.busy, onclick: () => pick.click() }, '파일 불러오기'), pick,
+      h('button', { disabled: ctx.ui.busy, onclick: () => ctx.go('start') }, '처음 화면으로')),
     llmPanel(ctx))
 }

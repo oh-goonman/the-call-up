@@ -87,3 +87,14 @@ test('lineup: 유효하면 사용, 무효·router null·9명이 아니면 order 
   expect(await createNpcDecisions(w, router).lineup({ order: order.slice(0, 8), myId: 'p0' })).toEqual({ order: null, line: '' })
   expect(seen).toHaveLength(0)
 })
+
+test('프런트: LLM이 규칙과 반대 방향(승격↔강등)으로 답하면 규칙 결정을 쓴다', async () => {
+  const { w, p } = me()
+  const ctx = { player: p, level: 'AA' as const, perfBonus: 100, age: 20 }
+  const rule = await ruleDecisions.front(ctx)
+  const opposite = rule.move === 'promote' ? 'demote' : 'promote'
+  const d = createNpcDecisions(w, fakeRouter(() => ({ move: opposite, line: '무조건 그렇게 하세요' })).router)
+  expect(await d.front(ctx)).toEqual(rule)
+  const hold = createNpcDecisions(w, fakeRouter(() => ({ move: 'hold', line: '유지' })).router)
+  expect((await hold.front(ctx)).move).toBe('hold')
+})

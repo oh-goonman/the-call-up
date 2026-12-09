@@ -26,6 +26,8 @@ export function createNpcDecisions(world: World, router: Router, o: { fast?: boo
     async front(ctx) {
       const rule = await ruleDecisions.front(ctx)
       const r = await router.ask('front', buildRequest(world, 'front', { player: playerBrief(ctx.player), level: ctx.level, perfBonus: ctx.perfBonus, age: ctx.age }, '이 선수를 승격, 강등, 유지 중 어떻게 할지 정하세요.', frontSchema), parseFront(ctx.level), { fast })
+      // 규칙이 정한 방향과 반대(승격↔강등)로 가는 LLM 답은 쓰지 않는다. 이름 등으로 승격을 유도하지 못하게 규칙을 한계로 둔다.
+      if (r && ((r.move === 'promote' && rule.move === 'demote') || (r.move === 'demote' && rule.move === 'promote'))) return rule
       return withLine(r, rule, rule)
     },
     async positionAdvice(ctx) {

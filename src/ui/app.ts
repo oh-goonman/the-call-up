@@ -42,14 +42,14 @@ export function mountApp(root: HTMLElement, store: KeyValueStore): void {
     if (ui.screen === 'start') root.append(renderStart(ctx))
     else if (ui.screen === 'create') root.append(renderCreate(ctx))
     else if (world) {
-      root.append(h('nav', {}, ...TABS.map(([s, label]) => h('button', { className: s === ui.screen ? 'tab on' : 'tab', onclick: () => go(s) }, label))))
+      root.append(h('nav', {}, ...TABS.map(([s, label]) => h('button', { className: s === ui.screen ? 'tab on' : 'tab', disabled: ui.busy, onclick: () => go(s) }, label))))
       const body = { day: renderDay, records: renderRecords, league: renderLeague, inbox: renderInbox, settings: renderSettings }[ui.screen]
       root.append(body(ctx))
     }
     if (ui.busy) root.append(h('p', { className: 'note' }, '진행 중…'))
     if (ui.message) root.append(h('p', { className: 'msg', role: 'status' }, ui.message))
   }
-  const go = (screen: Screen) => { ui.screen = screen; ui.message = ''; render() }
+  const go = (screen: Screen) => { if (ui.busy) return; ui.screen = screen; ui.message = ''; render() }
   const autosave = async () => {
     if (!world) return
     try { await saveWorld(store, world) } catch (e) { ui.message = e instanceof Error ? e.message : '저장하지 못했습니다' }
