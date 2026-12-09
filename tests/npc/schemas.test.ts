@@ -23,10 +23,10 @@ test('parseCoach: 선수가 가진 능력치만 통과(투수에게 타격 능�
   expect(parseCoach(['velocity'])({ rating: 'nope', line: 'a' })).toBeNull()
 })
 test('parseFront: MLB에서 promote, ROK에서 demote는 거부', () => {
-  expect(parseFront('MLB')({ move: 'promote', line: 'a' })).toBeNull()
-  expect(parseFront('ROK')({ move: 'demote', line: 'a' })).toBeNull()
-  expect(parseFront('MLB')({ move: 'demote', line: 'a' })).toEqual({ move: 'demote', line: 'a' })
-  expect(parseFront('AA')({ move: 'sideways', line: 'a' })).toBeNull()
+  expect(parseFront('MLB', false)({ move: 'promote', line: 'a' })).toBeNull()
+  expect(parseFront('ROK', false)({ move: 'demote', line: 'a' })).toBeNull()
+  expect(parseFront('MLB', false)({ move: 'demote', line: 'a' })).toEqual({ move: 'demote', line: 'a' })
+  expect(parseFront('AA', false)({ move: 'sideways', line: 'a' })).toBeNull()
 })
 test('parsePosition: -1은 권유 안 함, 범위 밖 인덱스는 거부, pick은 후보 객체 그대로', () => {
   expect(parsePosition(cands)({ pickIndex: -1, line: 'a' })).toEqual({ pick: null, line: 'a' })
@@ -53,4 +53,9 @@ test('parseLineup: 순열만 통과 — 중복·누락·낯선 id·길이 불일
   expect(parseLineup(ids)({ order: ['a', 'b', 'z'], line: 'x' })).toBeNull()
   expect(parseLineup(ids)({ order: ['a', 'b', 3], line: 'x' })).toBeNull()
   expect(parseLineup(ids)({ order: 'abc' })).toBeNull()
+})
+
+test('parseFront: trade는 canTrade일 때만 받는다', () => {
+  expect(parseFront('AA', true)({ move: 'trade', line: 'a' })).toEqual({ move: 'trade', line: 'a' })
+  expect(parseFront('AA', false)({ move: 'trade', line: 'a' })).toBeNull()
 })

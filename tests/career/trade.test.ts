@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { isTradeWindow, runTrades, teamMode, teamValue } from '../../src/career/trade'
+import { isTradeWindow, runTrades, teamMode, teamValue, tradeMe } from '../../src/career/trade'
+import { applyFront } from '../../src/career/offseason'
 import { dateOfDay } from '../../src/career/schedule'
 import { overall } from '../../src/career/overall'
 import { rosterProblems } from '../../src/career/roster'
@@ -116,5 +117,70 @@ describe('runTrades', () => {
     const { w, a, b } = pairWorld()
     flag(w, a, b)
     expect(runTrades(w)).toEqual([])
+  })
+})
+
+/** 내 선수(34세, 54)와 다른 구단 Y(contend)의 같은 레벨·포지션 20세(50)만 맞교환 가능하게 만든다. 내 구단은 rebuild. */
+function meWorld() {
+  const w = newWorld(); w.dayIndex = dayOf(6, 15)
+  const mine = w.me.teamId, y = mine === 'BOS' ? 'NYY' : 'BOS', lv = w.me.level, me = w.me.playerId
+  for (const t of TEAMS) setRecord(w, t.id, 70, 30)
+  setRecord(w, mine, 30, 70)
+  const b = w.clubs[clubKey(y, lv)].find(id => w.players[id].position !== 'P')!
+  w.players[b].position = w.players[me].position
+  setAll(w, b, 50); setAll(w, me, 54); w.players[me].age = 34; w.players[b].age = 20
+  return { w, mine, y, lv, me, b }
+}
+
+describe('tradeMe', () => {
+  it('성사: 팀이 바뀌고 레벨은 그대로, 클럽과 일치, pending 해제', () => {
+    const { w, y, lv, me, b } = meWorld()
+    w.me.pendingConsent = { to: 'A', reason: 'clause' }
+    expect(tradeMe(w)).toEqual({ to: y, swapped: b })
+    expect(w.me.teamId).toBe(y); expect(w.me.level).toBe(lv)
+    expect(teamOf(w, me)).toBe(y); expect(w.me.pendingOffer).toBeNull(); expect(w.me.pendingConsent).toBeNull()
+    expect(rosterProblems(w)).toEqual([])
+  })
+  it('마감 이후 null, IL·웨이버 대기 null, 월드 불변', () => {
+    const cases: [string, (w: World, me: string) => void][] = [
+      ['마감', w => { w.dayIndex = dayOf(8, 1) }],
+      ['IL', (w, me) => { w.status[me].il = { sinceDay: 0, minDays: 20, long: false } }],
+      ['웨이버', (w, me) => { w.waivers.push({ id: me, teamId: w.me.teamId, sinceDay: 0 }) }],
+    ]
+    for (const [, f] of cases) {
+      const { w, me } = meWorld(); f(w, me)
+      const before = JSON.stringify(w)
+      expect(tradeMe(w)).toBeNull(); expect(JSON.stringify(w)).toBe(before)
+    }
+  })
+  it('상대가 IL·부상·웨이버이거나 마진 미달이면 null', () => {
+    const cases: ((w: World, b: string) => void)[] = [
+      (w, b) => { w.status[b].il = { sinceDay: 0, minDays: 20, long: false } },
+      (w, b) => hurt(w, b),
+      (w, b) => { w.waivers.push({ id: b, teamId: 'X', sinceDay: 0 }) },
+      (w, b) => { w.players[b].age = 40 },
+    ]
+    for (const f of cases) { const { w, b } = meWorld(); f(w, b); expect(tradeMe(w)).toBeNull() }
+  })
+})
+
+describe('applyFront trade', () => {
+  it('트레이드 불가 기간이면 소식만 남기고 월드는 그대로', () => {
+    const { w } = meWorld(); w.dayIndex = dayOf(8, 1)
+    const before = JSON.stringify(w), notes: [string, string][] = []
+    applyFront(w, 'trade', '대사', (k, t) => notes.push([k, t]))
+    expect(JSON.stringify(w)).toBe(before)
+    expect(notes).toEqual([['news', '받겠다는 팀이 없습니다']])
+  })
+  it('성사되면 trade 이벤트', () => {
+    const { w, y } = meWorld(), notes: [string, string][] = []
+    applyFront(w, 'trade', '대사', (k, t) => notes.push([k, t]))
+    expect(w.me.teamId).toBe(y); expect(notes[0][0]).toBe('trade')
+  })
+  it('IL이면 아무것도 하지 않는다', () => {
+    const { w, me } = meWorld(); w.status[me].il = { sinceDay: 0, minDays: 20, long: false }
+    const before = JSON.stringify(w), notes: string[] = []
+    applyFront(w, 'trade', '대사', (_k, t) => notes.push(t))
+    expect(JSON.stringify(w)).toBe(before); expect(notes).toEqual([])
   })
 })

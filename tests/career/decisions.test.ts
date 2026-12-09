@@ -17,7 +17,7 @@ test('coachAdvice는 가장 약한 능력치', async () => {
   expect(r.rating).toBe('eye'); expect(r.line).toContain(RATING_KO.eye)
 })
 test('front: 승격·강등·유지 경계', async () => {
-  const ctx = (v: number, level: 'ROK' | 'AA' | 'MLB', perfBonus = 0) => ({ player: withOverall(v), level, perfBonus, age: 25 })
+  const ctx = (v: number, level: 'ROK' | 'AA' | 'MLB', perfBonus = 0) => ({ player: withOverall(v), level, perfBonus, age: 25, canTrade: false })
   const up = LEVEL_MEAN.AAA - 2
   expect((await ruleDecisions.front(ctx(up, 'AA'))).move).toBe('promote')
   expect((await ruleDecisions.front(ctx(up - 1, 'AA'))).move).toBe('hold')

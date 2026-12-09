@@ -30,10 +30,11 @@ export const parseCoach = (ratings: Rating[]) => (raw: unknown): { rating: Ratin
   isObj(raw) && typeof raw.rating === 'string' && (ratings as string[]).includes(raw.rating) ? { rating: raw.rating as Rating, line: lineOf(raw) } : null
 
 export const frontSchema: JsonSchema = {
-  type: 'object', properties: { move: { type: 'string', enum: ['promote', 'demote', 'hold'] }, line: lineProp }, required: ['move', 'line'],
+  type: 'object', properties: { move: { type: 'string', enum: ['promote', 'demote', 'hold', 'trade'] }, line: lineProp }, required: ['move', 'line'],
 }
-export const parseFront = (level: Level) => (raw: unknown): { move: 'promote' | 'demote' | 'hold'; line: string } | null => {
-  if (!isObj(raw) || (raw.move !== 'promote' && raw.move !== 'demote' && raw.move !== 'hold')) return null
+export const parseFront = (level: Level, canTrade: boolean) => (raw: unknown): { move: 'promote' | 'demote' | 'hold' | 'trade'; line: string } | null => {
+  if (!isObj(raw) || (raw.move !== 'promote' && raw.move !== 'demote' && raw.move !== 'hold' && raw.move !== 'trade')) return null
+  if (raw.move === 'trade' && !canTrade) return null
   if ((raw.move === 'promote' && level === 'MLB') || (raw.move === 'demote' && level === 'ROK')) return null
   return { move: raw.move, line: lineOf(raw) }
 }

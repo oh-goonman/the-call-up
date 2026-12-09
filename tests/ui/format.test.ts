@@ -1,4 +1,4 @@
-import { formatBatLine, formatDate, formatPitchLine, levelLabel, ratingLabel, rosterRows, serviceLabel, standingsRows } from '../../src/ui/format'
+import { STOP_KO, formatBatLine, formatDate, formatPitchLine, levelLabel, ratingLabel, rosterRows, serviceLabel, standingsRows } from '../../src/ui/format'
 import { emptyStat } from '../../src/career/world'
 import { TEAMS } from '../../src/data/teams'
 import { newWorld } from '../career/fixtures'
@@ -85,4 +85,9 @@ test('serviceLabel', () => {
   expect(serviceLabel(st)).toBe('서비스 0년 0일 · 옵션 3년 남음')
   st.mlbDays = 344; st.optionsUsed = 2
   expect(serviceLabel(st)).toBe('서비스 2년 0일 · 옵션 1년 남음')
+})
+
+test('STOP_KO: dfa·trade 항목', () => {
+  expect(STOP_KO.dfa).toBe('40인에서 제외(DFA)')
+  expect(STOP_KO.trade).toBe('이적')
 })

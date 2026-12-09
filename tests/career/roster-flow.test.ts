@@ -289,15 +289,28 @@ test('respondConsent: 수락은 이동·pending 해제, 거절은 이동 없이 
   expect(rosterProblems(w)).toEqual([])
 })
 
-test('프런트 demote + 옵션 소진: 이동 없이 news, pendingConsent 없음, 신뢰도 불변', async () => {
+test('프런트 demote + 옵션 소진: DFA — 웨이버 대기, AAA로, 40인 제외, dfa 이벤트, 동의 요청 없음', async () => {
   const w = newWorld(1)
   const id = toMlb(w); w.status[id].optionsUsed = OPTION_YEARS; dayBeforeCheck(w)
-  const t0 = front(w)
   const ev = (await stepDay(w, { kind: 'rest' }, frontSays('demote'))).events
-  expect(w.me.level).toBe('MLB')
+  expect(w.waivers.some(x => x.id === id)).toBe(true)
+  expect(w.me.level).toBe('AAA')
+  expect(w.forty[w.me.teamId].includes(id)).toBe(false)
   expect(w.me.pendingConsent).toBeNull()
-  expect(ev.some(e => e.kind === 'news' && e.text.includes('옵션이 남지 않아'))).toBe(true)
-  expect(front(w)).toBe(t0)
+  expect(rosterProblems(w)).toEqual([])
+  expect(ev.some(e => e.kind === 'dfa')).toBe(true)
+})
+
+test('프런트 demote + 서비스 5년·조항: DFA가 아니라 동의 요청', async () => {
+  for (const reason of ['service', 'clause'] as const) {
+    const w = newWorld(1)
+    const id = toMlb(w); dayBeforeCheck(w)
+    if (reason === 'service') w.status[id].mlbDays = 860; else w.status[id].noDemotion = true
+    const ev = (await stepDay(w, { kind: 'rest' }, frontSays('demote'))).events
+    expect(w.waivers).toEqual([])
+    expect(w.me.pendingConsent).toMatchObject({ reason })
+    expect(ev.some(e => e.kind === 'dfa')).toBe(false)
+  }
 })
 
 test('이미 pendingConsent가 있으면 새 요청을 만들지 않는다, IL 중에는 점검을 건너뛴다', async () => {

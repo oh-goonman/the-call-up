@@ -12,12 +12,12 @@ export const RATING_KO: Record<Rating, string> = {
 }
 
 export type LineupCtx = { order: { id: string; name: string; position: Position; bats: 'R' | 'L' | 'S'; contact: number; power: number; eye: number; speed: number; value: number }[]; myId: string }
-export type FrontContext = { player: Player; level: Level; perfBonus: number; age: number }
+export type FrontContext = { player: Player; level: Level; perfBonus: number; age: number; canTrade: boolean }
 /** NPC가 맡는 결정. 계획 3에서 LLM 구현이 같은 인터페이스로 들어오고, 실패하면 ruleDecisions로 돌아간다. */
 export type Decisions = {
   medical(ctx: { injury: InjurySpec; fatigue: number }): Promise<{ recoveryDays: number; line: string }>
   coachAdvice(ctx: { player: Player; weakest: Rating[] }): Promise<{ rating: Rating; line: string }>
-  front(ctx: FrontContext): Promise<{ move: 'promote' | 'demote' | 'hold'; line: string }>
+  front(ctx: FrontContext): Promise<{ move: 'promote' | 'demote' | 'hold' | 'trade'; line: string }>
   positionAdvice(ctx: { player: Player; candidates: PositionCandidate[] }): Promise<{ pick: PositionCandidate | null; line: string }>
   lineup(ctx: LineupCtx): Promise<{ order: string[] | null; line: string }>
   media(ctx: { tone: 'great' | 'bad'; summary: string }): Promise<{ line: string; popularityDelta: number }>

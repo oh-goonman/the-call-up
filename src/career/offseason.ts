@@ -11,7 +11,8 @@ import { hitterValue, overall, pitcherValue } from './overall'
 import { acceptCandidate, declineCandidate, positionCandidates } from './positions'
 import { HITTER_SLOTS, PITCHER_COUNT } from './rules'
 import { buildSchedule } from './schedule'
-import { runTrades } from './trade'
+import { canTradeMe, runTrades, tradeMe } from './trade'
+import { dfa } from './waivers'
 import { addToForty, canSendDown, optionsLeft, syncForty } from './roster'
 import { addNews, clubKey, statOf, worldRng, type World } from './world'
 
@@ -54,15 +55,20 @@ export function moveMe(world: World, to: Level, consented = false): void {
 }
 
 /** 프런트 결정을 내 선수에게 적용한다. 강등이 막히면 동의 요청이나 소식으로 돌린다. */
-export function applyFront(world: World, move: 'promote' | 'demote' | 'hold', line: string, note: (kind: CareerEvent['kind'], text: string) => void): void {
+export function applyFront(world: World, move: 'promote' | 'demote' | 'hold' | 'trade', line: string, note: (kind: CareerEvent['kind'], text: string) => void): void {
+  if (world.status[world.me.playerId].il || world.waivers.some(w => w.id === world.me.playerId)) return
   const i = LEVELS.indexOf(world.me.level)
   const shown = () => teamDisplayName(world.me.teamId, world.me.level)
   if (move === 'promote' && i < LEVELS.length - 1) { moveMe(world, LEVELS[i + 1]); noteFront(world, 'promote'); note('promotion', `${shown()}(으)로 승격했습니다. ${line}`) }
   else if (move === 'demote' && i > 0) {
     const c = canSendDown(world, world.me.playerId)
     if (c.ok) { moveMe(world, LEVELS[i - 1]); noteFront(world, 'demote'); note('demotion', `${shown()}(으)로 내려갑니다. ${line}`) }
-    else if (c.reason === 'option') note('news', '옵션이 남지 않아 강등할 수 없습니다')
+    else if (c.reason === 'option') { dfa(world, world.me.teamId, world.me.playerId); note('dfa', `옵션이 남지 않아 40인에서 제외(DFA)됐습니다. ${line}`) }
     else if (!world.me.pendingConsent) { world.me.pendingConsent = { to: LEVELS[i - 1], reason: c.reason }; note('consent', '프런트가 마이너행을 요청합니다. 동의가 필요합니다') }
+  } else if (move === 'trade') {
+    const t = tradeMe(world)
+    if (t) note('trade', `${teamDisplayName(t.to, world.me.level)}(으)로 트레이드됐습니다. ${line}`)
+    else note('news', '받겠다는 팀이 없습니다')
   }
 }
 
@@ -168,7 +174,7 @@ export async function advanceWeek(world: World, decisions: Decisions): Promise<C
   } else if (week === 2) {
     for (const t of TEAMS) rebalanceOrg(world, t.id)
     const p = me(world)
-    const r = world.status[p.id].il ? null : await decisions.front({ player: p, level: world.me.level, perfBonus: perfBonus(world, p.id), age: p.age })
+    const r = world.status[p.id].il ? null : await decisions.front({ player: p, level: world.me.level, perfBonus: perfBonus(world, p.id), age: p.age, canTrade: canTradeMe(world) })
     if (r) applyFront(world, r.move, r.line, note)
   } else if (week === 3) {
     runTrades(world)
