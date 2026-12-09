@@ -77,7 +77,7 @@ test('(RF3) 한 시즌 전체: 정규시즌 → 포스트시즌 → 비시즌 6�
   expect(w.standings[clubKey('LAD', 'MLB')]).toEqual({ w: 0, l: 0, rs: 0, ra: 0 }); expect(w.stats).toEqual({}); expect(w.makeups).toEqual({})
   expect(w.postseason).toBeNull(); expect(w.allStars).toBeNull()
   for (const [k, ids] of Object.entries(w.clubs)) { expect(ids).toHaveLength(26); expect(ids.filter(id => w.players[id].position === 'P'), k).toHaveLength(13) }
-  const all = Object.values(w.clubs).flat()
+  const all = [...Object.values(w.clubs).flat(), ...w.freeAgents]
   expect(new Set(all).size).toBe(all.length); expect(all.sort()).toEqual(Object.keys(w.players).sort())
   for (const p of Object.values(w.players)) for (const v of [...Object.values(p.bat), ...Object.values(p.pitch ?? {})]) { expect(v).toBeGreaterThanOrEqual(1); expect(v).toBeLessThanOrEqual(99) }
   expect(w.players[w.me.playerId]).toBeDefined(); expect(me(w).age).toBe(20)

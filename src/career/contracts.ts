@@ -1,0 +1,63 @@
+import { createRng, hashSeed } from '../sim/rng'
+import { TEAMS } from '../data/teams'
+import { releaseToPool } from './freeagents'
+import { marketValue } from './market'
+import { overall } from './overall'
+import { ARB_FACTOR, ARB_MIN_SERVICE, FA_SERVICE_YEARS, MIN_SALARY_K } from './rules'
+import { serviceYears } from './roster'
+import { addNews, clubKey, type World } from './world'
+
+export interface ContractResult { renewed: string[]; arbitrated: string[]; nonTendered: string[]; freeAgents: string[] }
+
+/** 40인 선수의 계약을 한 해 줄이고, 만료되면 서비스 연차에 따라 갱신·조정·논텐더·FA로 처리한다(내 선수는 방출 없음). */
+export function settleContracts(world: World): ContractResult {
+  const r: ContractResult = { renewed: [], arbitrated: [], nonTendered: [], freeAgents: [] }
+  const out: { id: string; salary: number; text: string }[] = []
+  const done = new Set<string>()
+  const teamOf = (id: string) => TEAMS.find(t => world.forty[t.id].includes(id))?.id
+  const pending = () => TEAMS.flatMap(t => world.forty[t.id]).filter(id => !done.has(id)).sort()
+  const myNews = (id: string) => {
+    const c = world.status[id].contract!
+    addNews(world, `${world.players[id].name} 선수가 연봉 ${Math.round(c.salaryK / 10)}만 달러에 ${c.yearsLeft}년 계약했습니다`)
+  }
+  const release = (id: string, team: string, salary: number, kind: string) => {
+    releaseToPool(world, team, id)
+    r.freeAgents.push(id)
+    out.push({ id, salary, text: `${world.players[id].name} 선수가 ${kind}로 자유계약 선수가 되었습니다` })
+  }
+
+  for (let ids = pending(); ids.length; ids = pending()) {
+    for (const id of ids) {
+      done.add(id)
+      const team = teamOf(id)
+      if (!team) continue // 앞선 방출 연쇄로 이미 40인에서 빠짐
+      const st = world.status[id], mine = id === world.me.playerId, svc = serviceYears(st)
+      const set = (salaryK: number, yearsLeft: number) => { st.contract = { salaryK, yearsLeft } }
+      if (!st.contract || svc < ARB_MIN_SERVICE) {
+        if (st.contract && --st.contract.yearsLeft > 0) continue
+        set(MIN_SALARY_K + 40 * svc, 1); r.renewed.push(id)
+        if (mine) myNews(id)
+        continue
+      }
+      if (--st.contract.yearsLeft > 0) continue
+      const old = st.contract.salaryK, mv = marketValue(world, id)
+      if (svc < FA_SERVICE_YEARS) {
+        if (!mine && mv < old * 0.5) { r.nonTendered.push(id); release(id, team, old, '논텐더'); continue }
+        set(Math.max(old, Math.round(mv * ARB_FACTOR[svc - ARB_MIN_SERVICE])), 1); r.arbitrated.push(id)
+      } else if (mine) {
+        set(mv, 3); r.renewed.push(id)
+      } else {
+        const pitcher = world.players[id].position === 'P'
+        const mates = world.clubs[clubKey(team, 'MLB')].filter(q => (world.players[q].position === 'P') === pitcher)
+        const better = mates.filter(q => overall(world.players[q]) > overall(world.players[id])).length
+        const rng = createRng(hashSeed(world.seed, 'resign', id, world.year))
+        if (rng.next() < (better < mates.length / 2 ? 0.7 : 0.25)) { set(mv, 1 + Math.floor(rng.next() * 5)); r.renewed.push(id) }
+        else { release(id, team, old, 'FA'); continue }
+      }
+      if (mine) myNews(id)
+    }
+  }
+  out.sort((a, b) => b.salary - a.salary || (a.id < b.id ? -1 : 1))
+  for (const o of out.slice(0, 10)) addNews(world, o.text)
+  return r
+}

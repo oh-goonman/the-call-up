@@ -13,6 +13,7 @@ import { acceptCandidate, declineCandidate, positionCandidates } from './positio
 import { HITTER_SLOTS, PITCHER_COUNT } from './rules'
 import { buildSchedule } from './schedule'
 import { canTradeMe, runTrades, tradeMe } from './trade'
+import { settleContracts } from './contracts'
 import { dfa, settleWaivers } from './waivers'
 import { addToForty, canSendDown, optionsLeft, syncForty } from './roster'
 import { addNews, clubKey, statOf, worldRng, type World } from './world'
@@ -162,6 +163,8 @@ export async function advanceWeek(world: World, decisions: Decisions): Promise<C
     settleWaivers(world, note, { all: true }) // 성장·은퇴로 삭제될 선수가 대기열에 남지 않게 먼저 결판
     growWorld(world)
     if (forceRetire(me(world))) { world.me.retired = true; note('retired', '더 이상 선수 생활을 이어가기 어렵습니다. 은퇴합니다') }
+    const c = settleContracts(world)
+    note('news', `계약 정산: 재계약 ${c.renewed.length}명, 연봉 조정 ${c.arbitrated.length}명, 논텐더 ${c.nonTendered.length}명, FA ${c.freeAgents.length}명`)
   } else if (week === 2) {
     for (const t of TEAMS) rebalanceOrg(world, t.id)
     const p = me(world)
