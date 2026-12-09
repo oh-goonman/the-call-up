@@ -9,10 +9,11 @@ import { hitterValue } from './overall'
 import { stopEvent, type CareerEvent } from './events'
 import { applyFront, perfBonus } from './offseason'
 import { clearIL, processIL, settleSeason } from './roster'
+import { runGmCheck } from './gm-ai'
 import { resolveWaivers } from './waivers'
 import { positionCandidates } from './positions'
 import { playPostseasonDay, postseasonTeams, seedPostseason, seriesGame } from './postseason'
-import { POSITION_KO } from './rules'
+import { GM_INTERVAL_DAYS, POSITION_KO } from './rules'
 import { dateOfDay, weatherFor, type ScheduledGame } from './schedule'
 import { applyAction, validateAction, weakestRatings } from './training'
 import { addNews, clubKey, statOf, type MyAction, type Phase, type World } from './world'
@@ -147,6 +148,7 @@ export async function stepDay(world: World, action: MyAction, decisions: Decisio
   const wv = resolveWaivers(world)
   if (wv.claimed.some(c => c.id === me.playerId)) note('trade', '웨이버 청구로 다른 구단으로 옮겼습니다')
   if (wv.outrighted.includes(me.playerId)) note('demotion', '아웃라이트로 40인 명단에서 제외됐습니다')
+  if (world.phase === 'season' && world.dayIndex > 0 && world.dayIndex % GM_INTERVAL_DAYS === 7) runGmCheck(world)
 
   const t = tone(report)
   if (t) {

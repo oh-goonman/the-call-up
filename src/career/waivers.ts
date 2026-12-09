@@ -1,7 +1,6 @@
-import { LEVELS } from '../data/teams'
 import { overall } from './overall'
 import { CLAIM_MARGIN, DFA_DAYS } from './rules'
-import { addToForty, bestMinor, isActiveMlb, removeFromForty, swapPlayers } from './roster'
+import { addToForty, bestMinor, exchangeMlbAaa, isActiveMlb, removeFromForty, swapPlayers } from './roster'
 import { clubKey, type Waiver, type World } from './world'
 
 /** MLB 선수를 방출 대기(DFA)시킨다: 같은 종류 마이너 최고 선수와 자리를 바꿔 AAA 이하로 내려가고 40인에서 빠진다. */
@@ -10,14 +9,8 @@ export function dfa(world: World, teamId: string, id: string): { replacement: st
   if (world.waivers.some(w => w.id === id)) throw new Error('이미 웨이버 대기 중입니다')
   const p = world.players[id], best = bestMinor(world, teamId, p.position === 'P', p.position, true)
   if (!best) throw new Error(`AAA에 대체 선수가 없습니다: ${teamId}`)
-  const mlb = world.clubs[clubKey(teamId, 'MLB')]
-  mlb[mlb.indexOf(id)] = best.id
-  best.club[best.club.indexOf(best.id)] = id
-  removeFromForty(world, teamId, id); addToForty(world, teamId, best.id)
-  if (world.me.playerId === id) {
-    world.me.level = LEVELS.find(lv => world.clubs[clubKey(teamId, lv)] === best.club)!
-    world.me.pendingConsent = null
-  }
+  removeFromForty(world, teamId, id)
+  exchangeMlbAaa(world, teamId, id, best.id)
   world.waivers.push({ id, teamId, sinceDay: world.dayIndex })
   return { replacement: best.id }
 }

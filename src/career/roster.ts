@@ -71,6 +71,14 @@ export function swapPlayers(world: World, a: string, b: string): void {
   else if (world.me.playerId === b) world.me.teamId = ta
 }
 
+/** 같은 구단의 MLB 선수 `down`과 AAA 선수 `up`의 자리를 맞바꾸고 `up`을 40인에 넣는다(`down`의 40인 소속은 그대로). */
+export function exchangeMlbAaa(world: World, teamId: string, down: string, up: string): void {
+  const mlb = world.clubs[clubKey(teamId, 'MLB')], aaa = world.clubs[clubKey(teamId, 'AAA')]
+  addToForty(world, teamId, up) // 슬롯 교환 전에 넣어야 꽉 찼을 때 down이 밀려나지 않는다
+  mlb[mlb.indexOf(down)] = up; aaa[aaa.indexOf(up)] = down
+  if (world.me.playerId === down) { world.me.level = 'AAA'; world.me.pendingConsent = null }
+}
+
 /** 명단 불변식 위반 목록. 비어 있어야 정상. */
 export function rosterProblems(world: World): string[] {
   const out: string[] = []
