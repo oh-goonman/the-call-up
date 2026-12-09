@@ -1,4 +1,4 @@
-import { createRng, pick, rngFromState, type Rng } from '../sim/rng'
+import { createRng, hashSeed, pick, rngFromState, type Rng } from '../sim/rng'
 import { LEVELS, TEAMS, teamDisplayName, type Level } from '../data/teams'
 import type { BatRating, FieldPosition, PitchRating, Player } from '../sim/types'
 import type { BattingLine, PitchingLine } from '../sim/game'
@@ -67,6 +67,9 @@ export const freshStatus = (): PlayerStatus => ({
   fatigue: 0, injury: null, exp: {}, availableFromDay: -99, lastStartDay: -99, practice: [], adaptDays: 0, mlbSeasons: 0,
 })
 
+/** 선수 생성 화면의 미리보기와 실제 선수가 같도록 내 선수는 시드에서 따로 뽑는다. */
+export const myRng = (seed: number): Rng => createRng(hashSeed(seed, 'me'))
+
 export const startLevel = (age: number): Level => (age <= 18 ? 'ROK' : age <= 20 ? 'A' : age <= 22 ? 'A+' : 'AA')
 
 export function worldRng(world: World): Rng {
@@ -116,7 +119,7 @@ export function createWorld(input: { seed: number; me: MyPlayerInput }): World {
   const level = startLevel(input.me.age)
   const team = pick(rng, TEAMS)
   const key = clubKey(team.id, level)
-  const me = unique(createMyPlayer(rng, input.me, level))
+  const me = unique(createMyPlayer(myRng(input.seed), input.me, level))
   const isP = me.position === 'P'
   const ids = clubs[key]
   const out = ids.filter(id => (players[id].position === 'P') === isP).reduce((a, b) => (overall(players[b]) < overall(players[a]) ? b : a))

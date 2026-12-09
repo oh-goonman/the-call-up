@@ -1,0 +1,19 @@
+/** 작은 DOM 도우미. on* 속성은 이벤트, className은 class, 그 밖은 프로퍼티(없으면 속성). */
+export function h(tag: string, props: Record<string, unknown> = {}, ...children: (Node | string | null | undefined | false)[]): HTMLElement {
+  const el = document.createElement(tag)
+  let value: unknown
+  for (const [k, v] of Object.entries(props)) {
+    if (v === undefined || v === null || v === false) continue
+    if (k.startsWith('on') && typeof v === 'function') el.addEventListener(k.slice(2).toLowerCase(), v as EventListener)
+    else if (k === 'className') el.className = String(v)
+    else if (k === 'value') value = v // select는 option이 붙은 뒤에 값을 정해야 한다
+    else if (k in el) (el as unknown as Record<string, unknown>)[k] = v
+    else el.setAttribute(k, String(v))
+  }
+  el.append(...children.filter((c): c is Node | string => c !== null && c !== undefined && c !== false))
+  if (value !== undefined) (el as HTMLInputElement).value = String(value)
+  return el
+}
+
+export const table = (head: string[], rows: (string | number)[][]): HTMLElement =>
+  h('table', {}, h('thead', {}, h('tr', {}, ...head.map(t => h('th', {}, t)))), h('tbody', {}, ...rows.map(r => h('tr', {}, ...r.map(c => h('td', {}, String(c)))))))

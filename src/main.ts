@@ -1,1 +1,3 @@
-document.querySelector('#app')!.textContent = '준비 중'
+import { mountApp } from './ui/app'
+
+mountApp(document.querySelector<HTMLElement>('#app')!, localStorage)
