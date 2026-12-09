@@ -1,0 +1,36 @@
+import { RATING_KO, ruleDecisions } from '../../src/career/decisions'
+import { LEVEL_MEAN } from '../../src/career/generate'
+import { overall } from '../../src/career/overall'
+import { createRng } from '../../src/sim/rng'
+import { generatePlayer } from '../../src/career/generate'
+import type { Player } from '../../src/sim/types'
+
+const base = generatePlayer(createRng(1), { level: 'AA', position: '1B' })
+const withOverall = (v: number): Player => ({ ...base, bat: { contact: v, power: v, eye: v, speed: v, fielding: v, arm: v } })
+
+test('ruleDecisions: medical은 중간값', async () => {
+  const r = await ruleDecisions.medical({ injury: { name: '손가락 타박상', severity: 'minor', minDays: 2, maxDays: 10 }, fatigue: 30 })
+  expect(r.recoveryDays).toBe(6); expect(r.line).toBe('손가락 타박상입니다. 약 6일 쉬어야 합니다.')
+})
+test('coachAdvice는 가장 약한 능력치', async () => {
+  const r = await ruleDecisions.coachAdvice({ player: base, weakest: ['eye', 'power'] })
+  expect(r.rating).toBe('eye'); expect(r.line).toContain(RATING_KO.eye)
+})
+test('front: 승격·강등·유지 경계', async () => {
+  const ctx = (v: number, level: 'ROK' | 'AA' | 'MLB', perfBonus = 0) => ({ player: withOverall(v), level, perfBonus, age: 25 })
+  const up = LEVEL_MEAN.AAA - 2
+  expect((await ruleDecisions.front(ctx(up, 'AA'))).move).toBe('promote')
+  expect((await ruleDecisions.front(ctx(up - 1, 'AA'))).move).toBe('hold')
+  expect((await ruleDecisions.front(ctx(up - 1, 'AA', 1))).move).toBe('promote')
+  expect(overall(withOverall(40))).toBeCloseTo(40, 9)
+  expect((await ruleDecisions.front(ctx(LEVEL_MEAN.AA - 8 - 1, 'AA'))).move).toBe('demote')
+  expect((await ruleDecisions.front(ctx(LEVEL_MEAN.AA - 8, 'AA'))).move).toBe('hold')
+  expect((await ruleDecisions.front(ctx(99, 'MLB'))).move).toBe('hold')   // 최고 레벨은 승격 없음
+  expect((await ruleDecisions.front(ctx(1, 'ROK'))).move).toBe('hold')    // 최저 레벨은 강등 없음
+  for (const m of ['promote', 'demote', 'hold'] as const) expect((await ruleDecisions.front(ctx(m === 'promote' ? 99 : m === 'demote' ? 1 : 43, 'AA'))).line.length).toBeGreaterThan(0)
+})
+test('positionAdvice는 권유 안 함, media는 부호', async () => {
+  expect(await ruleDecisions.positionAdvice({ player: base, candidates: [{ kind: 'change', position: 'LF', reason: 'blocked' }] })).toEqual({ pick: null, line: '' })
+  expect((await ruleDecisions.media({ tone: 'great', summary: '3안타' })).popularityDelta).toBe(3)
+  expect((await ruleDecisions.media({ tone: 'bad', summary: '무안타' })).popularityDelta).toBe(-3)
+})

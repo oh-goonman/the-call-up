@@ -1,0 +1,65 @@
+import { FIELD_POSITIONS } from './generate'
+import { ELIGIBLE_SKILL, type FieldPosition, type Player } from '../sim/types'
+import { POSITION_KO } from './rules'
+import { addNews, type MyAction, type Rating, type World } from './world'
+
+const BAT_KEYS: Rating[] = ['contact', 'power', 'eye', 'speed', 'fielding', 'arm']
+const PITCH_KEYS: Rating[] = ['velocity', 'stuff', 'movement', 'control', 'stamina']
+const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x))
+
+const me = (w: World): Player => w.players[w.me.playerId]
+
+/** 이 행동으로 얻는 경험치와 피로 변화. */
+function effect(isPitcher: boolean, a: MyAction): { exp: Partial<Record<Rating, number>>; fatigue: number } {
+  switch (a.kind) {
+    case 'batting': return { exp: { contact: 4, power: 4, eye: 3 }, fatigue: 10 }
+    case 'fielding': return { exp: { fielding: 4, arm: 2 }, fatigue: 8 }
+    case 'conditioning': return { exp: isPitcher ? { stamina: 4 } : { speed: 4 }, fatigue: 12 }
+    case 'pitching': return { exp: { velocity: 3, stuff: 3, movement: 3, control: 3 }, fatigue: 10 }
+    case 'rest': return { exp: {}, fatigue: -30 }
+    case 'coach': return { exp: {}, fatigue: 0 }
+  }
+}
+
+/** 할 수 없는 이유(한국어) 또는 null. */
+export function validateAction(world: World, a: MyAction): string | null {
+  const p = me(world)
+  const isP = p.position === 'P'
+  if (isP && (a.kind === 'batting' || a.kind === 'fielding')) return `투수는 ${a.kind === 'batting' ? '타격' : '수비'} 훈련을 할 수 없습니다`
+  if (!isP && a.kind === 'pitching') return '야수는 투구 훈련을 할 수 없습니다'
+  if (a.kind === 'fielding' && a.position !== undefined && !(FIELD_POSITIONS as readonly string[]).includes(a.position)) return '수비 훈련 포지션이 올바르지 않습니다'
+  if (world.status[p.id].injury && a.kind !== 'rest' && a.kind !== 'coach') return '부상 중에는 휴식과 코치 면담만 할 수 있습니다'
+  return null
+}
+
+export function applyAction(world: World, a: MyAction): void {
+  const why = validateAction(world, a)
+  if (why) throw new Error(why)
+  const p = me(world), st = world.status[p.id]
+  const { exp, fatigue } = effect(p.position === 'P', a)
+  for (const [k, v] of Object.entries(exp) as [Rating, number][]) {
+    const bonus = world.me.coachBonus === k ? 1.5 : 1
+    st.exp[k] = (st.exp[k] ?? 0) + v * bonus
+  }
+  if (world.me.coachBonus && world.me.coachBonus in exp) world.me.coachBonus = null
+  st.fatigue = clamp(st.fatigue + fatigue, 0, 100)
+
+  if (a.kind === 'fielding' && p.posSkill) {
+    const targets = new Set<FieldPosition>(st.practice)
+    if (a.position) targets.add(a.position)
+    for (const pos of targets) {
+      p.posSkill[pos] = Math.min(100, p.posSkill[pos] + 2)
+      if (st.practice.includes(pos) && p.posSkill[pos] >= ELIGIBLE_SKILL) {
+        st.practice = st.practice.filter(x => x !== pos)
+        addNews(world, `${POSITION_KO[pos]} 포지션 가능`)
+      }
+    }
+  }
+}
+
+/** 능력치를 낮은 순으로(같으면 선언 순서). */
+export function weakestRatings(p: Player): Rating[] {
+  const val = (k: Rating) => (p.pitch && PITCH_KEYS.includes(k) ? p.pitch[k as keyof typeof p.pitch] : p.bat[k as keyof typeof p.bat])
+  const keys = p.position === 'P' ? PITCH_KEYS : BAT_KEYS
+  return [...keys].sort((a, b) => val(a) - val(b))
+}

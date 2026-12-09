@@ -1,0 +1,76 @@
+import { applyAction, validateAction, weakestRatings } from '../../src/career/training'
+import type { MyAction, World } from '../../src/career/world'
+import { newWorld, pitcherInput } from './fixtures'
+
+const me = (w: World) => w.players[w.me.playerId]
+const st = (w: World) => w.status[w.me.playerId]
+const snap = (w: World) => JSON.stringify([w.status, w.players, w.me, w.news])
+const hurt = (w: World) => { st(w).injury = { name: 't', daysLeft: 9, spec: { name: 't', severity: 'minor', minDays: 2, maxDays: 10 } } }
+
+test('(RF5) 투수에게 타격 훈련, 야수에게 투구 훈련, 부상 중 타격 훈련은 거부되고 상태가 그대로다', () => {
+  const p = newWorld(1, pitcherInput), h = newWorld(1)
+  const bad: [World, MyAction, string][] = [[p, { kind: 'batting' }, '투수'], [p, { kind: 'fielding' }, '투수'], [h, { kind: 'pitching' }, '야수']]
+  for (const [w, a, word] of bad) {
+    const before = snap(w)
+    expect(validateAction(w, a)).toContain(word)
+    expect(() => applyAction(w, a)).toThrow()
+    expect(snap(w)).toBe(before)
+  }
+  hurt(h)
+  const before = snap(h)
+  for (const a of [{ kind: 'batting' }, { kind: 'fielding' }, { kind: 'conditioning' }] as MyAction[]) {
+    expect(validateAction(h, a)).toContain('부상'); expect(() => applyAction(h, a)).toThrow()
+  }
+  expect(snap(h)).toBe(before)
+  expect(validateAction(h, { kind: 'rest' })).toBeNull(); expect(validateAction(h, { kind: 'coach' })).toBeNull()
+  expect(validateAction(h, { kind: 'fielding', position: 'DH' as never })).not.toBeNull()
+})
+test('타격 훈련: exp contact 4, power 4, eye 3, 피로 +10', () => {
+  const w = newWorld(1)
+  applyAction(w, { kind: 'batting' })
+  expect(st(w).exp).toEqual({ contact: 4, power: 4, eye: 3 }); expect(st(w).fatigue).toBe(10)
+})
+test('투구·컨디셔닝 훈련 값', () => {
+  const p = newWorld(1, pitcherInput)
+  applyAction(p, { kind: 'pitching' })
+  expect(st(p).exp).toEqual({ velocity: 3, stuff: 3, movement: 3, control: 3 }); expect(st(p).fatigue).toBe(10)
+  applyAction(p, { kind: 'conditioning' })
+  expect(st(p).exp.stamina).toBe(4); expect(st(p).fatigue).toBe(22)
+  const h = newWorld(1)
+  applyAction(h, { kind: 'conditioning' }); expect(st(h).exp).toEqual({ speed: 4 }); expect(st(h).fatigue).toBe(12)
+})
+test('코치 보너스는 해당 능력치에 ×1.5로 한 번만 적용된다', () => {
+  const w = newWorld(1)
+  w.me.coachBonus = 'contact'
+  applyAction(w, { kind: 'batting' })
+  expect(st(w).exp.contact).toBe(6); expect(w.me.coachBonus).toBeNull()
+  applyAction(w, { kind: 'batting' })
+  expect(st(w).exp.contact).toBe(10)
+  w.me.coachBonus = 'speed'
+  applyAction(w, { kind: 'batting' }) // 이 훈련은 speed를 올리지 않으므로 보너스가 남는다
+  expect(w.me.coachBonus).toBe('speed')
+})
+test('휴식은 피로 −30, 0 아래로 내려가지 않는다. 피로 상한 100', () => {
+  const w = newWorld(1)
+  st(w).fatigue = 20; applyAction(w, { kind: 'rest' }); expect(st(w).fatigue).toBe(0)
+  st(w).fatigue = 95; applyAction(w, { kind: 'conditioning' }); expect(st(w).fatigue).toBe(100)
+  applyAction(w, { kind: 'coach' }); expect(st(w).fatigue).toBe(100)
+})
+test('수비 훈련은 연습 포지션 숙련도를 올리고 70이 되면 연습 목록에서 빠진다', () => {
+  const w = newWorld(1)
+  me(w).posSkill!['2B'] = 69; st(w).practice = ['2B']
+  applyAction(w, { kind: 'fielding' })
+  expect(st(w).exp).toEqual({ fielding: 4, arm: 2 }); expect(st(w).fatigue).toBe(8)
+  expect(me(w).posSkill!['2B']).toBe(71); expect(st(w).practice).toEqual([])
+  expect(w.news.at(-1)!.text).toContain('2루수 포지션 가능')
+  const before = me(w).posSkill!['LF']
+  applyAction(w, { kind: 'fielding', position: 'LF' })
+  expect(me(w).posSkill!.LF).toBe(before + 2)
+})
+test('weakestRatings: 낮은 순, 투수는 투구 능력치', () => {
+  const w = newWorld(1, pitcherInput)
+  const r = weakestRatings(me(w))
+  expect(r).toHaveLength(5)
+  expect(me(w).pitch![r[0] as 'stuff']).toBeLessThanOrEqual(me(w).pitch![r[4] as 'stuff'])
+  expect(weakestRatings(me(newWorld(1)))).toHaveLength(6)
+})

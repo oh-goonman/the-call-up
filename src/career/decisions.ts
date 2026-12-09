@@ -1,0 +1,49 @@
+import { LEVELS, type Level } from '../data/teams'
+import type { Player } from '../sim/types'
+import { LEVEL_MEAN } from './generate'
+import { overall } from './overall'
+import type { PositionCandidate } from './positions'
+import { midpointDays } from './status'
+import type { InjurySpec, Rating } from './world'
+
+export const RATING_KO: Record<Rating, string> = {
+  contact: '컨택', power: '파워', eye: '선구안', speed: '주력', fielding: '수비', arm: '송구',
+  velocity: '구속', stuff: '구위', movement: '무브먼트', control: '제구', stamina: '체력',
+}
+
+export type FrontContext = { player: Player; level: Level; perfBonus: number; age: number }
+/** NPC가 맡는 결정. 계획 3에서 LLM 구현이 같은 인터페이스로 들어오고, 실패하면 ruleDecisions로 돌아간다. */
+export type Decisions = {
+  medical(ctx: { injury: InjurySpec; fatigue: number }): Promise<{ recoveryDays: number; line: string }>
+  coachAdvice(ctx: { player: Player; weakest: Rating[] }): Promise<{ rating: Rating; line: string }>
+  front(ctx: FrontContext): Promise<{ move: 'promote' | 'demote' | 'hold'; line: string }>
+  positionAdvice(ctx: { player: Player; candidates: PositionCandidate[] }): Promise<{ pick: PositionCandidate | null; line: string }>
+  media(ctx: { tone: 'great' | 'bad'; summary: string }): Promise<{ line: string; popularityDelta: number }>
+}
+
+const EPS = 1e-9
+
+export const ruleDecisions: Decisions = {
+  async medical({ injury }) {
+    const n = midpointDays(injury)
+    return { recoveryDays: n, line: `${injury.name}입니다. 약 ${n}일 쉬어야 합니다.` }
+  },
+  async coachAdvice({ weakest }) {
+    return { rating: weakest[0], line: `${RATING_KO[weakest[0]]}부터 보강합시다.` }
+  },
+  async front({ player, level, perfBonus }) {
+    const score = overall(player) + perfBonus
+    const i = LEVELS.indexOf(level)
+    if (level !== 'MLB' && score + EPS >= LEVEL_MEAN[LEVELS[i + 1]] - 2) return { move: 'promote', line: '성적과 기량이 좋습니다. 한 단계 위에서 뛰어 보세요.' }
+    if (level !== 'ROK' && score + EPS < LEVEL_MEAN[level] - 8) return { move: 'demote', line: '지금 레벨에서는 버거워 보입니다. 아래에서 다시 다지는 게 좋겠습니다.' }
+    return { move: 'hold', line: '지금 자리에서 더 지켜보겠습니다.' }
+  },
+  async positionAdvice() {
+    return { pick: null, line: '' } // 설계 9절의 대체 규칙: 권유 안 함
+  },
+  async media({ tone, summary }) {
+    return tone === 'great'
+      ? { line: `${summary} 기자들이 칭찬을 쏟아냅니다.`, popularityDelta: 3 }
+      : { line: `${summary} 기자들이 아쉬움을 드러냅니다.`, popularityDelta: -3 }
+  },
+}

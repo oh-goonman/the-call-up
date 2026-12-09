@@ -11,7 +11,7 @@ export const LEVEL_MEAN: Record<Level, number> = { ROK: 30, A: 35, 'A+': 39, AA:
 export const RATING_SD = 7
 export { ELIGIBLE_SKILL }
 
-const FIELD_POSITIONS: readonly FieldPosition[] = ['C', '1B', '2B', '3B', 'SS', 'LF', 'CF', 'RF']
+export const FIELD_POSITIONS: readonly FieldPosition[] = ['C', '1B', '2B', '3B', 'SS', 'LF', 'CF', 'RF']
 const INFIELD: readonly FieldPosition[] = ['1B', '2B', '3B', 'SS']
 const OUTFIELD: readonly FieldPosition[] = ['LF', 'CF', 'RF']
 

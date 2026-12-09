@@ -14,3 +14,7 @@ export const ROSTER_SIZE = 26
 export const HITTER_SLOTS: Position[] = ['C', 'C', '1B', '2B', '3B', 'SS', 'LF', 'CF', 'RF', 'DH', 'SS', 'CF', '3B']
 export const PITCHER_COUNT = 13
 export const ROTATION_SIZE = 5
+
+export const POSITION_KO: Record<Exclude<Position, 'P'>, string> = {
+  C: '포수', '1B': '1루수', '2B': '2루수', '3B': '3루수', SS: '유격수', LF: '좌익수', CF: '중견수', RF: '우익수', DH: '지명타자',
+}
