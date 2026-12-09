@@ -1,4 +1,4 @@
-import { formatBatLine, formatDate, formatPitchLine, levelLabel, ratingLabel, standingsRows } from '../../src/ui/format'
+import { formatBatLine, formatDate, formatPitchLine, levelLabel, ratingLabel, rosterRows, serviceLabel, standingsRows } from '../../src/ui/format'
 import { emptyStat } from '../../src/career/world'
 import { TEAMS } from '../../src/data/teams'
 import { newWorld } from '../career/fixtures'
@@ -60,4 +60,29 @@ test('settingsErrors: 정상은 빈 배열, javascript: 주소·범위 밖 간�
 test('월드 JSON에는 설정·Gemini 키가 들어가지 않는다', () => {
   const w = newWorld(1)
   expect(toJson(w)).not.toContain('geminiKey')
+})
+
+test('rosterRows: 40행, 현역 26 → IL → 마이너, 현역은 overall 내림차순', () => {
+  const w = newWorld(1)
+  const rows = rosterRows(w, w.me.teamId)
+  expect(rows).toHaveLength(40)
+  expect(rows.filter(r => r.status === '현역')).toHaveLength(26)
+  const order = rows.map(r => ['현역', 'IL', '40인(마이너)'].indexOf(r.status))
+  expect(order).toEqual([...order].sort((a, b) => a - b))
+})
+test('rosterRows: IL 선수는 IL로 표시', () => {
+  const w = newWorld(1)
+  const id = w.forty[w.me.teamId].find(i => w.clubs[`${w.me.teamId}:MLB`].includes(i))!
+  w.status[id].il = { sinceDay: 0, minDays: 10, long: false }
+  const rows = rosterRows(w, w.me.teamId)
+  expect(rows.filter(r => r.status === 'IL')).toHaveLength(1)
+  expect(rows.filter(r => r.status === '현역')).toHaveLength(25)
+})
+test('serviceLabel', () => {
+  const w = newWorld(1)
+  const st = w.status[w.me.playerId]
+  st.mlbDays = 0; st.optionsUsed = 0
+  expect(serviceLabel(st)).toBe('서비스 0년 0일 · 옵션 3년 남음')
+  st.mlbDays = 344; st.optionsUsed = 2
+  expect(serviceLabel(st)).toBe('서비스 2년 0일 · 옵션 1년 남음')
 })

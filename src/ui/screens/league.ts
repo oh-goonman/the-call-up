@@ -4,7 +4,7 @@ import { POSITION_KO } from '../../career/rules'
 import { clubKey } from '../../career/world'
 import type { Ctx } from '../app'
 import { h, table } from '../dom'
-import { standingsRows } from '../format'
+import { rosterRows, standingsRows } from '../format'
 
 let level: Level = 'MLB', league: 'AL' | 'NL' = 'AL'
 const ROUND_KO = { WC: '와일드카드', DS: '디비전시리즈', CS: '챔피언십시리즈', WS: '월드시리즈', done: '종료' } as const
@@ -24,5 +24,7 @@ export function renderLeague(ctx: Ctx): HTMLElement {
       table(['라운드', '대진', '결과'], ps.series.map(s => [ROUND_KO[s.round], `${name(s.high)} vs ${name(s.low!)}`, `${s.wins.high}-${s.wins.low}${s.winner ? ` · ${name(s.winner)} 승` : ''}`])),
       ps.champion ? h('p', {}, `${w.year}년 우승: ${name(ps.champion)}`) : null) : null,
     h('h3', {}, `내 클럽 명단 — ${teamDisplayName(w.me.teamId, w.me.level)}`),
-    table(['이름', '포지션', '나이', '종합', '상태'], club.map(p => [p.id === w.me.playerId ? `★ ${p.name}` : p.name, p.position === 'P' ? '투수' : POSITION_KO[p.position], p.age, Math.round(overall(p)), w.status[p.id].injury ? '부상' : ''])))
+    table(['이름', '포지션', '나이', '종합', '상태'], club.map(p => [p.id === w.me.playerId ? `★ ${p.name}` : p.name, p.position === 'P' ? '투수' : POSITION_KO[p.position], p.age, Math.round(overall(p)), w.status[p.id].injury ? '부상' : ''])),
+    h('h3', {}, `40인 명단 — ${TEAMS.find(t => t.id === w.me.teamId)!.nameKo}`),
+    table(['이름', '포지션', '나이', '소속', '상태', '서비스', '옵션'], rosterRows(w, w.me.teamId).map(r => [r.name, r.position, r.age, r.level, r.status, `${r.serviceYears}년`, `${r.optionsLeft}년`])))
 }

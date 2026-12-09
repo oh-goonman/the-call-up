@@ -1,11 +1,14 @@
-import { teamDisplayName, TEAMS, type Level, type Nationality } from '../data/teams'
+import { LEVELS, teamDisplayName, TEAMS, type Level, type Nationality } from '../data/teams'
+import { overall } from '../career/overall'
+import { POSITION_KO, SERVICE_DAYS_PER_YEAR } from '../career/rules'
+import { optionsLeft, serviceYears } from '../career/roster'
 import type { CareerEvent } from '../career/events'
 import type { BattingLine, PitchingLine } from '../sim/game'
 import { RATING_KO } from '../career/decisions'
 import { dateOfDay } from '../career/schedule'
 import type { LlmSettings } from '../llm/settings'
 import { npcOf, ROLE_KO, type NpcRole } from '../npc/state'
-import { clubKey, type MyAction, type Rating, type World } from '../career/world'
+import { clubKey, type MyAction, type PlayerStatus, type Rating, type World } from '../career/world'
 
 export function formatBatLine(l: BattingLine): string {
   const parts = [`${l.ab}타수`, `${l.h}안타`]
@@ -68,4 +71,20 @@ export const AXIS_KO = { s1: '1축 · 유형', s2: '2축 · 경기 스타일', s
 export const STOP_KO: Record<CareerEvent['kind'] | 'done', string> = {
   injury: '부상', recovered: '부상 회복', promotion: '승격', demotion: '강등', allstar: '올스타 선정', postseason: '포스트시즌 진출',
   phase: '시즌 단계 변경', award: '수상', positionOffer: '포지션 제안', consent: '동의 요청', retired: '은퇴', news: '소식', npc: 'NPC 대사', done: '요청한 만큼 진행했습니다',
+}
+
+export type RosterRow = { name: string; position: string; age: number; level: string; status: '현역' | 'IL' | '40인(마이너)'; serviceYears: number; optionsLeft: number }
+/** 소속 팀 40인 명단 전부. 현역 → IL → 마이너 순, 같은 그룹 안에서는 overall 내림차순. */
+export function rosterRows(world: World, teamId: string): RosterRow[] {
+  const levelOf = (id: string) => LEVELS.find(l => world.clubs[clubKey(teamId, l)]?.includes(id))
+  const rank = { '현역': 0, 'IL': 1, '40인(마이너)': 2 } as const
+  return world.forty[teamId].map(id => {
+    const p = world.players[id], st = world.status[id], lv = levelOf(id)
+    const status: RosterRow['status'] = st.il ? 'IL' : lv === 'MLB' ? '현역' : '40인(마이너)'
+    return { id, o: overall(p), row: { name: p.name, position: p.position === 'P' ? '투수' : POSITION_KO[p.position], age: p.age, level: lv ? teamDisplayName(teamId, lv) : '-', status, serviceYears: serviceYears(st), optionsLeft: optionsLeft(st) } }
+  }).sort((a, b) => rank[a.row.status] - rank[b.row.status] || b.o - a.o || (a.id < b.id ? -1 : 1)).map(x => x.row)
+}
+
+export function serviceLabel(st: PlayerStatus): string {
+  return `서비스 ${serviceYears(st)}년 ${st.mlbDays % SERVICE_DAYS_PER_YEAR}일 · 옵션 ${optionsLeft(st)}년 남음`
 }
