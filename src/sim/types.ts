@@ -1,0 +1,38 @@
+import type { Nationality } from '../data/teams'
+
+export type BatRating = 'contact' | 'power' | 'eye' | 'speed' | 'fielding' | 'arm'
+export type PitchRating = 'velocity' | 'stuff' | 'movement' | 'control' | 'stamina'
+export type Position = 'P' | 'C' | '1B' | '2B' | '3B' | 'SS' | 'LF' | 'CF' | 'RF' | 'DH'
+export type FieldPosition = Exclude<Position, 'P' | 'DH'>
+export type BattedBallType = 'GB' | 'LD' | 'FB' | 'PU'
+export type Quality = 'weak' | 'medium' | 'hard' | 'barrel'
+export type BattedBallDist = Record<BattedBallType, number> & { pull: number }
+
+export type BatterStyles = {
+  s1: 'power' | 'contact' | 'eye' | 'gap'
+  s2: 'firstPitch' | 'grind' | 'speed' | 'guess'
+  s3: 'clutch' | 'teamBatting' | 'oppo' | 'calm'
+}
+export type PitcherStyles = {
+  s1: 'power' | 'command' | 'funky' | 'groundball' | 'flyball'
+  s2: 'aggressive' | 'cat' | 'contact' | 'maxEffort'
+  s3: 'strikeout' | 'doublePlay' | 'mind' | 'calculated'
+}
+
+export type Player = {
+  id: string
+  name: string
+  nationality: Nationality
+  age: number
+  heightCm: number
+  weightKg: number
+  bats: 'L' | 'R' | 'S'
+  throws: 'L' | 'R'
+  position: Position
+  bat: Record<BatRating, number>
+  pitch: Record<PitchRating, number> | null
+  batStyles: BatterStyles
+  pitchStyles: PitcherStyles | null
+  dist: BattedBallDist
+  posSkill: Record<FieldPosition, number> | null
+}
