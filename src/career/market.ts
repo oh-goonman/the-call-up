@@ -1,0 +1,36 @@
+import { createRng, hashSeed } from '../sim/rng'
+import { TEAMS } from '../data/teams'
+import { isUtility } from './generate'
+import { perfBonus } from './offseason'
+import { overall } from './overall'
+import {
+  AGE_DECLINE_PER_YEAR, AGE_DECLINE_START, MARKET_BASE_OVERALL, MARKET_K, MINOR_SALARY_K, MIN_SALARY_K,
+  TEAM_BUDGET_BASE_K, TEAM_BUDGET_SPREAD, UTILITY_BONUS,
+} from './rules'
+import type { World } from './world'
+
+/** 현재 연봉. 계약이 없으면 40인은 최저, 그 밖은 마이너 연봉. */
+export function salaryOf(world: World, id: string): number {
+  const c = world.status[id].contract
+  if (c) return c.salaryK
+  return TEAMS.some(t => world.forty[t.id].includes(id)) ? MIN_SALARY_K : MINOR_SALARY_K
+}
+
+/** 연 적정 연봉(K$). 능력치의 제곱에 비례하고 노령 감가가 붙는다. */
+export function marketValue(world: World, id: string): number {
+  const p = world.players[id]
+  const s = overall(p) + perfBonus(world, id) + (isUtility(p) ? UTILITY_BONUS : 0) - MARKET_BASE_OVERALL
+  const base = MIN_SALARY_K + MARKET_K * Math.max(0, s) ** 2
+  const age = Math.max(0.2, 1 - AGE_DECLINE_PER_YEAR * Math.max(0, p.age - AGE_DECLINE_START))
+  return Math.max(MIN_SALARY_K, Math.round(base * age))
+}
+
+/** 구단 예산. 시드와 팀으로만 정해져 시즌이 지나도 불변. */
+export function teamBudget(world: World, teamId: string): number {
+  const u = createRng(hashSeed(world.seed, 'budget', teamId)).next() * 2 - 1
+  return TEAM_BUDGET_BASE_K * (1 + TEAM_BUDGET_SPREAD * u)
+}
+
+export const payroll = (world: World, teamId: string): number => world.forty[teamId].reduce((s, id) => s + salaryOf(world, id), 0)
+
+export const payrollRoom = (world: World, teamId: string): number => teamBudget(world, teamId) - payroll(world, teamId)

@@ -8,7 +8,7 @@ import type { AwardResult } from './awards'
 import type { PostseasonState } from './postseason'
 import type { PositionCandidate } from './positions'
 import type { NpcState } from '../npc/state'
-import { CONTRACT_MAX_YEARS, HITTER_SLOTS, MIN_SALARY_K, OPTION_YEARS, PITCHER_COUNT, ROSTER_FORTY, SERVICE_DAYS_PER_YEAR } from './rules'
+import { ARB_MIN_SERVICE, CONTRACT_MAX_YEARS, FA_SERVICE_YEARS, HITTER_SLOTS, MIN_SALARY_K, OPTION_YEARS, PITCHER_COUNT, ROSTER_FORTY, SERVICE_DAYS_PER_YEAR } from './rules'
 import { buildSchedule, type ScheduleDay, type ScheduledGame } from './schedule'
 
 export const SAVE_VERSION = 5
@@ -170,8 +170,8 @@ export function createWorld(input: { seed: number; me: MyPlayerInput }): World {
   for (const t of TEAMS) for (const id of forty[t.id]) {
     if (id === me.id) continue
     const sy = Math.floor(status[id].mlbDays / SERVICE_DAYS_PER_YEAR), u = createRng(hashSeed(input.seed, 'contract', id)).next()
-    const mult = sy < 3 ? 1 : sy < 6 ? 1 + sy : 2 + sy
-    const yearsLeft = Math.min(CONTRACT_MAX_YEARS, sy < 3 ? 1 + Math.floor(u * 2) : sy < 6 ? 1 + Math.floor(u * 3) : 1 + Math.floor(u * 5))
+    const mult = sy < ARB_MIN_SERVICE ? 1 : sy < FA_SERVICE_YEARS ? 1 + sy : 2 + sy
+    const yearsLeft = Math.min(CONTRACT_MAX_YEARS, sy < ARB_MIN_SERVICE ? 1 + Math.floor(u * 2) : sy < FA_SERVICE_YEARS ? 1 + Math.floor(u * 3) : 1 + Math.floor(u * 5))
     status[id].contract = { salaryK: MIN_SALARY_K * mult, yearsLeft }
   }
 
