@@ -13,7 +13,7 @@ test('시즌 하나: 불변식 유지, 시즌 끝 정리, 서비스 일수 상�
   const w = newWorld(1)
   const rest = { kind: 'rest' } as const
   // 정규시즌 내내 MLB 클럽에 있던 선수(IL로 잠깐 빠져도 클럽엔 남는다)
-  let always: Set<string> | null = null
+  let always = null as Set<string> | null
   for (let day = 1; w.phase === 'season' && day < 400; day++) {
     await stepDay(w, rest, ruleDecisions, { fast: true })
     const mlb = new Set(TEAMS.flatMap(t => w.clubs[clubKey(t.id, 'MLB')]))
