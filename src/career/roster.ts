@@ -1,6 +1,6 @@
 import { LEVELS, TEAMS } from '../data/teams'
 import { overall } from './overall'
-import { ACTIVE_SIZE, OPTION_YEARS, ROSTER_FORTY, SERVICE_DAYS_PER_YEAR } from './rules'
+import { ACTIVE_SIZE, OPTION_MINOR_DAYS, OPTION_YEARS, ROSTER_FORTY, SERVICE_DAYS_PER_YEAR } from './rules'
 import { clubKey, type PlayerStatus, type World } from './world'
 
 export const serviceYears = (st: PlayerStatus): number => Math.floor(st.mlbDays / SERVICE_DAYS_PER_YEAR)
@@ -52,4 +52,26 @@ export function rosterProblems(world: World): string[] {
     for (const id of mlb) if (world.status[id]?.il?.long && f.includes(id)) out.push(`${t.id}: 60일 IL 선수 ${id}가 40인에 있음`)
   }
   return out
+}
+
+/** 정규시즌 하루 끝: MLB 클럽(IL 포함) 선수는 서비스 일수, 40인의 마이너 선수는 마이너 일수를 센다. */
+export function accrueDay(world: World): void {
+  for (const t of TEAMS) {
+    const f = new Set(world.forty[t.id])
+    for (const lv of LEVELS) for (const id of world.clubs[clubKey(t.id, lv)]) {
+      const st = world.status[id]
+      if (lv === 'MLB') { if (st.seasonMlbDays < SERVICE_DAYS_PER_YEAR) { st.mlbDays++; st.seasonMlbDays++ } }
+      else if (f.has(id)) st.minorDays++
+    }
+  }
+}
+
+/** 시즌 끝: 마이너 20일 이상인 40인 선수의 옵션을 소진하고 시즌 누적값을 0으로 되돌린다. */
+export function settleSeason(world: World): void {
+  // shortcut: 시즌 끝 시점의 40인 소속만 보고 옵션을 판정(시즌 중 입·퇴단 이력 무시), 이력별 판정이 필요해지면 일별 기록으로 교체
+  for (const t of TEAMS) for (const id of world.forty[t.id]) {
+    const st = world.status[id]
+    if (st.minorDays >= OPTION_MINOR_DAYS) st.optionsUsed = Math.min(OPTION_YEARS, st.optionsUsed + 1)
+  }
+  for (const st of Object.values(world.status)) { st.seasonMlbDays = 0; st.minorDays = 0 }
 }

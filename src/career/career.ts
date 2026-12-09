@@ -8,6 +8,7 @@ import { buildSide } from './lineup'
 import { hitterValue } from './overall'
 import { stopEvent, type CareerEvent } from './events'
 import { moveMe, perfBonus } from './offseason'
+import { settleSeason } from './roster'
 import { positionCandidates } from './positions'
 import { playPostseasonDay, postseasonTeams, seedPostseason, seriesGame } from './postseason'
 import { POSITION_KO } from './rules'
@@ -173,6 +174,7 @@ export async function stepDay(world: World, action: MyAction, decisions: Decisio
     me.seasons.push({ year: world.year, teamId: me.teamId, level: me.level, stat: structuredClone(statOf(world, me.playerId)) })
     for (const t of TEAMS) for (const id of world.clubs[clubKey(t.id, 'MLB')]) if ((world.stats[id]?.g ?? 0) > 0) world.status[id].mlbSeasons++
     world.phase = 'offseason'; world.offseasonWeek = 0
+    settleSeason(world)
     for (const a of me.awards.slice(before)) events.push({ kind: 'award', text: a })
     note('phase', '시즌이 모두 끝났습니다. 비시즌에 들어갑니다')
   }

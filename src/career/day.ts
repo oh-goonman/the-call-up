@@ -4,6 +4,7 @@ import type { InjurySpec } from './world'
 import type { Weather } from '../sim/weather'
 import { buildSide, reorderLineup } from './lineup'
 import { findMakeupDay, weatherFor, type ScheduledGame } from './schedule'
+import { accrueDay } from './roster'
 import { conditionDelta, midpointDays, pitcherRest, rollInjury } from './status'
 import { addBatting, addPitching, clubKey, statOf, worldRng, type World } from './world'
 
@@ -137,6 +138,7 @@ export function playDay(world: World, o: { myOrder?: string[] } = {}): DayReport
   }
 
   report.myRecovered = endOfDay(world, played).myRecovered
+  accrueDay(world)
   const inj = world.status[me.playerId]?.injury
   if (inj && !hadInjury) report.myInjury = inj.spec
   world.dayIndex++
