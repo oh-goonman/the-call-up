@@ -20,6 +20,19 @@ export type PitchingLine = { outs: number; h: number; r: number; bb: number; k: 
 export type GameResult = {
   homeRuns: number; awayRuns: number; innings: number
   batting: Record<string, BattingLine>; pitching: Record<string, PitchingLine>; fieldingChances: Record<string, number>
+  walkOff: 'HR' | 'other' | null
+}
+
+/** 2아웃 전 땅볼 아웃(병살 아님) 때 주자 이동. 밀리는 주자는 반드시 진루, 아니면 prob 확률로 진루. */
+export function advanceOnGroundOut(bases: (Player | null)[], rng: Rng, prob: (runner: Player) => number) {
+  const [r1, r2, r3] = bases
+  const out: (Player | null)[] = [null, null, null]
+  const scored: Player[] = []
+  const go = (r: Player) => rng.next() < prob(r)
+  if (r3) { if ((r1 && r2) || go(r3)) scored.push(r3); else out[2] = r3 }
+  if (r2) { if (r1 || (!out[2] && go(r2))) out[2] = r2; else out[1] = r2 }
+  if (r1) out[1] = r1
+  return { bases: out, scored }
 }
 
 export function effectiveFielding(p: Player, pos: Exclude<Position, 'P'>): number {
@@ -86,6 +99,8 @@ export function simulateGame(input: GameInput, rng: Rng): GameResult {
 
   let inning = 1
   let gameOver = false
+  let walkOffKind: GameResult['walkOff'] = null
+  let homerPlay = false // 끝내기 홈런이면 나머지 주자 득점도 인정
 
   const pitchLimit = (s: Side) =>
     s.isStarter ? Math.min(s.plan.starterPitchLimit, 70 + s.pitcher.pitch!.stamina * 0.5) : 30
@@ -100,6 +115,10 @@ export function simulateGame(input: GameInput, rng: Rng): GameResult {
     if (!next) next = f.plan.bullpenOrder.filter(id => id !== f.plan.closerId).map(avail).find(Boolean)
     if (!next) next = f.bullpen.find(p => !usedPitchers.has(p.id))
     if (!next) return // 남은 투수가 없으면 현재 투수가 계속 던진다
+    bringIn(f, next)
+  }
+
+  function bringIn(f: Side, next: Player) {
     usedPitchers.add(next.id)
     pl(next)
     Object.assign(f, { pitcher: next, isStarter: false, pitcherPitches: 0, pitcherRuns: 0 })
@@ -111,17 +130,24 @@ export function simulateGame(input: GameInput, rng: Rng): GameResult {
     const diff = () => b.runs - f.runs
     const walkOff = () => isBottom && inning >= 9 && home.runs > away.runs
 
+    // 세이브 상황 9회 이후: 지치지 않았어도 마무리 투입
+    const lead0 = f.runs - b.runs
+    const closer = inning >= 9 && lead0 >= 1 && lead0 <= 3 && f.plan.closerId
+      ? f.bullpen.find(p => p.id === f.plan.closerId && !usedPitchers.has(p.id)) : undefined
+    if (closer) bringIn(f, closer)
+
     if (inning >= 10 && !input.postseason) {
       const prev = (batIdx.get(b)! + 8) % 9
       bases[1] = b.order[prev] // 연장 자동 주자: 직전 타순 타자
     }
 
     const score = (runner: Player, batter: Player | null) => {
+      if (gameOver && !homerPlay) return // 끝내기 뒤 추가 득점 없음
       b.runs++; f.pitcherRuns++
       bl(runner).r++
       if (batter) bl(batter).rbi++
       pl(f.pitcher).r++
-      if (walkOff()) gameOver = true
+      if (walkOff() && !gameOver) { gameOver = true; walkOffKind = homerPlay ? 'HR' : 'other' }
     }
     const s2Mod = (p: Player, key: 'steal' | 'tactic' | 'advance' | 'dp') => BATTER_STYLES.s2[p.batStyles.s2].pa?.[key] ?? 1
     const adv = (base: number, runner: Player, extra = 1) => clamp((base + (runner.bat.speed - 50) * 0.004) * s2Mod(runner, 'advance') * extra, 0, 0.98)
@@ -236,9 +262,11 @@ export function simulateGame(input: GameInput, rng: Rng): GameResult {
         }
         case 'HR': {
           line.ab++; line.h++; line.hr++; pline.h++; pline.hr++
+          homerPlay = true
           for (const r of bases) if (r) score(r, batter)
           bases.fill(null)
           score(batter, batter)
+          homerPlay = false
           break
         }
         case '3B': {
@@ -294,10 +322,9 @@ export function simulateGame(input: GameInput, rng: Rng): GameResult {
           }
           recordOut()
           if (outs < 3 && res.bbType === 'GB') {
-            // 땅볼 사이 3루 주자 득점
-            if (bases[2] && before < 2 && rng.next() < adv(0.5, bases[2], b3?.advance ?? 1)) { const r3 = bases[2]; bases[2] = null; score(r3, batter) }
-            if (hitAndRun && bases[0] && !bases[1]) { bases[1] = bases[0]; bases[0] = null }
-            else if (bases[1] && !bases[2] && rng.next() < clamp(0.5 * (b3?.advance ?? 1), 0, 0.98)) { bases[2] = bases[1]; bases[1] = null }
+            const moved = advanceOnGroundOut(bases, rng, r => adv(0.5, r, b3?.advance ?? 1))
+            bases.splice(0, 3, ...moved.bases)
+            for (const r of moved.scored) score(r, batter)
           }
           // 뜬공 태그업: 2루 주자 3루 진루
           if (outs < 3 && res.bbType === 'FB' && bases[1] && !bases[2] && rng.next() < adv(0.3, bases[1])) { bases[2] = bases[1]; bases[1] = null }
@@ -323,5 +350,5 @@ export function simulateGame(input: GameInput, rng: Rng): GameResult {
     inning++
   }
 
-  return { homeRuns: home.runs, awayRuns: away.runs, innings: inning, batting, pitching, fieldingChances }
+  return { homeRuns: home.runs, awayRuns: away.runs, innings: inning, batting, pitching, fieldingChances, walkOff: walkOffKind }
 }

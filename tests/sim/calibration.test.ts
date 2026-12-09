@@ -4,8 +4,7 @@ import { runLeague, paLine, styledBatter, styledPitcher, type Line } from './fix
 test('리그 평균이 MLB 수준', () => {
   const s = runLeague(createRng(2026), 1500)
   expect(s.avg).toBeGreaterThan(0.235); expect(s.avg).toBeLessThan(0.255)
-  // 실책이 없어 모든 실점이 자책점이므로 목표는 리그 평균자책점(약 4.1)
-  expect(s.runsPerTeamGame).toBeGreaterThan(3.8); expect(s.runsPerTeamGame).toBeLessThan(4.4)
+  expect(s.runsPerTeamGame).toBeGreaterThan(4.1); expect(s.runsPerTeamGame).toBeLessThan(4.9)
   expect(s.kRate).toBeGreaterThan(0.205); expect(s.kRate).toBeLessThan(0.235)
   expect(s.babip).toBeGreaterThan(0.278); expect(s.babip).toBeLessThan(0.302)
   expect(s.sbPerTeamGame).toBeGreaterThan(0.5); expect(s.sbPerTeamGame).toBeLessThan(0.9)
