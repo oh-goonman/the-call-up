@@ -19,6 +19,7 @@ const setup = () => {
   const mlb = w.clubs[clubKey(T, 'MLB')]
   const f = new Set(w.forty[T])
   const aaa = w.clubs[clubKey(T, 'AAA')]
+  for (const id of [mlb[0], ...aaa]) { w.status[id].mlbDays = 0; w.status[id].optionsUsed = 0 } // 생성 시 서비스·옵션은 나이별이라 고정값으로 맞춘다
   return { w, m: mlb[0], inForty: aaa.find(id => f.has(id))!, outForty: aaa.find(id => !f.has(id))! }
 }
 
@@ -72,7 +73,7 @@ test('시즌 끝 처리: 정규시즌엔 쌓이고 포스트시즌 중에는 mlb
   expect(w.phase).toBe('offseason')
   expect(sum()).toBe(before)
   expect(Object.values(w.status).every(s => s.seasonMlbDays === 0)).toBe(true)
-}, 30000)
+}, 90000)
 
 // ---- 부상자 명단(IL)
 

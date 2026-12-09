@@ -2,6 +2,7 @@ import { expect, test } from 'vitest'
 import { newWorld } from './fixtures'
 import { clubKey, type World } from '../../src/career/world'
 import { rosterProblems } from '../../src/career/roster'
+import { runTrades } from '../../src/career/trade'
 import { stepDay } from '../../src/career/career'
 import { advanceWeek } from '../../src/career/offseason'
 import { dfa } from '../../src/career/waivers'
@@ -15,24 +16,29 @@ const rest = { kind: 'rest' } as const
 const orgs = (w: World) => TEAMS.map(t => LEVELS.flatMap(l => w.clubs[clubKey(t.id, l)]).sort().join(','))
 const aiMlb = (w: World) => w.clubs[clubKey(TEAMS.find(t => t.id !== w.me.teamId)!.id, 'MLB')].filter(id => id !== w.me.playerId && w.status[id].il === null)[0]
 
-test('구단 운영 AI 한 시즌: 웨이버 7일 이내 결판, 마감 뒤 구단 간 이동 없음, 비시즌 1주 정산', async () => {
+test('구단 운영 AI 한 시즌: DFA 발생·웨이버 7일 이내 결판, 마감 뒤 트레이드 없음, 비시즌 1주 정산', async () => {
   const w = newWorld(1)
-  let sawWaiver = false, atDeadline: string[] | null = null, early = orgs(w), tradedEarly = false
+  const dfaIds = new Set<string>()
+  let deadlineChecked = false, early = orgs(w), tradedEarly = false
   for (let day = 1; w.phase !== 'offseason' && day < 600; day++) {
     await stepDay(w, rest, ruleDecisions, { fast: true })
-    if (w.waivers.length) sawWaiver = true
+    for (const x of w.waivers) dfaIds.add(x.id)
     expect(w.waivers.every(x => w.dayIndex - x.sinceDay < DFA_DAYS + 1)).toBe(true)
     if (w.phase === 'season') {
       const d = dateOfDay(w.dayIndex), open = d.month < TRADE_DEADLINE.month || (d.month === TRADE_DEADLINE.month && d.dom <= TRADE_DEADLINE.day)
       if (open) { if (orgs(w).join('|') !== early.join('|')) tradedEarly = true }
-      else if (!atDeadline) atDeadline = orgs(w)
+      else if (!deadlineChecked) { // 마감 뒤 웨이버 청구는 합법이라 조직 구성 비교 대신 트레이드 함수가 아무것도 안 하는지 본다
+        deadlineChecked = true
+        const before = orgs(w)
+        expect(runTrades(w)).toEqual([])
+        expect(orgs(w)).toEqual(before)
+      }
     }
-    if (w.phase !== 'season' && atDeadline) expect(orgs(w)).toEqual(atDeadline)
     if (day % 30 === 0) expect(rosterProblems(w)).toEqual([])
   }
-  expect(sawWaiver || tradedEarly).toBe(true)
+  expect(dfaIds.size).toBeGreaterThan(0) // 구단 운영 AI가 실제로 DFA한다
   expect(tradedEarly).toBe(true)
-  expect(atDeadline).not.toBeNull()
+  expect(deadlineChecked).toBe(true)
   expect(w.phase).toBe('offseason')
   expect(rosterProblems(w)).toEqual([])
   for (const t of TEAMS) {
@@ -76,7 +82,7 @@ test('웨이버 대기 중 저장·불러오기: 이후 진행이 원본과 같�
   if (!r.ok) return
   const b = r.world
   expect(b.waivers).toEqual(w.waivers)
-  for (let i = 0; i < DFA_DAYS + 2; i++) {
+  for (let i = 0; i < DFA_DAYS + 6; i++) {
     await stepDay(w, rest, ruleDecisions, { fast: true })
     await stepDay(b, rest, ruleDecisions, { fast: true })
     expect(b.waivers).toEqual(w.waivers)

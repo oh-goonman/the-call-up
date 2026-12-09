@@ -8,7 +8,7 @@ import type { AwardResult } from './awards'
 import type { PostseasonState } from './postseason'
 import type { PositionCandidate } from './positions'
 import type { NpcState } from '../npc/state'
-import { HITTER_SLOTS, PITCHER_COUNT, ROSTER_FORTY } from './rules'
+import { HITTER_SLOTS, OPTION_YEARS, PITCHER_COUNT, ROSTER_FORTY, SERVICE_DAYS_PER_YEAR } from './rules'
 import { buildSchedule, type ScheduleDay, type ScheduledGame } from './schedule'
 
 export const SAVE_VERSION = 4
@@ -151,6 +151,16 @@ export function createWorld(input: { seed: number; me: MyPlayerInput }): World {
     const chosen = new Set([...pool.filter(isPit).slice(0, 4), ...pool.filter(id => !isPit(id)).slice(0, 4)])
     for (const id of pool) if (mlb.length + chosen.size < ROSTER_FORTY) chosen.add(id)
     forty[t.id] = [...mlb, ...pool.filter(id => chosen.has(id))]
+  }
+
+  // 나이에 맞는 서비스 시간·옵션. 변동은 hashSeed(시드, id)에서 뽑아 rng 흐름(이름·능력치·일정)을 건드리지 않는다.
+  for (const id of Object.keys(players)) {
+    if (id === me.id) continue
+    const age = players[id].age, u = createRng(hashSeed(input.seed, 'service', id)).next()
+    const inForty = TEAMS.some(t => forty[t.id].includes(id)), isMlb = TEAMS.some(t => clubs[clubKey(t.id, 'MLB')].includes(id))
+    if (isMlb) status[id].mlbDays = Math.min(15 * SERVICE_DAYS_PER_YEAR, Math.max(0, Math.round((age - 23 + u - 0.5) * SERVICE_DAYS_PER_YEAR)))
+    else if (inForty && age > 25) status[id].mlbDays = Math.round((age - 25 + u) * SERVICE_DAYS_PER_YEAR / 3)
+    if (inForty) status[id].optionsUsed = Math.min(OPTION_YEARS, Math.max(0, Math.floor((age - 22) / 3 + u * 1.5)))
   }
 
   const scheduleSeed = Math.floor(rng.next() * 2 ** 32) >>> 0

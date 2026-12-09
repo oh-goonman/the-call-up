@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
-import { newWorld } from './fixtures'
+import { hitterInput, newWorld } from './fixtures'
 import { TEAMS } from '../../src/data/teams'
-import { clubKey, SAVE_VERSION } from '../../src/career/world'
+import { clubKey, createWorld, SAVE_VERSION } from '../../src/career/world'
 import { fromJson, toJson } from '../../src/save'
 import { swapPlayers, addToForty, isActiveMlb, optionsLeft, removeFromForty, rosterProblems, serviceYears } from '../../src/career/roster'
 import { overall } from '../../src/career/overall'
@@ -32,10 +32,11 @@ test('새 월드: forty의 나머지 14명은 AAA·AA 선수이고 투수·야�
   }
 })
 
-test('새 월드: 모든 선수의 서비스·옵션 필드는 0이고 il은 null', () => {
+test('새 월드: 시즌·마이너 누적은 0이고 il은 null, 내 선수는 서비스·옵션도 0', () => {
   const w = newWorld(1)
+  expect([w.status[w.me.playerId].mlbDays, w.status[w.me.playerId].optionsUsed]).toEqual([0, 0])
   for (const s of Object.values(w.status)) {
-    expect([s.mlbDays, s.seasonMlbDays, s.minorDays, s.optionsUsed]).toEqual([0, 0, 0, 0])
+    expect([s.seasonMlbDays, s.minorDays]).toEqual([0, 0])
     expect(s.il).toBeNull(); expect(s.noDemotion).toBe(false)
   }
 })
@@ -174,4 +175,21 @@ test('swapPlayers: 내 선수가 끼면 me.teamId가 바뀐다', () => {
   swapPlayers(w, me, o)
   expect(w.me.teamId).toBe(B); expect(w.me.level).toBe(lv)
   expect(rosterProblems(w)).toEqual(w.me.level === 'MLB' ? rosterProblems(w) : [])
+})
+
+test('생성 시 서비스·옵션: 나이에 비례하고 상한 안이며 내 선수는 0, 같은 시드는 같은 값', () => {
+  const w = newWorld(1)
+  const mlb = TEAMS.flatMap(t => w.clubs[clubKey(t.id, 'MLB')]).filter(id => id !== w.me.playerId)
+  const avg = (ids: string[], f: (id: string) => number) => ids.reduce((n, id) => n + f(id), 0) / ids.length
+  const old = mlb.filter(id => w.players[id].age >= 31), young = mlb.filter(id => w.players[id].age <= 25)
+  expect(old.length).toBeGreaterThan(0); expect(young.length).toBeGreaterThan(0)
+  expect(avg(old, id => w.status[id].mlbDays)).toBeGreaterThan(avg(young, id => w.status[id].mlbDays) + 3 * SERVICE_DAYS_PER_YEAR)
+  expect(old.some(id => w.status[id].optionsUsed === OPTION_YEARS)).toBe(true)
+  for (const id of Object.keys(w.status)) {
+    expect(w.status[id].mlbDays).toBeLessThanOrEqual(15 * SERVICE_DAYS_PER_YEAR)
+    expect(w.status[id].optionsUsed).toBeLessThanOrEqual(OPTION_YEARS)
+  }
+  const again = createWorld({ seed: 1, me: hitterInput })
+  expect(again.status).toEqual(w.status)
+  expect(again.players).toEqual(w.players)
 })

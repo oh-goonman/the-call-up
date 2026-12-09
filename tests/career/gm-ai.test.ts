@@ -37,9 +37,9 @@ describe('runGmCheck', () => {
   })
   it('서비스 5년이어도 옵션이 남았으면 아무것도 안 한다', () => {
     const w = newWorld(), { m } = setup(w)
-    w.status[m].mlbDays = 5 * 172
+    w.status[m].mlbDays = 5 * 172; w.status[m].optionsUsed = 0
     runGmCheck(w)
-    expect(mlb(w, 'NYY')).toContain(m); expect(w.waivers).toEqual([])
+    expect(mlb(w, 'NYY')).toContain(m); expect(w.waivers.some(x => x.id === m)).toBe(false)
   })
   it('차이가 마진보다 작으면 아무 일도 없다', () => {
     const w = newWorld(), { m, c } = setup(w)
