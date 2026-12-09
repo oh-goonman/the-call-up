@@ -1,0 +1,323 @@
+import { pick, type Rng } from './rng'
+import type { BattedBallType, FieldPosition, PitcherStyles, Player, Position } from './types'
+import { BATTER_STYLES, PITCHER_STYLES } from './styles'
+import type { GamePlan } from './plan'
+import { resolvePa } from './pa'
+import type { Weather } from './weather'
+
+export type LineupSpot = { player: Player; position: Exclude<Position, 'P'> }
+export type TeamGameSide = {
+  teamId: string; lineup: LineupSpot[]; bench: Player[]; startingPitcher: Player; bullpen: Player[]; plan: GamePlan
+}
+export type GameInput = {
+  home: TeamGameSide; away: TeamGameSide; weather: Weather; postseason: boolean; condition?: Record<string, number>
+}
+export type BattingLine = {
+  pa: number; ab: number; h: number; d: number; t: number; hr: number; r: number; rbi: number
+  bb: number; hbp: number; k: number; sb: number; cs: number; sh: number; sf: number
+}
+export type PitchingLine = { outs: number; h: number; r: number; bb: number; k: number; hr: number; pitches: number; bf: number }
+export type GameResult = {
+  homeRuns: number; awayRuns: number; innings: number
+  batting: Record<string, BattingLine>; pitching: Record<string, PitchingLine>; fieldingChances: Record<string, number>
+}
+
+export function effectiveFielding(p: Player, pos: Exclude<Position, 'P'>): number {
+  if (pos === 'DH') return 0
+  return Math.round(p.posSkill ? (p.bat.fielding * p.posSkill[pos]) / 100 : p.bat.fielding * 0.3)
+}
+
+const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x))
+const avgBat = (p: Player) => (p.bat.contact + p.bat.power) / 2
+
+const CHANCE_WEIGHTS: Record<BattedBallType, Partial<Record<FieldPosition, number>>> = {
+  GB: { '3B': 0.25, SS: 0.3, '2B': 0.25, '1B': 0.2 },
+  FB: { LF: 0.3, CF: 0.4, RF: 0.3 },
+  LD: { '1B': 1, '2B': 1, '3B': 1, SS: 1, LF: 1, CF: 1, RF: 1 },
+  PU: { '1B': 1, '2B': 1, '3B': 1, SS: 1, C: 1 },
+}
+
+type Side = {
+  plan: GamePlan
+  order: Player[]
+  positions: Exclude<Position, 'P'>[]
+  bench: Player[]
+  bullpen: Player[]
+  pitcher: Player
+  isStarter: boolean
+  pitcherPitches: number
+  pitcherRuns: number
+  runs: number
+}
+
+function withCondition(p: Player, cond: Record<string, number> | undefined): Player {
+  const d = cond?.[p.id]
+  if (!d) return p
+  const adj = <K extends string>(r: Record<K, number>) =>
+    Object.fromEntries(Object.entries(r).map(([k, v]) => [k, clamp((v as number) + d, 1, 99)])) as Record<K, number>
+  return { ...p, bat: adj(p.bat), pitch: p.pitch && adj(p.pitch) }
+}
+
+export function simulateGame(input: GameInput, rng: Rng): GameResult {
+  const batting: Record<string, BattingLine> = {}
+  const pitching: Record<string, PitchingLine> = {}
+  const fieldingChances: Record<string, number> = {}
+  const bl = (p: Player) => (batting[p.id] ??= { pa: 0, ab: 0, h: 0, d: 0, t: 0, hr: 0, r: 0, rbi: 0, bb: 0, hbp: 0, k: 0, sb: 0, cs: 0, sh: 0, sf: 0 })
+  const pl = (p: Player) => (pitching[p.id] ??= { outs: 0, h: 0, r: 0, bb: 0, k: 0, hr: 0, pitches: 0, bf: 0 })
+
+  const makeSide = (s: TeamGameSide): Side => {
+    const c = (p: Player) => withCondition(p, input.condition)
+    const starter = c(s.startingPitcher)
+    pl(starter)
+    return {
+      plan: s.plan, order: s.lineup.map(x => c(x.player)), positions: s.lineup.map(x => x.position),
+      bench: s.bench.map(c), bullpen: s.bullpen.map(c), pitcher: starter, isStarter: true,
+      pitcherPitches: 0, pitcherRuns: 0, runs: 0,
+    }
+  }
+  const home = makeSide(input.home), away = makeSide(input.away)
+  const batIdx = new Map<Side, number>([[home, 0], [away, 0]])
+  const faced = new Map<string, number>()
+  const usedPitchers = new Set<string>([home.pitcher.id, away.pitcher.id])
+  const s1Keys = Object.keys(PITCHER_STYLES.s1) as PitcherStyles['s1'][]
+  const guess = new Map<string, PitcherStyles['s1']>()
+  for (const p of [...home.order, ...home.bench, ...away.order, ...away.bench])
+    if (p.batStyles.s2 === 'guess') guess.set(p.id, pick(rng, s1Keys))
+
+  let inning = 1
+  let gameOver = false
+
+  const pitchLimit = (s: Side) =>
+    s.isStarter ? Math.min(s.plan.starterPitchLimit, 70 + s.pitcher.pitch!.stamina * 0.5) : 30
+
+  function changePitcher(f: Side, lead: number) {
+    const needsChange = f.pitcherPitches >= pitchLimit(f) || (f.isStarter && f.pitcherRuns >= f.plan.starterRunLimit)
+    if (!needsChange) return
+    const avail = (id: string | null) => (id ? f.bullpen.find(p => p.id === id && !usedPitchers.has(p.id)) : undefined)
+    let next: Player | undefined
+    if (inning >= 9 && lead > 0 && lead <= 3) next = avail(f.plan.closerId)
+    if (!next && (inning === 7 || inning === 8) && lead > 0) next = f.plan.setupIds.map(avail).find(Boolean)
+    if (!next) next = f.plan.bullpenOrder.filter(id => id !== f.plan.closerId).map(avail).find(Boolean)
+    if (!next) next = f.bullpen.find(p => !usedPitchers.has(p.id))
+    if (!next) return // 남은 투수가 없으면 현재 투수가 계속 던진다
+    usedPitchers.add(next.id)
+    pl(next)
+    Object.assign(f, { pitcher: next, isStarter: false, pitcherPitches: 0, pitcherRuns: 0 })
+  }
+
+  function playHalf(b: Side, f: Side, isBottom: boolean) {
+    let outs = 0
+    const bases: (Player | null)[] = [null, null, null]
+    const diff = () => b.runs - f.runs
+    const walkOff = () => isBottom && inning >= 9 && home.runs > away.runs
+
+    if (inning >= 10 && !input.postseason) {
+      const prev = (batIdx.get(b)! + 8) % 9
+      bases[1] = b.order[prev] // 연장 자동 주자: 직전 타순 타자
+    }
+
+    const score = (runner: Player, batter: Player | null) => {
+      b.runs++; f.pitcherRuns++
+      bl(runner).r++
+      if (batter) bl(batter).rbi++
+      pl(f.pitcher).r++
+      if (walkOff()) gameOver = true
+    }
+    const s2Mod = (p: Player, key: 'steal' | 'tactic' | 'advance' | 'dp') => BATTER_STYLES.s2[p.batStyles.s2].pa?.[key] ?? 1
+    const adv = (base: number, runner: Player, extra = 1) => clamp((base + (runner.bat.speed - 50) * 0.004) * s2Mod(runner, 'advance') * extra, 0, 0.98)
+    const catcherArm = () => { const i = f.positions.indexOf('C'); return i >= 0 ? f.order[i].bat.arm : 50 }
+    const stealSuccess = (runner: Player) => rng.next() < clamp(0.78 + (runner.bat.speed - catcherArm()) * 0.006, 0.5, 0.95)
+    const recordOut = (n = 1) => { outs += n; pl(f.pitcher).outs += n }
+
+    while (outs < 3 && !gameOver) {
+      const idx = batIdx.get(b)!
+      const lead = f.runs - b.runs
+      changePitcher(f, lead)
+
+      const pinchOk = inning >= b.plan.pinch.fromInning && Math.abs(diff()) <= b.plan.pinch.maxRunDiff
+      // 대타
+      if (pinchOk) {
+        const cur = b.order[idx]
+        const ph = b.plan.pinch.hitterIds.map(id => b.bench.find(p => p.id === id)).find(p => p && avgBat(p) >= avgBat(cur) + 8)
+        if (ph) { b.order[idx] = ph; b.bench = b.bench.filter(p => p !== ph) }
+        // 대주자
+        for (const bi of [1, 2]) {
+          const runner = bases[bi]
+          if (!runner) continue
+          const pr = b.plan.pinch.runnerIds.map(id => b.bench.find(p => p.id === id)).find(p => p && p.bat.speed >= runner.bat.speed + 15)
+          if (!pr) continue
+          bases[bi] = pr
+          const slot = b.order.indexOf(runner)
+          if (slot >= 0) b.order[slot] = pr
+          b.bench = b.bench.filter(p => p !== pr)
+        }
+      }
+      // 대수비
+      if (inning >= 8 && f.runs > b.runs) {
+        for (const sub of f.plan.pinch.defenseSubs) {
+          const slot = f.order.findIndex(p => p.id === sub.outId)
+          const inP = f.bench.find(p => p.id === sub.inId)
+          if (slot >= 0 && inP) { f.order[slot] = inP; f.bench = f.bench.filter(p => p !== inP) }
+        }
+      }
+
+      const batter = b.order[idx]
+      const lateClose = inning >= 7 && Math.abs(diff()) <= 2
+
+      // 도루
+      if (bases[0] && !bases[1]) {
+        const runner = bases[0]
+        const attempt = (0.03 + (b.plan.stealAggression / 100) * 0.1 + ((runner.bat.speed - 50) / 50) * 0.05) * s2Mod(runner, 'steal')
+        if (rng.next() < attempt) {
+          bases[0] = null
+          if (stealSuccess(runner)) { bases[1] = runner; bl(runner).sb++ } else { bl(runner).cs++; recordOut() }
+          if (outs >= 3) break
+        }
+      }
+
+      // 번트
+      const buntPolicyOn = b.plan.buntPolicy === 'aggressive' || (b.plan.buntPolicy === 'lateClose' && lateClose)
+      if (buntPolicyOn && outs < 2 && bases[0] && !bases[2] &&
+        (b.plan.buntBatterIds.includes(batter.id) || avgBat(batter) < 40)) {
+        const succ = Math.min(0.9, 0.7 * s2Mod(batter, 'tactic'))
+        const u = rng.next()
+        const line = bl(batter)
+        line.pa++; pl(f.pitcher).bf++; pl(f.pitcher).pitches += 2; f.pitcherPitches += 2
+        if (u < succ) {
+          line.sh++; recordOut()
+          if (bases[1]) { bases[2] = bases[1] }
+          bases[1] = bases[0]; bases[0] = null
+        } else if (u < succ + (1 - succ) * 0.833) {
+          line.ab++; recordOut()
+        } else {
+          line.ab++; bases[0] = null; recordOut(2)
+        }
+        batIdx.set(b, (idx + 1) % 9)
+        continue
+      }
+
+      // 히트앤드런
+      const hitAndRun = !!bases[0] && !bases[1] && !bases[2] && outs < 2 && batter.bat.contact >= 55 &&
+        rng.next() < (b.plan.hitAndRunAggression / 100) * 0.15
+
+      // 타석
+      const clutch = !!(bases[1] || bases[2]) || lateClose
+      const key = `${f.pitcher.id}|${batter.id}`
+      const timesFaced = (faced.get(key) ?? 0) + 1
+      faced.set(key, timesFaced)
+      const defense = f.order.map((p, i) => effectiveFielding(p, f.positions[i])).filter((_, i) => f.positions[i] !== 'DH')
+      const res = resolvePa({
+        batter, pitcher: f.pitcher, defenseFielding: defense.reduce((a, x) => a + x, 0) / defense.length,
+        weather: input.weather, clutch, timesFaced, guessTarget: guess.get(batter.id) ?? null, postseason: input.postseason,
+      }, rng)
+
+      const line = bl(batter), pline = pl(f.pitcher)
+      line.pa++; pline.bf++; pline.pitches += res.pitches; f.pitcherPitches += res.pitches
+      const b3 = clutch ? BATTER_STYLES.s3[batter.batStyles.s3].clutch : undefined
+      const p3 = clutch ? PITCHER_STYLES.s3[f.pitcher.pitchStyles!.s3].clutch : undefined
+
+      switch (res.outcome) {
+        case 'K': {
+          line.ab++; line.k++; pline.k++; recordOut()
+          if (hitAndRun && outs < 3 && bases[0]) {
+            const runner = bases[0]; bases[0] = null
+            if (stealSuccess(runner)) { bases[1] = runner; bl(runner).sb++ } else { bl(runner).cs++; recordOut() }
+          }
+          break
+        }
+        case 'BB': case 'HBP': {
+          if (res.outcome === 'BB') { line.bb++; pline.bb++ } else line.hbp++
+          if (bases[0]) {
+            if (bases[1]) { if (bases[2]) score(bases[2], batter); bases[2] = bases[1] }
+            bases[1] = bases[0]
+          }
+          bases[0] = batter
+          break
+        }
+        case 'HR': {
+          line.ab++; line.h++; line.hr++; pline.h++; pline.hr++
+          for (const r of bases) if (r) score(r, batter)
+          bases.fill(null)
+          score(batter, batter)
+          break
+        }
+        case '3B': {
+          line.ab++; line.h++; line.t++; pline.h++
+          for (const r of bases) if (r) score(r, batter)
+          bases.fill(null); bases[2] = batter
+          break
+        }
+        case '2B': {
+          line.ab++; line.h++; line.d++; pline.h++
+          const [r1, r2, r3] = bases
+          bases.fill(null)
+          if (r3) score(r3, batter)
+          if (r2) score(r2, batter)
+          if (r1) { if (hitAndRun || rng.next() < adv(0.42, r1)) score(r1, batter); else bases[2] = r1 }
+          bases[1] = batter
+          break
+        }
+        case '1B': {
+          line.ab++; line.h++; pline.h++
+          const [r1, r2, r3] = bases
+          bases.fill(null)
+          if (r3) score(r3, batter)
+          if (r2) { if (rng.next() < adv(0.6, r2)) score(r2, batter); else bases[2] = r2 }
+          if (r1) { if (!bases[2] && (hitAndRun || rng.next() < adv(0.28, r1))) bases[2] = r1; else bases[1] = r1 }
+          bases[0] = batter
+          break
+        }
+        case 'OUT': {
+          const before = outs
+          const pos = pickWeighted(res.bbType!)
+          const fielder = f.order[f.positions.indexOf(pos)]
+          if (fielder) fieldingChances[fielder.id] = (fieldingChances[fielder.id] ?? 0) + 1
+
+          if (res.bbType === 'FB' && bases[2] && before < 2 &&
+            rng.next() < clamp((0.7 + (bases[2].bat.speed - 50) * 0.004) * (b3?.sacFly ?? 1), 0, 0.98)) {
+            line.sf++; recordOut()
+            const r3 = bases[2]; bases[2] = null
+            score(r3, batter)
+            break
+          }
+          line.ab++
+          if (res.bbType === 'GB' && bases[0] && before < 2 && !hitAndRun) {
+            const dpP = 0.4 * s2Mod(batter, 'dp') * (b3?.dp ?? 1) * (p3?.dp ?? 1) * (1 - (batter.bat.speed - 50) * 0.006)
+            if (rng.next() < dpP) {
+              bases[0] = null; recordOut(2)
+              if (outs < 3) {
+                if (bases[2]) { const r3 = bases[2]; bases[2] = null; score(r3, null) }
+                if (bases[1]) { bases[2] = bases[1]; bases[1] = null }
+              }
+              break
+            }
+          }
+          recordOut()
+          if (outs < 3 && res.bbType === 'GB') {
+            if (hitAndRun && bases[0] && !bases[1]) { bases[1] = bases[0]; bases[0] = null }
+            else if (bases[1] && !bases[2] && rng.next() < clamp(0.5 * (b3?.advance ?? 1), 0, 0.98)) { bases[2] = bases[1]; bases[1] = null }
+          }
+          break
+        }
+      }
+      batIdx.set(b, (idx + 1) % 9)
+    }
+  }
+
+  function pickWeighted(t: BattedBallType): FieldPosition {
+    const w = CHANCE_WEIGHTS[t]
+    const entries = Object.entries(w) as [FieldPosition, number][]
+    let x = rng.next() * entries.reduce((a, [, v]) => a + v, 0)
+    for (const [k, v] of entries) if ((x -= v) < 0) return k
+    return entries[entries.length - 1][0]
+  }
+
+  while (!gameOver) {
+    playHalf(away, home, false)
+    if (!(inning >= 9 && home.runs > away.runs)) playHalf(home, away, true)
+    if (inning >= 9 && home.runs !== away.runs) break
+    inning++
+  }
+
+  return { homeRuns: home.runs, awayRuns: away.runs, innings: inning, batting, pitching, fieldingChances }
+}

@@ -1,0 +1,65 @@
+import { createRng } from '../../src/sim/rng'
+import { generatePlayer } from '../../src/career/generate'
+import { simulateGame, effectiveFielding, type TeamGameSide } from '../../src/sim/game'
+import { makeSide, indoor } from './fixtures'
+
+test('1,000경기 모두 승자가 있고 끝난다', () => {
+  const r = createRng(1)
+  for (let i = 0; i < 1000; i++) {
+    const g = simulateGame({ home: makeSide(r, 'LAD'), away: makeSide(r, 'SF'), weather: indoor, postseason: i % 2 === 0 }, r)
+    expect(g.homeRuns).not.toBe(g.awayRuns); expect(g.innings).toBeGreaterThanOrEqual(9)
+  }
+})
+test('기록 합이 맞는다: 팀 득점 = 타자 득점 합 = 상대 투수 실점 합', () => {
+  const r = createRng(2)
+  for (let i = 0; i < 200; i++) {
+    const home = makeSide(r, 'LAD'), away = makeSide(r, 'SF')
+    const g = simulateGame({ home, away, weather: indoor, postseason: false }, r)
+    const ids = (s: TeamGameSide) => [...s.lineup.map(x => x.player), ...s.bench].map(p => p.id)
+    const pids = (s: TeamGameSide) => [s.startingPitcher, ...s.bullpen].map(p => p.id)
+    const sumR = (s: TeamGameSide) => ids(s).reduce((t, id) => t + (g.batting[id]?.r ?? 0), 0)
+    const sumRA = (s: TeamGameSide) => pids(s).reduce((t, id) => t + (g.pitching[id]?.r ?? 0), 0)
+    expect(sumR(home)).toBe(g.homeRuns); expect(sumRA(away)).toBe(g.homeRuns)
+    expect(sumR(away)).toBe(g.awayRuns); expect(sumRA(home)).toBe(g.awayRuns)
+  }
+})
+test('불펜과 벤치가 비어도 경기가 끝난다', () => {
+  const r = createRng(3)
+  for (let i = 0; i < 100; i++) {
+    const g = simulateGame({ home: makeSide(r, 'LAD', { bullpen: 0, bench: 0 }), away: makeSide(r, 'SF', { bullpen: 0, bench: 0 }), weather: indoor, postseason: false }, r)
+    expect(g.homeRuns).not.toBe(g.awayRuns)
+  }
+})
+test('선발은 투구 수 한계 근처에서 내려간다', () => {
+  const r = createRng(4)
+  const counts: number[] = []
+  for (let i = 0; i < 200; i++) {
+    const home = makeSide(r, 'LAD'); home.plan = { ...home.plan, starterPitchLimit: 80, starterRunLimit: 8 }
+    home.startingPitcher.pitch!.stamina = 99
+    const g = simulateGame({ home, away: makeSide(r, 'SF'), weather: indoor, postseason: false }, r)
+    counts.push(g.pitching[home.startingPitcher.id].pitches)
+  }
+  expect(Math.max(...counts)).toBeLessThanOrEqual(80 + 12)
+})
+test('교체되어 나간 선수는 다시 타석에 서지 않는다', () => {
+  const r = createRng(6)
+  for (let i = 0; i < 50; i++) {
+    const home = makeSide(r, 'LAD')
+    const weak = home.lineup[0].player, strong = home.bench[0]
+    weak.bat = { ...weak.bat, contact: 5, power: 5 }; strong.bat = { ...strong.bat, contact: 95, power: 95 }
+    home.plan = { ...home.plan, pinch: { ...home.plan.pinch, fromInning: 1, maxRunDiff: 10, hitterIds: [strong.id] } }
+    const g = simulateGame({ home, away: makeSide(r, 'SF'), weather: indoor, postseason: false }, r)
+    expect(g.batting[weak.id]?.pa ?? 0).toBe(0)
+    expect(g.batting[strong.id].pa).toBeGreaterThan(0)
+  }
+})
+test('숙련도가 낮은 포지션에 서면 수비가 약해진다', () => {
+  const p = generatePlayer(createRng(7), { level: 'MLB', position: 'SS' })
+  expect(effectiveFielding(p, 'SS')).toBe(p.bat.fielding)
+  expect(effectiveFielding(p, 'C')).toBeLessThan(effectiveFielding(p, '2B'))
+  expect(effectiveFielding(p, 'DH')).toBe(0)
+})
+test('같은 시드 같은 경기', () => {
+  const mk = () => { const r = createRng(5); return simulateGame({ home: makeSide(r, 'LAD'), away: makeSide(r, 'SF'), weather: indoor, postseason: false }, r) }
+  expect(mk()).toEqual(mk())
+})
