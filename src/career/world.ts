@@ -7,10 +7,11 @@ import { overall } from './overall'
 import type { AwardResult } from './awards'
 import type { PostseasonState } from './postseason'
 import type { PositionCandidate } from './positions'
+import type { NpcState } from '../npc/state'
 import { HITTER_SLOTS, PITCHER_COUNT } from './rules'
 import { buildSchedule, type ScheduleDay, type ScheduledGame } from './schedule'
 
-export const SAVE_VERSION = 1
+export const SAVE_VERSION = 2
 export type ClubKey = string
 export const clubKey = (teamId: string, level: Level): ClubKey => `${teamId}:${level}`
 export type Rating = BatRating | PitchRating
@@ -51,6 +52,7 @@ export type World = {
   stats: Record<string, StatLine>
   makeups: Record<number, ScheduledGame[]>
   me: MyState
+  npcs: Record<string, NpcState>           // `${teamId}:${role}` → NPC. 처음 만날 때 만든다
   postseason: PostseasonState | null       // 포스트시즌 진행 상태(없으면 null)
   allStars: { AL: string[]; NL: string[] } | null
   lastAwards: AwardResult[] | null         // 지난 시즌 시상 결과
@@ -138,7 +140,7 @@ export function createWorld(input: { seed: number; me: MyPlayerInput }): World {
       routine: { gameDay: isP ? { kind: 'pitching' } : { kind: 'batting' }, offDay: { kind: 'rest' } },
       coachBonus: null, pendingOffer: null, declined: 0, retired: false, styleChanged: { s1: false, s2: false, s3: false },
     },
-    postseason: null, allStars: null, lastAwards: null, news: [],
+    npcs: {}, postseason: null, allStars: null, lastAwards: null, news: [],
     schedule: buildSchedule(createRng(scheduleSeed)),
   }
   addNews(world, `${teamDisplayName(team.id, level)}에 입단했습니다`)
