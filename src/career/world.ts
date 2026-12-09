@@ -8,10 +8,10 @@ import type { AwardResult } from './awards'
 import type { PostseasonState } from './postseason'
 import type { PositionCandidate } from './positions'
 import type { NpcState } from '../npc/state'
-import { HITTER_SLOTS, PITCHER_COUNT } from './rules'
+import { HITTER_SLOTS, PITCHER_COUNT, ROSTER_FORTY } from './rules'
 import { buildSchedule, type ScheduleDay, type ScheduledGame } from './schedule'
 
-export const SAVE_VERSION = 2
+export const SAVE_VERSION = 3
 export type ClubKey = string
 export const clubKey = (teamId: string, level: Level): ClubKey => `${teamId}:${level}`
 export type Rating = BatRating | PitchRating
@@ -25,6 +25,12 @@ export type PlayerStatus = {
   practice: FieldPosition[]                // 연습 포지션
   adaptDays: number                        // 스타일 변경 적응 남은 일수
   mlbSeasons: number
+  mlbDays: number                          // 통산 MLB 서비스 일수(등록 일수, IL 포함)
+  seasonMlbDays: number                    // 이번 시즌 누적(최대 SERVICE_DAYS_PER_YEAR)
+  minorDays: number                        // 이번 시즌 40인 소속 마이너 일수
+  optionsUsed: number                      // 소진한 옵션 연수
+  il: { sinceDay: number; minDays: number; long: boolean } | null
+  noDemotion: boolean                      // 마이너 강등 거부 조항(계획 4C)
 }
 export type StatLine = { g: number; gs: number; bat: BattingLine; pitch: PitchingLine; field: number }
 export type Standing = { w: number; l: number; rs: number; ra: number }
@@ -48,6 +54,7 @@ export type World = {
   version: number; seed: number; rngState: number; scheduleSeed: number
   year: number; dayIndex: number; phase: Phase; offseasonWeek: number
   players: Record<string, Player>; status: Record<string, PlayerStatus>
+  forty: Record<string, string[]>          // 팀 id → 40인 명단 선수 id
   clubs: Record<ClubKey, string[]>; standings: Record<ClubKey, Standing>
   stats: Record<string, StatLine>
   makeups: Record<number, ScheduledGame[]>
@@ -67,6 +74,7 @@ export const emptyPitch = (): PitchingLine => ({ outs: 0, h: 0, r: 0, bb: 0, k: 
 export const emptyStat = (): StatLine => ({ g: 0, gs: 0, bat: emptyBat(), pitch: emptyPitch(), field: 0 })
 export const freshStatus = (): PlayerStatus => ({
   fatigue: 0, injury: null, exp: {}, availableFromDay: -99, lastStartDay: -99, practice: [], adaptDays: 0, mlbSeasons: 0,
+  mlbDays: 0, seasonMlbDays: 0, minorDays: 0, optionsUsed: 0, il: null, noDemotion: false,
 })
 
 /** 선수 생성 화면의 미리보기와 실제 선수가 같도록 내 선수는 시드에서 따로 뽑는다. */
@@ -130,11 +138,22 @@ export function createWorld(input: { seed: number; me: MyPlayerInput }): World {
   delete players[out]; delete status[out]
   players[me.id] = me; status[me.id] = freshStatus()
 
+  // 40인: MLB 26명 + AAA·AA 상위 14명(투수·야수 각 최소 4명)
+  const forty: Record<string, string[]> = {}
+  const isPit = (id: string) => players[id].position === 'P'
+  for (const t of TEAMS) {
+    const mlb = clubs[clubKey(t.id, 'MLB')]
+    const pool = [...clubs[clubKey(t.id, 'AAA')], ...clubs[clubKey(t.id, 'AA')]].sort((a, b) => overall(players[b]) - overall(players[a]))
+    const chosen = new Set([...pool.filter(isPit).slice(0, 4), ...pool.filter(id => !isPit(id)).slice(0, 4)])
+    for (const id of pool) if (mlb.length + chosen.size < ROSTER_FORTY) chosen.add(id)
+    forty[t.id] = [...mlb, ...pool.filter(id => chosen.has(id))]
+  }
+
   const scheduleSeed = Math.floor(rng.next() * 2 ** 32) >>> 0
   const world: World = {
     version: SAVE_VERSION, seed: input.seed, rngState: 0, scheduleSeed,
     year: 2027, dayIndex: 0, phase: 'season', offseasonWeek: 0,
-    players, status, clubs, standings, stats: {}, makeups: {},
+    players, status, forty, clubs, standings, stats: {}, makeups: {},
     me: {
       playerId: me.id, teamId: team.id, level, popularity: 20, seasons: [], awards: [],
       routine: { gameDay: isP ? { kind: 'pitching' } : { kind: 'batting' }, offDay: { kind: 'rest' } },
