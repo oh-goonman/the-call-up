@@ -119,11 +119,11 @@ export function settleSeason(world: World): void {
 const isP = (world: World, id: string): boolean => world.players[id].position === 'P'
 const byId = (a: string, b: string): number => (a < b ? -1 : 1)
 
-/** 같은 종류의 부상 없는 마이너 최고 선수(내 선수·웨이버 대기자 제외)와 그 클럽. AAA부터 아래로 찾고, 야수는 `position`이 있으면 같은 포지션을 먼저 찾는다. */
-export function bestMinor(world: World, teamId: string, pitcher: boolean, position?: string): { id: string; club: string[] } | null {
+/** 같은 종류의 부상 없는 마이너 최고 선수(내 선수·웨이버 대기자 제외)와 그 클럽. AAA부터 아래로(aaaOnly면 AAA만) 찾고, 야수는 `position`이 있으면 같은 포지션을 먼저 찾는다. */
+export function bestMinor(world: World, teamId: string, pitcher: boolean, position?: string, aaaOnly = false): { id: string; club: string[] } | null {
   const wait = new Set(world.waivers.map(w => w.id))
   for (const pos of position && !pitcher ? [position, null] : [null]) {
-    for (const lv of [...LEVELS].reverse().slice(1)) {
+    for (const lv of [...LEVELS].reverse().slice(1, aaaOnly ? 2 : undefined)) {
       const club = world.clubs[clubKey(teamId, lv)]
       const cands = club.filter(id => isP(world, id) === pitcher && (!pos || world.players[id].position === pos)
         && id !== world.me.playerId && !wait.has(id) && world.status[id].injury === null)

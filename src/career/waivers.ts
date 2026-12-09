@@ -8,8 +8,8 @@ import { clubKey, type Waiver, type World } from './world'
 export function dfa(world: World, teamId: string, id: string): { replacement: string } {
   if (!isActiveMlb(world, id) || !world.clubs[clubKey(teamId, 'MLB')].includes(id)) throw new Error('DFA할 수 없는 선수입니다')
   if (world.waivers.some(w => w.id === id)) throw new Error('이미 웨이버 대기 중입니다')
-  const p = world.players[id], best = bestMinor(world, teamId, p.position === 'P', p.position)
-  if (!best) throw new Error(`대체 선수가 없습니다: ${teamId}`)
+  const p = world.players[id], best = bestMinor(world, teamId, p.position === 'P', p.position, true)
+  if (!best) throw new Error(`AAA에 대체 선수가 없습니다: ${teamId}`)
   const mlb = world.clubs[clubKey(teamId, 'MLB')]
   mlb[mlb.indexOf(id)] = best.id
   best.club[best.club.indexOf(best.id)] = id
@@ -29,12 +29,12 @@ const pct = (world: World, t: string): number => {
 
 /** 승률 낮은 구단부터 첫 청구 구단과, 그 구단이 내놓을 AAA 선수. */
 export function claimants(world: World, w: Waiver): { claimant: string; swapOut: string } | null {
-  const p = world.players[w.id], teams = Object.keys(world.forty).filter(t => t !== w.teamId)
+  const p = world.players[w.id], wait = new Set(world.waivers.map(x => x.id)), teams = Object.keys(world.forty).filter(t => t !== w.teamId)
     .sort((a, b) => pct(world, a) - pct(world, b) || (a < b ? -1 : 1))
   for (const t of teams) {
     const cands = world.clubs[clubKey(t, 'AAA')].filter(id => {
       const q = world.players[id]
-      return id !== world.me.playerId && world.status[id].il === null && (p.position === 'P' ? q.position === 'P' : q.position === p.position)
+      return id !== world.me.playerId && !wait.has(id) && world.status[id].il === null && (p.position === 'P' ? q.position === 'P' : q.position === p.position)
     })
     if (!cands.length) continue
     const low = cands.reduce((a, b) => (overall(world.players[b]) < overall(world.players[a]) || (overall(world.players[b]) === overall(world.players[a]) && b < a) ? b : a))

@@ -17,7 +17,7 @@ describe('dfa', () => {
     const w = newWorld(), id = pick(w, 'NYY', true)
     const { replacement } = dfa(w, 'NYY', id)
     expect(w.forty.NYY).not.toContain(id)
-    expect(aaa(w, 'NYY').concat(...['AA', 'A'].map(l => w.clubs[clubKey('NYY', l as 'AA')]))).toContain(id)
+    expect(aaa(w, 'NYY')).toContain(id)
     expect(mlb(w, 'NYY')).toContain(replacement)
     expect(w.forty.NYY).toContain(replacement)
     expect(w.waivers).toEqual([{ id, teamId: 'NYY', sinceDay: w.dayIndex }])
@@ -26,8 +26,7 @@ describe('dfa', () => {
   it('야수 DFA: 같은 포지션 대체가 올라온다', () => {
     const w = newWorld(), id = pick(w, 'NYY', false), pos = w.players[id].position
     const { replacement } = dfa(w, 'NYY', id)
-    const hasSame = Object.values(w.clubs).length > 0
-    expect(hasSame).toBe(true)
+    expect(aaa(w, 'NYY')).toContain(id)
     expect(w.players[replacement].position).toBe(pos)
   })
   it('IL 선수·대기 중 선수는 던진다', () => {
@@ -36,6 +35,18 @@ describe('dfa', () => {
     expect(() => dfa(w, 'NYY', id2)).toThrow()
     dfa(w, 'NYY', id)
     expect(() => dfa(w, 'NYY', id)).toThrow()
+  })
+})
+
+describe('dfa AAA 고정', () => {
+  it('AAA에 같은 포지션이 없어도 AAA로 내려가고 정산이 던지지 않는다', () => {
+    const w = newWorld(), id = pick(w, 'NYY', false), pos = w.players[id].position
+    for (const x of aaa(w, 'NYY')) if (w.players[x].position === pos) w.players[x].position = pos === 'C' ? '1B' : 'C'
+    dfa(w, 'NYY', id)
+    expect(clubOf(w, id)).toBe(clubKey('NYY', 'AAA'))
+    w.dayIndex += 7
+    expect(() => resolveWaivers(w)).not.toThrow()
+    expect(rosterProblems(w)).toEqual([])
   })
 })
 
@@ -69,6 +80,22 @@ describe('claimants', () => {
 })
 
 describe('resolveWaivers', () => {
+  it('swapOut이 청구 구단 40인 밖이고 40인이 꽉 차도 MLB 현역을 쫓아내지 않는다', () => {
+    const w = newWorld(), id = pick(w, 'NYY', true)
+    dfa(w, 'NYY', id)
+    const x = aaa(w, 'BOS').find(y => w.players[y].position === 'P' && y !== w.me.playerId)!
+    setAll(w, x, 1)
+    for (const t of TEAMS) w.standings[clubKey(t.id, 'MLB')] = { w: 40, l: 0, rs: 0, ra: 0 }
+    w.standings[clubKey('BOS', 'MLB')] = { w: 0, l: 40, rs: 0, ra: 0 }
+    w.forty.BOS = w.forty.BOS.filter(y => y !== x)
+    for (const lv of ['AAA', 'AA', 'A'] as const) for (const y of w.clubs[clubKey('BOS', lv)]) if (y !== x && w.forty.BOS.length < 40 && !w.forty.BOS.includes(y)) w.forty.BOS.push(y)
+    expect(w.forty.BOS.length).toBe(40)
+    w.dayIndex += 7
+    const r = resolveWaivers(w)
+    expect(r.claimed).toEqual([{ id, to: 'BOS' }])
+    expect(w.forty.BOS).toContain(id)
+    expect(rosterProblems(w)).toEqual([])
+  })
   const lowered = (w: World, t: string) => {
     const x = aaa(w, t).find(id => w.players[id].position === 'P' && id !== w.me.playerId)!
     setAll(w, x, 1)
