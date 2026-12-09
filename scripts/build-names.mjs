@@ -31,7 +31,8 @@ const uniq = a => [...new Set(a)].sort((x, y) => x.localeCompare(y))
 
 let out = `// 자동 생성: node scripts/build-names.mjs — 손으로 고치지 않는다\n// 출처: sigpwned/popular-names-by-country-dataset (CC0) + scripts/names-supplement.mjs\nimport type { Nationality } from './teams'\n\nexport const NAMES: Record<Nationality, { first: readonly string[]; last: readonly string[] }> = {\n`
 for (const n of Object.keys(CODE)) {
-  const sup = supplement[n] ?? supplement[CULTURE(n)]
+  const base = supplement[CULTURE(n)], own = supplement[n] ?? { first: [], last: [] } // 나라 고유 목록은 문화권 공용 목록에 더한다
+  const sup = { first: [...base.first, ...own.first], last: [...base.last, ...own.last] }
   const f = uniq([...pick(fore, CODE[n], true), ...sup.first.map(clean).filter(Boolean)])
   const l = uniq([...pick(sur, CODE[n], false), ...sup.last.map(clean).filter(Boolean)])
   if (f.length < 20 || l.length < 30) throw new Error(`${n}: 목록이 너무 작다 (${f.length}/${l.length})`)
