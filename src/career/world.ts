@@ -45,6 +45,7 @@ export type MyState = {
   routine: { gameDay: MyAction; offDay: MyAction }
   coachBonus: Rating | null
   pendingOffer: PositionCandidate | null   // 감독이 권한 포지션 제안
+  pendingConsent: { to: Level; reason: 'service' | 'clause' } | null   // 프런트가 요청한 마이너행(본인 동의 대기)
   declined: number                          // 거절한 포지션 권유 수(계획 3에서 신뢰도에 반영)
   retired: boolean
   styleChanged: { s1: boolean; s2: boolean; s3: boolean }   // 이번 비시즌에 바꿨는지
@@ -157,7 +158,7 @@ export function createWorld(input: { seed: number; me: MyPlayerInput }): World {
     me: {
       playerId: me.id, teamId: team.id, level, popularity: 20, seasons: [], awards: [],
       routine: { gameDay: isP ? { kind: 'pitching' } : { kind: 'batting' }, offDay: { kind: 'rest' } },
-      coachBonus: null, pendingOffer: null, declined: 0, retired: false, styleChanged: { s1: false, s2: false, s3: false },
+      coachBonus: null, pendingOffer: null, pendingConsent: null, declined: 0, retired: false, styleChanged: { s1: false, s2: false, s3: false },
     },
     npcs: {}, postseason: null, allStars: null, lastAwards: null, news: [],
     schedule: buildSchedule(createRng(scheduleSeed)),

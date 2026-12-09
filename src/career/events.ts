@@ -1,7 +1,7 @@
-export type CareerEvent = { kind: 'injury' | 'recovered' | 'promotion' | 'demotion' | 'allstar' | 'postseason' | 'phase' | 'award' | 'positionOffer' | 'retired' | 'news' | 'npc'; text: string }
+export type CareerEvent = { kind: 'injury' | 'recovered' | 'promotion' | 'demotion' | 'allstar' | 'postseason' | 'phase' | 'award' | 'positionOffer' | 'consent' | 'retired' | 'news' | 'npc'; text: string }
 
 /** 빠르게 넘기기를 멈추게 하는 이벤트 종류. */
-export const STOP_KINDS: CareerEvent['kind'][] = ['injury', 'promotion', 'demotion', 'allstar', 'postseason', 'positionOffer', 'retired', 'phase']
+export const STOP_KINDS: CareerEvent['kind'][] = ['injury', 'promotion', 'demotion', 'allstar', 'postseason', 'positionOffer', 'consent', 'retired', 'phase']
 
 export function stopEvent(events: CareerEvent[]): CareerEvent | null {
   return events.find(e => STOP_KINDS.includes(e.kind)) ?? null

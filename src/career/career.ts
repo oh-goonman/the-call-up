@@ -7,7 +7,7 @@ import { playDay, type DayReport } from './day'
 import { buildSide } from './lineup'
 import { hitterValue } from './overall'
 import { stopEvent, type CareerEvent } from './events'
-import { moveMe, perfBonus } from './offseason'
+import { applyFront, perfBonus } from './offseason'
 import { clearIL, processIL, settleSeason } from './roster'
 import { positionCandidates } from './positions'
 import { playPostseasonDay, postseasonTeams, seedPostseason, seriesGame } from './postseason'
@@ -17,7 +17,7 @@ import { applyAction, validateAction, weakestRatings } from './training'
 import { addNews, clubKey, statOf, type MyAction, type Phase, type World } from './world'
 
 export * from './events'
-export { advanceWeek, changeStyle, perfBonus, rebalanceOrg, requestRetire, respondPosition } from './offseason'
+export { advanceWeek, changeStyle, perfBonus, rebalanceOrg, requestRetire, respondConsent, respondPosition } from './offseason'
 
 export type StepResult = { report: DayReport | null; events: CareerEvent[] }
 export type FastMode = 'nextGame' | 'week' | 'nextEvent' | 'seasonEnd'
@@ -158,9 +158,7 @@ export async function stepDay(world: World, action: MyAction, decisions: Decisio
   if (world.phase === 'season' && world.dayIndex > 0 && world.dayIndex % 14 === 0 && !status().il) {
     const p = player()
     const r = await decisions.front({ player: p, level: me.level, perfBonus: perfBonus(world, p.id), age: p.age })
-    const i = LEVELS.indexOf(me.level)
-    if (r.move === 'promote' && i < LEVELS.length - 1) { moveMe(world, LEVELS[i + 1]); noteFront(world, 'promote'); note('promotion', `${teamDisplayName(me.teamId, me.level)}(으)로 승격했습니다. ${r.line}`) }
-    else if (r.move === 'demote' && i > 0) { moveMe(world, LEVELS[i - 1]); noteFront(world, 'demote'); note('demotion', `${teamDisplayName(me.teamId, me.level)}(으)로 내려갑니다. ${r.line}`) }
+    applyFront(world, r.move, r.line, note)
     const candidates = p.position === 'P' || me.pendingOffer ? [] : positionCandidates(world, p.id)
     if (candidates.length) {
       const a = await decisions.positionAdvice({ player: p, candidates })

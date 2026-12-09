@@ -11,6 +11,7 @@ import { hitterValue, overall, pitcherValue } from './overall'
 import { acceptCandidate, declineCandidate, positionCandidates } from './positions'
 import { HITTER_SLOTS, PITCHER_COUNT } from './rules'
 import { buildSchedule } from './schedule'
+import { addToForty, canSendDown, syncForty } from './roster'
 import { addNews, clubKey, statOf, worldRng, type World } from './world'
 
 const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x))
@@ -29,16 +30,48 @@ export function perfBonus(world: World, id: string): number {
 }
 
 /** 내 선수를 같은 구단의 다른 레벨로 옮긴다. 목표 레벨에서 같은 종류 중 overall이 가장 낮은 선수와 자리를 맞바꾼다. */
-export function moveMe(world: World, to: Level): void {
+export function moveMe(world: World, to: Level, consented = false): void {
   const id = world.me.playerId
   if (world.status[id].il) throw new Error('부상자 명단 중에는 이동할 수 없습니다')
+  const wasMlb = world.me.level === 'MLB'
+  if (LEVELS.indexOf(to) < LEVELS.indexOf(world.me.level)) {
+    const c = canSendDown(world, id)
+    if (!c.ok && !(consented && c.reason !== 'option')) throw new Error('마이너로 내릴 수 없습니다')
+  }
   const from = clubKey(world.me.teamId, world.me.level), target = clubKey(world.me.teamId, to)
   const isP = world.players[id].position === 'P'
-  const pool = world.clubs[target].filter(x => (world.players[x].position === 'P') === isP && world.status[x].il === null)
+  const pool = world.clubs[target].filter(x => x !== id && (world.players[x].position === 'P') === isP && world.status[x].il === null)
   const swap = pool.reduce((a, b) => (overall(world.players[b]) < overall(world.players[a]) ? b : a))
   world.clubs[from][world.clubs[from].indexOf(id)] = swap
   world.clubs[target][world.clubs[target].indexOf(swap)] = id
   world.me.level = to
+  // 40인 불변식: MLB로 오른 쪽(나 또는 맞바꾼 상대)을 40인에 넣는다. 내려간 쪽의 소속은 그대로.
+  if (to === 'MLB') addToForty(world, world.me.teamId, id)
+  else if (wasMlb) addToForty(world, world.me.teamId, swap)
+}
+
+/** 프런트 결정을 내 선수에게 적용한다. 강등이 막히면 동의 요청이나 소식으로 돌린다. */
+export function applyFront(world: World, move: 'promote' | 'demote' | 'hold', line: string, note: (kind: CareerEvent['kind'], text: string) => void): void {
+  const i = LEVELS.indexOf(world.me.level)
+  const shown = () => teamDisplayName(world.me.teamId, world.me.level)
+  if (move === 'promote' && i < LEVELS.length - 1) { moveMe(world, LEVELS[i + 1]); noteFront(world, 'promote'); note('promotion', `${shown()}(으)로 승격했습니다. ${line}`) }
+  else if (move === 'demote' && i > 0) {
+    const c = canSendDown(world, world.me.playerId)
+    if (c.ok) { moveMe(world, LEVELS[i - 1]); noteFront(world, 'demote'); note('demotion', `${shown()}(으)로 내려갑니다. ${line}`) }
+    else if (c.reason === 'option') note('news', '옵션이 남지 않아 강등할 수 없습니다')
+    else if (!world.me.pendingConsent) { world.me.pendingConsent = { to: LEVELS[i - 1], reason: c.reason }; note('consent', '프런트가 마이너행을 요청합니다. 동의가 필요합니다') }
+  }
+}
+
+/** 동의 요청에 답한다. 수락하면 강등하고, 거절하면 이동 없이 프런트 신뢰도가 1 내려간다. */
+export function respondConsent(world: World, accept: boolean): void {
+  const c = world.me.pendingConsent
+  if (!c) return
+  world.me.pendingConsent = null
+  if (!accept) { adjustTrust(world, 'front', -1); remember(world, 'front', '마이너행 요청을 거절함'); addNews(world, '마이너행 요청을 거절했습니다'); return }
+  if (world.me.level !== 'MLB' || world.status[world.me.playerId].il) return // 그 사이 상황이 바뀌었으면 무효
+  moveMe(world, c.to, true); noteFront(world, 'demote')
+  addNews(world, `${teamDisplayName(world.me.teamId, world.me.level)}(으)로 내려갑니다. 동의했습니다`)
 }
 
 export function respondPosition(world: World, accept: boolean): void {
@@ -81,6 +114,7 @@ export function rebalanceOrg(world: World, teamId: string): void {
     next[clubKey(teamId, l)] = ids
   }
   Object.assign(world.clubs, next)
+  syncForty(world, teamId)
 }
 
 export function changeStyle(world: World, axis: 's1' | 's2' | 's3', value: string): { ok: boolean; reason?: string } {
@@ -130,9 +164,7 @@ export async function advanceWeek(world: World, decisions: Decisions): Promise<C
     for (const t of TEAMS) rebalanceOrg(world, t.id)
     const p = me(world)
     const r = world.status[p.id].il ? null : await decisions.front({ player: p, level: world.me.level, perfBonus: perfBonus(world, p.id), age: p.age })
-    const i = LEVELS.indexOf(world.me.level)
-    if (r?.move === 'promote' && i < LEVELS.length - 1) { moveMe(world, LEVELS[i + 1]); noteFront(world, 'promote'); note('promotion', `${teamDisplayName(world.me.teamId, world.me.level)}(으)로 승격했습니다. ${r.line}`) }
-    else if (r?.move === 'demote' && i > 0) { moveMe(world, LEVELS[i - 1]); noteFront(world, 'demote'); note('demotion', `${teamDisplayName(world.me.teamId, world.me.level)}(으)로 내려갑니다. ${r.line}`) }
+    if (r) applyFront(world, r.move, r.line, note)
   } else if (week === 3) note('news', '플레이스타일을 바꿀 수 있는 마지막 주입니다')
   else if (week === 4) {
     const p = me(world)

@@ -1,6 +1,6 @@
 import { LEVELS, TEAMS } from '../data/teams'
 import { overall } from './overall'
-import { ACTIVE_SIZE, IL_LONG_DAYS, IL_MIN_DAYS, OPTION_MINOR_DAYS, OPTION_YEARS, ROSTER_FORTY, SERVICE_DAYS_PER_YEAR } from './rules'
+import { ACTIVE_SIZE, CONSENT_SERVICE_YEARS, IL_LONG_DAYS, IL_MIN_DAYS, OPTION_MINOR_DAYS, OPTION_YEARS, ROSTER_FORTY, SERVICE_DAYS_PER_YEAR } from './rules'
 import { clubKey, type PlayerStatus, type World } from './world'
 
 export const serviceYears = (st: PlayerStatus): number => Math.floor(st.mlbDays / SERVICE_DAYS_PER_YEAR)
@@ -24,6 +24,25 @@ export function addToForty(world: World, teamId: string, id: string): string | n
   }
   f.push(id)
   return out
+}
+
+export type DemoteCheck = { ok: true } | { ok: false; reason: 'option' | 'service' | 'clause' }
+
+/** 내 선수를 마이너로 내릴 수 있는지. 40인 소속의 MLB 선수에게만 규칙이 적용된다. */
+export function canSendDown(world: World, id: string): DemoteCheck {
+  const t = TEAMS.find(t => world.clubs[clubKey(t.id, 'MLB')].includes(id))
+  if (!t || !world.forty[t.id].includes(id)) return { ok: true }
+  const st = world.status[id]
+  if (st.noDemotion) return { ok: false, reason: 'clause' }
+  if (optionsLeft(st) === 0) return { ok: false, reason: 'option' }
+  if (serviceYears(st) >= CONSENT_SERVICE_YEARS) return { ok: false, reason: 'service' }
+  return { ok: true }
+}
+
+/** 구단 재편 뒤 40인을 클럽에 맞춘다: 없는 선수를 빼고 MLB 클럽 선수(60일 IL 제외)를 모두 넣는다. */
+export function syncForty(world: World, teamId: string): void {
+  world.forty[teamId] = world.forty[teamId].filter(id => world.players[id])
+  for (const id of world.clubs[clubKey(teamId, 'MLB')]) if (!world.status[id].il?.long) addToForty(world, teamId, id)
 }
 
 export function removeFromForty(world: World, teamId: string, id: string): void {

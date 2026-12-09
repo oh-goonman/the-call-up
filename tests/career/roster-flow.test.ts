@@ -1,10 +1,11 @@
 import { expect, test } from 'vitest'
+import { npcOf } from '../../src/npc/state'
 import { newWorld } from './fixtures'
 import { clubKey, type World } from '../../src/career/world'
-import { accrueDay, addToForty, clearIL, processIL, rosterProblems, settleSeason } from '../../src/career/roster'
+import { accrueDay, addToForty, canSendDown, clearIL, processIL, rosterProblems, settleSeason } from '../../src/career/roster'
 import { fastForward, stepDay } from '../../src/career/career'
 import { buildSide } from '../../src/career/lineup'
-import { moveMe, rebalanceOrg } from '../../src/career/offseason'
+import { moveMe, rebalanceOrg, respondConsent, advanceWeek } from '../../src/career/offseason'
 import { positionCandidates } from '../../src/career/positions'
 import { growWorld } from '../../src/career/growth'
 import { overall } from '../../src/career/overall'
@@ -221,3 +222,105 @@ test('하루 루프 30일 동안 매일 rosterProblems가 비어 있다', async 
   }
   expect(sawIL).toBe(true)
 }, 20000)
+
+// ---- 내 선수의 승격·강등 규칙
+
+const toMlb = (w: World) => { moveMe(w, 'MLB'); return w.me.playerId }
+const frontSays = (move: 'promote' | 'demote' | 'hold') => ({ ...ruleDecisions, front: async () => ({ move, line: '테스트' }) })
+const dayBeforeCheck = (w: World) => { w.phase = 'season'; w.dayIndex = 13 }
+const front = (w: World) => npcOf(w, 'front').trust
+
+test('canSendDown: 40인 밖 ok, 서비스 경계 859 ok·860 service, 옵션 소진 option, noDemotion clause, 우선순위', () => {
+  const w = newWorld(1)
+  const id = toMlb(w), st = w.status[id]
+  expect(canSendDown(w, id)).toEqual({ ok: true })
+  st.mlbDays = 859; expect(canSendDown(w, id)).toEqual({ ok: true })
+  st.mlbDays = 860; expect(canSendDown(w, id)).toEqual({ ok: false, reason: 'service' })
+  st.optionsUsed = OPTION_YEARS; expect(canSendDown(w, id)).toEqual({ ok: false, reason: 'option' })
+  st.noDemotion = true; expect(canSendDown(w, id)).toEqual({ ok: false, reason: 'clause' })
+  const out = w.clubs[clubKey(T, 'AAA')].find(x => !w.forty[T].includes(x))!
+  w.status[out].optionsUsed = OPTION_YEARS
+  expect(canSendDown(w, out)).toEqual({ ok: true })
+})
+
+test('moveMe 승격: 40인 밖 선수가 40인에 들어가고, 꽉 찼으면 MLB·내 선수가 아닌 낮은 선수가 빠지며 40인 불변식 유지', () => {
+  const w = newWorld(1)
+  const team = w.me.teamId
+  expect(w.forty[team].includes(w.me.playerId)).toBe(false)
+  expect(w.forty[team].length).toBe(40)
+  const mlb = new Set(w.clubs[clubKey(team, 'MLB')])
+  moveMe(w, 'MLB')
+  expect(w.forty[team].includes(w.me.playerId)).toBe(true)
+  expect(w.forty[team].length).toBe(40)
+  expect(rosterProblems(w)).toEqual([])
+  expect([...mlb].every(x => w.forty[team].includes(x) || !w.clubs[clubKey(team, 'MLB')].includes(x))).toBe(true)
+})
+
+test('moveMe 강등: canSendDown 불가면 Error, 가능하면 올라온 상대가 40인에 들어간다', () => {
+  const w = newWorld(1)
+  const id = toMlb(w)
+  w.status[id].mlbDays = 860
+  expect(() => moveMe(w, 'AAA')).toThrow()
+  w.status[id].mlbDays = 0
+  moveMe(w, 'AAA')
+  expect(w.me.level).toBe('AAA')
+  expect(rosterProblems(w)).toEqual([])
+})
+
+test('프런트 demote + service 불가: pendingConsent, 선수 그대로, consent 이벤트로 멈춘다', async () => {
+  const w = newWorld(1)
+  const id = toMlb(w); w.status[id].mlbDays = 860; dayBeforeCheck(w)
+  const r = await fastForward(w, 'seasonEnd', frontSays('demote'))
+  expect(w.me.level).toBe('MLB')
+  expect(w.me.pendingConsent).toEqual({ to: 'AAA', reason: 'service' })
+  expect(r.stoppedFor).toBe('consent')
+})
+
+test('respondConsent: 수락은 이동·pending 해제, 거절은 이동 없이 해제하고 프런트 신뢰도 -1', async () => {
+  const w = newWorld(1)
+  const id = toMlb(w); w.status[id].mlbDays = 860
+  w.me.pendingConsent = { to: 'AAA', reason: 'service' }
+  const t0 = front(w)
+  respondConsent(w, false)
+  expect([w.me.level, w.me.pendingConsent, front(w)]).toEqual(['MLB', null, t0 - 1])
+  w.me.pendingConsent = { to: 'AAA', reason: 'service' }
+  respondConsent(w, true)
+  expect([w.me.level, w.me.pendingConsent]).toEqual(['AAA', null])
+  expect(rosterProblems(w)).toEqual([])
+})
+
+test('프런트 demote + 옵션 소진: 이동 없이 news, pendingConsent 없음, 신뢰도 불변', async () => {
+  const w = newWorld(1)
+  const id = toMlb(w); w.status[id].optionsUsed = OPTION_YEARS; dayBeforeCheck(w)
+  const t0 = front(w)
+  const ev = (await stepDay(w, { kind: 'rest' }, frontSays('demote'))).events
+  expect(w.me.level).toBe('MLB')
+  expect(w.me.pendingConsent).toBeNull()
+  expect(ev.some(e => e.kind === 'news' && e.text.includes('옵션이 남지 않아'))).toBe(true)
+  expect(front(w)).toBe(t0)
+})
+
+test('이미 pendingConsent가 있으면 새 요청을 만들지 않는다, IL 중에는 점검을 건너뛴다', async () => {
+  const w = newWorld(1)
+  const id = toMlb(w); w.status[id].mlbDays = 860; dayBeforeCheck(w)
+  w.me.pendingConsent = { to: 'A', reason: 'clause' }
+  const ev = (await stepDay(w, { kind: 'rest' }, frontSays('demote'))).events
+  expect(w.me.pendingConsent).toEqual({ to: 'A', reason: 'clause' })
+  expect(ev.some(e => e.kind === 'consent')).toBe(false)
+  w.me.pendingConsent = null; dayBeforeCheck(w)
+  w.status[id].il = { sinceDay: 0, minDays: 15, long: false }
+  const ev2 = (await stepDay(w, { kind: 'rest' }, frontSays('demote'))).events
+  expect(w.me.pendingConsent).toBeNull()
+  expect(ev2.some(e => e.kind === 'consent' || e.kind === 'demotion')).toBe(false)
+})
+
+test('rebalanceOrg 뒤 40인이 클럽과 맞는다: 레벨을 섞어도 30개 팀 모두 rosterProblems 없음', () => {
+  const w = newWorld(1)
+  for (const t of TEAMS) {
+    const mlb = w.clubs[clubKey(t.id, 'MLB')], aaa = w.clubs[clubKey(t.id, 'AAA')]
+    ;[mlb[0], aaa[0]] = [aaa[0], mlb[0]]
+    w.forty[t.id].push('ghost')
+    rebalanceOrg(w, t.id)
+  }
+  expect(rosterProblems(w)).toEqual([])
+})
