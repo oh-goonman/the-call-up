@@ -12,7 +12,7 @@ import { acceptCandidate, declineCandidate, positionCandidates } from './positio
 import { HITTER_SLOTS, PITCHER_COUNT } from './rules'
 import { buildSchedule } from './schedule'
 import { canTradeMe, runTrades, tradeMe } from './trade'
-import { dfa } from './waivers'
+import { dfa, resolveWaivers } from './waivers'
 import { addToForty, canSendDown, optionsLeft, syncForty } from './roster'
 import { addNews, clubKey, statOf, worldRng, type World } from './world'
 
@@ -169,6 +169,9 @@ export async function advanceWeek(world: World, decisions: Decisions): Promise<C
   const week = world.offseasonWeek
   if (week === 0) note('news', `${world.year}년 시상식이 끝났습니다`)
   else if (week === 1) {
+    const wv = resolveWaivers(world, { all: true }) // 성장·은퇴로 삭제될 선수가 대기열에 남지 않게 먼저 결판
+    if (wv.claimed.some(c => c.id === world.me.playerId)) note('trade', '웨이버 청구로 다른 구단으로 옮겼습니다')
+    if (wv.outrighted.includes(world.me.playerId)) note('demotion', '아웃라이트로 40인 명단에서 제외됐습니다')
     growWorld(world)
     if (forceRetire(me(world))) { world.me.retired = true; note('retired', '더 이상 선수 생활을 이어가기 어렵습니다. 은퇴합니다') }
   } else if (week === 2) {
