@@ -36,3 +36,11 @@ export function normal(rng: Rng, mean: number, sd: number): number {
   const u = 1 - rng.next() // (0,1] so log is finite
   return mean + sd * Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * rng.next())
 }
+
+/** FNV-1a 32비트. 부분을 `|`로 이어 해시해 (1,'ab')와 (1,'a','b')가 달라진다. 날씨처럼 상태 없이 정해지는 값에 쓴다. */
+export function hashSeed(...parts: (string | number)[]): number {
+  let h = 0x811c9dc5
+  const s = parts.join('|')
+  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) }
+  return h >>> 0
+}

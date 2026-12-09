@@ -25,3 +25,13 @@ test('normal의 평균과 표준편차', () => {
   const sd = Math.sqrt(xs.reduce((s, x) => s + (x - m) ** 2, 0) / xs.length)
   expect(m).toBeCloseTo(50, 0); expect(sd).toBeGreaterThan(6.5); expect(sd).toBeLessThan(7.5)
 })
+
+import { hashSeed } from '../../src/sim/rng'
+test('hashSeed는 결정적이고 인자가 다르면 값이 다르다', () => {
+  expect(hashSeed(1, 'a', 3)).toBe(hashSeed(1, 'a', 3))
+  const set = new Set<number>()
+  for (let i = 0; i < 200; i++) set.add(hashSeed(5, 2027, i, 'MLB', 'BOS', 'NYY'))
+  expect(set.size).toBe(200)
+  expect(hashSeed(1, 'ab')).not.toBe(hashSeed(1, 'a', 'b')) // 경계가 달라도 구분
+  expect(Number.isInteger(hashSeed(1))).toBe(true); expect(hashSeed('x')).toBeGreaterThanOrEqual(0)
+})
