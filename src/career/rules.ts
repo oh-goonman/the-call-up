@@ -52,3 +52,4 @@ export const FA_SIGN_MARGIN = 3
 export const FA_SIGN_PER_WEEK = 2
 export const FA_RETIRE_AGE = 37
 export const FA_ASK_SPREAD = 0.1
+export const FA_POOL_MAX = 60

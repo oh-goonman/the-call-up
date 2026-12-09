@@ -1,4 +1,4 @@
-import { LEVELS, TEAMS } from '../data/teams'
+import { LEVELS, TEAMS, type Level } from '../data/teams'
 import { addRookie } from './growth'
 import { overall } from './overall'
 import { addToForty, removeFromForty } from './roster'
@@ -45,16 +45,20 @@ export function releaseToPool(world: World, teamId: string, id: string): void {
   }
 }
 
-/** 풀의 선수를 영입한다: 같은 종류(야수는 같은 포지션) 비IL·비내 선수 중 overall 최저(동률 id)를 대체하고 그 선수는 풀로 보낸다. */
-export function signFreeAgent(world: World, teamId: string, faId: string, contract: Contract): { released: string } {
-  if (!world.freeAgents.includes(faId) || faId === world.me.playerId) throw new Error(`영입할 수 없는 선수입니다: ${faId}`)
-  const fa = world.players[faId]
-  const cands = LEVELS.flatMap(l => world.clubs[clubKey(teamId, l)]).filter(id => {
+/** 영입으로 나갈 선수: 같은 종류(야수는 같은 포지션) 비IL·비내 선수 중 overall 최저(동률 id). `level`을 주면 그 레벨 클럽에서만 찾는다. */
+export function replaceable(world: World, teamId: string, position: string, level?: Level): string | null {
+  const cands = (level ? [level] : LEVELS).flatMap(l => world.clubs[clubKey(teamId, l)]).filter(id => {
     const q = world.players[id]
-    return id !== world.me.playerId && world.status[id].il === null && (fa.position === 'P' ? q.position === 'P' : q.position === fa.position)
+    return id !== world.me.playerId && world.status[id].il === null && (position === 'P' ? q.position === 'P' : q.position === position)
   })
-  if (!cands.length) throw new Error(`대체할 선수가 없습니다: ${teamId}`)
-  const out = cands.reduce((a, b) => (overall(world.players[b]) < overall(world.players[a]) || (overall(world.players[b]) === overall(world.players[a]) && b < a) ? b : a))
+  return cands.length ? cands.reduce((a, b) => (overall(world.players[b]) < overall(world.players[a]) || (overall(world.players[b]) === overall(world.players[a]) && b < a) ? b : a)) : null
+}
+
+/** 풀의 선수를 영입한다: `replaceable`이 고른 선수를 대체하고 그 선수는 풀로 보낸다. 계약 null은 기본(마이너) 계약. */
+export function signFreeAgent(world: World, teamId: string, faId: string, contract: Contract | null, level?: Level): { released: string } {
+  if (!world.freeAgents.includes(faId) || faId === world.me.playerId) throw new Error(`영입할 수 없는 선수입니다: ${faId}`)
+  const out = replaceable(world, teamId, world.players[faId].position, level)
+  if (!out) throw new Error(`대체할 선수가 없습니다: ${teamId}`)
   for (const l of LEVELS) { const c = world.clubs[clubKey(teamId, l)], i = c.indexOf(out); if (i >= 0) c[i] = faId }
   const f = world.forty[teamId], i = f.indexOf(out)
   if (i >= 0) f[i] = faId

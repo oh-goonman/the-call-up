@@ -1,9 +1,12 @@
+import { createRng, hashSeed } from '../sim/rng'
 import { TEAMS } from '../data/teams'
+import { replaceable, signFreeAgent } from './freeagents'
+import { marketValue, payrollRoom, salaryOf } from './market'
 import { overall } from './overall'
 import { exchangeMlbAaa, optionsLeft, serviceYears } from './roster'
-import { CONSENT_SERVICE_YEARS, GM_DFA_MARGIN, GM_SWAP_MARGIN } from './rules'
+import { CONSENT_SERVICE_YEARS, FA_ASK_SPREAD, FA_POOL_MAX, FA_RETIRE_AGE, FA_SIGN_MARGIN, FA_SIGN_PER_WEEK, GM_DFA_MARGIN, GM_SWAP_MARGIN } from './rules'
 import { dfa } from './waivers'
-import { clubKey, type World } from './world'
+import { clubKey, worldRng, type World } from './world'
 
 const byId = (a: string, b: string): number => (a < b ? -1 : 1)
 
@@ -34,5 +37,52 @@ export function runGmCheck(world: World): { promoted: string[]; demoted: string[
       n++
     }
   }
+  return out
+}
+
+/**
+ * 비시즌 FA 영입. 풀을 시장 가치 순으로 보며, 무작위 순서의 구단 중 처음으로 (주당 한도·능력치 마진·예산이 맞는) 구단이 영입한다.
+ * final이면 은퇴(고령·저능력)·마이너 흡수·풀 상한(FA_POOL_MAX) 정리까지 한다.
+ */
+export function runFreeAgency(world: World, o: { final?: boolean } = {}): { signed: { id: string; teamId: string; salaryK: number }[]; retired: string[]; absorbed: string[] } {
+  const out = { signed: [] as { id: string; teamId: string; salaryK: number }[], retired: [] as string[], absorbed: [] as string[] }
+  const ov = (id: string) => overall(world.players[id])
+  const rng = worldRng(world)
+  const teamIds = TEAMS.map(t => t.id).sort(byId)
+  const count: Record<string, number> = {}
+  const mv = new Map(world.freeAgents.map(id => [id, marketValue(world, id)]))
+  for (const f of [...world.freeAgents].sort((a, b) => mv.get(b)! - mv.get(a)! || byId(a, b))) {
+    const order = [...teamIds]
+    for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(rng.next() * (i + 1)); [order[i], order[j]] = [order[j], order[i]] }
+    for (const t of order) {
+      if ((count[t] ?? 0) >= FA_SIGN_PER_WEEK) continue
+      const w = replaceable(world, t, world.players[f].position, 'MLB')
+      if (!w || ov(f) < ov(w) + FA_SIGN_MARGIN) continue
+      const u = createRng(hashSeed(world.seed, 'ask', f, t)).next() * 2 - 1
+      const ask = Math.round(mv.get(f)! * (1 + FA_ASK_SPREAD * u))
+      if (payrollRoom(world, t) + salaryOf(world, w) < ask) continue
+      const years = 1 + Math.floor(createRng(hashSeed(world.seed, 'years', f, t)).next() * 5)
+      signFreeAgent(world, t, f, { salaryK: ask, yearsLeft: years }, 'MLB')
+      count[t] = (count[t] ?? 0) + 1
+      out.signed.push({ id: f, teamId: t, salaryK: ask })
+      break
+    }
+  }
+  if (!o.final) return out
+  const retire = (id: string) => { world.freeAgents.splice(world.freeAgents.indexOf(id), 1); delete world.players[id]; delete world.status[id]; out.retired.push(id) }
+  for (const id of [...world.freeAgents]) if (world.players[id].age >= FA_RETIRE_AGE || ov(id) < 35) retire(id)
+  // 마이너 흡수: 더 나은 FA가 구단의 최저 선수를 밀어내고, 밀려난 선수가 풀에 남는다(풀 크기는 같고 질만 오른다)
+  const best = [...world.freeAgents].sort((a, b) => ov(b) - ov(a) || byId(a, b))
+  let cur = 0
+  for (const f of best) {
+    for (let k = 0; k < teamIds.length; k++) {
+      const t = teamIds[(cur + k) % teamIds.length], w = replaceable(world, t, world.players[f].position)
+      if (!w || ov(f) <= ov(w)) continue
+      signFreeAgent(world, t, f, null); out.absorbed.push(f); cur = (cur + k + 1) % teamIds.length
+      break
+    }
+  }
+  const low = [...world.freeAgents].sort((a, b) => ov(a) - ov(b) || byId(a, b))
+  for (const id of low.slice(0, Math.max(0, low.length - FA_POOL_MAX))) retire(id)
   return out
 }

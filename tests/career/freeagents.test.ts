@@ -110,3 +110,15 @@ describe('growWorld 풀 은퇴', () => {
     expect(w.freeAgents).not.toContain(id); expect(w.players[id]).toBeUndefined()
   })
 })
+
+describe('signFreeAgent level·null 계약', () => {
+  it('level을 주면 그 레벨에서만 대체하고, 계약 null을 허용한다', () => {
+    const w = newWorld(), fa = pick(w, 'NYY', true)
+    releaseToPool(w, 'NYY', fa)
+    const low = mlb(w, 'BOS').filter(id => w.players[id].position === 'P' && id !== w.me.playerId && w.status[id].il === null)
+      .reduce((a, b) => (overall(w.players[b]) < overall(w.players[a]) || (overall(w.players[b]) === overall(w.players[a]) && b < a) ? b : a))
+    const { released } = signFreeAgent(w, 'BOS', fa, null, 'MLB')
+    expect(released).toBe(low); expect(mlb(w, 'BOS')).toContain(fa)
+    expect(w.status[fa].contract).toBeNull(); expect(rosterProblems(w)).toEqual([])
+  })
+})

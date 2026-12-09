@@ -12,6 +12,7 @@ import { hitterValue, overall, pitcherValue } from './overall'
 import { acceptCandidate, declineCandidate, positionCandidates } from './positions'
 import { HITTER_SLOTS, PITCHER_COUNT } from './rules'
 import { buildSchedule } from './schedule'
+import { runFreeAgency } from './gm-ai'
 import { canTradeMe, runTrades, tradeMe } from './trade'
 import { settleContracts } from './contracts'
 import { dfa, settleWaivers } from './waivers'
@@ -173,6 +174,7 @@ export async function advanceWeek(world: World, decisions: Decisions): Promise<C
   } else if (week === 3) {
     settleWaivers(world, note, { all: true }) // 2주차 DFA도 다음 시즌 전에 결판
     runTrades(world)
+    runFreeAgency(world)
     note('news', '플레이스타일을 바꿀 수 있는 마지막 주입니다')
   }
   else if (week === 4) {
@@ -182,8 +184,10 @@ export async function advanceWeek(world: World, decisions: Decisions): Promise<C
       const r = await decisions.positionAdvice({ player: p, candidates })
       if (r.pick) { world.me.pendingOffer = r.pick; remember(world, 'manager', '포지션 변경·확대를 권함'); note('positionOffer', r.line || '감독이 포지션 변경을 권합니다') }
     }
+    runFreeAgency(world)
   } else if (week === 5) {
     settleWaivers(world, note, { all: true })
+    runFreeAgency(world, { final: true })
     startNextSeason(world)
     note('phase', `${world.year}년 시즌이 시작됩니다`)
     return events
