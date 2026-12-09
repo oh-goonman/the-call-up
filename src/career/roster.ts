@@ -99,6 +99,13 @@ export function rosterProblems(world: World): string[] {
     if (active.length !== ACTIVE_SIZE) out.push(`${t.id}: MLB 현역이 ${active.length}명`)
     for (const id of mlb) if (world.status[id]?.il?.long && f.includes(id)) out.push(`${t.id}: 60일 IL 선수 ${id}가 40인에 있음`)
   }
+  const pool = new Set(world.freeAgents)
+  if (pool.size !== world.freeAgents.length) out.push('자유계약 풀에 중복')
+  for (const id of pool) {
+    if (!world.players[id]) out.push(`자유계약 풀에 없는 선수 ${id}`)
+    if (seen.has(id)) out.push(`${id}: 클럽과 풀 양쪽에 있음`)
+  }
+  for (const id of Object.keys(world.players)) if (!seen.has(id) && !pool.has(id)) out.push(`${id}: 클럽과 풀 어디에도 없음`)
   return out
 }
 

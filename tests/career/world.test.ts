@@ -4,6 +4,7 @@ import { overall } from '../../src/career/overall'
 import { generatePlayer } from '../../src/career/generate'
 import { createRng } from '../../src/sim/rng'
 import { SAVE_VERSION } from '../../src/career/world'
+import { CONTRACT_MAX_YEARS, MIN_SALARY_K } from '../../src/career/rules'
 import { fromJson, toJson } from '../../src/save'
 import { hitterInput, pitcherInput, newWorld } from './fixtures'
 
@@ -87,13 +88,34 @@ test('월드 전체에서 선수 전체 이름이 모두 다르고, 내 이름�
   expect(new Set(all).size).toBe(all.length)
 })
 
-test('waivers·outrighted·SAVE_VERSION 4', () => {
+test('waivers·outrighted·SAVE_VERSION 5', () => {
   const w = newWorld(1)
-  expect(w.waivers).toEqual([]); expect(SAVE_VERSION).toBe(4)
+  expect(w.waivers).toEqual([]); expect(SAVE_VERSION).toBe(5)
   for (const s of Object.values(w.status)) expect(s.outrighted).toBe(false)
   w.waivers.push({ id: w.forty[TEAMS[0].id][0], teamId: TEAMS[0].id, sinceDay: 3 })
   const r = fromJson(toJson(w))
   expect(r.ok && r.world.waivers).toEqual(w.waivers)
   const { waivers: _w, ...rest } = w; void _w
+  expect(fromJson(JSON.stringify(rest))).toEqual({ ok: false, reason: 'invalid' })
+})
+
+test('freeAgents·계약: 초기값, 결정성, 저장 보존', () => {
+  const w = newWorld(1)
+  expect(w.freeAgents).toEqual([])
+  const fortySet = new Set(TEAMS.flatMap(t => w.forty[t.id]))
+  for (const id of Object.keys(w.players)) {
+    const c = w.status[id].contract
+    if (id === w.me.playerId || !fortySet.has(id)) { expect(c).toBeNull(); continue }
+    expect(c!.salaryK).toBeGreaterThanOrEqual(MIN_SALARY_K)
+    expect(c!.yearsLeft).toBeGreaterThanOrEqual(1); expect(c!.yearsLeft).toBeLessThanOrEqual(CONTRACT_MAX_YEARS)
+  }
+  expect(newWorld(1).status).toEqual(w.status)
+  w.freeAgents.push('x')
+  const r = fromJson(toJson(w))
+  expect(r.ok && r.world.freeAgents).toEqual(['x'])
+  const id = w.forty[TEAMS[0].id][0]; w.status[id].contract = { salaryK: 900, yearsLeft: 2 }
+  const r2 = fromJson(toJson(w))
+  expect(r2.ok && r2.world.status[id].contract).toEqual({ salaryK: 900, yearsLeft: 2 })
+  const { freeAgents: _f, ...rest } = w; void _f
   expect(fromJson(JSON.stringify(rest))).toEqual({ ok: false, reason: 'invalid' })
 })

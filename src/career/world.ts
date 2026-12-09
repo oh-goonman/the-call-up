@@ -8,14 +8,15 @@ import type { AwardResult } from './awards'
 import type { PostseasonState } from './postseason'
 import type { PositionCandidate } from './positions'
 import type { NpcState } from '../npc/state'
-import { HITTER_SLOTS, OPTION_YEARS, PITCHER_COUNT, ROSTER_FORTY, SERVICE_DAYS_PER_YEAR } from './rules'
+import { CONTRACT_MAX_YEARS, HITTER_SLOTS, MIN_SALARY_K, OPTION_YEARS, PITCHER_COUNT, ROSTER_FORTY, SERVICE_DAYS_PER_YEAR } from './rules'
 import { buildSchedule, type ScheduleDay, type ScheduledGame } from './schedule'
 
-export const SAVE_VERSION = 4
+export const SAVE_VERSION = 5
 export type ClubKey = string
 export const clubKey = (teamId: string, level: Level): ClubKey => `${teamId}:${level}`
 export type Rating = BatRating | PitchRating
 export type InjurySpec = { name: string; severity: 'minor' | 'moderate' | 'major'; minDays: number; maxDays: number }
+export type Contract = { salaryK: number; yearsLeft: number }
 export type PlayerStatus = {
   fatigue: number                          // 0~100
   injury: { name: string; daysLeft: number; spec: InjurySpec } | null
@@ -32,6 +33,7 @@ export type PlayerStatus = {
   il: { sinceDay: number; minDays: number; long: boolean } | null
   noDemotion: boolean                      // 마이너 강등 거부 조항(계획 4C)
   outrighted: boolean                      // 아웃라이트로 40인에서 제외된 적 있음
+  contract: Contract | null                // null = 기본 계약(40인이면 최저 연봉, 아니면 마이너 연봉)
 }
 export type StatLine = { g: number; gs: number; bat: BattingLine; pitch: PitchingLine; field: number }
 export type Standing = { w: number; l: number; rs: number; ra: number }
@@ -62,6 +64,7 @@ export type World = {
   stats: Record<string, StatLine>
   makeups: Record<number, ScheduledGame[]>
   me: MyState
+  freeAgents: string[]                     // 자유계약 풀(어느 클럽에도 속하지 않은 선수 id)
   waivers: Waiver[]                        // DFA 뒤 웨이버 대기 중인 선수
   npcs: Record<string, NpcState>           // `${teamId}:${role}` → NPC. 처음 만날 때 만든다
   postseason: PostseasonState | null       // 포스트시즌 진행 상태(없으면 null)
@@ -78,7 +81,7 @@ export const emptyPitch = (): PitchingLine => ({ outs: 0, h: 0, r: 0, bb: 0, k: 
 export const emptyStat = (): StatLine => ({ g: 0, gs: 0, bat: emptyBat(), pitch: emptyPitch(), field: 0 })
 export const freshStatus = (): PlayerStatus => ({
   fatigue: 0, injury: null, exp: {}, availableFromDay: -99, lastStartDay: -99, practice: [], adaptDays: 0, mlbSeasons: 0,
-  mlbDays: 0, seasonMlbDays: 0, minorDays: 0, optionsUsed: 0, il: null, noDemotion: false, outrighted: false,
+  mlbDays: 0, seasonMlbDays: 0, minorDays: 0, optionsUsed: 0, il: null, noDemotion: false, outrighted: false, contract: null,
 })
 
 /** 선수 생성 화면의 미리보기와 실제 선수가 같도록 내 선수는 시드에서 따로 뽑는다. */
@@ -163,6 +166,15 @@ export function createWorld(input: { seed: number; me: MyPlayerInput }): World {
     if (inForty) status[id].optionsUsed = Math.min(OPTION_YEARS, Math.max(0, Math.floor((age - 22) / 3 + u * 1.5)))
   }
 
+  // 초기 계약. 서비스 연차에 따라 연봉·잔여 연수를 정한다(마찬가지로 hashSeed로 결정, rng 흐름 소비 없음).
+  for (const t of TEAMS) for (const id of forty[t.id]) {
+    if (id === me.id) continue
+    const sy = Math.floor(status[id].mlbDays / SERVICE_DAYS_PER_YEAR), u = createRng(hashSeed(input.seed, 'contract', id)).next()
+    const mult = sy < 3 ? 1 : sy < 6 ? 1 + sy : 2 + sy
+    const yearsLeft = Math.min(CONTRACT_MAX_YEARS, sy < 3 ? 1 + Math.floor(u * 2) : sy < 6 ? 1 + Math.floor(u * 3) : 1 + Math.floor(u * 5))
+    status[id].contract = { salaryK: MIN_SALARY_K * mult, yearsLeft }
+  }
+
   const scheduleSeed = Math.floor(rng.next() * 2 ** 32) >>> 0
   const world: World = {
     version: SAVE_VERSION, seed: input.seed, rngState: 0, scheduleSeed,
@@ -173,7 +185,7 @@ export function createWorld(input: { seed: number; me: MyPlayerInput }): World {
       routine: { gameDay: isP ? { kind: 'pitching' } : { kind: 'batting' }, offDay: { kind: 'rest' } },
       coachBonus: null, pendingOffer: null, pendingConsent: null, declined: 0, retired: false, styleChanged: { s1: false, s2: false, s3: false },
     },
-    waivers: [], npcs: {}, postseason: null, allStars: null, lastAwards: null, news: [],
+    freeAgents: [], waivers: [], npcs: {}, postseason: null, allStars: null, lastAwards: null, news: [],
     schedule: buildSchedule(createRng(scheduleSeed)),
   }
   addNews(world, `${teamDisplayName(team.id, level)}에 입단했습니다`)

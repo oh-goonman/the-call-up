@@ -28,7 +28,7 @@ export function fromJson(text: string): LoadResult {
   if (!isObj(raw) || typeof raw.version !== 'number') return { ok: false, reason: 'invalid' }
   if (raw.version !== SAVE_VERSION) return { ok: false, reason: 'version' }
   const { players, clubs, me, forty } = raw
-  if (!isObj(players) || !isObj(clubs) || !isObj(me) || !isObj(forty) || !Array.isArray(raw.waivers) || typeof raw.rngState !== 'number' || typeof raw.scheduleSeed !== 'number') return { ok: false, reason: 'invalid' }
+  if (!isObj(players) || !isObj(clubs) || !isObj(me) || !isObj(forty) || !Array.isArray(raw.waivers) || !Array.isArray(raw.freeAgents) || typeof raw.rngState !== 'number' || typeof raw.scheduleSeed !== 'number') return { ok: false, reason: 'invalid' }
   if (typeof me.playerId !== 'string' || !(me.playerId in players)) return { ok: false, reason: 'invalid' }
   if (!Object.values(clubs).every(ids => Array.isArray(ids) && ids.every(id => typeof id === 'string' && id in players))) return { ok: false, reason: 'invalid' }
   const world = raw as unknown as World

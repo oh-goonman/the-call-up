@@ -41,8 +41,8 @@ test('새 월드: 시즌·마이너 누적은 0이고 il은 null, 내 선수는 
   }
 })
 
-test('SAVE_VERSION은 4이고 저장→불러오기에서 forty가 보존된다', () => {
-  expect(SAVE_VERSION).toBe(4)
+test('SAVE_VERSION은 5이고 저장→불러오기에서 forty가 보존된다', () => {
+  expect(SAVE_VERSION).toBe(5)
   const w = newWorld(1)
   const r = fromJson(toJson(w))
   expect(r.ok && r.world.forty).toEqual(w.forty)
@@ -192,4 +192,18 @@ test('생성 시 서비스·옵션: 나이에 비례하고 상한 안이며 내 
   const again = createWorld({ seed: 1, me: hitterInput })
   expect(again.status).toEqual(w.status)
   expect(again.players).toEqual(w.players)
+})
+
+test('rosterProblems: 자유계약 풀 검사', () => {
+  const w = newWorld(1)
+  const club = w.clubs[clubKey(TEAMS[0].id, 'A')]
+  const id = club.find(x => x !== w.me.playerId)!
+  club.splice(club.indexOf(id), 1); w.freeAgents.push(id)
+  expect(rosterProblems(w)).toEqual([])
+  w.freeAgents.push(id)
+  expect(rosterProblems(w).some(p => p.includes('풀에 중복'))).toBe(true)
+  w.freeAgents.pop(); club.push(id)
+  expect(rosterProblems(w).some(p => p.includes('클럽과 풀 양쪽'))).toBe(true)
+  w.freeAgents.pop(); club.pop()
+  expect(rosterProblems(w).some(p => p.includes('어디에도 없음'))).toBe(true)
 })
