@@ -11,6 +11,7 @@ import { hitterValue, overall, pitcherValue } from './overall'
 import { acceptCandidate, declineCandidate, positionCandidates } from './positions'
 import { HITTER_SLOTS, PITCHER_COUNT } from './rules'
 import { buildSchedule } from './schedule'
+import { runTrades } from './trade'
 import { addToForty, canSendDown, optionsLeft, syncForty } from './roster'
 import { addNews, clubKey, statOf, worldRng, type World } from './world'
 
@@ -169,7 +170,10 @@ export async function advanceWeek(world: World, decisions: Decisions): Promise<C
     const p = me(world)
     const r = world.status[p.id].il ? null : await decisions.front({ player: p, level: world.me.level, perfBonus: perfBonus(world, p.id), age: p.age })
     if (r) applyFront(world, r.move, r.line, note)
-  } else if (week === 3) note('news', '플레이스타일을 바꿀 수 있는 마지막 주입니다')
+  } else if (week === 3) {
+    runTrades(world)
+    note('news', '플레이스타일을 바꿀 수 있는 마지막 주입니다')
+  }
   else if (week === 4) {
     const p = me(world)
     const candidates = p.position === 'P' || world.me.pendingOffer ? [] : positionCandidates(world, p.id)

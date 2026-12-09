@@ -13,6 +13,7 @@ import { runGmCheck } from './gm-ai'
 import { resolveWaivers } from './waivers'
 import { positionCandidates } from './positions'
 import { playPostseasonDay, postseasonTeams, seedPostseason, seriesGame } from './postseason'
+import { runTrades } from './trade'
 import { GM_INTERVAL_DAYS, POSITION_KO } from './rules'
 import { dateOfDay, weatherFor, type ScheduledGame } from './schedule'
 import { applyAction, validateAction, weakestRatings } from './training'
@@ -159,6 +160,7 @@ export async function stepDay(world: World, action: MyAction, decisions: Decisio
     note('news', m.line)
   }
 
+  if (world.phase === 'season' && world.dayIndex > 0 && world.dayIndex % GM_INTERVAL_DAYS === 0) runTrades(world)
   if (world.phase === 'season' && world.dayIndex > 0 && world.dayIndex % 14 === 0 && !status().il) {
     const p = player()
     const r = await decisions.front({ player: p, level: me.level, perfBonus: perfBonus(world, p.id), age: p.age })
