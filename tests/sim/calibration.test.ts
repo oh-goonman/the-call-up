@@ -1,0 +1,29 @@
+import { createRng } from '../../src/sim/rng'
+import { runLeague, paLine, styledBatter, styledPitcher, type Line } from './fixtures'
+
+test('리그 평균이 MLB 수준', () => {
+  const s = runLeague(createRng(2026), 1500)
+  expect(s.avg).toBeGreaterThan(0.235); expect(s.avg).toBeLessThan(0.255)
+  // 실책이 없어 모든 실점이 자책점이므로 목표는 리그 평균자책점(약 4.1)
+  expect(s.runsPerTeamGame).toBeGreaterThan(3.8); expect(s.runsPerTeamGame).toBeLessThan(4.4)
+  expect(s.kRate).toBeGreaterThan(0.205); expect(s.kRate).toBeLessThan(0.235)
+  expect(s.babip).toBeGreaterThan(0.278); expect(s.babip).toBeLessThan(0.302)
+  expect(s.sbPerTeamGame).toBeGreaterThan(0.5); expect(s.sbPerTeamGame).toBeLessThan(0.9)
+  expect(s.sbSuccess).toBeGreaterThan(0.72); expect(s.sbSuccess).toBeLessThan(0.84)
+}, 60000)
+test('스타일 방향: 장타형은 갭히터보다 홈런과 삼진이 많다', () => {
+  const p = styledPitcher('command')
+  const pw = paLine(styledBatter('power'), p, 20000, 1), gap = paLine(styledBatter('gap'), p, 20000, 1)
+  expect(pw.hrRate).toBeGreaterThan(gap.hrRate); expect(pw.kRate).toBeGreaterThan(gap.kRate)
+})
+const dominates = (a: Line, b: Line) => a.avg > b.avg && a.obp > b.obp && a.slg > b.slg && a.kRate < b.kRate
+test('어떤 타자 1축 스타일도 다른 스타일을 네 지표 모두에서 앞서지 않는다', () => {
+  const p = styledPitcher('command')
+  const lines = (['power', 'contact', 'eye', 'gap'] as const).map(s => paLine(styledBatter(s), p, 20000, 2))
+  for (const a of lines) for (const b of lines) if (a !== b) expect(dominates(a, b)).toBe(false)
+})
+test('어떤 투수 1축 스타일도 다른 스타일을 네 지표 모두에서 앞서지 않는다', () => {
+  const b = styledBatter('gap')
+  const lines = (['power', 'command', 'funky', 'groundball', 'flyball'] as const).map(s => paLine(b, styledPitcher(s), 20000, 3))
+  for (const x of lines) for (const y of lines) if (x !== y) expect(dominates(y, x)).toBe(false)
+})

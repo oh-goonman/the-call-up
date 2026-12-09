@@ -167,7 +167,7 @@ export function simulateGame(input: GameInput, rng: Rng): GameResult {
       // 도루
       if (bases[0] && !bases[1]) {
         const runner = bases[0]
-        const attempt = (0.03 + (b.plan.stealAggression / 100) * 0.1 + ((runner.bat.speed - 50) / 50) * 0.05) * s2Mod(runner, 'steal')
+        const attempt = (0.04 + (b.plan.stealAggression / 100) * 0.1 + ((runner.bat.speed - 50) / 50) * 0.05) * s2Mod(runner, 'steal')
         if (rng.next() < attempt) {
           bases[0] = null
           if (stealSuccess(runner)) { bases[1] = runner; bl(runner).sb++ } else { bl(runner).cs++; recordOut() }
@@ -253,7 +253,7 @@ export function simulateGame(input: GameInput, rng: Rng): GameResult {
           bases.fill(null)
           if (r3) score(r3, batter)
           if (r2) score(r2, batter)
-          if (r1) { if (hitAndRun || rng.next() < adv(0.42, r1)) score(r1, batter); else bases[2] = r1 }
+          if (r1) { if (hitAndRun || rng.next() < adv(0.45, r1)) score(r1, batter); else bases[2] = r1 }
           bases[1] = batter
           break
         }
@@ -262,8 +262,8 @@ export function simulateGame(input: GameInput, rng: Rng): GameResult {
           const [r1, r2, r3] = bases
           bases.fill(null)
           if (r3) score(r3, batter)
-          if (r2) { if (rng.next() < adv(0.6, r2)) score(r2, batter); else bases[2] = r2 }
-          if (r1) { if (!bases[2] && (hitAndRun || rng.next() < adv(0.28, r1))) bases[2] = r1; else bases[1] = r1 }
+          if (r2) { if (rng.next() < adv(0.62, r2)) score(r2, batter); else bases[2] = r2 }
+          if (r1) { if (!bases[2] && (hitAndRun || rng.next() < adv(0.3, r1))) bases[2] = r1; else bases[1] = r1 }
           bases[0] = batter
           break
         }
@@ -282,7 +282,7 @@ export function simulateGame(input: GameInput, rng: Rng): GameResult {
           }
           line.ab++
           if (res.bbType === 'GB' && bases[0] && before < 2 && !hitAndRun) {
-            const dpP = 0.4 * s2Mod(batter, 'dp') * (b3?.dp ?? 1) * (p3?.dp ?? 1) * (1 - (batter.bat.speed - 50) * 0.006)
+            const dpP = 0.35 * s2Mod(batter, 'dp') * (b3?.dp ?? 1) * (p3?.dp ?? 1) * (1 - (batter.bat.speed - 50) * 0.006)
             if (rng.next() < dpP) {
               bases[0] = null; recordOut(2)
               if (outs < 3) {
@@ -294,9 +294,13 @@ export function simulateGame(input: GameInput, rng: Rng): GameResult {
           }
           recordOut()
           if (outs < 3 && res.bbType === 'GB') {
+            // 땅볼 사이 3루 주자 득점
+            if (bases[2] && before < 2 && rng.next() < adv(0.5, bases[2], b3?.advance ?? 1)) { const r3 = bases[2]; bases[2] = null; score(r3, batter) }
             if (hitAndRun && bases[0] && !bases[1]) { bases[1] = bases[0]; bases[0] = null }
             else if (bases[1] && !bases[2] && rng.next() < clamp(0.5 * (b3?.advance ?? 1), 0, 0.98)) { bases[2] = bases[1]; bases[1] = null }
           }
+          // 뜬공 태그업: 2루 주자 3루 진루
+          if (outs < 3 && res.bbType === 'FB' && bases[1] && !bases[2] && rng.next() < adv(0.3, bases[1])) { bases[2] = bases[1]; bases[1] = null }
           break
         }
       }
