@@ -3,6 +3,8 @@ import { clubKey, createWorld, startLevel, worldRng, addNews, statOf, clubOf } f
 import { overall } from '../../src/career/overall'
 import { generatePlayer } from '../../src/career/generate'
 import { createRng } from '../../src/sim/rng'
+import { SAVE_VERSION } from '../../src/career/world'
+import { fromJson, toJson } from '../../src/save'
 import { hitterInput, pitcherInput, newWorld } from './fixtures'
 
 const input = { seed: 7, me: hitterInput }
@@ -83,4 +85,15 @@ test('월드 전체에서 선수 전체 이름이 모두 다르고, 내 이름�
   const mine = newWorld(1, { name: ai })
   const all = Object.values(mine.players).map(p => p.name)
   expect(new Set(all).size).toBe(all.length)
+})
+
+test('waivers·outrighted·SAVE_VERSION 4', () => {
+  const w = newWorld(1)
+  expect(w.waivers).toEqual([]); expect(SAVE_VERSION).toBe(4)
+  for (const s of Object.values(w.status)) expect(s.outrighted).toBe(false)
+  w.waivers.push({ id: w.forty[TEAMS[0].id][0], teamId: TEAMS[0].id, sinceDay: 3 })
+  const r = fromJson(toJson(w))
+  expect(r.ok && r.world.waivers).toEqual(w.waivers)
+  const { waivers: _w, ...rest } = w; void _w
+  expect(fromJson(JSON.stringify(rest))).toEqual({ ok: false, reason: 'invalid' })
 })

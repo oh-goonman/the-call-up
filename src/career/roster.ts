@@ -1,7 +1,7 @@
 import { LEVELS, TEAMS } from '../data/teams'
 import { overall } from './overall'
 import { ACTIVE_SIZE, CONSENT_SERVICE_YEARS, IL_LONG_DAYS, IL_MIN_DAYS, OPTION_MINOR_DAYS, OPTION_YEARS, ROSTER_FORTY, SERVICE_DAYS_PER_YEAR } from './rules'
-import { clubKey, type PlayerStatus, type World } from './world'
+import { clubKey, clubOf, type PlayerStatus, type World } from './world'
 
 export const serviceYears = (st: PlayerStatus): number => Math.floor(st.mlbDays / SERVICE_DAYS_PER_YEAR)
 export const optionsLeft = (st: PlayerStatus): number => OPTION_YEARS - st.optionsUsed
@@ -48,6 +48,27 @@ export function syncForty(world: World, teamId: string): void {
 export function removeFromForty(world: World, teamId: string, id: string): void {
   const f = world.forty[teamId], i = f.indexOf(id)
   if (i >= 0) f.splice(i, 1)
+}
+
+/** 같은 레벨·같은 종류(야수는 포지션도 같음)의 IL 아닌 두 선수의 자리를 맞바꾼다. */
+export function swapPlayers(world: World, a: string, b: string): void {
+  const ka = clubOf(world, a), kb = clubOf(world, b), pa = world.players[a], pb = world.players[b]
+  const level = ka.slice(ka.lastIndexOf(':') + 1)
+  const ok = a !== b && level === kb.slice(kb.lastIndexOf(':') + 1) && (pa.position === 'P') === (pb.position === 'P')
+    && (pa.position === 'P' || pa.position === pb.position) && world.status[a].il === null && world.status[b].il === null
+  if (!ok) throw new Error('교환할 수 없는 선수입니다')
+  const A = world.clubs[ka], B = world.clubs[kb]
+  const i = A.indexOf(a), j = B.indexOf(b)
+  A[i] = b; B[j] = a
+  const ta = ka.slice(0, ka.lastIndexOf(':')), tb = kb.slice(0, kb.lastIndexOf(':'))
+  if (ta !== tb) {
+    const fa = world.forty[ta].includes(a), fb = world.forty[tb].includes(b)
+    removeFromForty(world, ta, a); removeFromForty(world, tb, b)
+    if (fb || level === 'MLB') addToForty(world, tb, a)
+    if (fa || level === 'MLB') addToForty(world, ta, b)
+  }
+  if (world.me.playerId === a) world.me.teamId = tb
+  else if (world.me.playerId === b) world.me.teamId = ta
 }
 
 /** 명단 불변식 위반 목록. 비어 있어야 정상. */

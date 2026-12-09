@@ -11,7 +11,7 @@ import type { NpcState } from '../npc/state'
 import { HITTER_SLOTS, PITCHER_COUNT, ROSTER_FORTY } from './rules'
 import { buildSchedule, type ScheduleDay, type ScheduledGame } from './schedule'
 
-export const SAVE_VERSION = 3
+export const SAVE_VERSION = 4
 export type ClubKey = string
 export const clubKey = (teamId: string, level: Level): ClubKey => `${teamId}:${level}`
 export type Rating = BatRating | PitchRating
@@ -31,6 +31,7 @@ export type PlayerStatus = {
   optionsUsed: number                      // 소진한 옵션 연수
   il: { sinceDay: number; minDays: number; long: boolean } | null
   noDemotion: boolean                      // 마이너 강등 거부 조항(계획 4C)
+  outrighted: boolean                      // 아웃라이트로 40인에서 제외된 적 있음
 }
 export type StatLine = { g: number; gs: number; bat: BattingLine; pitch: PitchingLine; field: number }
 export type Standing = { w: number; l: number; rs: number; ra: number }
@@ -50,6 +51,7 @@ export type MyState = {
   retired: boolean
   styleChanged: { s1: boolean; s2: boolean; s3: boolean }   // 이번 비시즌에 바꿨는지
 }
+export type Waiver = { id: string; teamId: string; sinceDay: number }
 export type Phase = 'season' | 'postseason' | 'offseason'
 export type World = {
   version: number; seed: number; rngState: number; scheduleSeed: number
@@ -60,6 +62,7 @@ export type World = {
   stats: Record<string, StatLine>
   makeups: Record<number, ScheduledGame[]>
   me: MyState
+  waivers: Waiver[]                        // DFA 뒤 웨이버 대기 중인 선수
   npcs: Record<string, NpcState>           // `${teamId}:${role}` → NPC. 처음 만날 때 만든다
   postseason: PostseasonState | null       // 포스트시즌 진행 상태(없으면 null)
   allStars: { AL: string[]; NL: string[] } | null
@@ -75,7 +78,7 @@ export const emptyPitch = (): PitchingLine => ({ outs: 0, h: 0, r: 0, bb: 0, k: 
 export const emptyStat = (): StatLine => ({ g: 0, gs: 0, bat: emptyBat(), pitch: emptyPitch(), field: 0 })
 export const freshStatus = (): PlayerStatus => ({
   fatigue: 0, injury: null, exp: {}, availableFromDay: -99, lastStartDay: -99, practice: [], adaptDays: 0, mlbSeasons: 0,
-  mlbDays: 0, seasonMlbDays: 0, minorDays: 0, optionsUsed: 0, il: null, noDemotion: false,
+  mlbDays: 0, seasonMlbDays: 0, minorDays: 0, optionsUsed: 0, il: null, noDemotion: false, outrighted: false,
 })
 
 /** 선수 생성 화면의 미리보기와 실제 선수가 같도록 내 선수는 시드에서 따로 뽑는다. */
@@ -160,7 +163,7 @@ export function createWorld(input: { seed: number; me: MyPlayerInput }): World {
       routine: { gameDay: isP ? { kind: 'pitching' } : { kind: 'batting' }, offDay: { kind: 'rest' } },
       coachBonus: null, pendingOffer: null, pendingConsent: null, declined: 0, retired: false, styleChanged: { s1: false, s2: false, s3: false },
     },
-    npcs: {}, postseason: null, allStars: null, lastAwards: null, news: [],
+    waivers: [], npcs: {}, postseason: null, allStars: null, lastAwards: null, news: [],
     schedule: buildSchedule(createRng(scheduleSeed)),
   }
   addNews(world, `${teamDisplayName(team.id, level)}에 입단했습니다`)

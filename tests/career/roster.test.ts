@@ -3,8 +3,9 @@ import { newWorld } from './fixtures'
 import { TEAMS } from '../../src/data/teams'
 import { clubKey, SAVE_VERSION } from '../../src/career/world'
 import { fromJson, toJson } from '../../src/save'
-import { addToForty, isActiveMlb, optionsLeft, removeFromForty, rosterProblems, serviceYears } from '../../src/career/roster'
+import { swapPlayers, addToForty, isActiveMlb, optionsLeft, removeFromForty, rosterProblems, serviceYears } from '../../src/career/roster'
 import { overall } from '../../src/career/overall'
+import { clubOf } from '../../src/career/world'
 import { ACTIVE_SIZE, IL_MIN_DAYS, OPTION_YEARS, ROSTER_FORTY, SERVICE_DAYS_PER_YEAR } from '../../src/career/rules'
 
 test('새 월드: 모든 구단의 forty는 40명이고 중복이 없으며 MLB 26명이 전부 들어 있다', () => {
@@ -39,8 +40,8 @@ test('새 월드: 모든 선수의 서비스·옵션 필드는 0이고 il은 nul
   }
 })
 
-test('SAVE_VERSION은 3이고 저장→불러오기에서 forty가 보존된다', () => {
-  expect(SAVE_VERSION).toBe(3)
+test('SAVE_VERSION은 4이고 저장→불러오기에서 forty가 보존된다', () => {
+  expect(SAVE_VERSION).toBe(4)
   const w = newWorld(1)
   const r = fromJson(toJson(w))
   expect(r.ok && r.world.forty).toEqual(w.forty)
@@ -122,4 +123,55 @@ test('rosterProblems: 새 월드는 비어 있고 어긋난 월드는 각각 문
   expect(rosterProblems(d).some(m => m.includes('한 클럽'))).toBe(true)
   const e = newWorld(1); e.status[e.clubs[clubKey(t, 'MLB')][0]].il = { sinceDay: 0, minDays: 60, long: true }
   expect(rosterProblems(e).some(m => m.includes('60일'))).toBe(true)
+})
+
+const pick = (w: ReturnType<typeof newWorld>, team: string, lv: string, pit: boolean, skip = 0) =>
+  w.clubs[clubKey(team, lv as never)].filter(id => w.players[id].position === 'P' === pit && id !== w.me.playerId)[skip]
+
+test('swapPlayers: AAA 투수 교환', () => {
+  const w = newWorld(1), [A, B] = [TEAMS[0].id, TEAMS[1].id]
+  const a = pick(w, A, 'AAA', true), b = pick(w, B, 'AAA', true)
+  swapPlayers(w, a, b)
+  expect([clubOf(w, a), clubOf(w, b)]).toEqual([clubKey(B, 'AAA'), clubKey(A, 'AAA')])
+  expect(rosterProblems(w)).toEqual([])
+})
+
+test('swapPlayers: MLB 교환은 두 구단 40인을 갱신한다', () => {
+  const w = newWorld(1), [A, B] = [TEAMS[0].id, TEAMS[1].id]
+  const a = pick(w, A, 'MLB', true), b = pick(w, B, 'MLB', true)
+  swapPlayers(w, a, b)
+  expect(w.forty[A]).toContain(b); expect(w.forty[A]).not.toContain(a)
+  expect(w.forty[B]).toContain(a); expect(w.forty[B]).not.toContain(b)
+  expect(rosterProblems(w)).toEqual([])
+})
+
+test('swapPlayers: 40인이 꽉 차도 40명을 넘지 않는다', () => {
+  const w = newWorld(1), [A, B] = [TEAMS[0].id, TEAMS[1].id]
+  const inF = (t: string) => w.clubs[clubKey(t, 'AAA')].find(id => w.forty[t].includes(id) && w.players[id].position === 'P' && id !== w.me.playerId)!
+  const out = (t: string) => w.clubs[clubKey(t, 'AAA')].find(id => !w.forty[t].includes(id) && w.players[id].position === 'P' && id !== w.me.playerId)!
+  swapPlayers(w, inF(A), out(B))
+  expect(w.forty[A]).toHaveLength(40); expect(w.forty[B].length).toBeLessThanOrEqual(40)
+  expect(rosterProblems(w)).toEqual([])
+})
+
+test('swapPlayers: 조건을 어기면 던진다', () => {
+  const w = newWorld(1), [A, B] = [TEAMS[0].id, TEAMS[1].id]
+  const p = pick(w, A, 'AAA', true), h = pick(w, B, 'AAA', false)
+  expect(() => swapPlayers(w, p, h)).toThrow('교환할 수 없는 선수입니다')
+  const h1 = pick(w, A, 'AAA', false)
+  const h2 = w.clubs[clubKey(B, 'AAA')].find(id => w.players[id].position !== 'P' && w.players[id].position !== w.players[h1].position && id !== w.me.playerId)!
+  expect(() => swapPlayers(w, h1, h2)).toThrow('교환할 수 없는 선수입니다')
+  expect(() => swapPlayers(w, p, pick(w, B, 'AA', true))).toThrow('교환할 수 없는 선수입니다')
+  const q = pick(w, B, 'AAA', true); w.status[q].il = { sinceDay: 0, minDays: 10, long: false }
+  expect(() => swapPlayers(w, p, q)).toThrow('교환할 수 없는 선수입니다')
+})
+
+test('swapPlayers: 내 선수가 끼면 me.teamId가 바뀐다', () => {
+  const w = newWorld(1), me = w.me.playerId, [mt, lv] = clubOf(w, me).split(':')
+  const B = TEAMS.find(t => t.id !== mt)!.id
+  const mp = w.players[me].position
+  const o = w.clubs[clubKey(B, lv as never)].find(id => w.players[id].position === mp)!
+  swapPlayers(w, me, o)
+  expect(w.me.teamId).toBe(B); expect(w.me.level).toBe(lv)
+  expect(rosterProblems(w)).toEqual(w.me.level === 'MLB' ? rosterProblems(w) : [])
 })
