@@ -1,0 +1,140 @@
+import type { Level } from '../data/teams'
+import { simulateGame, type BattingLine, type GameResult, type PitchingLine, type TeamGameSide } from '../sim/game'
+import type { InjurySpec } from './world'
+import type { Weather } from '../sim/weather'
+import { buildSide } from './lineup'
+import { findMakeupDay, weatherFor, type ScheduledGame } from './schedule'
+import { conditionDelta, midpointDays, pitcherRest, rollInjury } from './status'
+import { addBatting, addPitching, clubKey, statOf, worldRng, type World } from './world'
+
+export type MyGameReport = {
+  level: Level; home: string; away: string; homeRuns: number; awayRuns: number; innings: number
+  weather: Weather; postponed: boolean; played: boolean   // played: 내 선수가 출전
+  bat: BattingLine | null; pitch: PitchingLine | null
+}
+export type DayReport = { dayIndex: number; games: number; postponed: number; myGame: MyGameReport | null; myInjury: InjurySpec | null; myRecovered: boolean }
+
+const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x))
+const sidePlayers = (s: TeamGameSide) => [...s.lineup.map(x => x.player), ...s.bench, s.startingPitcher, ...s.bullpen]
+const appeared = (r: GameResult) => new Set([...Object.keys(r.batting), ...Object.keys(r.pitching)])
+
+function enoughPlayers(world: World, teamId: string, level: Level): boolean {
+  const ids = world.clubs[clubKey(teamId, level)]
+  const p = ids.filter(id => world.players[id].position === 'P').length
+  return p >= 1 && ids.length - p >= 9
+}
+
+/** 경기 한 번을 시뮬레이션하고 기록·피로·부상을 반영한다. 우천 판정은 호출한 쪽이 한다. */
+export function playScheduledGame(world: World, g: ScheduledGame, day: number, o: { makeup: boolean; postseason: boolean }): { result: GameResult; weather: Weather } | null {
+  if (!enoughPlayers(world, g.home, g.level) || !enoughPlayers(world, g.away, g.level)) return null
+  const rng = worldRng(world)
+  const home = buildSide(world, g.home, g.level, day), away = buildSide(world, g.away, g.level, day)
+  const condition: Record<string, number> = {}
+  for (const p of [...sidePlayers(home), ...sidePlayers(away)]) {
+    const st = world.status[p.id]
+    condition[p.id] = conditionDelta(rng, st.fatigue, st.adaptDays)
+  }
+  const weather = weatherFor(world.seed, world.year, day, g, o.makeup)
+  const result = simulateGame({ home, away, weather, postseason: o.postseason, condition }, rng)
+
+  const starters = new Set([...home.lineup, ...away.lineup].map(s => s.player.id).concat(home.startingPitcher.id, away.startingPitcher.id))
+  const starterPitchers = new Set([home.startingPitcher.id, away.startingPitcher.id])
+  if (!o.postseason) {
+    for (const id of appeared(result)) { const s = statOf(world, id); s.g++; if (starters.has(id)) s.gs++ }
+    for (const [id, l] of Object.entries(result.batting)) addBatting(statOf(world, id).bat, l)
+    for (const [id, l] of Object.entries(result.pitching)) addPitching(statOf(world, id).pitch, l)
+    for (const [id, n] of Object.entries(result.fieldingChances)) statOf(world, id).field += n
+    const hk = clubKey(g.home, g.level), ak = clubKey(g.away, g.level)
+    const hs = world.standings[hk], as = world.standings[ak]
+    hs.rs += result.homeRuns; hs.ra += result.awayRuns; as.rs += result.awayRuns; as.ra += result.homeRuns
+    if (result.homeRuns > result.awayRuns) { hs.w++; as.l++ } else { as.w++; hs.l++ }
+  }
+  for (const id of appeared(result)) {
+    const st = world.status[id], pl = world.players[id]
+    const pitches = result.pitching[id]?.pitches ?? 0
+    const pitcher = id in result.pitching
+    st.fatigue = clamp(st.fatigue + (pitcher ? 6 : 4), 0, 100)
+    if (pitcher) {
+      st.availableFromDay = day + pitcherRest(pitches, starterPitchers.has(id))
+      if (starterPitchers.has(id)) st.lastStartDay = day
+    }
+    if (!st.injury) {
+      const spec = rollInjury(rng, { pitcher: pl.position === 'P', pitches, fatigue: st.fatigue })
+      if (spec) st.injury = { name: spec.name, daysLeft: midpointDays(spec), spec }
+    }
+  }
+  return { result, weather }
+}
+
+/** 하루를 마무리한다: 쉰 선수 피로 회복, 부상 일수 감소, 적응 일수 감소. 내 선수가 부상에서 회복했는지 돌려준다. */
+export function endOfDay(world: World, playedIds: Set<string>): { myRecovered: boolean } {
+  let myRecovered = false
+  for (const [id, st] of Object.entries(world.status)) {
+    if (!playedIds.has(id)) st.fatigue = clamp(st.fatigue - 25, 0, 100)
+    if (st.injury) {
+      st.injury.daysLeft--
+      if (st.injury.daysLeft <= 0) { st.injury = null; if (id === world.me.playerId) myRecovered = true }
+    }
+    if (st.adaptDays > 0) st.adaptDays--
+  }
+  return { myRecovered }
+}
+
+/** 재편성할 날: findMakeupDay가 고른 날에 두 팀 중 하나가 이미 2경기면 다음 후보로 넘어간다(하루 3경기 방지). */
+function makeupDayFor(world: World, day: number, g: ScheduledGame): number | null {
+  const load = (d: number) => {
+    const n = { [g.home]: 0, [g.away]: 0 }
+    for (const x of [...world.schedule[d].games, ...(world.makeups[d] ?? [])])
+      if (x.level === g.level) for (const t of [x.home, x.away]) if (t in n) n[t]++
+    return Math.max(n[g.home], n[g.away])
+  }
+  for (let from = day; ;) {
+    const to = findMakeupDay(world.schedule, from, g)
+    if (to === null || load(to) < 2) return to
+    from = to
+  }
+}
+
+export function playDay(world: World): DayReport {
+  const day = world.dayIndex
+  const entry = world.schedule[day]
+  const me = world.me
+  const hadInjury = world.status[me.playerId]?.injury != null
+  const report: DayReport = { dayIndex: day, games: 0, postponed: 0, myGame: null, myInjury: null, myRecovered: false }
+  const played = new Set<string>()
+  const mine = (g: ScheduledGame) => g.level === me.level && (g.home === me.teamId || g.away === me.teamId)
+
+  const run = (g: ScheduledGame, makeup: boolean) => {
+    const out = playScheduledGame(world, g, day, { makeup, postseason: false })
+    if (!out) return
+    report.games++
+    for (const id of appeared(out.result)) played.add(id)
+    if (mine(g) && !report.myGame) {
+      const r = out.result
+      report.myGame = {
+        level: g.level, home: g.home, away: g.away, homeRuns: r.homeRuns, awayRuns: r.awayRuns, innings: r.innings, weather: out.weather,
+        postponed: false, played: me.playerId in r.batting || me.playerId in r.pitching,
+        bat: r.batting[me.playerId] ?? null, pitch: r.pitching[me.playerId] ?? null,
+      }
+    }
+  }
+
+  const makeups = world.makeups[day] ?? []
+  delete world.makeups[day]
+  for (const g of makeups) run(g, true)
+  for (const g of entry?.games ?? []) {
+    const weather = weatherFor(world.seed, world.year, day, g, false)
+    if (!weather.rain) { run(g, false); continue }
+    report.postponed++
+    const to = makeupDayFor(world, day, g)
+    if (to !== null) (world.makeups[to] ??= []).push(g)
+    if (mine(g) && !report.myGame)
+      report.myGame = { level: g.level, home: g.home, away: g.away, homeRuns: 0, awayRuns: 0, innings: 0, weather, postponed: true, played: false, bat: null, pitch: null }
+  }
+
+  report.myRecovered = endOfDay(world, played).myRecovered
+  const inj = world.status[me.playerId]?.injury
+  if (inj && !hadInjury) report.myInjury = inj.spec
+  world.dayIndex++
+  return report
+}

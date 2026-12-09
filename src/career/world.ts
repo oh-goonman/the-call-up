@@ -138,3 +138,10 @@ export function createWorld(input: { seed: number; me: MyPlayerInput }): World {
   world.rngState = rng.getState()
   return world
 }
+
+export function addBatting(to: BattingLine, from: BattingLine): void {
+  for (const k of Object.keys(to) as (keyof BattingLine)[]) to[k] += from[k]
+}
+export function addPitching(to: PitchingLine, from: PitchingLine): void {
+  for (const k of Object.keys(to) as (keyof PitchingLine)[]) to[k] += from[k]
+}
