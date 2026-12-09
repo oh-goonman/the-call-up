@@ -4,6 +4,7 @@ import type { BatRating, FieldPosition, PitchRating, Player } from '../sim/types
 import type { BattingLine, PitchingLine } from '../sim/game'
 import { createMyPlayer, generatePlayer, type MyPlayerInput } from './generate'
 import { overall } from './overall'
+import type { AwardResult } from './awards'
 import type { PositionCandidate } from './positions'
 import { HITTER_SLOTS, PITCHER_COUNT } from './rules'
 import { buildSchedule, type ScheduleDay, type ScheduledGame } from './schedule'
@@ -51,7 +52,7 @@ export type World = {
   me: MyState
   postseason: unknown                      // Task 10이 PostseasonState | null로 바꾼다
   allStars: { AL: string[]; NL: string[] } | null
-  lastAwards: unknown                      // Task 9가 AwardResult[] | null로 바꾼다
+  lastAwards: AwardResult[] | null         // 지난 시즌 시상 결과
   news: NewsItem[]                         // 최대 200개, 오래된 것부터 버린다
   schedule: ScheduleDay[]                  // 저장하지 않음(scheduleSeed로 다시 만든다)
 }
