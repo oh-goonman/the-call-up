@@ -1,0 +1,69 @@
+import { SAVE_VERSION, type World } from './career/world'
+import { buildSchedule } from './career/schedule'
+import { createRng } from './sim/rng'
+
+export interface KeyValueStore { getItem(k: string): string | null; setItem(k: string, v: string): void; removeItem(k: string): void }
+export const SAVE_KEY = 'baseball-career-save'
+/** localStorage는 글자당 2바이트로 센다(보통 5MB 한도 = 약 2.5M자). 여유를 두고 2M자로 제한한다. */
+const SAVE_LIMIT_CHARS = 2_000_000
+export const SAVE_MESSAGES = {
+  version: '호환되지 않는 저장 데이터입니다(다른 버전으로 만든 저장입니다).',
+  invalid: '저장 데이터를 읽을 수 없습니다. 파일이 깨졌거나 이 게임의 저장이 아닙니다.',
+  full: '저장 공간이 부족합니다. 파일로 내보내기를 이용해 주세요.',
+}
+export type LoadResult = { ok: true; world: World } | { ok: false; reason: 'invalid' | 'version' }
+
+const isObj = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x)
+
+/** 일정은 scheduleSeed로 다시 만들 수 있어 저장하지 않는다. */
+export function toJson(world: World): string {
+  const { schedule: _schedule, ...rest } = world
+  void _schedule
+  return JSON.stringify(rest)
+}
+
+export function fromJson(text: string): LoadResult {
+  let raw: unknown
+  try { raw = JSON.parse(text) } catch { return { ok: false, reason: 'invalid' } }
+  if (!isObj(raw) || typeof raw.version !== 'number') return { ok: false, reason: 'invalid' }
+  if (raw.version !== SAVE_VERSION) return { ok: false, reason: 'version' }
+  const { players, clubs, me } = raw
+  if (!isObj(players) || !isObj(clubs) || !isObj(me) || typeof raw.rngState !== 'number' || typeof raw.scheduleSeed !== 'number') return { ok: false, reason: 'invalid' }
+  if (typeof me.playerId !== 'string' || !(me.playerId in players)) return { ok: false, reason: 'invalid' }
+  if (!Object.values(clubs).every(ids => Array.isArray(ids) && ids.every(id => typeof id === 'string' && id in players))) return { ok: false, reason: 'invalid' }
+  const world = raw as unknown as World
+  world.schedule = buildSchedule(createRng(world.scheduleSeed))
+  return { ok: true, world }
+}
+
+async function pipe(bytes: Uint8Array, stream: CompressionStream | DecompressionStream): Promise<Uint8Array> {
+  const out = new Blob([bytes as BlobPart]).stream().pipeThrough(stream)
+  return new Uint8Array(await new Response(out).arrayBuffer())
+}
+
+export async function compress(text: string): Promise<string> {
+  const bytes = await pipe(new TextEncoder().encode(text), new CompressionStream('gzip'))
+  let bin = ''
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000)) // 청크로 나눠 인자 수 한도를 피한다
+  return btoa(bin)
+}
+
+export async function decompress(b64: string): Promise<string> {
+  const bin = atob(b64)
+  const bytes = Uint8Array.from(bin, c => c.charCodeAt(0))
+  return new TextDecoder().decode(await pipe(bytes, new DecompressionStream('gzip')))
+}
+
+export async function saveWorld(store: KeyValueStore, world: World): Promise<void> {
+  const text = await compress(toJson(world))
+  if (text.length > SAVE_LIMIT_CHARS) throw new Error(SAVE_MESSAGES.full)
+  try { store.setItem(SAVE_KEY, text) } catch { throw new Error(SAVE_MESSAGES.full) }
+}
+
+export async function loadWorld(store: KeyValueStore): Promise<LoadResult | null> {
+  const text = store.getItem(SAVE_KEY)
+  if (text === null) return null
+  try { return fromJson(await decompress(text)) } catch { return { ok: false, reason: 'invalid' } }
+}
+
+export const hasSave = (store: KeyValueStore): boolean => store.getItem(SAVE_KEY) !== null
