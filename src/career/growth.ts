@@ -1,0 +1,60 @@
+import { normal, type Rng } from '../sim/rng'
+import type { Player } from '../sim/types'
+import { clampRating, generatePlayer } from './generate'
+import { overall } from './overall'
+import { clubKey, freshStatus, worldRng, type Rating, type World } from './world'
+
+export const TRAIN_EXP_PER_POINT = 100
+const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x))
+
+/** 한 해의 나이 효과(능력치 점수). 30세 이상은 주력·체력·구속이 1.5배 빨리 줄어든다. */
+export function ageDrift(age: number, r: Rating): number {
+  const base = age <= 21 ? 2.0 : age <= 24 ? 1.2 : age <= 27 ? 0.4 : age <= 30 ? -0.2 : age <= 33 ? -1.0 : -2.0
+  return age >= 30 && (r === 'speed' || r === 'stamina' || r === 'velocity') ? base * 1.5 : base
+}
+
+/** 훈련 경험치와 나이 효과, 무작위를 합쳐 능력치를 바꾸고 경험치를 비운다. 내 선수도 같은 규칙. */
+export function growPlayer(rng: Rng, world: World, id: string): void {
+  const p = world.players[id], st = world.status[id]
+  const apply = <K extends string>(r: Record<K, number>): Record<K, number> =>
+    Object.fromEntries((Object.keys(r) as K[]).map(k => {
+      const delta = Math.round((st.exp[k as Rating] ?? 0) / TRAIN_EXP_PER_POINT + ageDrift(p.age, k as Rating) + normal(rng, 0, 1.0))
+      return [k, clampRating(r[k] + delta)]
+    })) as Record<K, number>
+  p.bat = apply(p.bat)
+  if (p.pitch) p.pitch = apply(p.pitch)
+  st.exp = {}
+}
+
+export const forceRetire = (p: Player): boolean => p.age >= 42 || (p.age >= 34 && overall(p) < 28)
+
+export function aiRetires(rng: Rng, p: Player): boolean {
+  if (p.age >= 42) return true
+  if (p.age < 35) return false
+  return rng.next() < clamp((p.age - 34) * 0.1 + Math.max(0, 40 - overall(p)) * 0.01, 0, 0.95)
+}
+
+/** 시즌 끝 성장: 모든 선수 성장·나이 +1, AI 은퇴, 은퇴자 수만큼 같은 종류의 ROK 신인을 구단 풀에 넣는다. */
+export function growWorld(world: World): { retired: string[] } {
+  const rng = worldRng(world)
+  const myId = world.me.playerId
+  for (const id of Object.keys(world.players)) { growPlayer(rng, world, id); world.players[id].age++ }
+
+  const retired: string[] = []
+  for (const [key, ids] of Object.entries(world.clubs)) {
+    const [teamId] = key.split(':')
+    for (const id of [...ids]) {
+      const p = world.players[id]
+      if (id === myId || !aiRetires(rng, p)) continue
+      retired.push(id)
+      ids.splice(ids.indexOf(id), 1)
+      delete world.players[id]; delete world.status[id]
+      const rookie = generatePlayer(rng, { level: 'ROK', position: p.position })
+      let rid = rookie.id, n = 1
+      while (world.players[rid]) rid = `${rookie.id}-${n++}`
+      world.players[rid] = { ...rookie, id: rid }; world.status[rid] = freshStatus()
+      world.clubs[clubKey(teamId, 'ROK')].push(rid)
+    }
+  }
+  return { retired }
+}
