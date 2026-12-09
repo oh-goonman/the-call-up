@@ -31,7 +31,8 @@ export function buildSideFrom(world: World, ids: string[], teamId: string, day: 
   const taken = (p: Player) => left.splice(left.indexOf(p), 1)
   const placed: { player: Player; position: LineupSpot['position'] }[] = []
   for (const pos of FILL_ORDER) {
-    const able = left.filter(p => canPlayAt(p, pos))
+    const practiceDay = day % 7 === 0 // 연습 포지션은 이 날만 배치 후보가 된다
+    const able = left.filter(p => canPlayAt(p, pos) || (practiceDay && st(p).practice.includes(pos)))
     const p = able.length ? maxBy(able, x => hitterValue(x) + 0.3 * effectiveFielding(x, pos)) : maxBy(left, x => x.posSkill?.[pos] ?? 0) // 비상 배치
     taken(p); placed.push({ player: p, position: pos })
   }

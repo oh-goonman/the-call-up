@@ -4,6 +4,7 @@ import type { BatRating, FieldPosition, PitchRating, Player } from '../sim/types
 import type { BattingLine, PitchingLine } from '../sim/game'
 import { createMyPlayer, generatePlayer, type MyPlayerInput } from './generate'
 import { overall } from './overall'
+import type { PositionCandidate } from './positions'
 import { HITTER_SLOTS, PITCHER_COUNT } from './rules'
 import { buildSchedule, type ScheduleDay, type ScheduledGame } from './schedule'
 
@@ -34,7 +35,7 @@ export type MyState = {
   seasons: SeasonLine[]; awards: string[]
   routine: { gameDay: MyAction; offDay: MyAction }
   coachBonus: Rating | null
-  pendingOffer: unknown                    // Task 7이 PositionCandidate | null로 바꾼다
+  pendingOffer: PositionCandidate | null   // 감독이 권한 포지션 제안
   declined: number                          // 거절한 포지션 권유 수(계획 3에서 신뢰도에 반영)
   retired: boolean
   styleChanged: { s1: boolean; s2: boolean; s3: boolean }   // 이번 비시즌에 바꿨는지
