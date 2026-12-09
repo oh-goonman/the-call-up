@@ -4,7 +4,7 @@ import { POSITION_KO } from '../../career/rules'
 import { clubKey } from '../../career/world'
 import type { Ctx } from '../app'
 import { h, table } from '../dom'
-import { rosterRows, standingsRows } from '../format'
+import { faRows, formatSalary, payrollRows, rosterRows, standingsRows } from '../format'
 
 let level: Level = 'MLB', league: 'AL' | 'NL' = 'AL'
 const ROUND_KO = { WC: '와일드카드', DS: '디비전시리즈', CS: '챔피언십시리즈', WS: '월드시리즈', done: '종료' } as const
@@ -26,5 +26,9 @@ export function renderLeague(ctx: Ctx): HTMLElement {
     h('h3', {}, `내 클럽 명단 — ${teamDisplayName(w.me.teamId, w.me.level)}`),
     table(['이름', '포지션', '나이', '종합', '상태'], club.map(p => [p.id === w.me.playerId ? `★ ${p.name}` : p.name, p.position === 'P' ? '투수' : POSITION_KO[p.position], p.age, Math.round(overall(p)), w.status[p.id].injury ? '부상' : ''])),
     h('h3', {}, `40인 명단 — ${TEAMS.find(t => t.id === w.me.teamId)!.nameKo}`),
-    table(['이름', '포지션', '나이', '소속', '상태', '서비스', '옵션'], rosterRows(w, w.me.teamId).map(r => [r.name, r.position, r.age, r.level, r.status, `${r.serviceYears}년`, `${r.optionsLeft}년`])))
+    table(['이름', '포지션', '나이', '소속', '상태', '서비스', '옵션'], rosterRows(w, w.me.teamId).map(r => [r.name, r.position, r.age, r.level, r.status, `${r.serviceYears}년`, `${r.optionsLeft}년`])),
+    h('h3', {}, '구단 연봉'),
+    table(['팀', '총액', '예산', '여유'], payrollRows(w).map(r => [(r.teamId === w.me.teamId ? '★ ' : '') + name(r.teamId), formatSalary(r.payroll), formatSalary(r.budget), formatSalary(r.room)])),
+    h('h3', {}, 'FA 시장 (상위 15명)'),
+    table(['이름', '포지션', '나이', '종합', '희망 연봉'], faRows(w, 15).map(r => [r.name, r.position, r.age, r.ovr, formatSalary(r.ask)])))
 }

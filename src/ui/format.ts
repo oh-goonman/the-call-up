@@ -1,6 +1,6 @@
 import { LEVELS, teamDisplayName, TEAMS, type Level, type Nationality } from '../data/teams'
 import { overall } from '../career/overall'
-import { POSITION_KO, SERVICE_DAYS_PER_YEAR } from '../career/rules'
+import { MIN_SALARY_K, POSITION_KO, SERVICE_DAYS_PER_YEAR } from '../career/rules'
 import { optionsLeft, serviceYears } from '../career/roster'
 import type { CareerEvent } from '../career/events'
 import type { BattingLine, PitchingLine } from '../sim/game'
@@ -8,6 +8,7 @@ import { RATING_KO } from '../career/decisions'
 import { dateOfDay } from '../career/schedule'
 import type { LlmSettings } from '../llm/settings'
 import { npcOf, ROLE_KO, type NpcRole } from '../npc/state'
+import { marketValue, payroll, teamBudget } from '../career/market'
 import { clubKey, type MyAction, type PlayerStatus, type Rating, type World } from '../career/world'
 
 export function formatBatLine(l: BattingLine): string {
@@ -87,4 +88,25 @@ export function rosterRows(world: World, teamId: string): RosterRow[] {
 
 export function serviceLabel(st: PlayerStatus): string {
   return `서비스 ${serviceYears(st)}년 ${st.mlbDays % SERVICE_DAYS_PER_YEAR}일 · 옵션 ${optionsLeft(st)}년 남음`
+}
+
+export const formatSalary = (k: number): string => `${(k / 1000).toFixed(1)}M$`
+
+export function contractLine(world: World, id: string): string {
+  const c = world.status[id].contract
+  if (c) return `연봉 ${formatSalary(c.salaryK)} · ${c.yearsLeft}년 남음`
+  return TEAMS.some(t => world.forty[t.id].includes(id)) ? `최저 연봉 ${formatSalary(MIN_SALARY_K)}` : '마이너 계약'
+}
+
+/** 30개 구단의 연봉 총액·예산·여유. 총액 내림차순. */
+export function payrollRows(world: World): { teamId: string; payroll: number; budget: number; room: number }[] {
+  return TEAMS.map(t => { const p = payroll(world, t.id), budget = teamBudget(world, t.id); return { teamId: t.id, payroll: p, budget, room: budget - p } })
+    .sort((a, b) => b.payroll - a.payroll || (a.teamId < b.teamId ? -1 : 1))
+}
+
+/** FA 시장: 적정 연봉 높은 순 상위 limit명. */
+export function faRows(world: World, limit: number): { id: string; name: string; position: string; age: number; ovr: number; ask: number }[] {
+  return world.freeAgents.map(id => ({ id, ask: marketValue(world, id) }))
+    .sort((a, b) => b.ask - a.ask || (a.id < b.id ? -1 : 1)).slice(0, limit)
+    .map(({ id, ask }) => { const p = world.players[id]; return { id, name: p.name, position: p.position === 'P' ? '투수' : POSITION_KO[p.position], age: p.age, ovr: Math.round(overall(p)), ask } })
 }

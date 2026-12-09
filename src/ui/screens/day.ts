@@ -8,7 +8,7 @@ import type { MyAction } from '../../career/world'
 import type { FieldPosition } from '../../sim/types'
 import type { Ctx } from '../app'
 import { h } from '../dom'
-import { ACTION_KO, AXIS_KO, formatBatLine, formatDate, formatPitchLine, serviceLabel } from '../format'
+import { ACTION_KO, AXIS_KO, formatBatLine, formatDate, formatPitchLine, serviceLabel, contractLine } from '../format'
 
 const KINDS = Object.keys(ACTION_KO) as MyAction['kind'][]
 const FIELD: FieldPosition[] = ['C', '1B', '2B', '3B', 'SS', 'LF', 'CF', 'RF']
@@ -76,7 +76,7 @@ export function renderDay(ctx: Ctx): HTMLElement {
     h('h2', {}, `${formatDate(w.dayIndex)} · ${PHASE_KO[w.phase]} · ${w.year}년`),
     h('p', {}, `${me.name} (${me.position === 'P' ? '투수' : POSITION_KO[me.position]}, ${me.age}세) — ${teamDisplayName(b.teamId, b.level)}`),
     h('p', {}, `피로 ${Math.round(b.fatigue)}/100`, b.injury ? ` · 부상: ${b.injury} (${w.status[me.id].injury!.daysLeft}일 남음)` : ''),
-    h('p', {}, serviceLabel(w.status[me.id]), w.status[me.id].il ? ` · 부상자 명단(${Math.max(1, w.dayIndex - w.status[me.id].il!.sinceDay)}일째)` : ''),
+    h('p', {}, serviceLabel(w.status[me.id]), ' · ', contractLine(w, me.id), w.status[me.id].il ? ` · 부상자 명단(${Math.max(1, w.dayIndex - w.status[me.id].il!.sinceDay)}일째)` : ''),
     offseason ? null : h('p', {}, b.game ? `오늘 경기: ${b.game.opponent} (${b.game.home ? '홈' : '원정'})${b.game.weather ? `, ${b.game.weather.indoor ? '실내' : `${b.game.weather.tempC}°C${b.game.weather.rain ? ' 비' : ''}`}` : ''}` : '오늘은 경기가 없습니다.'),
     lastResult(ctx),
     ctx.ui.stopNote ? h('p', { className: 'note' }, ctx.ui.stopNote) : null,

@@ -1,4 +1,4 @@
-import { STOP_KO, formatBatLine, formatDate, formatPitchLine, levelLabel, ratingLabel, rosterRows, serviceLabel, standingsRows } from '../../src/ui/format'
+import { STOP_KO, formatBatLine, formatDate, formatPitchLine, levelLabel, ratingLabel, contractLine, faRows, formatSalary, payrollRows, rosterRows, serviceLabel, standingsRows } from '../../src/ui/format'
 import { emptyStat } from '../../src/career/world'
 import { TEAMS } from '../../src/data/teams'
 import { newWorld } from '../career/fixtures'
@@ -90,4 +90,38 @@ test('serviceLabel', () => {
 test('STOP_KO: dfa·trade 항목', () => {
   expect(STOP_KO.dfa).toBe('40인에서 제외(DFA)')
   expect(STOP_KO.trade).toBe('이적')
+})
+
+test('formatSalary 경계값', () => {
+  expect(formatSalary(0)).toBe('0.0M$'); expect(formatSalary(760)).toBe('0.8M$'); expect(formatSalary(999)).toBe('1.0M$')
+  expect(formatSalary(1000)).toBe('1.0M$'); expect(formatSalary(29040)).toBe('29.0M$')
+})
+test('contractLine 세 경우', () => {
+  const w = newWorld(1)
+  const f = w.forty[w.me.teamId][0]
+  w.status[f].contract = { salaryK: 29040, yearsLeft: 3 }
+  expect(contractLine(w, f)).toBe('연봉 29.0M$ · 3년 남음')
+  w.status[f].contract = null
+  expect(contractLine(w, f)).toBe('최저 연봉 0.8M$')
+  const minor = Object.keys(w.players).find(id => !TEAMS.some(t => w.forty[t.id].includes(id)))!
+  expect(contractLine(w, minor)).toBe('마이너 계약')
+})
+test('payrollRows: 30개, 내림차순, 합이 payroll과 같다', () => {
+  const w = newWorld(1)
+  const rows = payrollRows(w)
+  expect(rows).toHaveLength(30)
+  expect(rows.map(r => r.payroll)).toEqual(rows.map(r => r.payroll).sort((a, b) => b - a))
+  for (const r of rows) {
+    expect(r.payroll).toBe(w.forty[r.teamId].reduce((s, id) => s + (w.status[id].contract?.salaryK ?? 760), 0))
+    expect(r.room).toBe(r.budget - r.payroll)
+  }
+})
+test('faRows: marketValue 내림차순 limit명, 빈 풀은 []', () => {
+  const w = newWorld(1)
+  expect(faRows(w, 5)).toEqual([])
+  const ids = w.forty[w.me.teamId].slice(0, 6)
+  w.freeAgents = ids
+  const rows = faRows(w, 4)
+  expect(rows).toHaveLength(4)
+  expect(rows.map(r => r.ask)).toEqual(rows.map(r => r.ask).sort((a, b) => b - a))
 })
