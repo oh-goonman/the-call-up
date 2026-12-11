@@ -1,7 +1,7 @@
-import { ageDrift, aiRetires, forceRetire, growPlayer, growWorld, TRAIN_EXP_PER_POINT } from '../../src/career/growth'
+import { addRookie, ageDrift, aiRetires, forceRetire, growPlayer, growWorld, TRAIN_EXP_PER_POINT } from '../../src/career/growth'
 import { createRng, type Rng } from '../../src/sim/rng'
 import { generatePlayer } from '../../src/career/generate'
-import { clubKey } from '../../src/career/world'
+import { clubKey, worldRng } from '../../src/career/world'
 import { newWorld, pitcherInput } from './fixtures'
 
 const fixed = (x: number): Rng => ({ next: () => x, getState: () => 0 })
@@ -75,4 +75,10 @@ test('growWorld: 나이 +1, 은퇴자 수만큼 신인 보충, 내 선수는 제
     expect(club.filter(id => w.players[id].position === 'P')).toHaveLength(13 * 6)
   }
   expect(w.clubs[clubKey(w.me.teamId, w.me.level)]).toContain(me.id)
+})
+test('빈자리를 메우는 신인은 기존 선수와 이름이 겹치지 않는다', () => {
+  const w = newWorld(7), rng = worldRng(w)
+  for (let i = 0; i < 2000; i++) addRookie(w, rng, w.me.teamId, 'SS')
+  const names = Object.values(w.players).map(p => p.name)
+  expect(names.length - new Set(names).size).toBe(0)
 })

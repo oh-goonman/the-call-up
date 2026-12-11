@@ -37,7 +37,7 @@ export function aiRetires(rng: Rng, p: Player): boolean {
 
 /** 같은 포지션의 ROK 신인을 만들어 구단 ROK 클럽에 넣고 id를 돌려준다. */
 export function addRookie(world: World, rng: Rng, teamId: string, position: Position): string {
-  const rookie = generatePlayer(rng, { level: 'ROK', position })
+  const rookie = generatePlayer(rng, { level: 'ROK', position, usedNames: new Set(Object.values(world.players).map(p => p.name)) })
   let rid = rookie.id, n = 1
   while (world.players[rid]) rid = `${rookie.id}-${n++}`
   world.players[rid] = { ...rookie, id: rid }; world.status[rid] = freshStatus()
