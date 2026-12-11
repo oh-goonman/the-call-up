@@ -1,7 +1,9 @@
 import { dayBrief, respondPosition, stepDay, stopEvent } from '../../src/career/career'
 import { ruleDecisions, type Decisions } from '../../src/career/decisions'
 import { reorderLineup, buildSide } from '../../src/career/lineup'
-import type { World } from '../../src/career/world'
+import { seedPostseason } from '../../src/career/postseason'
+import { clubKey, type World } from '../../src/career/world'
+import { TEAMS } from '../../src/data/teams'
 import { npcOf } from '../../src/npc/state'
 import { newWorld, pitcherInput } from './fixtures'
 
@@ -131,4 +133,43 @@ test('LLM 감독 대사는 managerLog에 최대 30개 남고, 규칙 문장은 �
   const last = w.me.managerLog!.at(-1)
   await stepDay(w, REST, d)
   expect(w.me.managerLog!.at(-1)).toBe(last)   // 같은 문장은 다시 넣지 않는다
+})
+
+/** 내 선수가 MLB에 있고 내 팀이 와일드카드 시리즈를 치르는, 비 안 오는 포스트시즌 날 */
+function postseasonWorld(): World {
+  const w = newWorld(1), me = w.me.playerId, team = w.me.teamId
+  if (w.me.level !== 'MLB') {
+    const mlb = w.clubs[clubKey(team, 'MLB')], farm = w.clubs[clubKey(team, w.me.level)]
+    const i = mlb.findIndex(id => w.players[id].position === w.players[me].position)
+    farm[farm.indexOf(me)] = mlb[i]; mlb[i] = me; w.me.level = 'MLB'
+  }
+  w.phase = 'postseason'; w.dayIndex = w.schedule.length; w.postseason = seedPostseason(w)
+  w.postseason.series = [{ ...w.postseason.series[0], high: team, low: TEAMS.find(t => t.id !== team)!.id }]
+  while (dayBrief(w).game!.weather?.rain) w.dayIndex++
+  return w
+}
+
+test('포스트시즌 내 팀 경기에서도 감독에게 묻고 결정이 경기에 적용된다', async () => {
+  const w = postseasonWorld(), plain = postseasonWorld()
+  let picked = '', asked = 0
+  const { d } = spy({ lineup: async c => { asked++; picked = c.starters.find(p => p.id !== c.starterId)!.id; return call({ starterId: picked }) } })
+  const { events } = await stepDay(w, REST, d)
+  await stepDay(plain, REST, ruleDecisions, { fast: true })
+  expect(asked).toBe(1)
+  expect(events.filter(x => x.kind === 'npc')).toHaveLength(1)
+  expect(w.postseason!.series[0].games).toBe(1)
+  expect(w.status[picked]).not.toEqual(plain.status[picked])
+})
+test('포스트시즌에 내 팀 경기가 없거나 마이너면 묻지 않는다', async () => {
+  const out = postseasonWorld(), minor = postseasonWorld()
+  out.postseason!.series[0].high = TEAMS.filter(t => t.id !== out.me.teamId)[1].id
+  minor.me.level = 'AAA'
+  const { d, calls } = spy()
+  await stepDay(out, REST, d); await stepDay(minor, REST, d)
+  expect(calls).toHaveLength(0)
+})
+test('포스트시즌도 빠르게 넘기기는 묻지 않는다', async () => {
+  const { d, calls } = spy()
+  await stepDay(postseasonWorld(), REST, d, { fast: true })
+  expect(calls).toHaveLength(0)
 })
