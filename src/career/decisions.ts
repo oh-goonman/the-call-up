@@ -1,10 +1,11 @@
 import { LEVELS, type Level } from '../data/teams'
 import type { Player, Position } from '../sim/types'
 import { LEVEL_MEAN } from './generate'
+import { counterAt } from './negotiation'
 import { overall } from './overall'
 import type { PositionCandidate } from './positions'
 import { midpointDays } from './status'
-import type { InjurySpec, Rating } from './world'
+import type { InjurySpec, Rating, Talk, Terms } from './world'
 
 export const RATING_KO: Record<Rating, string> = {
   contact: '컨택', power: '파워', eye: '선구안', speed: '주력', fielding: '수비', arm: '송구',
@@ -13,6 +14,7 @@ export const RATING_KO: Record<Rating, string> = {
 
 export type LineupCtx = { order: { id: string; name: string; position: Position; bats: 'R' | 'L' | 'S'; contact: number; power: number; eye: number; speed: number; value: number }[]; myId: string }
 export type FrontContext = { player: Player; level: Level; perfBonus: number; age: number; canTrade: boolean }
+export type NegotiateCtx = { teamId: string; kind: Talk['kind']; round: number; demand: Terms; cap: Terms; trust: number }
 /** NPC가 맡는 결정. 계획 3에서 LLM 구현이 같은 인터페이스로 들어오고, 실패하면 ruleDecisions로 돌아간다. */
 export type Decisions = {
   medical(ctx: { injury: InjurySpec; fatigue: number }): Promise<{ recoveryDays: number; line: string }>
@@ -21,6 +23,7 @@ export type Decisions = {
   positionAdvice(ctx: { player: Player; candidates: PositionCandidate[] }): Promise<{ pick: PositionCandidate | null; line: string }>
   lineup(ctx: LineupCtx): Promise<{ order: string[] | null; line: string }>
   media(ctx: { tone: 'great' | 'bad'; summary: string }): Promise<{ line: string; popularityDelta: number }>
+  negotiate(ctx: NegotiateCtx): Promise<{ action: 'accept' | 'counter'; salaryK: number; years: number; line: string }>
 }
 
 const EPS = 1e-9
@@ -45,6 +48,12 @@ export const ruleDecisions: Decisions = {
   },
   async lineup() {
     return { order: null, line: '' } // 대체 규칙: 규칙 타순 그대로
+  },
+  async negotiate({ round, demand, cap }) {
+    const c = counterAt(cap, round)
+    return demand.salaryK <= c.salaryK && demand.years <= c.years
+      ? { action: 'accept', ...demand, line: '좋습니다. 그 조건으로 합시다.' }
+      : { action: 'counter', ...c, line: `저희는 ${c.years}년, 연 ${Math.round(c.salaryK / 10)}만 달러를 제안합니다.` }
   },
   async media({ tone, summary }) {
     return tone === 'great'

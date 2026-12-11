@@ -11,6 +11,7 @@ export function createNpcDecisions(world: World, router: Router, o: { fast?: boo
   const withLine = <T extends { line: string }>(r: T | null, rule: { line: string }, fallback: T): T =>
     r === null ? fallback : { ...r, line: r.line || rule.line }
   return {
+    negotiate: ruleDecisions.negotiate,
     async medical(ctx) {
       const rule = await ruleDecisions.medical(ctx)
       const s = ctx.injury

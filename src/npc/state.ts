@@ -7,22 +7,22 @@ export type NpcState = { name: string; trust: number; memory: string[] }   // tr
 export const ROLE_KO: Record<NpcRole, string> = { manager: '감독', coach: '코치', medical: '메디컬', front: '프런트', media: '기자' }
 const MEMORY_MAX = 10, SENTENCE_MAX = 60
 
-/** 내 소속 팀의 그 역할 NPC. 처음 부르면 이름을 정해 world.npcs에 넣는다. 월드 난수는 쓰지 않는다. */
-export function npcOf(world: World, role: NpcRole): NpcState {
-  const key = `${world.me.teamId}:${role}`
+/** 그 팀(기본: 내 소속 팀)의 그 역할 NPC. 처음 부르면 이름을 정해 world.npcs에 넣는다. 월드 난수는 쓰지 않는다. */
+export function npcOf(world: World, role: NpcRole, teamId = world.me.teamId): NpcState {
+  const key = `${teamId}:${role}`
   return (world.npcs[key] ??= (() => {
-    const rng = createRng(hashSeed(world.seed, 'npc', world.me.teamId, role))
+    const rng = createRng(hashSeed(world.seed, 'npc', teamId, role))
     return { name: `${pick(rng, NAMES.USA.first)} ${pick(rng, NAMES.USA.last)}`, trust: 50, memory: [] }
   })())
 }
 
-export function adjustTrust(world: World, role: NpcRole, delta: number): void {
-  const n = npcOf(world, role)
+export function adjustTrust(world: World, role: NpcRole, delta: number, teamId = world.me.teamId): void {
+  const n = npcOf(world, role, teamId)
   n.trust = Math.min(100, Math.max(0, n.trust + delta))
 }
 
-export function remember(world: World, role: NpcRole, text: string): void {
-  const n = npcOf(world, role)
+export function remember(world: World, role: NpcRole, text: string, teamId = world.me.teamId): void {
+  const n = npcOf(world, role, teamId)
   n.memory.push(text.slice(0, SENTENCE_MAX))
   if (n.memory.length > MEMORY_MAX) n.memory.splice(0, n.memory.length - MEMORY_MAX)
 }

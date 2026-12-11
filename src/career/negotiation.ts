@@ -1,0 +1,131 @@
+import { createRng, hashSeed } from '../sim/rng'
+import { teamDisplayName } from '../data/teams'
+import { adjustTrust, npcOf } from '../npc/state'
+import type { Decisions } from './decisions'
+import { replaceable } from './freeagents'
+import { marketValue, payrollRoom, salaryOf } from './market'
+import { overall } from './overall'
+import { serviceYears } from './roster'
+import {
+  AGENT_CAP_BONUS, ARB_FACTOR, ARB_FILING, ARB_MIN_SERVICE, CONTRACT_MAX_YEARS, FA_SIGN_MARGIN, MAX_AGE_FOR_YEARS,
+  MIN_SALARY_K, NEG_BREAK_ROUND, NEG_BREAK_SLOPE, NEG_COUNTER, NEG_NEED_BONUS, NEG_PUSH_RATIO, NEG_ROUNDS,
+} from './rules'
+import { addNews, type Talk, type Terms, type World } from './world'
+
+const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x))
+
+/** 구단이 낼 수 있는 최대 조건. 화면에는 보여 주지 않는다. null = 영입할 뜻이 없음(FA만). */
+export function teamCap(world: World, teamId: string, kind: Talk['kind']): Terms | null {
+  const id = world.me.playerId, me = world.players[id]
+  const w = replaceable(world, teamId, me.position, 'MLB')
+  const gap = w === null ? null : overall(me) - overall(world.players[w])
+  if (kind === 'fa' && (gap === null || gap < -FA_SIGN_MARGIN)) return null
+  const need = gap !== null && gap >= FA_SIGN_MARGIN ? NEG_NEED_BONUS : 0
+  const trust = npcOf(world, 'front', teamId).trust
+  const ask = Math.round(marketValue(world, id) * (1 + need + (trust - 50) / 500 + AGENT_CAP_BONUS * world.me.agent.skill))
+  // 계약하면 비는 연봉: 내가 이미 그 팀 40인이면 내 연봉, 아니면 밀려날 선수의 연봉
+  const out = world.forty[teamId].includes(id) ? id : w
+  const room = payrollRoom(world, teamId) + (out === null ? 0 : salaryOf(world, out))
+  return {
+    salaryK: clamp(ask, MIN_SALARY_K, Math.max(MIN_SALARY_K, Math.floor(room))),
+    years: kind === 'arbitration' ? 1 : clamp(MAX_AGE_FOR_YEARS - me.age, 1, CONTRACT_MAX_YEARS),
+  }
+}
+
+/** 규칙 역제안. round는 1~NEG_ROUNDS. */
+export function counterAt(cap: Terms, round: number): Terms {
+  return { salaryK: Math.max(MIN_SALARY_K, Math.round(cap.salaryK * NEG_COUNTER[round - 1])), years: cap.years }
+}
+
+const findTalk = (world: World, teamId: string): Talk | undefined => world.me.talks.find(t => t.teamId === teamId)
+
+/** 팀당 협상은 하나. 열린 협상이 있거나 팀이 관심 없으면 null. */
+export function openTalk(world: World, kind: Talk['kind'], teamId: string, deadlineWeek: number | null): Talk | null {
+  if (findTalk(world, teamId)?.state === 'open') return null
+  const cap = teamCap(world, teamId, kind)
+  if (!cap) return null
+  const talk: Talk = { kind, teamId, round: 0, state: 'open', terms: counterAt(cap, 1), history: [], deadlineWeek }
+  world.me.talks = [...world.me.talks.filter(t => t.teamId !== teamId), talk]
+  return talk
+}
+
+function sign(world: World, talk: Talk, terms: Terms, how: string): void {
+  talk.terms = { ...terms }
+  talk.state = 'agreed'
+  world.status[world.me.playerId].contract = { salaryK: terms.salaryK, yearsLeft: terms.years }
+  addNews(world, `${teamDisplayName(talk.teamId, 'MLB')}와 ${how}: 연봉 ${Math.round(terms.salaryK / 10)}만 달러에 ${terms.years}년 계약했습니다`)
+}
+
+/** 내 요구를 한 번 낸다. 합의·결렬은 규칙이 정하고, decisions는 한도 안의 역제안과 대사만 정한다. */
+export async function offerTerms(world: World, teamId: string, demand: Terms, decisions: Decisions): Promise<'agreed' | 'counter' | 'broken'> {
+  const talk = findTalk(world, teamId)
+  if (!talk || talk.state !== 'open' || world.me.retired) throw new Error(`진행 중인 협상이 없습니다: ${teamId}`)
+  const { salaryK, years } = demand
+  if (!Number.isInteger(salaryK) || salaryK < MIN_SALARY_K || !Number.isInteger(years) || years < 1 || years > CONTRACT_MAX_YEARS)
+    throw new Error(`요구 조건이 잘못되었습니다: ${salaryK}, ${years}`)
+  const mine: Terms = { salaryK, years }
+  const cap = teamCap(world, teamId, talk.kind)
+  const round = ++talk.round
+  talk.history.push({ by: 'me', terms: mine, line: '' })
+
+  const reply = (terms: Terms, line: string) => talk.history.push({ by: 'team', terms: { ...terms }, line })
+  const agree = (): 'agreed' => {
+    reply(mine, '좋습니다. 그 조건으로 합시다.')
+    if (talk.kind === 'fa') { talk.terms = { ...mine }; talk.state = 'final' } // 팀 선택과 이적은 따로 한다
+    else sign(world, talk, mine, '합의')
+    return 'agreed'
+  }
+  const fail = (): 'agreed' | 'broken' => {
+    adjustTrust(world, 'front', -5, teamId)
+    reply(talk.terms, '협상은 여기까지입니다.')
+    if (talk.kind !== 'arbitration') { talk.state = 'failed'; return 'broken' }
+    sign(world, talk, hearing(world, talk, mine), '연봉 조정 청문회')
+    return 'agreed'
+  }
+  if (!cap) return fail() // 협상 중에 팀이 관심을 잃음(FA)
+
+  const pushed = salaryK > cap.salaryK * NEG_PUSH_RATIO
+  const keep = <T extends 'agreed' | 'counter'>(r: T): T => {
+    if (pushed) adjustTrust(world, 'front', -3, teamId)
+    return r
+  }
+  const within = salaryK <= cap.salaryK && years <= cap.years
+  const floor = counterAt(cap, round)
+  if (salaryK <= floor.salaryK && years <= floor.years) return keep(agree())
+  if (!within) {
+    const p = clamp((salaryK / cap.salaryK - 1) * NEG_BREAK_SLOPE + NEG_BREAK_ROUND * (round - 1), 0, 0.9)
+    if (createRng(hashSeed(world.seed, 'talk', world.year, teamId, talk.kind, round)).next() < p) return fail()
+  }
+  if (round >= NEG_ROUNDS) return within ? keep(agree()) : fail()
+
+  const a = await decisions.negotiate({
+    teamId, kind: talk.kind, round, demand: mine, cap, trust: npcOf(world, 'front', teamId).trust,
+  })
+  if (a.action === 'accept' && within) return keep(agree())
+  const fit = (x: number, lo: number, hi: number, rule: number) => (Number.isFinite(x) ? clamp(Math.round(x), lo, hi) : rule)
+  const counter: Terms = {
+    salaryK: fit(a.salaryK, floor.salaryK, cap.salaryK, floor.salaryK),
+    years: fit(a.years, 1, cap.years, floor.years),
+  }
+  if (counter.salaryK >= salaryK && counter.years === years) return keep(agree())
+  talk.terms = counter
+  reply(counter, a.line)
+  return keep('counter')
+}
+
+/** 팀의 현재 제시를 받아들인다(조정·연장). */
+export function acceptTalk(world: World, teamId: string): void {
+  const talk = findTalk(world, teamId)
+  if (!talk || talk.kind === 'fa' || (talk.state !== 'open' && talk.state !== 'final') || world.me.retired)
+    throw new Error(`받아들일 제시가 없습니다: ${teamId}`)
+  sign(world, talk, talk.terms, '합의')
+}
+
+/** 연봉 조정 청문회: 구단 제출액과 내 요구 중 기준액에 가까운 쪽. */
+export function hearing(world: World, _talk: Talk, demand: Terms): Terms {
+  const id = world.me.playerId
+  const factor = ARB_FACTOR[clamp(serviceYears(world.status[id]) - ARB_MIN_SERVICE, 0, ARB_FACTOR.length - 1)]
+  const fair = Math.max(salaryOf(world, id), Math.round(marketValue(world, id) * factor))
+  const filing = Math.max(MIN_SALARY_K, Math.round(fair * ARB_FILING))
+  return { salaryK: Math.abs(demand.salaryK - fair) < Math.abs(filing - fair) ? demand.salaryK : filing, years: 1 }
+}
