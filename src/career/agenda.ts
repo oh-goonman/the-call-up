@@ -46,8 +46,8 @@ function addTalks(world: World, items: AgendaItem[], talks: Talk[]): void {
 function pendingText(world: World, kind: 'position' | 'consent' | 'trade' | 'choice'): string {
   const me = world.me
   if (kind === 'position') return `감독이 ${POSITION_KO[me.pendingOffer!.position]} ${me.pendingOffer!.kind === 'change' ? '포지션 변경' : '연습'}을 권합니다`
-  if (kind === 'consent') return '프런트가 마이너행을 요청합니다. 동의가 필요합니다'
-  if (kind === 'trade') return `${teamDisplayName(me.pendingTrade!.to, me.level)} 트레이드를 추진합니다. 거부권이 있어 동의가 필요합니다`
+  if (kind === 'consent') return `프런트가 마이너행(${teamDisplayName(me.teamId, me.pendingConsent!.to)})을 요청합니다. 동의가 필요합니다`
+  if (kind === 'trade') return `${teamDisplayName(me.pendingTrade!.to, me.level)} 트레이드(상대: ${world.players[me.pendingTrade!.swapped]?.name ?? '-'})를 추진합니다. 거부권이 있어 동의가 필요합니다`
   return CHOICE_TEXT[me.choice!.kind]
 }
 
@@ -169,7 +169,8 @@ export function canPlay(world: World): boolean {
   return a?.stage === 'morning' && a.planned && a.items.every(i => i.kind === 'game' || isDone(world, i))
 }
 
-export async function runDay(world: World, decisions: Decisions): Promise<void> {
+/** 하루를 진행한다. 일정 항목이 되지 않은 이벤트를 돌려주니 화면이 보여 준다. */
+export async function runDay(world: World, decisions: Decisions): Promise<CareerEvent[]> {
   if (!canPlay(world)) throw new Error('아침 일정을 먼저 끝내야 합니다')
   const a = world.agenda!
   const { report, events } = await stepDay(world, a.action ?? { kind: 'rest' }, decisions, { prepared: { call: a.call, mySide: a.side, coached: a.coached } })
@@ -177,6 +178,7 @@ export async function runDay(world: World, decisions: Decisions): Promise<void> 
   // 저녁에 같은 종류의 대기 상태가 새로 생겨도 아침 항목이 되살아나지 않게
   for (const i of a.items) i.done = true
   a.items.push(...itemsFromEvents(world, events))
+  return events.filter(e => !isItemEvent(e))
 }
 
 export const canNextDay = (world: World): boolean => world.agenda?.stage === 'evening' && currentItem(world) === null
@@ -187,21 +189,23 @@ export function nextDay(world: World): void {
 }
 
 /** 빠르게 넘기고, 이벤트 때문에 멈췄으면 그날의 저녁 일정을 띄운다. */
-export async function fastAgenda(world: World, mode: FastMode, decisions: Decisions): Promise<{ days: number; stoppedFor: CareerEvent['kind'] | 'done' }> {
+export async function fastAgenda(world: World, mode: FastMode, decisions: Decisions): Promise<{ days: number; stoppedFor: CareerEvent['kind'] | 'done'; events: CareerEvent[] }> {
   if (world.agenda?.stage === 'evening' && currentItem(world)) throw new Error('저녁 일정을 먼저 끝내야 합니다')
   delete world.agenda
   const { days, stoppedFor, events } = await fastForward(world, mode, decisions)
   const items = stopEvent(events) ? itemsFromEvents(world, events) : []
-  if (items.length) world.agenda = { year: world.year, dayIndex: world.dayIndex, stage: 'evening', planned: true, items, action: null, call: null, side: null, coached: false, report: null }
-  return { days, stoppedFor }
+  if (items.length) world.agenda = { year: world.year, dayIndex: world.dayIndex - 1, stage: 'evening', planned: true, items, action: null, call: null, side: null, coached: false, report: null }
+  return { days, stoppedFor, events: items.length ? events.filter(e => !isItemEvent(e)) : events }
 }
+
+const isItemEvent = (e: CareerEvent) => !!e.from || e.kind === 'consent' || e.kind === 'positionOffer'
 
 /** 대사(from)와 대답할 선택이 있는 이벤트만 일정 항목이 된다. 지금 일정 뒤에 붙일 항목을 돌려준다. */
 export function itemsFromEvents(world: World, events: CareerEvent[]): AgendaItem[] {
   const me = world.me
   const items = [...(world.agenda?.items ?? [])], start = items.length
   for (const e of events) {
-    if (!e.from && e.kind !== 'consent' && e.kind !== 'positionOffer') continue
+    if (!isItemEvent(e)) continue
     // 프런트의 동의 요청은 트레이드와 마이너행 둘 중 하나, 말하는 사람이 없는 동의 요청은 계약 선택
     const kind: AgendaKind = e.kind === 'positionOffer' && me.pendingOffer ? 'position'
       : e.kind !== 'consent' ? 'notice'
@@ -209,7 +213,7 @@ export function itemsFromEvents(world: World, events: CareerEvent[]): AgendaItem
       : me.pendingTrade && e.text.includes('트레이드') ? 'trade'
       : me.pendingConsent ? 'consent' : 'notice'
     const from = e.from ?? (e.kind === 'positionOffer' ? 'manager' : 'front')
-    add(items, kind, e.text, { from, title: kind === 'notice' ? ROLE_TITLE[from] : TITLE[kind] })
+    add(items, kind, kind === 'trade' || kind === 'consent' ? pendingText(world, kind) : e.text, { from, title: kind === 'notice' ? ROLE_TITLE[from] : TITLE[kind] })
   }
   return items.slice(start)
 }

@@ -9,7 +9,7 @@ import type { Talk, World } from '../../career/world'
 import { createNpcDecisions } from '../../npc/decisions'
 import type { Ctx } from '../app'
 import { h } from '../dom'
-import { clauseDraft, contractLine, draftTerms, formatSalary, hasTarget, INCENTIVE_KO, OPTION_KO, talkRows, termsLine, type ClauseDraft } from '../format'
+import { choiceView, clauseDraft, contractLine, draftTerms, formatSalary, hasTarget, INCENTIVE_KO, OPTION_KO, talkRows, termsLine, type ClauseDraft } from '../format'
 
 /** 에이전트의 평가는 해마다 한 번만 묻는다(다시 그릴 때마다 LLM을 부르지 않게). 범위와 대사가 어긋나지 않게 함께 둔다. */
 let view: { key: string; range: string; line: Promise<string> } | null = null
@@ -65,27 +65,13 @@ function clauseInputs(d: { open: boolean; clauses: ClauseDraft }): HTMLElement {
       ' 목표 ', target, ' 금액 ', num('incBonus', '인센티브 금액(M$)', '0.1'), ' M$'))
 }
 
-const CHOICE_TEXT = {
-  option: '거절하면 계약이 만료됩니다(서비스 연차에 따라 FA, 연봉 조정, 재계약). 답하지 않고 넘기면 옵션 연봉이 시장 가치 이상일 때만 행사합니다.',
-  optout: '행사하면 남은 계약을 버리고 FA가 됩니다. 답하지 않고 넘기면 계약을 유지합니다.',
-  outright: '행사(아웃라이트 거부)하면 남은 계약이 사라집니다. FA가 되며, 어느 구단도 제안하지 않으면 은퇴합니다. 답하지 않으면 마이너에 남습니다.',
-  minorOptout: '행사(옵트아웃)하면 남은 계약이 사라집니다. FA가 되며, 어느 구단도 제안하지 않으면 은퇴합니다. 답하지 않으면 계약을 유지합니다.',
-  minorFA: '행사(FA 선언)하면 FA가 되며, 어느 구단도 제안하지 않으면 은퇴합니다. 답하지 않으면 팀에 남습니다.',
-  qo: '수락하면 1년 계약으로 남습니다. 거절하면 FA로 남고, 다른 팀과 계약하면 원소속팀이 보상 지명권을 받습니다.',
-}
-
 function choicePanel(ctx: Ctx): HTMLElement | null {
-  const w = ctx.world!, choice = w.me.choice
-  if (!choice) return null
-  const option = w.status[w.me.playerId].contract?.option
-  const title = choice.kind === 'option' && option ? `${OPTION_KO[option.by]}: 연봉 ${formatSalary(option.salaryK)}에 1년`
-    : choice.kind === 'qo' ? `퀄리파잉 오퍼: 연봉 ${formatSalary(w.qoK)}에 1년`
-    : { option: '옵션', optout: '옵트아웃', outright: '아웃라이트 거부', minorOptout: '마이너 계약 옵트아웃', minorFA: '마이너 FA' }[choice.kind]
-  const yesLabel = choice.kind === 'qo' ? '수락' : '행사'
+  const w = ctx.world!, view = choiceView(w)
+  if (!view) return null
   const answer = (yes: boolean) => act(ctx, () => { respondChoice(w, yes); return w.news.at(-1)!.text })
   return h('section', { className: 'offer' },
-    h('h3', {}, title), h('p', {}, CHOICE_TEXT[choice.kind]),
-    h('button', { className: 'secondary', disabled: ctx.ui.busy, onclick: () => answer(true) }, yesLabel),
+    h('h3', {}, view.title), h('p', {}, view.text),
+    h('button', { className: 'secondary', disabled: ctx.ui.busy, onclick: () => answer(true) }, view.yes),
     h('button', { disabled: ctx.ui.busy, onclick: () => answer(false) }, '거절'))
 }
 

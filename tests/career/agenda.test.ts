@@ -3,8 +3,10 @@ import { dayBrief, respondConsent, respondPosition, stepDay } from '../../src/ca
 import { ruleDecisions, type Decisions } from '../../src/career/decisions'
 import { openFreeAgency, signWith } from '../../src/career/my-contract'
 import { openTalk } from '../../src/career/negotiation'
+import { moveMe } from '../../src/career/offseason'
+import { settleWaivers } from '../../src/career/waivers'
 import { clubKey, type World } from '../../src/career/world'
-import { TEAMS } from '../../src/data/teams'
+import { teamDisplayName, TEAMS } from '../../src/data/teams'
 import { newWorld } from './fixtures'
 
 const D = ruleDecisions
@@ -280,6 +282,8 @@ test('부상으로 멈추면 부상 항목이 있는 저녁 일정이 생긴다'
   expect(stoppedFor).toBe('injury')
   expect(w.agenda).toMatchObject({ stage: 'evening', planned: true, year: w.year })
   expect(w.agenda!.items.some(i => i.from === 'medical')).toBe(true)
+  // 일정의 날짜는 진행한 날이다(다음 날이 아니라)
+  expect(w.agenda!.dayIndex).toBe(w.dayIndex - 1)
 }, 60_000)
 test('그냥 끝나면 일정이 없다', async () => {
   const w = newWorld(1)
@@ -301,4 +305,39 @@ test('아침 일정(훈련 선택 전)은 버리고 넘긴다', async () => {
   const r = await fastAgenda(w, 'nextGame', D)
   expect(r.days).toBeGreaterThan(0); expect(w.dayIndex).toBe(day + r.days)
   expect(w.agenda).toBeUndefined()
+})
+test('runDay는 일정 항목이 되지 않은 이벤트를 돌려준다', async () => {
+  const w = newWorld(1)
+  w.status[w.me.playerId].injury = { name: '염좌', daysLeft: 1, spec: { name: '염좌', severity: 'minor', minDays: 1, maxDays: 7 } }
+  await openDay(w, D); await clear(w)
+  const day = w.dayIndex
+  const events = await runDay(w, D)
+  expect(events).toContainEqual(expect.objectContaining({ kind: 'recovered' }))
+  expect(events.every(e => !e.from && e.kind !== 'consent' && e.kind !== 'positionOffer')).toBe(true)
+  expect(w.agenda!.dayIndex).toBe(day)
+})
+test('트레이드·마이너행 항목은 상대 선수와 목적지를 알려 준다', async () => {
+  const w = newWorld(1)
+  const to = TEAMS.find(t => t.id !== w.me.teamId)!.id
+  const swapped = w.clubs[clubKey(to, w.me.level)][0]
+  w.me.pendingTrade = { to, swapped }
+  w.me.pendingConsent = { to: 'ROK', reason: 'service' }
+  const a = await openDay(w, D)
+  const name = w.players[swapped].name, dest = teamDisplayName(w.me.teamId, 'ROK')
+  expect(a.items[0].text).toContain(name)
+  expect(a.items[1].text).toContain(dest)
+  const fromEvents = itemsFromEvents(w, [{ kind: 'consent', text: '트레이드를 추진합니다', from: 'front' }, { kind: 'consent', text: '마이너행을 요청합니다', from: 'front' }])
+  expect(fromEvents[0].text).toContain(name)
+  expect(fromEvents[1].text).toContain(dest)
+})
+test('웨이버 청구·아웃라이트는 프런트 통보로 일정에 오른다', () => {
+  for (const rating of [99, 1]) {
+    const w = newWorld(1), id = w.me.playerId
+    moveMe(w, 'AAA') // 청구는 AAA끼리 맞바꾼다
+    w.players[id].bat = { contact: rating, power: rating, eye: rating, speed: rating, fielding: rating, arm: rating }
+    w.waivers.push({ id, teamId: w.me.teamId, sinceDay: 0 })
+    const froms: (string | undefined)[] = []
+    settleWaivers(w, (kind, _text, from) => { if (kind === 'trade' || kind === 'demotion') froms.push(from) }, { all: true })
+    expect(froms).toEqual(['front'])
+  }
 })

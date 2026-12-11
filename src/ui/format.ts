@@ -38,6 +38,26 @@ export function formatDate(dayIndex: number): string {
 export const dayAction = (kind: MyAction['kind'], position?: FieldPosition): MyAction =>
   kind === 'fielding' && position ? { kind, position } : { kind }
 
+const CHOICE_TEXT = {
+  option: '거절하면 계약이 만료됩니다(서비스 연차에 따라 FA, 연봉 조정, 재계약). 답하지 않고 넘기면 옵션 연봉이 시장 가치 이상일 때만 행사합니다.',
+  optout: '행사하면 남은 계약을 버리고 FA가 됩니다. 답하지 않고 넘기면 계약을 유지합니다.',
+  outright: '행사(아웃라이트 거부)하면 남은 계약이 사라집니다. FA가 되며, 어느 구단도 제안하지 않으면 은퇴합니다. 답하지 않으면 마이너에 남습니다.',
+  minorOptout: '행사(옵트아웃)하면 남은 계약이 사라집니다. FA가 되며, 어느 구단도 제안하지 않으면 은퇴합니다. 답하지 않으면 계약을 유지합니다.',
+  minorFA: '행사(FA 선언)하면 FA가 되며, 어느 구단도 제안하지 않으면 은퇴합니다. 답하지 않으면 팀에 남습니다.',
+  qo: '수락하면 1년 계약으로 남습니다. 거절하면 FA로 남고, 다른 팀과 계약하면 원소속팀이 보상 지명권을 받습니다.',
+}
+
+/** 답을 기다리는 계약 선택의 제목·결과 설명·수락 버튼 이름. 계약 화면과 하루 일정이 같이 쓴다. */
+export function choiceView(world: World): { title: string; text: string; yes: string } | null {
+  const choice = world.me.choice
+  if (!choice) return null
+  const option = world.status[world.me.playerId].contract?.option
+  const title = choice.kind === 'option' && option ? `${OPTION_KO[option.by]}: 연봉 ${formatSalary(option.salaryK)}에 1년`
+    : choice.kind === 'qo' ? `퀄리파잉 오퍼: 연봉 ${formatSalary(world.qoK)}에 1년`
+    : { option: '옵션', optout: '옵트아웃', outright: '아웃라이트 거부', minorOptout: '마이너 계약 옵트아웃', minorFA: '마이너 FA' }[choice.kind]
+  return { title, text: CHOICE_TEXT[choice.kind], yes: choice.kind === 'qo' ? '수락' : '행사' }
+}
+
 export const agendaLabel = (item: AgendaItem): string => item.from ? `${ROLE_KO[item.from]}: ${item.title}` : item.title
 
 /** 수비 훈련 포지션 선택지. 투수처럼 수비 숙련도가 없으면 빈 목록. */

@@ -1,4 +1,4 @@
-import { agendaLabel, ratingRows, STOP_KO, inboxItems, dayAction, fieldingOptions, formatBatLine, formatDate, formatPitchLine, levelLabel, ratingLabel, contractLine, faRows, formatEntry, formatSalary, payrollRows, rosterRows, serviceLabel, standingsRows } from '../../src/ui/format'
+import { agendaLabel, choiceView, ratingRows, STOP_KO, inboxItems, dayAction, fieldingOptions, formatBatLine, formatDate, formatPitchLine, levelLabel, ratingLabel, contractLine, faRows, formatEntry, formatSalary, payrollRows, rosterRows, serviceLabel, standingsRows } from '../../src/ui/format'
 import { emptyStat } from '../../src/career/world'
 import { TEAMS } from '../../src/data/teams'
 import { newWorld } from '../career/fixtures'
@@ -248,4 +248,14 @@ test('agendaLabel: 말하는 사람: 표제어, 없으면 표제어만', () => {
   const item = { id: 'a', kind: 'notice' as const, text: '', done: false }
   expect(agendaLabel({ ...item, from: 'manager', title: '기용' })).toBe('감독: 기용')
   expect(agendaLabel({ ...item, title: '팀 미팅' })).toBe('팀 미팅')
+})
+test('choiceView: 계약 화면과 같은 버튼 이름과 결과 설명', () => {
+  const w = newWorld(1)
+  expect(choiceView(w)).toBeNull()
+  w.me.choice = { kind: 'outright' }
+  expect(choiceView(w)).toMatchObject({ title: '아웃라이트 거부', yes: '행사' })
+  expect(choiceView(w)!.text).toContain('남은 계약이 사라집니다')
+  w.me.choice = { kind: 'qo' }
+  expect(choiceView(w)).toMatchObject({ yes: '수락' })
+  expect(choiceView(w)!.title).toContain('퀄리파잉 오퍼: 연봉')
 })

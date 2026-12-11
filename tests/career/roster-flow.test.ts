@@ -200,7 +200,7 @@ test('내 선수의 IL 등재·복귀는 소식과 이벤트로 남는다', asyn
   moveMe(w, 'MLB'); addToForty(w, w.me.teamId, myId)
   hurt(w, myId, 30)
   const a = await stepDay(w, { kind: 'rest' }, ruleDecisions)
-  expect(a.events).toContainEqual({ kind: 'injury', text: '부상자 명단에 올랐습니다' })
+  expect(a.events).toContainEqual({ kind: 'injury', text: '부상자 명단에 올랐습니다', from: 'medical' })
   w.status[myId].injury = null; w.dayIndex += 10
   const b = await stepDay(w, { kind: 'rest' }, ruleDecisions)
   expect(b.events).toContainEqual({ kind: 'recovered', text: '부상자 명단에서 돌아왔습니다' })

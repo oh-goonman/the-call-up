@@ -202,7 +202,7 @@ export async function stepDay(world: World, action: MyAction, decisions: Decisio
     note('injury', m.line, 'medical')
   } else if (hadInjury && !inj) note('recovered', '부상에서 회복했습니다')
   const il = processIL(world) // 포스트시즌에도 다 나은 선수가 복귀하도록 비시즌 전까지 매일
-  if (il.placed.includes(me.playerId)) note('injury', '부상자 명단에 올랐습니다')
+  if (il.placed.includes(me.playerId)) note('injury', '부상자 명단에 올랐습니다', 'medical')
   if (il.activated.includes(me.playerId)) note('recovered', '부상자 명단에서 돌아왔습니다')
   settleWaivers(world, note)
   if (world.phase === 'season' && world.dayIndex > 0 && world.dayIndex % GM_INTERVAL_DAYS === 7) runGmCheck(world)

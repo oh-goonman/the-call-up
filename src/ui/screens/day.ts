@@ -13,7 +13,7 @@ import { npcOf, ROLE_KO } from '../../npc/state'
 import type { FieldPosition } from '../../sim/types'
 import type { Ctx } from '../app'
 import { h } from '../dom'
-import { ACTION_KO, agendaLabel, AXIS_KO, dayAction, fieldingOptions, formatBatLine, formatDate, formatPitchLine, serviceLabel, contractLine } from '../format'
+import { ACTION_KO, agendaLabel, AXIS_KO, choiceView, dayAction, fieldingOptions, formatBatLine, formatDate, formatPitchLine, serviceLabel, contractLine } from '../format'
 
 const KINDS = Object.keys(ACTION_KO) as MyAction['kind'][]
 const FIELD: FieldPosition[] = ['C', '1B', '2B', '3B', 'SS', 'LF', 'CF', 'RF']
@@ -66,19 +66,22 @@ function itemPanel(ctx: Ctx, a: Agenda, item: AgendaItem): HTMLElement {
   const current = item === currentItem(w)
   const button = (label: string, onclick: () => void, className?: string, disabled = false) => h('button', { className, disabled: busy || disabled, onclick }, label)
   const answer = (label: string, v: Parameters<Ctx['resolve']>[1], className?: string) => button(label, () => ctx.resolve(item.id, v), className)
+  // 계약 선택은 계약 화면과 같은 설명·버튼을 쓴다
+  const choice = current && item.kind === 'choice' ? choiceView(w) : null
   const buttons = (): (HTMLElement | null)[] => {
     switch (item.kind) {
       case 'training': case 'game': return []
       case 'position': case 'consent': case 'trade': return [answer('수락', 'yes', 'secondary'), answer('거절', 'no')]
-      case 'choice': return [answer('수락', 'yes', 'secondary'), answer('거절', 'no'), answer('나중에', 'later')]
-      // FA는 서명해야 하므로 넘길 수 없다. 계약 화면 버튼은 위쪽 안내에 있다
-      case 'talk': return isFreeAgent(w) ? [] : [button('계약 화면으로', () => ctx.go('contract'), 'secondary'), answer('나중에', 'later')]
+      case 'choice': return [answer(choice!.yes, 'yes', 'secondary'), answer('거절', 'no'), answer('나중에', 'later')]
+      // FA는 서명해야 하므로 넘길 수 없다
+      case 'talk': return [button('계약 화면으로', () => ctx.go('contract'), 'secondary'), isFreeAgent(w) ? null : answer('나중에', 'later')]
       default: return [answer('확인', 'ok', 'secondary')]
     }
   }
   return h('section', { className: 'offer' },
     h('h4', {}, item.from ? `${npcOf(w, item.from).name} ${ROLE_KO[item.from]}` : item.title),
-    h('p', { className: 'agenda-text' }, item.text),
+    choice ? h('p', {}, h('strong', {}, choice.title)) : null,
+    h('p', { className: 'agenda-text' }, choice ? choice.text : item.text),
     item.kind === 'training' && !current && a.action ? h('p', { className: 'note' }, `선택: ${ACTION_KO[a.action.kind]}`) : null,
     current && item.kind === 'training' ? trainingPicker(ctx, a) : null,
     current ? h('div', { className: 'row' }, ...buttons()) : null)
@@ -92,7 +95,7 @@ function trainingPicker(ctx: Ctx, a: Agenda): HTMLElement {
   const picked = (ctx.ui.selected ?? routine).kind
   const chosen = act(usable(picked) ? picked : 'rest')
   return h('div', {},
-    h('div', { className: 'row' }, ...KINDS.map(k => h('button', { className: chosen.kind === k ? 'on' : '', disabled: !usable(k) || busy, 'data-action': k,
+    h('div', { className: 'row' }, ...KINDS.map(k => h('button', { className: chosen.kind === k ? 'on' : '', disabled: !usable(k) || busy, 'data-action': k, 'aria-pressed': String(chosen.kind === k),
       onclick: () => { ctx.ui.selected = act(k); ctx.refresh() } }, ACTION_KO[k]))),
     chosen.kind === 'fielding' ? h('label', { className: 'field' }, h('span', {}, '훈련 포지션'),
       h('select', { value: ctx.ui.fieldingPos ?? '', disabled: busy, onchange: (e: Event) => { ctx.ui.fieldingPos = ((e.target as HTMLSelectElement).value || undefined) as FieldPosition | undefined; ctx.ui.selected = act('fielding'); ctx.refresh() } },
@@ -114,6 +117,8 @@ function agendaView(ctx: Ctx, a: Agenda, mustSign: boolean): HTMLElement {
     h('div', {},
       lastResult(a.report),
       shown ? itemPanel(ctx, a, shown) : null,
+      // 자동으로 이어 붙이다 실패했을 때 다시 시도
+      a.stage === 'morning' && !a.planned && !current ? h('button', { id: 'open-day', className: 'primary', disabled: busy, onclick: () => ctx.openDay() }, '오늘 일정 보기') : null,
       canPlay(w) ? h('button', { id: 'play', className: 'primary', disabled: busy || mustSign, onclick: () => ctx.play() }, a.items.some(i => i.kind === 'game') ? '경기 진행' : '하루 마치기') : null,
       canNextDay(w) ? h('button', { id: 'next-day', className: 'primary', disabled: busy, onclick: () => ctx.nextDay() }, '다음 날') : null))
 }
@@ -138,8 +143,8 @@ export function renderDay(ctx: Ctx): HTMLElement {
   const routine = (slot: 'gameDay' | 'offDay', label: string) => h('label', { className: 'field' }, h('span', {}, label),
     h('select', { value: w.me.routine[slot].kind, onchange: (e: Event) => { w.me.routine[slot] = dayAction((e.target as HTMLSelectElement).value as MyAction['kind']); ctx.refresh() } },
       ...KINDS.filter(k => k !== 'coach' && validateAction(w, dayAction(k)) === null).map(k => h('option', { value: k }, ACTION_KO[k]))))
-  // 저녁에는 날짜가 이미 넘어갔으니 일정의 날짜를 보여 준다
-  const day = evening && !offseason ? evening.report?.dayIndex ?? Math.max(0, w.dayIndex - 1) : w.dayIndex
+  // 저녁에는 날짜가 이미 넘어갔을 수 있으니 일정의 날짜를 보여 준다
+  const day = evening ? evening.dayIndex : w.dayIndex
 
   const status = [
     h('p', {}, `${me.name} (${me.position === 'P' ? '투수' : POSITION_KO[me.position]}, ${me.age}세) — ${teamDisplayName(b.teamId, b.level)}`),

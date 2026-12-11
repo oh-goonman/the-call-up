@@ -77,17 +77,19 @@ export function mountApp(root: HTMLElement, store: KeyValueStore): void {
       const trade = world!.agenda?.items.find(i => i.id === id)?.kind === 'trade'
       resolveItem(world!, id, answer); ui.viewing = undefined
       if (trade) ui.message = world!.news.at(-1)!.text
-      // 이적·통보·계약 선택에 답한 아침은 openDay를 다시 불러야 나머지 일정이 붙는다
-      if (world!.agenda?.stage === 'morning') await open()
+      // 이적·통보·계약 선택에 답한 아침은 openDay를 다시 불러야 나머지 일정이 붙는다. 실패해도 대답은 남게 먼저 저장한다
+      if (world!.agenda?.stage === 'morning') { await autosave(); await open() }
     }),
-    play: () => run(async () => { take(); await runDay(world!, decide()) }),
+    play: () => run(async () => { take(await runDay(world!, decide())) }),
     nextDay: () => run(async () => {
       nextDay(world!); take()
-      if (world!.phase !== 'offseason' && !world!.me.retired) await open()
+      if (world!.phase !== 'offseason' && !world!.me.retired) { await autosave(); await open() }
     }),
     fast: mode => run(async () => {
       const r = await fastAgenda(world!, mode, decide(true))
-      take(world!.news.slice(-5).map(n => ({ kind: 'news' as const, text: n.text })), `${r.days}일 진행 · ${STOP_KO[r.stoppedFor]}`)
+      const news: CareerEvent[] = world!.news.slice(-5).map(n => ({ kind: 'news', text: n.text }))
+      // 올스타·수상처럼 소식에 없는 마지막 날 이벤트도 보여 준다
+      take([...news, ...r.events.filter(e => !news.some(n => n.text === e.text))], `${r.days}일 진행 · ${STOP_KO[r.stoppedFor]}`)
     }),
     week: () => run(async () => { take(await advanceWeek(world!, decide())) }),
   })
