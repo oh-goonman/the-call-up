@@ -35,9 +35,9 @@ test('remember: 11번째를 넣으면 가장 오래된 것이 빠지고 60자 �
   remember(w, 'media', 'x'.repeat(100))
   expect(npcOf(w, 'media').memory.at(-1)!.length).toBe(60)
 })
-test('새 월드는 npcs가 비어 있고 SAVE_VERSION은 5, 저장→불러오기에서 npcs가 보존된다', () => {
+test('새 월드는 npcs가 비어 있고 SAVE_VERSION은 6, 저장→불러오기에서 npcs가 보존된다', () => {
   const w = newWorld(1)
-  expect(w.npcs).toEqual({}); expect(SAVE_VERSION).toBe(5)
+  expect(w.npcs).toEqual({}); expect(SAVE_VERSION).toBe(6)
   remember(w, 'manager', '테스트'); adjustTrust(w, 'manager', 7)
   const r = fromJson(toJson(w))
   expect(r.ok && r.world.npcs).toEqual(w.npcs)

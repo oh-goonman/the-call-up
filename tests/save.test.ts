@@ -58,6 +58,11 @@ test('(RF2) 버전이 다르면 reason version, 깨진 문자열은 invalid', ()
   expect(fromJson(JSON.stringify({ ...obj, me: { ...obj.me, playerId: 'nobody' } }))).toEqual({ ok: false, reason: 'invalid' })
   expect(SAVE_MESSAGES.version).toContain('호환'); expect(SAVE_MESSAGES.invalid.length).toBeGreaterThan(0)
 })
+test('me.talks가 없으면 invalid', () => {
+  const obj = JSON.parse(toJson(newWorld(1)))
+  delete obj.me.talks
+  expect(fromJson(JSON.stringify(obj))).toEqual({ ok: false, reason: 'invalid' })
+})
 test('saveWorld: 한도 초과(가짜 store가 throw)면 한국어 Error', async () => {
   const store: KeyValueStore = { getItem: () => null, setItem: () => { throw new DOMException('quota', 'QuotaExceededError') }, removeItem: () => {} }
   await expect(saveWorld(store, newWorld(1))).rejects.toThrow('저장 공간이 부족합니다')

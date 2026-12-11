@@ -4,6 +4,7 @@ import type { BatRating, FieldPosition, PitchRating, Player } from '../sim/types
 import type { BattingLine, PitchingLine } from '../sim/game'
 import { createMyPlayer, generatePlayer, type MyPlayerInput } from './generate'
 import { overall } from './overall'
+import { agentCandidates } from './agents'
 import type { AwardResult } from './awards'
 import type { PostseasonState } from './postseason'
 import type { PositionCandidate } from './positions'
@@ -11,7 +12,7 @@ import type { NpcState } from '../npc/state'
 import { ARB_MIN_SERVICE, CONTRACT_MAX_YEARS, FA_SERVICE_YEARS, HITTER_SLOTS, MIN_SALARY_K, OPTION_YEARS, PITCHER_COUNT, ROSTER_FORTY, SERVICE_DAYS_PER_YEAR } from './rules'
 import { buildSchedule, type ScheduleDay, type ScheduledGame } from './schedule'
 
-export const SAVE_VERSION = 5
+export const SAVE_VERSION = 6
 export type ClubKey = string
 export const clubKey = (teamId: string, level: Level): ClubKey => `${teamId}:${level}`
 export type Rating = BatRating | PitchRating
@@ -42,6 +43,15 @@ export type MyAction =
   | { kind: 'batting' } | { kind: 'fielding'; position?: FieldPosition } | { kind: 'conditioning' }
   | { kind: 'pitching' } | { kind: 'rest' } | { kind: 'coach' }
 export type SeasonLine = { year: number; teamId: string; level: Level; stat: StatLine }
+export type Agent = { name: string; skill: number; feePct: number }
+export type Terms = { years: number; salaryK: number }
+export type Talk = {
+  kind: 'arbitration' | 'extension' | 'fa'; teamId: string; round: number   // 끝난 주고받기 수 0~3
+  state: 'open' | 'final' | 'agreed' | 'failed'                             // final = 수락/거절만 가능
+  terms: Terms                                                              // 팀의 현재 제시
+  history: { by: 'me' | 'team'; terms: Terms; line: string }[]
+  deadlineWeek: number | null
+}
 export type MyState = {
   playerId: string; teamId: string; level: Level; popularity: number      // 0~100
   seasons: SeasonLine[]; awards: string[]
@@ -52,6 +62,11 @@ export type MyState = {
   declined: number                          // 거절한 포지션 권유 수(계획 3에서 신뢰도에 반영)
   retired: boolean
   styleChanged: { s1: boolean; s2: boolean; s3: boolean }   // 이번 비시즌에 바꿨는지
+  agent: Agent
+  talks: Talk[]
+  earningsK: number
+  extensionAsked: number                   // 마지막으로 연장 요청한 해, 0=없음
+  freeAgent: boolean
 }
 export type Waiver = { id: string; teamId: string; sinceDay: number }
 export type Phase = 'season' | 'postseason' | 'offseason'
@@ -184,6 +199,7 @@ export function createWorld(input: { seed: number; me: MyPlayerInput }): World {
       playerId: me.id, teamId: team.id, level, popularity: 20, seasons: [], awards: [],
       routine: { gameDay: isP ? { kind: 'pitching' } : { kind: 'batting' }, offDay: { kind: 'rest' } },
       coachBonus: null, pendingOffer: null, pendingConsent: null, declined: 0, retired: false, styleChanged: { s1: false, s2: false, s3: false },
+      agent: agentCandidates(input.seed)[input.me.agentIndex ?? 1], talks: [], earningsK: 0, extensionAsked: 0, freeAgent: false,
     },
     freeAgents: [], waivers: [], npcs: {}, postseason: null, allStars: null, lastAwards: null, news: [],
     schedule: buildSchedule(createRng(scheduleSeed)),

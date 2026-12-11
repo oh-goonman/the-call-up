@@ -53,3 +53,4 @@ export const FA_SIGN_PER_WEEK = 2
 export const FA_RETIRE_AGE = 37
 export const FA_ASK_SPREAD = 0.1
 export const FA_POOL_MAX = 60
+export const AGENT_EVAL_SPREAD = 0.2
