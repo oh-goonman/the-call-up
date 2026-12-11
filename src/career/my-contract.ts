@@ -157,6 +157,7 @@ export function signWith(world: World, teamId: string): void {
     swapPlayers(world, id, out, same === null)
   }
   settleQo(world, id, teamId)
+  if (me.choice?.kind === 'qo') me.choice = null // 서명했으면 남은 오퍼는 없던 일
   delete world.status[id].rule5 // 새 계약에는 룰5 의무가 없다
   if (minor) removeFromForty(world, teamId, id) // 상대가 40인이었으면 교환이 나를 40인에 넣는다
   else addToForty(world, teamId, id)

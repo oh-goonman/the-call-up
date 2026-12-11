@@ -28,7 +28,7 @@ export function renderLeague(ctx: Ctx): HTMLElement {
     h('h3', {}, `40인 명단 — ${TEAMS.find(t => t.id === w.me.teamId)!.nameKo}`),
     table(['이름', '포지션', '나이', '소속', '상태', '서비스', '옵션'], rosterRows(w, w.me.teamId).map(r => [r.name, r.position, r.age, r.level, r.status, `${r.serviceYears}년`, `${r.optionsLeft}년`])),
     h('h3', {}, '구단 연봉'),
-    table(['팀', '총액', '예산', '여유'], payrollRows(w).map(r => [(r.teamId === w.me.teamId ? '★ ' : '') + name(r.teamId), formatSalary(r.payroll), formatSalary(r.budget), formatSalary(r.room)])),
+    table(['팀', '총액', '예산', '사치세', '여유'], payrollRows(w).map(r => [(r.teamId === w.me.teamId ? '★ ' : '') + name(r.teamId), formatSalary(r.payroll), formatSalary(r.budget), formatSalary(r.tax), formatSalary(r.room)])),
     h('h3', {}, 'FA 시장 (상위 15명)'),
     table(['이름', '포지션', '나이', '종합', '희망 연봉'], faRows(w, 15).map(r => [r.name, r.position, r.age, r.ovr, formatSalary(r.ask)])))
 }

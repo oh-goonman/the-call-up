@@ -8,7 +8,7 @@ import { RATING_KO } from '../career/decisions'
 import { dateOfDay } from '../career/schedule'
 import type { LlmSettings } from '../llm/settings'
 import { npcOf, ROLE_KO, type NpcRole } from '../npc/state'
-import { marketValue, payroll, teamBudget } from '../career/market'
+import { cbtTax, marketValue, payroll, payrollRoom, teamBudget } from '../career/market'
 import { clubKey, type Clauses, type Entry, type Incentive, type MyAction, type PlayerStatus, type Rating, type Talk, type Terms, type World } from '../career/world'
 
 export function formatBatLine(l: BattingLine): string {
@@ -110,9 +110,9 @@ export function contractLine(world: World, id: string): string {
   return TEAMS.some(t => world.forty[t.id].includes(id)) ? [`최저 연봉 ${formatSalary(MIN_SALARY_K)}`, ...tail].join(' · ') : '마이너 계약'
 }
 
-/** 30개 구단의 연봉 총액·예산·여유. 총액 내림차순. */
-export function payrollRows(world: World): { teamId: string; payroll: number; budget: number; room: number }[] {
-  return TEAMS.map(t => { const p = payroll(world, t.id), budget = teamBudget(world, t.id); return { teamId: t.id, payroll: p, budget, room: budget - p } })
+/** 30개 구단의 연봉 총액·예산·사치세·여유. 총액 내림차순. */
+export function payrollRows(world: World): { teamId: string; payroll: number; budget: number; tax: number; room: number }[] {
+  return TEAMS.map(t => ({ teamId: t.id, payroll: payroll(world, t.id), budget: teamBudget(world, t.id), tax: cbtTax(world, t.id), room: payrollRoom(world, t.id) }))
     .sort((a, b) => b.payroll - a.payroll || (a.teamId < b.teamId ? -1 : 1))
 }
 

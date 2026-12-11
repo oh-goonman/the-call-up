@@ -132,7 +132,7 @@ test('payrollRows: 30개, 내림차순, 합이 payroll과 같다', () => {
   expect(rows.map(r => r.payroll)).toEqual(rows.map(r => r.payroll).sort((a, b) => b - a))
   for (const r of rows) {
     expect(r.payroll).toBe(w.forty[r.teamId].reduce((s, id) => s + (w.status[id].contract?.salaryK ?? 760), 0))
-    expect(r.room).toBe(r.budget - r.payroll)
+    expect(r.room).toBe(r.budget - r.payroll - r.tax)
   }
 })
 test('faRows: marketValue 내림차순 limit명, 빈 풀은 []', () => {

@@ -52,7 +52,7 @@ describe('옵션·옵트아웃', () => {
   it('상호 옵션: 구단이 원하지 않으면 선택지가 없다', () => {
     const a = setup({ option: { by: 'mutual', salaryK: HIGH } })
     settleContracts(a.w)
-    expect(a.w.me.choice).toBeNull(); expect(a.w.me.freeAgent).toBe(true)
+    expect(a.w.me.choice).toEqual({ kind: 'qo' }); expect(a.w.me.freeAgent).toBe(true) // 옵션 대신 퀄리파잉 오퍼
     const b = setup({ option: { by: 'mutual', salaryK: MIN_SALARY_K } })
     settleContracts(b.w)
     expect(b.w.me.choice).toEqual({ kind: 'option' })

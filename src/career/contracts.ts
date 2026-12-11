@@ -50,7 +50,13 @@ export function settleContracts(world: World): ContractResult {
       }
       return
     }
+    const team = teamOf(id), wasFree = world.me.freeAgent
     const how = expireMine(world)
+    // 내 퀄리파잉 오퍼. qoFrom은 제시할 때 달아, 답하지 않고 서명해도 거절과 같다
+    if (how === 'freeAgent' && !wasFree && !world.me.retired && team && serviceYears(st) >= FA_SERVICE_YEARS && !st.qoUsed && marketValue(world, id) >= world.qoK * QO_OFFER_RATIO) {
+      st.qoUsed = true; st.qoFrom = team
+      world.me.choice = { kind: 'qo' }
+    }
     if (how === 'renewed') { r.renewed.push(id); myNews(id) }
     else if (how === 'arbitration') r.arbitrated.push(id)
   }
