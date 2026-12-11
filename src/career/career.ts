@@ -183,7 +183,7 @@ export async function stepDay(world: World, action: MyAction, decisions: Decisio
 
   if (world.phase === 'season' && world.dayIndex >= world.schedule.length) {
     world.phase = 'postseason'
-    if (me.choice?.kind === 'minorOptout' || me.choice?.kind === 'outright') me.choice = null // 거부·옵트아웃은 정규시즌까지
+    if (me.choice?.kind === 'minorOptout') me.choice = null // 옵트아웃은 정규시즌까지
     world.postseason = seedPostseason(world)
     if (me.level === 'MLB' && postseasonTeams(world.postseason).includes(me.teamId)) note('postseason', '팀이 포스트시즌에 진출했습니다')
     note('phase', '정규시즌이 끝났습니다')

@@ -139,12 +139,14 @@ describe('남은 거부 선택', () => {
       expect(w.status[id].contract!.yearsLeft).toBe(3)
     }
   })
-  it('정규시즌이 끝나면 답하지 않은 outright 선택이 사라진다', async () => {
-    const { w } = setup()
-    w.me.choice = { kind: 'outright' }
+  it('정규시즌 마지막 날 웨이버 정산으로 생긴 outright 선택은 계속 답할 수 있다', async () => {
+    const { w, id } = setup({ salaryK: 2000, yearsLeft: 3 }, 4, 20)
     w.dayIndex = w.schedule.length - 1
+    w.waivers.push({ id, teamId: w.me.teamId, sinceDay: 0 })
     await stepDay(w, { kind: 'rest' }, ruleDecisions, { fast: true })
     expect(w.phase).toBe('postseason')
-    expect(w.me.choice).toBeNull()
+    expect(w.me.choice).toEqual({ kind: 'outright' })
+    respondChoice(w, true)
+    expect(w.me.freeAgent).toBe(true)
   })
 })
