@@ -1,7 +1,8 @@
 import { ruleDecisions } from '../../src/career/decisions'
 import { respondChoice } from '../../src/career/choices'
 import { runMinorFa, minorFaEligible } from '../../src/career/minorfa'
-import { advanceWeek } from '../../src/career/offseason'
+import { sign } from '../../src/career/negotiation'
+import { advanceWeek, moveMe } from '../../src/career/offseason'
 import { faOffers } from '../../src/career/my-contract'
 import { removeFromForty, rosterProblems } from '../../src/career/roster'
 import { MIN_SALARY_K } from '../../src/career/rules'
@@ -96,4 +97,27 @@ test('내 선수가 룰5로 지명되면 trade 이벤트', async () => {
   const events = await advanceWeek(w, ruleDecisions)
   expect(w.me.teamId).not.toBe(from)
   expect(events.some(e => e.kind === 'trade' && e.text.startsWith('룰5 지명'))).toBe(true)
+})
+
+test('선택 대기 중에 새 계약을 맺거나 MLB에 오르면 마이너 FA 선택은 사라진다', async () => {
+  const { w } = mine()
+  await advanceWeek(w, ruleDecisions)
+  const promoted = structuredClone(w)
+  sign(w, { kind: 'extension', teamId: w.me.teamId, round: 0, state: 'open', terms: { years: 3, salaryK: 2000 }, history: [], deadlineWeek: 5 }, { years: 3, salaryK: 2000 }, '연장 계약')
+  expect(w.me.choice).toBeNull()
+  while (promoted.me.level !== 'MLB') moveMe(promoted, ({ ROK: 'A', A: 'A+', 'A+': 'AA', AA: 'AAA', AAA: 'MLB' } as const)[promoted.me.level])
+  expect(promoted.me.choice).toBeNull()
+})
+
+test('마이너 FA를 선언하고 4주차를 넘겨도 제안이 있으면 관심 구단 없음 경고가 없다', async () => {
+  const { w } = mine()
+  await advanceWeek(w, ruleDecisions)
+  const p = w.players[w.me.playerId]
+  for (const k of Object.keys(p.bat) as (keyof typeof p.bat)[]) p.bat[k] = 70
+  respondChoice(w, true)
+  const events = await advanceWeek(w, ruleDecisions)
+  const n = faOffers(w).length
+  expect(n).toBeGreaterThan(0)
+  expect(events.some(e => e.text.startsWith('지금 관심을 보이는 구단이 없습니다'))).toBe(false)
+  expect(events.some(e => e.text.includes(`${n}개 구단이 마지막 FA 제안`))).toBe(true)
 })

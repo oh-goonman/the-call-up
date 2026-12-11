@@ -52,7 +52,7 @@ export function moveMe(world: World, to: Level, consented = false): void {
   if (to === 'MLB') {
     addToForty(world, world.me.teamId, id)
     if (world.status[id].contract?.minor) world.status[id].contract = { salaryK: MIN_SALARY_K, yearsLeft: 1 }
-    if (world.me.choice?.kind === 'outright' || world.me.choice?.kind === 'minorOptout') world.me.choice = null // MLB 계약을 지난 거부권으로 버리지 못하게
+    if (world.me.choice?.kind === 'outright' || world.me.choice?.kind === 'minorOptout' || world.me.choice?.kind === 'minorFA') world.me.choice = null // MLB 계약을 지난 거부권으로 버리지 못하게
   } else if (wasMlb) addToForty(world, world.me.teamId, swap)
 }
 
@@ -263,7 +263,8 @@ export async function advanceWeek(world: World, decisions: Decisions): Promise<C
     note('news', `국제 계약: ${teamDisplayName(world.me.teamId, 'MLB')}가 신인 ${signed}명과 계약했습니다`) // 구단 이름은 모두 모음으로 끝난다
     if (offerExtension(world)) note('offer', '구단이 연장 계약을 제안했습니다')
     if (isFreeAgent(world)) {
-      const n = openFreeAgency(world, 5).length
+      openFreeAgency(world, 5)
+      const n = faOffers(world).length // 이미 열린 제안은 openFreeAgency가 돌려주지 않는다
       note('offer', n ? `아직 계약하지 않았습니다. ${n}개 구단이 마지막 FA 제안을 보냈습니다. 서명하지 않고 넘기면 연봉이 가장 높은 제안과 계약합니다`
         : '지금 관심을 보이는 구단이 없습니다. 이대로 계약하지 못하면 선수 생활이 끝날 수 있습니다')
     }
