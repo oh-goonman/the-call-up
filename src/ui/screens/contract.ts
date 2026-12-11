@@ -1,7 +1,7 @@
 import { marketEstimate } from '../../career/agents'
 import { acceptTalk, offerTerms } from '../../career/negotiation'
 import { delegate, isFreeAgent, rejectTalk, requestExtension, signWith } from '../../career/my-contract'
-import { CONTRACT_MAX_YEARS } from '../../career/rules'
+import { CONTRACT_MAX_YEARS, MIN_SALARY_K } from '../../career/rules'
 import type { Talk, World } from '../../career/world'
 import { createNpcDecisions } from '../../npc/decisions'
 import type { Ctx } from '../app'
@@ -26,7 +26,9 @@ function agentView(ctx: Ctx): HTMLElement {
 }
 
 const resultText = (w: World, teamId: string): string => {
-  const state = w.me.talks.find(t => t.teamId === teamId)?.state
+  const talk = w.me.talks.find(t => t.teamId === teamId), state = talk?.state
+  // 청문회도 상태는 agreed라서, 방금 sign이 남긴 소식으로 구분한다
+  if (state === 'agreed' && talk?.kind === 'arbitration' && w.news.at(-1)?.text.includes('청문회')) return '청문회에서 연봉이 정해졌습니다.'
   return state === 'agreed' ? '계약이 확정됐습니다.' : state === 'final' ? '합의했습니다. 수락해야 계약이 확정됩니다.' : state === 'failed' ? '협상이 결렬됐습니다.' : '구단이 역제안했습니다.'
 }
 
@@ -43,7 +45,7 @@ function talkPanel(ctx: Ctx, talk: Talk, row: ReturnType<typeof talkRows>[number
   const accept = () => act(ctx, () => { if (talk.kind === 'fa') signWith(w, id); else acceptTalk(w, id); return '계약이 확정됐습니다.' })
   const reject = () => act(ctx, () => { rejectTalk(w, id); return talk.kind === 'arbitration' ? '청문회에서 연봉이 정해졌습니다.' : '제안을 거절했습니다.' })
 
-  const d = (drafts[`${w.seed}:${w.year}:${id}:${talk.round}`] ??= { years: String(talk.terms.years), salary: (talk.terms.salaryK / 1000).toFixed(2) })
+  const d = (drafts[`${w.seed}:${w.year}:${id}:${talk.kind}:${talk.round}:${talk.terms.salaryK}:${talk.terms.years}`] ??= { years: String(talk.terms.years), salary: (talk.terms.salaryK / 1000).toFixed(2) })
   const maxYears = talk.kind === 'arbitration' ? 1 : CONTRACT_MAX_YEARS
   const years = h('select', { value: d.years, 'aria-label': '계약 연수', onchange: (e: Event) => { d.years = (e.target as HTMLSelectElement).value } },
     ...Array.from({ length: maxYears }, (_, n) => h('option', { value: String(n + 1) }, `${n + 1}년`)))
@@ -51,6 +53,8 @@ function talkPanel(ctx: Ctx, talk: Talk, row: ReturnType<typeof talkRows>[number
   const request = () => {
     const salaryK = Math.round(Number(d.salary) * 1000)
     if (!d.salary.trim() || !Number.isFinite(salaryK)) return ctx.say('연봉을 숫자(M$)로 입력하세요')
+    if (salaryK < MIN_SALARY_K) return ctx.say(`연봉은 ${MIN_SALARY_K / 1000}M$ 이상이어야 합니다`)
+    if (!(Number(d.years) >= 1 && Number(d.years) <= maxYears)) return ctx.say(`계약 연수는 1~${maxYears}년이어야 합니다`)
     void act(ctx, async () => { await offerTerms(w, id, { salaryK, years: Number(d.years) }, createNpcDecisions(w, ctx.router)); return resultText(w, id) })
   }
 
