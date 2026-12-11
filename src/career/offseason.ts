@@ -170,7 +170,6 @@ function startNextSeason(world: World): void {
   world.me.styleChanged = { s1: false, s2: false, s3: false }
   world.me.coachBonus = null
   world.me.talks = []
-  defaultChoice(world) // 남아 있을 수 있는 선택은 거부 선택뿐(옵션·옵트아웃은 2주차에 끝난다)
 }
 
 /** 부르는 팀이 없는 FA는 은퇴한다. */
@@ -200,7 +199,7 @@ export async function advanceWeek(world: World, decisions: Decisions): Promise<C
   else if (week === 1) {
     settleWaivers(world, note, { all: true }) // 성장·은퇴로 삭제될 선수가 대기열에 남지 않게 먼저 결판
     growWorld(world)
-    if (forceRetire(me(world))) { world.me.retired = true; world.me.talks = []; payOutstanding(world); note('retired', '더 이상 선수 생활을 이어가기 어렵습니다. 은퇴합니다') }
+    if (forceRetire(me(world))) { world.me.retired = true; world.me.talks = []; world.me.choice = null; payOutstanding(world); note('retired', '더 이상 선수 생활을 이어가기 어렵습니다. 은퇴합니다') }
     const c = settleContracts(world)
     if (world.me.choice?.kind === 'option' || world.me.choice?.kind === 'optout') note('offer', world.me.choice.kind === 'option' ? '옵션을 행사할지 정해야 합니다. 다음 주까지 답하지 않으면 옵션 연봉이 시장 가치 이상일 때만 행사합니다'
       : '옵트아웃으로 FA가 될 수 있습니다. 다음 주까지 답하지 않으면 계약을 유지합니다')
@@ -242,6 +241,7 @@ export async function advanceWeek(world: World, decisions: Decisions): Promise<C
         : '지금 관심을 보이는 구단이 없습니다. 이대로 계약하지 못하면 선수 생활이 끝날 수 있습니다')
     }
   } else if (week === 5) {
+    defaultChoice(world) // 정산 전에 끝내야 이번 주에 생긴 outright 선택이 남는다
     settleWaivers(world, note, { all: true })
     // 내 FA를 먼저 정한다. AI의 마지막 라운드가 자리와 예산을 채우면 부르는 팀이 없어진다
     if (isFreeAgent(world)) settleFreeAgent(world, note, events)

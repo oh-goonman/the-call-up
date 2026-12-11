@@ -108,6 +108,14 @@ test('contractLine 세 경우', () => {
   w.status[minor].contract = { salaryK: 5000, yearsLeft: 2 } // 40인에서 빠진 선수에 남은 옛 계약
   expect(contractLine(w, minor)).toBe('마이너 계약')
 })
+test('contractLine: 40인 밖이어도 내 다년 계약은 그대로 보여준다', () => {
+  const w = newWorld(1), id = w.me.playerId
+  expect(TEAMS.some(t => w.forty[t.id].includes(id))).toBe(false)
+  w.status[id].contract = { salaryK: 5000, yearsLeft: 2 }
+  expect(contractLine(w, id)).toBe('연봉 5.0M$ · 2년 남음')
+  w.status[id].contract = null
+  expect(contractLine(w, id)).toBe('마이너 계약')
+})
 test('payrollRows: 30개, 내림차순, 합이 payroll과 같다', () => {
   const w = newWorld(1)
   const rows = payrollRows(w)
