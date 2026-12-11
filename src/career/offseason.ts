@@ -17,6 +17,7 @@ import { HITTER_SLOTS, MIN_SALARY_K, PITCHER_COUNT } from './rules'
 import { buildSchedule } from './schedule'
 import { runFreeAgency } from './gm-ai'
 import { payOutstanding } from './money'
+import { markPpi } from './ppi'
 import { canTradeMe, runTrades, tradeMe } from './trade'
 import { settleContracts } from './contracts'
 import { closeTalks, faOffers, isFreeAgent, offerExtension, openFreeAgency, signWith, withdrawOffers } from './my-contract'
@@ -177,6 +178,7 @@ function startNextSeason(world: World): void {
   world.me.styleChanged = { s1: false, s2: false, s3: false }
   world.me.coachBonus = null
   world.me.talks = []
+  markPpi(world)
 }
 
 /** 부르는 팀이 없는 FA는 은퇴한다. */

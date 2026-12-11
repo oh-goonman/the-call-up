@@ -5,7 +5,7 @@ import type { FieldPosition } from '../sim/types'
 import { eligiblePositions, isUtility } from './generate'
 import { buildSideFrom } from './lineup'
 import { overall } from './overall'
-import { POSITION_KO } from './rules'
+import { POSITION_KO, ROOKIE_MAX_DAYS } from './rules'
 import { addNews, clubKey, emptyStat, worldRng, type StatLine, type World } from './world'
 
 export type LeagueId = 'AL' | 'NL'
@@ -91,7 +91,7 @@ export function computeAwards(world: World): AwardResult[] {
     const pit = ids.filter(id => isPitcher(world, id))
     const st = (id: string) => statOf(world, id)
     const val = (id: string) => value(world, id)
-    const rookies = ids.filter(id => world.status[id].mlbSeasons === 0)
+    const rookies = ids.filter(id => world.status[id].mlbSeasons === 0 && world.status[id].mlbDays - world.status[id].seasonMlbDays <= ROOKIE_MAX_DAYS)
     const sp = pit.filter(id => st(id).gs >= 10)
     const sp2 = sp.length ? sp : pit.filter(id => st(id).gs >= 1)
     const rp = pit.filter(id => st(id).gs <= 3 && st(id).pitch.outs >= 60)

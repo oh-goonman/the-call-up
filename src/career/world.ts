@@ -6,6 +6,7 @@ import { createMyPlayer, generatePlayer, type MyPlayerInput } from './generate'
 import { overall } from './overall'
 import { agentCandidates } from './agents'
 import { entryFor, initialDraftOrder } from './draft'
+import { markPpi } from './ppi'
 import type { AwardResult } from './awards'
 import type { PostseasonState } from './postseason'
 import type { PositionCandidate } from './positions'
@@ -29,6 +30,7 @@ export type PlayerStatus = {
   mlbSeasons: number
   proSeasons: number                       // 끝난 프로 시즌 수
   rule5?: { from: string }                 // 룰5로 온 선수(그 시즌 동안)
+  ppi?: string                             // 개막 때 유망주 승격 보상 대상이면 그 팀 id
   mlbDays: number                          // 통산 MLB 서비스 일수(등록 일수, IL 포함)
   seasonMlbDays: number                    // 이번 시즌 누적(최대 SERVICE_DAYS_PER_YEAR)
   minorDays: number                        // 이번 시즌 40인 소속 마이너 일수
@@ -240,6 +242,7 @@ export function createWorld(input: { seed: number; me: MyPlayerInput }): World {
     : entry.kind === 'intl' ? `${club} 구단과 국제 계약을 맺고 입단했습니다`
     : `${club}에 입단했습니다`)
   world.rngState = rng.getState()
+  markPpi(world)
   return world
 }
 

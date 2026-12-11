@@ -38,7 +38,7 @@ test('신인왕은 mlbSeasons === 0인 선수만', () => {
   const w = newWorld(1)
   const hs = hitters(w, 'NL')
   for (const id of mlb(w, 'NL')) w.status[id].mlbSeasons = 4
-  star(w, hs[0], 1.5); star(w, hs[1], 1.1); w.status[hs[1]].mlbSeasons = 0
+  star(w, hs[0], 1.5); star(w, hs[1], 1.1); w.status[hs[1]].mlbSeasons = 0; w.status[hs[1]].mlbDays = 0
   expect(computeAwards(w).find(a => a.league === 'NL')!.roy).toBe(hs[1])
 })
 test('리그가 섞이지 않는다(AL 상은 AL 선수만)', () => {

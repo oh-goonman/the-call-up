@@ -13,6 +13,7 @@ import { faOffers, isFreeAgent, openFreeAgency } from './my-contract'
 import { cbtPayroll, cbtTax } from './market'
 import { applyFront, perfBonus, retireUnsigned } from './offseason'
 import { settleSeasonMoney } from './money'
+import { awardPpi } from './ppi'
 import { clearIL, processIL, settleSeason } from './roster'
 import { runGmCheck } from './gm-ai'
 import { settleWaivers } from './waivers'
@@ -196,7 +197,7 @@ export async function stepDay(world: World, action: MyAction, decisions: Decisio
     note('phase', '정규시즌이 끝났습니다')
   } else if (world.phase === 'postseason' && world.postseason!.round === 'done') {
     const before = me.awards.length
-    computeAwards(world)
+    if (awardPpi(world, computeAwards(world)).includes(me.teamId)) note('news', '유망주 승격 보상: 드래프트 지명권을 받았습니다')
     me.seasons.push({ year: world.year, teamId: me.teamId, level: me.level, stat: structuredClone(statOf(world, me.playerId)) })
     for (const t of TEAMS) for (const id of world.clubs[clubKey(t.id, 'MLB')]) if ((world.stats[id]?.g ?? 0) > 0) world.status[id].mlbSeasons++
     for (const s of Object.values(world.status)) s.proSeasons++
