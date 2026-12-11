@@ -15,6 +15,9 @@ async function toGameDay(w: World, wantNoGame = false): Promise<void> {
   throw new Error('원하는 날을 찾지 못했습니다')
 }
 const spy = (over: Partial<Decisions> = {}) => { const calls: string[][] = []; return { calls, d: { ...ruleDecisions, async lineup(ctx) { calls.push(ctx.order.map(x => x.id)); return over.lineup ? over.lineup(ctx) : ruleDecisions.lineup(ctx) }, ...over, } as Decisions } }
+const setBatAll = (w: World, id: string, v: number) => {
+  w.players[id].bat = { contact: v, power: v, eye: v, speed: v, fielding: v, arm: v }
+}
 const snap = (w: World) => JSON.stringify({ s: w.stats, st: w.standings, r: w.rngState })
 
 test('경기 있는 날 감독에게 타순을 묻고 npc 이벤트가 나온다(뉴스에는 쌓이지 않는다)', async () => {
@@ -81,4 +84,22 @@ test('신뢰도: 코치 면담 +1, 멀쩡한 휴식 −0.2, 포지션 수락 +2�
   w.me.pendingOffer = { kind: 'expand', position: '1B', reason: 'opportunity' }; respondPosition(w, false)
   expect(npcOf(w, 'manager').trust).toBeCloseTo(t - 3)
   expect(npcOf(w, 'manager').memory.join()).toContain('거절')
+})
+test('LLM 감독 대사는 managerLog에 최대 30개 남고, 규칙 문장은 남지 않는다', async () => {
+  const w = newWorld(1)
+  setBatAll(w, w.me.playerId, 99)
+  await toGameDay(w)
+  await stepDay(w, REST, ruleDecisions)
+  expect(w.me.managerLog ?? []).toEqual([])
+  await toGameDay(w)
+  w.me.managerLog = Array.from({ length: 30 }, (_, i) => ({ year: w.year, dayIndex: 0, text: `old${i}` }))
+  const { d } = spy({ lineup: async () => ({ order: null, line: '오늘도 잘 부탁합니다' }) })
+  await stepDay(w, REST, d)
+  expect(w.me.managerLog).toHaveLength(30)
+  expect(w.me.managerLog!.at(-1)!.text).toContain('오늘도 잘 부탁합니다')
+  expect(w.me.managerLog![0].text).toBe('old1')
+  await toGameDay(w)
+  const last = w.me.managerLog!.at(-1)
+  await stepDay(w, REST, d)
+  expect(w.me.managerLog!.at(-1)).toBe(last)   // 같은 문장은 다시 넣지 않는다
 })

@@ -20,7 +20,7 @@ import { settleWaivers } from './waivers'
 import { positionCandidates } from './positions'
 import { playPostseasonDay, postseasonTeams, seedPostseason, seriesGame } from './postseason'
 import { canTradeMe, runTrades } from './trade'
-import { CBT_HARD_OVER_K, CBT_THRESHOLD_K, GM_INTERVAL_DAYS, POSITION_KO } from './rules'
+import { CBT_HARD_OVER_K, CBT_THRESHOLD_K, GM_INTERVAL_DAYS, MANAGER_LOG_LIMIT, POSITION_KO } from './rules'
 import { dateOfDay, weatherFor, type ScheduledGame } from './schedule'
 import { applyAction, validateAction, weakestRatings } from './training'
 import { addNews, clubKey, statOf, type MyAction, type Phase, type World } from './world'
@@ -83,7 +83,7 @@ function summarize(report: DayReport): string {
 }
 
 /** 오늘 내 팀 경기가 있으면 감독에게 타순을 묻는다. 감독 대사 이벤트는 항상 하나 만든다. 결정은 상태를 바꾸지 않는다. */
-async function askLineup(world: World, decisions: Decisions): Promise<{ order: string[] | null; event: CareerEvent } | null> {
+async function askLineup(world: World, decisions: Decisions): Promise<{ order: string[] | null; event: CareerEvent; quoted: boolean } | null> {
   const tg = todaysGame(world)
   if (!tg || weatherFor(world.seed, world.year, world.dayIndex, tg.g, tg.makeup).rain) return null
   const me = world.me
@@ -99,8 +99,9 @@ async function askLineup(world: World, decisions: Decisions): Promise<{ order: s
   const spot = side.lineup.find(s => s.player.id === me.playerId)
   const template = slot >= 0 ? `오늘은 ${slot + 1}번 ${POSITION_KO[spot!.position]}(으)로 나갑니다.`
     : side.startingPitcher.id === me.playerId ? '오늘 선발로 나갑니다.' : '오늘은 벤치에서 대기합니다.'
-  const text = r.line && (slot >= 0 || side.startingPitcher.id === me.playerId) ? `${npcOf(world, 'manager').name} 감독: "${r.line}"` : template
-  return { order: r.order, event: { kind: 'npc', text } }
+  const quoted = !!r.line && (slot >= 0 || side.startingPitcher.id === me.playerId)
+  const text = quoted ? `${npcOf(world, 'manager').name} 감독: "${r.line}"` : template
+  return { order: r.order, event: { kind: 'npc', text }, quoted }
 }
 
 export async function stepDay(world: World, action: MyAction, decisions: Decisions, o: { fast?: boolean } = {}): Promise<StepResult> {
@@ -147,7 +148,12 @@ export async function stepDay(world: World, action: MyAction, decisions: Decisio
     let myOrder: string[] | undefined
     if (!o.fast) {
       const l = await askLineup(world, decisions)
-      if (l) { events.push(l.event); myOrder = l.order ?? undefined }
+      if (l) {
+        events.push(l.event); myOrder = l.order ?? undefined
+        const log = me.managerLog ?? []
+        if (l.quoted && log.at(-1)?.text !== l.event.text)
+          me.managerLog = [...log, { year: world.year, dayIndex: world.dayIndex, text: l.event.text }].slice(-MANAGER_LOG_LIMIT)
+      }
     }
     report = playDay(world, { myOrder })
     offerMinorOptout(world, note)

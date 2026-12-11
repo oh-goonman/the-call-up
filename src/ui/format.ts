@@ -11,7 +11,7 @@ import { dateOfDay } from '../career/schedule'
 import type { LlmSettings } from '../llm/settings'
 import { npcOf, ROLE_KO, type NpcRole } from '../npc/state'
 import { cbtTax, marketValue, payroll, payrollRoom, teamBudget } from '../career/market'
-import { clubKey, type Clauses, type Entry, type Incentive, type MyAction, type PlayerStatus, type Rating, type Talk, type Terms, type World } from '../career/world'
+import { clubKey, type Clauses, type Entry, type Incentive, type MyAction, type NewsItem, type PlayerStatus, type Rating, type Talk, type Terms, type World } from '../career/world'
 
 export function formatBatLine(l: BattingLine): string {
   const parts = [`${l.ab}타수`, `${l.h}안타`]
@@ -55,6 +55,10 @@ export function standingsRows(world: World, level: Level, league: 'AL' | 'NL'): 
 }
 
 const NPC_ORDER: NpcRole[] = ['manager', 'coach', 'medical', 'front', 'media']
+/** 감독 대사와 소식을 합쳐 최신이 앞. 같은 날은 감독 대사가 먼저 일어난 것으로 친다(안정 정렬). */
+export const inboxItems = (world: World): NewsItem[] =>
+  [...(world.me.managerLog ?? []), ...world.news].sort((a, b) => a.year - b.year || a.dayIndex - b.dayIndex).reverse()
+
 /** 소식함의 NPC 표: 소속 팀 기준 5역할. 처음 보는 NPC는 이때 만들어진다. */
 export function formatNpcRows(world: World): { role: string; name: string; trust: number; memory: string[] }[] {
   return NPC_ORDER.map(r => { const n = npcOf(world, r); return { role: ROLE_KO[r], name: n.name, trust: Math.round(n.trust), memory: [...n.memory] } })

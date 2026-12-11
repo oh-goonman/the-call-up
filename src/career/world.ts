@@ -71,6 +71,7 @@ export type Talk = {
 export type Entry = { kind: 'draft' | 'intl' | 'free'; round: number; pick: number; bonusK: number }   // draft가 아니면 round·pick 0
 export type MyState = {
   playerId: string; teamId: string; level: Level; popularity: number      // 0~100
+  managerLog?: NewsItem[]                  // 감독의 LLM 타순 대사(최대 MANAGER_LOG_LIMIT)
   teamSince: number                        // 지금 구단에 온 해(10-5 거부권)
   pendingTrade: { to: string; swapped: string } | null   // 거부권 때문에 동의를 기다리는 트레이드
   seasons: SeasonLine[]; awards: string[]
