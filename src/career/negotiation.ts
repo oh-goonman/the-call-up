@@ -8,13 +8,14 @@ import { overall } from './overall'
 import { serviceYears } from './roster'
 import {
   AGENT_CAP_BONUS, ARB_FACTOR, ARB_FILING, ARB_MIN_SERVICE, CONTRACT_MAX_YEARS, FA_SIGN_MARGIN, MAX_AGE_FOR_YEARS,
-  MIN_SALARY_K, NEG_BREAK_ROUND, NEG_BREAK_SLOPE, NEG_COUNTER, NEG_NEED_BONUS, NEG_PUSH_RATIO, NEG_ROUNDS,
+  MIN_SALARY_K, NEG_AFFORD_FLOOR, NEG_BREAK_MAX, NEG_BREAK_ROUND, NEG_BREAK_SLOPE, NEG_COUNTER, NEG_NEED_BONUS, NEG_PUSH_RATIO,
+  NEG_ROUNDS, NEG_TRUST_BREAK, NEG_TRUST_DIVISOR, NEG_TRUST_PUSH,
 } from './rules'
 import { addNews, type Talk, type Terms, type World } from './world'
 
 const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x))
 
-/** 구단이 낼 수 있는 최대 조건. 화면에는 보여 주지 않는다. null = 영입할 뜻이 없음(FA만). */
+/** 구단이 낼 수 있는 최대 조건. 화면에는 보여 주지 않는다. null = 영입할 뜻이나 예산이 없음(FA만). */
 export function teamCap(world: World, teamId: string, kind: Talk['kind']): Terms | null {
   const id = world.me.playerId, me = world.players[id]
   const w = replaceable(world, teamId, me.position, 'MLB')
@@ -22,12 +23,15 @@ export function teamCap(world: World, teamId: string, kind: Talk['kind']): Terms
   if (kind === 'fa' && (gap === null || gap < -FA_SIGN_MARGIN)) return null
   const need = gap !== null && gap >= FA_SIGN_MARGIN ? NEG_NEED_BONUS : 0
   const trust = npcOf(world, 'front', teamId).trust
-  const ask = Math.round(marketValue(world, id) * (1 + need + (trust - 50) / 500 + AGENT_CAP_BONUS * world.me.agent.skill))
-  // 계약하면 비는 연봉: 내가 이미 그 팀 40인이면 내 연봉, 아니면 밀려날 선수의 연봉
-  const out = world.forty[teamId].includes(id) ? id : w
-  const room = payrollRoom(world, teamId) + (out === null ? 0 : salaryOf(world, out))
+  const mv = marketValue(world, id)
+  const ask = Math.round(mv * (1 + need + (trust - 50) / NEG_TRUST_DIVISOR + AGENT_CAP_BONUS * world.me.agent.skill))
+  // 계약하면 비는 연봉: 조정·연장이거나 내가 이미 그 팀 40인이면 내 연봉, 아니면 밀려날 선수의 연봉
+  const out = kind !== 'fa' || world.forty[teamId].includes(id) ? id : w
+  let affordable = Math.floor(payrollRoom(world, teamId) + (out === null ? 0 : salaryOf(world, out)))
+  if (kind !== 'fa') affordable = Math.max(salaryOf(world, id), affordable) // 예산을 넘긴 팀도 현재 연봉은 지킨다
+  else if (affordable < mv * NEG_AFFORD_FLOOR) return null
   return {
-    salaryK: clamp(ask, MIN_SALARY_K, Math.max(MIN_SALARY_K, Math.floor(room))),
+    salaryK: clamp(ask, MIN_SALARY_K, Math.max(MIN_SALARY_K, affordable)),
     years: kind === 'arbitration' ? 1 : clamp(MAX_AGE_FOR_YEARS - me.age, 1, CONTRACT_MAX_YEARS),
   }
 }
@@ -39,9 +43,10 @@ export function counterAt(cap: Terms, round: number): Terms {
 
 const findTalk = (world: World, teamId: string): Talk | undefined => world.me.talks.find(t => t.teamId === teamId)
 
-/** 팀당 협상은 하나. 열린 협상이 있거나 팀이 관심 없으면 null. */
+/** 팀당 협상은 하나. 열렸거나 final인 협상이 있거나 팀이 관심 없으면 null. */
 export function openTalk(world: World, kind: Talk['kind'], teamId: string, deadlineWeek: number | null): Talk | null {
-  if (findTalk(world, teamId)?.state === 'open') return null
+  const state = findTalk(world, teamId)?.state
+  if (state === 'open' || state === 'final') return null
   const cap = teamCap(world, teamId, kind)
   if (!cap) return null
   const talk: Talk = { kind, teamId, round: 0, state: 'open', terms: counterAt(cap, 1), history: [], deadlineWeek }
@@ -76,7 +81,7 @@ export async function offerTerms(world: World, teamId: string, demand: Terms, de
     return 'agreed'
   }
   const fail = (): 'agreed' | 'broken' => {
-    adjustTrust(world, 'front', -5, teamId)
+    adjustTrust(world, 'front', NEG_TRUST_BREAK, teamId)
     reply(talk.terms, '협상은 여기까지입니다.')
     if (talk.kind !== 'arbitration') { talk.state = 'failed'; return 'broken' }
     sign(world, talk, hearing(world, talk, mine), '연봉 조정 청문회')
@@ -86,14 +91,14 @@ export async function offerTerms(world: World, teamId: string, demand: Terms, de
 
   const pushed = salaryK > cap.salaryK * NEG_PUSH_RATIO
   const keep = <T extends 'agreed' | 'counter'>(r: T): T => {
-    if (pushed) adjustTrust(world, 'front', -3, teamId)
+    if (pushed) adjustTrust(world, 'front', NEG_TRUST_PUSH, teamId)
     return r
   }
   const within = salaryK <= cap.salaryK && years <= cap.years
   const floor = counterAt(cap, round)
   if (salaryK <= floor.salaryK && years <= floor.years) return keep(agree())
   if (!within) {
-    const p = clamp((salaryK / cap.salaryK - 1) * NEG_BREAK_SLOPE + NEG_BREAK_ROUND * (round - 1), 0, 0.9)
+    const p = clamp((salaryK / cap.salaryK - 1) * NEG_BREAK_SLOPE + NEG_BREAK_ROUND * (round - 1), 0, NEG_BREAK_MAX)
     if (createRng(hashSeed(world.seed, 'talk', world.year, teamId, talk.kind, round)).next() < p) return fail()
   }
   if (round >= NEG_ROUNDS) return within ? keep(agree()) : fail()

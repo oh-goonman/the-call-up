@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 import { ruleDecisions, type Decisions } from '../../src/career/decisions'
 import { marketValue } from '../../src/career/market'
 import { acceptTalk, counterAt, hearing, offerTerms, openTalk, teamCap } from '../../src/career/negotiation'
-import { overall } from '../../src/career/overall'
 import { rosterProblems } from '../../src/career/roster'
 import { MIN_SALARY_K } from '../../src/career/rules'
 import { clubKey, type Talk, type Terms, type World } from '../../src/career/world'
@@ -50,12 +49,38 @@ describe('openTalk', () => {
     expect(openTalk(w, 'fa', t, 3)).toBeNull()
     expect(teamCap(w, t, 'extension')).not.toBeNull()
   })
-  it('한도는 남은 예산을 넘지 않는다', () => {
+  it('final 협상이 있으면 새로 열지 않는다', () => {
+    const { w, t } = setup()
+    talk(w).state = 'final'
+    expect(openTalk(w, 'extension', t, null)).toBeNull()
+    expect(talk(w).state).toBe('final')
+  })
+})
+
+const overBudget = (w: World) => {
+  for (const f of Object.values(w.forty)) for (const id of f) if (id !== w.me.playerId) w.status[id].contract = { salaryK: 100_000, yearsLeft: 1 }
+}
+
+describe('teamCap 예산', () => {
+  it('예산을 넘긴 내 팀의 조정·연장 한도는 현재 연봉 이상', () => {
     const { w, me, t } = setup()
-    for (const id of w.forty[t]) if (id !== me) w.status[id].contract = { salaryK: 100_000, yearsLeft: 1 }
-    expect(overall(w.players[me])).toBeGreaterThan(60)
-    expect(marketValue(w, me)).toBeGreaterThan(MIN_SALARY_K)
-    expect(teamCap(w, t, 'extension')!.salaryK).toBe(MIN_SALARY_K)
+    w.forty[t].push(me)
+    overBudget(w)
+    expect(marketValue(w, me)).toBeGreaterThan(3000)
+    expect(teamCap(w, t, 'extension')!.salaryK).toBe(3000)
+    expect(teamCap(w, t, 'arbitration')!.salaryK).toBe(3000)
+  })
+  it('예산을 넘긴 팀은 FA 제안이 없다(현 소속 포함)', () => {
+    const { w, t } = setup(1, 'fa')
+    overBudget(w)
+    expect(teamCap(w, t, 'fa')).toBeNull()
+    expect(teamCap(w, t === 'NYY' ? 'BOS' : 'NYY', 'fa')).toBeNull()
+  })
+  it('여유가 있는 팀은 FA 한도가 있다', () => {
+    const { w, me, t } = setup(1, 'fa')
+    w.players[me].position = 'DH'
+    const cap = teamCap(w, t === 'NYY' ? 'BOS' : 'NYY', 'fa')!
+    expect(cap.salaryK).toBeGreaterThanOrEqual(marketValue(w, me) * 0.7)
   })
 })
 
@@ -127,7 +152,6 @@ describe('offerTerms', () => {
   it('FA 합의는 final로 두고 계약·소속을 바꾸지 않는다', async () => {
     const { w, me, t } = setup(1, 'fa')
     w.players[me].position = 'DH'
-    for (const k of Object.keys(w.players[me].bat) as (keyof typeof w.players[string]['bat'])[]) w.players[me].bat[k] = 90
     const other = t === 'NYY' ? 'BOS' : 'NYY'
     const o = openTalk(w, 'fa', other, 3)!
     expect(o).not.toBeNull()
