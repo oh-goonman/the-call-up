@@ -92,6 +92,6 @@ export const INTL_BONUS_MIN_K = 10
 export const INTL_BONUS_MAX_K = 5_000
 export const DRAFT_SCORE_SD = 3
 export const DRAFT_TOP_BONUS = 8             // 1순위 신인 평균 = ROK 평균 + 이 값
-export const DRAFT_LAST_BONUS = -3           // 마지막 순위. 사이는 선형
+export const DRAFT_LAST_BONUS = -8           // 마지막 순위. 사이는 선형
 export const INTL_AGE_NEW: [number, number] = [16, 18]
 export const INTL_MEAN_BONUS = [4, 1, -1, -2, -3]   // 길이 = 팀당 국제 계약 수

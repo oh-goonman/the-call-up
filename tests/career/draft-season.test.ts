@@ -6,6 +6,7 @@ import { rosterProblems } from '../../src/career/roster'
 import { clubKey, type World } from '../../src/career/world'
 import { TEAMS, teamDisplayName } from '../../src/data/teams'
 import { fromJson, toJson } from '../../src/save'
+import { overall } from '../../src/career/overall'
 import { newWorld } from './fixtures'
 
 const step = (w: World) => stepDay(w, { kind: 'rest' }, ruleDecisions, { fast: true })
@@ -76,3 +77,27 @@ test('비시즌 4주차에 국제 계약, rosterProblems []', async () => {
   expect(events.map(e => e.text)).toContain(`국제 계약: ${teamDisplayName(w.me.teamId, 'MLB')}가 신인 5명과 계약했습니다`)
   expect(rosterProblems(w)).toEqual([])
 })
+
+const avgOverall = (w: World, level: 'MLB' | 'ROK') => {
+  const ids = TEAMS.flatMap(t => w.clubs[clubKey(t.id, level)])
+  return ids.reduce((s, id) => s + overall(w.players[id]), 0) / ids.length
+}
+const shape = (w: World) => ({ players: Object.keys(w.players).length, mlb: avgOverall(w, 'MLB'), rok: avgOverall(w, 'ROK') })
+
+test('5시즌+비시즌을 선택 없이 돌려도 명단 규칙·선수 수·평균 실력이 유지된다', async () => {
+  const w = newWorld(), start = shape(w), years = [start]
+  for (let year = 1; year <= 5; year++) {
+    for (let d = 0; w.phase !== 'offseason' && d < 700; d++) await step(w)
+    expect(w.phase).toBe('offseason')
+    for (let i = 0; i < 20 && w.phase === 'offseason'; i++) await advanceWeek(w, ruleDecisions)
+    expect(w.phase).toBe('season')
+    expect(rosterProblems(w)).toEqual([])
+    years.push(shape(w))
+  }
+  console.log(years.map((y, i) => `${i}: ${y.players}명 MLB ${y.mlb.toFixed(2)} ROK ${y.rok.toFixed(2)}`).join('\n'))
+  for (const y of years) {
+    expect(Math.abs(y.players - start.players)).toBeLessThanOrEqual(start.players * 0.1)
+    expect(Math.abs(y.mlb - start.mlb)).toBeLessThanOrEqual(4)
+    expect(Math.abs(y.rok - start.rok)).toBeLessThanOrEqual(6)
+  }
+}, 600_000)
