@@ -198,6 +198,7 @@ export async function stepDay(world: World, action: MyAction, decisions: Decisio
     computeAwards(world)
     me.seasons.push({ year: world.year, teamId: me.teamId, level: me.level, stat: structuredClone(statOf(world, me.playerId)) })
     for (const t of TEAMS) for (const id of world.clubs[clubKey(t.id, 'MLB')]) if ((world.stats[id]?.g ?? 0) > 0) world.status[id].mlbSeasons++
+    for (const s of Object.values(world.status)) s.proSeasons++
     world.phase = 'offseason'; world.offseasonWeek = 0; me.pendingTrade = null
     settleSeasonMoney(world, me.awards.length - before)
     clearIL(world)

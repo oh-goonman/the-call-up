@@ -65,7 +65,7 @@ test('createWorld: 국제 계약과 자유 입단', () => {
   expect(free.news[0].text).toContain('입단했습니다')
 })
 test('저장: 버전 7은 호환 안 됨, me.entry·draftOrder가 없으면 invalid', () => {
-  expect(SAVE_VERSION).toBe(8)
+  expect(SAVE_VERSION).toBe(9)
   const obj = JSON.parse(toJson(newWorld(1)))
   expect(fromJson(JSON.stringify(obj)).ok).toBe(true)
   expect(fromJson(JSON.stringify({ ...obj, version: 7 }))).toEqual({ ok: false, reason: 'version' })

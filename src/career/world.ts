@@ -13,7 +13,7 @@ import type { NpcState } from '../npc/state'
 import { ARB_MIN_SERVICE, CONTRACT_MAX_YEARS, FA_SERVICE_YEARS, HITTER_SLOTS, MIN_SALARY_K, OPTION_YEARS, PITCHER_COUNT, ROSTER_FORTY, SERVICE_DAYS_PER_YEAR } from './rules'
 import { buildSchedule, type ScheduleDay, type ScheduledGame } from './schedule'
 
-export const SAVE_VERSION = 8
+export const SAVE_VERSION = 9
 export type ClubKey = string
 export const clubKey = (teamId: string, level: Level): ClubKey => `${teamId}:${level}`
 export type Rating = BatRating | PitchRating
@@ -27,6 +27,8 @@ export type PlayerStatus = {
   practice: FieldPosition[]                // 연습 포지션
   adaptDays: number                        // 스타일 변경 적응 남은 일수
   mlbSeasons: number
+  proSeasons: number                       // 끝난 프로 시즌 수
+  rule5?: { from: string }                 // 룰5로 온 선수(그 시즌 동안)
   mlbDays: number                          // 통산 MLB 서비스 일수(등록 일수, IL 포함)
   seasonMlbDays: number                    // 이번 시즌 누적(최대 SERVICE_DAYS_PER_YEAR)
   minorDays: number                        // 이번 시즌 40인 소속 마이너 일수
@@ -113,9 +115,13 @@ export const emptyBat = (): BattingLine => ({ pa: 0, ab: 0, h: 0, d: 0, t: 0, hr
 export const emptyPitch = (): PitchingLine => ({ outs: 0, h: 0, r: 0, bb: 0, k: 0, hr: 0, hbp: 0, pitches: 0, bf: 0 })
 export const emptyStat = (): StatLine => ({ g: 0, gs: 0, bat: emptyBat(), pitch: emptyPitch(), field: 0 })
 export const freshStatus = (): PlayerStatus => ({
-  fatigue: 0, injury: null, exp: {}, availableFromDay: -99, lastStartDay: -99, practice: [], adaptDays: 0, mlbSeasons: 0,
+  fatigue: 0, injury: null, exp: {}, availableFromDay: -99, lastStartDay: -99, practice: [], adaptDays: 0, mlbSeasons: 0, proSeasons: 0,
   mlbDays: 0, seasonMlbDays: 0, minorDays: 0, optionsUsed: 0, il: null, outrighted: false, contract: null,
 })
+
+/** 클럽에는 있지만 어느 40인에도 없다(룰5·마이너 FA의 공통 조건). */
+export const offForty = (world: World, id: string): boolean =>
+  !Object.values(world.forty).some(ids => ids.includes(id)) && Object.values(world.clubs).some(ids => ids.includes(id))
 
 /** 선수 생성 화면의 미리보기와 실제 선수가 같도록 내 선수는 시드에서 따로 뽑는다. */
 export const myRng = (seed: number): Rng => createRng(hashSeed(seed, 'me'))
@@ -196,6 +202,7 @@ export function createWorld(input: { seed: number; me: MyPlayerInput }): World {
   // 나이에 맞는 서비스 시간·옵션. 변동은 hashSeed(시드, id)에서 뽑아 rng 흐름(이름·능력치·일정)을 건드리지 않는다.
   for (const id of Object.keys(players)) {
     if (id === me.id) continue
+    status[id].proSeasons = Math.max(0, players[id].age - 19) // 처음 만든 선수는 19세 입단으로 추정
     const age = players[id].age, u = createRng(hashSeed(input.seed, 'service', id)).next()
     const inForty = TEAMS.some(t => forty[t.id].includes(id)), isMlb = TEAMS.some(t => clubs[clubKey(t.id, 'MLB')].includes(id))
     if (isMlb) status[id].mlbDays = Math.min(15 * SERVICE_DAYS_PER_YEAR, Math.max(0, Math.round((age - 23 + u - 0.5) * SERVICE_DAYS_PER_YEAR)))
