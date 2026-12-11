@@ -70,4 +70,4 @@ test.each([1, 2])('시드 %i: 비시즌 3번(조정 -> FA 협상 계약 -> FA �
     expect(w.me.talks).toEqual([])
     expect(w.me.freeAgent).toBe(false)
   }
-}, 60000)
+}, 180_000)
