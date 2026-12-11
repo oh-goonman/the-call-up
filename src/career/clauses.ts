@@ -6,11 +6,15 @@ export function clausesOf(t: Terms): Clauses {
   return Object.fromEntries(Object.entries(rest).filter(([, v]) => v)) as Clauses
 }
 
+/** 올해 내 타석·이닝·경기 수. */
+export function statNow(world: World, kind: 'pa' | 'ip' | 'g'): number {
+  const s = world.stats[world.me.playerId]
+  return !s ? 0 : kind === 'pa' ? s.bat.pa : kind === 'ip' ? s.pitch.outs / 3 : s.g
+}
+
 function chance(world: World, { kind, target }: Incentive): number {
   if (kind === 'allstar' || kind === 'award') return INCENTIVE_P.honor
-  const s = world.stats[world.me.playerId]
-  const now = !s ? 0 : kind === 'pa' ? s.bat.pa : kind === 'ip' ? s.pitch.outs / 3 : s.g
-  return now >= target ? INCENTIVE_P.reached : INCENTIVE_P.missed
+  return statNow(world, kind) >= target ? INCENTIVE_P.reached : INCENTIVE_P.missed
 }
 
 /** 구단이 보는 연 가치. */

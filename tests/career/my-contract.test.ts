@@ -166,16 +166,16 @@ describe('시즌 중 연장', () => {
     const { terms } = w.me.talks[0]
     acceptTalk(w, t)
     expect(contract(w)).toEqual({ salaryK: terms.salaryK, yearsLeft: terms.years })
-    expect(w.me.seasonSalaryK).toBeNull()
+    expect(w.me.seasonContract).toBeNull()
   })
   it('그 시즌 수입은 옛 연봉으로 계산하고 비운다', async () => {
     const { w } = signed()
-    expect(w.me.seasonSalaryK).toBe(1000)
+    expect(w.me.seasonContract).toEqual({ salaryK: 1000, yearsLeft: 1 })
     w.me.agent.feePct = 5
     w.phase = 'postseason'; w.postseason = { round: 'done', series: [] } as never
     await stepDay(w, { kind: 'rest' }, ruleDecisions, { fast: true })
     expect(w.me.earningsK).toBe(950)
-    expect(w.me.seasonSalaryK).toBeNull()
+    expect(w.me.seasonContract).toBeNull()
   })
 })
 

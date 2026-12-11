@@ -13,6 +13,7 @@ import { acceptCandidate, declineCandidate, positionCandidates } from './positio
 import { HITTER_SLOTS, PITCHER_COUNT } from './rules'
 import { buildSchedule } from './schedule'
 import { runFreeAgency } from './gm-ai'
+import { payOutstanding } from './money'
 import { canTradeMe, runTrades, tradeMe } from './trade'
 import { settleContracts } from './contracts'
 import { closeTalks, isFreeAgent, offerExtension, openFreeAgency, signWith, withdrawOffers } from './my-contract'
@@ -87,6 +88,7 @@ export function respondPosition(world: World, accept: boolean): void {
 
 export function requestRetire(world: World): void {
   world.me.retired = true; world.me.freeAgent = false; world.me.talks = []
+  payOutstanding(world)
   addNews(world, '은퇴를 선언했습니다')
 }
 
@@ -162,6 +164,7 @@ function settleFreeAgent(world: World, note: (kind: CareerEvent['kind'], text: s
   const offers = open()
   if (!offers.length) {
     world.me.retired = true; world.me.freeAgent = false; world.me.talks = []
+    payOutstanding(world)
     note('retired', '계약해 주는 팀이 없어 은퇴합니다')
     return
   }
@@ -180,7 +183,7 @@ export async function advanceWeek(world: World, decisions: Decisions): Promise<C
   else if (week === 1) {
     settleWaivers(world, note, { all: true }) // 성장·은퇴로 삭제될 선수가 대기열에 남지 않게 먼저 결판
     growWorld(world)
-    if (forceRetire(me(world))) { world.me.retired = true; world.me.talks = []; note('retired', '더 이상 선수 생활을 이어가기 어렵습니다. 은퇴합니다') }
+    if (forceRetire(me(world))) { world.me.retired = true; world.me.talks = []; payOutstanding(world); note('retired', '더 이상 선수 생활을 이어가기 어렵습니다. 은퇴합니다') }
     const c = settleContracts(world)
     if (world.me.talks.some(t => t.kind === 'arbitration' && t.state === 'open')) note('offer', '구단이 연봉 조정 금액을 제출했습니다')
     if (isFreeAgent(world)) note('news', 'FA 자격을 얻었습니다')

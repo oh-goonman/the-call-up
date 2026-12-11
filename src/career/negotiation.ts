@@ -5,6 +5,7 @@ import { clauseError, clausesOf, salaryFor } from './clauses'
 import type { Decisions } from './decisions'
 import { replaceable } from './freeagents'
 import { marketValue, payrollRoom, salaryOf } from './market'
+import { addSigningBonus } from './money'
 import { overall } from './overall'
 import { serviceYears } from './roster'
 import {
@@ -64,8 +65,14 @@ export function sign(world: World, talk: Talk, terms: Terms, how: string): void 
   // 올해 정산(비시즌 1주차) 전에 맺은 연장은 곧 1년이 깎이므로 더해 둔다
   const unsettled = talk.kind === 'extension' && (world.phase !== 'offseason' || world.offseasonWeek <= 1)
   // 시즌 중이면 올해 수입은 옛 연봉 기준(비시즌에는 이미 지급이 끝났다)
-  if (unsettled && world.phase !== 'offseason') world.me.seasonSalaryK ??= salaryOf(world, id)
-  world.status[id].contract = { salaryK: terms.salaryK, yearsLeft: terms.years + (unsettled ? 1 : 0) }
+  if (unsettled && world.phase !== 'offseason')
+    world.me.seasonContract ??= { yearsLeft: 1, ...world.status[id].contract, salaryK: salaryOf(world, id) }
+  const { optOutAfter, ...clauses } = clausesOf(terms)
+  world.status[id].contract = {
+    ...clauses, salaryK: terms.salaryK, yearsLeft: terms.years + (unsettled ? 1 : 0),
+    ...(optOutAfter ? { optOutAt: terms.years - optOutAfter } : {}),
+  }
+  addSigningBonus(world, terms)
   addNews(world, `${teamDisplayName(talk.teamId, 'MLB')}와 ${how}: 연봉 ${Math.round(terms.salaryK / 10)}만 달러에 ${terms.years}년 계약했습니다`)
 }
 

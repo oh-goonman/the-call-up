@@ -63,6 +63,11 @@ test('me.talks가 없으면 invalid', () => {
   delete obj.me.talks
   expect(fromJson(JSON.stringify(obj))).toEqual({ ok: false, reason: 'invalid' })
 })
+test('버전 6 저장은 호환 안 됨, me.payments가 배열이 아니면 invalid', () => {
+  const obj = JSON.parse(toJson(newWorld(1)))
+  expect(fromJson(JSON.stringify({ ...obj, version: 6 }))).toEqual({ ok: false, reason: 'version' })
+  expect(fromJson(JSON.stringify({ ...obj, me: { ...obj.me, payments: undefined } }))).toEqual({ ok: false, reason: 'invalid' })
+})
 test('saveWorld: 한도 초과(가짜 store가 throw)면 한국어 Error', async () => {
   const store: KeyValueStore = { getItem: () => null, setItem: () => { throw new DOMException('quota', 'QuotaExceededError') }, removeItem: () => {} }
   await expect(saveWorld(store, newWorld(1))).rejects.toThrow('저장 공간이 부족합니다')

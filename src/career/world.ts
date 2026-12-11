@@ -12,12 +12,11 @@ import type { NpcState } from '../npc/state'
 import { ARB_MIN_SERVICE, CONTRACT_MAX_YEARS, FA_SERVICE_YEARS, HITTER_SLOTS, MIN_SALARY_K, OPTION_YEARS, PITCHER_COUNT, ROSTER_FORTY, SERVICE_DAYS_PER_YEAR } from './rules'
 import { buildSchedule, type ScheduleDay, type ScheduledGame } from './schedule'
 
-export const SAVE_VERSION = 6
+export const SAVE_VERSION = 7
 export type ClubKey = string
 export const clubKey = (teamId: string, level: Level): ClubKey => `${teamId}:${level}`
 export type Rating = BatRating | PitchRating
 export type InjurySpec = { name: string; severity: 'minor' | 'moderate' | 'major'; minDays: number; maxDays: number }
-export type Contract = { salaryK: number; yearsLeft: number }
 export type PlayerStatus = {
   fatigue: number                          // 0~100
   injury: { name: string; daysLeft: number; spec: InjurySpec } | null
@@ -51,6 +50,10 @@ export type Clauses = {
   optOutAfter?: number; noTrade?: boolean; noDemotion?: boolean
 }
 export type Terms = Clauses & { years: number; salaryK: number; minor?: boolean }
+export type Contract = Omit<Clauses, 'optOutAfter'> & {
+  salaryK: number; yearsLeft: number; minor?: boolean
+  optOutAt?: number                                                         // 정산 뒤 yearsLeft가 이 값이면 옵트아웃 가능
+}
 export type Talk = {
   kind: 'arbitration' | 'extension' | 'fa'; teamId: string; round: number   // 끝난 주고받기 수 0~3
   state: 'open' | 'final' | 'agreed' | 'failed'                             // final = 수락/거절만 가능
@@ -71,7 +74,8 @@ export type MyState = {
   agent: Agent
   talks: Talk[]
   earningsK: number
-  seasonSalaryK: number | null             // 시즌 중 연장했을 때 올해 적용된 옛 연봉
+  payments: { year: number; amountK: number }[]   // 앞으로 받을 계약금·유예분(수수료 떼기 전)
+  seasonContract: Contract | null          // 시즌 중 연장했을 때 올해 적용되는 옛 계약
   extensionAsked: number                   // 마지막으로 연장 요청한 해, 0=없음
   freeAgent: boolean
 }
@@ -206,7 +210,7 @@ export function createWorld(input: { seed: number; me: MyPlayerInput }): World {
       playerId: me.id, teamId: team.id, level, popularity: 20, seasons: [], awards: [],
       routine: { gameDay: isP ? { kind: 'pitching' } : { kind: 'batting' }, offDay: { kind: 'rest' } },
       coachBonus: null, pendingOffer: null, pendingConsent: null, declined: 0, retired: false, styleChanged: { s1: false, s2: false, s3: false },
-      agent: agentCandidates(input.seed)[input.me.agentIndex ?? 1], talks: [], earningsK: 0, seasonSalaryK: null, extensionAsked: 0, freeAgent: false,
+      agent: agentCandidates(input.seed)[input.me.agentIndex ?? 1], talks: [], earningsK: 0, payments: [], seasonContract: null, extensionAsked: 0, freeAgent: false,
     },
     freeAgents: [], waivers: [], npcs: {}, postseason: null, allStars: null, lastAwards: null, news: [],
     schedule: buildSchedule(createRng(scheduleSeed)),

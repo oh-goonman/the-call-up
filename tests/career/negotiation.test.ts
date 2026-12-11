@@ -95,7 +95,7 @@ describe('비시즌 정산 전에 맺은 연장', () => {
     if (how === 'acceptTalk') acceptTalk(w, t)
     else await offerTerms(w, t, d, ruleDecisions)
     expect(w.status[me].contract).toEqual({ salaryK: d.salaryK, yearsLeft: 2 })
-    expect(w.me.seasonSalaryK).toBeFalsy()
+    expect(w.me.seasonContract).toBeFalsy()
     await advanceWeek(w, ruleDecisions)
     await advanceWeek(w, ruleDecisions)
     expect(w.status[me].contract).toEqual({ salaryK: d.salaryK, yearsLeft: 1 })

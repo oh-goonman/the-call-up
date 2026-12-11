@@ -41,8 +41,8 @@ test('새 월드: 시즌·마이너 누적은 0이고 il은 null, 내 선수는 
   }
 })
 
-test('SAVE_VERSION은 6이고 저장→불러오기에서 forty가 보존된다', () => {
-  expect(SAVE_VERSION).toBe(6)
+test('SAVE_VERSION은 7이고 저장→불러오기에서 forty가 보존된다', () => {
+  expect(SAVE_VERSION).toBe(7)
   const w = newWorld(1)
   const r = fromJson(toJson(w))
   expect(r.ok && r.world.forty).toEqual(w.forty)
