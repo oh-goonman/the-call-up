@@ -1,5 +1,6 @@
 import { clubKey, type World } from '../../src/career/world'
 import { playDay, playScheduledGame, endOfDay } from '../../src/career/day'
+import { buildSide, managerOptions, snapshotSide } from '../../src/career/lineup'
 import { GAMES_PER_LEVEL } from '../../src/career/rules'
 import { TEAMS } from '../../src/data/teams'
 import { newWorld } from './fixtures'
@@ -49,6 +50,22 @@ test('같은 월드 두 번 돌리면 결과가 같다(결정성)', () => {
   const a = newWorld(1), b = newWorld(1)
   for (let i = 0; i < 20; i++) { playDay(a); playDay(b) }
   expect(JSON.stringify([a.stats, a.standings, a.status, a.makeups, a.rngState])).toBe(JSON.stringify([b.stats, b.standings, b.status, b.makeups, b.rngState]))
+})
+
+test('playDay는 mySide의 선발과 타순으로 내 팀의 첫 경기만 치른다', () => {
+  const w = newWorld(1)
+  const { teamId, level, playerId } = w.me
+  w.players[playerId].bat = { contact: 99, power: 99, eye: 99, speed: 99, fielding: 99, arm: 99 }
+  const side = buildSide(w, teamId, level, 0)
+  const other = managerOptions(w, side, 0).starterIds.find(id => id !== side.startingPitcher.id)!
+  const mySide = { ...snapshotSide(side), starterId: other }
+  expect(mySide.lineup.map(s => s.id)).toContain(playerId)
+  w.status[playerId].fatigue = 100
+  w.makeups[0] = [{ level, home: teamId, away: teamId === 'SF' ? 'LAD' : 'SF' }] // 더블헤더 첫 경기
+  const report = playDay(w, { mySide })
+  expect(report.myGame!.played).toBe(true)
+  expect(w.stats[other].gs).toBe(1)
+  expect(w.stats[playerId].gs).toBe(1) // 두 번째 경기는 평소대로(피로한 내 선수는 선발 제외)
 })
 
 test('(RF4) 시즌 전체: 우천 재편성·취소 후 경기 수·기록 합계가 맞고 한 클럽이 하루 3경기 이상 하지 않는다', () => {

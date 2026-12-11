@@ -2,7 +2,7 @@ import type { Level } from '../data/teams'
 import { simulateGame, type BattingLine, type GameResult, type PitchingLine, type TeamGameSide } from '../sim/game'
 import type { InjurySpec } from './world'
 import type { Weather } from '../sim/weather'
-import { applyManagerCall, buildSide, type ManagerCall } from './lineup'
+import { applyManagerCall, buildSide, restoreSide, type ManagerCall, type SideSnapshot } from './lineup'
 import { findMakeupDay, weatherFor, type ScheduledGame } from './schedule'
 import { accrueDay } from './roster'
 import { conditionDelta, midpointDays, pitcherRest, rollInjury } from './status'
@@ -26,14 +26,17 @@ function enoughPlayers(world: World, teamId: string, level: Level): boolean {
 }
 
 /** 경기 한 번을 시뮬레이션하고 기록·피로·부상을 반영한다. 우천 판정은 호출한 쪽이 한다. */
-export function playScheduledGame(world: World, g: ScheduledGame, day: number, o: { makeup: boolean; postseason: boolean; call?: ManagerCall }): { result: GameResult; weather: Weather } | null {
+export function playScheduledGame(world: World, g: ScheduledGame, day: number, o: { makeup: boolean; postseason: boolean; call?: ManagerCall; mySide?: SideSnapshot }): { result: GameResult; weather: Weather } | null {
   if (!enoughPlayers(world, g.home, g.level) || !enoughPlayers(world, g.away, g.level)) return null
   const rng = worldRng(world)
-  let home = buildSide(world, g.home, g.level, day), away = buildSide(world, g.away, g.level, day)
-  if (o.call) { // 감독의 결정(내 팀 쪽만)
-    if (g.home === world.me.teamId) home = applyManagerCall(world, home, day, o.call)
-    else if (g.away === world.me.teamId) away = applyManagerCall(world, away, day, o.call)
+  const side = (teamId: string): TeamGameSide => {
+    if (teamId !== world.me.teamId) return buildSide(world, teamId, g.level, day)
+    const saved = o.mySide?.teamId === teamId ? restoreSide(world, o.mySide) : null
+    if (saved) return saved // 사본에는 감독 결정이 이미 들어 있다
+    const built = buildSide(world, teamId, g.level, day)
+    return o.call ? applyManagerCall(world, built, day, o.call) : built
   }
+  const home = side(g.home), away = side(g.away)
   const condition: Record<string, number> = {}
   for (const p of [...sidePlayers(home), ...sidePlayers(away)]) {
     const st = world.status[p.id]
@@ -100,7 +103,7 @@ function makeupDayFor(world: World, day: number, g: ScheduledGame): number | nul
   }
 }
 
-export function playDay(world: World, o: { call?: ManagerCall } = {}): DayReport {
+export function playDay(world: World, o: { call?: ManagerCall; mySide?: SideSnapshot } = {}): DayReport {
   const day = world.dayIndex
   const entry = world.schedule[day]
   const me = world.me
@@ -109,8 +112,10 @@ export function playDay(world: World, o: { call?: ManagerCall } = {}): DayReport
   const played = new Set<string>()
   const mine = (g: ScheduledGame) => g.level === me.level && (g.home === me.teamId || g.away === me.teamId)
 
+  let mySide = o.mySide // 내 팀의 첫 경기에만 쓴다
   const run = (g: ScheduledGame, makeup: boolean) => {
-    const out = playScheduledGame(world, g, day, { makeup, postseason: false, call: mine(g) ? o.call : undefined })
+    const out = playScheduledGame(world, g, day, { makeup, postseason: false, call: mine(g) ? o.call : undefined, mySide: mine(g) ? mySide : undefined })
+    if (mine(g)) mySide = undefined
     if (!out) return
     report.games++
     for (const id of appeared(out.result)) played.add(id)

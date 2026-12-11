@@ -1,6 +1,6 @@
 import { TEAMS } from '../data/teams'
 import { endOfDay, playScheduledGame } from './day'
-import type { ManagerCall } from './lineup'
+import type { ManagerCall, SideSnapshot } from './lineup'
 import { weatherFor } from './schedule'
 import { clubKey, type World } from './world'
 
@@ -75,7 +75,7 @@ function advance(world: World, st: PostseasonState): void {
 }
 
 /** 포스트시즌 하루: 진행 중인 시리즈마다 한 경기(비 오면 그 시리즈는 쉼). 월드시리즈가 끝나면 finished. */
-export function playPostseasonDay(world: World, o: { call?: ManagerCall } = {}): { finished: boolean } {
+export function playPostseasonDay(world: World, o: { call?: ManagerCall; mySide?: SideSnapshot } = {}): { finished: boolean } {
   const st = world.postseason
   if (!st) throw new Error('포스트시즌이 시작되지 않았습니다')
   if (st.round === 'done') return { finished: true }
@@ -85,7 +85,7 @@ export function playPostseasonDay(world: World, o: { call?: ManagerCall } = {}):
     const g = { level: 'MLB' as const, ...seriesGame(s) }
     const homeIsHigh = g.home === s.high
     if (weatherFor(world.seed, world.year, day, g, false).rain) continue
-    const out = playScheduledGame(world, g, day, { makeup: false, postseason: true, call: o.call }) // 내 팀 쪽에만 적용된다
+    const out = playScheduledGame(world, g, day, { makeup: false, postseason: true, call: o.call, mySide: o.mySide }) // 내 팀 쪽에만 적용된다
     if (!out) throw new Error(`포스트시즌 경기를 할 수 없습니다: ${g.home} vs ${g.away}`)
     for (const id of [...Object.keys(out.result.batting), ...Object.keys(out.result.pitching)]) played.add(id)
     const homeWon = out.result.homeRuns > out.result.awayRuns

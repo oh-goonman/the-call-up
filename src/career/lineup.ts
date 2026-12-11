@@ -1,6 +1,6 @@
-import type { Level } from '../data/teams'
+import { LEVELS, type Level } from '../data/teams'
 import { canPlayAt, effectiveFielding, type LineupSpot, type TeamGameSide } from '../sim/game'
-import { defaultPlan, validatePlan, type PlanRoster } from '../sim/plan'
+import { defaultPlan, validatePlan, type GamePlan, type PlanRoster } from '../sim/plan'
 import type { FieldPosition, Player } from '../sim/types'
 import { hitterValue, pitcherValue } from './overall'
 import { DECLINED_BENCH_EVERY, ROTATION_SIZE } from './rules'
@@ -74,6 +74,29 @@ export function reorderLineup(side: TeamGameSide, order: unknown): TeamGameSide 
   const byId = new Map(side.lineup.map(s => [s.player.id, s]))
   if (new Set(order).size !== order.length || !order.every(id => typeof id === 'string' && byId.has(id))) return null
   return { ...side, lineup: order.map(id => byId.get(id as string)!) }
+}
+
+/** 아침에 발표한 라인업의 사본(JSON으로 저장할 수 있는 값만) */
+export type SideSnapshot = {
+  teamId: string; lineup: { id: string; position: LineupSpot['position'] }[]
+  benchIds: string[]; starterId: string; bullpenIds: string[]; plan: GamePlan
+}
+
+export const snapshotSide = (side: TeamGameSide): SideSnapshot => ({
+  teamId: side.teamId, lineup: side.lineup.map(s => ({ id: s.player.id, position: s.position })),
+  benchIds: side.bench.map(p => p.id), starterId: side.startingPitcher.id, bullpenIds: side.bullpen.map(p => p.id), plan: structuredClone(side.plan),
+})
+
+/** 없는 id가 있거나 그 선수가 그 팀 클럽에 없으면 null */
+export function restoreSide(world: World, s: SideSnapshot): TeamGameSide | null {
+  const club = LEVELS.map(l => world.clubs[clubKey(s.teamId, l)]).find(ids => ids?.includes(s.starterId))
+  const all = [...s.lineup.map(x => x.id), ...s.benchIds, ...s.bullpenIds]
+  if (!club || !all.every(id => club.includes(id))) return null
+  const get = (id: string) => world.players[id]
+  return {
+    teamId: s.teamId, lineup: s.lineup.map(x => ({ player: get(x.id), position: x.position })),
+    bench: s.benchIds.map(get), startingPitcher: get(s.starterId), bullpen: s.bullpenIds.map(get), plan: s.plan,
+  }
 }
 
 export type ManagerCall = {

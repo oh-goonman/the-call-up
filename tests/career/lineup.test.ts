@@ -1,6 +1,6 @@
 import type { LineupCtx } from '../../src/career/decisions'
 import { parseLineup } from '../../src/npc/schemas'
-import { applyManagerCall, buildSide, buildSideFrom, managerOptions, REST_FATIGUE, type ManagerCall } from '../../src/career/lineup'
+import { applyManagerCall, buildSide, buildSideFrom, managerOptions, restoreSide, snapshotSide, REST_FATIGUE, type ManagerCall } from '../../src/career/lineup'
 import { playDay } from '../../src/career/day'
 import { clubKey, type World } from '../../src/career/world'
 import { canPlayAt, simulateGame } from '../../src/sim/game'
@@ -205,4 +205,18 @@ test('계획: 모양이 깨진 값은 던지지 않고 기본 계획', () => {
   for (const plan of [null, 'x', [], {}, { ...p, pinch: null }, { ...p, setupIds: 'a' }, { ...p, bullpenOrder: [null] }, { ...p, closerId: 5 },
     { ...p, pinch: { ...p.pinch, hitterIds: [null] } }, { ...p, pinch: { ...p.pinch, defenseSubs: [null] } }, { ...p, pinch: { ...p.pinch, defenseSubs: 'a' } }])
     expect(applyManagerCall(w, side, 0, call({ plan })).plan).toEqual(side.plan)
+})
+
+// ---- 라인업 사본
+test('snapshotSide → restoreSide는 같은 라인업을 돌려준다', () => {
+  const { w, side } = setup()
+  const got = restoreSide(w, JSON.parse(JSON.stringify(snapshotSide(side))))!
+  expect(got).toEqual(side)
+})
+test('restoreSide: 클럽에 없는 선수가 있으면 null', () => {
+  const { w, side } = setup()
+  const s = snapshotSide(side)
+  expect(restoreSide(w, { ...s, benchIds: [...s.benchIds, 'nobody'] })).toBeNull()
+  expect(restoreSide(w, { ...s, benchIds: [...s.benchIds, ids(w, 'SF')[0]] })).toBeNull()
+  expect(restoreSide(w, { ...s, teamId: 'SF' })).toBeNull()
 })
