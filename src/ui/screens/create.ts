@@ -59,6 +59,7 @@ export function renderCreate(ctx: Ctx): HTMLElement {
 
   return h('main', {},
     h('h2', {}, '선수 만들기'),
+    h('div', { className: 'cols' }, h('div', {},
     field('이름', h('input', { type: 'text', maxLength: 30, value: i.name, placeholder: '예: Jake Smith', oninput: (e: Event) => { i.name = (e.target as HTMLInputElement).value } })),
     field('포지션', select(POSITIONS.map(p => [p, p === 'P' ? '투수' : POSITION_KO[p]]), i.position, v => set({ position: v as Position }))),
     field('국적', select((Object.keys(NATIONALITY_WEIGHTS) as Nationality[]).map(n => [n, NATIONALITY_KO[n]]), i.nationality, v => set({ nationality: v as Nationality }))),
@@ -67,7 +68,8 @@ export function renderCreate(ctx: Ctx): HTMLElement {
     field('투구', select([['R', '우투'], ['L', '좌투']], i.throws, v => set({ throws: v as 'L' | 'R' }))),
     field('에이전트', select(agentCandidates(d.seed).map((a, n) => [String(n), `${a.name} · 수수료 ${a.feePct}% · 평가 정확도 ${['하', '중', '상'][n]}`]), String(i.agentIndex ?? 1), v => set({ agentIndex: Number(v) as 0 | 1 | 2 }))),
     h('h3', {}, isP ? '투구 스타일' : '타격 스타일'), ...styles,
-    h('h3', {}, '시작 능력치 미리보기'), previewBox,
+    ), h('div', {},
+    h('h3', {}, '시작 능력치 미리보기'), previewBox)),
     h('div', { className: 'row' },
       h('button', { className: 'primary', onclick: () => {
         if (!i.name.trim()) return ctx.say('이름을 입력하세요')

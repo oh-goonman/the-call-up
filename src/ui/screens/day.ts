@@ -79,6 +79,7 @@ export function renderDay(ctx: Ctx): HTMLElement {
 
   return h('main', {},
     h('h2', {}, `${formatDate(w.dayIndex)} · ${PHASE_KO[w.phase]} · ${w.year}년`),
+    h('div', { className: 'cols' }, h('div', {},
     h('p', {}, `${me.name} (${me.position === 'P' ? '투수' : POSITION_KO[me.position]}, ${me.age}세) — ${teamDisplayName(b.teamId, b.level)}`),
     h('p', {}, `피로 ${Math.round(b.fatigue)}/100`, b.injury ? ` · 부상: ${b.injury} (${w.status[me.id].injury!.daysLeft}일 남음)` : ''),
     h('p', {}, serviceLabel(w.status[me.id]), ' · ', isFreeAgent(w) ? 'FA' : contractLine(w, me.id), w.status[me.id].il ? ` · 부상자 명단(${Math.max(1, w.dayIndex - w.status[me.id].il!.sinceDay)}일째)` : ''),
@@ -98,6 +99,7 @@ export function renderDay(ctx: Ctx): HTMLElement {
       h('p', {}, `${teamDisplayName(trade.to, w.me.level)} 트레이드(상대: ${w.players[trade.swapped]?.name ?? '-'}). 거부권이 있어 동의가 필요합니다`),
       h('button', { className: 'secondary', disabled: ctx.ui.busy, onclick: () => doIt(() => { respondTrade(w, true); return w.news.at(-1)!.text }) }, '동의'),
       h('button', { disabled: ctx.ui.busy, onclick: () => doIt(() => { respondTrade(w, false); return w.news.at(-1)!.text }) }, '거절')) : null,
+    ), h('div', {},
     offseason ? offseasonPanel(ctx) : h('section', {},
       h('h3', {}, '오늘 할 일'),
       h('div', { className: 'row' }, ...KINDS.map(k => h('button', { className: chosen.kind === k ? 'on' : '', disabled: !usable(k) || ctx.ui.busy, 'data-action': k,
@@ -108,5 +110,6 @@ export function renderDay(ctx: Ctx): HTMLElement {
       h('button', { id: 'next-day', className: 'primary', disabled: ctx.ui.busy || mustSign, onclick: () => ctx.step(chosen) }, `다음 날 (${ACTION_KO[chosen.kind]}${chosen.kind === 'fielding' && chosen.position ? ` · ${POSITION_KO[chosen.position]}` : ''})`),
       h('h3', {}, '빠르게 넘기기'),
       h('div', { className: 'row' }, ...FAST.map(([m, t]) => h('button', { disabled: ctx.ui.busy || mustSign, onclick: () => ctx.fast(m) }, t))),
-      h('h3', {}, '루틴 (빠르게 넘길 때 쓰는 행동)'), routine('gameDay', '경기가 있는 날'), routine('offDay', '쉬는 날')))
+      h('h3', {}, '루틴 (빠르게 넘길 때 쓰는 행동)'), routine('gameDay', '경기가 있는 날'), routine('offDay', '쉬는 날'))))
+  )
 }

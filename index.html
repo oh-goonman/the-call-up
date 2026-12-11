@@ -14,7 +14,7 @@
         --red-50: #fff0f3; --red-ink: #c4102f; --green-50: #e6fef0; --green-ink: #00704f;
       }
       * { box-sizing: border-box }
-      body { font: 400 16px/24px 'Pretendard Variable', Pretendard, system-ui, 'Malgun Gothic', sans-serif; max-width: 760px; margin: 0 auto; padding: 16px 12px; background: var(--gray-100); color: var(--gray-800); word-break: keep-all; overflow-wrap: anywhere }
+      body { font: 400 16px/24px 'Pretendard Variable', Pretendard, system-ui, 'Malgun Gothic', sans-serif; max-width: 1200px; margin: 0 auto; padding: 16px 12px; background: var(--gray-100); color: var(--gray-800); word-break: keep-all; overflow-wrap: anywhere }
       main { background: #fff; border: 1px solid var(--gray-200); border-radius: 16px; padding: 18px 16px }
       h1, h2, h3, h4 { color: var(--gray-1000) }
       h1 { font-size: 26px; line-height: 36px; margin: 0 0 8px }
@@ -63,6 +63,28 @@
       .event.npc { background: var(--blue-50); color: var(--blue-700) }
       .event.injury, .event.demotion { background: var(--red-50); color: var(--red-ink) }
       .event.promotion, .event.award { background: var(--green-50); color: var(--green-ink) }
+
+      #app:not(:has(> nav)) > * { max-width: 960px; margin-left: auto; margin-right: auto }
+      .cols { display: grid; grid-template-columns: minmax(0, 1fr); column-gap: 32px; align-items: start }
+
+      /* 데스크톱: 왼쪽 세로 메뉴, 두 칸 배치, 촘촘한 크기 */
+      @media (min-width: 900px) {
+        body { font-size: 15px; line-height: 22px }
+        #app:has(> nav) { display: grid; grid-template-columns: 168px minmax(0, 1fr); column-gap: 16px; align-content: start }
+        #app > nav { grid-column: 1; grid-row: 1 / span 3; align-self: start; position: sticky; top: 16px; flex-direction: column; gap: 2px; padding: 8px }
+        #app:has(> nav) > :not(nav) { grid-column: 2 }
+        nav .tab { flex: none; text-align: left; padding: 8px 12px; border: 0; border-radius: 8px }
+        nav .tab.on { background: var(--gray-100) }
+        main { padding: 20px 24px }
+        .cols { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+        .cols > div > h3:first-child, .cols > div > section:first-child > h3:first-child { margin-top: 0; padding-top: 0; border-top: 0 }
+        table + .cols { margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--gray-200) }
+        button { min-height: 34px; padding: 5px 12px; border-radius: 8px }
+        button.primary { display: inline-block; width: auto; min-width: 240px; min-height: 42px; border-radius: 10px; font-size: 15px }
+        .row > button.primary { margin: 0 }
+        select, input:not([type=checkbox]) { min-height: 34px; padding: 4px 10px; border-radius: 8px }
+        th, td { padding-top: 5px; padding-bottom: 5px }
+      }
     </style>
   </head>
   <body>

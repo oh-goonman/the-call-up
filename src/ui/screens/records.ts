@@ -12,10 +12,12 @@ export function renderRecords(ctx: Ctx): HTMLElement {
   for (const s of [...w.me.seasons.map(x => x.stat), now]) { total.g += s.g; addBatting(total.bat, s.bat); addPitching(total.pitch, s.pitch) }
   return h('main', {},
     h('h2', {}, `${me.name} 기록`),
+    h('div', { className: 'cols' }, h('div', {},
     h('p', {}, `입단: ${formatEntry(w.me.entry)}`),
     h('p', {}, `이번 시즌: ${now.g}경기 · ${line(now, pitcher)}`),
     h('p', {}, `통산: ${total.g}경기 · ${line(total, pitcher)}`),
     w.me.seasons.length ? table(['연도', '소속', '기록'], w.me.seasons.map(s => [s.year, `${s.teamId} ${s.level}`, `${s.stat.g}경기 ${line(s.stat, pitcher)}`])) : null,
-    h('h3', {}, '능력치'), table(['능력치', '값', '지난 시즌 대비', '입단 대비'], ratingRows(w)),
-    h('h3', {}, '수상'), w.me.awards.length ? h('ul', {}, ...w.me.awards.map(a => h('li', {}, a))) : h('p', {}, '아직 수상 기록이 없습니다.'))
+    h('h3', {}, '수상'), w.me.awards.length ? h('ul', {}, ...w.me.awards.map(a => h('li', {}, a))) : h('p', {}, '아직 수상 기록이 없습니다.')
+    ), h('div', {},
+    h('h3', {}, '능력치'), table(['능력치', '값', '지난 시즌 대비', '입단 대비'], ratingRows(w)))))
 }

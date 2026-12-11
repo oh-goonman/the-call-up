@@ -136,15 +136,17 @@ export function renderContract(ctx: Ctx): HTMLElement {
   const rows = talkRows(w)
   return h('main', {},
     h('h2', {}, '계약'),
+    h('div', { className: 'cols' }, h('div', {},
     h('p', {}, isFreeAgent(w) ? '현재 계약: FA (새 계약이 필요합니다)' : `현재 계약: ${contractLine(w, me.playerId)}`),
     h('p', {}, `누적 수입(수수료 제외): ${formatSalary(me.earningsK)}`),
     me.payments.length ? h('p', {}, `앞으로 받을 돈(계약금·유예분, 수수료 떼기 전): ${formatSalary(me.payments.reduce((n, p) => n + p.amountK, 0))}`) : null,
     h('p', {}, `에이전트: ${me.agent.name} (수수료 ${me.agent.feePct}%)`),
     !me.retired && w.phase === 'offseason' ? agentSelect(ctx) : null,
-    choicePanel(ctx),
     me.retired ? null : agentView(ctx),
     !me.retired && w.phase === 'season' ? h('button', { disabled: ctx.ui.busy, onclick: () => act(ctx, () => { const r = requestExtension(w); return r.ok ? '구단이 연장 협상에 응했습니다.' : r.reason ?? '요청할 수 없습니다' }) }, '연장 요청') : null,
+    ), h('div', {},
+    choicePanel(ctx),
     h('h3', {}, '협상'),
     rows.length ? h('p', { className: 'note' }, '마감 주차가 지나면 서명하지 않은 제안은 합의한 것까지 사라집니다. 연봉 조정은 대신 청문회에서 정해집니다. 마지막 주의 FA 제안은 서명하지 않고 넘기면 연봉이 가장 높은 곳과 계약합니다.') : h('p', {}, '진행 중인 협상이 없습니다.'),
-    ...me.talks.map((t, n) => talkPanel(ctx, t, rows[n])))
+    ...me.talks.map((t, n) => talkPanel(ctx, t, rows[n])))))
 }
