@@ -1,6 +1,7 @@
 import { LEVELS, TEAMS, type Level } from '../data/teams'
 import { addRookie } from './growth'
 import { overall } from './overall'
+import { settleQo } from './qo'
 import { addToForty, removeFromForty } from './roster'
 import { clubKey, worldRng, type Contract, type World } from './world'
 
@@ -66,5 +67,6 @@ export function signFreeAgent(world: World, teamId: string, faId: string, contra
   world.freeAgents.splice(world.freeAgents.indexOf(faId), 1); world.freeAgents.push(out)
   const so = world.status[out], sf = world.status[faId]
   so.contract = null; sf.contract = contract; sf.outrighted = false
+  if (contract) settleQo(world, faId, teamId) // 마이너 흡수는 보상 대상이 아니다
   return { released: out }
 }

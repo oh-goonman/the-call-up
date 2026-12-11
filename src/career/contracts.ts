@@ -4,7 +4,8 @@ import { defaultChoice, expireMine } from './choices'
 import { releaseToPool } from './freeagents'
 import { marketValue } from './market'
 import { overall } from './overall'
-import { ARB_FACTOR, ARB_MIN_SERVICE, FA_SERVICE_YEARS, MIN_SALARY_K } from './rules'
+import { qoAmount } from './qo'
+import { ARB_FACTOR, ARB_MIN_SERVICE, FA_SERVICE_YEARS, MIN_SALARY_K, QO_ACCEPT_RATIO, QO_OFFER_RATIO } from './rules'
 import { serviceYears } from './roster'
 import { addNews, clubKey, type World } from './world'
 
@@ -12,6 +13,7 @@ export interface ContractResult { renewed: string[]; arbitrated: string[]; nonTe
 
 /** 40인 선수의 계약을 한 해 줄이고, 만료되면 서비스 연차에 따라 갱신·조정·논텐더·FA로 처리한다(내 선수는 방출 없음). */
 export function settleContracts(world: World): ContractResult {
+  world.qoK = qoAmount(world) // 계약을 바꾸기 전의 연봉으로 정한다
   const r: ContractResult = { renewed: [], arbitrated: [], nonTendered: [], freeAgents: [] }
   const out: { id: string; salary: number; text: string }[] = []
   const done = new Set<string>()
@@ -81,7 +83,13 @@ export function settleContracts(world: World): ContractResult {
         const better = mates.filter(q => overall(world.players[q]) > overall(world.players[id])).length
         const rng = createRng(hashSeed(world.seed, 'resign', id, world.year))
         if (rng.next() < (better < mates.length / 2 ? 0.7 : 0.25)) { set(mv, 1 + Math.floor(rng.next() * 5)); r.renewed.push(id) }
-        else { release(id, team, old, 'FA'); continue }
+        else {
+          const offer = !st.qoUsed && mv >= world.qoK * QO_OFFER_RATIO
+          if (offer) st.qoUsed = true
+          if (offer && mv < world.qoK * QO_ACCEPT_RATIO) { set(world.qoK, 1); r.renewed.push(id); continue }
+          release(id, team, old, 'FA')
+          if (offer) st.qoFrom = team
+        }
       }
     }
   }

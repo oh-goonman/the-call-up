@@ -173,6 +173,7 @@ function startNextSeason(world: World): void {
   const changed = Object.values(world.me.styleChanged).some(Boolean)
   for (const [id, st] of Object.entries(world.status)) {
     st.fatigue = 0; st.availableFromDay = -99; st.lastStartDay = -99 // 부상 일수는 그대로 이어진다
+    delete st.qoFrom
     if (id === world.me.playerId && changed) st.adaptDays = 30
   }
   world.me.styleChanged = { s1: false, s2: false, s3: false }

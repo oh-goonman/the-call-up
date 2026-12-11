@@ -31,6 +31,8 @@ export type PlayerStatus = {
   proSeasons: number                       // 끝난 프로 시즌 수
   rule5?: { from: string }                 // 룰5로 온 선수(그 시즌 동안)
   ppi?: string                             // 개막 때 유망주 승격 보상 대상이면 그 팀 id
+  qoUsed?: boolean                         // 퀄리파잉 오퍼는 평생 한 번
+  qoFrom?: string                          // 오퍼를 거절하고 나온 팀 id(계약하거나 새 시즌까지)
   mlbDays: number                          // 통산 MLB 서비스 일수(등록 일수, IL 포함)
   seasonMlbDays: number                    // 이번 시즌 누적(최대 SERVICE_DAYS_PER_YEAR)
   minorDays: number                        // 이번 시즌 40인 소속 마이너 일수
@@ -109,6 +111,7 @@ export type World = {
   lastAwards: AwardResult[] | null         // 지난 시즌 시상 결과
   extraPicks: { teamId: string; kind: 'ppi' | 'comp' }[]   // 다음 드래프트의 추가 지명권
   cbtPenalty: string[]                     // 사치세 기준을 크게 넘긴 팀(1라운드 순번 하락)
+  qoK: number                              // 이번 비시즌 퀄리파잉 오퍼 금액, 정산 전에는 0
   news: NewsItem[]                         // 최대 200개, 오래된 것부터 버린다
   schedule: ScheduleDay[]                  // 저장하지 않음(scheduleSeed로 다시 만든다)
 }
@@ -234,7 +237,7 @@ export function createWorld(input: { seed: number; me: MyPlayerInput }): World {
       coachBonus: null, pendingOffer: null, pendingConsent: null, declined: 0, retired: false, styleChanged: { s1: false, s2: false, s3: false },
       agent, talks: [], entry, earningsK: Math.round(entry.bonusK * (1 - agent.feePct / 100)), payments: [], seasonContract: null, extensionAsked: 0, freeAgent: false, choice: null,
     },
-    draftOrder, freeAgents: [], waivers: [], npcs: {}, postseason: null, allStars: null, lastAwards: null, extraPicks: [], cbtPenalty: [], news: [],
+    draftOrder, freeAgents: [], waivers: [], npcs: {}, postseason: null, allStars: null, lastAwards: null, extraPicks: [], cbtPenalty: [], qoK: 0, news: [],
     schedule: buildSchedule(createRng(scheduleSeed)),
   }
   const club = teamDisplayName(team.id, level)
