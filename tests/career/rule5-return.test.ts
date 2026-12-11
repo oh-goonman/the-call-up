@@ -183,3 +183,20 @@ test('지명 때 방금 AAA로 내려간 선수는 꽉 찬 40인에서 밀려나
   expect(club(w, to, 'AAA')).toContain(m)
   expect(w.forty[to]).toContain(m)
 })
+
+test('GM 점검: 룰5 투수가 최저여도 다음 투수의 교체를 막지 않는다', () => {
+  const w = newWorld(1)
+  const t = TEAMS[0].id, isP = (x: string) => w.players[x].position === 'P' && x !== w.me.playerId
+  const [r, m] = club(w, t, 'MLB').filter(isP), c = club(w, t, 'AAA').find(isP)!
+  for (const x of club(w, t, 'MLB')) setAll(w, x, 80)
+  for (const x of club(w, t, 'AAA')) setAll(w, x, 20)
+  setAll(w, r, 50); setAll(w, m, 51); setAll(w, c, 51 + GM_SWAP_MARGIN + 0.5) // 0.5: 가중합의 부동소수 오차
+  w.status[r].rule5 = { from: TEAMS[1].id }
+  w.status[m].optionsUsed = 0; w.status[m].mlbDays = 0
+  expect(50 + GM_SWAP_MARGIN + RULE5_MARGIN).toBeGreaterThan(51 + GM_SWAP_MARGIN + 0.5)
+  runGmCheck(w)
+  expect(club(w, t, 'MLB')).toContain(c)
+  expect(club(w, t, 'AAA')).toContain(m)
+  expect(club(w, t, 'MLB')).toContain(r)
+  expect(rosterProblems(w)).toEqual([])
+})

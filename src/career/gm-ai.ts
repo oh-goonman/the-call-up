@@ -21,8 +21,9 @@ export function runGmCheck(world: World): { promoted: string[]; demoted: string[
     const isP = (id: string) => world.players[id].position === 'P'
     const bestAaa = (pred: (id: string) => boolean) => aaaClub.filter(id => free(id) && world.status[id].injury === null && pred(id))
       .reduce<string | null>((a, b) => (!a || ov(b) > ov(a) || (ov(b) === ov(a) && b < a) ? b : a), null)
-    const lowP = mlbClub.filter(id => free(id) && isP(id)).reduce<string | null>((a, b) => (!a || ov(b) < ov(a) || (ov(b) === ov(a) && b < a) ? b : a), null)
-    const targets = [...mlbClub.filter(id => free(id) && !isP(id)).sort(byId), ...(lowP ? [lowP] : [])]
+    const lowP = mlbClub.filter(id => free(id) && isP(id) && !world.status[id].rule5).reduce<string | null>((a, b) => (!a || ov(b) < ov(a) || (ov(b) === ov(a) && b < a) ? b : a), null)
+    const targets = [...mlbClub.filter(id => free(id) && !isP(id)).sort(byId), ...(lowP ? [lowP] : []),
+      ...mlbClub.filter(id => free(id) && isP(id) && world.status[id].rule5).sort(byId)] // 룰5 투수는 따로 본다: 최저 자리를 차지해 교체를 막지 않게
     let n = 0
     for (const m of targets) {
       if (n >= 2) break
