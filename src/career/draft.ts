@@ -1,10 +1,10 @@
-import { TEAMS, type Level } from '../data/teams'
+import { NATIONALITY_WEIGHTS, TEAMS, type Level, type Nationality } from '../data/teams'
 import type { Player } from '../sim/types'
-import { createRng, hashSeed, randInt } from '../sim/rng'
-import { LEVEL_MEAN } from './generate'
+import { createRng, hashSeed, pickWeighted, randInt, type Rng } from '../sim/rng'
+import { generatePlayer, LEVEL_MEAN } from './generate'
 import { overall } from './overall'
-import { DRAFT_AGE, DRAFT_ROUNDS, DRAFT_SCORE_SD, DRAFT_SLOT_POINTS, INTL_AGE, INTL_BONUS_MAX_K, INTL_BONUS_MIN_K } from './rules'
-import type { Entry } from './world'
+import { DRAFT_AGE, DRAFT_LAST_BONUS, DRAFT_ROUNDS, DRAFT_SCORE_SD, DRAFT_SLOT_POINTS, DRAFT_TOP_BONUS, INTL_AGE, INTL_AGE_NEW, INTL_BONUS_MAX_K, INTL_BONUS_MIN_K, INTL_MEAN_BONUS } from './rules'
+import { clubKey, freshStatus, type Entry, type World } from './world'
 
 export function slotBonusK(pick: number): number {
   const i = Math.max(1, DRAFT_SLOT_POINTS.findIndex(([p]) => p >= pick))
@@ -33,4 +33,49 @@ export function initialDraftOrder(seed: number): string[] {
     ;[ids[i], ids[j]] = [ids[j], ids[i]]
   }
   return ids
+}
+
+export type Prospect = { nationality: Nationality; age: number; mean: number }
+
+/** 신인을 구단 ROK의 최저 overall 선수 자리에 같은 포지션으로 넣고 추가된 id를 돌려준다. 자리보다 많은 신인은 버린다. */
+export function intake(world: World, rng: Rng, teamId: string, prospects: Prospect[], usedNames: Set<string>): string[] {
+  const club = world.clubs[clubKey(teamId, 'ROK')]
+  const keep = new Set([world.me.playerId, world.me.pendingTrade?.swapped, ...world.forty[teamId], ...world.waivers.map(w => w.id)])
+  const targets = club.filter(id => !keep.has(id) && !world.status[id].il)
+    .sort((a, b) => overall(world.players[a]) - overall(world.players[b]) || (a < b ? -1 : 1))
+  return prospects.slice(0, targets.length).map((p, k) => {
+    const out = targets[k]
+    const rookie = generatePlayer(rng, { level: 'ROK', position: world.players[out].position, mean: p.mean, nationality: p.nationality, usedNames })
+    let id = rookie.id, n = 1
+    while (world.players[id]) id = `${rookie.id}-${n++}`
+    club[club.indexOf(out)] = id
+    delete world.players[out]; delete world.status[out]; delete world.stats[out]
+    world.players[id] = { ...rookie, id, age: p.age }; world.status[id] = freshStatus()
+    return id
+  })
+}
+
+const namesOf = (world: World): Set<string> => new Set(Object.values(world.players).map(p => p.name))
+
+export function runAmateurDraft(world: World): { teamId: string; id: string; pick: number }[] {
+  const rng = createRng(hashSeed(world.seed, 'draft', world.year)), usedNames = namesOf(world)
+  const teams = world.draftOrder.length, total = DRAFT_ROUNDS * teams
+  return world.draftOrder.flatMap((teamId, i) => {
+    const picks = Array.from({ length: DRAFT_ROUNDS }, (_, r) => r * teams + i + 1)
+    const prospects = picks.map((pick): Prospect => ({
+      nationality: 'USA', age: randInt(rng, ...DRAFT_AGE),
+      mean: LEVEL_MEAN.ROK + DRAFT_TOP_BONUS + (DRAFT_LAST_BONUS - DRAFT_TOP_BONUS) * (pick - 1) / (total - 1),
+    }))
+    return intake(world, rng, teamId, prospects, usedNames).map((id, r) => ({ teamId, id, pick: picks[r] }))
+  }).sort((a, b) => a.pick - b.pick)
+}
+
+export function runIntlSigning(world: World): { teamId: string; id: string }[] {
+  const rng = createRng(hashSeed(world.seed, 'intl', world.year)), usedNames = namesOf(world)
+  const weights = { ...NATIONALITY_WEIGHTS, USA: 0 }
+  return world.draftOrder.flatMap(teamId => {
+    const prospects = INTL_MEAN_BONUS.map((bonus): Prospect =>
+      ({ nationality: pickWeighted(rng, weights), age: randInt(rng, ...INTL_AGE_NEW), mean: LEVEL_MEAN.ROK + bonus }))
+    return intake(world, rng, teamId, prospects, usedNames).map(id => ({ teamId, id }))
+  })
 }

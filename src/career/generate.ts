@@ -139,9 +139,9 @@ function randomName(rng: Rng, nat: Nationality, used?: Set<string>): string {
   return name
 }
 
-export function generatePlayer(rng: Rng, opts: { level: Level; position: Position; mean?: number; usedNames?: Set<string> }): Player {
+export function generatePlayer(rng: Rng, opts: { level: Level; position: Position; mean?: number; usedNames?: Set<string>; nationality?: Nationality }): Player {
   const isP = opts.position === 'P'
-  const nationality = pickWeighted(rng, NATIONALITY_WEIGHTS)
+  const nationality = opts.nationality ?? pickWeighted(rng, NATIONALITY_WEIGHTS)
   const rightOnly = ['C', '2B', '3B', 'SS'].includes(opts.position)
   const p = build(rng, {
     mean: opts.mean ?? LEVEL_MEAN[opts.level],

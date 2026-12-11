@@ -1,5 +1,7 @@
-import { entryFor, initialDraftOrder, slotBonusK } from '../../src/career/draft'
-import { createWorld, startLevel, SAVE_VERSION } from '../../src/career/world'
+import { entryFor, initialDraftOrder, runAmateurDraft, runIntlSigning, slotBonusK } from '../../src/career/draft'
+import { overall } from '../../src/career/overall'
+import { rosterProblems } from '../../src/career/roster'
+import { clubKey, createWorld, emptyStat, startLevel, SAVE_VERSION, type World } from '../../src/career/world'
 import type { Player } from '../../src/sim/types'
 import { TEAMS, type Nationality } from '../../src/data/teams'
 import { fromJson, toJson } from '../../src/save'
@@ -69,4 +71,76 @@ test('저장: 버전 7은 호환 안 됨, me.entry·draftOrder가 없으면 inva
   expect(fromJson(JSON.stringify({ ...obj, version: 7 }))).toEqual({ ok: false, reason: 'version' })
   expect(fromJson(JSON.stringify({ ...obj, me: { ...obj.me, entry: undefined } }))).toEqual({ ok: false, reason: 'invalid' })
   expect(fromJson(JSON.stringify({ ...obj, draftOrder: {} }))).toEqual({ ok: false, reason: 'invalid' })
+})
+
+const rokPositions = (w: World) => TEAMS.map(t => w.clubs[clubKey(t.id, 'ROK')].map(id => w.players[id].position).sort())
+const intake = (w: World) => ({ draft: runAmateurDraft(w), intl: runIntlSigning(w) })
+
+test('드래프트 뒤 rosterProblems [], 구단별 ROK 포지션 구성과 전체 선수 수 불변', () => {
+  const w = newWorld(1), before = rokPositions(w), count = Object.keys(w.players).length
+  const { draft, intl } = intake(w)
+  expect([draft.length, intl.length]).toEqual([600, 150])
+  expect(draft.map(d => d.pick)).toEqual(Array.from({ length: 600 }, (_, i) => i + 1))
+  expect(draft.slice(0, 60).map(d => d.teamId)).toEqual([...w.draftOrder, ...w.draftOrder])
+  expect(rosterProblems(w)).toEqual([])
+  expect(rokPositions(w)).toEqual(before)
+  expect(Object.keys(w.players)).toHaveLength(count)
+  expect(Object.keys(w.status)).toHaveLength(count)
+})
+test('내 선수가 ROK 꼴찌여도 남고, 40인·IL·웨이버·pendingTrade 상대도 남는다', () => {
+  const w = newWorld(1), myId = w.me.playerId, teamId = w.me.teamId, rok = w.clubs[clubKey(teamId, 'ROK')]
+  // 내 선수(A)를 같은 포지션의 ROK 선수와 맞바꾼다
+  const mine = w.clubs[clubKey(teamId, w.me.level)], other = rok.findIndex(id => w.players[id].position === w.players[myId].position)
+  mine[mine.indexOf(myId)] = rok[other]; rok[other] = myId
+  const [forty, il, waived, swapped] = rok.filter(id => id !== myId)
+  const keep = [myId, forty, il, waived, swapped]
+  for (const id of keep) {
+    const p = w.players[id]
+    for (const r of [p.bat, p.pitch]) if (r) for (const k of Object.keys(r)) (r as Record<string, number>)[k] = 1
+  }
+  w.forty[teamId][w.forty[teamId].length - 1] = forty
+  w.status[il].il = { sinceDay: 0, minDays: 10, long: false }
+  w.waivers.push({ id: waived, teamId, sinceDay: 0 })
+  w.me.pendingTrade = { to: TEAMS.find(t => t.id !== teamId)!.id, swapped }
+  intake(w)
+  for (const id of keep) { expect(w.players[id]).toBeDefined(); expect(w.clubs[clubKey(teamId, 'ROK')]).toContain(id) }
+})
+test('삭제된 선수의 stats가 없다', () => {
+  const w = newWorld(1)
+  for (const id of Object.keys(w.players)) w.stats[id] = emptyStat()
+  intake(w)
+  const orphans = Object.keys(w.stats).filter(id => !w.players[id])
+  expect(orphans).toEqual([])
+})
+test('1순위 신인 평균이 20라운드 신인 평균보다 높다', () => {
+  const w = newWorld(1), draft = runAmateurDraft(w)
+  const mean = (xs: typeof draft) => xs.reduce((s, d) => s + overall(w.players[d.id]), 0) / xs.length
+  expect(mean(draft.slice(0, 30))).toBeGreaterThan(mean(draft.slice(-30)) + 5)
+  for (const d of draft) {
+    const p = w.players[d.id]
+    expect(p.nationality).toBe('USA'); expect(p.age).toBeGreaterThanOrEqual(18); expect(p.age).toBeLessThanOrEqual(22)
+  }
+})
+test('같은 world 복제 두 번 → 같은 결과, world.rngState 불변', () => {
+  const a = newWorld(1), b = newWorld(1), state = a.rngState
+  expect(intake(a)).toEqual(intake(b))
+  expect(a.players).toEqual(b.players); expect(a.clubs).toEqual(b.clubs)
+  expect(a.rngState).toBe(state)
+})
+test('새 선수 이름이 겹치지 않는다', () => {
+  const w = newWorld(1), old = new Set(Object.values(w.players).map(p => p.name))
+  const { draft, intl } = intake(w)
+  const names = Object.values(w.players).map(p => p.name)
+  expect(new Set(names).size).toBe(names.length)
+  // 드래프트 신인은 반입 전 어느 선수의 이름도 쓰지 않는다(국제 계약은 드래프트로 빠진 선수 이름을 다시 쓸 수 있다)
+  expect(draft.map(d => w.players[d.id]).filter(p => p && old.has(p.name))).toEqual([])
+  expect(intl.length).toBe(150)
+})
+test('국제 계약: 팀당 5명, USA 없음, 16~18세', () => {
+  const w = newWorld(1), intl = runIntlSigning(w)
+  for (const t of TEAMS) expect(intl.filter(x => x.teamId === t.id)).toHaveLength(5)
+  for (const x of intl) {
+    const p = w.players[x.id]
+    expect(p.nationality).not.toBe('USA'); expect(p.age).toBeGreaterThanOrEqual(16); expect(p.age).toBeLessThanOrEqual(18)
+  }
 })
