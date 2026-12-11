@@ -8,6 +8,7 @@ import { buildSide } from './lineup'
 import { hitterValue } from './overall'
 import { stopEvent, type CareerEvent } from './events'
 import { applyFront, perfBonus } from './offseason'
+import { salaryOf } from './market'
 import { clearIL, processIL, settleSeason } from './roster'
 import { runGmCheck } from './gm-ai'
 import { settleWaivers } from './waivers'
@@ -181,6 +182,7 @@ export async function stepDay(world: World, action: MyAction, decisions: Decisio
     me.seasons.push({ year: world.year, teamId: me.teamId, level: me.level, stat: structuredClone(statOf(world, me.playerId)) })
     for (const t of TEAMS) for (const id of world.clubs[clubKey(t.id, 'MLB')]) if ((world.stats[id]?.g ?? 0) > 0) world.status[id].mlbSeasons++
     world.phase = 'offseason'; world.offseasonWeek = 0
+    me.earningsK += Math.round(salaryOf(world, me.playerId) * (1 - me.agent.feePct / 100))
     clearIL(world)
     settleSeason(world)
     for (const a of me.awards.slice(before)) events.push({ kind: 'award', text: a })

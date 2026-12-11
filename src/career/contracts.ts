@@ -2,6 +2,7 @@ import { createRng, hashSeed } from '../sim/rng'
 import { TEAMS } from '../data/teams'
 import { releaseToPool } from './freeagents'
 import { marketValue } from './market'
+import { openArbitration } from './my-contract'
 import { overall } from './overall'
 import { ARB_FACTOR, ARB_MIN_SERVICE, FA_SERVICE_YEARS, MIN_SALARY_K } from './rules'
 import { serviceYears } from './roster'
@@ -44,8 +45,12 @@ export function settleContracts(world: World): ContractResult {
       }
       if (--st.contract.yearsLeft > 0) continue
       const old = st.contract.salaryK, mv = marketValue(world, id)
+      if (mine && svc < FA_SERVICE_YEARS) {
+        set(old, 1); r.arbitrated.push(id); openArbitration(world)
+        continue
+      }
       if (svc < FA_SERVICE_YEARS) {
-        if (!mine && mv < old * 0.5) { r.nonTendered.push(id); release(id, team, old, '논텐더'); continue }
+        if (mv < old * 0.5) { r.nonTendered.push(id); release(id, team, old, '논텐더'); continue }
         set(Math.max(old, Math.round(mv * ARB_FACTOR[svc - ARB_MIN_SERVICE])), 1); r.arbitrated.push(id)
       } else if (mine) {
         set(mv, 3); r.renewed.push(id)

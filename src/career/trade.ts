@@ -1,5 +1,6 @@
 import { teamDisplayName, TEAMS, type Level } from '../data/teams'
 import type { Player } from '../sim/types'
+import { retarget } from './my-contract'
 import { overall } from './overall'
 import { swapPlayers } from './roster'
 import { TRADE_DEADLINE, TRADE_MARGIN, TRADES_PER_CHECK } from './rules'
@@ -82,6 +83,7 @@ export function tradeMe(world: World): { to: string; swapped: string } | null {
     const b = bs.reduce((a, c) => (gap(c) > gap(a) || (gap(c) === gap(a) && byId(c, a) < 0) ? c : a))
     swapPlayers(world, id, b)
     world.me.pendingConsent = null; world.me.pendingOffer = null
+    retarget(world)
     return { to: y, swapped: b }
   }
   return null

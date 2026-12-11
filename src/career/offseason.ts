@@ -15,6 +15,7 @@ import { buildSchedule } from './schedule'
 import { runFreeAgency } from './gm-ai'
 import { canTradeMe, runTrades, tradeMe } from './trade'
 import { settleContracts } from './contracts'
+import { closeTalks, offerExtension } from './my-contract'
 import { dfa, settleWaivers } from './waivers'
 import { addToForty, canSendDown, optionsLeft, syncForty } from './roster'
 import { addNews, clubKey, statOf, worldRng, type World } from './world'
@@ -85,7 +86,7 @@ export function respondPosition(world: World, accept: boolean): void {
 }
 
 export function requestRetire(world: World): void {
-  world.me.retired = true
+  world.me.retired = true; world.me.talks = []
   addNews(world, '은퇴를 선언했습니다')
 }
 
@@ -151,6 +152,7 @@ function startNextSeason(world: World): void {
   }
   world.me.styleChanged = { s1: false, s2: false, s3: false }
   world.me.coachBonus = null
+  world.me.talks = []
 }
 
 /** 비시즌 한 주. 주 0 시상 정리 / 1 성장·은퇴 / 2 조직 재편·레벨 이동 / 3 스타일 창 안내 / 4 포지션 제안 / 5 다음 시즌 시작. */
@@ -159,12 +161,14 @@ export async function advanceWeek(world: World, decisions: Decisions): Promise<C
   const events: CareerEvent[] = []
   const note = (kind: CareerEvent['kind'], text: string) => { addNews(world, text); events.push({ kind, text }) }
   const week = world.offseasonWeek
+  events.push(...closeTalks(world, week))
   if (week === 0) note('news', `${world.year}년 시상식이 끝났습니다`)
   else if (week === 1) {
     settleWaivers(world, note, { all: true }) // 성장·은퇴로 삭제될 선수가 대기열에 남지 않게 먼저 결판
     growWorld(world)
-    if (forceRetire(me(world))) { world.me.retired = true; note('retired', '더 이상 선수 생활을 이어가기 어렵습니다. 은퇴합니다') }
+    if (forceRetire(me(world))) { world.me.retired = true; world.me.talks = []; note('retired', '더 이상 선수 생활을 이어가기 어렵습니다. 은퇴합니다') }
     const c = settleContracts(world)
+    if (world.me.talks.some(t => t.kind === 'arbitration' && t.state === 'open')) note('offer', '구단이 연봉 조정 금액을 제출했습니다')
     if (!world.me.retired) note('news', `계약 정산: 재계약 ${c.renewed.length}명, 연봉 조정 ${c.arbitrated.length}명, 논텐더 ${c.nonTendered.length}명, FA ${c.freeAgents.length}명`)
   } else if (week === 2) {
     for (const t of TEAMS) rebalanceOrg(world, t.id)
@@ -185,6 +189,7 @@ export async function advanceWeek(world: World, decisions: Decisions): Promise<C
       if (r.pick) { world.me.pendingOffer = r.pick; remember(world, 'manager', '포지션 변경·확대를 권함'); note('positionOffer', r.line || '감독이 포지션 변경을 권합니다') }
     }
     runFreeAgency(world)
+    if (offerExtension(world)) note('offer', '구단이 연장 계약을 제안했습니다')
   } else if (week === 5) {
     settleWaivers(world, note, { all: true })
     runFreeAgency(world, { final: true })

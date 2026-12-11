@@ -54,7 +54,7 @@ export function openTalk(world: World, kind: Talk['kind'], teamId: string, deadl
   return talk
 }
 
-function sign(world: World, talk: Talk, terms: Terms, how: string): void {
+export function sign(world: World, talk: Talk, terms: Terms, how: string): void {
   talk.terms = { ...terms }
   talk.state = 'agreed'
   world.status[world.me.playerId].contract = { salaryK: terms.salaryK, yearsLeft: terms.years }
@@ -126,11 +126,18 @@ export function acceptTalk(world: World, teamId: string): void {
   sign(world, talk, talk.terms, '합의')
 }
 
-/** 연봉 조정 청문회: 구단 제출액과 내 요구 중 기준액에 가까운 쪽. */
-export function hearing(world: World, _talk: Talk, demand: Terms): Terms {
+/** 조정 기준액: 서비스 연차별 시장 가치 비율, 현재 연봉 이상. */
+export function arbFair(world: World): number {
   const id = world.me.playerId
   const factor = ARB_FACTOR[clamp(serviceYears(world.status[id]) - ARB_MIN_SERVICE, 0, ARB_FACTOR.length - 1)]
-  const fair = Math.max(salaryOf(world, id), Math.round(marketValue(world, id) * factor))
-  const filing = Math.max(MIN_SALARY_K, Math.round(fair * ARB_FILING))
+  return Math.max(salaryOf(world, id), Math.round(marketValue(world, id) * factor))
+}
+
+/** 구단 제출액. */
+export const arbFiling = (world: World): number => Math.max(MIN_SALARY_K, Math.round(arbFair(world) * ARB_FILING))
+
+/** 연봉 조정 청문회: 구단 제출액과 내 요구 중 기준액에 가까운 쪽. */
+export function hearing(world: World, _talk: Talk, demand: Terms): Terms {
+  const fair = arbFair(world), filing = arbFiling(world)
   return { salaryK: Math.abs(demand.salaryK - fair) < Math.abs(filing - fair) ? demand.salaryK : filing, years: 1 }
 }

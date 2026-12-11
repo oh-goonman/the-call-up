@@ -1,3 +1,4 @@
+import { retarget } from './my-contract'
 import { overall } from './overall'
 import { CLAIM_MARGIN, DFA_DAYS } from './rules'
 import { addToForty, bestMinor, exchangeMlbAaa, isActiveMlb, removeFromForty, swapPlayers } from './roster'
@@ -49,7 +50,7 @@ export function resolveWaivers(world: World, o: { all?: boolean } = {}): { claim
       swapPlayers(world, w.id, c.swapOut)
       addToForty(world, c.claimant, w.id)
       claimed.push({ id: w.id, to: c.claimant })
-      if (w.id === world.me.playerId) { world.me.pendingOffer = null; world.me.pendingConsent = null }
+      if (w.id === world.me.playerId) { world.me.pendingOffer = null; world.me.pendingConsent = null; retarget(world) }
     } else { world.status[w.id].outrighted = true; outrighted.push(w.id) }
   }
   return { claimed, outrighted }
