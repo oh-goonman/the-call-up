@@ -121,7 +121,7 @@ export type World = {
 
 const NEWS_LIMIT = 200
 
-export const emptyBat = (): BattingLine => ({ pa: 0, ab: 0, h: 0, d: 0, t: 0, hr: 0, r: 0, rbi: 0, bb: 0, hbp: 0, k: 0, sb: 0, cs: 0, sh: 0, sf: 0 })
+export const emptyBat = (): BattingLine => ({ pa: 0, ab: 0, h: 0, d: 0, t: 0, hr: 0, r: 0, rbi: 0, bb: 0, hbp: 0, k: 0, sb: 0, cs: 0, sh: 0, sf: 0, ph: 0 })
 export const emptyPitch = (): PitchingLine => ({ outs: 0, h: 0, r: 0, bb: 0, k: 0, hr: 0, hbp: 0, pitches: 0, bf: 0 })
 export const emptyStat = (): StatLine => ({ g: 0, gs: 0, bat: emptyBat(), pitch: emptyPitch(), field: 0 })
 export const freshStatus = (): PlayerStatus => ({
@@ -259,7 +259,7 @@ export function myRatings(world: World): Partial<Record<Rating, number>> {
 }
 
 export function addBatting(to: BattingLine, from: BattingLine): void {
-  for (const k of Object.keys(to) as (keyof BattingLine)[]) to[k] += from[k]
+  for (const k of Object.keys(emptyBat()) as (keyof BattingLine)[]) to[k] = (to[k] ?? 0) + (from[k] ?? 0) // 예전 저장에는 ph가 없다
 }
 export function addPitching(to: PitchingLine, from: PitchingLine): void {
   for (const k of Object.keys(to) as (keyof PitchingLine)[]) to[k] += from[k]

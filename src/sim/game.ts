@@ -14,7 +14,7 @@ export type GameInput = {
 }
 export type BattingLine = {
   pa: number; ab: number; h: number; d: number; t: number; hr: number; r: number; rbi: number
-  bb: number; hbp: number; k: number; sb: number; cs: number; sh: number; sf: number
+  bb: number; hbp: number; k: number; sb: number; cs: number; sh: number; sf: number; ph: number
 }
 export type PitchingLine = { outs: number; h: number; r: number; bb: number; k: number; hr: number; hbp: number; pitches: number; bf: number }
 export type GameResult = {
@@ -84,7 +84,7 @@ export function simulateGame(input: GameInput, rng: Rng): GameResult {
   const batting: Record<string, BattingLine> = {}
   const pitching: Record<string, PitchingLine> = {}
   const fieldingChances: Record<string, number> = {}
-  const bl = (p: Player) => (batting[p.id] ??= { pa: 0, ab: 0, h: 0, d: 0, t: 0, hr: 0, r: 0, rbi: 0, bb: 0, hbp: 0, k: 0, sb: 0, cs: 0, sh: 0, sf: 0 })
+  const bl = (p: Player) => (batting[p.id] ??= { pa: 0, ab: 0, h: 0, d: 0, t: 0, hr: 0, r: 0, rbi: 0, bb: 0, hbp: 0, k: 0, sb: 0, cs: 0, sh: 0, sf: 0, ph: 0 })
   const pl = (p: Player) => (pitching[p.id] ??= { outs: 0, h: 0, r: 0, bb: 0, k: 0, hr: 0, hbp: 0, pitches: 0, bf: 0 })
 
   const makeSide = (s: TeamGameSide): Side => {
@@ -179,7 +179,7 @@ export function simulateGame(input: GameInput, rng: Rng): GameResult {
       if (pinchOk) {
         const cur = b.order[idx]
         const ph = b.plan.pinch.hitterIds.map(id => b.bench.find(p => p.id === id)).find(p => p && avgBat(p) >= avgBat(cur) + 8 && canPlayAt(p, b.positions[idx]))
-        if (ph) { b.order[idx] = ph; b.bench = b.bench.filter(p => p !== ph) }
+        if (ph) { b.order[idx] = ph; bl(ph).ph++; b.bench = b.bench.filter(p => p !== ph) }
         // 대주자
         for (const bi of [1, 2]) {
           const runner = bases[bi]

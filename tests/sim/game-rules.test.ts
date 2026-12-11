@@ -120,3 +120,16 @@ test('대수비는 fromInning부터, 이기고 점수 차가 maxRunDiff 이하�
 test('대수비 선수가 그 포지션을 볼 수 없으면 넣지 않는다', () => {
   expect(defenseGames(10, 0)).toBe(0)
 })
+
+test('대타로 들어가면 ph가 1', () => {
+  const r = createRng(6)
+  for (let i = 0; i < 50; i++) {
+    const home = makeSide(r, 'LAD')
+    const weak = home.lineup[0].player, strong = home.bench[0]
+    weak.bat = { ...weak.bat, contact: 5, power: 5 }; strong.bat = { ...strong.bat, contact: 95, power: 95 }
+    home.plan = { ...home.plan, pinch: { ...home.plan.pinch, fromInning: 1, maxRunDiff: 10, hitterIds: [strong.id] } }
+    const g = simulateGame({ home, away: makeSide(r, 'SF'), weather: indoor, postseason: false }, r)
+    expect(g.batting[strong.id].ph).toBe(1)
+    for (const s of home.lineup) expect(g.batting[s.player.id]?.ph ?? 0).toBe(0)
+  }
+})

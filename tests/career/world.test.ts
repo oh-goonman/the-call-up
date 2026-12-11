@@ -1,5 +1,6 @@
 import { LEVELS, TEAMS } from '../../src/data/teams'
-import { clubKey, createWorld, startLevel, worldRng, addNews, statOf, clubOf } from '../../src/career/world'
+import { clubKey, createWorld, startLevel, worldRng, addNews, statOf, clubOf, addBatting, emptyBat } from '../../src/career/world'
+import type { BattingLine } from '../../src/sim/game'
 import { overall } from '../../src/career/overall'
 import { generatePlayer } from '../../src/career/generate'
 import { createRng } from '../../src/sim/rng'
@@ -118,4 +119,16 @@ test('freeAgents·계약: 초기값, 결정성, 저장 보존', () => {
   expect(r2.ok && r2.world.status[id].contract).toEqual({ salaryK: 900, yearsLeft: 2 })
   const { freeAgents: _f, ...rest } = w; void _f
   expect(fromJson(JSON.stringify(rest))).toEqual({ ok: false, reason: 'invalid' })
+})
+
+test('ph가 없는 예전 기록에 더해도 숫자다', () => {
+  const old: Partial<BattingLine> = emptyBat()
+  delete old.ph
+  addBatting(old as BattingLine, { ...emptyBat(), ph: 1 })
+  expect(old.ph).toBe(1)
+  const from: Partial<BattingLine> = emptyBat()
+  delete from.ph
+  const to = { ...emptyBat(), ph: 2 }
+  addBatting(to, from as BattingLine)
+  expect(to.ph).toBe(2)
 })

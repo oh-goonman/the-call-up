@@ -238,3 +238,8 @@ test('ratingRows: 입단·지난 시즌 대비 차이, 기준이 없으면 -', (
   delete w.me.startRatings
   expect(ratingRows(w)[0][3]).toBe('-')
 })
+
+test('formatBatLine: 대타 횟수 표시', () => {
+  expect(formatBatLine(bat({ ph: 1 }))).toContain('대타 1')
+  expect(formatBatLine(bat({ ph: 0 }))).not.toContain('대타')
+})
