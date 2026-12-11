@@ -3,6 +3,7 @@ import { TEAMS } from '../data/teams'
 import type { CareerEvent } from './events'
 import { replaceable } from './freeagents'
 import { marketValue, salaryOf } from './market'
+import { overall } from './overall'
 import { arbFair, arbFiling, counterAt, hearing, openTalk, sign, teamCap } from './negotiation'
 import { addToForty, serviceYears, swapPlayers } from './roster'
 import { ARB_MIN_SERVICE, FA_OFFERS_MAX } from './rules'
@@ -91,16 +92,22 @@ export function openFreeAgency(world: World): Talk[] {
     .flatMap(x => openTalk(world, 'fa', x.id, createRng(hashSeed(world.seed, 'faDeadline', world.year, x.id)).next() < 0.5 ? 3 : 4) ?? [])
 }
 
+/** 내 포지션이 없는 클럽에서 내보낼 야수: 같은 포지션에 동료가 있는 선수를 먼저, 그중 overall 최저(동률 id). */
+function weakestHitter(world: World, club: string): string | undefined {
+  const hitters = world.clubs[club].filter(x => x !== world.me.playerId && world.players[x].position !== 'P' && world.status[x].il === null)
+  const lone = (x: string) => Number(!hitters.some(y => y !== x && world.players[y].position === world.players[x].position))
+  const ov = (x: string) => overall(world.players[x])
+  return hitters.sort((a, b) => lone(a) - lone(b) || ov(a) - ov(b) || (a < b ? -1 : 1))[0]
+}
+
 /** FA 제안(열림·합의)의 조건으로 그 팀과 계약하고, 다른 팀이면 옮긴다. */
 export function signWith(world: World, teamId: string): void {
   const talk = world.me.talks.find(t => t.kind === 'fa' && t.teamId === teamId)
   if (!talk || (talk.state !== 'open' && talk.state !== 'final') || !isFreeAgent(world)) throw new Error(`계약할 제시가 없습니다: ${teamId}`)
   const me = world.me, id = me.playerId
   if (teamId !== me.teamId) {
-    const pos = world.players[id].position
-    // 내 레벨에 같은 포지션이 없으면 아무 야수와 맞바꾼다
-    const same = replaceable(world, teamId, pos, me.level)
-    const out = same ?? world.clubs[clubKey(teamId, me.level)].find(x => (world.players[x].position === 'P') === (pos === 'P') && world.status[x].il === null)
+    const same = replaceable(world, teamId, world.players[id].position, me.level)
+    const out = same ?? weakestHitter(world, clubKey(teamId, me.level))
     if (!out) throw new Error(`맞바꿀 선수가 없습니다: ${teamId}`)
     swapPlayers(world, id, out, same === null)
     addToForty(world, teamId, id)

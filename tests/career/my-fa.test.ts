@@ -75,6 +75,36 @@ describe('FA', () => {
       expect(() => signWith(w, talk.teamId)).toThrow()
     }
   })
+  it('새 팀의 내 레벨에 내 포지션이 없으면, 포지션에 다른 선수가 있는 최저 overall 야수와 맞바꾼다', () => {
+    const { w, me, t } = freeAgent()
+    const to = openFreeAgency(w).find(x => x.teamId !== t)!.teamId
+    const club = w.clubs[clubKey(to, w.me.level)], pos = w.players[me].position
+    for (const id of club) if (w.players[id].position === pos) w.players[id].position = pos === '1B' ? '2B' : '1B'
+    const hitters = club.filter(id => w.players[id].position !== 'P')
+    const count = (id: string) => hitters.filter(x => w.players[x].position === w.players[id].position).length
+    const rate = (id: string, v: number) => { const b = w.players[id].bat as Record<string, number>; for (const k of Object.keys(b)) b[k] = v }
+    for (const id of hitters) rate(id, 60)
+    // 가장 약한 야수는 그 포지션의 유일한 선수라 뒤로 밀린다
+    const lone = hitters[hitters.length - 1]
+    w.players[lone].position = 'DH'
+    for (const id of hitters) if (id !== lone && w.players[id].position === 'DH') w.players[id].position = 'LF'
+    rate(lone, 20)
+    const expected = hitters.filter(id => id !== lone && count(id) > 1).pop()!
+    expect(expected).not.toBe(hitters[0])
+    rate(expected, 30)
+    signWith(w, to)
+    expect(clubOf(w, me)).toBe(clubKey(to, w.me.level))
+    expect(clubOf(w, expected)).toBe(clubKey(t, w.me.level))
+  })
+  it('5주차까지 FA면 남은 제안 중 연봉이 가장 높은 팀과 계약', async () => {
+    const { w } = freeAgent(5)
+    const offers = openFreeAgency(w)
+    // 마감 전이고 철회되지 않는 제안으로 만든다. 최고 연봉은 첫 번째가 아니다
+    offers.forEach((x, i) => { x.deadlineWeek = 6; x.state = 'final'; x.terms = { years: 1, salaryK: MIN_SALARY_K + (i === 1 ? 100 : i) } })
+    await advanceWeek(w, ruleDecisions)
+    expect(w.me.teamId).toBe(offers[1].teamId)
+    expect(w.status[w.me.playerId].contract!.salaryK).toBe(MIN_SALARY_K + 100)
+  })
   it('요구에 합의하면 final, signWith로 그 조건에 계약', async () => {
     const { w } = freeAgent()
     const talk = openFreeAgency(w)[0]
