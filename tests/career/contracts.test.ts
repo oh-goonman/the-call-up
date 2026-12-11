@@ -98,9 +98,9 @@ describe('settleContracts', () => {
       if (where === 'il') w.status[id].il = { sinceDay: 0, minDays: 20, long: false }
       if (where === 'waiver') w.waivers.push({ id } as never)
       const before = clubOf(w, id)
-      const mv = marketValue(w, id)
+      const old = w.status[id].contract!.salaryK
       settleContracts(w)
-      if (svc === 7) expect(w.status[id].contract).toEqual({ salaryK: mv, yearsLeft: 3 })
+      if (svc === 7) { expect(w.status[id].contract).toEqual({ salaryK: old, yearsLeft: 1 }); expect(w.me.freeAgent).toBe(true) }
       expect(w.freeAgents).not.toContain(id); expect(clubOf(w, id)).toBe(before)
       const c = w.status[id].contract!
       expect(c.salaryK).toBeGreaterThanOrEqual(MIN_SALARY_K); expect(c.yearsLeft).toBeGreaterThanOrEqual(1)

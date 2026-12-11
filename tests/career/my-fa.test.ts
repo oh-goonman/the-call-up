@@ -1,0 +1,126 @@
+import { describe, expect, it } from 'vitest'
+import { settleContracts } from '../../src/career/contracts'
+import { ruleDecisions } from '../../src/career/decisions'
+import { isFreeAgent, offerExtension, openFreeAgency, signWith, withdrawOffers } from '../../src/career/my-contract'
+import { offerTerms } from '../../src/career/negotiation'
+import { advanceWeek, requestRetire } from '../../src/career/offseason'
+import { addToForty, rosterProblems } from '../../src/career/roster'
+import { FA_OFFERS_MAX, MIN_SALARY_K, SERVICE_DAYS_PER_YEAR } from '../../src/career/rules'
+import { canTradeMe } from '../../src/career/trade'
+import { clubKey, clubOf, type World } from '../../src/career/world'
+import { npcOf } from '../../src/npc/state'
+import { newWorld } from './fixtures'
+
+function setup(rating = 70, seed?: number) {
+  const w = seed === undefined ? newWorld() : newWorld(seed), me = w.me.playerId, p = w.players[me]
+  for (const r of [p.bat, p.pitch ?? {}] as Record<string, number>[]) for (const k of Object.keys(r)) r[k] = rating
+  addToForty(w, clubOf(w, me).split(':')[0], me)
+  w.status[me].mlbDays = 7 * SERVICE_DAYS_PER_YEAR
+  w.status[me].contract = { salaryK: 1000, yearsLeft: 1 }
+  return { w, me, t: w.me.teamId }
+}
+/** 만료 정산까지 마친 FA, 비시즌 week 주차. */
+function freeAgent(week = 3, rating = 70) {
+  const s = setup(rating)
+  s.w.phase = 'offseason'; s.w.offseasonWeek = week
+  settleContracts(s.w)
+  return s
+}
+const faTalks = (w: World) => w.me.talks.filter(t => t.kind === 'fa')
+const toSeason = async (w: World) => { for (let i = 0; i < 7 && w.phase === 'offseason' && !w.me.retired; i++) await advanceWeek(w, ruleDecisions) }
+
+describe('FA', () => {
+  it('서비스 7년 만료: FA, 기존 연봉 1년, 팀 그대로, 트레이드 불가', () => {
+    const { w, t } = freeAgent()
+    expect(isFreeAgent(w)).toBe(true)
+    expect(w.status[w.me.playerId].contract).toEqual({ salaryK: 1000, yearsLeft: 1 })
+    expect(w.me.teamId).toBe(t)
+    expect(canTradeMe(w)).toBe(false)
+    expect(offerExtension(w)).toBeNull()
+  })
+  it('2주차 뒤 제안은 FA_OFFERS_MAX개 이하, 마감 3 또는 4', async () => {
+    const { w } = freeAgent(2)
+    const events = await advanceWeek(w, ruleDecisions)
+    expect(events.map(e => e.kind)).toContain('offer')
+    expect(faTalks(w).length).toBeGreaterThan(0)
+    expect(faTalks(w).length).toBeLessThanOrEqual(FA_OFFERS_MAX)
+    for (const t of faTalks(w)) {
+      expect(t.terms.salaryK).toBeGreaterThanOrEqual(MIN_SALARY_K)
+      expect([3, 4]).toContain(t.deadlineWeek)
+    }
+  })
+  it('다른 팀과 계약: 팀·40인 이동, 상대는 옛 팀, 명단 정상', () => {
+    for (const level of ['MLB', 'AAA'] as const) {
+      const { w, me, t } = freeAgent()
+      if (level === 'AAA') {
+        const from = w.clubs[clubOf(w, me)], to = w.clubs[clubKey(t, w.me.level === 'AAA' ? 'MLB' : 'AAA')]
+        if (w.me.level !== 'AAA') { const x = to.find(id => w.players[id].position === w.players[me].position)!; from[from.indexOf(me)] = x; to[to.indexOf(x)] = me; w.me.level = 'AAA'; addToForty(w, t, x) }
+      }
+      openFreeAgency(w)
+      const talk = faTalks(w).find(x => x.teamId !== t)!
+      const before = new Set(w.clubs[clubKey(talk.teamId, w.me.level)]), problems = rosterProblems(w)
+      signWith(w, talk.teamId)
+      expect(w.me.teamId).toBe(talk.teamId)
+      expect(clubOf(w, me)).toBe(clubKey(talk.teamId, w.me.level))
+      expect(w.forty[talk.teamId]).toContain(me)
+      expect(w.forty[t]).not.toContain(me)
+      const gone = [...before].filter(id => !w.clubs[clubKey(talk.teamId, w.me.level)].includes(id))
+      expect(gone).toHaveLength(1)
+      expect(clubOf(w, gone[0])).toBe(clubKey(t, w.me.level))
+      expect(rosterProblems(w)).toEqual(problems)
+      expect(w.status[me].contract).toEqual({ salaryK: talk.terms.salaryK, yearsLeft: talk.terms.years })
+      expect(npcOf(w, 'front')).toBe(npcOf(w, 'front', talk.teamId))
+      expect(isFreeAgent(w)).toBe(false)
+      expect(faTalks(w)).toEqual([talk])
+      expect(() => signWith(w, talk.teamId)).toThrow()
+    }
+  })
+  it('요구에 합의하면 final, signWith로 그 조건에 계약', async () => {
+    const { w } = freeAgent()
+    const talk = openFreeAgency(w)[0]
+    const demand = { salaryK: MIN_SALARY_K, years: 1 }
+    expect(await offerTerms(w, talk.teamId, demand, ruleDecisions)).toBe('agreed')
+    expect(isFreeAgent(w)).toBe(true)
+    signWith(w, talk.teamId)
+    expect(w.status[w.me.playerId].contract).toEqual({ salaryK: MIN_SALARY_K, yearsLeft: 1 })
+  })
+  it('아무것도 안 해도 시즌이 시작되고 계약되어 있다', async () => {
+    for (const seed of [1, 2, 3]) {
+      const { w } = setup(70, seed)
+      w.phase = 'offseason'; w.offseasonWeek = 0
+      await toSeason(w)
+      expect(w.phase).toBe('season')
+      expect(w.me.freeAgent).toBe(false)
+      expect(w.me.talks).toEqual([])
+      expect(w.status[w.me.playerId].contract!.salaryK).toBeGreaterThanOrEqual(MIN_SALARY_K)
+      expect(w.forty[w.me.teamId]).toContain(w.me.playerId)
+    }
+  })
+  it('부르는 팀이 없으면 은퇴', async () => {
+    const { w } = freeAgent(5, 20)
+    w.players[w.me.playerId].age = 36
+    const events = await advanceWeek(w, ruleDecisions)
+    expect(events.map(e => e.kind)).toContain('retired')
+    expect(w.me.retired).toBe(true)
+    expect(w.me.freeAgent).toBe(false)
+    expect(w.me.talks).toEqual([])
+    expect(w.phase).toBe('offseason')
+  })
+  it('은퇴를 선언하면 FA 상태가 풀린다', () => {
+    const { w } = freeAgent()
+    requestRetire(w)
+    expect(w.me.freeAgent).toBe(false)
+  })
+  it('withdrawOffers: 내 포지션을 영입한 팀의 open 제안만 사라진다', () => {
+    const { w, me } = freeAgent()
+    const [a, b, c] = openFreeAgency(w).map(t => t.teamId)
+    const pos = w.players[me].position
+    const find = (same: boolean) => Object.values(w.players).find(p => p.id !== me && (p.position === pos) === same)!.id
+    c && (faTalks(w).find(t => t.teamId === c)!.state = 'final')
+    withdrawOffers(w, [{ teamId: a, id: find(true) }, { teamId: b, id: find(false) }, { teamId: c, id: find(true) }])
+    const left = faTalks(w).map(t => t.teamId)
+    expect(left).not.toContain(a)
+    expect(left).toContain(b)
+    expect(left).toContain(c)
+  })
+})

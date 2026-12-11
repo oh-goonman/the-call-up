@@ -54,6 +54,7 @@ export const FA_RETIRE_AGE = 37
 export const FA_ASK_SPREAD = 0.1
 export const FA_POOL_MAX = 60
 export const AGENT_EVAL_SPREAD = 0.2
+export const FA_OFFERS_MAX = 5
 export const NEG_ROUNDS = 3
 export const NEG_COUNTER = [0.85, 0.9, 0.95]
 export const NEG_BREAK_SLOPE = 1.5

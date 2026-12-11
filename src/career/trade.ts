@@ -1,6 +1,6 @@
 import { teamDisplayName, TEAMS, type Level } from '../data/teams'
 import type { Player } from '../sim/types'
-import { retarget } from './my-contract'
+import { isFreeAgent, retarget } from './my-contract'
 import { overall } from './overall'
 import { swapPlayers } from './roster'
 import { TRADE_DEADLINE, TRADE_MARGIN, TRADES_PER_CHECK } from './rules'
@@ -66,7 +66,7 @@ export function runTrades(world: World): { a: string; b: string }[] {
   return done
 }
 
-export const canTradeMe = (world: World): boolean => isTradeWindow(world) && idle(world, world.me.playerId)
+export const canTradeMe = (world: World): boolean => isTradeWindow(world) && !isFreeAgent(world) && idle(world, world.me.playerId)
 
 /** 내 선수를 다른 구단 선수와 맞바꾼다. 창이 닫혔거나 내 선수가 IL·웨이버 대기면 null. */
 export function tradeMe(world: World): { to: string; swapped: string } | null {

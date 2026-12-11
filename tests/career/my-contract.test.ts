@@ -3,7 +3,7 @@ import { stepDay } from '../../src/career/career'
 import { settleContracts } from '../../src/career/contracts'
 import { ruleDecisions } from '../../src/career/decisions'
 import { STOP_KINDS } from '../../src/career/events'
-import { marketValue, salaryOf } from '../../src/career/market'
+import { salaryOf } from '../../src/career/market'
 import { closeTalks, offerExtension, openArbitration, rejectTalk, requestExtension, retarget } from '../../src/career/my-contract'
 import { acceptTalk, arbFair, counterAt, offerTerms, teamCap } from '../../src/career/negotiation'
 import { advanceWeek, requestRetire } from '../../src/career/offseason'
@@ -68,11 +68,11 @@ describe('연봉 조정', () => {
     expect(contract(w)).toEqual({ salaryK: fair, yearsLeft: 1 })
     expect(() => rejectTalk(w, t)).toThrow()
   })
-  it('서비스 7년은 기존 자동 재계약', () => {
-    const { w, me } = setup(7)
-    const mv = marketValue(w, me)
+  it('서비스 7년 만료는 FA: 기존 연봉 1년, 협상 없음', () => {
+    const { w } = setup(7)
     settleContracts(w)
-    expect(contract(w)).toEqual({ salaryK: mv, yearsLeft: 3 })
+    expect(contract(w)).toEqual({ salaryK: 1000, yearsLeft: 1 })
+    expect(w.me.freeAgent).toBe(true)
     expect(w.me.talks).toEqual([])
   })
 })
@@ -197,6 +197,14 @@ describe('이적', () => {
     expect(moved).not.toBeNull()
     expect(w.me.talks[0].teamId).toBe(moved.to)
     expect(w.me.talks[0].terms).toEqual(counterAt(teamCap(w, moved.to, 'extension')!, 2))
+  })
+  it('아직 답하지 않은 조정 협상은 구단 제출액을 유지한다', () => {
+    const { w } = setup()
+    openArbitration(w)
+    const terms = { ...w.me.talks[0].terms }
+    w.me.talks[0].teamId = 'old'
+    retarget(w)
+    expect(w.me.talks[0]).toMatchObject({ teamId: w.me.teamId, terms })
   })
   it('웨이버 청구로 옮겨도 따라간다', () => {
     const { w, me, t } = setup()

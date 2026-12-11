@@ -50,12 +50,12 @@ export function removeFromForty(world: World, teamId: string, id: string): void 
   if (i >= 0) f.splice(i, 1)
 }
 
-/** 같은 레벨·같은 종류(야수는 포지션도 같음)의 IL 아닌 두 선수의 자리를 맞바꾼다. */
-export function swapPlayers(world: World, a: string, b: string): void {
+/** 같은 레벨·같은 종류(야수는 포지션도 같음, anyPosition이면 무관)의 IL 아닌 두 선수의 자리를 맞바꾼다. */
+export function swapPlayers(world: World, a: string, b: string, anyPosition = false): void {
   const ka = clubOf(world, a), kb = clubOf(world, b), pa = world.players[a], pb = world.players[b]
   const level = ka.slice(ka.lastIndexOf(':') + 1)
   const ok = a !== b && level === kb.slice(kb.lastIndexOf(':') + 1) && (pa.position === 'P') === (pb.position === 'P')
-    && (pa.position === 'P' || pa.position === pb.position) && world.status[a].il === null && world.status[b].il === null
+    && (anyPosition || pa.position === 'P' || pa.position === pb.position) && world.status[a].il === null && world.status[b].il === null
   if (!ok) throw new Error('교환할 수 없는 선수입니다')
   const A = world.clubs[ka], B = world.clubs[kb]
   const i = A.indexOf(a), j = B.indexOf(b)

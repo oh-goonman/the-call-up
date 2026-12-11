@@ -15,7 +15,7 @@ import { buildSchedule } from './schedule'
 import { runFreeAgency } from './gm-ai'
 import { canTradeMe, runTrades, tradeMe } from './trade'
 import { settleContracts } from './contracts'
-import { closeTalks, offerExtension } from './my-contract'
+import { closeTalks, isFreeAgent, offerExtension, openFreeAgency, signWith, withdrawOffers } from './my-contract'
 import { dfa, settleWaivers } from './waivers'
 import { addToForty, canSendDown, optionsLeft, syncForty } from './roster'
 import { addNews, clubKey, statOf, worldRng, type World } from './world'
@@ -86,7 +86,7 @@ export function respondPosition(world: World, accept: boolean): void {
 }
 
 export function requestRetire(world: World): void {
-  world.me.retired = true; world.me.talks = []
+  world.me.retired = true; world.me.freeAgent = false; world.me.talks = []
   addNews(world, '은퇴를 선언했습니다')
 }
 
@@ -155,6 +155,20 @@ function startNextSeason(world: World): void {
   world.me.talks = []
 }
 
+/** 다음 시즌 전까지 FA로 남았으면 최고 연봉 제안을 받아들이고, 부르는 팀이 없으면 은퇴한다. */
+function settleFreeAgent(world: World, note: (kind: CareerEvent['kind'], text: string) => void, events: CareerEvent[]): void {
+  const open = () => world.me.talks.filter(t => t.kind === 'fa' && (t.state === 'open' || t.state === 'final'))
+  if (!open().length) openFreeAgency(world)
+  const offers = open()
+  if (!offers.length) {
+    world.me.retired = true; world.me.freeAgent = false; world.me.talks = []
+    note('retired', '계약해 주는 팀이 없어 은퇴합니다')
+    return
+  }
+  signWith(world, offers.reduce((a, b) => (b.terms.salaryK > a.terms.salaryK ? b : a)).teamId)
+  events.push({ kind: 'news', text: world.news[world.news.length - 1].text })
+}
+
 /** 비시즌 한 주. 주 0 시상 정리 / 1 성장·은퇴 / 2 조직 재편·레벨 이동 / 3 스타일 창 안내 / 4 포지션 제안 / 5 다음 시즌 시작. */
 export async function advanceWeek(world: World, decisions: Decisions): Promise<CareerEvent[]> {
   if (world.me.retired || world.phase !== 'offseason') return []
@@ -169,16 +183,22 @@ export async function advanceWeek(world: World, decisions: Decisions): Promise<C
     if (forceRetire(me(world))) { world.me.retired = true; world.me.talks = []; note('retired', '더 이상 선수 생활을 이어가기 어렵습니다. 은퇴합니다') }
     const c = settleContracts(world)
     if (world.me.talks.some(t => t.kind === 'arbitration' && t.state === 'open')) note('offer', '구단이 연봉 조정 금액을 제출했습니다')
+    if (isFreeAgent(world)) note('news', 'FA 자격을 얻었습니다')
     if (!world.me.retired) note('news', `계약 정산: 재계약 ${c.renewed.length}명, 연봉 조정 ${c.arbitrated.length}명, 논텐더 ${c.nonTendered.length}명, FA ${c.freeAgents.length}명`)
   } else if (week === 2) {
     for (const t of TEAMS) rebalanceOrg(world, t.id)
     const p = me(world)
-    const r = world.status[p.id].il ? null : await decisions.front({ player: p, level: world.me.level, perfBonus: perfBonus(world, p.id), age: p.age, canTrade: canTradeMe(world) })
-    if (r) applyFront(world, r.move, r.line, note)
+    if (isFreeAgent(world)) {
+      const n = openFreeAgency(world).length
+      if (n) note('offer', `${n}개 구단이 FA 계약을 제안했습니다`)
+    } else if (!world.status[p.id].il) {
+      const r = await decisions.front({ player: p, level: world.me.level, perfBonus: perfBonus(world, p.id), age: p.age, canTrade: canTradeMe(world) })
+      applyFront(world, r.move, r.line, note)
+    }
   } else if (week === 3) {
     settleWaivers(world, note, { all: true }) // 2주차 DFA도 다음 시즌 전에 결판
     runTrades(world)
-    runFreeAgency(world)
+    withdrawOffers(world, runFreeAgency(world).signed)
     note('news', '플레이스타일을 바꿀 수 있는 마지막 주입니다')
   }
   else if (week === 4) {
@@ -188,11 +208,13 @@ export async function advanceWeek(world: World, decisions: Decisions): Promise<C
       const r = await decisions.positionAdvice({ player: p, candidates })
       if (r.pick) { world.me.pendingOffer = r.pick; remember(world, 'manager', '포지션 변경·확대를 권함'); note('positionOffer', r.line || '감독이 포지션 변경을 권합니다') }
     }
-    runFreeAgency(world)
+    withdrawOffers(world, runFreeAgency(world).signed)
     if (offerExtension(world)) note('offer', '구단이 연장 계약을 제안했습니다')
   } else if (week === 5) {
     settleWaivers(world, note, { all: true })
-    runFreeAgency(world, { final: true })
+    withdrawOffers(world, runFreeAgency(world, { final: true }).signed)
+    if (isFreeAgent(world)) settleFreeAgent(world, note, events)
+    if (world.me.retired) return events
     startNextSeason(world)
     note('phase', `${world.year}년 시즌이 시작됩니다`)
     return events

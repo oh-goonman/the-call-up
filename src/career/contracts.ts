@@ -53,7 +53,10 @@ export function settleContracts(world: World): ContractResult {
         if (mv < old * 0.5) { r.nonTendered.push(id); release(id, team, old, '논텐더'); continue }
         set(Math.max(old, Math.round(mv * ARB_FACTOR[svc - ARB_MIN_SERVICE])), 1); r.arbitrated.push(id)
       } else if (mine) {
-        set(mv, 3); r.renewed.push(id)
+        // 소속 구단에 1년 묶어 둔 채 시장에 나간다. 팀 선택은 signWith
+        set(old, 1)
+        if (!world.me.retired) world.me.freeAgent = true
+        continue
       } else {
         const pitcher = world.players[id].position === 'P'
         const mates = world.clubs[clubKey(team, 'MLB')].filter(q => (world.players[q].position === 'P') === pitcher)

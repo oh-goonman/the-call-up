@@ -1,9 +1,12 @@
+import { createRng, hashSeed } from '../sim/rng'
+import { TEAMS } from '../data/teams'
 import type { CareerEvent } from './events'
+import { replaceable } from './freeagents'
 import { marketValue, salaryOf } from './market'
 import { arbFair, arbFiling, counterAt, hearing, openTalk, sign, teamCap } from './negotiation'
-import { serviceYears } from './roster'
-import { ARB_MIN_SERVICE } from './rules'
-import { addNews, type Talk, type World } from './world'
+import { addToForty, serviceYears, swapPlayers } from './roster'
+import { ARB_MIN_SERVICE, FA_OFFERS_MAX } from './rules'
+import { addNews, clubKey, type Talk, type World } from './world'
 
 /** 서비스 3~5년 만료: 구단 제출액을 첫 제시로 하는 연봉 조정. */
 export function openArbitration(world: World): Talk | null {
@@ -13,11 +16,11 @@ export function openArbitration(world: World): Talk | null {
   return talk
 }
 
-/** 비시즌 4주차의 구단 연장 제안. 이번 비시즌에 조정을 했으면 하지 않는다. */
+/** 비시즌 4주차의 구단 연장 제안. 이번 비시즌에 조정이나 FA 협상을 했으면 하지 않는다. */
 export function offerExtension(world: World): Talk | null {
   const id = world.me.playerId, st = world.status[id]
   if (world.me.retired || st.contract?.yearsLeft !== 1 || serviceYears(st) < ARB_MIN_SERVICE) return null
-  if (marketValue(world, id) < salaryOf(world, id) || world.me.talks.some(t => t.kind === 'arbitration')) return null
+  if (world.me.freeAgent || marketValue(world, id) < salaryOf(world, id) || world.me.talks.some(t => t.kind !== 'extension')) return null
   return openTalk(world, 'extension', world.me.teamId, 5)
 }
 
@@ -71,7 +74,45 @@ export function retarget(world: World): void {
   for (const t of moved) {
     if (t.teamId === world.me.teamId) continue
     t.teamId = world.me.teamId
-    if (t.state === 'open') t.terms = counterAt(teamCap(world, t.teamId, t.kind)!, Math.max(1, t.round))
+    // 답하기 전의 조정 제시는 구단 제출액 그대로
+    if (t.state === 'open' && !(t.kind === 'arbitration' && t.round === 0)) t.terms = counterAt(teamCap(world, t.teamId, t.kind)!, Math.max(1, t.round))
   }
   world.me.talks = world.me.talks.filter(t => t.kind !== 'fa' || t.teamId !== world.me.teamId)
+}
+
+export const isFreeAgent = (world: World): boolean => world.me.freeAgent && !world.me.retired
+
+/** 관심 있는 구단 중 한도가 높은 FA_OFFERS_MAX곳이 제안한다. 마감은 3주차 또는 4주차. */
+export function openFreeAgency(world: World): Talk[] {
+  return TEAMS.map(t => ({ id: t.id, cap: teamCap(world, t.id, 'fa') }))
+    .filter(x => x.cap !== null)
+    .sort((a, b) => b.cap!.salaryK - a.cap!.salaryK || (a.id < b.id ? -1 : 1))
+    .slice(0, FA_OFFERS_MAX)
+    .flatMap(x => openTalk(world, 'fa', x.id, createRng(hashSeed(world.seed, 'faDeadline', world.year, x.id)).next() < 0.5 ? 3 : 4) ?? [])
+}
+
+/** FA 제안(열림·합의)의 조건으로 그 팀과 계약하고, 다른 팀이면 옮긴다. */
+export function signWith(world: World, teamId: string): void {
+  const talk = world.me.talks.find(t => t.kind === 'fa' && t.teamId === teamId)
+  if (!talk || (talk.state !== 'open' && talk.state !== 'final') || !isFreeAgent(world)) throw new Error(`계약할 제시가 없습니다: ${teamId}`)
+  const me = world.me, id = me.playerId
+  if (teamId !== me.teamId) {
+    const pos = world.players[id].position
+    // 내 레벨에 같은 포지션이 없으면 아무 야수와 맞바꾼다
+    const same = replaceable(world, teamId, pos, me.level)
+    const out = same ?? world.clubs[clubKey(teamId, me.level)].find(x => (world.players[x].position === 'P') === (pos === 'P') && world.status[x].il === null)
+    if (!out) throw new Error(`맞바꿀 선수가 없습니다: ${teamId}`)
+    swapPlayers(world, id, out, same === null)
+    addToForty(world, teamId, id)
+  }
+  me.freeAgent = false; me.pendingConsent = null; me.pendingOffer = null
+  me.talks = me.talks.filter(t => t.kind !== 'fa' || t === talk)
+  sign(world, talk, talk.terms, 'FA 계약')
+}
+
+/** 내 포지션 선수를 영입한 팀은 열어 둔 제안을 거둔다. */
+export function withdrawOffers(world: World, signed: { teamId: string; id: string }[]): void {
+  const pos = world.players[world.me.playerId].position
+  const full = new Set(signed.filter(x => world.players[x.id]?.position === pos).map(x => x.teamId))
+  world.me.talks = world.me.talks.filter(t => !(t.kind === 'fa' && t.state === 'open' && full.has(t.teamId)))
 }
