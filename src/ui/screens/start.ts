@@ -22,5 +22,6 @@ export function renderStart(ctx: Ctx): HTMLElement {
         if (!r.ok) return ctx.say(SAVE_MESSAGES[r.reason])
         ctx.setWorld(r.world); ctx.go('day')
       } }, '이어하기'),
-      h('button', { onclick: () => pick.click() }, '파일 불러오기'), pick))
+      h('button', { onclick: () => pick.click() }, '파일 불러오기'), pick,
+      h('button', { onclick: () => ctx.go('settings') }, '설정')))
 }

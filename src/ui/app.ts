@@ -43,8 +43,8 @@ export function mountApp(root: HTMLElement, store: KeyValueStore): void {
     const ctx = ctxOf()
     if (ui.screen === 'start') root.append(renderStart(ctx))
     else if (ui.screen === 'create') root.append(renderCreate(ctx))
-    else if (world) {
-      root.append(h('nav', {}, ...TABS.map(([s, label]) => h('button', { className: s === ui.screen ? 'tab on' : 'tab', disabled: ui.busy, onclick: () => go(s) }, label))))
+    else if (world || ui.screen === 'settings') { // 설정은 월드 없이도 연다
+      if (world) root.append(h('nav', {}, ...TABS.map(([s, label]) => h('button', { className: s === ui.screen ? 'tab on' : 'tab', disabled: ui.busy, onclick: () => go(s) }, label))))
       const body = { day: renderDay, records: renderRecords, league: renderLeague, contract: renderContract, inbox: renderInbox, settings: renderSettings }[ui.screen]
       root.append(body(ctx))
     }

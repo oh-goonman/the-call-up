@@ -36,7 +36,7 @@ function llmPanel(ctx: Ctx): HTMLElement {
 }
 
 export function renderSettings(ctx: Ctx): HTMLElement {
-  const w = ctx.world!
+  const w = ctx.world // 시작 화면에서 열면 null
   const pick = h('input', { type: 'file', accept: '.json,application/json', hidden: true,
     onchange: async (e: Event) => {
       const file = (e.target as HTMLInputElement).files?.[0]
@@ -47,8 +47,8 @@ export function renderSettings(ctx: Ctx): HTMLElement {
     } })
   return h('main', {}, h('h2', {}, '설정'),
     h('div', { className: 'row' },
-      h('button', { disabled: ctx.ui.busy, onclick: async () => { try { await saveWorld(ctx.store, w); ctx.say('저장했습니다') } catch (e) { ctx.say(e instanceof Error ? e.message : '저장하지 못했습니다') } } }, '지금 저장'),
-      h('button', { id: 'export', disabled: ctx.ui.busy, onclick: () => {
+      w && h('button', { disabled: ctx.ui.busy, onclick: async () => { try { await saveWorld(ctx.store, w); ctx.say('저장했습니다') } catch (e) { ctx.say(e instanceof Error ? e.message : '저장하지 못했습니다') } } }, '지금 저장'),
+      w && h('button', { id: 'export', disabled: ctx.ui.busy, onclick: () => {
         const url = URL.createObjectURL(new Blob([toJson(w)], { type: 'application/json' }))
         const a = h('a', { href: url, download: `baseball-career-${w.year}.json` })
         document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 10_000) // 바로 해제하면 일부 브라우저에서 다운로드가 취소된다
