@@ -3,6 +3,7 @@ import { weakestRatings } from '../../src/career/training'
 import type { Router, TaskKind } from '../../src/llm/route'
 import type { LlmRequest } from '../../src/llm/types'
 import { createNpcDecisions } from '../../src/npc/decisions'
+import { buildRequest } from '../../src/npc/prompts'
 import { npcOf } from '../../src/npc/state'
 import type { InjurySpec } from '../../src/career/world'
 import { newWorld } from '../career/fixtures'
@@ -66,6 +67,11 @@ test('프롬프트에 설정·키가 없고 사용자 이름은 JSON 값으로�
   expect(JSON.parse(json).player.name).toBe(p.name)
   expect(prompt).not.toMatch(/apiKey|geminiKey/)
   expect(seen[0].req.system).not.toContain(p.name)
+})
+test('에이전트는 선수의 에이전트라고 알린다', () => {
+  const { w } = me()
+  expect(buildRequest(w, 'agent', {}, 'q', {}).system).toMatch(/^당신은 선수의 에이전트입니다/)
+  expect(buildRequest(w, 'coach', {}, 'q', {}).system).toMatch(/^당신은 야구단의 /)
 })
 test('fast 옵션이 router.ask까지 전달된다', async () => {
   const { w } = me(); const { router, seen } = fakeRouter(() => null)

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { ruleDecisions, type Decisions } from '../../src/career/decisions'
+import { advanceWeek } from '../../src/career/offseason'
 import { marketValue } from '../../src/career/market'
 import { acceptTalk, counterAt, hearing, offerTerms, openTalk, teamCap } from '../../src/career/negotiation'
 import { rosterProblems } from '../../src/career/roster'
@@ -80,6 +81,31 @@ describe('teamCap 예산', () => {
     w.players[me].position = 'DH'
     const cap = teamCap(w, t === 'NYY' ? 'BOS' : 'NYY', 'fa')!
     expect(cap.salaryK).toBeGreaterThanOrEqual(marketValue(w, me) * 0.7)
+  })
+})
+
+describe('비시즌 정산 전에 맺은 연장', () => {
+  it.each(['acceptTalk', 'offerTerms'] as const)('0주차에 %s로 맺은 1년 계약은 1주차 정산 뒤에도 1년 남고 조정이 열리지 않는다', async how => {
+    const { w, me, t } = setup()
+    w.forty[t].push(me)
+    w.status[me].mlbDays = 4 * 172
+    w.phase = 'offseason'; w.offseasonWeek = 0
+    const d = { salaryK: counterAt(teamCap(w, t, 'extension')!, 1).salaryK, years: 1 }
+    talk(w).terms = d
+    if (how === 'acceptTalk') acceptTalk(w, t)
+    else await offerTerms(w, t, d, ruleDecisions)
+    expect(w.status[me].contract).toEqual({ salaryK: d.salaryK, yearsLeft: 2 })
+    expect(w.me.seasonSalaryK).toBeFalsy()
+    await advanceWeek(w, ruleDecisions)
+    await advanceWeek(w, ruleDecisions)
+    expect(w.status[me].contract).toEqual({ salaryK: d.salaryK, yearsLeft: 1 })
+    expect(w.me.talks.some(x => x.kind === 'arbitration')).toBe(false)
+  })
+  it('정산이 끝난 뒤(2주차)의 계약은 연수를 더하지 않는다', () => {
+    const { w, me, t } = setup()
+    w.phase = 'offseason'; w.offseasonWeek = 2
+    acceptTalk(w, t)
+    expect(w.status[me].contract!.yearsLeft).toBe(talk(w).terms.years)
   })
 })
 

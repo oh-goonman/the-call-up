@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { settleContracts } from '../../src/career/contracts'
 import { ruleDecisions } from '../../src/career/decisions'
 import { isFreeAgent, offerExtension, openFreeAgency, signWith, withdrawOffers } from '../../src/career/my-contract'
@@ -10,6 +10,20 @@ import { canTradeMe } from '../../src/career/trade'
 import { clubKey, clubOf, type World } from '../../src/career/world'
 import { npcOf } from '../../src/npc/state'
 import { newWorld } from './fixtures'
+
+// 마지막 AI FA 라운드가 모든 구단의 예산을 다 써 버리는 상황을 끼워 넣을 수 있게 감싼다
+const afterFinalRound = vi.hoisted(() => ({ run: null as null | ((w: any) => void) }))
+vi.mock('../../src/career/gm-ai', async original => {
+  const real = await original<typeof import('../../src/career/gm-ai')>()
+  return {
+    ...real,
+    runFreeAgency: (w: World, opts?: { final?: boolean }) => {
+      const r = real.runFreeAgency(w, opts)
+      if (opts?.final) afterFinalRound.run?.(w)
+      return r
+    },
+  }
+})
 
 function setup(rating = 70, seed?: number) {
   const w = seed === undefined ? newWorld() : newWorld(seed), me = w.me.playerId, p = w.players[me]
@@ -125,6 +139,22 @@ describe('FA', () => {
       expect(w.status[w.me.playerId].contract!.salaryK).toBeGreaterThanOrEqual(MIN_SALARY_K)
       expect(w.forty[w.me.teamId]).toContain(w.me.playerId)
     }
+  })
+  it('제안을 방치해도 AI의 마지막 FA 라운드보다 먼저 계약한다', async () => {
+    const { w, me } = freeAgent(2)
+    await advanceWeek(w, ruleDecisions)
+    expect(faTalks(w).length).toBeGreaterThan(0)
+    afterFinalRound.run = x => { for (const f of Object.values(x.forty) as string[][]) for (const id of f) if (id !== me) x.status[id].contract = { salaryK: 100_000, yearsLeft: 1 } }
+    try { await toSeason(w) } finally { afterFinalRound.run = null }
+    expect(w.me.retired).toBe(false)
+    expect(w.phase).toBe('season')
+  })
+  it('4주차까지 FA면 멈추는 경고를 낸다', async () => {
+    const { w } = freeAgent(4)
+    const events = await advanceWeek(w, ruleDecisions)
+    const warn = events.find(e => e.kind === 'offer' && e.text.includes('선수 생활이 끝날 수'))
+    expect(warn).toBeDefined()
+    expect(w.news.map(n => n.text)).toContain(warn!.text)
   })
   it('부르는 팀이 없으면 은퇴', async () => {
     const { w } = freeAgent(5, 20)

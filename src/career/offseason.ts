@@ -210,10 +210,12 @@ export async function advanceWeek(world: World, decisions: Decisions): Promise<C
     }
     withdrawOffers(world, runFreeAgency(world).signed)
     if (offerExtension(world)) note('offer', '구단이 연장 계약을 제안했습니다')
+    if (isFreeAgent(world)) note('offer', '아직 계약한 팀이 없습니다. 이대로 계약하지 못하면 선수 생활이 끝날 수 있습니다')
   } else if (week === 5) {
     settleWaivers(world, note, { all: true })
-    withdrawOffers(world, runFreeAgency(world, { final: true }).signed)
+    // 내 FA를 먼저 정한다. AI의 마지막 라운드가 자리와 예산을 채우면 부르는 팀이 없어진다
     if (isFreeAgent(world)) settleFreeAgent(world, note, events)
+    withdrawOffers(world, runFreeAgency(world, { final: true }).signed)
     if (world.me.retired) return events
     startNextSeason(world)
     note('phase', `${world.year}년 시즌이 시작됩니다`)
