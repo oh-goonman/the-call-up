@@ -1,4 +1,4 @@
-import { cleanLine, parseCoach, parseFront, parseMedia, parseMedical, parsePosition } from '../../src/npc/schemas'
+import { cleanLine, parseCoach, parseFront, parseMedia, parseMedical, parsePosition , parseNegotiation } from '../../src/npc/schemas'
 import type { PositionCandidate } from '../../src/career/positions'
 import type { InjurySpec } from '../../src/career/world'
 
@@ -58,4 +58,11 @@ test('parseLineup: 순열만 통과 — 중복·누락·낯선 id·길이 불일
 test('parseFront: trade는 canTrade일 때만 받는다', () => {
   expect(parseFront('AA', true)({ move: 'trade', line: 'a' })).toEqual({ move: 'trade', line: 'a' })
   expect(parseFront('AA', false)({ move: 'trade', line: 'a' })).toBeNull()
+})
+
+test('parseNegotiation: 모르는 action·정수 아님·0 이하를 거부한다', () => {
+  const ok = { action: 'counter', salaryK: 800, years: 2, line: 'L' }
+  expect(parseNegotiation(ok)).toEqual(ok)
+  for (const bad of [{ action: 'sign' }, { ...ok, action: 'sign' }, { ...ok, salaryK: 1.5 }, { ...ok, salaryK: 0 }, { ...ok, years: 0 }, null])
+    expect(parseNegotiation(bad)).toBeNull()
 })

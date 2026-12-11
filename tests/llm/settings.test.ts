@@ -12,6 +12,9 @@ test('sanitizeSettings: 알 수 없는 담당·잘못된 URL·범위 밖 간격�
   expect(s.ollamaModel).toBe(DEFAULT_SETTINGS.ollamaModel)
   expect(sanitizeSettings({ ollamaUrl: '' }).ollamaUrl).toBe(DEFAULT_SETTINGS.ollamaUrl)
 })
+test('sanitizeSettings: 에이전트 담당 기본은 local', () => {
+  expect(sanitizeSettings(null).assign.agent).toBe('local')
+})
 test('loadSettings: 없거나 깨진 JSON이면 기본값', () => {
   const st = mem()
   expect(loadSettings(st)).toEqual(DEFAULT_SETTINGS)

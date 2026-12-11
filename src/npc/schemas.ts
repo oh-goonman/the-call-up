@@ -68,3 +68,19 @@ export const parseLineup = (ids: string[]) => (raw: unknown): { order: string[];
   if (!order.every(x => typeof x === 'string') || new Set(order).size !== ids.length || !order.every(x => ids.includes(x))) return null
   return { order: order as string[], line: lineOf(raw) }
 }
+
+export const negotiationSchema: JsonSchema = {
+  type: 'object',
+  properties: { action: { type: 'string', enum: ['accept', 'counter'] }, salaryK: { type: 'integer', minimum: 1 }, years: { type: 'integer', minimum: 1 }, line: lineProp },
+  required: ['action', 'salaryK', 'years', 'line'],
+}
+export const parseNegotiation = (raw: unknown): { action: 'accept' | 'counter'; salaryK: number; years: number; line: string } | null => {
+  if (!isObj(raw) || (raw.action !== 'accept' && raw.action !== 'counter') || !isInt(raw.salaryK) || raw.salaryK <= 0 || !isInt(raw.years) || raw.years <= 0) return null
+  return { action: raw.action, salaryK: raw.salaryK, years: raw.years, line: lineOf(raw) }
+}
+
+export const agentSchema: JsonSchema = { type: 'object', properties: { line: lineProp }, required: ['line'] }
+export const parseAgent = (raw: unknown): { line: string } | null => {
+  const line = isObj(raw) ? cleanLine(raw.line) : null
+  return line ? { line } : null
+}

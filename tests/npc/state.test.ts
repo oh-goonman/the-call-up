@@ -42,3 +42,11 @@ test('새 월드는 npcs가 비어 있고 SAVE_VERSION은 6, 저장→불러오�
   const r = fromJson(toJson(w))
   expect(r.ok && r.world.npcs).toEqual(w.npcs)
 })
+test('에이전트 NPC는 팀과 무관하게 key agent 하나이고 이름은 내 에이전트', () => {
+  const w = newWorld(1)
+  const a = npcOf(w, 'agent')
+  w.me.teamId = w.me.teamId === 'NYY' ? 'LAD' : 'NYY'
+  expect(npcOf(w, 'agent', 'BOS')).toBe(a)
+  expect(Object.keys(w.npcs)).toEqual(['agent'])
+  expect(a.name).toBe(w.me.agent.name)
+})

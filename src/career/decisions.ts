@@ -24,6 +24,7 @@ export type Decisions = {
   lineup(ctx: LineupCtx): Promise<{ order: string[] | null; line: string }>
   media(ctx: { tone: 'great' | 'bad'; summary: string }): Promise<{ line: string; popularityDelta: number }>
   negotiate(ctx: NegotiateCtx): Promise<{ action: 'accept' | 'counter'; salaryK: number; years: number; line: string }>
+  agentView(ctx: { lo: number; hi: number }): Promise<{ line: string }>
 }
 
 const EPS = 1e-9
@@ -54,6 +55,9 @@ export const ruleDecisions: Decisions = {
     return demand.salaryK <= c.salaryK && demand.years <= c.years
       ? { action: 'accept', ...demand, line: '좋습니다. 그 조건으로 합시다.' }
       : { action: 'counter', ...c, line: `저희는 ${c.years}년, 연 ${Math.round(c.salaryK / 10)}만 달러를 제안합니다.` }
+  },
+  async agentView({ lo, hi }) {
+    return { line: `시장에서는 연 ${Math.round(lo / 10)}만~${Math.round(hi / 10)}만 달러 정도로 봅니다.` }
   },
   async media({ tone, summary }) {
     return tone === 'great'

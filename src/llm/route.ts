@@ -4,7 +4,7 @@ import type { LlmSettings } from './settings'
 import { LlmError, type FetchLike, type LlmClient, type LlmRequest } from './types'
 
 export type Provider = 'gemini' | 'local'
-export type TaskKind = 'manager' | 'front' | 'coach' | 'medical' | 'media'
+export type TaskKind = 'manager' | 'front' | 'coach' | 'medical' | 'media' | 'agent'
 export type Router = {
   /** 담당 순서대로 불러 parse를 통과한 첫 결과를 돌려준다. 전부 실패하거나 규칙 담당이면 null. */
   ask<T>(task: TaskKind, req: LlmRequest, parse: (raw: unknown) => T | null, o?: { fast?: boolean }): Promise<T | null>

@@ -1,9 +1,10 @@
 import { ruleDecisions, type Decisions } from '../career/decisions'
+import { counterAt } from '../career/negotiation'
 import { weakestRatings } from '../career/training'
 import type { World } from '../career/world'
 import type { Router } from '../llm/route'
 import { buildRequest, playerBrief } from './prompts'
-import { coachSchema, frontSchema, lineupSchema, mediaSchema, medicalSchema, parseCoach, parseFront, parseLineup, parseMedia, parseMedical, parsePosition, positionSchema } from './schemas'
+import { agentSchema, coachSchema, frontSchema, lineupSchema, mediaSchema, medicalSchema, negotiationSchema, parseAgent, parseCoach, parseFront, parseLineup, parseMedia, parseMedical, parseNegotiation, parsePosition, positionSchema } from './schemas'
 
 /** LLM 결정을 시도하고, 못 쓰면(담당 없음·실패·검증 탈락) 규칙 결정을 쓴다. 대사만 못 쓰면 규칙 대사로 바꾼다. */
 export function createNpcDecisions(world: World, router: Router, o: { fast?: boolean } = {}): Decisions {
@@ -11,7 +12,23 @@ export function createNpcDecisions(world: World, router: Router, o: { fast?: boo
   const withLine = <T extends { line: string }>(r: T | null, rule: { line: string }, fallback: T): T =>
     r === null ? fallback : { ...r, line: r.line || rule.line }
   return {
-    negotiate: ruleDecisions.negotiate,
+    async negotiate(ctx) {
+      const rule = await ruleDecisions.negotiate(ctx)
+      const { teamId, kind, round, demand, cap, trust } = ctx
+      const r = await router.ask('front', buildRequest(world, 'front', { kind, round, demand, cap, trust }, '선수의 요구(demand)를 cap을 넘지 않게 수락(accept) 또는 역제안(counter)하세요. salaryK는 연봉(천 달러 단위)입니다. 대사에 cap은 말하지 마세요.', negotiationSchema, teamId), parseNegotiation, { fast })
+      if (!r) return rule
+      // 한도 밖 답은 negotiation.ts가 숫자를 잘라내 대사와 어긋나므로 통째로 버린다.
+      const within = (t: { salaryK: number; years: number }) => t.salaryK <= cap.salaryK && t.years <= cap.years
+      const valid = r.action === 'accept' ? within(demand) : within(r) && r.salaryK >= counterAt(cap, round).salaryK
+      if (!valid) return rule
+      // 규칙 대사에는 규칙의 숫자가 들어 있어서 빈 대사 대신 쓸 수 없다.
+      return { ...r, line: r.line || (r.action === 'accept' ? '좋습니다. 그 조건으로 합시다.' : `저희는 ${r.years}년, 연 ${Math.round(r.salaryK / 10)}만 달러를 제안합니다.`) }
+    },
+    async agentView(ctx) {
+      const rule = await ruleDecisions.agentView(ctx)
+      const r = await router.ask('agent', buildRequest(world, 'agent', { lo: ctx.lo, hi: ctx.hi }, '선수에게 시장 평가를 한 문장으로 알려 주세요. lo~hi는 예상 연봉 범위(천 달러 단위)입니다.', agentSchema), parseAgent, { fast })
+      return r ?? rule
+    },
     async medical(ctx) {
       const rule = await ruleDecisions.medical(ctx)
       const s = ctx.injury

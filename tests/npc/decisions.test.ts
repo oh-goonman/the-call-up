@@ -3,6 +3,7 @@ import { weakestRatings } from '../../src/career/training'
 import type { Router, TaskKind } from '../../src/llm/route'
 import type { LlmRequest } from '../../src/llm/types'
 import { createNpcDecisions } from '../../src/npc/decisions'
+import { npcOf } from '../../src/npc/state'
 import type { InjurySpec } from '../../src/career/world'
 import { newWorld } from '../career/fixtures'
 
@@ -24,7 +25,7 @@ test('LLM 답이 유효하면 그 결정을 쓴다(5종)', async () => {
   const cand = [{ kind: 'change' as const, position: '2B' as const, reason: 'misfit' as const }]
   const { router } = fakeRouter(t => ({
     medical: { recoveryDays: 8, line: 'M' }, coach: { rating: weakest[3], line: 'C' }, front: { move: 'hold', line: 'F' },
-    manager: { pickIndex: 0, line: 'P' }, media: { popularityDelta: 2, line: 'D' }, }[t]))
+    manager: { pickIndex: 0, line: 'P' }, media: { popularityDelta: 2, line: 'D' }, agent: { line: 'A' } }[t]))
   const d = createNpcDecisions(w, router)
   expect(await d.medical({ injury: spec, fatigue: 50 })).toEqual({ recoveryDays: 8, line: 'M' })
   expect(await d.coachAdvice({ player: p, weakest })).toEqual({ rating: weakest[3], line: 'C' })
@@ -106,4 +107,41 @@ test('프런트: trade는 canTrade일 때만 쓰고 아니면 규칙으로, 규�
   expect(await d.front({ ...ctx, canTrade: true })).toEqual({ move: 'trade', line: '트레이드' })
   expect(await d.front({ ...ctx, canTrade: false })).toEqual(await ruleDecisions.front({ ...ctx, canTrade: false }))
   for (const perfBonus of [-100, 0, 100]) expect((await ruleDecisions.front({ ...ctx, perfBonus, canTrade: true })).move).not.toBe('trade')
+})
+
+const neg = { teamId: 'NYY', kind: 'fa' as const, round: 1, demand: { salaryK: 9000, years: 3 }, cap: { salaryK: 10000, years: 4 }, trust: 50 }
+
+test('negotiate: 유효한 답은 그대로 쓰고 task는 front, 상태는 그 팀 프런트 기준', async () => {
+  const { w } = me()
+  npcOf(w, 'front', 'NYY').trust = 77
+  const { router, seen } = fakeRouter(() => ({ action: 'counter', salaryK: 9500, years: 2, line: 'N' }))
+  expect(await createNpcDecisions(w, router).negotiate(neg)).toEqual({ action: 'counter', salaryK: 9500, years: 2, line: 'N' })
+  expect(seen[0].task).toBe('front')
+  const state = JSON.parse(seen[0].req.prompt.slice(0, seen[0].req.prompt.lastIndexOf('\n')))
+  expect(state).toMatchObject({ kind: 'fa', round: 1, demand: neg.demand, cap: neg.cap, trust: 50, npc: { trust: 77 } })
+})
+test('negotiate: router null·해석 실패·한도 밖 답은 규칙 결정', async () => {
+  const { w } = me()
+  const rule = await ruleDecisions.negotiate(neg)
+  const bad = [null, { action: 'sign' }, { action: 'counter', salaryK: 20000, years: 2, line: 'x' },
+    { action: 'counter', salaryK: 100, years: 2, line: 'x' }, { action: 'counter', salaryK: 9500, years: 5, line: 'x' }]
+  for (const a of bad) expect(await createNpcDecisions(w, fakeRouter(() => a).router).negotiate(neg)).toEqual(rule)
+  const over = { ...neg, demand: { salaryK: 12000, years: 3 } }
+  const d = createNpcDecisions(w, fakeRouter(() => ({ action: 'accept', salaryK: 12000, years: 3, line: 'x' })).router)
+  expect(await d.negotiate(over)).toEqual(await ruleDecisions.negotiate(over))
+})
+test('negotiate: 대사가 비면 결정과 어긋나지 않는 대사를 쓴다', async () => {
+  const { w } = me()
+  const d = createNpcDecisions(w, fakeRouter(() => ({ action: 'counter', salaryK: 9500, years: 2, line: ' ' })).router)
+  expect((await d.negotiate(neg)).line).toBe('저희는 2년, 연 950만 달러를 제안합니다.')
+})
+test('agentView: task agent·내 에이전트 이름, 실패하면 규칙 대사', async () => {
+  const { w } = me()
+  const { router, seen } = fakeRouter(() => ({ line: 'A' }))
+  expect(await createNpcDecisions(w, router).agentView({ lo: 8000, hi: 12000 })).toEqual({ line: 'A' })
+  expect(seen[0].task).toBe('agent')
+  expect(seen[0].req.prompt).toContain(w.me.agent.name)
+  expect(Object.keys(w.npcs)).toEqual(['agent'])
+  for (const a of [null, { line: '' }])
+    expect(await createNpcDecisions(w, fakeRouter(() => a).router).agentView({ lo: 8000, hi: 12000 })).toEqual({ line: '시장에서는 연 800만~1200만 달러 정도로 봅니다.' })
 })
