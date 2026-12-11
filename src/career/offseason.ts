@@ -60,9 +60,10 @@ export function applyFront(world: World, move: 'promote' | 'demote' | 'hold' | '
     if (c.ok) { moveMe(world, LEVELS[i - 1]); noteFront(world, 'demote'); note('demotion', `${shown()}(으)로 내려갑니다. ${line}`) }
     else if (c.reason === 'option') { dfa(world, world.me.teamId, world.me.playerId); note('dfa', `옵션이 남지 않아 40인에서 제외(DFA)됐습니다. ${line}`) }
     else if (!world.me.pendingConsent) { world.me.pendingConsent = { to: LEVELS[i - 1], reason: c.reason }; note('consent', '프런트가 마이너행을 요청합니다. 동의가 필요합니다') }
-  } else if (move === 'trade') {
+  } else if (move === 'trade' && !world.me.pendingTrade) {
     const t = tradeMe(world)
-    if (t) note('trade', `${teamDisplayName(t.to, world.me.level)}(으)로 트레이드됐습니다. ${line}`)
+    if (t?.pending) note('consent', `${teamDisplayName(t.to, world.me.level)} 트레이드를 추진합니다. 거부권이 있어 동의가 필요합니다`)
+    else if (t) note('trade', `${teamDisplayName(t.to, world.me.level)}(으)로 트레이드됐습니다. ${line}`)
     else note('news', '받겠다는 팀이 없습니다')
   }
 }
@@ -88,7 +89,7 @@ export function respondPosition(world: World, accept: boolean): void {
 }
 
 export function requestRetire(world: World): void {
-  world.me.retired = true; world.me.freeAgent = false; world.me.talks = []; world.me.choice = null
+  world.me.retired = true; world.me.freeAgent = false; world.me.talks = []; world.me.choice = null; world.me.pendingTrade = null
   payOutstanding(world)
   addNews(world, '은퇴를 선언했습니다')
 }

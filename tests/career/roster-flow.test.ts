@@ -238,7 +238,7 @@ test('canSendDown: 40인 밖 ok, 서비스 경계 859 ok·860 service, 옵션 �
   st.mlbDays = 859; expect(canSendDown(w, id)).toEqual({ ok: true })
   st.mlbDays = 860; expect(canSendDown(w, id)).toEqual({ ok: false, reason: 'service' })
   st.optionsUsed = OPTION_YEARS; expect(canSendDown(w, id)).toEqual({ ok: false, reason: 'option' })
-  st.noDemotion = true; expect(canSendDown(w, id)).toEqual({ ok: false, reason: 'clause' })
+  st.contract = { salaryK: 1000, yearsLeft: 1, noDemotion: true }; expect(canSendDown(w, id)).toEqual({ ok: false, reason: 'clause' })
   const out = w.clubs[clubKey(T, 'AAA')].find(x => !w.forty[T].includes(x))!
   w.status[out].optionsUsed = OPTION_YEARS
   expect(canSendDown(w, out)).toEqual({ ok: true })
@@ -306,7 +306,7 @@ test('프런트 demote + 서비스 5년·조항: DFA가 아니라 동의 요청'
   for (const reason of ['service', 'clause'] as const) {
     const w = newWorld(1)
     const id = toMlb(w); dayBeforeCheck(w)
-    if (reason === 'service') w.status[id].mlbDays = 860; else w.status[id].noDemotion = true
+    if (reason === 'service') w.status[id].mlbDays = 860; else w.status[id].contract = { salaryK: 1000, yearsLeft: 1, noDemotion: true }
     const ev = (await stepDay(w, { kind: 'rest' }, frontSays('demote'))).events
     expect(w.waivers).toEqual([])
     expect(w.me.pendingConsent).toMatchObject({ reason })
@@ -341,7 +341,7 @@ test('rebalanceOrg 뒤 40인이 클럽과 맞는다: 레벨을 섞어도 30개 �
 
 test('동의가 있어도 옵션 소진은 우회할 수 없다: moveMe(consented)는 noDemotion+옵션 소진에서 Error', () => {
   const w = newWorld(1)
-  const id = toMlb(w); w.status[id].noDemotion = true; w.status[id].optionsUsed = OPTION_YEARS
+  const id = toMlb(w); w.status[id].contract = { salaryK: 1000, yearsLeft: 1, noDemotion: true }; w.status[id].optionsUsed = OPTION_YEARS
   expect(() => moveMe(w, 'AAA', true)).toThrow()
   expect(w.me.level).toBe('MLB')
 })

@@ -31,7 +31,6 @@ export type PlayerStatus = {
   minorDays: number                        // 이번 시즌 40인 소속 마이너 일수
   optionsUsed: number                      // 소진한 옵션 연수
   il: { sinceDay: number; minDays: number; long: boolean } | null
-  noDemotion: boolean                      // 마이너 강등 거부 조항(계획 4C)
   outrighted: boolean                      // 아웃라이트로 40인에서 제외된 적 있음
   contract: Contract | null                // null = 기본 계약(40인이면 최저 연봉, 아니면 마이너 연봉)
 }
@@ -64,6 +63,8 @@ export type Talk = {
 }
 export type MyState = {
   playerId: string; teamId: string; level: Level; popularity: number      // 0~100
+  teamSince: number                        // 지금 구단에 온 해(10-5 거부권)
+  pendingTrade: { to: string; swapped: string } | null   // 거부권 때문에 동의를 기다리는 트레이드
   seasons: SeasonLine[]; awards: string[]
   routine: { gameDay: MyAction; offDay: MyAction }
   coachBonus: Rating | null
@@ -109,7 +110,7 @@ export const emptyPitch = (): PitchingLine => ({ outs: 0, h: 0, r: 0, bb: 0, k: 
 export const emptyStat = (): StatLine => ({ g: 0, gs: 0, bat: emptyBat(), pitch: emptyPitch(), field: 0 })
 export const freshStatus = (): PlayerStatus => ({
   fatigue: 0, injury: null, exp: {}, availableFromDay: -99, lastStartDay: -99, practice: [], adaptDays: 0, mlbSeasons: 0,
-  mlbDays: 0, seasonMlbDays: 0, minorDays: 0, optionsUsed: 0, il: null, noDemotion: false, outrighted: false, contract: null,
+  mlbDays: 0, seasonMlbDays: 0, minorDays: 0, optionsUsed: 0, il: null, outrighted: false, contract: null,
 })
 
 /** 선수 생성 화면의 미리보기와 실제 선수가 같도록 내 선수는 시드에서 따로 뽑는다. */
@@ -209,7 +210,7 @@ export function createWorld(input: { seed: number; me: MyPlayerInput }): World {
     year: 2027, dayIndex: 0, phase: 'season', offseasonWeek: 0,
     players, status, forty, clubs, standings, stats: {}, makeups: {},
     me: {
-      playerId: me.id, teamId: team.id, level, popularity: 20, seasons: [], awards: [],
+      playerId: me.id, teamId: team.id, level, popularity: 20, teamSince: 2027, pendingTrade: null, seasons: [], awards: [],
       routine: { gameDay: isP ? { kind: 'pitching' } : { kind: 'batting' }, offDay: { kind: 'rest' } },
       coachBonus: null, pendingOffer: null, pendingConsent: null, declined: 0, retired: false, styleChanged: { s1: false, s2: false, s3: false },
       agent: agentCandidates(input.seed)[input.me.agentIndex ?? 1], talks: [], earningsK: 0, payments: [], seasonContract: null, extensionAsked: 0, freeAgent: false, choice: null,

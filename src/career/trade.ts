@@ -1,9 +1,10 @@
 import { teamDisplayName, TEAMS, type Level } from '../data/teams'
+import { adjustTrust, remember } from '../npc/state'
 import type { Player } from '../sim/types'
 import { isFreeAgent, retarget } from './my-contract'
 import { overall } from './overall'
-import { swapPlayers } from './roster'
-import { TRADE_DEADLINE, TRADE_MARGIN, TRADES_PER_CHECK } from './rules'
+import { serviceYears, swapPlayers } from './roster'
+import { NEG_TRUST_VETO, TRADE_DEADLINE, TRADE_MARGIN, TRADES_PER_CHECK, VETO_SERVICE, VETO_TEAM_YEARS } from './rules'
 import { dateOfDay } from './schedule'
 import { addNews, clubKey, clubOf, worldRng, type World } from './world'
 
@@ -66,10 +67,21 @@ export function runTrades(world: World): { a: string; b: string }[] {
   return done
 }
 
-export const canTradeMe = (world: World): boolean => isTradeWindow(world) && !isFreeAgent(world) && idle(world, world.me.playerId)
+export const canTradeMe = (world: World): boolean => isTradeWindow(world) && !isFreeAgent(world) && !world.me.pendingTrade && idle(world, world.me.playerId)
 
-/** 내 선수를 다른 구단 선수와 맞바꾼다. 창이 닫혔거나 내 선수가 IL·웨이버 대기면 null. */
-export function tradeMe(world: World): { to: string; swapped: string } | null {
+export function hasVeto(world: World): boolean {
+  const st = world.status[world.me.playerId]
+  return !!st.contract?.noTrade || (serviceYears(st) >= VETO_SERVICE && world.year - world.me.teamSince >= VETO_TEAM_YEARS)
+}
+
+function moveByTrade(world: World, swapped: string): void {
+  swapPlayers(world, world.me.playerId, swapped)
+  world.me.pendingConsent = null; world.me.pendingOffer = null
+  retarget(world)
+}
+
+/** 내 선수를 다른 구단 선수와 맞바꾼다. 거부권이 있으면 보류(pending). 창이 닫혔거나 내 선수가 IL·웨이버 대기면 null. */
+export function tradeMe(world: World): { to: string; swapped: string; pending?: true } | null {
   const id = world.me.playerId, me = world.players[id]
   if (!canTradeMe(world)) return null
   const k = clubOf(world, id), mine = world.me.teamId, lv = k.slice(k.lastIndexOf(':') + 1) as Level
@@ -81,10 +93,27 @@ export function tradeMe(world: World): { to: string; swapped: string } | null {
       && gap(b) <= 0 && teamValue(world, mine, b) - teamValue(world, mine, id) >= 0)
     if (!bs.length) continue
     const b = bs.reduce((a, c) => (gap(c) > gap(a) || (gap(c) === gap(a) && byId(c, a) < 0) ? c : a))
-    swapPlayers(world, id, b)
-    world.me.pendingConsent = null; world.me.pendingOffer = null
-    retarget(world)
+    if (hasVeto(world)) { world.me.pendingTrade = { to: y, swapped: b }; return { to: y, swapped: b, pending: true } }
+    moveByTrade(world, b)
     return { to: y, swapped: b }
   }
   return null
+}
+
+/** 보류된 트레이드에 답한다. 그 사이 상대나 내 상황이 바뀌었으면 무산. 성사됐으면 true. */
+export function respondTrade(world: World, accept: boolean): boolean {
+  const t = world.me.pendingTrade
+  if (!t) return false
+  world.me.pendingTrade = null
+  if (!accept) {
+    adjustTrust(world, 'front', NEG_TRUST_VETO); remember(world, 'front', '트레이드를 거부함'); addNews(world, '트레이드를 거부했습니다')
+    return false
+  }
+  const id = world.me.playerId, lv = world.me.level
+  const ok = !world.me.retired && canTradeMe(world) && world.clubs[clubKey(t.to, lv)].includes(t.swapped)
+    && idle(world, t.swapped) && world.status[t.swapped].injury === null && sameKind(world.players[id], world.players[t.swapped])
+  if (!ok) { addNews(world, '상황이 바뀌어 트레이드가 무산됐습니다'); return false }
+  moveByTrade(world, t.swapped)
+  addNews(world, `${teamDisplayName(t.to, lv)}(으)로 트레이드됐습니다. 동의했습니다`)
+  return true
 }

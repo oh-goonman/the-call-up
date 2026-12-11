@@ -33,7 +33,7 @@ export function canSendDown(world: World, id: string): DemoteCheck {
   const t = TEAMS.find(t => world.clubs[clubKey(t.id, 'MLB')].includes(id))
   if (!t || !world.forty[t.id].includes(id)) return { ok: true }
   const st = world.status[id]
-  if (st.noDemotion) return { ok: false, reason: 'clause' }
+  if (st.contract?.noDemotion) return { ok: false, reason: 'clause' }
   if (optionsLeft(st) === 0) return { ok: false, reason: 'option' }
   if (serviceYears(st) >= CONSENT_SERVICE_YEARS) return { ok: false, reason: 'service' }
   return { ok: true }
@@ -67,8 +67,8 @@ export function swapPlayers(world: World, a: string, b: string, anyPosition = fa
     if (fb || level === 'MLB') addToForty(world, tb, a)
     if (fa || level === 'MLB') addToForty(world, ta, b)
   }
-  if (world.me.playerId === a) world.me.teamId = tb
-  else if (world.me.playerId === b) world.me.teamId = ta
+  const mine = world.me.playerId === a ? tb : world.me.playerId === b ? ta : null
+  if (mine !== null && mine !== world.me.teamId) { world.me.teamId = mine; world.me.teamSince = world.year; world.me.pendingTrade = null }
 }
 
 /** 같은 구단의 MLB 선수 `down`과 AAA 선수 `up`의 자리를 맞바꾸고 `up`을 40인에 넣는다(`down`의 40인 소속은 그대로). */

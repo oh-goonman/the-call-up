@@ -37,7 +37,7 @@ test('새 월드: 시즌·마이너 누적은 0이고 il은 null, 내 선수는 
   expect([w.status[w.me.playerId].mlbDays, w.status[w.me.playerId].optionsUsed]).toEqual([0, 0])
   for (const s of Object.values(w.status)) {
     expect([s.seasonMlbDays, s.minorDays]).toEqual([0, 0])
-    expect(s.il).toBeNull(); expect(s.noDemotion).toBe(false)
+    expect(s.il).toBeNull()
   }
 })
 
