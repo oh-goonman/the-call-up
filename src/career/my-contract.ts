@@ -3,12 +3,14 @@ import { TEAMS } from '../data/teams'
 import { marketEstimate } from './agents'
 import type { Decisions } from './decisions'
 import type { CareerEvent } from './events'
+import { LEVEL_MEAN } from './generate'
 import { replaceable } from './freeagents'
 import { marketValue, salaryOf } from './market'
 import { overall } from './overall'
 import { arbFair, arbFiling, counterAt, hearing, offerTerms, openTalk, sign, teamCap } from './negotiation'
-import { addToForty, serviceYears, swapPlayers } from './roster'
-import { AGENT_ASK, ARB_MIN_SERVICE, FA_OFFERS_MAX, MIN_SALARY_K } from './rules'
+import { moveMe } from './offseason'
+import { addToForty, removeFromForty, serviceYears, swapPlayers } from './roster'
+import { AGENT_ASK, ARB_MIN_SERVICE, FA_OFFERS_MAX, FA_RETIRE_AGE, MIN_SALARY_K, MINOR_OFFER_MARGIN, MINOR_OFFERS, MINOR_SALARY_K } from './rules'
 import { addNews, clubKey, type Talk, type World } from './world'
 
 /** 서비스 3~5년 만료: 구단 제출액을 첫 제시로 하는 연봉 조정. */
@@ -30,7 +32,7 @@ export function offerExtension(world: World): Talk | null {
 export function requestExtension(world: World): { ok: boolean; reason?: string } {
   const st = world.status[world.me.playerId]
   const no = (reason: string) => ({ ok: false, reason })
-  if (world.me.retired || world.phase !== 'season') return no('정규시즌 중에만 연장을 요청할 수 있습니다')
+  if (world.me.retired || world.me.freeAgent || world.phase !== 'season') return no('정규시즌 중에만 연장을 요청할 수 있습니다')
   if (world.me.extensionAsked === world.year) return no('올해는 이미 연장을 요청했습니다')
   if (serviceYears(st) < ARB_MIN_SERVICE) return no(`서비스 ${ARB_MIN_SERVICE}년부터 요청할 수 있습니다`)
   if (!st.contract || st.contract.yearsLeft > 2) return no('계약이 2년 이하로 남았을 때 요청할 수 있습니다')
@@ -102,13 +104,30 @@ export function retarget(world: World): void {
 
 export const isFreeAgent = (world: World): boolean => world.me.freeAgent && !world.me.retired
 
-/** 관심 있는 구단 중 한도가 높은 FA_OFFERS_MAX곳이 제안한다. 마감을 안 주면 3주차 또는 4주차. */
+/** 서명할 수 있는 FA 제안. */
+export const faOffers = (world: World): Talk[] => world.me.talks.filter(t => t.kind === 'fa' && (t.state === 'open' || t.state === 'final'))
+
+/** MLB 제안을 보낼 팀이 없는 선수에게 오는 마이너 계약 제안. */
+function minorOffers(world: World, deadline: (teamId: string) => number | null): Talk[] {
+  const p = world.players[world.me.playerId]
+  if (p.age >= FA_RETIRE_AGE || overall(p) < LEVEL_MEAN.AAA - MINOR_OFFER_MARGIN) return []
+  const key = (t: string) => hashSeed(world.seed, 'minorOffer', world.year, t)
+  const talks = TEAMS.map(t => t.id).sort((a, b) => key(a) - key(b) || (a < b ? -1 : 1)).slice(0, MINOR_OFFERS)
+    .map((teamId): Talk => ({ kind: 'fa', teamId, round: 0, state: 'final', terms: { years: 1, salaryK: MINOR_SALARY_K, minor: true }, history: [], deadlineWeek: deadline(teamId) }))
+  world.me.talks = [...world.me.talks.filter(t => !talks.some(m => m.teamId === t.teamId)), ...talks]
+  return talks
+}
+
+/** 관심 있는 구단 중 한도가 높은 FA_OFFERS_MAX곳이 제안하고, MLB 제안이 없으면 마이너 제안. 비시즌 밖에서는 마감이 없고, 비시즌은 마감을 안 주면 3주차 또는 4주차. */
 export function openFreeAgency(world: World, deadline?: number): Talk[] {
-  return TEAMS.map(t => ({ id: t.id, cap: teamCap(world, t.id, 'fa') }))
+  const due = (teamId: string) => world.phase !== 'offseason' ? null
+    : deadline ?? (createRng(hashSeed(world.seed, 'faDeadline', world.year, teamId)).next() < 0.5 ? 3 : 4)
+  const mlb = TEAMS.map(t => ({ id: t.id, cap: teamCap(world, t.id, 'fa') }))
     .filter(x => x.cap !== null)
     .sort((a, b) => b.cap!.salaryK - a.cap!.salaryK || (a.id < b.id ? -1 : 1))
     .slice(0, FA_OFFERS_MAX)
-    .flatMap(x => openTalk(world, 'fa', x.id, deadline ?? (createRng(hashSeed(world.seed, 'faDeadline', world.year, x.id)).next() < 0.5 ? 3 : 4)) ?? [])
+    .flatMap(x => openTalk(world, 'fa', x.id, due(x.id)) ?? [])
+  return faOffers(world).some(t => !t.terms.minor) ? mlb : minorOffers(world, due)
 }
 
 /** 내 포지션이 없는 클럽에서 내보낼 야수: 같은 포지션에 동료가 있는 선수를 먼저, 그중 overall 최저(동률 id). */
@@ -123,17 +142,25 @@ function weakestHitter(world: World, club: string): string | undefined {
 export function signWith(world: World, teamId: string): void {
   const talk = world.me.talks.find(t => t.kind === 'fa' && t.teamId === teamId)
   if (!talk || (talk.state !== 'open' && talk.state !== 'final') || !isFreeAgent(world)) throw new Error(`계약할 제시가 없습니다: ${teamId}`)
-  const me = world.me, id = me.playerId
+  const me = world.me, id = me.playerId, minor = !!talk.terms.minor
+  // 마이너 계약: 40인에서 빠져 AAA에서 새 팀 AAA 선수와 맞바꾼다
+  if (minor) {
+    removeFromForty(world, me.teamId, id)
+    if (me.level !== 'AAA') moveMe(world, 'AAA', true)
+  }
   if (teamId !== me.teamId) {
     const same = replaceable(world, teamId, world.players[id].position, me.level)
     const out = same ?? weakestHitter(world, clubKey(teamId, me.level))
     if (!out) throw new Error(`맞바꿀 선수가 없습니다: ${teamId}`)
     swapPlayers(world, id, out, same === null)
-    addToForty(world, teamId, id)
   }
+  if (minor) removeFromForty(world, teamId, id) // 상대가 40인이었으면 교환이 나를 40인에 넣는다
+  else addToForty(world, teamId, id)
   me.freeAgent = false; me.pendingConsent = null; me.pendingOffer = null
+  if (world.phase !== 'offseason') me.seasonContract = null // 시즌 중 FA: 버린 계약은 무효, 새 계약이 올해 지급된다
   me.talks = me.talks.filter(t => t.kind !== 'fa' || t === talk)
   sign(world, talk, talk.terms, 'FA 계약')
+  if (minor) world.status[id].contract!.minor = true // sign은 조항만 옮긴다
 }
 
 /** 내 포지션 선수를 영입한 팀은 열어 둔 제안을 거둔다. */

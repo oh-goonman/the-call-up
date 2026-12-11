@@ -38,8 +38,9 @@ export function settleContracts(world: World): ContractResult {
     const option = world.me.retired ? undefined : c.option
     // 구단 옵션·상호 옵션은 시장 가치가 옵션 연봉 이상일 때만 구단이 원한다
     if (option && (option.by === 'player' || marketValue(world, id) >= option.salaryK)) {
-      if (option.by === 'club') { st.contract = { salaryK: option.salaryK, yearsLeft: 1 }; myNews(id) }
-      else { st.contract = { salaryK: c.salaryK, yearsLeft: 1, option }; world.me.choice = { kind: 'option' } }
+      const kept = { ...(c.noTrade && { noTrade: true }), ...(c.noDemotion && { noDemotion: true }) }
+      if (option.by === 'club') { st.contract = { salaryK: option.salaryK, yearsLeft: 1, ...kept }; myNews(id) }
+      else { st.contract = { salaryK: c.salaryK, yearsLeft: 1, option, ...kept }; world.me.choice = { kind: 'option' } }
       return
     }
     const how = expireMine(world)

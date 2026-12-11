@@ -121,6 +121,6 @@ export function talkRows(world: World): { teamId: string; team: string; kind: st
   return world.me.talks.map(t => ({
     teamId: t.teamId, team: teamDisplayName(t.teamId, 'MLB'), kind: TALK_KIND_KO[t.kind], terms: termsLine(t.terms),
     // 마감 없는 시즌 중 요청은 closeTalks가 1주(0부터)로 본다. 화면 주차는 1부터
-    deadline: `비시즌 ${(t.deadlineWeek ?? 1) + 1}주차까지`, state: TALK_STATE_KO[t.state],
+    deadline: t.kind === 'fa' && t.deadlineWeek === null ? '서명해야 진행됩니다' : `비시즌 ${(t.deadlineWeek ?? 1) + 1}주차까지`, state: TALK_STATE_KO[t.state],
   }))
 }

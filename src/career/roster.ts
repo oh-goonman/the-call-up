@@ -68,7 +68,7 @@ export function swapPlayers(world: World, a: string, b: string, anyPosition = fa
     if (fa || level === 'MLB') addToForty(world, ta, b)
   }
   const mine = world.me.playerId === a ? tb : world.me.playerId === b ? ta : null
-  if (mine !== null && mine !== world.me.teamId) { world.me.teamId = mine; world.me.teamSince = world.year; world.me.pendingTrade = null }
+  if (mine !== null && mine !== world.me.teamId) { world.me.teamId = mine; world.me.teamSince = world.year + (world.phase === 'offseason' ? 1 : 0); world.me.pendingTrade = null } // 비시즌 이적은 다음 시즌부터 센다
 }
 
 /** 같은 구단의 MLB 선수 `down`과 AAA 선수 `up`의 자리를 맞바꾸고 `up`을 40인에 넣는다(`down`의 40인 소속은 그대로). */

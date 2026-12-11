@@ -7,7 +7,8 @@ import { playDay, type DayReport } from './day'
 import { buildSide } from './lineup'
 import { hitterValue } from './overall'
 import { stopEvent, type CareerEvent } from './events'
-import { applyFront, perfBonus } from './offseason'
+import { faOffers, isFreeAgent, openFreeAgency } from './my-contract'
+import { applyFront, perfBonus, retireUnsigned } from './offseason'
 import { settleSeasonMoney } from './money'
 import { clearIL, processIL, settleSeason } from './roster'
 import { runGmCheck } from './gm-ai'
@@ -103,9 +104,16 @@ export async function stepDay(world: World, action: MyAction, decisions: Decisio
   const me = world.me
   if (me.retired) return { report: null, events }
   if (world.phase === 'offseason') throw new Error('비시즌에는 advanceWeek를 써야 합니다')
+  const note = (kind: CareerEvent['kind'], text: string) => { addNews(world, text); events.push({ kind, text }) }
+  if (isFreeAgent(world)) {
+    if (faOffers(world).length) throw new Error('FA 상태입니다. 계약 화면에서 제안에 서명해야 진행할 수 있습니다')
+    // 제안을 모두 거절·결렬했으면 다시 받고, 부르는 팀이 정말 없으면 은퇴
+    if (openFreeAgency(world).length) note('offer', '새 FA 제안이 도착했습니다')
+    else retireUnsigned(world, note)
+    return { report: null, events }
+  }
   const why = validateAction(world, action)
   if (why) throw new Error(why)
-  const note = (kind: CareerEvent['kind'], text: string) => { addNews(world, text); events.push({ kind, text }) }
   const player = () => world.players[me.playerId], status = () => world.status[me.playerId]
 
   // 코치 신뢰도: 훈련하면 조금 오르고, 멀쩡한데 쉬면 조금 내린다
@@ -198,6 +206,7 @@ export async function fastForward(world: World, mode: FastMode, decisions: Decis
   while (days < 400) {
     if (world.me.retired) return { days, stoppedFor: 'retired' }
     if (world.phase === 'offseason') return { days, stoppedFor: 'phase' }
+    if (isFreeAgent(world) && faOffers(world).length) return { days, stoppedFor: 'offer' }
     const hasGame = todaysGame(world) !== null
     let action: MyAction = world.status[world.me.playerId].injury ? { kind: 'rest' } : hasGame ? world.me.routine.gameDay : world.me.routine.offDay
     if (validateAction(world, action) !== null) action = { kind: 'rest' }

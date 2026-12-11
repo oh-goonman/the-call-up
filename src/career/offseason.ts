@@ -11,13 +11,13 @@ import { jitterDist } from './generate'
 import { forceRetire, growWorld } from './growth'
 import { hitterValue, overall, pitcherValue } from './overall'
 import { acceptCandidate, declineCandidate, positionCandidates } from './positions'
-import { HITTER_SLOTS, PITCHER_COUNT } from './rules'
+import { HITTER_SLOTS, MIN_SALARY_K, PITCHER_COUNT } from './rules'
 import { buildSchedule } from './schedule'
 import { runFreeAgency } from './gm-ai'
 import { payOutstanding } from './money'
 import { canTradeMe, runTrades, tradeMe } from './trade'
 import { settleContracts } from './contracts'
-import { closeTalks, isFreeAgent, offerExtension, openFreeAgency, signWith, withdrawOffers } from './my-contract'
+import { closeTalks, faOffers, isFreeAgent, offerExtension, openFreeAgency, signWith, withdrawOffers } from './my-contract'
 import { dfa, settleWaivers } from './waivers'
 import { addToForty, canSendDown, optionsLeft, syncForty } from './roster'
 import { addNews, clubKey, statOf, worldRng, type World } from './world'
@@ -45,8 +45,11 @@ export function moveMe(world: World, to: Level, consented = false): void {
   world.clubs[target][world.clubs[target].indexOf(swap)] = id
   world.me.level = to
   // 40인 불변식: MLB로 오른 쪽(나 또는 맞바꾼 상대)을 40인에 넣는다. 내려간 쪽의 소속은 그대로.
-  if (to === 'MLB') addToForty(world, world.me.teamId, id)
-  else if (wasMlb) addToForty(world, world.me.teamId, swap)
+  if (to === 'MLB') {
+    addToForty(world, world.me.teamId, id)
+    if (world.status[id].contract?.minor) world.status[id].contract = { salaryK: MIN_SALARY_K, yearsLeft: 1 }
+    if (world.me.choice?.kind === 'outright') world.me.choice = null // MLB 계약을 지난 거부권으로 버리지 못하게
+  } else if (wasMlb) addToForty(world, world.me.teamId, swap)
 }
 
 /** 프런트 결정을 내 선수에게 적용한다. 강등이 막히면 동의 요청이나 소식으로 돌린다. */
@@ -160,17 +163,18 @@ function startNextSeason(world: World): void {
   world.me.choice = null
 }
 
+/** 부르는 팀이 없는 FA는 은퇴한다. */
+export function retireUnsigned(world: World, note: (kind: CareerEvent['kind'], text: string) => void): void {
+  world.me.retired = true; world.me.freeAgent = false; world.me.talks = []
+  payOutstanding(world)
+  note('retired', '계약해 주는 팀이 없어 은퇴합니다')
+}
+
 /** 다음 시즌 전까지 FA로 남았으면 최고 연봉 제안을 받아들이고, 부르는 팀이 없으면 은퇴한다. */
 function settleFreeAgent(world: World, note: (kind: CareerEvent['kind'], text: string) => void, events: CareerEvent[]): void {
-  const open = () => world.me.talks.filter(t => t.kind === 'fa' && (t.state === 'open' || t.state === 'final'))
-  if (!open().length) openFreeAgency(world)
-  const offers = open()
-  if (!offers.length) {
-    world.me.retired = true; world.me.freeAgent = false; world.me.talks = []
-    payOutstanding(world)
-    note('retired', '계약해 주는 팀이 없어 은퇴합니다')
-    return
-  }
+  if (!faOffers(world).length) openFreeAgency(world)
+  const offers = faOffers(world)
+  if (!offers.length) return retireUnsigned(world, note)
   signWith(world, offers.reduce((a, b) => (b.terms.salaryK > a.terms.salaryK ? b : a)).teamId)
   events.push({ kind: 'news', text: world.news[world.news.length - 1].text })
 }
@@ -188,7 +192,7 @@ export async function advanceWeek(world: World, decisions: Decisions): Promise<C
     growWorld(world)
     if (forceRetire(me(world))) { world.me.retired = true; world.me.talks = []; payOutstanding(world); note('retired', '더 이상 선수 생활을 이어가기 어렵습니다. 은퇴합니다') }
     const c = settleContracts(world)
-    if (world.me.choice) note('offer', world.me.choice.kind === 'option' ? '옵션을 행사할지 정해야 합니다. 다음 주까지 답하지 않으면 옵션 연봉이 시장 가치 이상일 때만 행사합니다'
+    if (world.me.choice && world.me.choice.kind !== 'outright') note('offer', world.me.choice.kind === 'option' ? '옵션을 행사할지 정해야 합니다. 다음 주까지 답하지 않으면 옵션 연봉이 시장 가치 이상일 때만 행사합니다'
       : '옵트아웃으로 FA가 될 수 있습니다. 다음 주까지 답하지 않으면 계약을 유지합니다')
     if (world.me.talks.some(t => t.kind === 'arbitration' && t.state === 'open')) note('offer', '구단이 연봉 조정 금액을 제출했습니다')
     if (isFreeAgent(world)) note('news', 'FA 자격을 얻었습니다')

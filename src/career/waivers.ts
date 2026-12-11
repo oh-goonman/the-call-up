@@ -1,7 +1,7 @@
 import { retarget } from './my-contract'
 import { overall } from './overall'
-import { CLAIM_MARGIN, DFA_DAYS } from './rules'
-import { addToForty, bestMinor, exchangeMlbAaa, isActiveMlb, removeFromForty, swapPlayers } from './roster'
+import { CLAIM_MARGIN, DFA_DAYS, OUTRIGHT_REFUSE_SERVICE } from './rules'
+import { addToForty, bestMinor, exchangeMlbAaa, isActiveMlb, removeFromForty, serviceYears, swapPlayers } from './roster'
 import type { CareerEvent } from './events'
 import { clubKey, type Waiver, type World } from './world'
 
@@ -58,7 +58,13 @@ export function resolveWaivers(world: World, o: { all?: boolean } = {}): { claim
 
 /** resolveWaivers 뒤 내 선수가 청구·아웃라이트됐으면 소식을 남긴다(시즌 중·비시즌 공용). */
 export function settleWaivers(world: World, note: (kind: CareerEvent['kind'], text: string) => void, o: { all?: boolean } = {}): void {
+  const st = world.status[world.me.playerId], again = st.outrighted
   const wv = resolveWaivers(world, o)
   if (wv.claimed.some(c => c.id === world.me.playerId)) note('trade', '웨이버 청구로 다른 구단으로 옮겼습니다')
-  if (wv.outrighted.includes(world.me.playerId)) note('demotion', '아웃라이트로 40인 명단에서 제외됐습니다')
+  if (!wv.outrighted.includes(world.me.playerId)) return
+  note('demotion', '아웃라이트로 40인 명단에서 제외됐습니다')
+  if (!world.me.retired && (again || serviceYears(st) >= OUTRIGHT_REFUSE_SERVICE)) {
+    world.me.choice = { kind: 'outright' }
+    note('consent', '아웃라이트를 거부하고 FA가 될 수 있습니다. 거부하면 남은 계약이 사라지고, 답하지 않으면 마이너에 남습니다')
+  }
 }
