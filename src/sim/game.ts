@@ -122,6 +122,7 @@ export function simulateGame(input: GameInput, rng: Rng): GameResult {
     let next: Player | undefined
     if (inning >= 9 && lead > 0 && lead <= 3) next = avail(f.plan.closerId)
     if (!next && (inning === 7 || inning === 8) && lead > 0) next = f.plan.setupIds.map(avail).find(Boolean)
+    if (!next && f.isStarter && inning <= 5) next = f.plan.longReliefIds.map(avail).find(Boolean)
     if (!next) next = f.plan.bullpenOrder.filter(id => id !== f.plan.closerId).map(avail).find(Boolean)
     if (!next) next = f.bullpen.find(p => !usedPitchers.has(p.id))
     if (!next) return // 남은 투수가 없으면 현재 투수가 계속 던진다
@@ -193,11 +194,11 @@ export function simulateGame(input: GameInput, rng: Rng): GameResult {
         }
       }
       // 대수비
-      if (inning >= 8 && f.runs > b.runs) {
+      if (inning >= f.plan.pinch.fromInning && lead > 0 && lead <= f.plan.pinch.maxRunDiff) {
         for (const sub of f.plan.pinch.defenseSubs) {
           const slot = f.order.findIndex(p => p.id === sub.outId)
           const inP = f.bench.find(p => p.id === sub.inId)
-          if (slot >= 0 && inP) { f.order[slot] = inP; f.bench = f.bench.filter(p => p !== inP) }
+          if (slot >= 0 && inP && canPlayAt(inP, f.positions[slot])) { f.order[slot] = inP; f.bench = f.bench.filter(p => p !== inP) }
         }
       }
 

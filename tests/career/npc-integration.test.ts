@@ -39,6 +39,7 @@ async function play(w: World, days: number, decisions: ReturnType<typeof createN
 
 test('쓰레기·예외 LLM이어도 하루 루프가 끝까지 돌고 월드가 규칙만 쓸 때와 같다', async () => {
   const base = newWorld(1), bad = newWorld(1), throws = newWorld(1)
+  for (const w of [base, bad, throws]) npcOf(w, 'manager') // LLM 경로만 프롬프트를 만들며 감독을 생성하므로, 경기 결과와 무관하게 비교되도록 미리 만든다
   await play(base, 30, ruleDecisions as never)
   const g = counted(garbage), l = counted(garbage)
   await play(bad, 30, createNpcDecisions(bad, router(g, l)))

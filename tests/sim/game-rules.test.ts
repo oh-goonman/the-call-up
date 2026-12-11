@@ -83,3 +83,40 @@ test('몸에 맞는 볼은 투수 기록에 남는다', () => {
   expect(bat).toBeGreaterThan(0)
   expect(pit).toBe(bat)
 })
+
+test('5회 이전에 선발이 내려가면 롱릴리프가 먼저 나온다', () => {
+  const r = createRng(51)
+  const home = makeSide(r, 'LAD')
+  const long = home.bullpen[home.bullpen.length - 1].id
+  home.startingPitcher = { ...home.startingPitcher, pitch: { ...home.startingPitcher.pitch!, stamina: 1 } }
+  home.plan = { ...home.plan, starterRunLimit: 8, starterPitchLimit: 60, longReliefIds: [long] }
+  const pen = new Set(home.bullpen.map(p => p.id))
+  let early = 0
+  for (let i = 0; i < 200; i++) {
+    const g = simulateGame({ home, away: makeSide(r, 'SF'), weather: indoor, postseason: false }, r)
+    if (g.pitching[home.startingPitcher.id].outs >= 15) continue // 6회 이후에 내려간 경기는 제외
+    early++
+    expect(Object.keys(g.pitching).find(id => pen.has(id))).toBe(long)
+  }
+  expect(early).toBeGreaterThan(30)
+})
+
+function defenseGames(maxRunDiff: number, skill: number) {
+  const r = createRng(61)
+  const side = makeSide(r, 'LAD')
+  const out = side.lineup.find(s => s.position === 'SS')!.player
+  const sub: Player = { ...side.bench[0], posSkill: Object.fromEntries(['C', '1B', '2B', '3B', 'SS', 'LF', 'CF', 'RF'].map(k => [k, skill])) as Player['posSkill'] }
+  side.bench = [sub, ...side.bench.slice(1)]
+  side.plan = { ...side.plan, pinch: { fromInning: 1, maxRunDiff, hitterIds: [], runnerIds: [], defenseSubs: [{ outId: out.id, inId: sub.id }] } }
+  let games = 0
+  for (let i = 0; i < 100; i++)
+    if ((simulateGame({ home: side, away: makeSide(r, 'SF'), weather: indoor, postseason: false }, r).fieldingChances[sub.id] ?? 0) > 0) games++
+  return games
+}
+test('대수비는 fromInning부터, 이기고 점수 차가 maxRunDiff 이하일 때만', () => {
+  expect(defenseGames(10, 100)).toBeGreaterThan(0)
+  expect(defenseGames(0, 100)).toBe(0)
+})
+test('대수비 선수가 그 포지션을 볼 수 없으면 넣지 않는다', () => {
+  expect(defenseGames(10, 0)).toBe(0)
+})
