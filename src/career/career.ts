@@ -256,24 +256,25 @@ export async function stepDay(world: World, action: MyAction, decisions: Decisio
 }
 
 /** 한 번에 최대 400일. 매일의 행동은 routine(경기 있는 날 gameDay, 없는 날 offDay, 부상 중이면 휴식). */
-export async function fastForward(world: World, mode: FastMode, decisions: Decisions): Promise<{ days: number; stoppedFor: CareerEvent['kind'] | 'done' }> {
+export async function fastForward(world: World, mode: FastMode, decisions: Decisions): Promise<{ days: number; stoppedFor: CareerEvent['kind'] | 'done'; events: CareerEvent[] }> {
   let days = 0
+  let events: CareerEvent[] = [] // 마지막으로 진행한 날의 것
   const startPhase = world.phase // seasonEnd: 정규시즌이면 포스트시즌 진입까지, 포스트시즌이면 비시즌까지
   while (days < 400) {
-    if (world.me.retired) return { days, stoppedFor: 'retired' }
-    if (world.phase === 'offseason') return { days, stoppedFor: 'phase' }
-    if (isFreeAgent(world) && faOffers(world).length) return { days, stoppedFor: 'offer' }
+    if (world.me.retired) return { days, stoppedFor: 'retired', events }
+    if (world.phase === 'offseason') return { days, stoppedFor: 'phase', events }
+    if (isFreeAgent(world) && faOffers(world).length) return { days, stoppedFor: 'offer', events }
     const hasGame = todaysGame(world) !== null
     let action: MyAction = world.status[world.me.playerId].injury ? { kind: 'rest' } : hasGame ? world.me.routine.gameDay : world.me.routine.offDay
     if (validateAction(world, action) !== null) action = { kind: 'rest' }
-    const { events } = await stepDay(world, action, decisions, { fast: true })
+    ;({ events } = await stepDay(world, action, decisions, { fast: true }))
     days++
     if (days % 7 === 0) await new Promise(r => setTimeout(r)) // 브라우저가 화면을 그릴 틈을 준다
     const ev = stopEvent(events)
-    if (ev) return { days, stoppedFor: ev.kind }
-    if (mode === 'nextGame' && hasGame) return { days, stoppedFor: 'done' }
-    if (mode === 'week' && days >= 7) return { days, stoppedFor: 'done' }
-    if (mode === 'seasonEnd' && world.phase !== startPhase) return { days, stoppedFor: 'done' }
+    if (ev) return { days, stoppedFor: ev.kind, events }
+    if (mode === 'nextGame' && hasGame) return { days, stoppedFor: 'done', events }
+    if (mode === 'week' && days >= 7) return { days, stoppedFor: 'done', events }
+    if (mode === 'seasonEnd' && world.phase !== startPhase) return { days, stoppedFor: 'done', events }
   }
-  return { days, stoppedFor: 'done' }
+  return { days, stoppedFor: 'done', events }
 }

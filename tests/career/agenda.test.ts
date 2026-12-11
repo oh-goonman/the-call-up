@@ -1,4 +1,4 @@
-import { canNextDay, canPlay, chooseTraining, currentItem, isDone, itemsFromEvents, nextDay, openDay, resolveItem, runDay } from '../../src/career/agenda'
+import { canNextDay, canPlay, chooseTraining, currentItem, isDone, itemsFromEvents, fastAgenda, nextDay, openDay, resolveItem, runDay } from '../../src/career/agenda'
 import { dayBrief, respondConsent, respondPosition, stepDay } from '../../src/career/career'
 import { ruleDecisions, type Decisions } from '../../src/career/decisions'
 import { openFreeAgency, signWith } from '../../src/career/my-contract'
@@ -266,4 +266,39 @@ test('마이너 계약 제안은 그렇게 알려 준다', async () => {
   talk.terms = { ...talk.terms, minor: true }
   await openDay(w, D)
   expect(currentItem(w)!.text).toContain('마이너 계약')
+})
+test('부상으로 멈추면 부상 항목이 있는 저녁 일정이 생긴다', async () => {
+  // 부상은 드물어서 나올 때까지 시드를 바꿔 가며 넘긴다
+  let w = newWorld(1), stoppedFor = ''
+  for (let seed = 1; seed <= 20 && stoppedFor !== 'injury'; seed++) {
+    w = newWorld(seed)
+    while (stoppedFor !== 'injury' && w.phase === 'season') {
+      delete w.agenda
+      stoppedFor = (await fastAgenda(w, 'seasonEnd', D)).stoppedFor
+    }
+  }
+  expect(stoppedFor).toBe('injury')
+  expect(w.agenda).toMatchObject({ stage: 'evening', planned: true, year: w.year })
+  expect(w.agenda!.items.some(i => i.from === 'medical')).toBe(true)
+}, 60_000)
+test('그냥 끝나면 일정이 없다', async () => {
+  const w = newWorld(1)
+  expect(await fastAgenda(w, 'nextGame', D)).toMatchObject({ stoppedFor: 'done' })
+  expect(w.agenda).toBeUndefined()
+})
+test('안 끝난 저녁 항목이 있으면 예외', async () => {
+  const w = newWorld(1)
+  await openDay(w, D); await clear(w); await runDay(w, D)
+  w.agenda!.items.push({ id: 'notice:99', kind: 'notice', title: '부상', text: 'x', done: false })
+  const before = JSON.stringify(w)
+  await expect(fastAgenda(w, 'week', D)).rejects.toThrow('저녁')
+  expect(JSON.stringify(w)).toBe(before)
+})
+test('아침 일정(훈련 선택 전)은 버리고 넘긴다', async () => {
+  const w = newWorld(1)
+  await openDay(w, D)
+  const day = w.dayIndex
+  const r = await fastAgenda(w, 'nextGame', D)
+  expect(r.days).toBeGreaterThan(0); expect(w.dayIndex).toBe(day + r.days)
+  expect(w.agenda).toBeUndefined()
 })

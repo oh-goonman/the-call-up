@@ -96,7 +96,7 @@ test('(RF3) 내 선수가 강제 은퇴하면 이후 진행 함수가 바로 반
   const week = w.offseasonWeek
   expect(await advanceWeek(w, ruleDecisions)).toEqual([]); expect(w.offseasonWeek).toBe(week)
   expect(await stepDay(w, rest, ruleDecisions)).toEqual({ report: null, events: [] })
-  expect(await fastForward(w, 'seasonEnd', ruleDecisions)).toEqual({ days: 0, stoppedFor: 'retired' })
+  expect(await fastForward(w, 'seasonEnd', ruleDecisions)).toEqual({ days: 0, stoppedFor: 'retired', events: [] })
 })
 test('requestRetire는 은퇴 처리하고 소식을 남긴다', () => {
   const w = newWorld(1); requestRetire(w)

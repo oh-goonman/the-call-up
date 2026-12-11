@@ -63,7 +63,7 @@ describe('outright 거부', () => {
     expect(faTalks(w).length).toBeGreaterThan(0)
     expect(faTalks(w).every(t => t.deadlineWeek === null && !t.terms.minor)).toBe(true)
     await expect(stepDay(w, { kind: 'rest' }, ruleDecisions)).rejects.toThrow('FA')
-    expect(await fastForward(w, 'seasonEnd', ruleDecisions)).toEqual({ days: 0, stoppedFor: 'offer' })
+    expect(await fastForward(w, 'seasonEnd', ruleDecisions)).toEqual({ days: 0, stoppedFor: 'offer', events: [] })
     expect(w.dayIndex).toBe(0)
     expect(requestExtension(w).ok).toBe(false)
   })

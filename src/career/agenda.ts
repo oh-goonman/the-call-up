@@ -1,10 +1,10 @@
 import { teamDisplayName } from '../data/teams'
 import type { NpcRole } from '../npc/state'
-import { askLineup, coachSession, dayBrief, logManager, stepDay } from './career'
+import { askLineup, coachSession, dayBrief, fastForward, logManager, stepDay, type FastMode } from './career'
 import { respondChoice } from './choices'
 import type { DayReport } from './day'
 import type { Decisions } from './decisions'
-import type { CareerEvent } from './events'
+import { stopEvent, type CareerEvent } from './events'
 import { snapshotSide, type ManagerCall, type SideSnapshot } from './lineup'
 import { faOffers, isFreeAgent } from './my-contract'
 import { respondConsent, respondPosition } from './offseason'
@@ -184,6 +184,16 @@ export const canNextDay = (world: World): boolean => world.agenda?.stage === 'ev
 export function nextDay(world: World): void {
   if (!canNextDay(world)) throw new Error('저녁 일정을 먼저 끝내야 합니다')
   delete world.agenda
+}
+
+/** 빠르게 넘기고, 이벤트 때문에 멈췄으면 그날의 저녁 일정을 띄운다. */
+export async function fastAgenda(world: World, mode: FastMode, decisions: Decisions): Promise<{ days: number; stoppedFor: CareerEvent['kind'] | 'done' }> {
+  if (world.agenda?.stage === 'evening' && currentItem(world)) throw new Error('저녁 일정을 먼저 끝내야 합니다')
+  delete world.agenda
+  const { days, stoppedFor, events } = await fastForward(world, mode, decisions)
+  const items = stopEvent(events) ? itemsFromEvents(world, events) : []
+  if (items.length) world.agenda = { year: world.year, dayIndex: world.dayIndex, stage: 'evening', planned: true, items, action: null, call: null, side: null, coached: false, report: null }
+  return { days, stoppedFor }
 }
 
 /** 대사(from)와 대답할 선택이 있는 이벤트만 일정 항목이 된다. 지금 일정 뒤에 붙일 항목을 돌려준다. */
