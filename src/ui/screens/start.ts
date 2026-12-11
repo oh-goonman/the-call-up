@@ -15,8 +15,8 @@ export function renderStart(ctx: Ctx): HTMLElement {
     h('h1', {}, '야구 커리어 게임'),
     h('p', {}, '선수 한 명으로 입단부터 은퇴까지, 하루씩 시즌을 보냅니다.'),
     h('div', { className: 'row' },
-      h('button', { onclick: () => ctx.go('create') }, '새 게임'),
-      h('button', { disabled: !hasSave(ctx.store), onclick: async () => {
+      h('button', { className: hasSave(ctx.store) ? '' : 'primary', onclick: () => ctx.go('create') }, '새 게임'),
+      h('button', { className: hasSave(ctx.store) ? 'primary' : '', disabled: !hasSave(ctx.store), onclick: async () => {
         const r = await loadWorld(ctx.store)
         if (!r) return ctx.say('저장된 게임이 없습니다')
         if (!r.ok) return ctx.say(SAVE_MESSAGES[r.reason])

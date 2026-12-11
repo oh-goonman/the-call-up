@@ -27,7 +27,7 @@ function llmPanel(ctx: Ctx): HTMLElement {
     text('Ollama 주소', () => d.ollamaUrl, v => { d.ollamaUrl = v }),
     text('Ollama 모델', () => d.ollamaModel, v => { d.ollamaModel = v }),
     h('div', { className: 'row' },
-      h('button', { onclick: () => { const e = settingsErrors(d); if (e.length) return ctx.say(e.join(' ')); ctx.setSettings(d); draft = null; ctx.say('LLM 설정을 저장했습니다') } }, 'LLM 설정 저장'),
+      h('button', { className: 'secondary', onclick: () => { const e = settingsErrors(d); if (e.length) return ctx.say(e.join(' ')); ctx.setSettings(d); draft = null; ctx.say('LLM 설정을 저장했습니다') } }, 'LLM 설정 저장'),
       h('button', { onclick: ping('local') }, '로컬 연결 확인(저장한 설정)'), h('button', { onclick: ping('gemini') }, 'Gemini 연결 확인(저장한 설정)')),
     status,
     h('p', { className: 'note' }, '무료 플랜에서는 보낸 내용이 Google 제품 개선에 쓰일 수 있습니다(보내는 내용은 게임 상태뿐입니다).'),

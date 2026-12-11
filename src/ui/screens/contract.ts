@@ -85,7 +85,7 @@ function choicePanel(ctx: Ctx): HTMLElement | null {
   const answer = (yes: boolean) => act(ctx, () => { respondChoice(w, yes); return w.news.at(-1)!.text })
   return h('section', { className: 'offer' },
     h('h3', {}, title), h('p', {}, CHOICE_TEXT[choice.kind]),
-    h('button', { disabled: ctx.ui.busy, onclick: () => answer(true) }, yesLabel),
+    h('button', { className: 'secondary', disabled: ctx.ui.busy, onclick: () => answer(true) }, yesLabel),
     h('button', { disabled: ctx.ui.busy, onclick: () => answer(false) }, '거절'))
 }
 
@@ -100,7 +100,7 @@ function agentSelect(ctx: Ctx): HTMLElement {
 
 function talkPanel(ctx: Ctx, talk: Talk, row: ReturnType<typeof talkRows>[number]): HTMLElement {
   const w = ctx.world!, id = talk.teamId, busy = ctx.ui.busy
-  const button = (label: string, onclick: () => void) => h('button', { disabled: busy, onclick }, label)
+  const button = (label: string, onclick: () => void, className?: string) => h('button', { className, disabled: busy, onclick }, label)
   const accept = () => act(ctx, () => { if (talk.kind === 'fa') signWith(w, id); else acceptTalk(w, id); return '계약이 확정됐습니다.' })
   const reject = () => act(ctx, () => { rejectTalk(w, id); return talk.kind === 'arbitration' ? '청문회에서 연봉이 정해졌습니다.' : '제안을 거절했습니다.' })
 
@@ -128,7 +128,7 @@ function talkPanel(ctx: Ctx, talk: Talk, row: ReturnType<typeof talkRows>[number
     talk.state === 'open' ? h('div', { className: 'row' }, years, ' 연 ', salary, ' M$ ',
       button('요청', request),
       button('위임', () => act(ctx, async () => { await delegate(w, id, createNpcDecisions(w, ctx.router)); return resultText(w, id) }))) : null,
-    talk.state === 'open' || talk.state === 'final' ? h('div', { className: 'row' }, button('수락', accept), button('거절', reject)) : null)
+    talk.state === 'open' || talk.state === 'final' ? h('div', { className: 'row' }, button('수락', accept, 'secondary'), button('거절', reject)) : null)
 }
 
 export function renderContract(ctx: Ctx): HTMLElement {

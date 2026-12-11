@@ -69,7 +69,7 @@ export function renderCreate(ctx: Ctx): HTMLElement {
     h('h3', {}, isP ? '투구 스타일' : '타격 스타일'), ...styles,
     h('h3', {}, '시작 능력치 미리보기'), previewBox,
     h('div', { className: 'row' },
-      h('button', { onclick: () => {
+      h('button', { className: 'primary', onclick: () => {
         if (!i.name.trim()) return ctx.say('이름을 입력하세요')
         try { ctx.setWorld(createWorld({ seed: d.seed, me: { ...i, name: i.name.trim() } })); draft = null; ctx.go('day') }
         catch (e) { ctx.say(e instanceof Error ? e.message : '선수를 만들 수 없습니다') }
