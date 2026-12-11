@@ -54,6 +54,7 @@ export type Contract = Omit<Clauses, 'optOutAfter'> & {
   salaryK: number; yearsLeft: number; minor?: boolean
   optOutAt?: number                                                         // 정산 뒤 yearsLeft가 이 값이면 옵트아웃 가능
 }
+export type Choice = { kind: 'option' | 'optout' | 'outright' }          // 선수의 답을 기다리는 선택
 export type Talk = {
   kind: 'arbitration' | 'extension' | 'fa'; teamId: string; round: number   // 끝난 주고받기 수 0~3
   state: 'open' | 'final' | 'agreed' | 'failed'                             // final = 수락/거절만 가능
@@ -78,6 +79,7 @@ export type MyState = {
   seasonContract: Contract | null          // 시즌 중 연장했을 때 올해 적용되는 옛 계약
   extensionAsked: number                   // 마지막으로 연장 요청한 해, 0=없음
   freeAgent: boolean
+  choice: Choice | null
 }
 export type Waiver = { id: string; teamId: string; sinceDay: number }
 export type Phase = 'season' | 'postseason' | 'offseason'
@@ -210,7 +212,7 @@ export function createWorld(input: { seed: number; me: MyPlayerInput }): World {
       playerId: me.id, teamId: team.id, level, popularity: 20, seasons: [], awards: [],
       routine: { gameDay: isP ? { kind: 'pitching' } : { kind: 'batting' }, offDay: { kind: 'rest' } },
       coachBonus: null, pendingOffer: null, pendingConsent: null, declined: 0, retired: false, styleChanged: { s1: false, s2: false, s3: false },
-      agent: agentCandidates(input.seed)[input.me.agentIndex ?? 1], talks: [], earningsK: 0, payments: [], seasonContract: null, extensionAsked: 0, freeAgent: false,
+      agent: agentCandidates(input.seed)[input.me.agentIndex ?? 1], talks: [], earningsK: 0, payments: [], seasonContract: null, extensionAsked: 0, freeAgent: false, choice: null,
     },
     freeAgents: [], waivers: [], npcs: {}, postseason: null, allStars: null, lastAwards: null, news: [],
     schedule: buildSchedule(createRng(scheduleSeed)),

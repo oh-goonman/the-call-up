@@ -1,8 +1,8 @@
 import { createRng, hashSeed } from '../sim/rng'
 import { TEAMS } from '../data/teams'
+import { expireMine } from './choices'
 import { releaseToPool } from './freeagents'
 import { marketValue } from './market'
-import { openArbitration } from './my-contract'
 import { overall } from './overall'
 import { ARB_FACTOR, ARB_MIN_SERVICE, FA_SERVICE_YEARS, MIN_SALARY_K } from './rules'
 import { serviceYears } from './roster'
@@ -28,6 +28,27 @@ export function settleContracts(world: World): ContractResult {
     out.push({ id, salary, text: `${world.players[id].name} 선수가 ${kind}로 자유계약 선수가 되었습니다` })
   }
 
+  /** 내 선수는 40인 밖이어도 정산한다. 옵트아웃·옵션은 선택지가 된다. */
+  const settleMine = (id: string) => {
+    const st = world.status[id], c = st.contract!
+    if (--c.yearsLeft > 0) {
+      if (c.yearsLeft === c.optOutAt && !world.me.retired) world.me.choice = { kind: 'optout' }
+      return
+    }
+    const option = world.me.retired ? undefined : c.option
+    // 구단 옵션·상호 옵션은 시장 가치가 옵션 연봉 이상일 때만 구단이 원한다
+    if (option && (option.by === 'player' || marketValue(world, id) >= option.salaryK)) {
+      if (option.by === 'club') { st.contract = { salaryK: option.salaryK, yearsLeft: 1 }; myNews(id) }
+      else { st.contract = { salaryK: c.salaryK, yearsLeft: 1, option }; world.me.choice = { kind: 'option' } }
+      return
+    }
+    const how = expireMine(world)
+    if (how === 'renewed') { r.renewed.push(id); myNews(id) }
+    else if (how === 'arbitration') r.arbitrated.push(id)
+  }
+  const myId = world.me.playerId
+  if (world.status[myId].contract) { done.add(myId); settleMine(myId) }
+
   for (let ids = pending(); ids.length; ids = pending()) {
     for (const id of ids) {
       done.add(id)
@@ -45,18 +66,9 @@ export function settleContracts(world: World): ContractResult {
       }
       if (--st.contract.yearsLeft > 0) continue
       const old = st.contract.salaryK, mv = marketValue(world, id)
-      if (mine && svc < FA_SERVICE_YEARS) {
-        set(old, 1); r.arbitrated.push(id); openArbitration(world)
-        continue
-      }
       if (svc < FA_SERVICE_YEARS) {
         if (mv < old * 0.5) { r.nonTendered.push(id); release(id, team, old, '논텐더'); continue }
         set(Math.max(old, Math.round(mv * ARB_FACTOR[svc - ARB_MIN_SERVICE])), 1); r.arbitrated.push(id)
-      } else if (mine) {
-        // 소속 구단에 1년 묶어 둔 채 시장에 나간다. 팀 선택은 signWith
-        set(old, 1)
-        if (!world.me.retired) world.me.freeAgent = true
-        continue
       } else {
         const pitcher = world.players[id].position === 'P'
         const mates = world.clubs[clubKey(team, 'MLB')].filter(q => (world.players[q].position === 'P') === pitcher)
@@ -65,7 +77,6 @@ export function settleContracts(world: World): ContractResult {
         if (rng.next() < (better < mates.length / 2 ? 0.7 : 0.25)) { set(mv, 1 + Math.floor(rng.next() * 5)); r.renewed.push(id) }
         else { release(id, team, old, 'FA'); continue }
       }
-      if (mine) myNews(id)
     }
   }
   out.sort((a, b) => b.salary - a.salary || (a.id < b.id ? -1 : 1))

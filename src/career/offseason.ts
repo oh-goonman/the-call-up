@@ -1,4 +1,5 @@
 import { createRng } from '../sim/rng'
+import { defaultChoice } from './choices'
 import { perfBonus } from './perf'
 import { LEVELS, teamDisplayName, TEAMS, type Level } from '../data/teams'
 import { BASE_DIST, BATTER_STYLES, PITCHER_STYLES } from '../sim/styles'
@@ -87,7 +88,7 @@ export function respondPosition(world: World, accept: boolean): void {
 }
 
 export function requestRetire(world: World): void {
-  world.me.retired = true; world.me.freeAgent = false; world.me.talks = []
+  world.me.retired = true; world.me.freeAgent = false; world.me.talks = []; world.me.choice = null
   payOutstanding(world)
   addNews(world, '은퇴를 선언했습니다')
 }
@@ -155,6 +156,7 @@ function startNextSeason(world: World): void {
   world.me.styleChanged = { s1: false, s2: false, s3: false }
   world.me.coachBonus = null
   world.me.talks = []
+  world.me.choice = null
 }
 
 /** 다음 시즌 전까지 FA로 남았으면 최고 연봉 제안을 받아들이고, 부르는 팀이 없으면 은퇴한다. */
@@ -185,10 +187,13 @@ export async function advanceWeek(world: World, decisions: Decisions): Promise<C
     growWorld(world)
     if (forceRetire(me(world))) { world.me.retired = true; world.me.talks = []; payOutstanding(world); note('retired', '더 이상 선수 생활을 이어가기 어렵습니다. 은퇴합니다') }
     const c = settleContracts(world)
+    if (world.me.choice) note('offer', world.me.choice.kind === 'option' ? '옵션을 행사할지 정해야 합니다. 다음 주까지 답하지 않으면 옵션 연봉이 시장 가치 이상일 때만 행사합니다'
+      : '옵트아웃으로 FA가 될 수 있습니다. 다음 주까지 답하지 않으면 계약을 유지합니다')
     if (world.me.talks.some(t => t.kind === 'arbitration' && t.state === 'open')) note('offer', '구단이 연봉 조정 금액을 제출했습니다')
     if (isFreeAgent(world)) note('news', 'FA 자격을 얻었습니다')
     if (!world.me.retired) note('news', `계약 정산: 재계약 ${c.renewed.length}명, 연봉 조정 ${c.arbitrated.length}명, 논텐더 ${c.nonTendered.length}명, FA ${c.freeAgents.length}명`)
   } else if (week === 2) {
+    defaultChoice(world) // FA 제안을 열기 전에 답이 없는 선택을 끝낸다
     for (const t of TEAMS) rebalanceOrg(world, t.id)
     const p = me(world)
     if (isFreeAgent(world)) {
