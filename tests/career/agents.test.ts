@@ -12,7 +12,7 @@ it('agentIndex가 me.agent를 정하고 월드의 나머지는 같다', () => {
   expect(b.me.agent).toEqual(agentCandidates(1)[2])
   expect(b.rngState).toBe(a.rngState)
   expect(b.players).toEqual(a.players)
-  expect(b.me).toMatchObject({ talks: [], earningsK: 0, extensionAsked: 0, freeAgent: false })
+  expect(b.me).toMatchObject({ talks: [], entry: a.me.entry, extensionAsked: 0, freeAgent: false })
 })
 it('평가 범위는 시장 가치를 품고, 실력이 좋을수록 좁다', () => {
   const w = newWorld(1)

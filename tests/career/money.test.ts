@@ -10,6 +10,7 @@ import { newWorld } from './fixtures'
 function setup(contract: Contract | null = null) {
   const w = newWorld(1)
   w.me.agent.feePct = 0
+  w.me.earningsK = 0 // 입단 계약금 제외
   w.me.level = 'MLB'
   w.status[w.me.playerId].contract = contract
   return w

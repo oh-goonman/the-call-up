@@ -17,6 +17,7 @@ import { newWorld } from './fixtures'
 /** 40인에 든 MLB급 내 선수. */
 function setup(years = 4, salaryK = 1000, yearsLeft = 1) {
   const w = newWorld(), me = w.me.playerId, bat = w.players[me].bat
+  w.me.earningsK = 0 // 입단 계약금 제외
   for (const k of Object.keys(bat) as (keyof typeof bat)[]) bat[k] = 70
   addToForty(w, clubOf(w, me).split(':')[0], me)
   w.status[me].mlbDays = years * SERVICE_DAYS_PER_YEAR

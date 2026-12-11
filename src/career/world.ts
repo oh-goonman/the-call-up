@@ -5,6 +5,7 @@ import type { BattingLine, PitchingLine } from '../sim/game'
 import { createMyPlayer, generatePlayer, type MyPlayerInput } from './generate'
 import { overall } from './overall'
 import { agentCandidates } from './agents'
+import { entryFor, initialDraftOrder } from './draft'
 import type { AwardResult } from './awards'
 import type { PostseasonState } from './postseason'
 import type { PositionCandidate } from './positions'
@@ -12,7 +13,7 @@ import type { NpcState } from '../npc/state'
 import { ARB_MIN_SERVICE, CONTRACT_MAX_YEARS, FA_SERVICE_YEARS, HITTER_SLOTS, MIN_SALARY_K, OPTION_YEARS, PITCHER_COUNT, ROSTER_FORTY, SERVICE_DAYS_PER_YEAR } from './rules'
 import { buildSchedule, type ScheduleDay, type ScheduledGame } from './schedule'
 
-export const SAVE_VERSION = 7
+export const SAVE_VERSION = 8
 export type ClubKey = string
 export const clubKey = (teamId: string, level: Level): ClubKey => `${teamId}:${level}`
 export type Rating = BatRating | PitchRating
@@ -61,6 +62,7 @@ export type Talk = {
   history: { by: 'me' | 'team'; terms: Terms; line: string }[]
   deadlineWeek: number | null
 }
+export type Entry = { kind: 'draft' | 'intl' | 'free'; round: number; pick: number; bonusK: number }   // draft가 아니면 round·pick 0
 export type MyState = {
   playerId: string; teamId: string; level: Level; popularity: number      // 0~100
   teamSince: number                        // 지금 구단에 온 해(10-5 거부권)
@@ -76,6 +78,7 @@ export type MyState = {
   agent: Agent
   talks: Talk[]
   earningsK: number
+  entry: Entry
   payments: { year: number; amountK: number }[]   // 앞으로 받을 계약금·유예분(수수료 떼기 전)
   seasonContract: Contract | null          // 시즌 중 연장했을 때 올해 적용되는 옛 계약
   extensionAsked: number                   // 마지막으로 연장 요청한 해, 0=없음
@@ -93,6 +96,7 @@ export type World = {
   stats: Record<string, StatLine>
   makeups: Record<number, ScheduledGame[]>
   me: MyState
+  draftOrder: string[]                     // 30개 팀 id, 지명 순서
   freeAgents: string[]                     // 자유계약 풀(어느 클럽에도 속하지 않은 선수 id)
   waivers: Waiver[]                        // DFA 뒤 웨이버 대기 중인 선수
   npcs: Record<string, NpcState>           // `${teamId}:${role}` → NPC. 처음 만날 때 만든다
@@ -164,9 +168,13 @@ export function createWorld(input: { seed: number; me: MyPlayerInput }): World {
   }
 
   const level = startLevel(input.me.age)
-  const team = pick(rng, TEAMS)
-  const key = clubKey(team.id, level)
+  const randomTeam = pick(rng, TEAMS) // 드래프트여도 뽑아 난수 흐름을 유지한다
   const me = unique(createMyPlayer(myRng(input.seed), input.me, level))
+  const entry = entryFor(me, level)
+  const draftOrder = initialDraftOrder(input.seed)
+  const team = entry.kind === 'draft' ? TEAMS.find(t => t.id === draftOrder[(entry.pick - 1) % TEAMS.length])! : randomTeam
+  const key = clubKey(team.id, level)
+  const agent = agentCandidates(input.seed)[input.me.agentIndex ?? 1]
   const isP = me.position === 'P'
   const ids = clubs[key]
   const out = ids.filter(id => (players[id].position === 'P') === isP).reduce((a, b) => (overall(players[b]) < overall(players[a]) ? b : a))
@@ -213,12 +221,15 @@ export function createWorld(input: { seed: number; me: MyPlayerInput }): World {
       playerId: me.id, teamId: team.id, level, popularity: 20, teamSince: 2027, pendingTrade: null, seasons: [], awards: [],
       routine: { gameDay: isP ? { kind: 'pitching' } : { kind: 'batting' }, offDay: { kind: 'rest' } },
       coachBonus: null, pendingOffer: null, pendingConsent: null, declined: 0, retired: false, styleChanged: { s1: false, s2: false, s3: false },
-      agent: agentCandidates(input.seed)[input.me.agentIndex ?? 1], talks: [], earningsK: 0, payments: [], seasonContract: null, extensionAsked: 0, freeAgent: false, choice: null,
+      agent, talks: [], entry, earningsK: Math.round(entry.bonusK * (1 - agent.feePct / 100)), payments: [], seasonContract: null, extensionAsked: 0, freeAgent: false, choice: null,
     },
-    freeAgents: [], waivers: [], npcs: {}, postseason: null, allStars: null, lastAwards: null, news: [],
+    draftOrder, freeAgents: [], waivers: [], npcs: {}, postseason: null, allStars: null, lastAwards: null, news: [],
     schedule: buildSchedule(createRng(scheduleSeed)),
   }
-  addNews(world, `${teamDisplayName(team.id, level)}에 입단했습니다`)
+  const club = teamDisplayName(team.id, level)
+  addNews(world, entry.kind === 'draft' ? `${club}에 전체 ${entry.pick}순위(${entry.round}라운드)로 지명되어 입단했습니다`
+    : entry.kind === 'intl' ? `${club} 구단과 국제 계약을 맺고 입단했습니다`
+    : `${club}에 입단했습니다`)
   world.rngState = rng.getState()
   return world
 }
