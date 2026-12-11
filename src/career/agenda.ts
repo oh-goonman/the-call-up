@@ -16,7 +16,7 @@ import type { Choice, MyAction, Talk, World } from './world'
 export type AgendaKind = 'meeting' | 'training' | 'game' | 'notice' | 'position' | 'consent' | 'trade' | 'choice' | 'talk'
 export type AgendaItem = { id: string; kind: AgendaKind; from?: NpcRole; title: string; text: string; done: boolean; ref?: string }
 export type Agenda = {
-  year: number; dayIndex: number; stage: 'morning' | 'evening'; items: AgendaItem[]
+  year: number; dayIndex: number; stage: 'morning' | 'evening'; planned: boolean; items: AgendaItem[]
   action: MyAction | null; call: ManagerCall | null; side: SideSnapshot | null; coached: boolean; report: DayReport | null
 }
 
@@ -40,7 +40,7 @@ const live = (t: Talk) => t.state === 'open' || t.state === 'final'
 
 function addTalks(world: World, items: AgendaItem[], talks: Talk[]): void {
   for (const t of talks)
-    add(items, 'talk', `${teamDisplayName(t.teamId, 'MLB')}의 제안: 연봉 ${Math.round(t.terms.salaryK / 10)}만 달러, ${t.terms.years}년`, { from: 'front', ref: talkRef(world, t) })
+    add(items, 'talk', `${teamDisplayName(t.teamId, 'MLB')}의 ${t.terms.minor ? '마이너 계약 ' : ''}제안: 연봉 ${Math.round(t.terms.salaryK / 10)}만 달러, ${t.terms.years}년`, { from: 'front', ref: talkRef(world, t) })
 }
 
 function pendingText(world: World, kind: 'position' | 'consent' | 'trade' | 'choice'): string {
@@ -51,25 +51,47 @@ function pendingText(world: World, kind: 'position' | 'consent' | 'trade' | 'cho
   return CHOICE_TEXT[me.choice!.kind]
 }
 
-/** 오늘 아침 일정. 이미 있으면 그대로 돌려준다. */
+const BLOCKING: AgendaKind[] = ['trade', 'consent', 'choice']
+
+/**
+ * 오늘 아침 일정. 이적·통보·계약 선택이 남아 있으면 그것(과 협상)만 담고 planned가 false다.
+ * 그 항목들을 끝낸 뒤 다시 부르면 그때의 팀으로 나머지를 붙인다.
+ */
 export async function openDay(world: World, decisions: Decisions): Promise<Agenda> {
-  if (world.agenda) return world.agenda
+  const old = world.agenda
+  const a = old && (old.stage === 'evening' || (old.year === world.year && old.dayIndex === world.dayIndex)) ? old : startDay(world)
+  if (a.stage === 'morning' && !a.planned && a.items.every(i => !BLOCKING.includes(i.kind) || isDone(world, i))) await planDay(world, a, decisions)
+  return (world.agenda = a)
+}
+
+function pend(world: World, items: AgendaItem[], kind: 'position' | 'consent' | 'trade' | 'choice', from: NpcRole): void {
+  add(items, kind, pendingText(world, kind), { from })
+}
+
+function startDay(world: World): Agenda {
   const me = world.me
   if (me.retired || world.phase === 'offseason') throw new Error('일정을 만들 수 없는 때입니다')
   const items: AgendaItem[] = []
-  const a: Agenda = { year: world.year, dayIndex: world.dayIndex, stage: 'morning', items, action: null, call: null, side: null, coached: false, report: null }
-  if (isFreeAgent(world)) {
-    addTalks(world, items, faOffers(world))
-    return (world.agenda = a)
+  if (!isFreeAgent(world)) {
+    if (me.pendingTrade) pend(world, items, 'trade', 'front')
+    if (me.pendingConsent) pend(world, items, 'consent', 'front')
+    if (me.choice) pend(world, items, 'choice', 'front')
+    addTalks(world, items, me.talks.filter(t => live(t) && !me.seenTalks?.includes(talkRef(world, t))))
   }
-  const pending = (kind: 'position' | 'consent' | 'trade' | 'choice', from: NpcRole) => add(items, kind, pendingText(world, kind), { from })
-  if (me.pendingTrade) pending('trade', 'front')
-  if (me.pendingConsent) pending('consent', 'front')
-  if (me.choice) pending('choice', 'front')
-  addTalks(world, items, me.talks.filter(t => live(t) && !me.seenTalks?.includes(talkRef(world, t))))
+  return { year: world.year, dayIndex: world.dayIndex, stage: 'morning', planned: false, items, action: null, call: null, side: null, coached: false, report: null }
+}
 
+async function planDay(world: World, a: Agenda, decisions: Decisions): Promise<void> {
+  const me = world.me, items = a.items
+  // 다른 곳에서 답한 선택이 나중에 되살아나지 않게
+  for (const i of items) if (BLOCKING.includes(i.kind)) i.done = true
+  if (isFreeAgent(world)) {
+    addTalks(world, items, faOffers(world).filter(t => !items.some(i => i.ref === talkRef(world, t))))
+    a.planned = true
+    return
+  }
   const { game, injury } = dayBrief(world)
-  const playing = game && !game.weather?.rain ? game : null
+  const playing = !injury && game && !game.weather?.rain ? game : null
   const l = playing ? await askLineup(world, decisions) : null
   if (l) {
     a.call = l.call; a.side = snapshotSide(l.side)
@@ -77,13 +99,13 @@ export async function openDay(world: World, decisions: Decisions): Promise<Agend
     const w = playing!.weather!
     add(items, 'meeting', `${l.event.text}\n${playing!.opponent} · ${playing!.home ? '홈' : '원정'} · ${w.indoor ? '실내' : `${w.tempC}℃`}`)
   }
-  if (me.pendingOffer) pending('position', 'manager')
+  if (me.pendingOffer) pend(world, items, 'position', 'manager')
   if (injury) {
     a.action = { kind: 'rest' }
     add(items, 'notice', `${injury}: ${world.status[me.playerId].injury!.daysLeft}일 남았습니다`, { from: 'medical', title: ROLE_TITLE.medical })
   } else add(items, 'training', '오늘 할 훈련을 고릅니다')
   if (playing) add(items, 'game', `${playing.opponent} · ${playing.home ? '홈' : '원정'}`)
-  return (world.agenda = a)
+  a.planned = true
 }
 
 /** 처리했거나, 가리키던 대기 상태가 다른 곳에서 이미 사라진 항목 */
@@ -134,20 +156,17 @@ export function resolveItem(world: World, id: string, answer: 'ok' | 'yes' | 'no
   else if (kind === 'consent') respondConsent(world, yes)
   else if (kind === 'trade') respondTrade(world, yes)
   else if (kind === 'choice' && answer !== 'later') respondChoice(world, yes)
-  else if (kind === 'talk') (world.me.seenTalks ??= []).push(item.ref!)
-  item.done = true
-  // 선택으로 FA가 되면 남은 아침 일정은 FA 제안뿐이다
-  const a = world.agenda!
-  if (kind === 'choice' && a.stage === 'morning' && isFreeAgent(world)) {
-    a.items = a.items.filter(i => i.done)
-    a.action = null; a.call = null; a.side = null
-    addTalks(world, a.items, faOffers(world))
+  else if (kind === 'talk') {
+    // 계약 화면에서 역제안했으면 round가 올랐으니 지금 협상의 키를 남긴다
+    const t = world.me.talks.find(t => live(t) && item.ref!.startsWith(`${world.year}:${t.teamId}:${t.kind}:`))!
+    ;(world.me.seenTalks ??= []).push(talkRef(world, t))
   }
+  item.done = true
 }
 
 export function canPlay(world: World): boolean {
   const a = world.agenda
-  return a?.stage === 'morning' && a.items.every(i => i.kind === 'game' || isDone(world, i))
+  return a?.stage === 'morning' && a.planned && a.items.every(i => i.kind === 'game' || isDone(world, i))
 }
 
 export async function runDay(world: World, decisions: Decisions): Promise<void> {
