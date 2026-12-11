@@ -1,5 +1,6 @@
 import { LEVELS, TEAMS, teamDisplayName, type Level } from '../data/teams'
 import type { Weather } from '../sim/weather'
+import { offerMinorOptout } from './choices'
 import { computeAwards, playAllStarGame, selectAllStars } from './awards'
 import { adjustTrust, noteFront, npcOf, remember } from '../npc/state'
 import type { Decisions } from './decisions'
@@ -22,7 +23,7 @@ import { applyAction, validateAction, weakestRatings } from './training'
 import { addNews, clubKey, statOf, type MyAction, type Phase, type World } from './world'
 
 export * from './events'
-export { advanceWeek, changeStyle, perfBonus, rebalanceOrg, requestRetire, respondConsent, respondPosition } from './offseason'
+export { advanceWeek, changeAgent, changeStyle, perfBonus, rebalanceOrg, requestRetire, respondConsent, respondPosition } from './offseason'
 
 export type StepResult = { report: DayReport | null; events: CareerEvent[] }
 export type FastMode = 'nextGame' | 'week' | 'nextEvent' | 'seasonEnd'
@@ -141,6 +142,7 @@ export async function stepDay(world: World, action: MyAction, decisions: Decisio
       if (l) { events.push(l.event); myOrder = l.order ?? undefined }
     }
     report = playDay(world, { myOrder })
+    offerMinorOptout(world, note)
   } else {
     playPostseasonDay(world)
   }
@@ -181,6 +183,7 @@ export async function stepDay(world: World, action: MyAction, decisions: Decisio
 
   if (world.phase === 'season' && world.dayIndex >= world.schedule.length) {
     world.phase = 'postseason'
+    if (me.choice?.kind === 'minorOptout') me.choice = null // 옵트아웃은 정규시즌까지
     world.postseason = seedPostseason(world)
     if (me.level === 'MLB' && postseasonTeams(world.postseason).includes(me.teamId)) note('postseason', '팀이 포스트시즌에 진출했습니다')
     note('phase', '정규시즌이 끝났습니다')

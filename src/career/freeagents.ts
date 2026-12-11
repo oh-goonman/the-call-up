@@ -46,10 +46,10 @@ export function releaseToPool(world: World, teamId: string, id: string): void {
 }
 
 /** 영입으로 나갈 선수: 같은 종류(야수는 같은 포지션) 비IL·비내 선수 중 overall 최저(동률 id). `level`을 주면 그 레벨 클럽에서만 찾는다. */
-export function replaceable(world: World, teamId: string, position: string, level?: Level): string | null {
+export function replaceable(world: World, teamId: string, position: string, level?: Level, skip: Set<string> = new Set()): string | null {
   const cands = (level ? [level] : LEVELS).flatMap(l => world.clubs[clubKey(teamId, l)]).filter(id => {
     const q = world.players[id]
-    return id !== world.me.playerId && world.status[id].il === null && (position === 'P' ? q.position === 'P' : q.position === position)
+    return id !== world.me.playerId && !skip.has(id) && world.status[id].il === null && (position === 'P' ? q.position === 'P' : q.position === position)
   })
   return cands.length ? cands.reduce((a, b) => (overall(world.players[b]) < overall(world.players[a]) || (overall(world.players[b]) === overall(world.players[a]) && b < a) ? b : a)) : null
 }

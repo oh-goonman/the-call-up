@@ -131,8 +131,8 @@ export function openFreeAgency(world: World, deadline?: number): Talk[] {
 }
 
 /** 내 포지션이 없는 클럽에서 내보낼 야수: 같은 포지션에 동료가 있는 선수를 먼저, 그중 overall 최저(동률 id). */
-function weakestHitter(world: World, club: string): string | undefined {
-  const hitters = world.clubs[club].filter(x => x !== world.me.playerId && world.players[x].position !== 'P' && world.status[x].il === null)
+function weakestHitter(world: World, club: string, skip: Set<string>): string | undefined {
+  const hitters = world.clubs[club].filter(x => x !== world.me.playerId && !skip.has(x) && world.players[x].position !== 'P' && world.status[x].il === null)
   const lone = (x: string) => Number(!hitters.some(y => y !== x && world.players[y].position === world.players[x].position))
   const ov = (x: string) => overall(world.players[x])
   return hitters.sort((a, b) => lone(a) - lone(b) || ov(a) - ov(b) || (a < b ? -1 : 1))[0]
@@ -149,8 +149,9 @@ export function signWith(world: World, teamId: string): void {
     if (me.level !== 'AAA') moveMe(world, 'AAA', true)
   }
   if (teamId !== me.teamId) {
-    const same = replaceable(world, teamId, world.players[id].position, me.level)
-    const out = same ?? weakestHitter(world, clubKey(teamId, me.level))
+    const waived = new Set(world.waivers.map(w => w.id)) // 웨이버 대기 선수는 옮기지 않는다
+    const same = replaceable(world, teamId, world.players[id].position, me.level, waived)
+    const out = same ?? weakestHitter(world, clubKey(teamId, me.level), waived)
     if (!out) throw new Error(`맞바꿀 선수가 없습니다: ${teamId}`)
     swapPlayers(world, id, out, same === null)
   }

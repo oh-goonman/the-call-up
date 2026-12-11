@@ -1,6 +1,6 @@
 import { createRng, hashSeed } from '../sim/rng'
 import { TEAMS } from '../data/teams'
-import { expireMine } from './choices'
+import { defaultChoice, expireMine } from './choices'
 import { releaseToPool } from './freeagents'
 import { marketValue } from './market'
 import { overall } from './overall'
@@ -32,7 +32,7 @@ export function settleContracts(world: World): ContractResult {
   const settleMine = (id: string) => {
     const st = world.status[id], c = st.contract!
     if (--c.yearsLeft > 0) {
-      if (c.yearsLeft === c.optOutAt && !world.me.retired) world.me.choice = { kind: 'optout' }
+      if (c.yearsLeft === c.optOutAt && !world.me.retired) world.me.choice ??= { kind: 'optout' } // 웨이버 정산의 outright 선택이 먼저다
       return
     }
     const option = world.me.retired ? undefined : c.option
@@ -40,7 +40,12 @@ export function settleContracts(world: World): ContractResult {
     if (option && (option.by === 'player' || marketValue(world, id) >= option.salaryK)) {
       const kept = { ...(c.noTrade && { noTrade: true }), ...(c.noDemotion && { noDemotion: true }) }
       if (option.by === 'club') { st.contract = { salaryK: option.salaryK, yearsLeft: 1, ...kept }; myNews(id) }
-      else { st.contract = { salaryK: c.salaryK, yearsLeft: 1, option, ...kept }; world.me.choice = { kind: 'option' } }
+      else {
+        const pending = world.me.choice
+        st.contract = { salaryK: c.salaryK, yearsLeft: 1, option, ...kept }; world.me.choice = { kind: 'option' }
+        // outright 답을 기다리는 중이면 옵션은 바로 기본값으로 끝내고 outright 선택을 남긴다(FA가 되면 사라진다)
+        if (pending) { defaultChoice(world); if (!world.me.freeAgent) world.me.choice = pending }
+      }
       return
     }
     const how = expireMine(world)
