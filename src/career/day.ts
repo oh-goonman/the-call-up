@@ -32,7 +32,8 @@ export function playScheduledGame(world: World, g: ScheduledGame, day: number, o
   const side = (teamId: string): TeamGameSide => {
     if (teamId !== world.me.teamId) return buildSide(world, teamId, g.level, day)
     const saved = o.mySide?.teamId === teamId ? restoreSide(world, o.mySide) : null
-    if (saved) return saved // 사본에는 감독 결정이 이미 들어 있다
+    const ids = world.clubs[clubKey(teamId, g.level)] // 아침 이후 레벨이 바뀌었으면 사본을 버린다
+    if (saved && sidePlayers(saved).every(p => ids.includes(p.id))) return saved // 사본에는 감독 결정이 이미 들어 있다
     const built = buildSide(world, teamId, g.level, day)
     return o.call ? applyManagerCall(world, built, day, o.call) : built
   }

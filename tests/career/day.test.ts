@@ -68,6 +68,24 @@ test('playDay는 mySide의 선발과 타순으로 내 팀의 첫 경기만 치�
   expect(w.stats[playerId].gs).toBe(1) // 두 번째 경기는 평소대로(피로한 내 선수는 선발 제외)
 })
 
+test('mySide의 선수가 경기 레벨의 클럽에 없으면 쓰지 않는다', () => {
+  const w = newWorld(1)
+  const { teamId } = w.me
+  const mySide = snapshotSide(buildSide(w, teamId, 'MLB', 0))
+  const out = playScheduledGame(w, { level: 'AAA', home: teamId, away: teamId === 'SF' ? 'LAD' : 'SF' }, 0, { makeup: false, postseason: false, mySide })!
+  for (const id of club(w, teamId)) { expect(out.result.batting[id]).toBeUndefined(); expect(out.result.pitching[id]).toBeUndefined() }
+})
+test('mySide를 복원하지 못하면 call을 적용한다', () => {
+  const w = newWorld(1)
+  const { teamId } = w.me
+  const side = buildSide(w, teamId, 'MLB', 0)
+  const starterId = managerOptions(w, side, 0).starterIds.find(id => id !== side.startingPitcher.id)!
+  const mySide = { ...snapshotSide(side), benchIds: ['nobody'] }
+  const call = { swaps: [], order: null, starterId, plan: null }
+  playScheduledGame(w, { level: 'MLB', home: teamId, away: teamId === 'SF' ? 'LAD' : 'SF' }, 0, { makeup: false, postseason: false, call, mySide })
+  expect(w.stats[starterId].gs).toBe(1)
+})
+
 test('(RF4) 시즌 전체: 우천 재편성·취소 후 경기 수·기록 합계가 맞고 한 클럽이 하루 3경기 이상 하지 않는다', () => {
   const w = newWorld(1)
   const t0 = Date.now()
