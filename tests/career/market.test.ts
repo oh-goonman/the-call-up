@@ -1,5 +1,5 @@
 import { TEAMS } from '../../src/data/teams'
-import { marketValue, payroll, payrollRoom, salaryOf, teamBudget } from '../../src/career/market'
+import { marketValue, payroll, cbtTax, payrollRoom, salaryOf, teamBudget } from '../../src/career/market'
 import { overall } from '../../src/career/overall'
 import { isUtility } from '../../src/career/generate'
 import { AGE_DECLINE_PER_YEAR, AGE_DECLINE_START, MARKET_BASE_OVERALL, MARKET_K, MINOR_SALARY_K, MIN_SALARY_K, TEAM_BUDGET_BASE_K, TEAM_BUDGET_SPREAD, UTILITY_BONUS } from '../../src/career/rules'
@@ -113,6 +113,6 @@ describe('teamBudget / payroll', () => {
     const gone = w.forty[t][0], before = payroll(w, t)
     w.forty[t] = w.forty[t].slice(1)
     expect(payroll(w, t)).toBe(before - salaryOf(w, gone))
-    expect(payrollRoom(w, t)).toBe(teamBudget(w, t) - payroll(w, t))
+    expect(payrollRoom(w, t)).toBe(teamBudget(w, t) - payroll(w, t) - cbtTax(w, t))
   })
 })

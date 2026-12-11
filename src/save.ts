@@ -28,7 +28,7 @@ export function fromJson(text: string): LoadResult {
   if (!isObj(raw) || typeof raw.version !== 'number') return { ok: false, reason: 'invalid' }
   if (raw.version !== SAVE_VERSION) return { ok: false, reason: 'version' }
   const { players, clubs, me, forty } = raw
-  if (!isObj(players) || !isObj(clubs) || !isObj(me) || !isObj(forty) || !Array.isArray(raw.waivers) || !Array.isArray(raw.freeAgents) || !Array.isArray(me.talks) || !Array.isArray(me.payments) || !isObj(me.entry) || !Array.isArray(raw.draftOrder) || typeof raw.rngState !== 'number' || typeof raw.scheduleSeed !== 'number') return { ok: false, reason: 'invalid' }
+  if (!isObj(players) || !isObj(clubs) || !isObj(me) || !isObj(forty) || !Array.isArray(raw.waivers) || !Array.isArray(raw.freeAgents) || !Array.isArray(me.talks) || !Array.isArray(me.payments) || !isObj(me.entry) || !Array.isArray(raw.draftOrder) || !Array.isArray(raw.extraPicks) || !Array.isArray(raw.cbtPenalty) || typeof raw.rngState !== 'number' || typeof raw.scheduleSeed !== 'number') return { ok: false, reason: 'invalid' }
   if (typeof me.playerId !== 'string' || !(me.playerId in players)) return { ok: false, reason: 'invalid' }
   const { status } = raw
   if (!isObj(status) || !Object.keys(players).every(id => { const s = status[id]; return isObj(s) && typeof s.proSeasons === 'number' })) return { ok: false, reason: 'invalid' }

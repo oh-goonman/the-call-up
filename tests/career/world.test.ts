@@ -88,9 +88,9 @@ test('월드 전체에서 선수 전체 이름이 모두 다르고, 내 이름�
   expect(new Set(all).size).toBe(all.length)
 })
 
-test('waivers·outrighted·SAVE_VERSION 9', () => {
+test('waivers·outrighted·SAVE_VERSION 10', () => {
   const w = newWorld(1)
-  expect(w.waivers).toEqual([]); expect(SAVE_VERSION).toBe(9)
+  expect(w.waivers).toEqual([]); expect(SAVE_VERSION).toBe(10)
   for (const s of Object.values(w.status)) expect(s.outrighted).toBe(false)
   w.waivers.push({ id: w.forty[TEAMS[0].id][0], teamId: TEAMS[0].id, sinceDay: 3 })
   const r = fromJson(toJson(w))

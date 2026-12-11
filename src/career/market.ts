@@ -1,10 +1,11 @@
 import { createRng, hashSeed } from '../sim/rng'
+import { deferDiscount } from './clauses'
 import { TEAMS } from '../data/teams'
 import { isUtility } from './generate'
 import { perfBonus } from './perf'
 import { overall } from './overall'
 import {
-  AGE_DECLINE_PER_YEAR, AGE_DECLINE_START, MARKET_BASE_OVERALL, MARKET_K, MINOR_SALARY_K, MIN_SALARY_K,
+  AGE_DECLINE_PER_YEAR, AGE_DECLINE_START, CBT_TAX_RATE, CBT_THRESHOLD_K, MARKET_BASE_OVERALL, MARKET_K, MINOR_SALARY_K, MIN_SALARY_K,
   TEAM_BUDGET_BASE_K, TEAM_BUDGET_SPREAD, UTILITY_BONUS,
 } from './rules'
 import type { World } from './world'
@@ -33,4 +34,12 @@ export function teamBudget(world: World, teamId: string): number {
 
 export const payroll = (world: World, teamId: string): number => world.forty[teamId].reduce((s, id) => s + salaryOf(world, id), 0)
 
-export const payrollRoom = (world: World, teamId: string): number => teamBudget(world, teamId) - payroll(world, teamId)
+/** 사치세 기준 총액: 지급 유예분은 현재 가치로 센다. */
+export const cbtPayroll = (world: World, teamId: string): number => Math.round(world.forty[teamId].reduce((s, id) => {
+  const c = world.status[id].contract
+  return s + salaryOf(world, id) * (c?.deferPct ? 1 - c.deferPct * (1 - deferDiscount(c.yearsLeft)) : 1)
+}, 0))
+
+export const cbtTax = (world: World, teamId: string): number => Math.round(Math.max(0, cbtPayroll(world, teamId) - CBT_THRESHOLD_K) * CBT_TAX_RATE)
+
+export const payrollRoom = (world: World, teamId: string): number => teamBudget(world, teamId) - payroll(world, teamId) - cbtTax(world, teamId)

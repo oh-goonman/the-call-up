@@ -17,11 +17,16 @@ function chance(world: World, { kind, target }: Incentive): number {
   return statNow(world, kind) >= target ? INCENTIVE_P.reached : INCENTIVE_P.missed
 }
 
+/** 유예분 1의 현재 가치(계약 연수 years). */
+export function deferDiscount(years: number): number {
+  let discounted = 0
+  for (let k = 1; k <= DEFER_PAY_YEARS; k++) discounted += (1 + DEFER_RATE) ** -(years / 2 + k) / DEFER_PAY_YEARS
+  return discounted
+}
+
 /** 구단이 보는 연 가치. */
 export function valueK(world: World, t: Terms): number {
-  let discounted = 0
-  for (let k = 1; k <= DEFER_PAY_YEARS; k++) discounted += (1 + DEFER_RATE) ** -(t.years / 2 + k) / DEFER_PAY_YEARS
-  let m = 1 - (t.deferPct ?? 0) * (1 - discounted)
+  let m = 1 - (t.deferPct ?? 0) * (1 - deferDiscount(t.years))
   if (t.option) m += CLAUSE_PREMIUM[`${t.option.by}Option`]
   if (t.optOutAfter) m += CLAUSE_PREMIUM.optOut
   if (t.noTrade) m += CLAUSE_PREMIUM.noTrade

@@ -59,8 +59,8 @@ test('시즌이 끝나면 모든 선수의 프로 연차가 1 늘어난다', asy
   for (const id of Object.keys(before)) if (w.status[id]) expect(w.status[id].proSeasons).toBe(before[id] + 1)
 })
 
-test('저장: SAVE_VERSION 9, 버전 8은 호환 안 됨, proSeasons가 숫자가 아니면 invalid', () => {
-  expect(SAVE_VERSION).toBe(9)
+test('저장: SAVE_VERSION 10, 버전 8은 호환 안 됨, proSeasons가 숫자가 아니면 invalid', () => {
+  expect(SAVE_VERSION).toBe(10)
   const w = newWorld(1), obj = JSON.parse(toJson(w))
   expect(fromJson(JSON.stringify(obj)).ok).toBe(true)
   expect(fromJson(JSON.stringify({ ...obj, version: 8 }))).toEqual({ ok: false, reason: 'version' })

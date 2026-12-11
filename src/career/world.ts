@@ -13,7 +13,7 @@ import type { NpcState } from '../npc/state'
 import { ARB_MIN_SERVICE, CONTRACT_MAX_YEARS, FA_SERVICE_YEARS, HITTER_SLOTS, MIN_SALARY_K, OPTION_YEARS, PITCHER_COUNT, ROSTER_FORTY, SERVICE_DAYS_PER_YEAR } from './rules'
 import { buildSchedule, type ScheduleDay, type ScheduledGame } from './schedule'
 
-export const SAVE_VERSION = 9
+export const SAVE_VERSION = 10
 export type ClubKey = string
 export const clubKey = (teamId: string, level: Level): ClubKey => `${teamId}:${level}`
 export type Rating = BatRating | PitchRating
@@ -105,6 +105,8 @@ export type World = {
   postseason: PostseasonState | null       // 포스트시즌 진행 상태(없으면 null)
   allStars: { AL: string[]; NL: string[] } | null
   lastAwards: AwardResult[] | null         // 지난 시즌 시상 결과
+  extraPicks: { teamId: string; kind: 'ppi' | 'comp' }[]   // 다음 드래프트의 추가 지명권
+  cbtPenalty: string[]                     // 사치세 기준을 크게 넘긴 팀(1라운드 순번 하락)
   news: NewsItem[]                         // 최대 200개, 오래된 것부터 버린다
   schedule: ScheduleDay[]                  // 저장하지 않음(scheduleSeed로 다시 만든다)
 }
@@ -230,7 +232,7 @@ export function createWorld(input: { seed: number; me: MyPlayerInput }): World {
       coachBonus: null, pendingOffer: null, pendingConsent: null, declined: 0, retired: false, styleChanged: { s1: false, s2: false, s3: false },
       agent, talks: [], entry, earningsK: Math.round(entry.bonusK * (1 - agent.feePct / 100)), payments: [], seasonContract: null, extensionAsked: 0, freeAgent: false, choice: null,
     },
-    draftOrder, freeAgents: [], waivers: [], npcs: {}, postseason: null, allStars: null, lastAwards: null, news: [],
+    draftOrder, freeAgents: [], waivers: [], npcs: {}, postseason: null, allStars: null, lastAwards: null, extraPicks: [], cbtPenalty: [], news: [],
     schedule: buildSchedule(createRng(scheduleSeed)),
   }
   const club = teamDisplayName(team.id, level)

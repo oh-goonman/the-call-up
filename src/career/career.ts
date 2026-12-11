@@ -10,6 +10,7 @@ import { hitterValue } from './overall'
 import { stopEvent, type CareerEvent } from './events'
 import { nextDraftOrder, runAmateurDraft } from './draft'
 import { faOffers, isFreeAgent, openFreeAgency } from './my-contract'
+import { cbtPayroll, cbtTax } from './market'
 import { applyFront, perfBonus, retireUnsigned } from './offseason'
 import { settleSeasonMoney } from './money'
 import { clearIL, processIL, settleSeason } from './roster'
@@ -18,7 +19,7 @@ import { settleWaivers } from './waivers'
 import { positionCandidates } from './positions'
 import { playPostseasonDay, postseasonTeams, seedPostseason, seriesGame } from './postseason'
 import { canTradeMe, runTrades } from './trade'
-import { GM_INTERVAL_DAYS, POSITION_KO } from './rules'
+import { CBT_HARD_OVER_K, CBT_THRESHOLD_K, GM_INTERVAL_DAYS, POSITION_KO } from './rules'
 import { dateOfDay, weatherFor, type ScheduledGame } from './schedule'
 import { applyAction, validateAction, weakestRatings } from './training'
 import { addNews, clubKey, statOf, type MyAction, type Phase, type World } from './world'
@@ -203,6 +204,9 @@ export async function stepDay(world: World, action: MyAction, decisions: Decisio
     settleSeasonMoney(world, me.awards.length - before)
     clearIL(world)
     for (const s of Object.values(world.status)) delete s.rule5 // IL 해제 뒤: 룰5 의무는 시즌까지
+    world.cbtPenalty = TEAMS.filter(t => cbtPayroll(world, t.id) > CBT_THRESHOLD_K + CBT_HARD_OVER_K).map(t => t.id)
+    const tax = cbtTax(world, me.teamId)
+    if (tax > 0) note('news', `사치세: ${Math.round(tax / 10)}만 달러`)
     settleSeason(world)
     world.draftOrder = nextDraftOrder(world)
     for (const a of me.awards.slice(before)) events.push({ kind: 'award', text: a })
