@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { stepDay } from '../../src/career/career'
 import { respondChoice } from '../../src/career/choices'
 import { ruleDecisions } from '../../src/career/decisions'
+import { sign } from '../../src/career/negotiation'
 import { openFreeAgency, signWith } from '../../src/career/my-contract'
 import { advanceWeek, changeAgent, moveMe } from '../../src/career/offseason'
 import { removeFromForty, rosterProblems } from '../../src/career/roster'
@@ -123,5 +124,27 @@ describe('이전 리뷰 수정', () => {
     signWith(w, team)
     expect(w.clubs[clubKey(team, w.me.level)]).toContain(waived)
     expect(rosterProblems(w)).toEqual([])
+  })
+})
+
+describe('남은 거부 선택', () => {
+  it('새 계약에 서명하면 outright·minorOptout 선택이 사라진다', () => {
+    for (const kind of ['outright', 'minorOptout'] as const) {
+      const { w, id } = setup()
+      w.me.choice = { kind }
+      sign(w, { kind: 'extension', teamId: w.me.teamId, round: 0, state: 'open', terms: { years: 2, salaryK: 1000 }, history: [], deadlineWeek: null }, { years: 2, salaryK: 1000 }, '연장 계약')
+      expect(w.me.choice).toBeNull()
+      respondChoice(w, true)
+      expect(w.me.freeAgent).toBe(false)
+      expect(w.status[id].contract!.yearsLeft).toBe(3)
+    }
+  })
+  it('정규시즌이 끝나면 답하지 않은 outright 선택이 사라진다', async () => {
+    const { w } = setup()
+    w.me.choice = { kind: 'outright' }
+    w.dayIndex = w.schedule.length - 1
+    await stepDay(w, { kind: 'rest' }, ruleDecisions, { fast: true })
+    expect(w.phase).toBe('postseason')
+    expect(w.me.choice).toBeNull()
   })
 })
