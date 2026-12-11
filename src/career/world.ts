@@ -95,6 +95,7 @@ export type MyState = {
   freeAgent: boolean
   choice: Choice | null
   seenTalks?: string[]                     // 일정에서 확인한 협상 `연도:팀:종류:라운드`
+  seenChoice?: string                      // 일정에서 나중에로 미룬 계약 선택 `연도:종류`
 }
 export type Waiver = { id: string; teamId: string; sinceDay: number }
 export type Phase = 'season' | 'postseason' | 'offseason'

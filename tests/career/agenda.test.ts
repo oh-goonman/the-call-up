@@ -1,4 +1,4 @@
-import { canNextDay, canPlay, chooseTraining, currentItem, isDone, itemsFromEvents, fastAgenda, nextDay, openDay, resolveItem, runDay } from '../../src/career/agenda'
+import { canNextDay, canPlay, chooseTraining, currentItem, isDone, itemsFromEvents, fastAgenda, liveText, nextDay, openDay, resolveItem, runDay } from '../../src/career/agenda'
 import { dayBrief, respondConsent, respondPosition, stepDay } from '../../src/career/career'
 import { ruleDecisions, type Decisions } from '../../src/career/decisions'
 import { openFreeAgency, signWith } from '../../src/career/my-contract'
@@ -194,24 +194,25 @@ test('itemsFromEvents: 대사와 대답할 선택만 항목이 된다', () => {
   const items = itemsFromEvents(w, [
     { kind: 'news', text: '소식' }, { kind: 'npc', text: '타순' },
     { kind: 'news', text: '기사', from: 'media' },
-    { kind: 'consent', text: '트레이드를 추진합니다', from: 'front' },
-    { kind: 'consent', text: '마이너행을 요청합니다', from: 'front' },
+    { kind: 'consent', text: '이적을 추진합니다', from: 'front', veto: true },
+    { kind: 'consent', text: '트레이드 얘기지만 마이너행을 요청합니다', from: 'front' },
     { kind: 'consent', text: '아웃라이트를 거부할 수 있습니다' },
     { kind: 'positionOffer', text: '권유', from: 'manager' },
   ])
   expect(items.map(i => [i.kind, i.title])).toEqual([['notice', '인터뷰'], ['trade', '이적'], ['consent', '통보'], ['choice', '계약'], ['notice', '기용']])
   expect(new Set(items.map(i => i.id)).size).toBe(items.length)
 })
-test('부상 중 경기일: 감독을 부르지 않고, 결과는 stepDay와 같다', async () => {
+test('부상 중 경기일: 감독은 한 번 묻고(미팅·경기 항목만 없다), 결과는 stepDay와 같다', async () => {
   const w = newWorld(1); await gameDay(w)
   w.status[w.me.playerId].injury = { name: '염좌', daysLeft: 5, spec: { name: '염좌', severity: 'minor', minDays: 3, maxDays: 7 } }
   const plain = JSON.parse(JSON.stringify(w)) as World
   let n = 0
   const d: Decisions = { ...D, async lineup(c) { n++; return D.lineup(c) } }
-  await openDay(w, d)
-  expect(kinds(w)).toEqual(['notice'])
+  const a = await openDay(w, d)
+  expect(kinds(w)).toEqual(['notice']); expect(n).toBe(1)
+  expect(a.call).not.toBeNull(); expect(a.side).not.toBeNull()
   await clear(w, d); await runDay(w, d)
-  expect(n).toBe(0)
+  expect(n).toBe(1)
   await stepDay(plain, REST, D)
   expect(w.stats).toEqual(plain.stats); expect(w.status).toEqual(plain.status); expect(w.rngState).toBe(plain.rngState)
   expect(w.dayIndex).toBe(plain.dayIndex)
@@ -276,7 +277,9 @@ test('부상으로 멈추면 부상 항목이 있는 저녁 일정이 생긴다'
     w = newWorld(seed)
     while (stoppedFor !== 'injury' && w.phase === 'season') {
       delete w.agenda
-      stoppedFor = (await fastAgenda(w, 'seasonEnd', D)).stoppedFor
+      const r = await fastAgenda(w, 'seasonEnd', D)
+      stoppedFor = r.stoppedFor
+      if (r.days === 0) break // FA 제안처럼 하루도 못 넘기고 멈추면 이 시드는 포기
     }
   }
   expect(stoppedFor).toBe('injury')
@@ -326,7 +329,7 @@ test('트레이드·마이너행 항목은 상대 선수와 목적지를 알려 
   const name = w.players[swapped].name, dest = teamDisplayName(w.me.teamId, 'ROK')
   expect(a.items[0].text).toContain(name)
   expect(a.items[1].text).toContain(dest)
-  const fromEvents = itemsFromEvents(w, [{ kind: 'consent', text: '트레이드를 추진합니다', from: 'front' }, { kind: 'consent', text: '마이너행을 요청합니다', from: 'front' }])
+  const fromEvents = itemsFromEvents(w, [{ kind: 'consent', text: '이적을 추진합니다', from: 'front', veto: true }, { kind: 'consent', text: '마이너행을 요청합니다', from: 'front' }])
   expect(fromEvents[0].text).toContain(name)
   expect(fromEvents[1].text).toContain(dest)
 })
@@ -340,4 +343,50 @@ test('웨이버 청구·아웃라이트는 프런트 통보로 일정에 오른�
     settleWaivers(w, (kind, _text, from) => { if (kind === 'trade' || kind === 'demotion') froms.push(from) }, { all: true })
     expect(froms).toEqual(['front'])
   }
+})
+test('나중에 한 계약 선택은 다음 날 다시 막지 않고, 다른 선택은 다시 나온다', async () => {
+  const w = newWorld(1)
+  w.me.choice = { kind: 'outright' }
+  await openDay(w, D)
+  expect(kinds(w)).toEqual(['choice'])
+  await fullDay(w)
+  await openDay(w, D)
+  expect(kinds(w)).not.toContain('choice'); expect(w.agenda!.planned).toBe(true)
+  expect(w.me.choice).toEqual({ kind: 'outright' })
+  await fullDay(w)
+  w.me.choice = { kind: 'minorFA' }
+  await openDay(w, D)
+  expect(kinds(w)).toContain('choice')
+})
+test('말에 트레이드가 들어 있어도 표시가 없으면 트레이드 항목이 아니다', () => {
+  const w = newWorld(1)
+  w.me.pendingTrade = { to: 'NYY', swapped: 'x' }
+  w.agenda = { year: w.year, dayIndex: 0, stage: 'evening', planned: true, items: [], action: null, call: null, side: null, coached: false, report: null }
+  expect(itemsFromEvents(w, [{ kind: 'consent', text: '트레이드를 추진합니다', from: 'front' }])[0].kind).toBe('notice')
+})
+test('fastAgenda가 예외로 끝나면 아침 일정을 되돌린다', async () => {
+  const w = newWorld(1)
+  const a = await openDay(w, D)
+  const d: Decisions = { ...D, async front() { throw new Error('front 실패') } }
+  await expect(fastAgenda(w, 'seasonEnd', d)).rejects.toThrow('front 실패')
+  expect(w.agenda).toBe(a)
+})
+test('일정 항목이 없는 이벤트로 멈추면 일정이 없다', async () => {
+  const w = newWorld(1)
+  let seen = false
+  for (let i = 0; i < 40 && !seen && w.phase === 'season'; i++) {
+    delete w.agenda
+    const r = await fastAgenda(w, 'seasonEnd', D)
+    if (r.stoppedFor === 'allstar' || r.stoppedFor === 'phase') { seen = true; expect(w.agenda).toBeUndefined() }
+  }
+  expect(seen).toBe(true)
+})
+test('계약 화면에서 역제안한 뒤에는 협상의 지금 조건으로 보여 준다', async () => {
+  const w = newWorld(1)
+  const talk = openTalk(w, 'extension', w.me.teamId, null)!
+  await openDay(w, D)
+  const item = currentItem(w)!
+  talk.terms = { ...talk.terms, salaryK: 123400, years: 9 }
+  expect(item.text).not.toContain('12340')
+  expect(liveText(w, item)).toContain('12340만 달러, 9년')
 })

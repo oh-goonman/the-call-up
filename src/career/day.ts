@@ -31,6 +31,7 @@ export function playScheduledGame(world: World, g: ScheduledGame, day: number, o
   const rng = worldRng(world)
   const side = (teamId: string): TeamGameSide => {
     if (teamId !== world.me.teamId) return buildSide(world, teamId, g.level, day)
+    // 부상은 다시 확인하지 않는다: 사본은 그날 안에만 쓰이고 훈련으로는 다치지 않는다
     const saved = o.mySide?.teamId === teamId ? restoreSide(world, o.mySide) : null
     const ids = world.clubs[clubKey(teamId, g.level)] // 아침 이후 레벨이 바뀌었으면 사본을 버린다
     if (saved && sidePlayers(saved).every(p => ids.includes(p.id))) return saved // 사본에는 감독 결정이 이미 들어 있다

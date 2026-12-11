@@ -115,3 +115,13 @@ test('(RF4) 시즌 전체: 우천 재편성·취소 후 경기 수·기록 합�
   for (const st of Object.values(w.status)) { expect(st.fatigue).toBeGreaterThanOrEqual(0); expect(st.fatigue).toBeLessThanOrEqual(100) }
   expect(secs).toBeLessThan(30)
 }, 120_000)
+
+test('mySide를 복원하면 call은 무시된다', () => {
+  const w = newWorld(1)
+  const { teamId } = w.me
+  const side = buildSide(w, teamId, 'MLB', 0)
+  const other = managerOptions(w, side, 0).starterIds.find(id => id !== side.startingPitcher.id)!
+  const call = { swaps: [], order: null, starterId: side.startingPitcher.id, plan: null }
+  playScheduledGame(w, { level: 'MLB', home: teamId, away: teamId === 'SF' ? 'LAD' : 'SF' }, 0, { makeup: false, postseason: false, call, mySide: { ...snapshotSide(side), starterId: other } })
+  expect(w.stats[other].gs).toBe(1); expect(w.stats[side.startingPitcher.id]?.gs ?? 0).toBe(0)
+})

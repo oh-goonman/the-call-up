@@ -38,9 +38,17 @@ function add(items: AgendaItem[], kind: AgendaKind, text: string, o: Extra = {})
 const talkRef = (w: World, t: Talk) => `${w.year}:${t.teamId}:${t.kind}:${t.round}`
 const live = (t: Talk) => t.state === 'open' || t.state === 'final'
 
+const talkText = (t: Talk) => `${teamDisplayName(t.teamId, 'MLB')}의 ${t.terms.minor ? '마이너 계약 ' : ''}제안: 연봉 ${Math.round(t.terms.salaryK / 10)}만 달러, ${t.terms.years}년`
+const liveTalk = (world: World, item: AgendaItem) => world.me.talks.find(t => live(t) && item.ref!.startsWith(`${world.year}:${t.teamId}:${t.kind}:`))
+
 function addTalks(world: World, items: AgendaItem[], talks: Talk[]): void {
-  for (const t of talks)
-    add(items, 'talk', `${teamDisplayName(t.teamId, 'MLB')}의 ${t.terms.minor ? '마이너 계약 ' : ''}제안: 연봉 ${Math.round(t.terms.salaryK / 10)}만 달러, ${t.terms.years}년`, { from: 'front', ref: talkRef(world, t) })
+  for (const t of talks) add(items, 'talk', talkText(t), { from: 'front', ref: talkRef(world, t) })
+}
+
+/** 항목에 보여 줄 글. 협상 항목은 계약 화면에서 역제안이 오갔을 수 있으니 지금 조건으로 다시 만든다. */
+export const liveText = (world: World, item: AgendaItem): string => {
+  const t = item.kind === 'talk' ? liveTalk(world, item) : undefined
+  return t ? talkText(t) : item.text
 }
 
 function pendingText(world: World, kind: 'position' | 'consent' | 'trade' | 'choice'): string {
@@ -51,6 +59,7 @@ function pendingText(world: World, kind: 'position' | 'consent' | 'trade' | 'cho
   return CHOICE_TEXT[me.choice!.kind]
 }
 
+const choiceKey = (w: World) => `${w.year}:${w.me.choice!.kind}`
 const BLOCKING: AgendaKind[] = ['trade', 'consent', 'choice']
 
 /**
@@ -75,7 +84,7 @@ function startDay(world: World): Agenda {
   if (!isFreeAgent(world)) {
     if (me.pendingTrade) pend(world, items, 'trade', 'front')
     if (me.pendingConsent) pend(world, items, 'consent', 'front')
-    if (me.choice) pend(world, items, 'choice', 'front')
+    if (me.choice && me.seenChoice !== choiceKey(world)) pend(world, items, 'choice', 'front')
     addTalks(world, items, me.talks.filter(t => live(t) && !me.seenTalks?.includes(talkRef(world, t))))
   }
   return { year: world.year, dayIndex: world.dayIndex, stage: 'morning', planned: false, items, action: null, call: null, side: null, coached: false, report: null }
@@ -92,12 +101,15 @@ async function planDay(world: World, a: Agenda, decisions: Decisions): Promise<v
   }
   const { game, injury } = dayBrief(world)
   const playing = !injury && game && !game.weather?.rain ? game : null
-  const l = playing ? await askLineup(world, decisions) : null
+  // 부상 중에도 감독을 불러야 plain stepDay와 같은 라인업이 된다. 미팅·경기 항목만 뺀다
+  const l = await askLineup(world, decisions)
   if (l) {
     a.call = l.call; a.side = snapshotSide(l.side)
     if (l.quoted) logManager(world, l.event.text)
-    const w = playing!.weather!
-    add(items, 'meeting', `${l.event.text}\n${playing!.opponent} · ${playing!.home ? '홈' : '원정'} · ${w.indoor ? '실내' : `${w.tempC}℃`}`)
+    if (playing) {
+      const w = playing.weather!
+      add(items, 'meeting', `${l.event.text}\n${playing.opponent} · ${playing.home ? '홈' : '원정'} · ${w.indoor ? '실내' : `${w.tempC}℃`}`)
+    }
   }
   if (me.pendingOffer) pend(world, items, 'position', 'manager')
   if (injury) {
@@ -155,10 +167,10 @@ export function resolveItem(world: World, id: string, answer: 'ok' | 'yes' | 'no
   if (kind === 'position') respondPosition(world, yes)
   else if (kind === 'consent') respondConsent(world, yes)
   else if (kind === 'trade') respondTrade(world, yes)
-  else if (kind === 'choice' && answer !== 'later') respondChoice(world, yes)
+  else if (kind === 'choice') { if (answer === 'later') world.me.seenChoice = choiceKey(world); else respondChoice(world, yes) }
   else if (kind === 'talk') {
     // 계약 화면에서 역제안했으면 round가 올랐으니 지금 협상의 키를 남긴다
-    const t = world.me.talks.find(t => live(t) && item.ref!.startsWith(`${world.year}:${t.teamId}:${t.kind}:`))!
+    const t = liveTalk(world, item)!
     ;(world.me.seenTalks ??= []).push(talkRef(world, t))
   }
   item.done = true
@@ -191,8 +203,11 @@ export function nextDay(world: World): void {
 /** 빠르게 넘기고, 이벤트 때문에 멈췄으면 그날의 저녁 일정을 띄운다. */
 export async function fastAgenda(world: World, mode: FastMode, decisions: Decisions): Promise<{ days: number; stoppedFor: CareerEvent['kind'] | 'done'; events: CareerEvent[] }> {
   if (world.agenda?.stage === 'evening' && currentItem(world)) throw new Error('저녁 일정을 먼저 끝내야 합니다')
+  const morning = world.agenda
   delete world.agenda
-  const { days, stoppedFor, events } = await fastForward(world, mode, decisions)
+  let r
+  try { r = await fastForward(world, mode, decisions) } catch (e) { if (morning) world.agenda = morning; throw e } // 고른 코치 찾아가기를 다시 부르지 않게
+  const { days, stoppedFor, events } = r
   const items = stopEvent(events) ? itemsFromEvents(world, events) : []
   if (items.length) world.agenda = { year: world.year, dayIndex: world.dayIndex - 1, stage: 'evening', planned: true, items, action: null, call: null, side: null, coached: false, report: null }
   return { days, stoppedFor, events: items.length ? events.filter(e => !isItemEvent(e)) : events }
@@ -206,11 +221,11 @@ export function itemsFromEvents(world: World, events: CareerEvent[]): AgendaItem
   const items = [...(world.agenda?.items ?? [])], start = items.length
   for (const e of events) {
     if (!isItemEvent(e)) continue
-    // 프런트의 동의 요청은 트레이드와 마이너행 둘 중 하나, 말하는 사람이 없는 동의 요청은 계약 선택
+    // 프런트의 동의 요청은 트레이드(veto 표시)와 마이너행 둘 중 하나, 말하는 사람이 없는 동의 요청은 계약 선택
     const kind: AgendaKind = e.kind === 'positionOffer' && me.pendingOffer ? 'position'
       : e.kind !== 'consent' ? 'notice'
       : !e.from ? (me.choice ? 'choice' : 'notice')
-      : me.pendingTrade && e.text.includes('트레이드') ? 'trade'
+      : me.pendingTrade && e.veto ? 'trade'
       : me.pendingConsent ? 'consent' : 'notice'
     const from = e.from ?? (e.kind === 'positionOffer' ? 'manager' : 'front')
     add(items, kind, kind === 'trade' || kind === 'consent' ? pendingText(world, kind) : e.text, { from, title: kind === 'notice' ? ROLE_TITLE[from] : TITLE[kind] })

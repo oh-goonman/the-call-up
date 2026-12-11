@@ -1,6 +1,6 @@
 import { teamDisplayName } from '../../data/teams'
 import { BATTER_STYLES, PITCHER_STYLES } from '../../sim/styles'
-import { canNextDay, canPlay, currentItem, isDone, type Agenda, type AgendaItem } from '../../career/agenda'
+import { canNextDay, canPlay, currentItem, isDone, liveText, type Agenda, type AgendaItem } from '../../career/agenda'
 import { changeStyle, dayBrief, requestRetire, respondConsent, respondPosition, type FastMode } from '../../career/career'
 import { faOffers, isFreeAgent } from '../../career/my-contract'
 import { requestPosition } from '../../career/positions'
@@ -81,7 +81,7 @@ function itemPanel(ctx: Ctx, a: Agenda, item: AgendaItem): HTMLElement {
   return h('section', { className: 'offer' },
     h('h4', {}, item.from ? `${npcOf(w, item.from).name} ${ROLE_KO[item.from]}` : item.title),
     choice ? h('p', {}, h('strong', {}, choice.title)) : null,
-    h('p', { className: 'agenda-text' }, choice ? choice.text : item.text),
+    h('p', { className: 'agenda-text' }, choice ? choice.text : liveText(w, item)),
     item.kind === 'training' && !current && a.action ? h('p', { className: 'note' }, `선택: ${ACTION_KO[a.action.kind]}`) : null,
     current && item.kind === 'training' ? trainingPicker(ctx, a) : null,
     current ? h('div', { className: 'row' }, ...buttons()) : null)

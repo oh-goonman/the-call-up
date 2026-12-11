@@ -38,7 +38,9 @@ describe('트레이드 거부권', () => {
   it('거부권 있으면 트레이드가 보류되고 팀은 그대로', () => {
     const { w, mine, y, b } = vetoWorld(), clubs = JSON.stringify(w.clubs)
     const notes: [string, string][] = []
-    applyFront(w, 'trade', '대사', (k, t) => notes.push([k, t]))
+    let veto: unknown
+    applyFront(w, 'trade', '대사', (k, t, _f, v) => { notes.push([k, t]); veto = v })
+    expect(veto).toBe(true)
     expect(w.me.teamId).toBe(mine); expect(JSON.stringify(w.clubs)).toBe(clubs)
     expect(w.me.pendingTrade).toEqual({ to: y, swapped: b })
     expect(notes).toHaveLength(1); expect(notes[0][0]).toBe('consent'); expect(notes[0][1]).toContain('거부권')

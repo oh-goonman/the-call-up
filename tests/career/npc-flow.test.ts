@@ -2,7 +2,7 @@ import { dayBrief, respondPosition, stepDay, stopEvent } from '../../src/career/
 import { ruleDecisions, type Decisions } from '../../src/career/decisions'
 import { applyFront } from '../../src/career/offseason'
 import { reorderLineup, buildSide, snapshotSide } from '../../src/career/lineup'
-import { seedPostseason } from '../../src/career/postseason'
+import { playPostseasonDay, seedPostseason } from '../../src/career/postseason'
 import { clubKey, type World } from '../../src/career/world'
 import { TEAMS } from '../../src/data/teams'
 import { npcOf } from '../../src/npc/state'
@@ -228,4 +228,16 @@ test('LLM 대사 이벤트에 from이 붙는다', async () => {
   const seen: (string | undefined)[] = []
   applyFront(newWorld(1), 'promote', '', (_k, _t, from) => seen.push(from))
   expect(seen).toEqual(['front'])
+})
+
+test('포스트시즌 playPostseasonDay도 mySide의 선발을 쓴다', async () => {
+  const w = postseasonWorld(), { id, snap: mySide } = otherStarter(w), day = w.dayIndex
+  playPostseasonDay(w, { mySide })
+  expect(w.status[id].lastStartDay).toBe(day) // 포스트시즌은 stats를 안 쌓으니 선발 표시로 확인
+})
+test('포스트시즌에서 prepared의 사본으로 경기하고 감독은 부르지 않는다', async () => {
+  const w = postseasonWorld(), { id, snap: mySide } = otherStarter(w), day = w.dayIndex
+  const { d, calls } = spy()
+  await stepDay(w, REST, d, { prepared: { call: null, mySide, coached: false } })
+  expect(calls).toHaveLength(0); expect(w.status[id].lastStartDay).toBe(day)
 })
