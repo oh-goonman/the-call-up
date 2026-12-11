@@ -15,6 +15,7 @@ async function toGameDay(w: World, wantNoGame = false): Promise<void> {
   throw new Error('원하는 날을 찾지 못했습니다')
 }
 const spy = (over: Partial<Decisions> = {}) => { const calls: string[][] = []; return { calls, d: { ...ruleDecisions, async lineup(ctx) { calls.push(ctx.order.map(x => x.id)); return over.lineup ? over.lineup(ctx) : ruleDecisions.lineup(ctx) }, ...over, } as Decisions } }
+const call = (o: Partial<Awaited<ReturnType<Decisions['lineup']>>>) => ({ swaps: [], order: null, starterId: null, plan: null, line: '', ...o })
 const setBatAll = (w: World, id: string, v: number) => {
   w.players[id].bat = { contact: v, power: v, eye: v, speed: v, fielding: v, arm: v }
 }
@@ -32,7 +33,7 @@ test('경기 있는 날 감독에게 타순을 묻고 npc 이벤트가 나온다
 })
 test('LLM 대사가 있으면 감독 이름과 함께 나온다', async () => {
   const w = newWorld(1); await toGameDay(w)
-  const { d } = spy({ lineup: async () => ({ order: null, line: '오늘도 잘 부탁합니다' }) })
+  const { d } = spy({ lineup: async () => call({ line: '오늘도 잘 부탁합니다' }) })
   const { events } = await stepDay(w, REST, d)
   const t = events.find(x => x.kind === 'npc')!.text
   expect(t === `${npcOf(w, 'manager').name} 감독: "오늘도 잘 부탁합니다"` || t.includes('벤치')).toBe(true)
@@ -41,9 +42,9 @@ test('유효한 order는 경기에 반영되고, 순열이 아닌 order는 무�
   const mk = async () => { const w = newWorld(1); await toGameDay(w); return w }
   const base = await mk(), reversed = await mk(), bad = await mk(), dup = await mk()
   await stepDay(base, REST, ruleDecisions)
-  await stepDay(reversed, REST, spy({ lineup: async c => ({ order: c.order.map(x => x.id).reverse(), line: '' }) }).d)
-  await stepDay(bad, REST, spy({ lineup: async () => ({ order: ['x', 'y'], line: '' }) }).d)
-  await stepDay(dup, REST, spy({ lineup: async c => ({ order: Array(9).fill(c.order[0].id), line: '' }) }).d)
+  await stepDay(reversed, REST, spy({ lineup: async c => call({ order: c.order.map(x => x.id).reverse() }) }).d)
+  await stepDay(bad, REST, spy({ lineup: async () => call({ order: ['x', 'y'] }) }).d)
+  await stepDay(dup, REST, spy({ lineup: async c => call({ order: Array(9).fill(c.order[0].id) }) }).d)
   expect(snap(reversed)).not.toBe(snap(base))
   expect(snap(bad)).toBe(snap(base)); expect(snap(dup)).toBe(snap(base))
 })
@@ -55,6 +56,34 @@ test('reorderLineup: 순열만 허용, 다른 팀 선수가 섞이면 null', () 
   expect(reorderLineup(side, [...ids.slice(1), ids[1]])).toBeNull()
   const other = buildSide(w, w.me.teamId === 'NYY' ? 'LAD' : 'NYY', w.me.level, 0)
   expect(reorderLineup(side, [...ids.slice(1), other.lineup[0].player.id])).toBeNull()
+})
+test('감독이 내 선수를 빼면 벤치 문구가 나온다', async () => {
+  const w = newWorld(1), id = w.me.playerId
+  setBatAll(w, id, 99)
+  await toGameDay(w)
+  const gs = w.stats[id]?.gs ?? 0
+  let swapped = false
+  const { d } = spy({ lineup: async c => {
+    const mine = c.order.find(x => x.id === id)!
+    const inId = c.bench.find(b => b.canPlay.includes(mine.position))!.id
+    swapped = true
+    return call({ swaps: [{ outId: id, inId }], line: '오늘은 쉬어' })
+  } })
+  const { events } = await stepDay(w, REST, d)
+  expect(swapped).toBe(true)
+  expect(events.find(e => e.kind === 'npc')!.text).toBe('오늘은 벤치에서 대기합니다.')
+  expect(w.stats[id]?.gs ?? 0).toBe(gs)
+})
+test('감독이 고른 선발 투수가 경기에 나온다', async () => {
+  const w = newWorld(1); await toGameDay(w)
+  let picked = '', gs = 0
+  const { d } = spy({ lineup: async c => {
+    picked = c.starters.find(p => p.id !== c.starterId)!.id
+    gs = w.stats[picked]?.gs ?? 0
+    return call({ starterId: picked })
+  } })
+  await stepDay(w, REST, d)
+  expect(w.stats[picked].gs).toBe(gs + 1)
 })
 test('fast: true면 타순을 묻지 않는다', async () => {
   const w = newWorld(1); await toGameDay(w)
@@ -93,7 +122,7 @@ test('LLM 감독 대사는 managerLog에 최대 30개 남고, 규칙 문장은 �
   expect(w.me.managerLog ?? []).toEqual([])
   await toGameDay(w)
   w.me.managerLog = Array.from({ length: 30 }, (_, i) => ({ year: w.year, dayIndex: 0, text: `old${i}` }))
-  const { d } = spy({ lineup: async () => ({ order: null, line: '오늘도 잘 부탁합니다' }) })
+  const { d } = spy({ lineup: async () => call({ line: '오늘도 잘 부탁합니다' }) })
   await stepDay(w, REST, d)
   expect(w.me.managerLog).toHaveLength(30)
   expect(w.me.managerLog!.at(-1)!.text).toContain('오늘도 잘 부탁합니다')

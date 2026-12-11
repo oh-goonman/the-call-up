@@ -1,11 +1,13 @@
 import { LEVELS, TEAMS, teamDisplayName, type Level } from '../data/teams'
+import { canPlayAt } from '../sim/game'
+import type { Player, Position } from '../sim/types'
 import type { Weather } from '../sim/weather'
 import { defaultChoice, offerMinorOptout } from './choices'
 import { computeAwards, playAllStarGame, selectAllStars } from './awards'
 import { adjustTrust, noteFront, npcOf, remember } from '../npc/state'
 import type { Decisions } from './decisions'
 import { playDay, type DayReport } from './day'
-import { buildSide } from './lineup'
+import { applyManagerCall, buildSide, managerOptions, type ManagerCall } from './lineup'
 import { hitterValue } from './overall'
 import { stopEvent, type CareerEvent } from './events'
 import { nextDraftOrder, runAmateurDraft } from './draft'
@@ -82,26 +84,35 @@ function summarize(report: DayReport): string {
   return b ? `${b.ab}타수 ${b.h}안타${b.hr ? ` ${b.hr}홈런` : ''}` : `${(p!.outs / 3).toFixed(1)}이닝 ${p!.r}실점`
 }
 
-/** 오늘 내 팀 경기가 있으면 감독에게 타순을 묻는다. 감독 대사 이벤트는 항상 하나 만든다. 결정은 상태를 바꾸지 않는다. */
-async function askLineup(world: World, decisions: Decisions): Promise<{ order: string[] | null; event: CareerEvent; quoted: boolean } | null> {
+/** 오늘 내 팀 경기가 있으면 감독에게 라인업과 작전 계획을 묻는다. 감독 대사 이벤트는 항상 하나 만든다. 결정은 상태를 바꾸지 않는다. */
+async function askLineup(world: World, decisions: Decisions): Promise<{ call: ManagerCall; event: CareerEvent; quoted: boolean } | null> {
   const tg = todaysGame(world)
   if (!tg || weatherFor(world.seed, world.year, world.dayIndex, tg.g, tg.makeup).rain) return null
   const me = world.me
   let side
   try { side = buildSide(world, me.teamId, me.level, world.dayIndex) } catch { return null }
-  const order = side.lineup.map(s => ({
-    id: s.player.id, name: s.player.name, position: s.position, bats: s.player.bats,
-    contact: s.player.bat.contact, power: s.player.bat.power, eye: s.player.bat.eye, speed: s.player.bat.speed, value: Math.round(hitterValue(s.player)),
-  }))
-  const r = await decisions.lineup({ order, myId: me.playerId })
-  const final = r.order ?? order.map(x => x.id)
-  const slot = final.indexOf(me.playerId)
-  const spot = side.lineup.find(s => s.player.id === me.playerId)
-  const template = slot >= 0 ? `오늘은 ${slot + 1}번 ${POSITION_KO[spot!.position]}(으)로 나갑니다.`
-    : side.startingPitcher.id === me.playerId ? '오늘 선발로 나갑니다.' : '오늘은 벤치에서 대기합니다.'
-  const quoted = !!r.line && (slot >= 0 || side.startingPitcher.id === me.playerId)
+  const batter = (p: Player, position: Position) => ({
+    id: p.id, name: p.name, position, bats: p.bats,
+    contact: p.bat.contact, power: p.bat.power, eye: p.bat.eye, speed: p.bat.speed, value: Math.round(hitterValue(p)),
+  })
+  const pitcher = (p: Player) => ({ id: p.id, name: p.name, ...p.pitch! })
+  const options = managerOptions(world, side, world.dayIndex)
+  const spots = side.lineup.map(s => s.position)
+  const r = await decisions.lineup({
+    order: side.lineup.map(s => batter(s.player, s.position)), myId: me.playerId,
+    // 벤치 선수의 position은 본래 포지션, canPlay는 오늘 대신 들어갈 수 있는 자리
+    bench: options.benchIds.map(id => world.players[id]).map(p => ({ ...batter(p, p.position), canPlay: spots.filter(pos => canPlayAt(p, pos)) })),
+    starters: options.starterIds.map(id => pitcher(world.players[id])), starterId: side.startingPitcher.id,
+    relievers: side.bullpen.map(pitcher),
+  })
+  const final = applyManagerCall(world, side, world.dayIndex, r)
+  const slot = final.lineup.findIndex(s => s.player.id === me.playerId)
+  const starting = final.startingPitcher.id === me.playerId
+  const template = slot >= 0 ? `오늘은 ${slot + 1}번 ${POSITION_KO[final.lineup[slot].position]}(으)로 나갑니다.`
+    : starting ? '오늘 선발로 나갑니다.' : '오늘은 벤치에서 대기합니다.'
+  const quoted = !!r.line && (slot >= 0 || starting)
   const text = quoted ? `${npcOf(world, 'manager').name} 감독: "${r.line}"` : template
-  return { order: r.order, event: { kind: 'npc', text }, quoted }
+  return { call: r, event: { kind: 'npc', text }, quoted }
 }
 
 export async function stepDay(world: World, action: MyAction, decisions: Decisions, o: { fast?: boolean } = {}): Promise<StepResult> {
@@ -145,17 +156,17 @@ export async function stepDay(world: World, action: MyAction, decisions: Decisio
       told(`드래프트 ${teamDisplayName(me.teamId, 'MLB')} 1라운드`, picks.find(p => p.teamId === me.teamId))
     }
     if (kind === 'allstar') playAllStarGame(world)
-    let myOrder: string[] | null = null
+    let call: ManagerCall | undefined
     if (!o.fast) {
       const l = await askLineup(world, decisions)
       if (l) {
-        events.push(l.event); myOrder = l.order
+        events.push(l.event); call = l.call
         const log = me.managerLog ?? []
         if (l.quoted && log.at(-1)?.text !== l.event.text)
           me.managerLog = [...log, { year: world.year, dayIndex: world.dayIndex, text: l.event.text }].slice(-MANAGER_LOG_LIMIT)
       }
     }
-    report = playDay(world, { call: { swaps: [], order: myOrder, starterId: null, plan: null } })
+    report = playDay(world, { call })
     offerMinorOptout(world, note)
   } else {
     playPostseasonDay(world)

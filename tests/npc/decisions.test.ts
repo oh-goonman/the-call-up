@@ -80,19 +80,22 @@ test('fast 옵션이 router.ask까지 전달된다', async () => {
   expect(seen.map(s => s.fast)).toEqual([true, undefined])
 })
 
-test('lineup: 유효하면 사용, 무효·router null·9명이 아니면 order null', async () => {
+test('lineup: LLM 답을 쓰고, 실패하면 빈 결정', async () => {
   const { w } = me()
   const order = Array.from({ length: 9 }, (_, i) => ({ id: `p${i}`, name: `n${i}`, position: 'SS' as const, bats: 'R' as const, contact: 50, power: 50, eye: 50, speed: 50, value: 50 }))
+  const ctx = { order, myId: 'p0', bench: [], starters: [], starterId: 's', relievers: [] }
   const ids = order.map(o => o.id)
-  const good = createNpcDecisions(w, fakeRouter(() => ({ order: [...ids].reverse(), line: 'L' })).router)
-  expect(await good.lineup({ order, myId: 'p0' })).toEqual({ order: [...ids].reverse(), line: 'L' })
-  const bad = createNpcDecisions(w, fakeRouter(() => ({ order: ['z'], line: 'L' })).router)
-  expect(await bad.lineup({ order, myId: 'p0' })).toEqual({ order: null, line: '' })
-  const none = createNpcDecisions(w, fakeRouter(() => null).router)
-  expect(await none.lineup({ order, myId: 'p0' })).toEqual({ order: null, line: '' })
-  const { router, seen } = fakeRouter(() => ({ order: ids, line: 'x' }))
-  expect(await createNpcDecisions(w, router).lineup({ order: order.slice(0, 8), myId: 'p0' })).toEqual({ order: null, line: '' })
-  expect(seen).toHaveLength(0)
+  const empty = { swaps: [], order: null, starterId: null, plan: null, line: '' }
+  const answer = { swaps: [], order: [...ids].reverse(), starterId: null, plan: null, line: 'L' }
+  const { router, seen } = fakeRouter(() => answer)
+  expect(await createNpcDecisions(w, router).lineup(ctx)).toEqual(answer)
+  expect(seen[0].task).toBe('manager')
+  expect(JSON.parse(seen[0].req.prompt.slice(0, seen[0].req.prompt.lastIndexOf('\n')))).toMatchObject(ctx)
+  for (const a of [{ order: ['z'], line: 'L' }, null])
+    expect(await createNpcDecisions(w, fakeRouter(() => a).router).lineup(ctx)).toEqual(empty)
+  const short = fakeRouter(() => answer)
+  expect(await createNpcDecisions(w, short.router).lineup({ ...ctx, order: order.slice(0, 8) })).toEqual(empty)
+  expect(short.seen).toHaveLength(0)
 })
 
 test('프런트: LLM이 규칙과 반대 방향(승격↔강등)으로 답하면 규칙 결정을 쓴다', async () => {
