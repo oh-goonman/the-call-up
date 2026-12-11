@@ -108,6 +108,15 @@ test('contractLine 세 경우', () => {
   w.status[minor].contract = { salaryK: 5000, yearsLeft: 2 } // 40인에서 빠진 선수에 남은 옛 계약
   expect(contractLine(w, minor)).toBe('마이너 계약')
 })
+test('contractLine: 룰5 선수 표시', () => {
+  const w = newWorld(1)
+  const f = w.forty[w.me.teamId][0]
+  w.status[f].contract = null
+  w.status[f].rule5 = { from: 'LAD' }
+  expect(contractLine(w, f)).toBe('최저 연봉 0.8M$ · 룰5 지명(시즌 내내 MLB)')
+  w.status[f].contract = { salaryK: 1000, yearsLeft: 1 }
+  expect(contractLine(w, f)).toBe('연봉 1.0M$ · 1년 남음 · 룰5 지명(시즌 내내 MLB)')
+})
 test('contractLine: 40인 밖이어도 내 다년 계약은 그대로 보여준다', () => {
   const w = newWorld(1), id = w.me.playerId
   expect(TEAMS.some(t => w.forty[t.id].includes(id))).toBe(false)

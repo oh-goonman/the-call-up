@@ -102,6 +102,7 @@ test('내 선수가 룰5로 지명되면 trade 이벤트', async () => {
 test('선택 대기 중에 새 계약을 맺거나 MLB에 오르면 마이너 FA 선택은 사라진다', async () => {
   const { w } = mine()
   await advanceWeek(w, ruleDecisions)
+  expect(w.me.choice).toEqual({ kind: 'minorFA' })
   const promoted = structuredClone(w)
   sign(w, { kind: 'extension', teamId: w.me.teamId, round: 0, state: 'open', terms: { years: 3, salaryK: 2000 }, history: [], deadlineWeek: 5 }, { years: 3, salaryK: 2000 }, '연장 계약')
   expect(w.me.choice).toBeNull()
