@@ -58,7 +58,7 @@ export function createNpcDecisions(world: World, router: Router, o: { fast?: boo
     async lineup(ctx) {
       const rule = await ruleDecisions.lineup(ctx)
       if (ctx.order.length !== 9) return rule
-      const r = await router.ask('manager', buildRequest(world, 'manager', ctx, '오늘 선발 타순(1~9번, id)을 정하세요. 필요하면 벤치 선수로 교체(swaps, canPlay 포지션만)하고, 선발 투수와 작전 계획(plan)도 정하세요. 불펜·대타·대주자·대수비는 목록에 있는 id만 쓰세요.', lineupSchema(ctx)), parseLineup(ctx), { fast })
+      const r = await router.ask('manager', buildRequest(world, 'manager', ctx, '오늘 선발 타순(1~9번, id)을 정하세요. 필요하면 벤치 선수로 교체(swaps, canPlay 포지션만)하고, 선발 투수와 작전 계획(plan)도 정하세요. 불펜·대타·대주자·대수비는 목록에 있는 id만 쓰세요. 대타·대주자·대수비 목록은 교체(swaps) 뒤의 벤치에서 고르고, 마무리는 필승조(setupIds)와 롱릴리프(longReliefIds)에 중복해서 넣지 마세요.', lineupSchema(ctx)), parseLineup(ctx), { fast })
       return withLine(r, rule, rule)
     },
     async media(ctx) {

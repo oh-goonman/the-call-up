@@ -110,7 +110,11 @@ async function askLineup(world: World, decisions: Decisions): Promise<{ call: Ma
   const starting = final.startingPitcher.id === me.playerId
   const template = slot >= 0 ? `오늘은 ${slot + 1}번 ${POSITION_KO[final.lineup[slot].position]}(으)로 나갑니다.`
     : starting ? '오늘 선발로 나갑니다.' : '오늘은 벤치에서 대기합니다.'
-  const quoted = !!r.line && (slot >= 0 || starting)
+  // 버려진 결정이 있으면 대사가 실제 경기와 어긋날 수 있다
+  const applied = r.swaps.every(s => final.lineup.some(x => x.player.id === s.inId))
+    && (r.order === null || final.lineup.map(s => s.player.id).join() === r.order.join())
+    && (r.starterId === null || final.startingPitcher.id === r.starterId)
+  const quoted = !!r.line && applied && (slot >= 0 || starting)
   const text = quoted ? `${npcOf(world, 'manager').name} 감독: "${r.line}"` : template
   return { call: r, event: { kind: 'npc', text }, quoted }
 }

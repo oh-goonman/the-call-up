@@ -173,3 +173,12 @@ test('포스트시즌도 빠르게 넘기기는 묻지 않는다', async () => {
   await stepDay(postseasonWorld(), REST, d, { fast: true })
   expect(calls).toHaveLength(0)
 })
+
+test('감독 결정이 그대로 적용되지 않으면 대사 대신 기본 문구를 쓰고 기록하지 않는다', async () => {
+  for (const bad of [{ swaps: [{ outId: 'nobody', inId: 'nobody' }] }, { order: ['x'] }, { starterId: 'nobody' }]) {
+    const w = newWorld(1); setBatAll(w, w.me.playerId, 99); await toGameDay(w)
+    const { events } = await stepDay(w, REST, spy({ lineup: async () => call({ ...bad, line: '오늘은 쉬어' }) }).d)
+    expect(events.find(e => e.kind === 'npc')!.text).toMatch(/번 .+\(으\)로 나갑니다/)
+    expect(w.me.managerLog ?? []).toEqual([])
+  }
+})

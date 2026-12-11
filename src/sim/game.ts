@@ -191,6 +191,7 @@ export function simulateGame(input: GameInput, rng: Rng): GameResult {
           const slot = b.order.indexOf(runner)
           if (slot >= 0) b.order[slot] = pr
           b.bench = b.bench.filter(p => p !== pr)
+          bl(pr) // 타석이 없어도 출전 기록(경기 수·피로)에 잡히게
         }
       }
       // 대수비
@@ -198,7 +199,7 @@ export function simulateGame(input: GameInput, rng: Rng): GameResult {
         for (const sub of f.plan.pinch.defenseSubs) {
           const slot = f.order.findIndex(p => p.id === sub.outId)
           const inP = f.bench.find(p => p.id === sub.inId)
-          if (slot >= 0 && inP && canPlayAt(inP, f.positions[slot])) { f.order[slot] = inP; f.bench = f.bench.filter(p => p !== inP) }
+          if (slot >= 0 && inP && canPlayAt(inP, f.positions[slot])) { f.order[slot] = inP; f.bench = f.bench.filter(p => p !== inP); bl(inP) }
         }
       }
 

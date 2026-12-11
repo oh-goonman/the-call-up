@@ -1,6 +1,6 @@
 import type { Level } from '../data/teams'
 import { canPlayAt, effectiveFielding, type LineupSpot, type TeamGameSide } from '../sim/game'
-import { defaultPlan, validatePlan } from '../sim/plan'
+import { defaultPlan, validatePlan, type PlanRoster } from '../sim/plan'
 import type { FieldPosition, Player } from '../sim/types'
 import { hitterValue, pitcherValue } from './overall'
 import { DECLINED_BENCH_EVERY, ROTATION_SIZE } from './rules'
@@ -95,6 +95,29 @@ export function managerOptions(world: World, side: TeamGameSide, day: number): M
   return { benchIds, starterIds: rotationOf(world, club).filter(p => world.status[p.id].availableFromDay <= day).map(p => p.id) }
 }
 
+const isObj = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x)
+
+/** LLM 계획의 id 목록을 교체 뒤 로스터에 맞게 정리한다. 모양이 깨진 값은 남겨서 validatePlan이 버리게 한다. */
+function trimPlan(raw: unknown, roster: PlanRoster): unknown {
+  if (!isObj(raw) || !isObj(raw.pinch)) return raw
+  const { lineupIds, benchIds, availableRelieverIds: rel } = roster
+  const only = (x: unknown, allowed: string[]) => Array.isArray(x) ? [...new Set(x)].filter(v => typeof v !== 'string' || allowed.includes(v)) : x
+  const closerId = typeof raw.closerId === 'string' && !rel.includes(raw.closerId) ? null : raw.closerId
+  const notCloser = rel.filter(id => id !== closerId)
+  const used = new Set<string>()
+  const subs = (x: unknown) => Array.isArray(x) ? x.filter(s => {
+    if (!isObj(s) || typeof s.outId !== 'string' || typeof s.inId !== 'string') return true
+    if (!lineupIds.includes(s.outId) || !benchIds.includes(s.inId) || used.has(s.inId)) return false
+    used.add(s.inId)
+    return true
+  }) : x
+  return {
+    ...raw, closerId, buntBatterIds: only(raw.buntBatterIds, lineupIds),
+    setupIds: only(raw.setupIds, notCloser), longReliefIds: only(raw.longReliefIds, notCloser), bullpenOrder: only(raw.bullpenOrder, rel),
+    pinch: { ...raw.pinch, hitterIds: only(raw.pinch.hitterIds, benchIds), runnerIds: only(raw.pinch.runnerIds, benchIds), defenseSubs: subs(raw.pinch.defenseSubs) },
+  }
+}
+
 /** 규칙으로 만든 side에 감독 결정을 얹는다. 어긋난 부분만 버리고 규칙 값을 쓴다. */
 export function applyManagerCall(world: World, side: TeamGameSide, day: number, call: ManagerCall): TeamGameSide {
   const { benchIds, starterIds } = managerOptions(world, side, day)
@@ -113,7 +136,7 @@ export function applyManagerCall(world: World, side: TeamGameSide, day: number, 
 
   const roster = { lineupIds: lineup.map(s => s.player.id), benchIds: bench.map(p => p.id), availableRelieverIds: side.bullpen.map(p => p.id) }
   const players = new Map([...lineup.map(s => s.player), ...bench, ...side.bullpen].map(p => [p.id, p]))
-  const next = { ...side, lineup, bench, startingPitcher, plan: validatePlan(call.plan, roster) ?? defaultPlan(roster, players) }
+  const next = { ...side, lineup, bench, startingPitcher, plan: validatePlan(trimPlan(call.plan, roster), roster) ?? defaultPlan(roster, players) }
   return reorderLineup(next, call.order) ?? next
 }
 

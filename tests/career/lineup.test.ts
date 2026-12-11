@@ -1,3 +1,5 @@
+import type { LineupCtx } from '../../src/career/decisions'
+import { parseLineup } from '../../src/npc/schemas'
 import { applyManagerCall, buildSide, buildSideFrom, managerOptions, REST_FATIGUE, type ManagerCall } from '../../src/career/lineup'
 import { playDay } from '../../src/career/day'
 import { clubKey, type World } from '../../src/career/world'
@@ -162,4 +164,45 @@ test('playDay: 감독 결정은 내 팀 경기에만 적용되고, 빈 결정은
   const run = (c?: ManagerCall) => { const w = newWorld(1); for (let i = 0; i < 10; i++) playDay(w, { call: c }); return JSON.stringify({ s: w.stats, st: w.standings, r: w.rngState }) }
   expect(run(call())).toBe(run())
   expect(run(call({ plan: { stealAggression: 'x' } }))).toBe(run())
+})
+
+test('계획: 교체한 LLM 답(들어간 선수까지 대타 목록, 마무리를 필승조에도)은 정리해서 살린다', () => {
+  const { w, side } = setup()
+  const swap = validSwap(side)
+  const options = managerOptions(w, side, 0)
+  const [closer, ...others] = side.bullpen.map(p => p.id)
+  const benchIds = options.benchIds
+  const ctx = {
+    order: side.lineup.map(s => ({ id: s.player.id })), bench: benchIds.map(id => ({ id })),
+    starters: options.starterIds.map(id => ({ id })), relievers: side.bullpen.map(p => ({ id: p.id })),
+  } as unknown as LineupCtx
+  const answer = {
+    swaps: [swap], order: side.lineup.map(s => s.player.id === swap.outId ? swap.inId : s.player.id),
+    starterId: side.startingPitcher.id, line: 'x',
+    plan: {
+      stealAggression: 77, buntPolicy: 'none', buntBatterIds: [swap.outId], hitAndRunAggression: 10,
+      starterPitchLimit: 90, starterRunLimit: 4, closerId: closer,
+      setupIds: [closer, others[0], others[0]], longReliefIds: [closer, 'nobody'], bullpenOrder: [closer, ...others],
+      pinch: { fromInning: 6, maxRunDiff: 2, hitterIds: benchIds, runnerIds: benchIds,
+        defenseSubs: [{ outId: swap.outId, inId: benchIds[0] }, { outId: swap.inId, inId: swap.inId }] },
+    },
+  }
+  const before = structuredClone(answer.plan)
+  const parsed = parseLineup(ctx)(answer)!
+  const got = applyManagerCall(w, side, 0, parsed)
+  expect(got.plan.stealAggression).toBe(77)
+  expect(got.plan.buntBatterIds).toEqual([])
+  expect(got.plan.setupIds).toEqual([others[0]])
+  expect(got.plan.longReliefIds).toEqual([])
+  expect(got.plan.pinch.hitterIds).toEqual(benchIds.filter(id => id !== swap.inId))
+  expect(got.plan.pinch.defenseSubs).toEqual([])
+  expect(parsed.plan).toEqual(before)
+  expect(applyManagerCall(w, side, 0, call({ plan: { ...parsed.plan as object, closerId: 'nobody' } })).plan.closerId).toBeNull()
+})
+test('계획: 모양이 깨진 값은 던지지 않고 기본 계획', () => {
+  const { w, side } = setup()
+  const p = { ...side.plan, stealAggression: 90 }
+  for (const plan of [null, 'x', [], {}, { ...p, pinch: null }, { ...p, setupIds: 'a' }, { ...p, bullpenOrder: [null] }, { ...p, closerId: 5 },
+    { ...p, pinch: { ...p.pinch, hitterIds: [null] } }, { ...p, pinch: { ...p.pinch, defenseSubs: [null] } }, { ...p, pinch: { ...p.pinch, defenseSubs: 'a' } }])
+    expect(applyManagerCall(w, side, 0, call({ plan })).plan).toEqual(side.plan)
 })

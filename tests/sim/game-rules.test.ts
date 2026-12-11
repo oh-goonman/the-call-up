@@ -133,3 +133,24 @@ test('대타로 들어가면 ph가 1', () => {
     for (const s of home.lineup) expect(g.batting[s.player.id]?.ph ?? 0).toBe(0)
   }
 })
+
+test('타석 없이 나온 대주자·대수비도 타자 기록이 남는다', () => {
+  const r = createRng(71)
+  const side = makeSide(r, 'LAD')
+  side.lineup = side.lineup.map(s => ({ ...s, player: { ...s.player, bat: { ...s.player.bat, speed: 1 } } }))
+  const [runner, glove] = side.bench
+  const sub: Player = { ...glove, bat: { ...glove.bat, speed: 1 }, posSkill: { ...glove.posSkill, SS: 100 } as Player['posSkill'] }
+  const fast: Player = { ...runner, bat: { ...runner.bat, speed: 99 } }
+  side.bench = [fast, sub]
+  const out = side.lineup.find(s => s.position === 'SS')!.player
+  side.plan = { ...side.plan, pinch: { fromInning: 1, maxRunDiff: 99, hitterIds: [], runnerIds: [fast.id], defenseSubs: [{ outId: out.id, inId: sub.id }] } }
+  const idle = new Set<string>()
+  for (let i = 0; i < 300; i++) {
+    const g = simulateGame({ home: side, away: makeSide(r, 'SF'), weather: indoor, postseason: false }, r)
+    for (const id of [fast.id, sub.id]) {
+      const l = g.batting[id]
+      if (l && Object.values(l).every(v => v === 0)) idle.add(id)
+    }
+  }
+  expect([...idle].sort()).toEqual([fast.id, sub.id].sort())
+})
