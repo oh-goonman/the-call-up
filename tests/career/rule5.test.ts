@@ -48,7 +48,7 @@ test('지명: 자격자가 지명 팀 MLB로 가고 팀당 1명, 자기 팀 선�
   expect(kinds(w)).toEqual(before)
 })
 
-test('지명: 내려보낼 선수보다 RULE5_MARGIN 넘게 낮으면 뽑지 않는다', () => {
+test('지명: 모든 MLB 선수보다 한참 낮으면 뽑지 않는다', () => {
   const w = newWorld(1)
   noneEligible(w)
   const id = w.clubs[clubKey('LAD', 'ROK')].find(x => x !== w.me.playerId && w.players[x].position !== 'P')!
@@ -56,8 +56,22 @@ test('지명: 내려보낼 선수보다 RULE5_MARGIN 넘게 낮으면 뽑지 않
   const pos = w.players[id].position
   const weakest = Math.min(...TEAMS.flatMap(t => w.clubs[clubKey(t.id, 'MLB')]).filter(x => w.players[x].position === pos).map(x => ov(w, x)))
   expect(rule5Eligible(w, id)).toBe(true)
-  expect(ov(w, id)).toBeLessThan(weakest - RULE5_MARGIN)
+  expect(ov(w, id)).toBeLessThan(weakest)
   expect(runRule5(w)).toEqual([])
+})
+
+test('지명: 내려보낼 선수보다 조금(RULE5_MARGIN 안)만 낮아도 뽑지 않고, 같으면 뽑는다', () => {
+  const w = newWorld(1)
+  noneEligible(w)
+  const id = w.clubs[clubKey('LAD', 'ROK')].find(x => x !== w.me.playerId && w.players[x].position !== 'P')!
+  w.status[id].proSeasons = 9
+  const pos = w.players[id].position
+  const setAll = (x: string, v: number) => { const o = w.players[x].bat as unknown as Record<string, number>; for (const k of Object.keys(o)) o[k] = v }
+  for (const t of TEAMS) for (const x of w.clubs[clubKey(t.id, 'MLB')]) if (w.players[x].position === pos) setAll(x, 50)
+  setAll(id, 50 - RULE5_MARGIN + 1)
+  expect(runRule5(structuredClone(w))).toEqual([])
+  setAll(id, 50)
+  expect(runRule5(w).map(p => p.id)).toEqual([id])
 })
 
 test('내 선수가 지명되면 teamId·level·teamSince가 맞는다', () => {

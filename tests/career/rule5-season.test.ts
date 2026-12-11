@@ -19,5 +19,6 @@ test('5시즌+비시즌을 선택 없이 돌려도 명단 규칙·선수 수가 
   }
   console.log(`룰5 지명(연도별): ${picks.join(', ')}`)
   expect(picks).toHaveLength(5)
+  for (const n of picks) expect(n).toBeLessThanOrEqual(20)
   expect(picks.reduce((a, b) => a + b, 0)).toBeGreaterThanOrEqual(1)
 }, 600_000)

@@ -2,7 +2,7 @@ import { LEVELS, TEAMS } from '../data/teams'
 import { retarget } from './my-contract'
 import { overall } from './overall'
 import { addToForty, bestMinor, canSendDown, removeFromForty } from './roster'
-import { RULE5_MARGIN, RULE5_YEARS_OLD, RULE5_YEARS_YOUNG, RULE5_YOUNG_AGE } from './rules'
+import { RULE5_YEARS_OLD, RULE5_YEARS_YOUNG, RULE5_YOUNG_AGE } from './rules'
 import { clubKey, clubOf, offForty, type World } from './world'
 
 export function rule5Eligible(world: World, id: string): boolean {
@@ -48,7 +48,7 @@ export function runRule5(world: World): { id: string; from: string; to: string }
           .sort((a, b) => ov(a) - ov(b) || (a < b ? -1 : 1))[0]
       const m = lowest(mlb, x => !world.status[x].rule5 && canSendDown(world, x).ok)
       const q = lowest(aaa, x => !wait.has(x))
-      if (!m || !q || ov(id) < ov(m) - RULE5_MARGIN) continue
+      if (!m || !q || ov(id) < ov(m)) continue
       // 슬롯 교환 전에: q를 빼고 넣어야 꽉 찬 40인에서 AAA로 갈 m이 밀려나지 않는다
       removeFromForty(world, to, q)
       addToForty(world, to, id)

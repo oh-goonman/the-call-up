@@ -98,6 +98,6 @@ export const INTL_MEAN_BONUS = [4, 1, -1, -2, -3]   // 길이 = 팀당 국제 �
 export const RULE5_YOUNG_AGE = 18            // 이 나이 이하로 입단하면 룰5 자격이 한 해 늦다
 export const RULE5_YEARS_YOUNG = 5
 export const RULE5_YEARS_OLD = 4
-export const RULE5_MARGIN = 4                // 룰5 후보가 밀어낼 선수보다 이만큼까지는 낮아도 지명한다
+export const RULE5_MARGIN = 4                // 룰5 선수는 AAA 후보가 GM_SWAP_MARGIN에 이만큼 더 나아야 반환한다
 export const MINOR_FA_SEASONS = 6            // MLB 시즌을 뺀 프로 시즌 수
 export const MINOR_FA_MOVE_PCT = 0.5         // 마이너 FA 대상자 중 팀을 옮기는 비율
