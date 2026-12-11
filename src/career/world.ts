@@ -47,7 +47,7 @@ export type NewsItem = { year: number; dayIndex: number; text: string }
 export type MyAction =
   | { kind: 'batting' } | { kind: 'fielding'; position?: FieldPosition } | { kind: 'conditioning' }
   | { kind: 'pitching' } | { kind: 'rest' } | { kind: 'coach' }
-export type SeasonLine = { year: number; teamId: string; level: Level; stat: StatLine }
+export type SeasonLine = { year: number; teamId: string; level: Level; stat: StatLine; ratings?: Partial<Record<Rating, number>> }
 export type Agent = { name: string; skill: number; feePct: number }
 export type Incentive = { kind: 'pa' | 'ip' | 'g' | 'allstar' | 'award'; target: number; bonusK: number }
 export type Clauses = {
@@ -75,6 +75,7 @@ export type MyState = {
   teamSince: number                        // 지금 구단에 온 해(10-5 거부권)
   pendingTrade: { to: string; swapped: string } | null   // 거부권 때문에 동의를 기다리는 트레이드
   seasons: SeasonLine[]; awards: string[]
+  startRatings?: Partial<Record<Rating, number>> // 입단 때 능력치(예전 저장에는 없음)
   routine: { gameDay: MyAction; offDay: MyAction }
   coachBonus: Rating | null
   pendingOffer: PositionCandidate | null   // 감독이 권한 포지션 제안
@@ -246,9 +247,15 @@ export function createWorld(input: { seed: number; me: MyPlayerInput }): World {
   addNews(world, entry.kind === 'draft' ? `${club}에 전체 ${entry.pick}순위(${entry.round}라운드)로 지명되어 입단했습니다`
     : entry.kind === 'intl' ? `${club} 구단과 국제 계약을 맺고 입단했습니다`
     : `${club}에 입단했습니다`)
+  world.me.startRatings = myRatings(world)
   world.rngState = rng.getState()
   markPpi(world)
   return world
+}
+
+export function myRatings(world: World): Partial<Record<Rating, number>> {
+  const me = world.players[world.me.playerId]
+  return { ...(me.position === 'P' ? me.pitch! : me.bat) }
 }
 
 export function addBatting(to: BattingLine, from: BattingLine): void {

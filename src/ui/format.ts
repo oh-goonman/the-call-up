@@ -11,7 +11,7 @@ import { dateOfDay } from '../career/schedule'
 import type { LlmSettings } from '../llm/settings'
 import { npcOf, ROLE_KO, type NpcRole } from '../npc/state'
 import { cbtTax, marketValue, payroll, payrollRoom, teamBudget } from '../career/market'
-import { clubKey, type Clauses, type Entry, type Incentive, type MyAction, type NewsItem, type PlayerStatus, type Rating, type Talk, type Terms, type World } from '../career/world'
+import { clubKey, myRatings, type Clauses, type Entry, type Incentive, type MyAction, type NewsItem, type PlayerStatus, type Rating, type Talk, type Terms, type World } from '../career/world'
 
 export function formatBatLine(l: BattingLine): string {
   const parts = [`${l.ab}타수`, `${l.h}안타`]
@@ -42,6 +42,13 @@ export const fieldingOptions = (p: Player): [string, string][] =>
 
 export const ratingLabel = (r: Rating): string => RATING_KO[r]
 export const levelLabel = teamDisplayName
+
+/** 기록 화면의 능력치 표: 지금 값과 지난 시즌 끝·입단 때 대비 차이(기준이 없으면 -). */
+export function ratingRows(world: World): [label: string, now: number, vsLast: string, vsStart: string][] {
+  const diff = (now: number, base?: number) => base === undefined ? '-' : now > base ? `+${now - base}` : String(now - base)
+  const last = world.me.seasons.at(-1)?.ratings, start = world.me.startRatings
+  return (Object.entries(myRatings(world)) as [Rating, number][]).map(([k, v]) => [ratingLabel(k), v, diff(v, last?.[k]), diff(v, start?.[k])])
+}
 
 export function standingsRows(world: World, level: Level, league: 'AL' | 'NL'): { team: string; w: number; l: number; pct: string }[] {
   return TEAMS.filter(t => t.league === league)

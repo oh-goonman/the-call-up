@@ -1,4 +1,4 @@
-import { STOP_KO, inboxItems, dayAction, fieldingOptions, formatBatLine, formatDate, formatPitchLine, levelLabel, ratingLabel, contractLine, faRows, formatEntry, formatSalary, payrollRows, rosterRows, serviceLabel, standingsRows } from '../../src/ui/format'
+import { ratingRows, STOP_KO, inboxItems, dayAction, fieldingOptions, formatBatLine, formatDate, formatPitchLine, levelLabel, ratingLabel, contractLine, faRows, formatEntry, formatSalary, payrollRows, rosterRows, serviceLabel, standingsRows } from '../../src/ui/format'
 import { emptyStat } from '../../src/career/world'
 import { TEAMS } from '../../src/data/teams'
 import { newWorld } from '../career/fixtures'
@@ -227,4 +227,14 @@ test('inboxItems: 감독 대사와 소식을 날짜순으로 섞고 최신이 �
   expect(inboxItems(w).map(x => x.text)).toEqual(['n5', 'n1'])
   w.me.managerLog = [{ year: 2027, dayIndex: 5, text: 'm5' }, { year: 2027, dayIndex: 3, text: 'm3' }]
   expect(inboxItems(w).map(x => x.text)).toEqual(['n5', 'm5', 'm3', 'n1'])
+})
+
+test('ratingRows: 입단·지난 시즌 대비 차이, 기준이 없으면 -', () => {
+  const w = newWorld(1), me = w.players[w.me.playerId]
+  expect(ratingRows(w)[0].slice(2)).toEqual(['-', '0'])
+  me.bat.contact += 3
+  w.me.seasons = [{ year: 2027, teamId: w.me.teamId, level: 'A', stat: emptyStat(), ratings: { contact: me.bat.contact + 2 } }]
+  expect(ratingRows(w)[0]).toEqual(['컨택', me.bat.contact, '-2', '+3'])
+  delete w.me.startRatings
+  expect(ratingRows(w)[0][3]).toBe('-')
 })

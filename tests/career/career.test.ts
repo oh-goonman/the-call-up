@@ -68,6 +68,7 @@ test('(RF3) 한 시즌 전체: 정규시즌 → 포스트시즌 → 비시즌 6�
   let guard = 0
   while (w.phase !== 'offseason' && guard++ < 60) await fastForward(w, 'seasonEnd', ruleDecisions)
   expect(w.phase).toBe('offseason'); expect(w.me.seasons).toHaveLength(1); expect(w.lastAwards).toHaveLength(2)
+  expect(w.me.seasons.at(-1)!.ratings).toBeDefined()
   expect(w.postseason!.round).toBe('done'); expect(w.postseason!.champion).not.toBeNull()
   expect(Object.values(w.status).some(s => s.mlbSeasons > 0)).toBe(true)
   const lastWins = w.standings[clubKey('LAD', 'MLB')].w

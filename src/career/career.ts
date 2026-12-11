@@ -23,7 +23,7 @@ import { canTradeMe, runTrades } from './trade'
 import { CBT_HARD_OVER_K, CBT_THRESHOLD_K, GM_INTERVAL_DAYS, MANAGER_LOG_LIMIT, POSITION_KO } from './rules'
 import { dateOfDay, weatherFor, type ScheduledGame } from './schedule'
 import { applyAction, validateAction, weakestRatings } from './training'
-import { addNews, clubKey, statOf, type MyAction, type Phase, type World } from './world'
+import { addNews, clubKey, myRatings, statOf, type MyAction, type Phase, type World } from './world'
 
 export * from './events'
 export { advanceWeek, changeAgent, changeStyle, perfBonus, rebalanceOrg, requestRetire, respondConsent, respondPosition } from './offseason'
@@ -204,7 +204,7 @@ export async function stepDay(world: World, action: MyAction, decisions: Decisio
   } else if (world.phase === 'postseason' && world.postseason!.round === 'done') {
     const before = me.awards.length
     if (awardPpi(world, computeAwards(world)).includes(me.teamId)) note('news', '유망주 승격 보상: 드래프트 지명권을 받았습니다')
-    me.seasons.push({ year: world.year, teamId: me.teamId, level: me.level, stat: structuredClone(statOf(world, me.playerId)) })
+    me.seasons.push({ year: world.year, teamId: me.teamId, level: me.level, stat: structuredClone(statOf(world, me.playerId)), ratings: myRatings(world) })
     for (const t of TEAMS) for (const id of world.clubs[clubKey(t.id, 'MLB')]) if ((world.stats[id]?.g ?? 0) > 0) world.status[id].mlbSeasons++
     for (const s of Object.values(world.status)) s.proSeasons++
     world.phase = 'offseason'; world.offseasonWeek = 0; me.pendingTrade = null
