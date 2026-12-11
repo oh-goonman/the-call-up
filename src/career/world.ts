@@ -65,6 +65,7 @@ export type MyState = {
   agent: Agent
   talks: Talk[]
   earningsK: number
+  seasonSalaryK: number | null             // 시즌 중 연장했을 때 올해 적용된 옛 연봉
   extensionAsked: number                   // 마지막으로 연장 요청한 해, 0=없음
   freeAgent: boolean
 }
@@ -199,7 +200,7 @@ export function createWorld(input: { seed: number; me: MyPlayerInput }): World {
       playerId: me.id, teamId: team.id, level, popularity: 20, seasons: [], awards: [],
       routine: { gameDay: isP ? { kind: 'pitching' } : { kind: 'batting' }, offDay: { kind: 'rest' } },
       coachBonus: null, pendingOffer: null, pendingConsent: null, declined: 0, retired: false, styleChanged: { s1: false, s2: false, s3: false },
-      agent: agentCandidates(input.seed)[input.me.agentIndex ?? 1], talks: [], earningsK: 0, extensionAsked: 0, freeAgent: false,
+      agent: agentCandidates(input.seed)[input.me.agentIndex ?? 1], talks: [], earningsK: 0, seasonSalaryK: null, extensionAsked: 0, freeAgent: false,
     },
     freeAgents: [], waivers: [], npcs: {}, postseason: null, allStars: null, lastAwards: null, news: [],
     schedule: buildSchedule(createRng(scheduleSeed)),

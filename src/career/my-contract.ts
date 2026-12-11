@@ -1,6 +1,6 @@
 import type { CareerEvent } from './events'
 import { marketValue, salaryOf } from './market'
-import { arbFair, arbFiling, hearing, openTalk, sign } from './negotiation'
+import { arbFair, arbFiling, counterAt, hearing, openTalk, sign, teamCap } from './negotiation'
 import { serviceYears } from './roster'
 import { ARB_MIN_SERVICE } from './rules'
 import { addNews, type Talk, type World } from './world'
@@ -68,6 +68,10 @@ export function closeTalks(world: World, week: number): CareerEvent[] {
 export function retarget(world: World): void {
   const moved = world.me.talks.filter(t => t.kind !== 'fa')
   if (!moved.length) return
-  for (const t of moved) t.teamId = world.me.teamId
+  for (const t of moved) {
+    if (t.teamId === world.me.teamId) continue
+    t.teamId = world.me.teamId
+    if (t.state === 'open') t.terms = counterAt(teamCap(world, t.teamId, t.kind)!, Math.max(1, t.round))
+  }
   world.me.talks = world.me.talks.filter(t => t.kind !== 'fa' || t.teamId !== world.me.teamId)
 }

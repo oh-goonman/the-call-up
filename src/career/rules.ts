@@ -63,6 +63,7 @@ export const NEG_NEED_BONUS = 0.1
 export const AGENT_CAP_BONUS = 0.05
 export const MAX_AGE_FOR_YEARS = 38
 export const ARB_FILING = 0.85
+export const ARB_CAP_RATIO = 1.1             // 조정 협상 한도 = 청문회 기준액의 이 배
 export const NEG_AFFORD_FLOOR = 0.7           // FA: 시장 가치의 이 비율도 못 주는 팀은 제안하지 않는다
 export const NEG_TRUST_DIVISOR = 500          // 신뢰 50 기준, 차이/이 값만큼 한도가 오르내린다
 export const NEG_TRUST_BREAK = -5

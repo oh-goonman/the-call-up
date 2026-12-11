@@ -5,7 +5,7 @@ import { ruleDecisions } from '../../src/career/decisions'
 import { STOP_KINDS } from '../../src/career/events'
 import { marketValue, salaryOf } from '../../src/career/market'
 import { closeTalks, offerExtension, openArbitration, rejectTalk, requestExtension, retarget } from '../../src/career/my-contract'
-import { acceptTalk, arbFair, offerTerms } from '../../src/career/negotiation'
+import { acceptTalk, arbFair, counterAt, offerTerms, teamCap } from '../../src/career/negotiation'
 import { advanceWeek, requestRetire } from '../../src/career/offseason'
 import { addToForty, rosterProblems } from '../../src/career/roster'
 import { ARB_FILING, MIN_SALARY_K, SERVICE_DAYS_PER_YEAR } from '../../src/career/rules'
@@ -124,7 +124,7 @@ describe('연장', () => {
     requestExtension(w)
     const terms = w.me.talks[0].terms
     acceptTalk(w, t)
-    expect(contract(w)).toEqual({ salaryK: terms.salaryK, yearsLeft: terms.years })
+    expect(contract(w)).toEqual({ salaryK: terms.salaryK, yearsLeft: terms.years + 1 })
 
     const b = setup()
     requestExtension(b.w)
@@ -132,6 +132,50 @@ describe('연장', () => {
     expect(b.w.me.talks).toEqual([])
     await expect(offerTerms(b.w, b.t, terms, ruleDecisions)).rejects.toThrow()
     expect(contract(b.w)).toEqual({ salaryK: 1000, yearsLeft: 1 })
+  })
+})
+
+describe('조정 한도', () => {
+  it('청문회 기준액의 ARB_CAP_RATIO배, 예산에 잘리지 않는다', () => {
+    const { w, me, t } = setup()
+    for (const id of w.forty[t]) if (id !== me) w.status[id].contract = { salaryK: 100_000, yearsLeft: 1 }
+    expect(teamCap(w, t, 'arbitration')).toEqual({ salaryK: Math.round(arbFair(w) * 1.1), years: 1 })
+  })
+})
+
+describe('시즌 중 연장', () => {
+  const signed = () => {
+    const s = setup()
+    requestExtension(s.w)
+    s.w.me.talks[0].terms = { years: 1, salaryK: 5000 }
+    acceptTalk(s.w, s.t)
+    return s
+  }
+  it('올해 몫 1년을 더해, 다음 정산 뒤에도 새 연봉 1년이 남는다', () => {
+    const { w } = signed()
+    expect(contract(w)).toEqual({ salaryK: 5000, yearsLeft: 2 })
+    offseason(w, 1)
+    closeTalks(w, 1)
+    settleContracts(w)
+    expect(contract(w)).toEqual({ salaryK: 5000, yearsLeft: 1 })
+  })
+  it('비시즌 계약은 합의한 연수 그대로', () => {
+    const { w, t } = setup()
+    offseason(w, 4)
+    offerExtension(w)
+    const { terms } = w.me.talks[0]
+    acceptTalk(w, t)
+    expect(contract(w)).toEqual({ salaryK: terms.salaryK, yearsLeft: terms.years })
+    expect(w.me.seasonSalaryK).toBeNull()
+  })
+  it('그 시즌 수입은 옛 연봉으로 계산하고 비운다', async () => {
+    const { w } = signed()
+    expect(w.me.seasonSalaryK).toBe(1000)
+    w.me.agent.feePct = 5
+    w.phase = 'postseason'; w.postseason = { round: 'done', series: [] } as never
+    await stepDay(w, { kind: 'rest' }, ruleDecisions, { fast: true })
+    expect(w.me.earningsK).toBe(950)
+    expect(w.me.seasonSalaryK).toBeNull()
   })
 })
 
@@ -147,9 +191,12 @@ describe('이적', () => {
     const me = w.players[w.me.playerId], other = t === 'NYY' ? 'BOS' : 'NYY'
     const b = w.clubs[clubKey(other, w.me.level)].find(id => w.players[id].position === me.position)!
     w.players[b] = { ...structuredClone(me), id: b }
+    w.me.talks[0].round = 2
+    w.me.talks[0].terms = { years: 7, salaryK: 999_999 }
     const moved = tradeMe(w)!
     expect(moved).not.toBeNull()
     expect(w.me.talks[0].teamId).toBe(moved.to)
+    expect(w.me.talks[0].terms).toEqual(counterAt(teamCap(w, moved.to, 'extension')!, 2))
   })
   it('웨이버 청구로 옮겨도 따라간다', () => {
     const { w, me, t } = setup()

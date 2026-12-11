@@ -7,7 +7,7 @@ import { marketValue, payrollRoom, salaryOf } from './market'
 import { overall } from './overall'
 import { serviceYears } from './roster'
 import {
-  AGENT_CAP_BONUS, ARB_FACTOR, ARB_FILING, ARB_MIN_SERVICE, CONTRACT_MAX_YEARS, FA_SIGN_MARGIN, MAX_AGE_FOR_YEARS,
+  AGENT_CAP_BONUS, ARB_CAP_RATIO, ARB_FACTOR, ARB_FILING, ARB_MIN_SERVICE, CONTRACT_MAX_YEARS, FA_SIGN_MARGIN, MAX_AGE_FOR_YEARS,
   MIN_SALARY_K, NEG_AFFORD_FLOOR, NEG_BREAK_MAX, NEG_BREAK_ROUND, NEG_BREAK_SLOPE, NEG_COUNTER, NEG_NEED_BONUS, NEG_PUSH_RATIO,
   NEG_ROUNDS, NEG_TRUST_BREAK, NEG_TRUST_DIVISOR, NEG_TRUST_PUSH,
 } from './rules'
@@ -17,6 +17,8 @@ const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x
 
 /** 구단이 낼 수 있는 최대 조건. 화면에는 보여 주지 않는다. null = 영입할 뜻이나 예산이 없음(FA만). */
 export function teamCap(world: World, teamId: string, kind: Talk['kind']): Terms | null {
+  // 조정은 청문회 기준액에 묶이고 팀 예산과 무관하다
+  if (kind === 'arbitration') return { salaryK: Math.max(MIN_SALARY_K, Math.round(arbFair(world) * ARB_CAP_RATIO)), years: 1 }
   const id = world.me.playerId, me = world.players[id]
   const w = replaceable(world, teamId, me.position, 'MLB')
   const gap = w === null ? null : overall(me) - overall(world.players[w])
@@ -32,7 +34,7 @@ export function teamCap(world: World, teamId: string, kind: Talk['kind']): Terms
   else if (affordable < mv * NEG_AFFORD_FLOOR) return null
   return {
     salaryK: clamp(ask, MIN_SALARY_K, Math.max(MIN_SALARY_K, affordable)),
-    years: kind === 'arbitration' ? 1 : clamp(MAX_AGE_FOR_YEARS - me.age, 1, CONTRACT_MAX_YEARS),
+    years: clamp(MAX_AGE_FOR_YEARS - me.age, 1, CONTRACT_MAX_YEARS),
   }
 }
 
@@ -57,7 +59,11 @@ export function openTalk(world: World, kind: Talk['kind'], teamId: string, deadl
 export function sign(world: World, talk: Talk, terms: Terms, how: string): void {
   talk.terms = { ...terms }
   talk.state = 'agreed'
-  world.status[world.me.playerId].contract = { salaryK: terms.salaryK, yearsLeft: terms.years }
+  const id = world.me.playerId
+  // 시즌 중 연장: 올해도 아직 남아 비시즌 1주차에 1년이 깎인다. 올해 수입은 옛 연봉 기준
+  const midSeason = talk.kind === 'extension' && world.phase !== 'offseason'
+  if (midSeason) world.me.seasonSalaryK ??= salaryOf(world, id)
+  world.status[id].contract = { salaryK: terms.salaryK, yearsLeft: terms.years + (midSeason ? 1 : 0) }
   addNews(world, `${teamDisplayName(talk.teamId, 'MLB')}와 ${how}: 연봉 ${Math.round(terms.salaryK / 10)}만 달러에 ${terms.years}년 계약했습니다`)
 }
 

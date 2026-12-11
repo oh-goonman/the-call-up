@@ -62,13 +62,12 @@ const overBudget = (w: World) => {
 }
 
 describe('teamCap 예산', () => {
-  it('예산을 넘긴 내 팀의 조정·연장 한도는 현재 연봉 이상', () => {
+  it('예산을 넘긴 내 팀의 연장 한도는 현재 연봉 이상', () => {
     const { w, me, t } = setup()
     w.forty[t].push(me)
     overBudget(w)
     expect(marketValue(w, me)).toBeGreaterThan(3000)
     expect(teamCap(w, t, 'extension')!.salaryK).toBe(3000)
-    expect(teamCap(w, t, 'arbitration')!.salaryK).toBe(3000)
   })
   it('예산을 넘긴 팀은 FA 제안이 없다(현 소속 포함)', () => {
     const { w, t } = setup(1, 'fa')
@@ -89,7 +88,7 @@ describe('offerTerms', () => {
     const { w, me, t } = setup(), d = counterAt(teamCap(w, t, 'extension')!, 1)
     const never: Decisions = { ...ruleDecisions, negotiate: async () => { throw new Error('부르면 안 됨') } }
     expect(await offerTerms(w, t, d, never)).toBe('agreed')
-    expect(w.status[me].contract).toEqual({ salaryK: d.salaryK, yearsLeft: d.years })
+    expect(w.status[me].contract).toEqual({ salaryK: d.salaryK, yearsLeft: d.years + 1 })
     expect(talk(w)).toMatchObject({ state: 'agreed', terms: d, round: 1 })
     expect(talk(w).history.map(h => h.by)).toEqual(['me', 'team'])
     expect(w.news.at(-1)!.text).toContain('계약')
@@ -99,7 +98,7 @@ describe('offerTerms', () => {
     const { w, me, t } = setup(), cap = teamCap(w, t, 'extension')!, seen: string[] = []
     while (talk(w).state === 'open') seen.push(await offerTerms(w, t, cap, ruleDecisions))
     expect(seen).toEqual(['counter', 'counter', 'agreed'])
-    expect(w.status[me].contract).toEqual({ salaryK: cap.salaryK, yearsLeft: cap.years })
+    expect(w.status[me].contract).toEqual({ salaryK: cap.salaryK, yearsLeft: cap.years + 1 })
   })
   it('LLM이 한도를 넘겨 답하면 한도로 자른다', async () => {
     const { w, me, t } = safeSetup(), cap = teamCap(w, t, 'extension')!
@@ -124,7 +123,7 @@ describe('offerTerms', () => {
   it('역제안이 요구 이상이면 합의', async () => {
     const { w, me, t } = setup(), cap = teamCap(w, t, 'extension')!
     expect(await offerTerms(w, t, cap, answer('counter', cap.salaryK, cap.years))).toBe('agreed')
-    expect(w.status[me].contract).toEqual({ salaryK: cap.salaryK, yearsLeft: cap.years })
+    expect(w.status[me].contract).toEqual({ salaryK: cap.salaryK, yearsLeft: cap.years + 1 })
   })
   it('한도의 3배 요구는 p=0.9: 결렬되거나 역제안, 신뢰 하락', async () => {
     const { w, me, t } = setup(), cap = teamCap(w, t, 'extension')!
@@ -188,7 +187,7 @@ describe('acceptTalk · hearing', () => {
   it('제시 조건으로 계약한다', () => {
     const { w, me, t } = setup(), terms = talk(w).terms
     acceptTalk(w, t)
-    expect(w.status[me].contract).toEqual({ salaryK: terms.salaryK, yearsLeft: terms.years })
+    expect(w.status[me].contract).toEqual({ salaryK: terms.salaryK, yearsLeft: terms.years + 1 })
     expect(talk(w).state).toBe('agreed')
   })
   it('청문회는 기준액에 가까운 쪽', () => {
