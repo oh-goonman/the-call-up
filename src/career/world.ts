@@ -79,6 +79,7 @@ export type MyState = {
   pendingOffer: PositionCandidate | null   // 감독이 권한 포지션 제안
   pendingConsent: { to: Level; reason: 'service' | 'clause' } | null   // 프런트가 요청한 마이너행(본인 동의 대기)
   declined: number                          // 거절한 포지션 권유 수(계획 3에서 신뢰도에 반영)
+  bench?: { year: number; club: ClubKey }   // 막힌 자리 권유를 거절한 해와 클럽(출장 감소)
   retired: boolean
   styleChanged: { s1: boolean; s2: boolean; s3: boolean }   // 이번 비시즌에 바꿨는지
   agent: Agent

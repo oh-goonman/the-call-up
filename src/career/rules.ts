@@ -110,3 +110,4 @@ export const PPI_MAX_AGE = 25
 export const QO_TOP_N = 125
 export const QO_OFFER_RATIO = 0.9           // 시장 가치가 QO의 이 배 이상이면 구단이 제시
 export const QO_ACCEPT_RATIO = 1.1          // AI 선수는 시장 가치가 QO의 이 배 미만이면 수락
+export const DECLINED_BENCH_EVERY = 3        // 막힌 자리 권유를 거절하면 이 날 간격으로 선발에서 뺀다

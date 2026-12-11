@@ -121,3 +121,30 @@ test('숙련도가 낮은 포지션에 서면 수비가 낮아진다(effectiveFi
   expect(effectiveFielding(me, 'SS')).toBe(60)
   expect(effectiveFielding(me, 'LF')).toBeLessThan(effectiveFielding(me, 'SS'))
 })
+
+const offer = (reason: 'blocked' | 'misfit') => ({ kind: 'change' as const, position: '2B' as const, reason })
+const starts = (w: World, day: number) => buildSide(w, w.me.teamId, w.me.level, day).lineup.some(s => s.player.id === w.me.playerId)
+
+test('자리가 막힌 권유를 거절하면 사흘에 하루 선발에서 빠진다', () => {
+  const w = newWorld(1); setBat(w, w.me.playerId, 99)
+  w.me.pendingOffer = offer('blocked'); declineCandidate(w)
+  expect([starts(w, 3), starts(w, 4), starts(w, 5), starts(w, 6)]).toEqual([false, true, true, false])
+  w.me.bench!.year++; expect(starts(w, 3)).toBe(true)
+  w.me.bench = { year: w.year, club: 'other:MLB' }; expect(starts(w, 3)).toBe(true)
+})
+test('몸에 안 맞는다는 권유를 거절하면 출장은 그대로다', () => {
+  const w = newWorld(1); w.me.pendingOffer = offer('misfit'); declineCandidate(w)
+  expect(w.me.bench).toBeUndefined()
+})
+test('비시즌에 거절하면 다음 시즌에 적용된다', () => {
+  const w = newWorld(1); w.phase = 'offseason'; w.me.pendingOffer = offer('blocked'); declineCandidate(w)
+  expect(w.me.bench!.year).toBe(w.year + 1)
+})
+test('야수가 9명뿐이면 빠지는 날에도 선발로 나간다', () => {
+  const w = newWorld(1), key = clubKey(w.me.teamId, w.me.level)
+  const hit = w.clubs[key].filter(id => w.players[id].position !== 'P')
+  const keep = new Set([w.me.playerId, ...hit.filter(id => id !== w.me.playerId).slice(0, 8)])
+  w.clubs[key] = w.clubs[key].filter(id => w.players[id].position === 'P' || keep.has(id))
+  w.me.pendingOffer = offer('blocked'); declineCandidate(w)
+  expect(starts(w, 3)).toBe(true)
+})

@@ -3,7 +3,7 @@ import { canPlayAt, effectiveFielding, type LineupSpot, type TeamGameSide } from
 import { defaultPlan } from '../sim/plan'
 import type { FieldPosition, Player } from '../sim/types'
 import { hitterValue, pitcherValue } from './overall'
-import { ROTATION_SIZE } from './rules'
+import { DECLINED_BENCH_EVERY, ROTATION_SIZE } from './rules'
 import { clubKey, type World } from './world'
 
 export const REST_FATIGUE = 90
@@ -22,7 +22,9 @@ export function buildSideFrom(world: World, ids: string[], teamId: string, day: 
   // ---- 야수: 쉰 선수 → 피로한 선수 → 부상자 순으로 9명 이상 후보를 모은다
   const hit = all.filter(p => p.position !== 'P')
   const healthy = hit.filter(p => !injured(p))
-  let pool = healthy.filter(p => st(p).fatigue < REST_FATIGUE)
+  const { me } = world
+  const sitsMe = me.bench?.year === world.year && me.bench.club === clubKey(me.teamId, me.level) && teamId === me.teamId && day % DECLINED_BENCH_EVERY === 0
+  let pool = healthy.filter(p => st(p).fatigue < REST_FATIGUE && !(sitsMe && p.id === me.playerId))
   if (pool.length < 9) pool = [...pool, ...sortBy(healthy.filter(p => !pool.includes(p)), p => -st(p).fatigue)]
   if (pool.length < 9) pool = [...pool, ...sortBy(hit.filter(injured), p => -st(p).injury!.daysLeft)]
   if (pool.length < 9) throw new Error(`야수가 9명 미만입니다: ${teamId}`)

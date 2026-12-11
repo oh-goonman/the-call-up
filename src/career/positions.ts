@@ -1,7 +1,7 @@
 import { ELIGIBLE_SKILL, type FieldPosition, type Player } from '../sim/types'
 import { hitterValue } from './overall'
 import { POSITION_KO } from './rules'
-import { addNews, clubOf, type World } from './world'
+import { addNews, clubKey, clubOf, type World } from './world'
 
 export type PositionCandidate = { kind: 'change' | 'expand'; position: FieldPosition; reason: 'blocked' | 'misfit' | 'opportunity' }
 
@@ -69,7 +69,13 @@ export function requestPosition(world: World, playerId: string, kind: 'change' |
 }
 
 export function declineCandidate(world: World): void {
-  world.me.declined++
-  world.me.pendingOffer = null
+  const me = world.me
+  const blocked = me.pendingOffer?.reason === 'blocked'
+  me.declined++
+  me.pendingOffer = null
   addNews(world, '포지션 제안을 거절했습니다')
+  if (blocked) {
+    me.bench = { year: world.phase === 'offseason' ? world.year + 1 : world.year, club: clubKey(me.teamId, me.level) }
+    addNews(world, '감독이 당분간 선발에서 자주 빼겠다고 합니다')
+  }
 }
