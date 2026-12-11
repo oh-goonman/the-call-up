@@ -1,5 +1,5 @@
 import { addBatting, addPitching, emptyStat, statOf, type Rating, type StatLine } from '../../career/world'
-import { formatBatLine, formatPitchLine, ratingLabel } from '../format'
+import { formatBatLine, formatEntry, formatPitchLine, ratingLabel } from '../format'
 import type { Ctx } from '../app'
 import { h, table } from '../dom'
 
@@ -13,6 +13,7 @@ export function renderRecords(ctx: Ctx): HTMLElement {
   const ratings = (pitcher ? Object.entries(me.pitch!) : Object.entries(me.bat)) as [Rating, number][]
   return h('main', {},
     h('h2', {}, `${me.name} 기록`),
+    h('p', {}, `입단: ${formatEntry(w.me.entry)}`),
     h('p', {}, `이번 시즌: ${now.g}경기 · ${line(now, pitcher)}`),
     h('p', {}, `통산: ${total.g}경기 · ${line(total, pitcher)}`),
     w.me.seasons.length ? table(['연도', '소속', '기록'], w.me.seasons.map(s => [s.year, `${s.teamId} ${s.level}`, `${s.stat.g}경기 ${line(s.stat, pitcher)}`])) : null,

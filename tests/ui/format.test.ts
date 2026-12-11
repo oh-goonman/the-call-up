@@ -1,4 +1,4 @@
-import { STOP_KO, formatBatLine, formatDate, formatPitchLine, levelLabel, ratingLabel, contractLine, faRows, formatSalary, payrollRows, rosterRows, serviceLabel, standingsRows } from '../../src/ui/format'
+import { STOP_KO, formatBatLine, formatDate, formatPitchLine, levelLabel, ratingLabel, contractLine, faRows, formatEntry, formatSalary, payrollRows, rosterRows, serviceLabel, standingsRows } from '../../src/ui/format'
 import { emptyStat } from '../../src/career/world'
 import { TEAMS } from '../../src/data/teams'
 import { newWorld } from '../career/fixtures'
@@ -193,4 +193,9 @@ test('talkRows: 마이너 제안', () => {
   const w = newWorld(1)
   w.me.talks = [{ kind: 'fa', teamId: 'BOS', round: 0, state: 'final', terms: { years: 1, salaryK: 100, minor: true }, history: [], deadlineWeek: null }]
   expect(talkRows(w)[0].terms).toContain('마이너 계약')
+})
+test('formatEntry: 드래프트·국제 계약·마이너 계약, 1000K 미만은 K$', () => {
+  expect(formatEntry({ kind: 'draft', round: 3, pick: 74, bonusK: 1100 })).toBe('드래프트 3라운드(전체 74순위) · 계약금 1.1M$')
+  expect(formatEntry({ kind: 'intl', round: 0, pick: 0, bonusK: 450 })).toBe('국제 계약 · 계약금 450K$')
+  expect(formatEntry({ kind: 'free', round: 0, pick: 0, bonusK: 0 })).toBe('마이너 계약 입단')
 })

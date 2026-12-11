@@ -9,7 +9,7 @@ import { dateOfDay } from '../career/schedule'
 import type { LlmSettings } from '../llm/settings'
 import { npcOf, ROLE_KO, type NpcRole } from '../npc/state'
 import { marketValue, payroll, teamBudget } from '../career/market'
-import { clubKey, type Clauses, type Incentive, type MyAction, type PlayerStatus, type Rating, type Talk, type Terms, type World } from '../career/world'
+import { clubKey, type Clauses, type Entry, type Incentive, type MyAction, type PlayerStatus, type Rating, type Talk, type Terms, type World } from '../career/world'
 
 export function formatBatLine(l: BattingLine): string {
   const parts = [`${l.ab}타수`, `${l.h}안타`]
@@ -91,6 +91,12 @@ export function serviceLabel(st: PlayerStatus): string {
 }
 
 export const formatSalary = (k: number): string => `${(k / 1000).toFixed(1)}M$`
+
+export function formatEntry(e: Entry): string {
+  if (e.kind === 'free') return '마이너 계약 입단'
+  const bonus = `계약금 ${e.bonusK < 1000 ? `${e.bonusK}K$` : formatSalary(e.bonusK)}`
+  return `${e.kind === 'draft' ? `드래프트 ${e.round}라운드(전체 ${e.pick}순위)` : '국제 계약'} · ${bonus}`
+}
 
 export function contractLine(world: World, id: string): string {
   const c = world.status[id].contract

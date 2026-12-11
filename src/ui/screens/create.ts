@@ -1,6 +1,7 @@
 import { createRng } from '../../sim/rng'
 import { agentCandidates } from '../../career/agents'
 import { BATTER_STYLES, PITCHER_STYLES } from '../../sim/styles'
+import { entryFor } from '../../career/draft'
 import { createMyPlayer, type MyPlayerInput } from '../../career/generate'
 import { POSITION_KO } from '../../career/rules'
 import { createWorld, myRng, startLevel } from '../../career/world'
@@ -8,7 +9,7 @@ import { LEVEL_NAME_KO, NATIONALITY_WEIGHTS, type Nationality } from '../../data
 import type { Position } from '../../sim/types'
 import type { Ctx } from '../app'
 import { h, table } from '../dom'
-import { AXIS_KO, NATIONALITY_KO, ratingLabel } from '../format'
+import { AXIS_KO, formatEntry, NATIONALITY_KO, ratingLabel } from '../format'
 
 const seed = () => crypto.getRandomValues(new Uint32Array(1))[0]
 type Draft = { seed: number; input: MyPlayerInput }
@@ -50,6 +51,7 @@ export function renderCreate(ctx: Ctx): HTMLElement {
     const p = createMyPlayer(myRng(d.seed), { ...i, name: i.name.trim() || '이름' }, startLevel(i.age))
     const entries = isP ? Object.entries(p.pitch!) : Object.entries(p.bat)
     return h('div', {}, h('p', {}, `시작 레벨: ${LEVEL_NAME_KO[startLevel(i.age) as 'ROK'] ?? '메이저리그'}`),
+      h('p', {}, `예상 입단: ${formatEntry(entryFor(p, startLevel(i.age)))}`),
       table(['능력치', '값'], entries.map(([k, v]) => [ratingLabel(k as never), v])))
   } catch (e) { return h('p', { className: 'error' }, e instanceof Error ? e.message : '입력을 확인하세요') }
   }
