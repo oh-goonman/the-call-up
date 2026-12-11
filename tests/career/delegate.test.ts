@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { marketEstimate } from '../../src/career/agents'
 import { ruleDecisions } from '../../src/career/decisions'
+import { marketValue } from '../../src/career/market'
 import { closeTalks, delegate, openArbitration, rejectTalk, requestExtension, signWith } from '../../src/career/my-contract'
-import { acceptTalk, arbFair, offerTerms, openTalk } from '../../src/career/negotiation'
+import { acceptTalk, arbFair, offerTerms, openTalk, teamCap } from '../../src/career/negotiation'
 import { addToForty } from '../../src/career/roster'
 import { AGENT_ASK, MIN_SALARY_K, SERVICE_DAYS_PER_YEAR } from '../../src/career/rules'
 import { clubOf, type World } from '../../src/career/world'
@@ -49,6 +50,8 @@ describe('에이전트 위임', () => {
     openArbitration(w)
     await delegate(w, t, ruleDecisions)
     expect(w.me.talks[0].state).toBe('final')
+    const { lo, hi } = marketEstimate(w), mid = (lo + hi) / 2 * (arbFair(w) / marketValue(w, w.me.playerId))
+    expect(w.me.talks[0].history[0].terms.salaryK).toBe(Math.round(mid * AGENT_ASK[0]))
     expect(contract(w)).toEqual({ salaryK: 1000, yearsLeft: 1 })
     const fair = arbFair(w)
     rejectTalk(w, t)
@@ -61,6 +64,26 @@ describe('에이전트 위임', () => {
     const fair = arbFair(w)
     closeTalks(w, 3)
     expect(contract(w)).toEqual({ salaryK: fair, yearsLeft: 1 })
+  })
+  it('팀의 현재 제시보다 낮게 부르지 않는다', async () => {
+    const { w, t } = setup()
+    requestExtension(w)
+    const talk = w.me.talks[0], standing = teamCap(w, t, 'extension')!
+    talk.terms = { ...standing }
+    talk.round = 2 // 마지막 라운드 요구(0.97배)는 팀 한도보다 낮다
+    await delegate(w, t, ruleDecisions)
+    expect(talk.state).toBe('final')
+    expect(talk.terms.salaryK).toBe(standing.salaryK)
+  })
+  it('조정 위임이 결렬되면 청문회로 바로 계약', async () => {
+    const { w, t } = setup()
+    openArbitration(w)
+    const talk = w.me.talks[0], filing = talk.terms.salaryK
+    talk.terms = { years: 1, salaryK: arbFair(w) * 3 } // 마지막 라운드에 한도 밖 요구가 되게 한다
+    talk.round = 2
+    await delegate(w, t, ruleDecisions)
+    expect(talk.state).toBe('agreed')
+    expect(contract(w)).toEqual({ salaryK: filing, yearsLeft: 1 })
   })
   it('FA: final에서 signWith로 계약', async () => {
     const { w, t } = setup()

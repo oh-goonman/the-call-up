@@ -49,7 +49,7 @@ export async function delegate(world: World, teamId: string, decisions: Decision
   const mid = (lo + hi) / 2 * scale
   let result
   do {
-    const salaryK = Math.max(MIN_SALARY_K, Math.round(mid * AGENT_ASK[talk.round]))
+    const salaryK = Math.max(MIN_SALARY_K, talk.terms.salaryK, Math.round(mid * AGENT_ASK[talk.round])) // 팀 제시보다 낮게는 안 부른다
     result = await offerTerms(world, teamId, { salaryK, years: talk.terms.years }, decisions, { hold: true })
   } while (result === 'counter')
 }
