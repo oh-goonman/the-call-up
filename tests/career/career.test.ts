@@ -39,6 +39,7 @@ test('부상: 가짜 medical이 범위 밖 일수를 주면 [min,max]로 잘린�
     for (let i = 0; i < 6 && !got; i++) got = (await stepDay(w, rest, fake({ medical: async () => ({ recoveryDays: ask, line: '진단' }) }))).events.find(e => e.kind === 'injury')
     force.injury = false
     expect(got).toBeDefined()
+    expect(got!.from).toBe('medical')
     expect(w.status[w.me.playerId].injury!.daysLeft).toBe(want)
   }
 })

@@ -58,24 +58,24 @@ export function moveMe(world: World, to: Level, consented = false): void {
 }
 
 /** 프런트 결정을 내 선수에게 적용한다. 강등이 막히면 동의 요청이나 소식으로 돌린다. */
-export function applyFront(world: World, move: 'promote' | 'demote' | 'hold' | 'trade', line: string, note: (kind: CareerEvent['kind'], text: string) => void): void {
+export function applyFront(world: World, move: 'promote' | 'demote' | 'hold' | 'trade', line: string, note: (kind: CareerEvent['kind'], text: string, from?: CareerEvent['from']) => void): void {
   if (world.status[world.me.playerId].il || world.waivers.some(w => w.id === world.me.playerId)) return
   const i = LEVELS.indexOf(world.me.level)
   const shown = () => teamDisplayName(world.me.teamId, world.me.level)
-  if (move === 'promote' && i < LEVELS.length - 1) { moveMe(world, LEVELS[i + 1]); noteFront(world, 'promote'); note('promotion', `${shown()}(으)로 승격했습니다. ${line}`) }
+  if (move === 'promote' && i < LEVELS.length - 1) { moveMe(world, LEVELS[i + 1]); noteFront(world, 'promote'); note('promotion', `${shown()}(으)로 승격했습니다. ${line}`, 'front') }
   else if (move === 'demote' && i > 0) {
     const c = canSendDown(world, world.me.playerId)
-    if (c.ok) { moveMe(world, LEVELS[i - 1]); noteFront(world, 'demote'); note('demotion', `${shown()}(으)로 내려갑니다. ${line}`) }
+    if (c.ok) { moveMe(world, LEVELS[i - 1]); noteFront(world, 'demote'); note('demotion', `${shown()}(으)로 내려갑니다. ${line}`, 'front') }
     else if (c.reason === 'rule5') {
       const from = world.status[world.me.playerId].rule5!.from
-      if (returnRule5(world, world.me.playerId)) note('demotion', `룰5 의무를 채우지 못해 ${teamDisplayName(from, 'MLB')}(으)로 돌아갑니다`)
+      if (returnRule5(world, world.me.playerId)) note('demotion', `룰5 의무를 채우지 못해 ${teamDisplayName(from, 'MLB')}(으)로 돌아갑니다`, 'front')
     }
-    else if (c.reason === 'option') { dfa(world, world.me.teamId, world.me.playerId); note('dfa', `옵션이 남지 않아 40인에서 제외(DFA)됐습니다. ${line}`) }
-    else if (!world.me.pendingConsent) { world.me.pendingConsent = { to: LEVELS[i - 1], reason: c.reason }; note('consent', '프런트가 마이너행을 요청합니다. 동의가 필요합니다') }
+    else if (c.reason === 'option') { dfa(world, world.me.teamId, world.me.playerId); note('dfa', `옵션이 남지 않아 40인에서 제외(DFA)됐습니다. ${line}`, 'front') }
+    else if (!world.me.pendingConsent) { world.me.pendingConsent = { to: LEVELS[i - 1], reason: c.reason }; note('consent', '프런트가 마이너행을 요청합니다. 동의가 필요합니다', 'front') }
   } else if (move === 'trade' && !world.me.pendingTrade) {
     const t = tradeMe(world)
-    if (t?.pending) note('consent', `${teamDisplayName(t.to, world.me.level)} 트레이드를 추진합니다. 거부권이 있어 동의가 필요합니다`)
-    else if (t) note('trade', `${teamDisplayName(t.to, world.me.level)}(으)로 트레이드됐습니다. ${line}`)
+    if (t?.pending) note('consent', `${teamDisplayName(t.to, world.me.level)} 트레이드를 추진합니다. 거부권이 있어 동의가 필요합니다`, 'front')
+    else if (t) note('trade', `${teamDisplayName(t.to, world.me.level)}(으)로 트레이드됐습니다. ${line}`, 'front')
     else note('news', '받겠다는 팀이 없습니다')
   }
 }
@@ -212,7 +212,7 @@ function noteRule5(world: World, note: (kind: CareerEvent['kind'], text: string)
 export async function advanceWeek(world: World, decisions: Decisions): Promise<CareerEvent[]> {
   if (world.me.retired || world.phase !== 'offseason') return []
   const events: CareerEvent[] = []
-  const note = (kind: CareerEvent['kind'], text: string) => { addNews(world, text); events.push({ kind, text }) }
+  const note = (kind: CareerEvent['kind'], text: string, from?: CareerEvent['from']) => { addNews(world, text); events.push({ kind, text, from }) }
   const week = world.offseasonWeek
   events.push(...closeTalks(world, week))
   if (week === 0) note('news', `${world.year}년 시상식이 끝났습니다`)

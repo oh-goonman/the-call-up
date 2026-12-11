@@ -1,4 +1,6 @@
-export type CareerEvent = { kind: 'injury' | 'recovered' | 'promotion' | 'demotion' | 'dfa' | 'trade' | 'allstar' | 'postseason' | 'phase' | 'award' | 'positionOffer' | 'consent' | 'retired' | 'news' | 'npc' | 'offer'; text: string }
+import type { NpcRole } from '../npc/state'
+
+export type CareerEvent = { kind: 'injury' | 'recovered' | 'promotion' | 'demotion' | 'dfa' | 'trade' | 'allstar' | 'postseason' | 'phase' | 'award' | 'positionOffer' | 'consent' | 'retired' | 'news' | 'npc' | 'offer'; text: string; from?: NpcRole }
 
 /** 빠르게 넘기기를 멈추게 하는 이벤트 종류. */
 export const STOP_KINDS: CareerEvent['kind'][] = ['injury', 'promotion', 'demotion', 'dfa', 'trade', 'allstar', 'postseason', 'positionOffer', 'consent', 'retired', 'phase', 'offer']

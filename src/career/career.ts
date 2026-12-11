@@ -1,5 +1,6 @@
 import { LEVELS, TEAMS, teamDisplayName, type Level } from '../data/teams'
 import { canPlayAt } from '../sim/game'
+import type { TeamGameSide } from '../sim/game'
 import type { Player, Position } from '../sim/types'
 import type { Weather } from '../sim/weather'
 import { defaultChoice, offerMinorOptout } from './choices'
@@ -7,7 +8,7 @@ import { computeAwards, playAllStarGame, selectAllStars } from './awards'
 import { adjustTrust, noteFront, npcOf, remember } from '../npc/state'
 import type { Decisions } from './decisions'
 import { playDay, type DayReport } from './day'
-import { applyManagerCall, buildSide, managerOptions, type ManagerCall } from './lineup'
+import { applyManagerCall, buildSide, managerOptions, type ManagerCall, type SideSnapshot } from './lineup'
 import { hitterValue } from './overall'
 import { stopEvent, type CareerEvent } from './events'
 import { nextDraftOrder, runAmateurDraft } from './draft'
@@ -31,6 +32,8 @@ export * from './events'
 export { advanceWeek, changeAgent, changeStyle, perfBonus, rebalanceOrg, requestRetire, respondConsent, respondPosition } from './offseason'
 
 export type StepResult = { report: DayReport | null; events: CareerEvent[] }
+/** 아침에 이미 정한 값: 다시 묻지 않는다 */
+export type Prepared = { call: ManagerCall | null; mySide: SideSnapshot | null; coached: boolean }
 export type FastMode = 'nextGame' | 'week' | 'nextEvent' | 'seasonEnd'
 export type DayBrief = {
   dayIndex: number; month: number; dom: number; phase: Phase; teamId: string; level: Level; fatigue: number; injury: string | null
@@ -42,7 +45,7 @@ const ACTIONS: MyAction['kind'][] = ['batting', 'fielding', 'conditioning', 'pit
 const mine = (w: World) => (g: ScheduledGame) => g.level === w.me.level && (g.home === w.me.teamId || g.away === w.me.teamId)
 
 /** 그날 내 클럽 경기(재편성이 먼저). 포스트시즌이면 진행 중인 내 시리즈의 다음 경기. */
-function todaysGame(w: World): { g: ScheduledGame; makeup: boolean } | null {
+export function todaysGame(w: World): { g: ScheduledGame; makeup: boolean } | null {
   if (w.phase === 'season') {
     const m = (w.makeups[w.dayIndex] ?? []).find(mine(w))
     if (m) return { g: m, makeup: true }
@@ -85,7 +88,7 @@ function summarize(report: DayReport): string {
 }
 
 /** 오늘 내 팀 경기가 있으면 감독에게 라인업과 작전 계획을 묻는다. 감독 대사 이벤트는 항상 하나 만든다. 결정은 상태를 바꾸지 않는다. */
-async function askLineup(world: World, decisions: Decisions): Promise<{ call: ManagerCall; event: CareerEvent; quoted: boolean } | null> {
+export async function askLineup(world: World, decisions: Decisions): Promise<{ call: ManagerCall; side: TeamGameSide; event: CareerEvent; quoted: boolean } | null> {
   const tg = todaysGame(world)
   if (!tg || weatherFor(world.seed, world.year, world.dayIndex, tg.g, tg.makeup).rain) return null
   const me = world.me
@@ -116,15 +119,30 @@ async function askLineup(world: World, decisions: Decisions): Promise<{ call: Ma
     && (r.starterId === null || final.startingPitcher.id === r.starterId)
   const quoted = !!r.line && applied && (slot >= 0 || starting)
   const text = quoted ? `${npcOf(world, 'manager').name} 감독: "${r.line}"` : template
-  return { call: r, event: { kind: 'npc', text }, quoted }
+  return { call: r, side: final, event: { kind: 'npc', text }, quoted }
 }
 
-export async function stepDay(world: World, action: MyAction, decisions: Decisions, o: { fast?: boolean } = {}): Promise<StepResult> {
+export function logManager(world: World, text: string): void {
+  const log = world.me.managerLog ?? []
+  if (log.at(-1)?.text !== text)
+    world.me.managerLog = [...log, { year: world.year, dayIndex: world.dayIndex, text }].slice(-MANAGER_LOG_LIMIT)
+}
+
+/** 코치 조언을 받아 coachBonus를 정하고 소식에 남긴다 */
+export async function coachSession(world: World, decisions: Decisions): Promise<CareerEvent> {
+  const player = world.players[world.me.playerId]
+  const r = await decisions.coachAdvice({ player, weakest: weakestRatings(player) })
+  world.me.coachBonus = r.rating
+  addNews(world, r.line)
+  return { kind: 'news', text: r.line, from: 'coach' }
+}
+
+export async function stepDay(world: World, action: MyAction, decisions: Decisions, o: { fast?: boolean; prepared?: Prepared } = {}): Promise<StepResult> {
   const events: CareerEvent[] = []
   const me = world.me
   if (me.retired) return { report: null, events }
   if (world.phase === 'offseason') throw new Error('비시즌에는 advanceWeek를 써야 합니다')
-  const note = (kind: CareerEvent['kind'], text: string) => { addNews(world, text); events.push({ kind, text }) }
+  const note = (kind: CareerEvent['kind'], text: string, from?: CareerEvent['from']) => { addNews(world, text); events.push({ kind, text, from }) }
   if (isFreeAgent(world)) {
     if (faOffers(world).length) throw new Error('FA 상태입니다. 계약 화면에서 제안에 서명해야 진행할 수 있습니다')
     // 제안을 모두 거절·결렬했으면 다시 받고, 부르는 팀이 정말 없으면 은퇴
@@ -140,10 +158,7 @@ export async function stepDay(world: World, action: MyAction, decisions: Decisio
   if (action.kind === 'coach') adjustTrust(world, 'coach', 1)
   else if (action.kind === 'rest') { if (!status().injury) adjustTrust(world, 'coach', -0.2) }
   else adjustTrust(world, 'coach', 0.2)
-  if (action.kind === 'coach') {
-    const r = await decisions.coachAdvice({ player: player(), weakest: weakestRatings(player()) })
-    me.coachBonus = r.rating; note('news', r.line)
-  }
+  if (action.kind === 'coach' && !o.prepared?.coached) events.push(await coachSession(world, decisions))
   applyAction(world, action)
   const hadInjury = status().injury !== null
 
@@ -162,22 +177,21 @@ export async function stepDay(world: World, action: MyAction, decisions: Decisio
     if (kind === 'allstar') playAllStarGame(world)
   }
 
-  let call: ManagerCall | undefined
-  if (!o.fast) {
+  let call = o.prepared?.call ?? undefined
+  const mySide = o.prepared?.mySide ?? undefined
+  if (!o.prepared && !o.fast) {
     const l = await askLineup(world, decisions)
     if (l) {
       events.push(l.event); call = l.call
-      const log = me.managerLog ?? []
-      if (l.quoted && log.at(-1)?.text !== l.event.text)
-        me.managerLog = [...log, { year: world.year, dayIndex: world.dayIndex, text: l.event.text }].slice(-MANAGER_LOG_LIMIT)
+      if (l.quoted) logManager(world, l.event.text)
     }
   }
 
   if (world.phase === 'season') {
-    report = playDay(world, { call })
+    report = playDay(world, { call, mySide })
     offerMinorOptout(world, note)
   } else {
-    playPostseasonDay(world, { call })
+    playPostseasonDay(world, { call, mySide })
   }
 
   const inj = status().injury
@@ -185,7 +199,7 @@ export async function stepDay(world: World, action: MyAction, decisions: Decisio
     const m = await decisions.medical({ injury: inj.spec, fatigue: status().fatigue })
     inj.daysLeft = clamp(Math.round(m.recoveryDays), inj.spec.minDays, inj.spec.maxDays)
     remember(world, 'medical', `${inj.name}으로 쉬어야 함`)
-    note('injury', m.line)
+    note('injury', m.line, 'medical')
   } else if (hadInjury && !inj) note('recovered', '부상에서 회복했습니다')
   const il = processIL(world) // 포스트시즌에도 다 나은 선수가 복귀하도록 비시즌 전까지 매일
   if (il.placed.includes(me.playerId)) note('injury', '부상자 명단에 올랐습니다')
@@ -199,7 +213,7 @@ export async function stepDay(world: World, action: MyAction, decisions: Decisio
     me.popularity = clamp(me.popularity + m.popularityDelta, 0, 100)
     const d = dateOfDay(report!.dayIndex), memo = `${d.month}월 ${d.dom}일 ${summarize(report!)}`
     adjustTrust(world, 'manager', t === 'great' ? 2 : -1); remember(world, 'manager', memo); remember(world, 'media', memo)
-    note('news', m.line)
+    note('news', m.line, 'media')
   }
 
   if (world.phase === 'season' && world.dayIndex > 0 && world.dayIndex % GM_INTERVAL_DAYS === 0) runTrades(world)
@@ -210,7 +224,7 @@ export async function stepDay(world: World, action: MyAction, decisions: Decisio
     const candidates = p.position === 'P' || me.pendingOffer ? [] : positionCandidates(world, p.id)
     if (candidates.length) {
       const a = await decisions.positionAdvice({ player: p, candidates })
-      if (a.pick) { me.pendingOffer = a.pick; remember(world, 'manager', '포지션 변경·확대를 권함'); note('positionOffer', a.line || '감독이 포지션 변경을 권합니다') }
+      if (a.pick) { me.pendingOffer = a.pick; remember(world, 'manager', '포지션 변경·확대를 권함'); note('positionOffer', a.line || '감독이 포지션 변경을 권합니다', 'manager') }
     }
   }
 

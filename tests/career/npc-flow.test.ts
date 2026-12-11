@@ -1,6 +1,7 @@
 import { dayBrief, respondPosition, stepDay, stopEvent } from '../../src/career/career'
 import { ruleDecisions, type Decisions } from '../../src/career/decisions'
-import { reorderLineup, buildSide } from '../../src/career/lineup'
+import { applyFront } from '../../src/career/offseason'
+import { reorderLineup, buildSide, snapshotSide } from '../../src/career/lineup'
 import { seedPostseason } from '../../src/career/postseason'
 import { clubKey, type World } from '../../src/career/world'
 import { TEAMS } from '../../src/data/teams'
@@ -181,4 +182,50 @@ test('감독 결정이 그대로 적용되지 않으면 대사 대신 기본 문
     expect(events.find(e => e.kind === 'npc')!.text).toMatch(/번 .+\(으\)로 나갑니다/)
     expect(w.me.managerLog ?? []).toEqual([])
   }
+})
+
+/** 규칙 선발이 아닌 투수를 고른 라인업 사본 */
+function otherStarter(w: World) {
+  const side = buildSide(w, w.me.teamId, w.me.level, w.dayIndex)
+  const p = w.clubs[clubKey(w.me.teamId, w.me.level)].map(id => w.players[id]).find(x => x.position === 'P' && x !== side.startingPitcher && !side.bullpen.includes(x))!
+  return { id: p.id, snap: snapshotSide({ ...side, startingPitcher: p }) }
+}
+
+test('prepared가 있으면 감독과 코치를 다시 부르지 않는다', async () => {
+  const w = newWorld(1); await toGameDay(w)
+  let coached = 0
+  const { d, calls } = spy({ coachAdvice: async c => { coached++; return ruleDecisions.coachAdvice(c) } })
+  const trust = npcOf(w, 'coach').trust
+  const { events } = await stepDay(w, { kind: 'coach' }, d, { prepared: { call: null, mySide: null, coached: true } })
+  expect(calls).toHaveLength(0); expect(coached).toBe(0)
+  expect(events.some(e => e.kind === 'npc' || e.from === 'coach')).toBe(false)
+  expect(npcOf(w, 'coach').trust).toBeCloseTo(trust + 1)
+})
+test('prepared의 라인업 사본으로 경기한다', async () => {
+  const w = newWorld(1)
+  const { id, snap: mySide } = otherStarter(w)
+  await stepDay(w, REST, ruleDecisions, { prepared: { call: null, mySide, coached: false } })
+  expect(w.stats[id].gs).toBe(1)
+})
+test('prepared의 사본을 쓸 수 없으면 감독 결정이 적용된다', async () => {
+  const w = newWorld(1)
+  const { id, snap: mySide } = otherStarter(w)
+  let starterId = ''
+  await stepDay(w, REST, spy({ lineup: async c => { starterId = c.starters.find(p => p.id !== c.starterId)!.id; return call({ starterId }) } }).d)
+  const w2 = newWorld(1)
+  await stepDay(w2, REST, ruleDecisions, { prepared: { call: call({ starterId }), mySide: { ...mySide, benchIds: ['nobody'] }, coached: false } })
+  expect(w2.stats[starterId].gs).toBe(1)
+  expect(w2.stats[id]?.gs ?? 0).toBe(0)
+})
+test('LLM 대사 이벤트에 from이 붙는다', async () => {
+  const coach = await stepDay(newWorld(1), { kind: 'coach' }, ruleDecisions, { fast: true })
+  expect(coach.events.find(e => e.from === 'coach')!.kind).toBe('news')
+  const w = newWorld(1)
+  setBatAll(w, w.me.playerId, 99)
+  let media
+  for (let i = 0; i < 60 && !media; i++) media = (await stepDay(w, REST, ruleDecisions, { fast: true })).events.find(e => e.from === 'media')
+  expect(media).toBeDefined()
+  const seen: (string | undefined)[] = []
+  applyFront(newWorld(1), 'promote', '', (_k, _t, from) => seen.push(from))
+  expect(seen).toEqual(['front'])
 })
