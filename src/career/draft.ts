@@ -3,7 +3,7 @@ import type { Player } from '../sim/types'
 import { createRng, hashSeed, pickWeighted, randInt, type Rng } from '../sim/rng'
 import { generatePlayer, LEVEL_MEAN } from './generate'
 import { overall } from './overall'
-import { DRAFT_AGE, DRAFT_LAST_BONUS, DRAFT_ROUNDS, DRAFT_SCORE_SD, DRAFT_SLOT_POINTS, DRAFT_TOP_BONUS, INTL_AGE, INTL_AGE_NEW, INTL_BONUS_MAX_K, INTL_BONUS_MIN_K, INTL_MEAN_BONUS } from './rules'
+import { CBT_PICK_DROP, DRAFT_AGE, DRAFT_LAST_BONUS, DRAFT_ROUNDS, DRAFT_SCORE_SD, DRAFT_SLOT_POINTS, DRAFT_TOP_BONUS, INTL_AGE, INTL_AGE_NEW, INTL_BONUS_MAX_K, INTL_BONUS_MIN_K, INTL_MEAN_BONUS } from './rules'
 import { clubKey, freshStatus, type Entry, type World } from './world'
 
 export function slotBonusK(pick: number): number {
@@ -63,11 +63,22 @@ export function intake(world: World, rng: Rng, teamId: string, prospects: Prospe
 
 const namesOf = (world: World): Set<string> => new Set(Object.values(world.players).map(p => p.name))
 
+/** 전체 지명 순번별 팀 id: 1라운드(사치세 팀 하락) → PPI → 보상 → 2라운드부터. */
+export function draftSequence(world: World): string[] {
+  const order = world.draftOrder
+  // +0.5: 내려간 자리에 원래 있던 팀 바로 뒤
+  const key = (id: string) => order.indexOf(id) + (world.cbtPenalty.includes(id) ? CBT_PICK_DROP + 0.5 : 0)
+  const extra = (kind: 'ppi' | 'comp') => world.extraPicks.filter(p => p.kind === kind).map(p => p.teamId)
+  return [...[...order].sort((a, b) => key(a) - key(b)), ...extra('ppi'), ...extra('comp'),
+    ...Array.from({ length: DRAFT_ROUNDS - 1 }, () => order).flat()]
+}
+
 export function runAmateurDraft(world: World): { teamId: string; id: string; pick: number }[] {
   const rng = createRng(hashSeed(world.seed, 'draft', world.year)), usedNames = namesOf(world)
-  const teams = world.draftOrder.length, total = DRAFT_ROUNDS * teams
-  return world.draftOrder.flatMap((teamId, i) => {
-    const picks = Array.from({ length: DRAFT_ROUNDS }, (_, r) => r * teams + i + 1)
+  const sequence = draftSequence(world), total = sequence.length
+  world.extraPicks = []; world.cbtPenalty = []
+  return world.draftOrder.flatMap(teamId => {
+    const picks = sequence.flatMap((id, i) => id === teamId ? [i + 1] : [])
     const prospects = picks.map((pick): Prospect => ({
       nationality: 'USA', age: randInt(rng, ...DRAFT_AGE),
       mean: LEVEL_MEAN.ROK + DRAFT_TOP_BONUS + (DRAFT_LAST_BONUS - DRAFT_TOP_BONUS) * (pick - 1) / (total - 1),
