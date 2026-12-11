@@ -1,4 +1,5 @@
 import { compress, decompress, fromJson, hasSave, loadWorld, saveWorld, SAVE_KEY, SAVE_MESSAGES, toJson, type KeyValueStore } from '../src/save'
+import { chooseTraining, currentItem, openDay, resolveItem, runDay } from '../src/career/agenda'
 import { stepDay } from '../src/career/career'
 import { playDay } from '../src/career/day'
 import { ruleDecisions } from '../src/career/decisions'
@@ -86,4 +87,23 @@ test('압축 왕복(한글·큰 문자열 포함)', async () => {
   expect(c.length).toBeLessThan(text.length / 5); expect(c).toMatch(/^[A-Za-z0-9+/=]+$/)
   expect(await decompress(c)).toBe(text)
   expect(await decompress(await compress(''))).toBe('')
+})
+test('일정 중간 저장 → 불러오기 → 같은 결과로 이어짐', async () => {
+  const reload = (w: World) => { const r = fromJson(toJson(w)); if (!r.ok) throw new Error(r.reason); return r.world }
+  const a = newWorld(1)
+  await openDay(a, ruleDecisions)
+  resolveItem(a, currentItem(a)!.id, 'ok')
+  await chooseTraining(a, { kind: 'batting' }, ruleDecisions)
+  const b = reload(a)
+  expect(b.agenda).toEqual(JSON.parse(JSON.stringify(a.agenda)))
+  await runDay(a, ruleDecisions); await runDay(b, ruleDecisions)
+  expect(toJson(b)).toBe(toJson(a))
+  const c = reload(a)
+  await days(a, 3); await days(c, 3)
+  expect(toJson(c)).toBe(toJson(a))
+})
+test('agenda 없는 저장 읽기', () => {
+  const obj = JSON.parse(toJson(newWorld(1)))
+  expect(obj.agenda).toBeUndefined()
+  expect(fromJson(JSON.stringify(obj)).ok).toBe(true)
 })

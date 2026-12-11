@@ -11,6 +11,7 @@ import type { AwardResult } from './awards'
 import type { PostseasonState } from './postseason'
 import type { PositionCandidate } from './positions'
 import type { NpcState } from '../npc/state'
+import type { Agenda } from './agenda'
 import { ARB_MIN_SERVICE, CONTRACT_MAX_YEARS, FA_SERVICE_YEARS, HITTER_SLOTS, MIN_SALARY_K, OPTION_YEARS, PITCHER_COUNT, ROSTER_FORTY, SERVICE_DAYS_PER_YEAR } from './rules'
 import { buildSchedule, type ScheduleDay, type ScheduledGame } from './schedule'
 
@@ -93,6 +94,7 @@ export type MyState = {
   extensionAsked: number                   // 마지막으로 연장 요청한 해, 0=없음
   freeAgent: boolean
   choice: Choice | null
+  seenTalks?: string[]                     // 일정에서 확인한 협상 `연도:팀:종류:라운드`
 }
 export type Waiver = { id: string; teamId: string; sinceDay: number }
 export type Phase = 'season' | 'postseason' | 'offseason'
@@ -117,6 +119,7 @@ export type World = {
   qoK: number                              // 이번 비시즌 퀄리파잉 오퍼 금액, 정산 전에는 0
   news: NewsItem[]                         // 최대 200개, 오래된 것부터 버린다
   schedule: ScheduleDay[]                  // 저장하지 않음(scheduleSeed로 다시 만든다)
+  agenda?: Agenda                          // 진행 중인 오늘 일정
 }
 
 const NEWS_LIMIT = 200

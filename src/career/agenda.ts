@@ -1,0 +1,186 @@
+import { teamDisplayName } from '../data/teams'
+import type { NpcRole } from '../npc/state'
+import { askLineup, coachSession, dayBrief, logManager, stepDay } from './career'
+import { respondChoice } from './choices'
+import type { DayReport } from './day'
+import type { Decisions } from './decisions'
+import type { CareerEvent } from './events'
+import { snapshotSide, type ManagerCall, type SideSnapshot } from './lineup'
+import { faOffers, isFreeAgent } from './my-contract'
+import { respondConsent, respondPosition } from './offseason'
+import { POSITION_KO } from './rules'
+import { respondTrade } from './trade'
+import { validateAction } from './training'
+import type { Choice, MyAction, Talk, World } from './world'
+
+export type AgendaKind = 'meeting' | 'training' | 'game' | 'notice' | 'position' | 'consent' | 'trade' | 'choice' | 'talk'
+export type AgendaItem = { id: string; kind: AgendaKind; from?: NpcRole; title: string; text: string; done: boolean; ref?: string }
+export type Agenda = {
+  year: number; dayIndex: number; stage: 'morning' | 'evening'; items: AgendaItem[]
+  action: MyAction | null; call: ManagerCall | null; side: SideSnapshot | null; coached: boolean; report: DayReport | null
+}
+
+const TITLE: Record<AgendaKind, string> = {
+  meeting: '팀 미팅', training: '훈련', game: '경기', notice: '', position: '기용', consent: '통보', trade: '이적', choice: '계약', talk: '계약',
+}
+const ROLE_TITLE: Record<NpcRole, string> = { manager: '기용', coach: '코칭', medical: '부상', media: '인터뷰', front: '통보', agent: '계약' }
+const CHOICE_TEXT: Record<Choice['kind'], string> = {
+  option: '계약 옵션을 행사할지 정해야 합니다', optout: '옵트아웃할지 정해야 합니다',
+  outright: '아웃라이트를 거부하고 FA가 될 수 있습니다', minorOptout: '마이너 계약을 옵트아웃하고 FA가 될 수 있습니다',
+  minorFA: '마이너 FA를 선언할 수 있습니다', qo: '퀄리파잉 오퍼를 수락할지 정해야 합니다',
+}
+
+type Extra = { from?: NpcRole; ref?: string; title?: string }
+function add(items: AgendaItem[], kind: AgendaKind, text: string, o: Extra = {}): void {
+  items.push({ id: `${kind}:${items.length}`, kind, title: TITLE[kind], text, done: false, ...o })
+}
+
+const talkRef = (w: World, t: Talk) => `${w.year}:${t.teamId}:${t.kind}:${t.round}`
+const live = (t: Talk) => t.state === 'open' || t.state === 'final'
+
+function addTalks(world: World, items: AgendaItem[], talks: Talk[]): void {
+  for (const t of talks)
+    add(items, 'talk', `${teamDisplayName(t.teamId, 'MLB')}의 제안: 연봉 ${Math.round(t.terms.salaryK / 10)}만 달러, ${t.terms.years}년`, { from: 'front', ref: talkRef(world, t) })
+}
+
+function pendingText(world: World, kind: 'position' | 'consent' | 'trade' | 'choice'): string {
+  const me = world.me
+  if (kind === 'position') return `감독이 ${POSITION_KO[me.pendingOffer!.position]} ${me.pendingOffer!.kind === 'change' ? '포지션 변경' : '연습'}을 권합니다`
+  if (kind === 'consent') return '프런트가 마이너행을 요청합니다. 동의가 필요합니다'
+  if (kind === 'trade') return `${teamDisplayName(me.pendingTrade!.to, me.level)} 트레이드를 추진합니다. 거부권이 있어 동의가 필요합니다`
+  return CHOICE_TEXT[me.choice!.kind]
+}
+
+/** 오늘 아침 일정. 이미 있으면 그대로 돌려준다. */
+export async function openDay(world: World, decisions: Decisions): Promise<Agenda> {
+  if (world.agenda) return world.agenda
+  const me = world.me
+  if (me.retired || world.phase === 'offseason') throw new Error('일정을 만들 수 없는 때입니다')
+  const items: AgendaItem[] = []
+  const a: Agenda = { year: world.year, dayIndex: world.dayIndex, stage: 'morning', items, action: null, call: null, side: null, coached: false, report: null }
+  if (isFreeAgent(world)) {
+    addTalks(world, items, faOffers(world))
+    return (world.agenda = a)
+  }
+  const pending = (kind: 'position' | 'consent' | 'trade' | 'choice', from: NpcRole) => add(items, kind, pendingText(world, kind), { from })
+  if (me.pendingTrade) pending('trade', 'front')
+  if (me.pendingConsent) pending('consent', 'front')
+  if (me.choice) pending('choice', 'front')
+  addTalks(world, items, me.talks.filter(t => live(t) && !me.seenTalks?.includes(talkRef(world, t))))
+
+  const { game, injury } = dayBrief(world)
+  const playing = game && !game.weather?.rain ? game : null
+  const l = playing ? await askLineup(world, decisions) : null
+  if (l) {
+    a.call = l.call; a.side = snapshotSide(l.side)
+    if (l.quoted) logManager(world, l.event.text)
+    const w = playing!.weather!
+    add(items, 'meeting', `${l.event.text}\n${playing!.opponent} · ${playing!.home ? '홈' : '원정'} · ${w.indoor ? '실내' : `${w.tempC}℃`}`)
+  }
+  if (me.pendingOffer) pending('position', 'manager')
+  if (injury) {
+    a.action = { kind: 'rest' }
+    add(items, 'notice', `${injury}: ${world.status[me.playerId].injury!.daysLeft}일 남았습니다`, { from: 'medical', title: ROLE_TITLE.medical })
+  } else add(items, 'training', '오늘 할 훈련을 고릅니다')
+  if (playing) add(items, 'game', `${playing.opponent} · ${playing.home ? '홈' : '원정'}`)
+  return (world.agenda = a)
+}
+
+/** 처리했거나, 가리키던 대기 상태가 다른 곳에서 이미 사라진 항목 */
+export function isDone(world: World, item: AgendaItem): boolean {
+  if (item.done) return true
+  const me = world.me
+  switch (item.kind) {
+    case 'position': return !me.pendingOffer
+    case 'consent': return !me.pendingConsent
+    case 'trade': return !me.pendingTrade
+    case 'choice': return !me.choice
+    case 'talk': {
+      const [, teamId, kind] = item.ref!.split(':')
+      return !me.talks.some(t => t.teamId === teamId && t.kind === kind && live(t))
+    }
+    default: return false
+  }
+}
+
+export function currentItem(world: World): AgendaItem | null {
+  return world.agenda?.items.find(i => !isDone(world, i)) ?? null
+}
+
+export async function chooseTraining(world: World, action: MyAction, decisions: Decisions): Promise<void> {
+  const item = currentItem(world)
+  if (item?.kind !== 'training') throw new Error('지금은 훈련을 고를 수 없습니다')
+  const why = validateAction(world, action)
+  if (why) throw new Error(why)
+  const a = world.agenda!
+  const coach = action.kind === 'coach' ? await coachSession(world, decisions) : null
+  a.action = action; item.done = true
+  if (!coach) return
+  a.coached = true
+  a.items.splice(a.items.indexOf(item) + 1, 0, { id: `notice:${a.items.length}`, kind: 'notice', from: 'coach', title: ROLE_TITLE.coach, text: coach.text, done: false })
+}
+
+export function resolveItem(world: World, id: string, answer: 'ok' | 'yes' | 'no' | 'later'): void {
+  const item = currentItem(world)
+  if (!item || item.id !== id) throw new Error('지금 처리할 항목이 아닙니다')
+  const { kind } = item
+  const allowed = kind === 'position' || kind === 'consent' || kind === 'trade' ? ['yes', 'no']
+    : kind === 'choice' ? ['yes', 'no', 'later']
+    : kind === 'talk' ? (isFreeAgent(world) ? [] : ['ok', 'later'])
+    : kind === 'training' || kind === 'game' ? [] : ['ok']
+  if (!allowed.includes(answer)) throw new Error(`할 수 없는 대답입니다: ${answer}`)
+  const yes = answer === 'yes'
+  if (kind === 'position') respondPosition(world, yes)
+  else if (kind === 'consent') respondConsent(world, yes)
+  else if (kind === 'trade') respondTrade(world, yes)
+  else if (kind === 'choice' && answer !== 'later') respondChoice(world, yes)
+  else if (kind === 'talk') (world.me.seenTalks ??= []).push(item.ref!)
+  item.done = true
+  // 선택으로 FA가 되면 남은 아침 일정은 FA 제안뿐이다
+  const a = world.agenda!
+  if (kind === 'choice' && a.stage === 'morning' && isFreeAgent(world)) {
+    a.items = a.items.filter(i => i.done)
+    a.action = null; a.call = null; a.side = null
+    addTalks(world, a.items, faOffers(world))
+  }
+}
+
+export function canPlay(world: World): boolean {
+  const a = world.agenda
+  return a?.stage === 'morning' && a.items.every(i => i.kind === 'game' || isDone(world, i))
+}
+
+export async function runDay(world: World, decisions: Decisions): Promise<void> {
+  if (!canPlay(world)) throw new Error('아침 일정을 먼저 끝내야 합니다')
+  const a = world.agenda!
+  const { report, events } = await stepDay(world, a.action ?? { kind: 'rest' }, decisions, { prepared: { call: a.call, mySide: a.side, coached: a.coached } })
+  a.stage = 'evening'; a.report = report
+  // 저녁에 같은 종류의 대기 상태가 새로 생겨도 아침 항목이 되살아나지 않게
+  for (const i of a.items) i.done = true
+  a.items.push(...itemsFromEvents(world, events))
+}
+
+export const canNextDay = (world: World): boolean => world.agenda?.stage === 'evening' && currentItem(world) === null
+
+export function nextDay(world: World): void {
+  if (!canNextDay(world)) throw new Error('저녁 일정을 먼저 끝내야 합니다')
+  delete world.agenda
+}
+
+/** 대사(from)와 대답할 선택이 있는 이벤트만 일정 항목이 된다. 지금 일정 뒤에 붙일 항목을 돌려준다. */
+export function itemsFromEvents(world: World, events: CareerEvent[]): AgendaItem[] {
+  const me = world.me
+  const items = [...(world.agenda?.items ?? [])], start = items.length
+  for (const e of events) {
+    if (!e.from && e.kind !== 'consent' && e.kind !== 'positionOffer') continue
+    // 프런트의 동의 요청은 트레이드와 마이너행 둘 중 하나, 말하는 사람이 없는 동의 요청은 계약 선택
+    const kind: AgendaKind = e.kind === 'positionOffer' && me.pendingOffer ? 'position'
+      : e.kind !== 'consent' ? 'notice'
+      : !e.from ? (me.choice ? 'choice' : 'notice')
+      : me.pendingTrade && e.text.includes('트레이드') ? 'trade'
+      : me.pendingConsent ? 'consent' : 'notice'
+    const from = e.from ?? (e.kind === 'positionOffer' ? 'manager' : 'front')
+    add(items, kind, e.text, { from, title: kind === 'notice' ? ROLE_TITLE[from] : TITLE[kind] })
+  }
+  return items.slice(start)
+}

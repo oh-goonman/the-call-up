@@ -1,0 +1,193 @@
+import { canNextDay, canPlay, chooseTraining, currentItem, isDone, itemsFromEvents, nextDay, openDay, resolveItem, runDay } from '../../src/career/agenda'
+import { dayBrief, respondPosition, stepDay } from '../../src/career/career'
+import { ruleDecisions, type Decisions } from '../../src/career/decisions'
+import { openFreeAgency, signWith } from '../../src/career/my-contract'
+import { openTalk } from '../../src/career/negotiation'
+import type { World } from '../../src/career/world'
+import { TEAMS } from '../../src/data/teams'
+import { newWorld } from './fixtures'
+
+const D = ruleDecisions
+const REST = { kind: 'rest' } as const
+const kinds = (w: World) => w.agenda!.items.map(i => i.kind)
+async function toDay(w: World, want: (b: ReturnType<typeof dayBrief>) => boolean): Promise<void> {
+  for (let i = 0; i < 150; i++) {
+    if (want(dayBrief(w))) return
+    await stepDay(w, REST, D, { fast: true })
+  }
+  throw new Error('원하는 날을 찾지 못했습니다')
+}
+const gameDay = (w: World) => toDay(w, b => !!b.game && !b.game.weather?.rain && !b.injury)
+/** 지금 항목들을 'game' 앞까지(저녁이면 끝까지) 처리한다 */
+async function clear(w: World, d: Decisions = D): Promise<void> {
+  for (let item = currentItem(w); item && item.kind !== 'game'; item = currentItem(w)) {
+    if (item.kind === 'training') await chooseTraining(w, REST, d)
+    else resolveItem(w, item.id, ['position', 'consent', 'trade'].includes(item.kind) ? 'no' : item.kind === 'choice' || item.kind === 'talk' ? 'later' : 'ok')
+  }
+}
+async function fullDay(w: World): Promise<void> {
+  await openDay(w, D); await clear(w); await runDay(w, D); await clear(w); nextDay(w)
+}
+
+test('경기일 아침: 팀 미팅 → 훈련 → 경기 순서', async () => {
+  const w = newWorld(1); await gameDay(w)
+  const a = await openDay(w, D)
+  expect(kinds(w)).toEqual(['meeting', 'training', 'game'])
+  expect(a.stage).toBe('morning'); expect(a.side).not.toBeNull(); expect(a.items[0].text).toMatch(/홈|원정/)
+  expect(await openDay(w, D)).toBe(a)
+})
+test('앞 항목을 안 끝내면 runDay가 예외, 상태 불변', async () => {
+  const w = newWorld(1); await gameDay(w); await openDay(w, D)
+  const before = JSON.stringify(w), day = w.dayIndex
+  await expect(runDay(w, D)).rejects.toThrow()
+  expect(() => resolveItem(w, w.agenda!.items[1].id, 'ok')).toThrow()
+  await expect(chooseTraining(w, REST, D)).rejects.toThrow()
+  expect(() => nextDay(w)).toThrow()
+  expect(w.dayIndex).toBe(day); expect(JSON.stringify(w)).toBe(before)
+})
+test('훈련은 한 번만 고르고, runDay에서 한 번만 적용된다', async () => {
+  const w = newWorld(1); await gameDay(w); await openDay(w, D)
+  resolveItem(w, currentItem(w)!.id, 'ok')
+  const before = JSON.stringify(w)
+  await expect(chooseTraining(w, { kind: 'pitching' }, D)).rejects.toThrow('야수')
+  expect(JSON.stringify(w)).toBe(before)
+  const plain = JSON.parse(before) as World
+  await chooseTraining(w, { kind: 'batting' }, D)
+  await expect(chooseTraining(w, REST, D)).rejects.toThrow()
+  expect(canPlay(w)).toBe(true)
+  const a = w.agenda!
+  await runDay(w, D)
+  await stepDay(plain, { kind: 'batting' }, D, { prepared: { call: a.call, mySide: a.side, coached: false } })
+  expect(w.status).toEqual(plain.status); expect(w.stats).toEqual(plain.stats)
+  expect(a.stage).toBe('evening'); expect(a.report).not.toBeNull(); expect(a.items.find(i => i.kind === 'game')!.done).toBe(true)
+  await expect(runDay(w, D)).rejects.toThrow()
+})
+test('코치 찾아가기: 코칭 항목이 생기고 코치는 한 번만 부른다', async () => {
+  const w = newWorld(1); await gameDay(w)
+  let n = 0
+  const d: Decisions = { ...D, async coachAdvice(c) { n++; return D.coachAdvice(c) } }
+  await openDay(w, d); resolveItem(w, currentItem(w)!.id, 'ok')
+  await chooseTraining(w, { kind: 'coach' }, d)
+  expect(kinds(w)).toEqual(['meeting', 'training', 'notice', 'game'])
+  expect(currentItem(w)).toMatchObject({ kind: 'notice', from: 'coach', title: '코칭' })
+  await clear(w, d); await runDay(w, d)
+  expect(n).toBe(1)
+})
+test('포지션 권유는 팀 미팅 뒤, yes면 수락', async () => {
+  const w = newWorld(1); await gameDay(w)
+  w.me.pendingOffer = { kind: 'expand', position: '1B', reason: 'opportunity' }
+  await openDay(w, D)
+  expect(kinds(w)).toEqual(['meeting', 'position', 'training', 'game'])
+  resolveItem(w, currentItem(w)!.id, 'ok')
+  expect(() => resolveItem(w, currentItem(w)!.id, 'later')).toThrow()
+  resolveItem(w, currentItem(w)!.id, 'yes')
+  expect(w.me.pendingOffer).toBeNull(); expect(w.status[w.me.playerId].practice).toContain('1B')
+})
+test('거부권 트레이드는 팀 미팅 앞', async () => {
+  const w = newWorld(1); await gameDay(w)
+  w.me.pendingTrade = { to: TEAMS.find(t => t.id !== w.me.teamId)!.id, swapped: 'nobody' }
+  await openDay(w, D)
+  expect(kinds(w).slice(0, 2)).toEqual(['trade', 'meeting'])
+  resolveItem(w, currentItem(w)!.id, 'no')
+  expect(w.me.pendingTrade).toBeNull()
+})
+test('다른 곳에서 답하면 isDone, 다시 답하면 예외', async () => {
+  const w = newWorld(1); await gameDay(w)
+  w.me.pendingOffer = { kind: 'expand', position: '1B', reason: 'opportunity' }
+  await openDay(w, D); resolveItem(w, currentItem(w)!.id, 'ok')
+  const item = currentItem(w)!
+  respondPosition(w, false)
+  expect(isDone(w, item)).toBe(true)
+  expect(() => resolveItem(w, item.id, 'yes')).toThrow()
+})
+test('연장 협상은 later 뒤 다음 날 다시 안 나오고, round가 오르면 다시 나온다', async () => {
+  const w = newWorld(1)
+  const talk = openTalk(w, 'extension', w.me.teamId, null)!
+  await openDay(w, D)
+  expect(currentItem(w)).toMatchObject({ kind: 'talk', title: '계약' })
+  expect(() => resolveItem(w, currentItem(w)!.id, 'yes')).toThrow()
+  await fullDay(w)
+  await openDay(w, D); expect(kinds(w)).not.toContain('talk')
+  await clear(w); await runDay(w, D); await clear(w); nextDay(w)
+  talk.round++
+  await openDay(w, D); expect(kinds(w)).toContain('talk')
+})
+test('FA: 서명 전에는 runDay 불가', async () => {
+  const w = newWorld(1)
+  w.players[w.me.playerId].bat = { contact: 99, power: 99, eye: 99, speed: 99, fielding: 99, arm: 99 }
+  w.me.freeAgent = true
+  const offers = openFreeAgency(w)
+  expect(offers.length).toBeGreaterThan(0)
+  await openDay(w, D)
+  expect(kinds(w)).toEqual(offers.map(() => 'talk'))
+  expect(() => resolveItem(w, currentItem(w)!.id, 'later')).toThrow()
+  expect(canPlay(w)).toBe(false)
+  await expect(runDay(w, D)).rejects.toThrow()
+  signWith(w, offers[0].teamId)
+  const day = w.dayIndex
+  await runDay(w, D)
+  expect(w.dayIndex).toBe(day + 1)
+})
+test('선택으로 FA가 되면 남은 아침 일정이 FA 제안으로 바뀐다', async () => {
+  const w = newWorld(1)
+  w.players[w.me.playerId].bat = { contact: 99, power: 99, eye: 99, speed: 99, fielding: 99, arm: 99 }
+  w.me.choice = { kind: 'minorOptout' }
+  await openDay(w, D)
+  resolveItem(w, currentItem(w)!.id, 'yes')
+  expect(w.me.freeAgent).toBe(true)
+  expect(kinds(w).length).toBeGreaterThan(1)
+  expect(kinds(w).slice(1).every(k => k === 'talk')).toBe(true)
+})
+test('부상 중과 경기 없는 날에도 다음 날로 간다', async () => {
+  const w = newWorld(1)
+  w.status[w.me.playerId].injury = { name: '염좌', daysLeft: 5, spec: { name: '염좌', severity: 'minor', minDays: 3, maxDays: 7 } }
+  const a = await openDay(w, D)
+  expect(kinds(w)).not.toContain('training'); expect(a.action).toEqual(REST)
+  expect(a.items.find(i => i.from === 'medical')!.text).toContain('5일')
+  const day = w.dayIndex
+  await clear(w); await runDay(w, D); await clear(w); nextDay(w)
+  expect(w.dayIndex).toBe(day + 1); expect(w.agenda).toBeUndefined()
+
+  const o = newWorld(1)
+  await toDay(o, b => !b.game && !b.injury)
+  await openDay(o, D)
+  expect(kinds(o)).toEqual(['training'])
+  const d0 = o.dayIndex
+  await clear(o); await runDay(o, D); await clear(o); nextDay(o)
+  expect(o.dayIndex).toBe(d0 + 1)
+})
+test('우천이면 팀 미팅과 경기 항목이 없다', async () => {
+  const w = newWorld(1)
+  await toDay(w, b => !!b.game?.weather?.rain)
+  await openDay(w, D)
+  expect(kinds(w)).not.toContain('meeting'); expect(kinds(w)).not.toContain('game')
+})
+test('저녁: 대사 이벤트가 항목이 되고, 모두 확인해야 nextDay', async () => {
+  const w = newWorld(1)
+  w.players[w.me.playerId].bat = { contact: 99, power: 99, eye: 99, speed: 99, fielding: 99, arm: 99 }
+  for (let i = 0; i < 80; i++) {
+    await openDay(w, D); await clear(w); await runDay(w, D)
+    if (!canNextDay(w)) break
+    nextDay(w)
+  }
+  expect(canNextDay(w)).toBe(false)
+  expect(() => nextDay(w)).toThrow()
+  await clear(w)
+  expect(canNextDay(w)).toBe(true)
+  nextDay(w); expect(w.agenda).toBeUndefined()
+}, 60_000)
+test('itemsFromEvents: 대사와 대답할 선택만 항목이 된다', () => {
+  const w = newWorld(1)
+  w.me.pendingTrade = { to: 'NYY', swapped: 'x' }; w.me.pendingConsent = { to: 'AA', reason: 'service' }; w.me.choice = { kind: 'outright' }
+  w.agenda = { year: w.year, dayIndex: 0, stage: 'evening', items: [], action: null, call: null, side: null, coached: false, report: null }
+  const items = itemsFromEvents(w, [
+    { kind: 'news', text: '소식' }, { kind: 'npc', text: '타순' },
+    { kind: 'news', text: '기사', from: 'media' },
+    { kind: 'consent', text: '트레이드를 추진합니다', from: 'front' },
+    { kind: 'consent', text: '마이너행을 요청합니다', from: 'front' },
+    { kind: 'consent', text: '아웃라이트를 거부할 수 있습니다' },
+    { kind: 'positionOffer', text: '권유', from: 'manager' },
+  ])
+  expect(items.map(i => [i.kind, i.title])).toEqual([['notice', '인터뷰'], ['trade', '이적'], ['consent', '통보'], ['choice', '계약'], ['notice', '기용']])
+  expect(new Set(items.map(i => i.id)).size).toBe(items.length)
+})
