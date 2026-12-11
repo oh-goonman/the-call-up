@@ -44,7 +44,13 @@ export type MyAction =
   | { kind: 'pitching' } | { kind: 'rest' } | { kind: 'coach' }
 export type SeasonLine = { year: number; teamId: string; level: Level; stat: StatLine }
 export type Agent = { name: string; skill: number; feePct: number }
-export type Terms = { years: number; salaryK: number }
+export type Incentive = { kind: 'pa' | 'ip' | 'g' | 'allstar' | 'award'; target: number; bonusK: number }
+export type Clauses = {
+  bonusK?: number; deferPct?: number; incentive?: Incentive
+  option?: { by: 'club' | 'player' | 'mutual'; salaryK: number }
+  optOutAfter?: number; noTrade?: boolean; noDemotion?: boolean
+}
+export type Terms = Clauses & { years: number; salaryK: number; minor?: boolean }
 export type Talk = {
   kind: 'arbitration' | 'extension' | 'fa'; teamId: string; round: number   // 끝난 주고받기 수 0~3
   state: 'open' | 'final' | 'agreed' | 'failed'                             // final = 수락/거절만 가능

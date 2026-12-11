@@ -1,6 +1,7 @@
 import { createRng, hashSeed } from '../sim/rng'
 import { teamDisplayName } from '../data/teams'
 import { adjustTrust, npcOf } from '../npc/state'
+import { clauseError, clausesOf, salaryFor } from './clauses'
 import type { Decisions } from './decisions'
 import { replaceable } from './freeagents'
 import { marketValue, payrollRoom, salaryOf } from './market'
@@ -75,7 +76,11 @@ export async function offerTerms(world: World, teamId: string, demand: Terms, de
   const { salaryK, years } = demand
   if (!Number.isInteger(salaryK) || salaryK < MIN_SALARY_K || !Number.isInteger(years) || years < 1 || years > CONTRACT_MAX_YEARS)
     throw new Error(`요구 조건이 잘못되었습니다: ${salaryK}, ${years}`)
-  const mine: Terms = { salaryK, years }
+  let clauses = clausesOf(demand)
+  if (talk.kind === 'arbitration' && Object.keys(clauses).length) throw new Error('연봉 조정에서는 조항을 요구할 수 없습니다')
+  const bad = clauseError(demand)
+  if (bad) throw new Error(bad)
+  const mine: Terms = { ...clauses, salaryK, years }
   const cap = teamCap(world, teamId, talk.kind)
   const round = ++talk.round
   talk.history.push({ by: 'me', terms: mine, line: '' })
@@ -97,30 +102,43 @@ export async function offerTerms(world: World, teamId: string, demand: Terms, de
   }
   if (!cap) return fail() // 협상 중에 팀이 관심을 잃음(FA)
 
-  const pushed = salaryK > cap.salaryK * NEG_PUSH_RATIO
+  // 조항 값만큼 연봉 한도를 낮춘다. 최저 연봉도 안 남으면 조항을 받지 않는다(합의 불가, 조항 없는 역제안)
+  let capS = salaryFor(world, cap.salaryK, mine)
+  const refused = capS < MIN_SALARY_K
+  if (refused) { clauses = {}; capS = cap.salaryK }
+  const capped: Terms = { salaryK: capS, years: cap.years }
+
+  const pushed = salaryK > capS * NEG_PUSH_RATIO
   const keep = <T extends 'agreed' | 'counter'>(r: T): T => {
     if (pushed) adjustTrust(world, 'front', NEG_TRUST_PUSH, teamId)
     return r
   }
-  const within = salaryK <= cap.salaryK && years <= cap.years
-  const floor = counterAt(cap, round)
-  if (salaryK <= floor.salaryK && years <= floor.years) return keep(agree())
+  const within = !refused && salaryK <= capS && years <= cap.years
+  const floor = counterAt(capped, round)
+  if (!refused && salaryK <= floor.salaryK && years <= floor.years) return keep(agree())
   if (!within) {
-    const p = clamp((salaryK / cap.salaryK - 1) * NEG_BREAK_SLOPE + NEG_BREAK_ROUND * (round - 1), 0, NEG_BREAK_MAX)
+    const p = clamp((salaryK / capS - 1) * NEG_BREAK_SLOPE + NEG_BREAK_ROUND * (round - 1), 0, NEG_BREAK_MAX)
     if (createRng(hashSeed(world.seed, 'talk', world.year, teamId, talk.kind, round)).next() < p) return fail()
   }
   if (round >= NEG_ROUNDS) return within ? keep(agree()) : fail()
 
   const a = await decisions.negotiate({
-    teamId, kind: talk.kind, round, demand: mine, cap, trust: npcOf(world, 'front', teamId).trust,
+    teamId, kind: talk.kind, round, demand: mine, cap: capped, trust: npcOf(world, 'front', teamId).trust,
   })
   if (a.action === 'accept' && within) return keep(agree())
   const fit = (x: number, lo: number, hi: number, rule: number) => (Number.isFinite(x) ? clamp(Math.round(x), lo, hi) : rule)
+  const counterYears = fit(a.years, 1, cap.years, floor.years)
+  let kept = { ...clauses }
+  if (kept.optOutAfter !== undefined && kept.optOutAfter >= counterYears) delete kept.optOutAfter
+  // 연수가 줄면 같은 조항도 연 가치가 커지므로 역제안 연수로 한도를 다시 잰다
+  let room = salaryFor(world, cap.salaryK, { ...kept, salaryK: 0, years: counterYears })
+  if (room < MIN_SALARY_K) { kept = {}; room = cap.salaryK }
   const counter: Terms = {
-    salaryK: fit(a.salaryK, floor.salaryK, cap.salaryK, floor.salaryK),
-    years: fit(a.years, 1, cap.years, floor.years),
+    ...kept,
+    salaryK: Math.min(room, fit(a.salaryK, floor.salaryK, capS, floor.salaryK)),
+    years: counterYears,
   }
-  if (counter.salaryK >= salaryK && counter.years === years) return keep(agree())
+  if (!refused && counter.salaryK >= salaryK && counter.years === years) return keep(agree())
   talk.terms = counter
   reply(counter, a.line)
   return keep('counter')

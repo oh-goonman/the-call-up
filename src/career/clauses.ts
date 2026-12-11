@@ -1,0 +1,48 @@
+import { CLAUSE_PREMIUM, DEFER_MAX_PCT, DEFER_PAY_YEARS, DEFER_RATE, MIN_SALARY_K } from './rules'
+import type { Clauses, Incentive, Terms, World } from './world'
+
+export function clausesOf(t: Terms): Clauses {
+  const { years, salaryK, minor, ...rest } = t
+  return Object.fromEntries(Object.entries(rest).filter(([, v]) => v)) as Clauses
+}
+
+function chance(world: World, { kind, target }: Incentive): number {
+  if (kind === 'allstar' || kind === 'award') return 0.15
+  const s = world.stats[world.me.playerId]
+  const now = !s ? 0 : kind === 'pa' ? s.bat.pa : kind === 'ip' ? s.pitch.outs / 3 : s.g
+  return now >= target ? 0.8 : 0.3
+}
+
+/** 구단이 보는 연 가치. */
+export function valueK(world: World, t: Terms): number {
+  let discounted = 0
+  for (let k = 1; k <= DEFER_PAY_YEARS; k++) discounted += (1 + DEFER_RATE) ** -(t.years / 2 + k) / DEFER_PAY_YEARS
+  let m = 1 - (t.deferPct ?? 0) * (1 - discounted)
+  if (t.option) m += CLAUSE_PREMIUM[`${t.option.by}Option`]
+  if (t.optOutAfter) m += CLAUSE_PREMIUM.optOut
+  if (t.noTrade) m += CLAUSE_PREMIUM.noTrade
+  if (t.noDemotion) m += CLAUSE_PREMIUM.noDemotion
+  const a = (t.bonusK ?? 0) / t.years + (t.incentive ? t.incentive.bonusK * chance(world, t.incentive) : 0)
+  return t.salaryK * m + a
+}
+
+/** 같은 조항·연수에서 연 가치가 value 이하인 최대 정수 연봉(조항 값이 value를 넘으면 음수). */
+export function salaryFor(world: World, value: number, t: Terms): number {
+  const at = (salaryK: number) => valueK(world, { ...t, salaryK })
+  const a = at(0)
+  let s = Math.floor((value - a) / (at(1) - a))
+  while (at(s) > value) s--
+  while (at(s + 1) <= value) s++
+  return s
+}
+
+export function clauseError(t: Terms): string | null {
+  const int = (x: number, lo: number, hi: number) => Number.isInteger(x) && x >= lo && x <= hi
+  const { bonusK, deferPct, incentive, option, optOutAfter } = t
+  if (bonusK !== undefined && !int(bonusK, 0, t.salaryK * t.years)) return '계약금은 0 이상, 총연봉 이하여야 합니다'
+  if (deferPct !== undefined && !(deferPct >= 0 && deferPct <= DEFER_MAX_PCT)) return `유예 비율은 0~${DEFER_MAX_PCT * 100}%여야 합니다`
+  if (incentive && !(incentive.target > 0 && int(incentive.bonusK, 0, t.salaryK))) return '인센티브 목표는 0보다 크고, 금액은 연봉 이하여야 합니다'
+  if (option && !int(option.salaryK, MIN_SALARY_K, Infinity)) return '옵션 연봉은 최저 연봉 이상이어야 합니다'
+  if (optOutAfter !== undefined && !int(optOutAfter, 1, t.years - 1)) return '옵트아웃은 계약 기간 중이어야 합니다'
+  return null
+}
