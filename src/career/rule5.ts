@@ -35,7 +35,8 @@ export function runRule5(world: World): { id: string; from: string; to: string }
   const picks: { id: string; from: string; to: string }[] = []
   const me = world.me, wait = new Set(world.waivers.map(w => w.id))
   const ov = (id: string) => overall(world.players[id])
-  const pool = candidates(world, Object.values(world.clubs).flat())
+  // 내 선택(마이너 FA 등)을 기다리는 동안에는 나를 지명하지 않는다
+  const pool = candidates(world, Object.values(world.clubs).flat()).filter(id => !(id === me.playerId && me.choice))
   for (const to of world.draftOrder) {
     const mlb = world.clubs[clubKey(to, 'MLB')], aaa = world.clubs[clubKey(to, 'AAA')]
     for (const id of pool) {

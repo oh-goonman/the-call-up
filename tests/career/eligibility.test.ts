@@ -3,6 +3,7 @@ import { ruleDecisions } from '../../src/career/decisions'
 import { minorFaEligible } from '../../src/career/minorfa'
 import { seedPostseason } from '../../src/career/postseason'
 import { rule5Eligible } from '../../src/career/rule5'
+import { SERVICE_DAYS_PER_YEAR } from '../../src/career/rules'
 import { clubKey, freshStatus, SAVE_VERSION, type World } from '../../src/career/world'
 import { fromJson, toJson } from '../../src/save'
 import { newWorld } from './fixtures'
@@ -67,4 +68,12 @@ test('저장: SAVE_VERSION 9, 버전 8은 호환 안 됨, proSeasons가 숫자�
   expect(fromJson(JSON.stringify(obj))).toEqual({ ok: false, reason: 'invalid' })
   delete obj.status
   expect(fromJson(JSON.stringify(obj))).toEqual({ ok: false, reason: 'invalid' })
+})
+
+test('마이너 FA: MLB 서비스 연차가 있는 베테랑은 그만큼 뺀다', () => {
+  const w = newWorld(1), id = prospect(w)
+  set(w, id, 30, 11); w.status[id].mlbDays = 6 * SERVICE_DAYS_PER_YEAR
+  expect(minorFaEligible(w, id)).toBe(false)
+  w.status[id].mlbDays = 5 * SERVICE_DAYS_PER_YEAR
+  expect(minorFaEligible(w, id)).toBe(true)
 })

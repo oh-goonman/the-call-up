@@ -20,7 +20,8 @@ import { payOutstanding } from './money'
 import { canTradeMe, runTrades, tradeMe } from './trade'
 import { settleContracts } from './contracts'
 import { closeTalks, faOffers, isFreeAgent, offerExtension, openFreeAgency, signWith, withdrawOffers } from './my-contract'
-import { returnRule5 } from './rule5'
+import { minorFaEligible, runMinorFa } from './minorfa'
+import { protectProspects, returnRule5, runRule5 } from './rule5'
 import { dfa, settleWaivers } from './waivers'
 import { addToForty, canSendDown, optionsLeft, syncForty } from './roster'
 import { addNews, clubKey, statOf, worldRng, type World } from './world'
@@ -194,6 +195,16 @@ function settleFreeAgent(world: World, note: (kind: CareerEvent['kind'], text: s
   events.push({ kind: 'news', text: world.news[world.news.length - 1].text })
 }
 
+function noteRule5(world: World, note: (kind: CareerEvent['kind'], text: string) => void): void {
+  const mine = world.me.teamId
+  for (const { id, from, to } of runRule5(world)) {
+    const name = world.players[id].name
+    if (id === world.me.playerId) note('trade', `룰5 지명: ${teamDisplayName(to, 'MLB')}(으)로 옮깁니다`)
+    else if (to === mine) note('news', `룰5 지명 영입: ${name}`)
+    else if (from === mine) note('news', `룰5 지명 이탈: ${name} (${teamDisplayName(to, 'MLB')})`)
+  }
+}
+
 /** 비시즌 한 주. 주 0 시상 정리 / 1 성장·은퇴 / 2 조직 재편·레벨 이동 / 3 스타일 창 안내 / 4 포지션 제안 / 5 다음 시즌 시작. */
 export async function advanceWeek(world: World, decisions: Decisions): Promise<CareerEvent[]> {
   if (world.me.retired || world.phase !== 'offseason') return []
@@ -228,6 +239,14 @@ export async function advanceWeek(world: World, decisions: Decisions): Promise<C
     }
   } else if (week === 3) {
     settleWaivers(world, note, { all: true }) // 2주차 DFA도 다음 시즌 전에 결판
+    protectProspects(world)
+    const { moved } = runMinorFa(world)
+    note('news', `마이너 FA: ${moved}명이 팀을 옮겼습니다`)
+    if (!world.me.freeAgent && !world.me.retired && !world.me.choice && minorFaEligible(world, world.me.playerId)) {
+      world.me.choice = { kind: 'minorFA' }
+      note('consent', '마이너 FA 자격이 생겼습니다. 답하지 않으면 팀에 남습니다')
+    }
+    noteRule5(world, note) // 2주차 조직 재편 뒤라야 룰5 선수가 MLB에 남는다
     runTrades(world)
     withdrawOffers(world, runFreeAgency(world).signed)
     note('news', '플레이스타일을 바꿀 수 있는 마지막 주입니다')

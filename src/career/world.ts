@@ -56,7 +56,7 @@ export type Contract = Omit<Clauses, 'optOutAfter'> & {
   salaryK: number; yearsLeft: number; minor?: boolean
   optOutAt?: number                                                         // 정산 뒤 yearsLeft가 이 값이면 옵트아웃 가능
 }
-export type Choice = { kind: 'option' | 'optout' | 'outright' | 'minorOptout' }          // 선수의 답을 기다리는 선택
+export type Choice = { kind: 'option' | 'optout' | 'outright' | 'minorOptout' | 'minorFA' }          // 선수의 답을 기다리는 선택
 export type Talk = {
   kind: 'arbitration' | 'extension' | 'fa'; teamId: string; round: number   // 끝난 주고받기 수 0~3
   state: 'open' | 'final' | 'agreed' | 'failed'                             // final = 수락/거절만 가능

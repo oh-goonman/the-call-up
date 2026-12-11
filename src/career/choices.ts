@@ -44,6 +44,7 @@ const OUTCOME: Record<Choice['kind'], [yes: string, no: string]> = {
   optout: ['옵트아웃해 FA가 됐습니다', '옵트아웃하지 않고 계약을 유지합니다'],
   outright: ['아웃라이트를 거부해 FA가 됐습니다', '아웃라이트를 받아들여 마이너에 남습니다'],
   minorOptout: ['마이너 계약을 옵트아웃해 FA가 됐습니다', '마이너 계약을 유지합니다'],
+  minorFA: ['마이너 FA를 선언했습니다', '팀에 남습니다'],
 }
 
 /** yes = 행사(옵션 행사 / 옵트아웃 / outright 거부 / 마이너 계약 옵트아웃). */
@@ -60,11 +61,11 @@ export function respondChoice(world: World, yes: boolean): void {
   } else if (choice.kind === 'optout' && yes) {
     st.contract = { salaryK: salaryOf(world, id), yearsLeft: 1 }
     goFree(world)
-  } else if ((choice.kind === 'outright' || choice.kind === 'minorOptout') && yes) {
+  } else if ((choice.kind === 'outright' || choice.kind === 'minorOptout' || choice.kind === 'minorFA') && yes) {
     st.contract = { salaryK: Math.max(MIN_SALARY_K, salaryOf(world, id)), yearsLeft: 1 }
     world.me.talks = []
     goFree(world)
-    openFreeAgency(world)
+    openFreeAgency(world, choice.kind === 'minorFA' ? 5 : undefined)
   }
 }
 

@@ -70,6 +70,7 @@ const CHOICE_TEXT = {
   optout: '행사하면 남은 계약을 버리고 FA가 됩니다. 답하지 않고 넘기면 계약을 유지합니다.',
   outright: '행사(아웃라이트 거부)하면 남은 계약이 사라집니다. FA가 되며, 어느 구단도 제안하지 않으면 은퇴합니다. 답하지 않으면 마이너에 남습니다.',
   minorOptout: '행사(옵트아웃)하면 남은 계약이 사라집니다. FA가 되며, 어느 구단도 제안하지 않으면 은퇴합니다. 답하지 않으면 계약을 유지합니다.',
+  minorFA: '행사(FA 선언)하면 FA가 되며, 어느 구단도 제안하지 않으면 은퇴합니다. 답하지 않으면 팀에 남습니다.',
 }
 
 function choicePanel(ctx: Ctx): HTMLElement | null {
@@ -77,7 +78,7 @@ function choicePanel(ctx: Ctx): HTMLElement | null {
   if (!choice) return null
   const option = w.status[w.me.playerId].contract?.option
   const title = choice.kind === 'option' && option ? `${OPTION_KO[option.by]}: 연봉 ${formatSalary(option.salaryK)}에 1년`
-    : { option: '옵션', optout: '옵트아웃', outright: '아웃라이트 거부', minorOptout: '마이너 계약 옵트아웃' }[choice.kind]
+    : { option: '옵션', optout: '옵트아웃', outright: '아웃라이트 거부', minorOptout: '마이너 계약 옵트아웃', minorFA: '마이너 FA' }[choice.kind]
   const answer = (yes: boolean) => act(ctx, () => { respondChoice(w, yes); return w.news.at(-1)!.text })
   return h('section', { className: 'offer' },
     h('h3', {}, title), h('p', {}, CHOICE_TEXT[choice.kind]),

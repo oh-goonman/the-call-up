@@ -154,8 +154,8 @@ export function signWith(world: World, teamId: string): void {
     const out = same ?? weakestHitter(world, clubKey(teamId, me.level), waived)
     if (!out) throw new Error(`맞바꿀 선수가 없습니다: ${teamId}`)
     swapPlayers(world, id, out, same === null)
-    delete world.status[id].rule5 // 새 팀에는 룰5 의무가 없다
   }
+  delete world.status[id].rule5 // 새 계약에는 룰5 의무가 없다
   if (minor) removeFromForty(world, teamId, id) // 상대가 40인이었으면 교환이 나를 40인에 넣는다
   else addToForty(world, teamId, id)
   me.freeAgent = false; me.pendingConsent = null; me.pendingOffer = null

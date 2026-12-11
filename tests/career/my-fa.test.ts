@@ -89,6 +89,15 @@ describe('FA', () => {
       expect(() => signWith(w, talk.teamId)).toThrow()
     }
   })
+  it('같은 팀과 다시 계약해도 룰5 표시는 지워진다', () => {
+    const { w, me, t } = freeAgent()
+    w.status[me].rule5 = { from: 'NYY' }
+    openFreeAgency(w)
+    const own = faTalks(w)[0]; own.teamId = t
+    signWith(w, own.teamId)
+    expect(w.status[me].rule5).toBeUndefined()
+  })
+
   it('새 팀의 내 레벨에 내 포지션이 없으면, 포지션에 다른 선수가 있는 최저 overall 야수와 맞바꾼다', () => {
     const { w, me, t } = freeAgent()
     const to = openFreeAgency(w).find(x => x.teamId !== t)!.teamId

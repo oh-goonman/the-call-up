@@ -1,0 +1,99 @@
+import { ruleDecisions } from '../../src/career/decisions'
+import { respondChoice } from '../../src/career/choices'
+import { runMinorFa, minorFaEligible } from '../../src/career/minorfa'
+import { advanceWeek } from '../../src/career/offseason'
+import { faOffers } from '../../src/career/my-contract'
+import { removeFromForty, rosterProblems } from '../../src/career/roster'
+import { MIN_SALARY_K } from '../../src/career/rules'
+import { clubOf, type World } from '../../src/career/world'
+import { TEAMS } from '../../src/data/teams'
+import { newWorld } from './fixtures'
+
+const sizes = (w: World) => Object.fromEntries(Object.entries(w.clubs).map(([k, ids]) =>
+  [k, ids.map(id => w.players[id].position).sort().join()]))
+
+/** 내 선수를 마이너 FA 자격자로 만들고 비시즌 3주차에 둔다. */
+function mine() {
+  const w = newWorld(1), me = w.me.playerId
+  for (const t of TEAMS) removeFromForty(w, t.id, me)
+  w.status[me].proSeasons = 9
+  w.phase = 'offseason'; w.offseasonWeek = 3
+  return { w, me, club: clubOf(w, me) }
+}
+
+test('대상자 일부가 팀을 옮기고 인원·rosterProblems 불변, 내 선수는 안 옮긴다', () => {
+  const { w, me, club } = mine()
+  const eligible = Object.keys(w.players).filter(id => id !== me && minorFaEligible(w, id))
+  const before = Object.fromEntries(eligible.map(id => [id, clubOf(w, id)])), shape = sizes(w), rng = w.rngState
+  for (const id of eligible) w.status[id].contract = { salaryK: 100, yearsLeft: 1, minor: true }
+  const { moved } = runMinorFa(w)
+  const gone = eligible.filter(id => clubOf(w, id) !== before[id])
+  expect(moved).toBeGreaterThan(0)
+  expect(moved).toBe(gone.length)
+  expect(moved).toBeLessThan(eligible.length)
+  for (const id of eligible) {
+    expect(clubOf(w, id).split(':')[1]).toBe(before[id].split(':')[1])
+    expect(w.status[id].contract === null).toBe(gone.includes(id))
+  }
+  expect(clubOf(w, me)).toBe(club)
+  expect(sizes(w)).toEqual(shape)
+  expect(rosterProblems(w)).toEqual([])
+  expect(w.rngState).toBe(rng)
+})
+
+test('내 선수 대상이면 3주차에 선택지, 거부하면 남고 수락하면 FA 제안', async () => {
+  const { w, club } = mine()
+  const events = await advanceWeek(w, ruleDecisions)
+  expect(w.me.choice).toEqual({ kind: 'minorFA' })
+  expect(events).toContainEqual({ kind: 'consent', text: '마이너 FA 자격이 생겼습니다. 답하지 않으면 팀에 남습니다' })
+  expect(clubOf(w, w.me.playerId)).toBe(club) // 선택 대기 중에는 룰5 지명도 없다
+
+  const stay = structuredClone(w)
+  respondChoice(stay, false)
+  expect(stay.me).toMatchObject({ choice: null, freeAgent: false })
+  expect(clubOf(stay, stay.me.playerId)).toBe(club)
+
+  const p = w.players[w.me.playerId]
+  for (const k of Object.keys(p.bat) as (keyof typeof p.bat)[]) p.bat[k] = 70 // 제안이 올 만한 실력
+  respondChoice(w, true)
+  expect(w.me).toMatchObject({ choice: null, freeAgent: true })
+  expect(w.status[w.me.playerId].contract).toEqual({ salaryK: MIN_SALARY_K, yearsLeft: 1 })
+  expect(faOffers(w).length).toBeGreaterThan(0)
+  expect(faOffers(w).every(t => t.deadlineWeek === 5)).toBe(true)
+})
+
+test('답하지 않고 5주차까지 넘기면 남고 choice null', async () => {
+  const { w, club } = mine()
+  for (let i = 0; i < 3; i++) await advanceWeek(w, ruleDecisions)
+  expect(w.phase).toBe('season')
+  expect(w.me).toMatchObject({ choice: null, freeAgent: false })
+  expect(clubOf(w, w.me.playerId)).toBe(club)
+})
+
+test('3주차에 룰5·마이너 FA가 돌고 시즌이 시작된다', async () => {
+  const w = newWorld(1)
+  w.phase = 'offseason'; w.offseasonWeek = 3
+  const events = []
+  for (let i = 0; i < 3; i++) events.push(...await advanceWeek(w, ruleDecisions))
+  const picked = Object.keys(w.status).filter(id => w.status[id].rule5)
+  expect(picked.length).toBeGreaterThan(0)
+  const ours = picked.filter(id => [clubOf(w, id).split(':')[0], w.status[id].rule5!.from].includes(w.me.teamId))
+  expect(events.filter(e => e.text.startsWith('룰5 지명'))).toHaveLength(ours.length)
+  expect(w.news.some(n => n.text.startsWith('마이너 FA:'))).toBe(true)
+  expect(w.phase).toBe('season')
+  expect(rosterProblems(w)).toEqual([])
+})
+
+test('내 선수가 룰5로 지명되면 trade 이벤트', async () => {
+  const w = newWorld(1), me = w.me.playerId, from = w.me.teamId
+  for (const s of Object.values(w.status)) s.proSeasons = 0
+  const star = TEAMS.flatMap(t => w.clubs[`${t.id}:MLB`]).map(id => w.players[id]).find(p => p.position === w.players[me].position)!
+  for (const t of TEAMS) removeFromForty(w, t.id, me)
+  w.players[me] = { ...structuredClone(star), id: me, age: 24 }
+  w.status[me].proSeasons = 4 // 룰5는 되고 마이너 FA(6)는 아직
+  w.phase = 'offseason'; w.offseasonWeek = 3
+  w.forty[from] = w.forty[from].filter(id => w.clubs[`${from}:MLB`].includes(id)) // 보호에서 밀리게: 마이너 슬롯 없음
+  const events = await advanceWeek(w, ruleDecisions)
+  expect(w.me.teamId).not.toBe(from)
+  expect(events.some(e => e.kind === 'trade' && e.text.startsWith('룰5 지명'))).toBe(true)
+})
