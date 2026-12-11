@@ -1,12 +1,14 @@
 import { createRng, hashSeed } from '../sim/rng'
 import { TEAMS } from '../data/teams'
+import { marketEstimate } from './agents'
+import type { Decisions } from './decisions'
 import type { CareerEvent } from './events'
 import { replaceable } from './freeagents'
 import { marketValue, salaryOf } from './market'
 import { overall } from './overall'
-import { arbFair, arbFiling, counterAt, hearing, openTalk, sign, teamCap } from './negotiation'
+import { arbFair, arbFiling, counterAt, hearing, offerTerms, openTalk, sign, teamCap } from './negotiation'
 import { addToForty, serviceYears, swapPlayers } from './roster'
-import { ARB_MIN_SERVICE, FA_OFFERS_MAX } from './rules'
+import { AGENT_ASK, ARB_MIN_SERVICE, FA_OFFERS_MAX, MIN_SALARY_K } from './rules'
 import { addNews, clubKey, type Talk, type World } from './world'
 
 /** 서비스 3~5년 만료: 구단 제출액을 첫 제시로 하는 연봉 조정. */
@@ -35,6 +37,21 @@ export function requestExtension(world: World): { ok: boolean; reason?: string }
   if (!openTalk(world, 'extension', world.me.teamId, null)) return no('이미 진행 중인 협상이 있습니다')
   world.me.extensionAsked = world.year
   return { ok: true }
+}
+
+/** 에이전트가 라운드별 요구를 대신 낸다. 합의해도 final로 두고, 조정 결렬은 직접 협상처럼 바로 청문회다. */
+export async function delegate(world: World, teamId: string, decisions: Decisions): Promise<void> {
+  const talk = world.me.talks.find(t => t.teamId === teamId)
+  if (!talk || talk.state !== 'open') throw new Error(`진행 중인 협상이 없습니다: ${teamId}`)
+  const { lo, hi } = marketEstimate(world)
+  // 조정 한도는 시장 가치가 아니라 청문회 기준액에 묶이므로 추정치를 그 비율로 옮긴다
+  const scale = talk.kind === 'arbitration' ? arbFair(world) / marketValue(world, world.me.playerId) : 1
+  const mid = (lo + hi) / 2 * scale
+  let result
+  do {
+    const salaryK = Math.max(MIN_SALARY_K, Math.round(mid * AGENT_ASK[talk.round]))
+    result = await offerTerms(world, teamId, { salaryK, years: talk.terms.years }, decisions, { hold: true })
+  } while (result === 'counter')
 }
 
 function arbitrate(world: World, talk: Talk): void {

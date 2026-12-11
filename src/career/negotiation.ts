@@ -68,7 +68,7 @@ export function sign(world: World, talk: Talk, terms: Terms, how: string): void 
 }
 
 /** 내 요구를 한 번 낸다. 합의·결렬은 규칙이 정하고, decisions는 한도 안의 역제안과 대사만 정한다. */
-export async function offerTerms(world: World, teamId: string, demand: Terms, decisions: Decisions): Promise<'agreed' | 'counter' | 'broken'> {
+export async function offerTerms(world: World, teamId: string, demand: Terms, decisions: Decisions, opts?: { hold?: boolean }): Promise<'agreed' | 'counter' | 'broken'> {
   const talk = findTalk(world, teamId)
   if (!talk || talk.state !== 'open' || world.me.retired) throw new Error(`진행 중인 협상이 없습니다: ${teamId}`)
   const { salaryK, years } = demand
@@ -82,7 +82,8 @@ export async function offerTerms(world: World, teamId: string, demand: Terms, de
   const reply = (terms: Terms, line: string) => talk.history.push({ by: 'team', terms: { ...terms }, line })
   const agree = (): 'agreed' => {
     reply(mine, '좋습니다. 그 조건으로 합시다.')
-    if (talk.kind === 'fa') { talk.terms = { ...mine }; talk.state = 'final' } // 팀 선택과 이적은 따로 한다
+    // FA는 팀 선택과 이적이 따로, hold(에이전트 위임)는 내가 수락해야 계약
+    if (talk.kind === 'fa' || opts?.hold) { talk.terms = { ...mine }; talk.state = 'final' }
     else sign(world, talk, mine, '합의')
     return 'agreed'
   }

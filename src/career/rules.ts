@@ -56,6 +56,7 @@ export const FA_POOL_MAX = 60
 export const AGENT_EVAL_SPREAD = 0.2
 export const FA_OFFERS_MAX = 5
 export const NEG_ROUNDS = 3
+export const AGENT_ASK = [1.15, 1.05, 0.97]   // 위임 협상의 라운드별 요구 = 에이전트 추정 중앙값 x 이 값
 export const NEG_COUNTER = [0.85, 0.9, 0.95]
 export const NEG_BREAK_SLOPE = 1.5
 export const NEG_BREAK_ROUND = 0.1
