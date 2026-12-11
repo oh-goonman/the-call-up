@@ -3,6 +3,7 @@ import { overall } from '../career/overall'
 import { MIN_SALARY_K, POSITION_KO, SERVICE_DAYS_PER_YEAR } from '../career/rules'
 import { optionsLeft, serviceYears } from '../career/roster'
 import type { CareerEvent } from '../career/events'
+import type { AgendaItem } from '../career/agenda'
 import type { BattingLine, PitchingLine } from '../sim/game'
 import type { FieldPosition, Player } from '../sim/types'
 import { FIELD_POSITIONS } from '../career/generate'
@@ -36,6 +37,8 @@ export function formatDate(dayIndex: number): string {
 
 export const dayAction = (kind: MyAction['kind'], position?: FieldPosition): MyAction =>
   kind === 'fielding' && position ? { kind, position } : { kind }
+
+export const agendaLabel = (item: AgendaItem): string => item.from ? `${ROLE_KO[item.from]}: ${item.title}` : item.title
 
 /** 수비 훈련 포지션 선택지. 투수처럼 수비 숙련도가 없으면 빈 목록. */
 export const fieldingOptions = (p: Player): [string, string][] =>
@@ -87,7 +90,7 @@ export const NATIONALITY_KO: Record<Nationality, string> = {
   CAN: '캐나다', PAN: '파나마', COL: '콜롬비아', KOR: '한국', JPN: '일본',
 }
 export const ACTION_KO: Record<MyAction['kind'], string> = {
-  batting: '타격 훈련', fielding: '수비 훈련', conditioning: '컨디셔닝', pitching: '투구 훈련', rest: '휴식', coach: '코치 면담',
+  batting: '타격 훈련', fielding: '수비 훈련', conditioning: '컨디셔닝', pitching: '투구 훈련', rest: '휴식', coach: '코치 찾아가기',
 }
 export const AXIS_KO = { s1: '1축 · 유형', s2: '2축 · 경기 스타일', s3: '3축 · 승부 성향' } as const
 export const STOP_KO: Record<CareerEvent['kind'] | 'done', string> = {

@@ -1,4 +1,4 @@
-import { ratingRows, STOP_KO, inboxItems, dayAction, fieldingOptions, formatBatLine, formatDate, formatPitchLine, levelLabel, ratingLabel, contractLine, faRows, formatEntry, formatSalary, payrollRows, rosterRows, serviceLabel, standingsRows } from '../../src/ui/format'
+import { agendaLabel, ratingRows, STOP_KO, inboxItems, dayAction, fieldingOptions, formatBatLine, formatDate, formatPitchLine, levelLabel, ratingLabel, contractLine, faRows, formatEntry, formatSalary, payrollRows, rosterRows, serviceLabel, standingsRows } from '../../src/ui/format'
 import { emptyStat } from '../../src/career/world'
 import { TEAMS } from '../../src/data/teams'
 import { newWorld } from '../career/fixtures'
@@ -242,4 +242,10 @@ test('ratingRows: 입단·지난 시즌 대비 차이, 기준이 없으면 -', (
 test('formatBatLine: 대타 횟수 표시', () => {
   expect(formatBatLine(bat({ ph: 1 }))).toContain('대타 1')
   expect(formatBatLine(bat({ ph: 0 }))).not.toContain('대타')
+})
+
+test('agendaLabel: 말하는 사람: 표제어, 없으면 표제어만', () => {
+  const item = { id: 'a', kind: 'notice' as const, text: '', done: false }
+  expect(agendaLabel({ ...item, from: 'manager', title: '기용' })).toBe('감독: 기용')
+  expect(agendaLabel({ ...item, title: '팀 미팅' })).toBe('팀 미팅')
 })

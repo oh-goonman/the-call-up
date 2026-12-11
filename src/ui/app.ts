@@ -1,10 +1,10 @@
 import type { FieldPosition } from '../sim/types'
-import { advanceWeek, fastForward, stepDay, type FastMode } from '../career/career'
+import { chooseTraining, fastAgenda, nextDay, openDay, resolveItem, runDay } from '../career/agenda'
+import { advanceWeek, type FastMode } from '../career/career'
 import type { CareerEvent } from '../career/events'
 import { createNpcDecisions } from '../npc/decisions'
 import { createRouter, type Router } from '../llm/route'
 import { loadSettings, sanitizeSettings, saveSettings, type LlmSettings } from '../llm/settings'
-import type { DayReport } from '../career/day'
 import type { MyAction, World } from '../career/world'
 import { saveWorld, type KeyValueStore } from '../save'
 import { h } from './dom'
@@ -19,20 +19,21 @@ import { renderSettings } from './screens/settings'
 import { renderStart } from './screens/start'
 
 export type Screen = 'start' | 'create' | 'day' | 'records' | 'league' | 'contract' | 'inbox' | 'settings'
-export type UiState = { screen: Screen; message: string; busy: boolean; lastReport: DayReport | null; lastEvents: CareerEvent[]; stopNote: string; selected: MyAction | null; fieldingPos?: FieldPosition }
+export type UiState = { screen: Screen; message: string; busy: boolean; lastEvents: CareerEvent[]; stopNote: string; selected: MyAction | null; viewing?: string; fieldingPos?: FieldPosition }
 export type Ctx = {
   world: World | null; store: KeyValueStore; ui: UiState
   go(screen: Screen): void; refresh(): void; say(message: string): void; setWorld(w: World | null): void
   /** 하루 진행 같은 비동기 동작: 중복 클릭을 막고, 끝나면 자동 저장하고 다시 그린다. */
   run(fn: () => Promise<void>): Promise<void>
   settings: LlmSettings; setSettings(s: LlmSettings): void; router: Router
-  step(action: MyAction): Promise<void>; fast(mode: FastMode): Promise<void>; week(): Promise<void>
+  openDay(): Promise<void>; chooseTraining(action: MyAction): Promise<void>; resolve(id: string, answer: Parameters<typeof resolveItem>[2]): Promise<void>
+  play(): Promise<void>; nextDay(): Promise<void>; fast(mode: FastMode): Promise<void>; week(): Promise<void>
 }
 
 const TABS: [Screen, string][] = [['day', '하루'], ['records', '기록'], ['league', '팀·리그'], ['contract', '계약'], ['inbox', '소식함'], ['settings', '설정']]
 
 export function mountApp(root: HTMLElement, store: KeyValueStore): void {
-  const ui: UiState = { screen: 'start', message: '', busy: false, lastReport: null, lastEvents: [], stopNote: '', selected: null }
+  const ui: UiState = { screen: 'start', message: '', busy: false, lastEvents: [], stopNote: '', selected: null }
   let world: World | null = null
   let settings = loadSettings(store)
   const router = createRouter(() => settings)
@@ -62,22 +63,33 @@ export function mountApp(root: HTMLElement, store: KeyValueStore): void {
     try { await fn(); await autosave() } catch (e) { ui.message = e instanceof Error ? e.message : String(e) }
     ui.busy = false; render()
   }
-  const take = (events: CareerEvent[], report: DayReport | null, note = '') => {
-    ui.lastReport = report; ui.lastEvents = events; ui.stopNote = note; ui.selected = null
+  const take = (events: CareerEvent[] = [], note = '') => {
+    ui.lastEvents = events; ui.stopNote = note; ui.selected = null; ui.viewing = undefined
   }
+  const open = async () => { await openDay(world!, decide()) }
   const ctxOf = (): Ctx => ({
     world, store, ui, settings, router, setSettings: s => { settings = sanitizeSettings(s); saveSettings(store, settings) }, go, refresh: render, say: m => { ui.message = m; render() },
-    setWorld: w => { world = w; ui.lastReport = null; ui.lastEvents = []; ui.stopNote = ''; ui.selected = null; ui.fieldingPos = undefined },
+    setWorld: w => { world = w; take(); ui.fieldingPos = undefined },
     run,
-    step: action => run(async () => { const r = await stepDay(world!, action, decide()); take(r.events, r.report) }),
-    fast: mode => run(async () => {
-      const before = world!.dayIndex
-      const events: CareerEvent[] = []
-      const r = await fastForward(world!, mode, decide(true))
-      events.push(...world!.news.slice(-Math.min(world!.news.length, 5)).map(n => ({ kind: 'news' as const, text: n.text })))
-      take(events, null, `${world!.dayIndex - before}일 진행 · ${STOP_KO[r.stoppedFor]}`)
+    openDay: () => run(async () => { take(); await open() }),
+    chooseTraining: action => run(async () => { await chooseTraining(world!, action, decide()); ui.selected = null; ui.viewing = undefined }),
+    resolve: (id, answer) => run(async () => {
+      const trade = world!.agenda?.items.find(i => i.id === id)?.kind === 'trade'
+      resolveItem(world!, id, answer); ui.viewing = undefined
+      if (trade) ui.message = world!.news.at(-1)!.text
+      // 이적·통보·계약 선택에 답한 아침은 openDay를 다시 불러야 나머지 일정이 붙는다
+      if (world!.agenda?.stage === 'morning') await open()
     }),
-    week: () => run(async () => { take(await advanceWeek(world!, decide()), null) }),
+    play: () => run(async () => { take(); await runDay(world!, decide()) }),
+    nextDay: () => run(async () => {
+      nextDay(world!); take()
+      if (world!.phase !== 'offseason' && !world!.me.retired) await open()
+    }),
+    fast: mode => run(async () => {
+      const r = await fastAgenda(world!, mode, decide(true))
+      take(world!.news.slice(-5).map(n => ({ kind: 'news' as const, text: n.text })), `${r.days}일 진행 · ${STOP_KO[r.stoppedFor]}`)
+    }),
+    week: () => run(async () => { take(await advanceWeek(world!, decide())) }),
   })
   render()
 }

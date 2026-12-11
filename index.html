@@ -53,6 +53,15 @@
       ul { padding-left: 1.2rem }
       ul.news { list-style: none; padding: 0 }
       ul.news li { padding: 10px 0; border-bottom: 1px solid var(--gray-100) }
+      ul.agenda { list-style: none; padding: 0; margin: 0 0 8px }
+      ul.agenda button { display: flex; align-items: center; gap: 10px; width: 100%; margin: 0 0 6px; text-align: left; background: #fff; border-color: var(--gray-200) }
+      ul.agenda button span { flex: none; min-width: 2.5rem; font-size: 12px; color: var(--gray-600) }
+      ul.agenda button[aria-current] { background: var(--blue-50); border-color: var(--blue-500); color: var(--blue-700) }
+      ul.agenda button[aria-current] span { color: inherit }
+      ul.agenda button:disabled { background: var(--gray-50); color: var(--gray-400) }
+      ul.agenda button:disabled span { color: inherit }
+      .agenda-text { white-space: pre-line }
+      .cols > div > section.offer:first-child { margin-top: 0 }
 
       table { display: block; overflow-x: auto; white-space: nowrap; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; margin: 8px 0 }
       th, td { text-align: left; padding: 8px 12px 8px 0; border-bottom: 1px solid var(--gray-100) }
