@@ -35,6 +35,12 @@ export function initialDraftOrder(seed: number): string[] {
   return ids
 }
 
+/** 다음 지명 순서: MLB 승률이 낮은 팀부터, 같으면 id순. */
+export function nextDraftOrder(world: World): string[] {
+  const pct = (id: string) => { const s = world.standings[clubKey(id, 'MLB')]; return s.w + s.l ? s.w / (s.w + s.l) : 0 }
+  return TEAMS.map(t => t.id).sort((a, b) => pct(a) - pct(b) || (a < b ? -1 : 1))
+}
+
 export type Prospect = { nationality: Nationality; age: number; mean: number }
 
 /** 신인을 구단 ROK의 최저 overall 선수 자리에 같은 포지션으로 넣고 추가된 id를 돌려준다. 자리보다 많은 신인은 버린다. */

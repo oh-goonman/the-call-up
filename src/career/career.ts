@@ -8,6 +8,7 @@ import { playDay, type DayReport } from './day'
 import { buildSide } from './lineup'
 import { hitterValue } from './overall'
 import { stopEvent, type CareerEvent } from './events'
+import { nextDraftOrder, runAmateurDraft } from './draft'
 import { faOffers, isFreeAgent, openFreeAgency } from './my-contract'
 import { applyFront, perfBonus, retireUnsigned } from './offseason'
 import { settleSeasonMoney } from './money'
@@ -134,6 +135,11 @@ export async function stepDay(world: World, action: MyAction, decisions: Decisio
     if (world.schedule[world.dayIndex + 1]?.kind === 'allstar') {
       world.allStars = selectAllStars(world)
       if ([...world.allStars.AL, ...world.allStars.NL].includes(me.playerId)) events.push({ kind: 'allstar', text: '올스타에 선정됐습니다' })
+      // 지명 id는 저장하지 않는다. 국제 계약이 하위 라운드 신인을 지울 수 있다
+      const picks = runAmateurDraft(world)
+      const told = (label: string, p: (typeof picks)[number] | undefined) => { if (p) note('news', `${label}: ${teamDisplayName(p.teamId, 'MLB')}, ${world.players[p.id].name} 지명`) }
+      told('드래프트 전체 1순위', picks[0])
+      told(`드래프트 ${teamDisplayName(me.teamId, 'MLB')} 1라운드`, picks.find(p => p.teamId === me.teamId))
     }
     if (kind === 'allstar') playAllStarGame(world)
     let myOrder: string[] | undefined
@@ -196,6 +202,7 @@ export async function stepDay(world: World, action: MyAction, decisions: Decisio
     settleSeasonMoney(world, me.awards.length - before)
     clearIL(world)
     settleSeason(world)
+    world.draftOrder = nextDraftOrder(world)
     for (const a of me.awards.slice(before)) events.push({ kind: 'award', text: a })
     note('phase', '시즌이 모두 끝났습니다. 비시즌에 들어갑니다')
   }

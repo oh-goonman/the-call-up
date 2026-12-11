@@ -8,6 +8,7 @@ import type { BatterStyles, PitcherStyles, Player } from '../sim/types'
 import { noteFront, adjustTrust, remember } from '../npc/state'
 import type { Decisions } from './decisions'
 import type { CareerEvent } from './events'
+import { runIntlSigning } from './draft'
 import { jitterDist } from './generate'
 import { forceRetire, growWorld } from './growth'
 import { hitterValue, overall, pitcherValue } from './overall'
@@ -234,6 +235,8 @@ export async function advanceWeek(world: World, decisions: Decisions): Promise<C
       if (r.pick) { world.me.pendingOffer = r.pick; remember(world, 'manager', '포지션 변경·확대를 권함'); note('positionOffer', r.line || '감독이 포지션 변경을 권합니다') }
     }
     withdrawOffers(world, runFreeAgency(world).signed)
+    const signed = runIntlSigning(world).filter(x => x.teamId === world.me.teamId).length
+    note('news', `국제 계약: ${teamDisplayName(world.me.teamId, 'MLB')}가 신인 ${signed}명과 계약했습니다`) // 구단 이름은 모두 모음으로 끝난다
     if (offerExtension(world)) note('offer', '구단이 연장 계약을 제안했습니다')
     if (isFreeAgent(world)) {
       const n = openFreeAgency(world, 5).length
