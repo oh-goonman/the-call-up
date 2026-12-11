@@ -145,17 +145,17 @@ export async function stepDay(world: World, action: MyAction, decisions: Decisio
       told(`드래프트 ${teamDisplayName(me.teamId, 'MLB')} 1라운드`, picks.find(p => p.teamId === me.teamId))
     }
     if (kind === 'allstar') playAllStarGame(world)
-    let myOrder: string[] | undefined
+    let myOrder: string[] | null = null
     if (!o.fast) {
       const l = await askLineup(world, decisions)
       if (l) {
-        events.push(l.event); myOrder = l.order ?? undefined
+        events.push(l.event); myOrder = l.order
         const log = me.managerLog ?? []
         if (l.quoted && log.at(-1)?.text !== l.event.text)
           me.managerLog = [...log, { year: world.year, dayIndex: world.dayIndex, text: l.event.text }].slice(-MANAGER_LOG_LIMIT)
       }
     }
-    report = playDay(world, { myOrder })
+    report = playDay(world, { call: { swaps: [], order: myOrder, starterId: null, plan: null } })
     offerMinorOptout(world, note)
   } else {
     playPostseasonDay(world)

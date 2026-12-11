@@ -1,9 +1,11 @@
-import { buildSide, buildSideFrom, REST_FATIGUE } from '../../src/career/lineup'
+import { applyManagerCall, buildSide, buildSideFrom, managerOptions, REST_FATIGUE, type ManagerCall } from '../../src/career/lineup'
+import { playDay } from '../../src/career/day'
 import { clubKey, type World } from '../../src/career/world'
 import { canPlayAt, simulateGame } from '../../src/sim/game'
 import { validatePlan } from '../../src/sim/plan'
 import { createRng } from '../../src/sim/rng'
 import { indoor } from '../sim/fixtures'
+import { DECLINED_BENCH_EVERY } from '../../src/career/rules'
 import { newWorld } from './fixtures'
 
 const ids = (w: World, team: string, level = 'MLB' as const) => w.clubs[clubKey(team, level)]
@@ -89,4 +91,75 @@ test('buildSideFrom: 임의의 선수 목록(올스타 등)으로도 만들 수 
   const w = newWorld(1)
   const side = buildSideFrom(w, [...ids(w, 'LAD'), ...ids(w, 'SF')], 'ALL', 0)
   expect(side.lineup).toHaveLength(9); expect(side.teamId).toBe('ALL')
+})
+
+// ---- 감독 결정 적용
+const call = (over: Partial<ManagerCall> = {}): ManagerCall => ({ swaps: [], order: null, starterId: null, plan: null, ...over })
+const setup = () => { const w = newWorld(1); return { w, side: buildSide(w, 'LAD', 'MLB', 0) } }
+type Side = ReturnType<typeof buildSide>
+/** 벤치 선수가 대신 들어갈 수 있는 선발 자리 */
+const validSwap = (side: Side) => {
+  for (const s of side.lineup) { const p = side.bench.find(x => canPlayAt(x, s.position)); if (p) return { outId: s.player.id, inId: p.id } }
+  throw new Error('교체 후보 없음')
+}
+
+test('감독 결정이 비어 있으면 규칙 side와 같다', () => {
+  const { w, side } = setup()
+  expect(applyManagerCall(w, side, 0, call())).toEqual(side)
+})
+test('교체: 가능 포지션인 벤치 선수만', () => {
+  const { w, side } = setup()
+  const swap = validSwap(side)
+  const got = applyManagerCall(w, side, 0, call({ swaps: [swap] }))
+  const pos = side.lineup.find(s => s.player.id === swap.outId)!.position
+  expect(got.lineup.find(s => s.player.id === swap.inId)!.position).toBe(pos)
+  expect(got.bench.map(p => p.id)).toContain(swap.outId)
+  expect(got.bench.map(p => p.id)).not.toContain(swap.inId)
+  const unable = side.lineup.flatMap(s => side.bench.filter(p => !canPlayAt(p, s.position)).map(p => ({ outId: s.player.id, inId: p.id })))[0]
+  expect(unable).toBeDefined()
+  for (const bad of [[unable], [{ outId: swap.outId, inId: 'nobody' }], [{ outId: 'nobody', inId: swap.inId }], [swap, swap], [swap, { outId: swap.outId, inId: 'nobody' }]])
+    expect(applyManagerCall(w, side, 0, call({ swaps: bad })).lineup).toEqual(side.lineup)
+})
+test('교체: 부상자·피로 90 이상은 못 넣는다', () => {
+  for (const spoil of [(w: World, id: string) => hurt(w, id), (w: World, id: string) => { w.status[id].fatigue = REST_FATIGUE }]) {
+    const { w, side } = setup()
+    const swap = validSwap(side)
+    spoil(w, swap.inId)
+    expect(managerOptions(w, side, 0).benchIds).not.toContain(swap.inId)
+    expect(applyManagerCall(w, side, 0, call({ swaps: [swap] })).lineup).toEqual(side.lineup)
+  }
+})
+test('교체: 쉬는 날의 내 선수는 못 넣는다', () => {
+  const w = newWorld(1)
+  w.me.bench = { year: w.year, club: clubKey(w.me.teamId, w.me.level) }
+  w.players[w.me.playerId].bat = { contact: 99, power: 99, eye: 99, speed: 99, fielding: 99, arm: 99 }
+  const day = DECLINED_BENCH_EVERY
+  const side = buildSide(w, w.me.teamId, w.me.level, day)
+  expect(side.bench.map(p => p.id)).toContain(w.me.playerId)
+  expect(managerOptions(w, side, day).benchIds).not.toContain(w.me.playerId)
+  const me = w.players[w.me.playerId]
+  const out = side.lineup.find(s => canPlayAt(me, s.position))!
+  expect(applyManagerCall(w, side, day, call({ swaps: [{ outId: out.player.id, inId: me.id }] })).lineup).toEqual(side.lineup)
+})
+test('선발: 쉰 로테이션 투수만', () => {
+  const { w, side } = setup()
+  const other = managerOptions(w, side, 0).starterIds.find(id => id !== side.startingPitcher.id)!
+  expect(applyManagerCall(w, side, 0, call({ starterId: other })).startingPitcher.id).toBe(other)
+  expect(applyManagerCall(w, side, 0, call({ starterId: side.bullpen[0].id })).startingPitcher).toBe(side.startingPitcher)
+  w.status[other].availableFromDay = 1
+  expect(managerOptions(w, side, 0).starterIds).not.toContain(other)
+  expect(applyManagerCall(w, side, 0, call({ starterId: other })).startingPitcher).toBe(side.startingPitcher)
+})
+test('계획: 검증을 통과하면 그대로, 아니면 기본 계획', () => {
+  const { w, side } = setup()
+  const order = side.lineup.map(s => s.player.id).reverse()
+  expect(applyManagerCall(w, side, 0, call({ plan: { ...side.plan, stealAggression: 90 } })).plan.stealAggression).toBe(90)
+  const bad = applyManagerCall(w, side, 0, call({ plan: { ...side.plan, starterPitchLimit: 200 }, order }))
+  expect(bad.plan.starterPitchLimit).toBe(100)
+  expect(bad.lineup.map(s => s.player.id)).toEqual(order)
+})
+test('playDay: 감독 결정은 내 팀 경기에만 적용되고, 빈 결정은 결과가 같다', () => {
+  const run = (c?: ManagerCall) => { const w = newWorld(1); for (let i = 0; i < 10; i++) playDay(w, { call: c }); return JSON.stringify({ s: w.stats, st: w.standings, r: w.rngState }) }
+  expect(run(call())).toBe(run())
+  expect(run(call({ plan: { stealAggression: 'x' } }))).toBe(run())
 })

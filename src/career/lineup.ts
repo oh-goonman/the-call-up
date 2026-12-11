@@ -1,6 +1,6 @@
 import type { Level } from '../data/teams'
 import { canPlayAt, effectiveFielding, type LineupSpot, type TeamGameSide } from '../sim/game'
-import { defaultPlan } from '../sim/plan'
+import { defaultPlan, validatePlan } from '../sim/plan'
 import type { FieldPosition, Player } from '../sim/types'
 import { hitterValue, pitcherValue } from './overall'
 import { DECLINED_BENCH_EVERY, ROTATION_SIZE } from './rules'
@@ -13,6 +13,15 @@ const BULLPEN_MAX = 9
 const maxBy = <T>(xs: T[], f: (x: T) => number): T => xs.reduce((a, b) => (f(b) > f(a) ? b : a))
 const sortBy = <T>(xs: T[], f: (x: T) => number): T[] => [...xs].sort((a, b) => f(b) - f(a))
 
+const rotationOf = (world: World, ids: string[]): Player[] =>
+  sortBy(ids.filter(id => world.status[id].il === null && !world.status[id].injury).map(id => world.players[id]).filter(p => p.position === 'P'), p => p.pitch!.stamina).slice(0, ROTATION_SIZE)
+
+/** 막힌 자리 권유를 거절해 오늘 내 선수가 선발에서 빠지는 날인지 */
+function sitsToday(world: World, teamId: string, day: number): boolean {
+  const { me } = world
+  return me.bench?.year === world.year && me.bench.club === clubKey(me.teamId, me.level) && teamId === me.teamId && day % DECLINED_BENCH_EVERY === 0
+}
+
 export function buildSideFrom(world: World, ids: string[], teamId: string, day: number): TeamGameSide {
   const players = new Map(ids.map(id => [id, world.players[id]]))
   const st = (p: Player) => world.status[p.id]
@@ -22,9 +31,8 @@ export function buildSideFrom(world: World, ids: string[], teamId: string, day: 
   // ---- 야수: 쉰 선수 → 피로한 선수 → 부상자 순으로 9명 이상 후보를 모은다
   const hit = all.filter(p => p.position !== 'P')
   const healthy = hit.filter(p => !injured(p))
-  const { me } = world
-  const sitsMe = me.bench?.year === world.year && me.bench.club === clubKey(me.teamId, me.level) && teamId === me.teamId && day % DECLINED_BENCH_EVERY === 0
-  let pool = healthy.filter(p => st(p).fatigue < REST_FATIGUE && !(sitsMe && p.id === me.playerId))
+  const sitsMe = sitsToday(world, teamId, day)
+  let pool = healthy.filter(p => st(p).fatigue < REST_FATIGUE && !(sitsMe && p.id === world.me.playerId))
   if (pool.length < 9) pool = [...pool, ...sortBy(healthy.filter(p => !pool.includes(p)), p => -st(p).fatigue)]
   if (pool.length < 9) pool = [...pool, ...sortBy(hit.filter(injured), p => -st(p).injury!.daysLeft)]
   if (pool.length < 9) throw new Error(`야수가 9명 미만입니다: ${teamId}`)
@@ -49,7 +57,7 @@ export function buildSideFrom(world: World, ids: string[], teamId: string, day: 
   // ---- 투수
   const pit = all.filter(p => p.position === 'P')
   const fit = pit.filter(p => !injured(p))
-  const rotation = sortBy(fit, p => p.pitch!.stamina).slice(0, ROTATION_SIZE)
+  const rotation = rotationOf(world, ids)
   const ready = rotation.filter(p => st(p).availableFromDay <= day)
   const starter = ready.length ? ready.reduce((a, b) => (st(b).lastStartDay < st(a).lastStartDay ? b : a))
     : fit.length ? fit.reduce((a, b) => (st(b).availableFromDay < st(a).availableFromDay ? b : a))
@@ -66,6 +74,47 @@ export function reorderLineup(side: TeamGameSide, order: unknown): TeamGameSide 
   const byId = new Map(side.lineup.map(s => [s.player.id, s]))
   if (new Set(order).size !== order.length || !order.every(id => typeof id === 'string' && byId.has(id))) return null
   return { ...side, lineup: order.map(id => byId.get(id as string)!) }
+}
+
+export type ManagerCall = {
+  swaps: { outId: string; inId: string }[]   // 선발 9명 중 outId 대신 벤치 inId
+  order: string[] | null                     // 교체 뒤 9명의 타순
+  starterId: string | null
+  plan: unknown                              // validatePlan을 통과해야 쓴다
+}
+export type ManagerOptions = { benchIds: string[]; starterIds: string[] }
+
+/** 감독이 오늘 고를 수 있는 벤치 야수와 선발 투수 */
+export function managerOptions(world: World, side: TeamGameSide, day: number): ManagerOptions {
+  const sitsMe = sitsToday(world, side.teamId, day)
+  const benchIds = side.bench.filter(p => {
+    const st = world.status[p.id]
+    return !st.injury && st.fatigue < REST_FATIGUE && !(sitsMe && p.id === world.me.playerId)
+  }).map(p => p.id)
+  const club = Object.values(world.clubs).find(ids => ids.includes(side.startingPitcher.id)) ?? [] // side에는 레벨이 없다
+  return { benchIds, starterIds: rotationOf(world, club).filter(p => world.status[p.id].availableFromDay <= day).map(p => p.id) }
+}
+
+/** 규칙으로 만든 side에 감독 결정을 얹는다. 어긋난 부분만 버리고 규칙 값을 쓴다. */
+export function applyManagerCall(world: World, side: TeamGameSide, day: number, call: ManagerCall): TeamGameSide {
+  const { benchIds, starterIds } = managerOptions(world, side, day)
+  let { lineup, bench, startingPitcher } = side
+
+  const spot = (id: string) => side.lineup.find(s => s.player.id === id)
+  const sub = (id: string) => side.bench.find(p => p.id === id)!
+  const { swaps } = call // 하나라도 어긋나면 교체 전체를 버린다
+  const ok = new Set(swaps.map(s => s.outId)).size === swaps.length && new Set(swaps.map(s => s.inId)).size === swaps.length
+    && swaps.every(s => benchIds.includes(s.inId) && spot(s.outId) !== undefined && canPlayAt(sub(s.inId), spot(s.outId)!.position))
+  if (ok) {
+    lineup = lineup.map(x => { const s = swaps.find(w => w.outId === x.player.id); return s ? { ...x, player: sub(s.inId) } : x })
+    bench = [...bench.filter(p => !swaps.some(s => s.inId === p.id)), ...swaps.map(s => spot(s.outId)!.player)]
+  }
+  if (call.starterId && starterIds.includes(call.starterId)) startingPitcher = world.players[call.starterId]
+
+  const roster = { lineupIds: lineup.map(s => s.player.id), benchIds: bench.map(p => p.id), availableRelieverIds: side.bullpen.map(p => p.id) }
+  const players = new Map([...lineup.map(s => s.player), ...bench, ...side.bullpen].map(p => [p.id, p]))
+  const next = { ...side, lineup, bench, startingPitcher, plan: validatePlan(call.plan, roster) ?? defaultPlan(roster, players) }
+  return reorderLineup(next, call.order) ?? next
 }
 
 export function buildSide(world: World, teamId: string, level: Level, day: number): TeamGameSide {
