@@ -11,7 +11,7 @@ import { addNews, clubKey, clubOf, worldRng, type World } from './world'
 const byId = (a: string, b: string): number => (a < b ? -1 : 1)
 const PARTNERS = 3
 const sameKind = (a: Player, b: Player) => (a.position === 'P') === (b.position === 'P') && (a.position === 'P' || a.position === b.position)
-const idle = (world: World, id: string) => !world.waivers.some(w => w.id === id) && world.status[id].il === null
+const idle = (world: World, id: string) => !world.waivers.some(w => w.id === id) && world.status[id].il === null && !world.status[id].rule5
 
 export function teamMode(world: World, teamId: string): 'contend' | 'rebuild' {
   const s = world.standings[clubKey(teamId, 'MLB')]

@@ -29,7 +29,7 @@ export function releaseToPool(world: World, teamId: string, id: string): void {
   club.splice(club.indexOf(id), 1)
   removeFromForty(world, teamId, id)
   world.waivers = world.waivers.filter(w => w.id !== id)
-  st.il = null; st.contract = null
+  st.il = null; st.contract = null; delete st.rule5
   world.freeAgents.push(id)
   if (wasIl) return // IL 자리는 현역 26명에 영향이 없다
   const rng = worldRng(world)
@@ -49,7 +49,7 @@ export function releaseToPool(world: World, teamId: string, id: string): void {
 export function replaceable(world: World, teamId: string, position: string, level?: Level, skip: Set<string> = new Set()): string | null {
   const cands = (level ? [level] : LEVELS).flatMap(l => world.clubs[clubKey(teamId, l)]).filter(id => {
     const q = world.players[id]
-    return id !== world.me.playerId && !skip.has(id) && world.status[id].il === null && (position === 'P' ? q.position === 'P' : q.position === position)
+    return id !== world.me.playerId && !skip.has(id) && world.status[id].il === null && !world.status[id].rule5 && (position === 'P' ? q.position === 'P' : q.position === position)
   })
   return cands.length ? cands.reduce((a, b) => (overall(world.players[b]) < overall(world.players[a]) || (overall(world.players[b]) === overall(world.players[a]) && b < a) ? b : a)) : null
 }

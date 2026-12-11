@@ -1,7 +1,7 @@
 import { LEVELS, TEAMS } from '../data/teams'
 import { retarget } from './my-contract'
 import { overall } from './overall'
-import { addToForty, canSendDown, removeFromForty } from './roster'
+import { addToForty, bestMinor, canSendDown, removeFromForty } from './roster'
 import { RULE5_MARGIN, RULE5_YEARS_OLD, RULE5_YEARS_YOUNG, RULE5_YOUNG_AGE } from './rules'
 import { clubKey, clubOf, offForty, type World } from './world'
 
@@ -48,10 +48,11 @@ export function runRule5(world: World): { id: string; from: string; to: string }
       const m = lowest(mlb, x => !world.status[x].rule5 && canSendDown(world, x).ok)
       const q = lowest(aaa, x => !wait.has(x))
       if (!m || !q || ov(id) < ov(m) - RULE5_MARGIN) continue
+      // 슬롯 교환 전에: q를 빼고 넣어야 꽉 찬 40인에서 AAA로 갈 m이 밀려나지 않는다
+      removeFromForty(world, to, q)
+      addToForty(world, to, id)
       const old = world.clubs[clubOf(world, id)]
       old[old.indexOf(id)] = q; mlb[mlb.indexOf(m)] = id; aaa[aaa.indexOf(q)] = m
-      removeFromForty(world, to, q) // 먼저 빼야 꽉 찬 40인에서 다른 선수가 밀려나지 않는다
-      addToForty(world, to, id)
       world.status[id].rule5 = { from }
       if (id === me.playerId) {
         me.teamId = to; me.level = 'MLB'; me.teamSince = world.year + 1
@@ -64,4 +65,29 @@ export function runRule5(world: World): { id: string; from: string; to: string }
     }
   }
   return picks
+}
+
+/** 룰5 선수를 원소속 AAA로 돌려보낸다: 지금 팀은 AAA 선수를 올리고, 원소속의 AAA 최저 선수가 그 자리로 온다. 바꿀 선수가 없으면 false. */
+export function returnRule5(world: World, id: string): boolean {
+  const st = world.status[id]
+  if (!st.rule5 || st.il) return false
+  const from = st.rule5.from, to = clubOf(world, id).split(':')[0], me = world.me
+  const mlb = world.clubs[clubKey(to, 'MLB')], aaa = world.clubs[clubKey(to, 'AAA')], home = world.clubs[clubKey(from, 'AAA')]
+  const pos = world.players[id].position, pitcher = pos === 'P', wait = new Set(world.waivers.map(w => w.id))
+  const up = bestMinor(world, to, pitcher, pos, true)
+  const same = home.filter(x => (world.players[x].position === 'P') === pitcher && x !== me.playerId && !wait.has(x) && world.status[x].il === null)
+    .sort((a, b) => Number(world.players[a].position !== pos) - Number(world.players[b].position !== pos)
+      || overall(world.players[a]) - overall(world.players[b]) || (a < b ? -1 : 1))
+  const x = same[0]
+  if (!mlb.includes(id) || !up || !x) return false
+  removeFromForty(world, to, id); removeFromForty(world, from, x)
+  addToForty(world, to, up.id)
+  mlb[mlb.indexOf(id)] = up.id; aaa[aaa.indexOf(up.id)] = x; home[home.indexOf(x)] = id
+  delete st.rule5
+  if (id === me.playerId) {
+    me.teamId = from; me.level = 'AAA'; me.teamSince = world.year + (world.phase === 'offseason' ? 1 : 0)
+    me.pendingTrade = me.pendingConsent = me.pendingOffer = null
+    retarget(world)
+  }
+  return true
 }

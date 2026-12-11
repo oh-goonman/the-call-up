@@ -26,10 +26,11 @@ export function addToForty(world: World, teamId: string, id: string): string | n
   return out
 }
 
-export type DemoteCheck = { ok: true } | { ok: false; reason: 'option' | 'service' | 'clause' }
+export type DemoteCheck = { ok: true } | { ok: false; reason: 'option' | 'service' | 'clause' | 'rule5' }
 
 /** 내 선수를 마이너로 내릴 수 있는지. 40인 소속의 MLB 선수에게만 규칙이 적용된다. */
 export function canSendDown(world: World, id: string): DemoteCheck {
+  if (world.status[id].rule5) return { ok: false, reason: 'rule5' }
   const t = TEAMS.find(t => world.clubs[clubKey(t.id, 'MLB')].includes(id))
   if (!t || !world.forty[t.id].includes(id)) return { ok: true }
   const st = world.status[id]
@@ -160,8 +161,8 @@ function callUp(world: World, teamId: string, pitcher: boolean): void {
 function sendDown(world: World, teamId: string, back: string): void {
   const mlb = world.clubs[clubKey(teamId, 'MLB')], myId = world.me.playerId
   const same = mlb.filter(id => id !== back && world.status[id].il === null && isP(world, id) === isP(world, back))
-  const cands = same.filter(id => id !== myId)
-  const low = (cands.length ? cands : same).reduce((a, b) => (overall(world.players[b]) < overall(world.players[a]) ? b : a))
+  const free = same.filter(id => !world.status[id].rule5), cands = free.filter(id => id !== myId)
+  const low = (cands.length ? cands : free.length ? free : same).reduce((a, b) => (overall(world.players[b]) < overall(world.players[a]) ? b : a))
   mlb.splice(mlb.indexOf(low), 1); world.clubs[clubKey(teamId, 'AAA')].push(low)
   if (low === myId) world.me.level = 'AAA'
 }

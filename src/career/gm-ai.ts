@@ -4,7 +4,8 @@ import { replaceable, signFreeAgent } from './freeagents'
 import { marketValue, payrollRoom, salaryOf } from './market'
 import { overall } from './overall'
 import { exchangeMlbAaa, optionsLeft, serviceYears } from './roster'
-import { CONSENT_SERVICE_YEARS, FA_ASK_SPREAD, FA_POOL_MAX, FA_RETIRE_AGE, FA_SIGN_MARGIN, FA_SIGN_PER_WEEK, GM_DFA_MARGIN, GM_SWAP_MARGIN, MIN_SALARY_K } from './rules'
+import { CONSENT_SERVICE_YEARS, FA_ASK_SPREAD, FA_POOL_MAX, FA_RETIRE_AGE, FA_SIGN_MARGIN, FA_SIGN_PER_WEEK, GM_DFA_MARGIN, GM_SWAP_MARGIN, MIN_SALARY_K, RULE5_MARGIN } from './rules'
+import { returnRule5 } from './rule5'
 import { dfa } from './waivers'
 import { clubKey, worldRng, type World } from './world'
 
@@ -29,6 +30,10 @@ export function runGmCheck(world: World): { promoted: string[]; demoted: string[
       const c = bestAaa(id => (pos === 'P' ? isP(id) : world.players[id].position === pos))
       if (!c || ov(c) < ov(m) + GM_SWAP_MARGIN) continue
       const st = world.status[m]
+      if (st.rule5) {
+        if (ov(c) >= ov(m) + GM_SWAP_MARGIN + RULE5_MARGIN && returnRule5(world, m)) n++
+        continue
+      }
       if (optionsLeft(st) > 0 && serviceYears(st) < CONSENT_SERVICE_YEARS) {
         exchangeMlbAaa(world, t.id, m, c); out.promoted.push(c); out.demoted.push(m)
       } else if (optionsLeft(st) === 0 && ov(c) >= ov(m) + GM_DFA_MARGIN) {

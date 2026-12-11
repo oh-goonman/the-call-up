@@ -20,6 +20,7 @@ import { payOutstanding } from './money'
 import { canTradeMe, runTrades, tradeMe } from './trade'
 import { settleContracts } from './contracts'
 import { closeTalks, faOffers, isFreeAgent, offerExtension, openFreeAgency, signWith, withdrawOffers } from './my-contract'
+import { returnRule5 } from './rule5'
 import { dfa, settleWaivers } from './waivers'
 import { addToForty, canSendDown, optionsLeft, syncForty } from './roster'
 import { addNews, clubKey, statOf, worldRng, type World } from './world'
@@ -41,7 +42,7 @@ export function moveMe(world: World, to: Level, consented = false): void {
   }
   const from = clubKey(world.me.teamId, world.me.level), target = clubKey(world.me.teamId, to)
   const isP = world.players[id].position === 'P'
-  const pool = world.clubs[target].filter(x => x !== id && !world.waivers.some(w => w.id === x) && (world.players[x].position === 'P') === isP && world.status[x].il === null)
+  const pool = world.clubs[target].filter(x => x !== id && !world.status[x].rule5 && !world.waivers.some(w => w.id === x) && (world.players[x].position === 'P') === isP && world.status[x].il === null)
   const swap = pool.reduce((a, b) => (overall(world.players[b]) < overall(world.players[a]) ? b : a))
   world.clubs[from][world.clubs[from].indexOf(id)] = swap
   world.clubs[target][world.clubs[target].indexOf(swap)] = id
@@ -63,6 +64,10 @@ export function applyFront(world: World, move: 'promote' | 'demote' | 'hold' | '
   else if (move === 'demote' && i > 0) {
     const c = canSendDown(world, world.me.playerId)
     if (c.ok) { moveMe(world, LEVELS[i - 1]); noteFront(world, 'demote'); note('demotion', `${shown()}(으)로 내려갑니다. ${line}`) }
+    else if (c.reason === 'rule5') {
+      const from = world.status[world.me.playerId].rule5!.from
+      if (returnRule5(world, world.me.playerId)) note('demotion', `룰5 의무를 채우지 못해 ${teamDisplayName(from, 'MLB')}(으)로 돌아갑니다`)
+    }
     else if (c.reason === 'option') { dfa(world, world.me.teamId, world.me.playerId); note('dfa', `옵션이 남지 않아 40인에서 제외(DFA)됐습니다. ${line}`) }
     else if (!world.me.pendingConsent) { world.me.pendingConsent = { to: LEVELS[i - 1], reason: c.reason }; note('consent', '프런트가 마이너행을 요청합니다. 동의가 필요합니다') }
   } else if (move === 'trade' && !world.me.pendingTrade) {

@@ -29,7 +29,7 @@ export function claimants(world: World, w: Waiver): { claimant: string; swapOut:
   for (const t of teams) {
     const cands = world.clubs[clubKey(t, 'AAA')].filter(id => {
       const q = world.players[id]
-      return id !== world.me.playerId && !wait.has(id) && world.status[id].il === null && (p.position === 'P' ? q.position === 'P' : q.position === p.position)
+      return id !== world.me.playerId && !wait.has(id) && world.status[id].il === null && !world.status[id].rule5 && (p.position === 'P' ? q.position === 'P' : q.position === p.position)
     })
     if (!cands.length) continue
     const low = cands.reduce((a, b) => (overall(world.players[b]) < overall(world.players[a]) || (overall(world.players[b]) === overall(world.players[a]) && b < a) ? b : a))

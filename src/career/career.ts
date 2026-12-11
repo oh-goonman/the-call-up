@@ -202,6 +202,7 @@ export async function stepDay(world: World, action: MyAction, decisions: Decisio
     world.phase = 'offseason'; world.offseasonWeek = 0; me.pendingTrade = null
     settleSeasonMoney(world, me.awards.length - before)
     clearIL(world)
+    for (const s of Object.values(world.status)) delete s.rule5 // IL 해제 뒤: 룰5 의무는 시즌까지
     settleSeason(world)
     world.draftOrder = nextDraftOrder(world)
     for (const a of me.awards.slice(before)) events.push({ kind: 'award', text: a })
