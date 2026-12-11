@@ -149,6 +149,8 @@ export async function offerTerms(world: World, teamId: string, demand: Terms, de
     salaryK: fit(a.salaryK, low, room, low),
     years: counterYears,
   }
+  // 옵션 연도 연봉은 계약 연봉을 따른다: 결렬을 부른 높은 요구액이 옵션에 남지 않게
+  if (counter.option) counter.option = { ...counter.option, salaryK: counter.salaryK }
   if (!refused && counter.salaryK >= salaryK && counter.years === years) return keep(agree())
   talk.terms = counter
   reply(counter, a.line)

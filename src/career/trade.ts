@@ -105,14 +105,15 @@ export function respondTrade(world: World, accept: boolean): boolean {
   const t = world.me.pendingTrade
   if (!t) return false
   world.me.pendingTrade = null
+  const id = world.me.playerId, lv = world.me.level
+  const ok = !world.me.retired && canTradeMe(world) && world.clubs[clubKey(t.to, lv)].includes(t.swapped)
+    && idle(world, t.swapped) && world.status[t.swapped].injury === null && sameKind(world.players[id], world.players[t.swapped])
+  // 이미 무산된 트레이드는 거절해도 신뢰를 잃지 않는다
+  if (!ok) { addNews(world, '상황이 바뀌어 트레이드가 무산됐습니다'); return false }
   if (!accept) {
     adjustTrust(world, 'front', NEG_TRUST_VETO); remember(world, 'front', '트레이드를 거부함'); addNews(world, '트레이드를 거부했습니다')
     return false
   }
-  const id = world.me.playerId, lv = world.me.level
-  const ok = !world.me.retired && canTradeMe(world) && world.clubs[clubKey(t.to, lv)].includes(t.swapped)
-    && idle(world, t.swapped) && world.status[t.swapped].injury === null && sameKind(world.players[id], world.players[t.swapped])
-  if (!ok) { addNews(world, '상황이 바뀌어 트레이드가 무산됐습니다'); return false }
   moveByTrade(world, t.swapped)
   addNews(world, `${teamDisplayName(t.to, lv)}(으)로 트레이드됐습니다. 동의했습니다`)
   return true

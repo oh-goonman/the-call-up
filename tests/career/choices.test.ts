@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { respondChoice } from '../../src/career/choices'
+import { defaultChoice, respondChoice } from '../../src/career/choices'
 import { settleContracts } from '../../src/career/contracts'
 import { ruleDecisions } from '../../src/career/decisions'
 import { marketValue } from '../../src/career/market'
@@ -92,6 +92,23 @@ describe('옵션·옵트아웃', () => {
       expect(w.me.choice).toBeNull()
       expect(c()!.yearsLeft).toBeGreaterThanOrEqual(1)
     }
+  })
+  it('선택이 끝나면 소식이 남는다(답해도, 기본값이어도)', () => {
+    const a = setup({ option: { by: 'player', salaryK: 2000 } })
+    settleContracts(a.w); respondChoice(a.w, true)
+    expect(a.w.news.at(-1)!.text).toContain('옵션을 행사했습니다')
+    for (const [kind, word] of [['optout', '옵트아웃'], ['outright', '아웃라이트'], ['minorOptout', '마이너 계약']] as const) {
+      const b = setup({})
+      b.w.me.choice = { kind }; defaultChoice(b.w)
+      expect(b.w.news.at(-1)!.text).toContain(word)
+    }
+  })
+  it('2주차 기본값이 옵션을 거절해 조정이 열리면 알린다', async () => {
+    const { w } = setup({ option: { by: 'player', salaryK: MIN_SALARY_K } }, 4)
+    await advanceWeek(w, ruleDecisions)
+    const events = await advanceWeek(w, ruleDecisions)
+    expect(w.me.talks.map(t => t.kind)).toEqual(['arbitration'])
+    expect(events.some(e => e.kind === 'offer' && e.text.includes('연봉 조정'))).toBe(true)
   })
   it('은퇴를 선언하면 선택지가 사라진다', () => {
     const { w } = setup({ option: { by: 'player', salaryK: 2000 } })

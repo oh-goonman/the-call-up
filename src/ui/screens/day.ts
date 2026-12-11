@@ -1,7 +1,9 @@
 import { teamDisplayName } from '../../data/teams'
 import { BATTER_STYLES, PITCHER_STYLES } from '../../sim/styles'
 import { changeStyle, dayBrief, requestRetire, respondConsent, respondPosition, type FastMode } from '../../career/career'
+import { faOffers, isFreeAgent } from '../../career/my-contract'
 import { requestPosition } from '../../career/positions'
+import { respondTrade } from '../../career/trade'
 import { POSITION_KO } from '../../career/rules'
 import { validateAction } from '../../career/training'
 import type { MyAction } from '../../career/world'
@@ -68,6 +70,9 @@ export function renderDay(ctx: Ctx): HTMLElement {
   const usable = (k: MyAction['kind']) => validateAction(w, act(k)) === null
   const defaultAction: MyAction = b.injury ? { kind: 'rest' } : b.game ? w.me.routine.gameDay : w.me.routine.offDay
   const chosen = ctx.ui.selected ?? defaultAction
+  // FA 제안이 있으면 서명해야 진행된다. 제안이 없으면 다음 날에 새 제안이 오거나 은퇴하므로 막지 않는다
+  const mustSign = !offseason && isFreeAgent(w) && faOffers(w).length > 0
+  const trade = w.me.pendingTrade
   const routine = (slot: 'gameDay' | 'offDay', label: string) => h('label', { className: 'field' }, h('span', {}, label),
     h('select', { value: w.me.routine[slot].kind, onchange: (e: Event) => { w.me.routine[slot] = act((e.target as HTMLSelectElement).value as MyAction['kind']); ctx.refresh() } },
       ...KINDS.filter(usable).filter(k => k !== 'coach').map(k => h('option', { value: k }, ACTION_KO[k]))))
@@ -76,9 +81,10 @@ export function renderDay(ctx: Ctx): HTMLElement {
     h('h2', {}, `${formatDate(w.dayIndex)} · ${PHASE_KO[w.phase]} · ${w.year}년`),
     h('p', {}, `${me.name} (${me.position === 'P' ? '투수' : POSITION_KO[me.position]}, ${me.age}세) — ${teamDisplayName(b.teamId, b.level)}`),
     h('p', {}, `피로 ${Math.round(b.fatigue)}/100`, b.injury ? ` · 부상: ${b.injury} (${w.status[me.id].injury!.daysLeft}일 남음)` : ''),
-    h('p', {}, serviceLabel(w.status[me.id]), ' · ', contractLine(w, me.id), w.status[me.id].il ? ` · 부상자 명단(${Math.max(1, w.dayIndex - w.status[me.id].il!.sinceDay)}일째)` : ''),
+    h('p', {}, serviceLabel(w.status[me.id]), ' · ', isFreeAgent(w) ? 'FA' : contractLine(w, me.id), w.status[me.id].il ? ` · 부상자 명단(${Math.max(1, w.dayIndex - w.status[me.id].il!.sinceDay)}일째)` : ''),
     offseason ? null : h('p', {}, b.game ? `오늘 경기: ${b.game.opponent} (${b.game.home ? '홈' : '원정'})${b.game.weather ? `, ${b.game.weather.indoor ? '실내' : `${b.game.weather.tempC}°C${b.game.weather.rain ? ' 비' : ''}`}` : ''}` : '오늘은 경기가 없습니다.'),
-    w.me.talks.some(t => t.state === 'open' || t.state === 'final') ? h('p', { className: 'note' }, '답을 기다리는 계약 제안이 있습니다. 계약 화면에서 확인하세요.') : null,
+    !isFreeAgent(w) && w.me.talks.some(t => t.state === 'open' || t.state === 'final') ? h('p', { className: 'note' }, '답을 기다리는 계약 제안이 있습니다. 계약 화면에서 확인하세요.') : null,
+    w.me.choice || (isFreeAgent(w) && faOffers(w).length) ? h('p', { className: 'note' }, `${w.me.choice ? '답을 기다리는 선택이 있습니다.' : 'FA 상태입니다. 제안에 서명해야 합니다.'} 계약 화면에서 결정하세요.`) : null,
     lastResult(ctx),
     ctx.ui.stopNote ? h('p', { className: 'note' }, ctx.ui.stopNote) : null,
     ...ctx.ui.lastEvents.map(e => h('p', { className: `event ${e.kind}` }, e.text)),
@@ -88,12 +94,16 @@ export function renderDay(ctx: Ctx): HTMLElement {
     w.me.pendingConsent ? h('section', { className: 'offer' },
       h('p', {}, `프런트가 마이너행(${teamDisplayName(w.me.teamId, w.me.pendingConsent.to)})을 요청합니다`),
       h('button', { onclick: () => doIt(() => { respondConsent(w, true); return '' }) }, '동의'), h('button', { onclick: () => doIt(() => { respondConsent(w, false); return '' }) }, '거절')) : null,
+    trade ? h('section', { className: 'offer' },
+      h('p', {}, `${teamDisplayName(trade.to, w.me.level)} 트레이드(상대: ${w.players[trade.swapped]?.name ?? '-'}). 거부권이 있어 동의가 필요합니다`),
+      h('button', { disabled: ctx.ui.busy, onclick: () => doIt(() => { respondTrade(w, true); return w.news.at(-1)!.text }) }, '동의'),
+      h('button', { disabled: ctx.ui.busy, onclick: () => doIt(() => { respondTrade(w, false); return w.news.at(-1)!.text }) }, '거절')) : null,
     offseason ? offseasonPanel(ctx) : h('section', {},
       h('h3', {}, '오늘 할 일'),
       h('div', { className: 'row' }, ...KINDS.map(k => h('button', { className: JSON.stringify(chosen) === JSON.stringify(act(k)) ? 'on' : '', disabled: !usable(k) || ctx.ui.busy, 'data-action': k,
         onclick: () => { ctx.ui.selected = act(k); ctx.refresh() } }, ACTION_KO[k]))),
-      h('button', { id: 'next-day', disabled: ctx.ui.busy, onclick: () => ctx.step(chosen) }, `다음 날 (${ACTION_KO[chosen.kind]})`),
+      h('button', { id: 'next-day', disabled: ctx.ui.busy || mustSign, onclick: () => ctx.step(chosen) }, `다음 날 (${ACTION_KO[chosen.kind]})`),
       h('h3', {}, '빠르게 넘기기'),
-      h('div', { className: 'row' }, ...FAST.map(([m, t]) => h('button', { disabled: ctx.ui.busy, onclick: () => ctx.fast(m) }, t))),
+      h('div', { className: 'row' }, ...FAST.map(([m, t]) => h('button', { disabled: ctx.ui.busy || mustSign, onclick: () => ctx.fast(m) }, t))),
       h('h3', {}, '루틴 (빠르게 넘길 때 쓰는 행동)'), routine('gameDay', '경기가 있는 날'), routine('offDay', '쉬는 날')))
 }

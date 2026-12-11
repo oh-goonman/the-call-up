@@ -9,7 +9,7 @@ import { dateOfDay } from '../career/schedule'
 import type { LlmSettings } from '../llm/settings'
 import { npcOf, ROLE_KO, type NpcRole } from '../npc/state'
 import { marketValue, payroll, teamBudget } from '../career/market'
-import { clubKey, type MyAction, type PlayerStatus, type Rating, type Talk, type Terms, type World } from '../career/world'
+import { clubKey, type Clauses, type Incentive, type MyAction, type PlayerStatus, type Rating, type Talk, type Terms, type World } from '../career/world'
 
 export function formatBatLine(l: BattingLine): string {
   const parts = [`${l.ab}타수`, `${l.h}안타`]
@@ -95,7 +95,11 @@ export const formatSalary = (k: number): string => `${(k / 1000).toFixed(1)}M$`
 export function contractLine(world: World, id: string): string {
   const c = world.status[id].contract
   if (!TEAMS.some(t => world.forty[t.id].includes(id))) return '마이너 계약' // 40인에서 빠진 선수의 옛 계약은 무시
-  if (c) return `연봉 ${formatSalary(c.salaryK)} · ${c.yearsLeft}년 남음`
+  if (c) {
+    const { optOutAt, salaryK, yearsLeft, minor, ...clauses } = c
+    const optOutAfter = optOutAt === undefined ? 0 : yearsLeft - optOutAt
+    return [`연봉 ${formatSalary(salaryK)}`, `${yearsLeft}년 남음`, ...clauseParts({ ...clauses, optOutAfter }), ...(minor ? ['마이너 계약'] : [])].join(' · ')
+  }
   return TEAMS.some(t => world.forty[t.id].includes(id)) ? `최저 연봉 ${formatSalary(MIN_SALARY_K)}` : '마이너 계약'
 }
 
@@ -112,7 +116,62 @@ export function faRows(world: World, limit: number): { id: string; name: string;
     .map(({ id, ask }) => { const p = world.players[id]; return { id, name: p.name, position: p.position === 'P' ? '투수' : POSITION_KO[p.position], age: p.age, ovr: Math.round(overall(p)), ask } })
 }
 
-export const termsLine = (t: Terms): string => `${t.years}년 · 연 ${formatSalary(t.salaryK)}`
+export const OPTION_KO = { club: '구단 옵션', player: '선수 옵션', mutual: '상호 옵션' } as const
+export const INCENTIVE_KO: Record<Incentive['kind'], string> = { pa: '타석', ip: '이닝', g: '경기', allstar: '올스타', award: '수상' }
+/** 성적 목표가 있는 인센티브인지(올스타·수상은 목표 없음). */
+export const hasTarget = (kind: string): boolean => kind === 'pa' || kind === 'ip' || kind === 'g'
+
+function clauseParts(c: Clauses): string[] {
+  const i = c.incentive
+  return [
+    c.bonusK ? `계약금 ${formatSalary(c.bonusK)}` : '',
+    c.deferPct ? `유예 ${Math.round(c.deferPct * 100)}%` : '',
+    c.option ? OPTION_KO[c.option.by] : '',
+    c.optOutAfter && c.optOutAfter > 0 ? `옵트아웃(${c.optOutAfter}년 뒤)` : '',
+    c.noTrade ? '트레이드 거부권' : '',
+    c.noDemotion ? '강등 거부' : '',
+    i ? `인센티브 ${INCENTIVE_KO[i.kind]}${hasTarget(i.kind) ? ` ${i.target}` : ''} → ${formatSalary(i.bonusK)}` : '',
+  ].filter(Boolean)
+}
+
+export function termsLine(t: Terms): string {
+  const { years, salaryK, minor, ...clauses } = t
+  return [`${years}년`, `연 ${formatSalary(salaryK)}`, ...clauseParts(clauses), ...(minor ? ['마이너 계약'] : [])].join(' · ')
+}
+
+/** 조항 입력값(문자열). 금액은 M$, 유예는 %. */
+export type ClauseDraft = {
+  bonus: string; defer: string; option: string; optOut: string; noTrade: boolean; noDemotion: boolean
+  incKind: string; incTarget: string; incBonus: string
+}
+
+/** 입력 초깃값. 역제안의 금액이 한도를 넘으면(clauseError) 한도로 내려 채운다. */
+export function clauseDraft(t: Terms): ClauseDraft {
+  const salaryK = Math.round(t.salaryK / 10) * 10 // 연봉 입력칸에 보이는 값(0.01M$ 단위)
+  const money = (k: number, max: number) => String(Math.floor(Math.min(k, max) / 10) / 100)
+  const i = t.incentive
+  return {
+    bonus: t.bonusK ? money(t.bonusK, salaryK * t.years) : '', defer: t.deferPct ? String(Math.round(t.deferPct * 100)) : '',
+    option: t.option?.by ?? '', optOut: String(t.optOutAfter ?? 0), noTrade: !!t.noTrade, noDemotion: !!t.noDemotion,
+    incKind: i?.kind ?? '', incTarget: i && hasTarget(i.kind) ? String(i.target) : '', incBonus: i ? money(i.bonusK, salaryK) : '',
+  }
+}
+
+/** 입력값 → 요구 조건. 검증은 clauseError. 옵션 연도 연봉은 요청 연봉. */
+export function draftTerms(d: ClauseDraft, salaryK: number, years: number): Terms {
+  const k = (s: string) => Math.round(Number(s) * 1000)
+  const bonusK = k(d.bonus), deferPct = Number(d.defer) / 100, kind = d.incKind as Incentive['kind'] | ''
+  return {
+    years, salaryK,
+    ...(bonusK !== 0 && { bonusK }),
+    ...(deferPct !== 0 && { deferPct }),
+    ...(d.option && { option: { by: d.option as keyof typeof OPTION_KO, salaryK } }),
+    ...(d.optOut !== '0' && { optOutAfter: Number(d.optOut) }),
+    ...(d.noTrade && { noTrade: true }),
+    ...(d.noDemotion && { noDemotion: true }),
+    ...(kind && { incentive: { kind, target: hasTarget(kind) ? Number(d.incTarget) : 1, bonusK: k(d.incBonus) } }),
+  }
+}
 
 const TALK_KIND_KO: Record<Talk['kind'], string> = { arbitration: '연봉 조정', extension: '연장 계약', fa: 'FA 계약' }
 const TALK_STATE_KO: Record<Talk['state'], string> = { open: '협상 중', final: '합의 (수락해야 계약)', agreed: '계약 완료', failed: '결렬' }

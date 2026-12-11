@@ -94,6 +94,13 @@ describe('트레이드 거부권', () => {
     expect([s.w.me.teamId, s.w.me.pendingTrade]).toEqual([s.mine, null])
     expect(s.w.news[s.w.news.length - 1].text).toContain('무산')
   })
+  for (const [name, f] of stale) it(`${name}이면 거절해도 신뢰가 깎이지 않는다`, () => {
+    const s = held(); f(s)
+    const t0 = npcOf(s.w, 'front').trust
+    expect(respondTrade(s.w, false)).toBe(false)
+    expect(npcOf(s.w, 'front').trust).toBe(t0)
+    expect(s.w.news.at(-1)!.text).toContain('무산')
+  })
   it('다른 경로로 이적하면 보류가 사라진다, 은퇴해도 사라진다', () => {
     const a = held()
     const z = TEAMS.map(t => t.id).find(t => t !== a.y && t !== a.mine)!

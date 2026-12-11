@@ -140,6 +140,12 @@ describe('offerTerms', () => {
     expect(talk(w).terms).toEqual(cap)
     expect(w.status[me].contract).toEqual({ salaryK: 3000, yearsLeft: 1 })
   })
+  it('역제안의 옵션 연봉은 내 요구가 아니라 역제안 연봉을 따른다', async () => {
+    const { w, t } = safeSetup(), cap = teamCap(w, t, 'extension')!
+    const salaryK = Math.round(cap.salaryK * 1.01)
+    expect(await offerTerms(w, t, { salaryK, years: cap.years, option: { by: 'player', salaryK } }, answer('counter', 1, cap.years))).toBe('counter')
+    expect(talk(w).terms.option).toEqual({ by: 'player', salaryK: talk(w).terms.salaryK })
+  })
   it('NaN·음수 역제안은 규칙값 이상 한도 이하', async () => {
     const { w, t } = safeSetup(), cap = teamCap(w, t, 'extension')!
     const d = { salaryK: Math.round(cap.salaryK * 1.01), years: cap.years }

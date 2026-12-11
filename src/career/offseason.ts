@@ -170,7 +170,7 @@ function startNextSeason(world: World): void {
   world.me.styleChanged = { s1: false, s2: false, s3: false }
   world.me.coachBonus = null
   world.me.talks = []
-  world.me.choice = null
+  defaultChoice(world) // 남아 있을 수 있는 선택은 거부 선택뿐(옵션·옵트아웃은 2주차에 끝난다)
 }
 
 /** 부르는 팀이 없는 FA는 은퇴한다. */
@@ -208,7 +208,10 @@ export async function advanceWeek(world: World, decisions: Decisions): Promise<C
     if (isFreeAgent(world)) note('news', 'FA 자격을 얻었습니다')
     if (!world.me.retired) note('news', `계약 정산: 재계약 ${c.renewed.length}명, 연봉 조정 ${c.arbitrated.length}명, 논텐더 ${c.nonTendered.length}명, FA ${c.freeAgents.length}명`)
   } else if (week === 2) {
+    const arbOpen = () => world.me.talks.some(t => t.kind === 'arbitration' && t.state === 'open')
+    const had = arbOpen()
     defaultChoice(world) // FA 제안을 열기 전에 답이 없는 선택을 끝낸다
+    if (!had && arbOpen()) note('offer', '구단이 연봉 조정 금액을 제출했습니다')
     for (const t of TEAMS) rebalanceOrg(world, t.id)
     const p = me(world)
     if (isFreeAgent(world)) {

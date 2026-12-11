@@ -3,9 +3,9 @@ import { marketValue, salaryOf } from './market'
 import { openArbitration, openFreeAgency } from './my-contract'
 import { serviceYears } from './roster'
 import type { CareerEvent } from './events'
+import { addNews, type Choice, type World } from './world'
 import { ARB_MIN_SERVICE, FA_SERVICE_YEARS, MIN_SALARY_K, MINOR_OPTOUT_DATES, MINOR_OPTOUT_SERVICE } from './rules'
 import { dateOfDay } from './schedule'
-import type { World } from './world'
 
 /** FA가 된다. 보류된 트레이드와 남은 선택은 없던 일. */
 function goFree(world: World): void {
@@ -39,12 +39,20 @@ export function offerMinorOptout(world: World, note: (kind: CareerEvent['kind'],
   note('consent', '마이너 계약을 옵트아웃하고 FA가 될 수 있습니다. 답하지 않으면 계약을 유지합니다')
 }
 
+const OUTCOME: Record<Choice['kind'], [yes: string, no: string]> = {
+  option: ['옵션을 행사했습니다', '옵션을 행사하지 않았습니다'],
+  optout: ['옵트아웃해 FA가 됐습니다', '옵트아웃하지 않고 계약을 유지합니다'],
+  outright: ['아웃라이트를 거부해 FA가 됐습니다', '아웃라이트를 받아들여 마이너에 남습니다'],
+  minorOptout: ['마이너 계약을 옵트아웃해 FA가 됐습니다', '마이너 계약을 유지합니다'],
+}
+
 /** yes = 행사(옵션 행사 / 옵트아웃 / outright 거부 / 마이너 계약 옵트아웃). */
 export function respondChoice(world: World, yes: boolean): void {
   const choice = world.me.choice
   if (!choice) return
   world.me.choice = null
   const id = world.me.playerId, st = world.status[id]
+  addNews(world, OUTCOME[choice.kind][yes ? 0 : 1])
   if (choice.kind === 'option') {
     const { option, noTrade, noDemotion } = st.contract!
     if (yes) st.contract = { salaryK: option!.salaryK, yearsLeft: 1, ...(noTrade && { noTrade }), ...(noDemotion && { noDemotion }) }

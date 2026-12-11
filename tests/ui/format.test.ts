@@ -128,7 +128,8 @@ test('faRows: marketValue 내림차순 limit명, 빈 풀은 []', () => {
   expect(rows.map(r => r.ask)).toEqual(rows.map(r => r.ask).sort((a, b) => b - a))
 })
 
-import { talkRows, termsLine } from '../../src/ui/format'
+import { clauseDraft, draftTerms, talkRows, termsLine } from '../../src/ui/format'
+import { clauseError } from '../../src/career/clauses'
 
 test('termsLine', () => {
   expect(termsLine({ years: 3, salaryK: 5000 })).toBe('3년 · 연 5.0M$')
@@ -151,4 +152,37 @@ test('talkRows: 팀·종류·조건·마감·상태 문구', () => {
     { teamId: 'BOS', team: team('BOS'), kind: 'FA 계약', terms, deadline: '비시즌 5주차까지', state: '합의 (수락해야 계약)' },
     { teamId: 'SEA', team: team('SEA'), kind: 'FA 계약', terms, deadline: '비시즌 5주차까지', state: '결렬' },
   ])
+})
+
+test('termsLine: 조항과 마이너 계약', () => {
+  expect(termsLine({ years: 4, salaryK: 10_000, bonusK: 4000, deferPct: 0.3, option: { by: 'club', salaryK: 10_000 }, optOutAfter: 2, noTrade: true, noDemotion: true, incentive: { kind: 'pa', target: 500, bonusK: 1000 } }))
+    .toBe('4년 · 연 10.0M$ · 계약금 4.0M$ · 유예 30% · 구단 옵션 · 옵트아웃(2년 뒤) · 트레이드 거부권 · 강등 거부 · 인센티브 타석 500 → 1.0M$')
+  expect(termsLine({ years: 1, salaryK: 1000, incentive: { kind: 'allstar', target: 1, bonusK: 500 } })).toBe('1년 · 연 1.0M$ · 인센티브 올스타 → 0.5M$')
+  expect(termsLine({ years: 1, salaryK: 100, minor: true })).toBe('1년 · 연 0.1M$ · 마이너 계약')
+})
+test('contractLine: 조항과 마이너 계약', () => {
+  const w = newWorld(1)
+  const f = w.forty[w.me.teamId][0]
+  w.status[f].contract = { salaryK: 10_000, yearsLeft: 4, optOutAt: 2, noTrade: true, option: { by: 'player', salaryK: 10_000 } }
+  expect(contractLine(w, f)).toBe('연봉 10.0M$ · 4년 남음 · 선수 옵션 · 옵트아웃(2년 뒤) · 트레이드 거부권')
+  w.status[f].contract = { salaryK: 1000, yearsLeft: 1, minor: true }
+  expect(contractLine(w, f)).toBe('연봉 1.0M$ · 1년 남음 · 마이너 계약')
+})
+test('clauseDraft: 역제안의 한도 초과 조항은 clauseError가 없는 값으로 채운다', () => {
+  const bad = { years: 2, salaryK: 1004, bonusK: 9000, incentive: { kind: 'pa' as const, target: 500, bonusK: 5000 }, deferPct: 0.3, noTrade: true }
+  const t = draftTerms(clauseDraft(bad), 1000, 2)
+  expect(clauseError(t)).toBeNull()
+  expect(t).toEqual({ years: 2, salaryK: 1000, bonusK: 2000, deferPct: 0.3, noTrade: true, incentive: { kind: 'pa', target: 500, bonusK: 1000 } })
+})
+test('draftTerms: 빈 입력은 조항 없음, 옵션 연봉은 요청 연봉, 목표 없는 인센티브는 거절', () => {
+  const none = clauseDraft({ years: 3, salaryK: 5000 })
+  expect(draftTerms(none, 5000, 3)).toEqual({ years: 3, salaryK: 5000 })
+  expect(draftTerms({ ...none, option: 'player', optOut: '1' }, 6000, 3)).toEqual({ years: 3, salaryK: 6000, option: { by: 'player', salaryK: 6000 }, optOutAfter: 1 })
+  expect(clauseError(draftTerms({ ...none, incKind: 'pa', incBonus: '1' }, 5000, 3))).not.toBeNull()
+  expect(clauseError(draftTerms({ ...none, incKind: 'award', incBonus: '1' }, 5000, 3))).toBeNull()
+})
+test('talkRows: 마이너 제안', () => {
+  const w = newWorld(1)
+  w.me.talks = [{ kind: 'fa', teamId: 'BOS', round: 0, state: 'final', terms: { years: 1, salaryK: 100, minor: true }, history: [], deadlineWeek: null }]
+  expect(talkRows(w)[0].terms).toContain('마이너 계약')
 })
