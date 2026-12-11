@@ -8,6 +8,7 @@ import type { MyAction, World } from '../career/world'
 import { saveWorld, type KeyValueStore } from '../save'
 import { h } from './dom'
 import { STOP_KO } from './format'
+import { renderContract } from './screens/contract'
 import { renderCreate } from './screens/create'
 import { renderDay } from './screens/day'
 import { renderInbox } from './screens/inbox'
@@ -16,7 +17,7 @@ import { renderRecords } from './screens/records'
 import { renderSettings } from './screens/settings'
 import { renderStart } from './screens/start'
 
-export type Screen = 'start' | 'create' | 'day' | 'records' | 'league' | 'inbox' | 'settings'
+export type Screen = 'start' | 'create' | 'day' | 'records' | 'league' | 'contract' | 'inbox' | 'settings'
 export type UiState = { screen: Screen; message: string; busy: boolean; lastReport: DayReport | null; lastEvents: CareerEvent[]; stopNote: string; selected: MyAction | null }
 export type Ctx = {
   world: World | null; store: KeyValueStore; ui: UiState
@@ -27,7 +28,7 @@ export type Ctx = {
   step(action: MyAction): Promise<void>; fast(mode: FastMode): Promise<void>; week(): Promise<void>
 }
 
-const TABS: [Screen, string][] = [['day', '하루'], ['records', '기록'], ['league', '팀·리그'], ['inbox', '소식함'], ['settings', '설정']]
+const TABS: [Screen, string][] = [['day', '하루'], ['records', '기록'], ['league', '팀·리그'], ['contract', '계약'], ['inbox', '소식함'], ['settings', '설정']]
 
 export function mountApp(root: HTMLElement, store: KeyValueStore): void {
   const ui: UiState = { screen: 'start', message: '', busy: false, lastReport: null, lastEvents: [], stopNote: '', selected: null }
@@ -43,7 +44,7 @@ export function mountApp(root: HTMLElement, store: KeyValueStore): void {
     else if (ui.screen === 'create') root.append(renderCreate(ctx))
     else if (world) {
       root.append(h('nav', {}, ...TABS.map(([s, label]) => h('button', { className: s === ui.screen ? 'tab on' : 'tab', disabled: ui.busy, onclick: () => go(s) }, label))))
-      const body = { day: renderDay, records: renderRecords, league: renderLeague, inbox: renderInbox, settings: renderSettings }[ui.screen]
+      const body = { day: renderDay, records: renderRecords, league: renderLeague, contract: renderContract, inbox: renderInbox, settings: renderSettings }[ui.screen]
       root.append(body(ctx))
     }
     if (ui.busy) root.append(h('p', { className: 'note' }, '진행 중…'))

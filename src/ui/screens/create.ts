@@ -1,4 +1,5 @@
 import { createRng } from '../../sim/rng'
+import { agentCandidates } from '../../career/agents'
 import { BATTER_STYLES, PITCHER_STYLES } from '../../sim/styles'
 import { createMyPlayer, type MyPlayerInput } from '../../career/generate'
 import { POSITION_KO } from '../../career/rules'
@@ -62,6 +63,7 @@ export function renderCreate(ctx: Ctx): HTMLElement {
     field('나이', num('age', 16, 40)), field('키(cm)', num('heightCm', 150, 220)), field('몸무게(kg)', num('weightKg', 45, 170)),
     field('타석', select([['R', '우타'], ['L', '좌타'], ['S', '양타']], i.bats, v => set({ bats: v as 'L' | 'R' | 'S' }))),
     field('투구', select([['R', '우투'], ['L', '좌투']], i.throws, v => set({ throws: v as 'L' | 'R' }))),
+    field('에이전트', select(agentCandidates(d.seed).map((a, n) => [String(n), `${a.name} · 수수료 ${a.feePct}% · 평가 정확도 ${['하', '중', '상'][n]}`]), String(i.agentIndex ?? 1), v => set({ agentIndex: Number(v) as 0 | 1 | 2 }))),
     h('h3', {}, isP ? '투구 스타일' : '타격 스타일'), ...styles,
     h('h3', {}, '시작 능력치 미리보기'), previewBox,
     h('div', { className: 'row' },

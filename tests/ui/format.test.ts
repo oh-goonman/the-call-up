@@ -127,3 +127,28 @@ test('faRows: marketValue 내림차순 limit명, 빈 풀은 []', () => {
   expect(rows).toHaveLength(4)
   expect(rows.map(r => r.ask)).toEqual(rows.map(r => r.ask).sort((a, b) => b - a))
 })
+
+import { talkRows, termsLine } from '../../src/ui/format'
+
+test('termsLine', () => {
+  expect(termsLine({ years: 3, salaryK: 5000 })).toBe('3년 · 연 5.0M$')
+})
+test('talkRows: 팀·종류·조건·마감·상태 문구', () => {
+  const w = newWorld(1)
+  expect(talkRows(w)).toEqual([])
+  const base = { round: 0, history: [], terms: { years: 1, salaryK: 760 } }
+  w.me.talks = [
+    { ...base, kind: 'arbitration', teamId: 'NYY', state: 'open', deadlineWeek: 3 },
+    { ...base, kind: 'extension', teamId: 'LAD', state: 'agreed', deadlineWeek: null },
+    { ...base, kind: 'fa', teamId: 'BOS', state: 'final', deadlineWeek: 4 },
+    { ...base, kind: 'fa', teamId: 'SEA', state: 'failed', deadlineWeek: 4 },
+  ]
+  const team = (id: string) => TEAMS.find(t => t.id === id)!.nameKo
+  const terms = '1년 · 연 0.8M$'
+  expect(talkRows(w)).toEqual([
+    { teamId: 'NYY', team: team('NYY'), kind: '연봉 조정', terms, deadline: '비시즌 4주차까지', state: '협상 중' },
+    { teamId: 'LAD', team: team('LAD'), kind: '연장 계약', terms, deadline: '비시즌 2주차까지', state: '계약 완료' },
+    { teamId: 'BOS', team: team('BOS'), kind: 'FA 계약', terms, deadline: '비시즌 5주차까지', state: '합의 (수락해야 계약)' },
+    { teamId: 'SEA', team: team('SEA'), kind: 'FA 계약', terms, deadline: '비시즌 5주차까지', state: '결렬' },
+  ])
+})

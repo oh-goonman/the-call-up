@@ -9,7 +9,7 @@ import { dateOfDay } from '../career/schedule'
 import type { LlmSettings } from '../llm/settings'
 import { npcOf, ROLE_KO, type NpcRole } from '../npc/state'
 import { marketValue, payroll, teamBudget } from '../career/market'
-import { clubKey, type MyAction, type PlayerStatus, type Rating, type World } from '../career/world'
+import { clubKey, type MyAction, type PlayerStatus, type Rating, type Talk, type Terms, type World } from '../career/world'
 
 export function formatBatLine(l: BattingLine): string {
   const parts = [`${l.ab}타수`, `${l.h}안타`]
@@ -110,4 +110,17 @@ export function faRows(world: World, limit: number): { id: string; name: string;
   return world.freeAgents.map(id => ({ id, ask: marketValue(world, id) }))
     .sort((a, b) => b.ask - a.ask || (a.id < b.id ? -1 : 1)).slice(0, limit)
     .map(({ id, ask }) => { const p = world.players[id]; return { id, name: p.name, position: p.position === 'P' ? '투수' : POSITION_KO[p.position], age: p.age, ovr: Math.round(overall(p)), ask } })
+}
+
+export const termsLine = (t: Terms): string => `${t.years}년 · 연 ${formatSalary(t.salaryK)}`
+
+const TALK_KIND_KO: Record<Talk['kind'], string> = { arbitration: '연봉 조정', extension: '연장 계약', fa: 'FA 계약' }
+const TALK_STATE_KO: Record<Talk['state'], string> = { open: '협상 중', final: '합의 (수락해야 계약)', agreed: '계약 완료', failed: '결렬' }
+
+export function talkRows(world: World): { teamId: string; team: string; kind: string; terms: string; deadline: string; state: string }[] {
+  return world.me.talks.map(t => ({
+    teamId: t.teamId, team: teamDisplayName(t.teamId, 'MLB'), kind: TALK_KIND_KO[t.kind], terms: termsLine(t.terms),
+    // 마감 없는 시즌 중 요청은 closeTalks가 1주(0부터)로 본다. 화면 주차는 1부터
+    deadline: `비시즌 ${(t.deadlineWeek ?? 1) + 1}주차까지`, state: TALK_STATE_KO[t.state],
+  }))
 }
