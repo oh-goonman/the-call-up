@@ -1,3 +1,4 @@
+import type { FieldPosition } from '../sim/types'
 import { advanceWeek, fastForward, stepDay, type FastMode } from '../career/career'
 import type { CareerEvent } from '../career/events'
 import { createNpcDecisions } from '../npc/decisions'
@@ -18,7 +19,7 @@ import { renderSettings } from './screens/settings'
 import { renderStart } from './screens/start'
 
 export type Screen = 'start' | 'create' | 'day' | 'records' | 'league' | 'contract' | 'inbox' | 'settings'
-export type UiState = { screen: Screen; message: string; busy: boolean; lastReport: DayReport | null; lastEvents: CareerEvent[]; stopNote: string; selected: MyAction | null }
+export type UiState = { screen: Screen; message: string; busy: boolean; lastReport: DayReport | null; lastEvents: CareerEvent[]; stopNote: string; selected: MyAction | null; fieldingPos?: FieldPosition }
 export type Ctx = {
   world: World | null; store: KeyValueStore; ui: UiState
   go(screen: Screen): void; refresh(): void; say(message: string): void; setWorld(w: World | null): void
@@ -66,7 +67,7 @@ export function mountApp(root: HTMLElement, store: KeyValueStore): void {
   }
   const ctxOf = (): Ctx => ({
     world, store, ui, settings, router, setSettings: s => { settings = sanitizeSettings(s); saveSettings(store, settings) }, go, refresh: render, say: m => { ui.message = m; render() },
-    setWorld: w => { world = w; ui.lastReport = null; ui.lastEvents = []; ui.stopNote = ''; ui.selected = null },
+    setWorld: w => { world = w; ui.lastReport = null; ui.lastEvents = []; ui.stopNote = ''; ui.selected = null; ui.fieldingPos = undefined },
     run,
     step: action => run(async () => { const r = await stepDay(world!, action, decide()); take(r.events, r.report) }),
     fast: mode => run(async () => {

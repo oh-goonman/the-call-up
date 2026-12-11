@@ -1,4 +1,4 @@
-import { STOP_KO, formatBatLine, formatDate, formatPitchLine, levelLabel, ratingLabel, contractLine, faRows, formatEntry, formatSalary, payrollRows, rosterRows, serviceLabel, standingsRows } from '../../src/ui/format'
+import { STOP_KO, dayAction, fieldingOptions, formatBatLine, formatDate, formatPitchLine, levelLabel, ratingLabel, contractLine, faRows, formatEntry, formatSalary, payrollRows, rosterRows, serviceLabel, standingsRows } from '../../src/ui/format'
 import { emptyStat } from '../../src/career/world'
 import { TEAMS } from '../../src/data/teams'
 import { newWorld } from '../career/fixtures'
@@ -207,4 +207,17 @@ test('formatEntry: 드래프트·국제 계약·마이너 계약, 1000K 미만�
   expect(formatEntry({ kind: 'draft', round: 3, pick: 74, bonusK: 1100 })).toBe('드래프트 3라운드(전체 74순위) · 계약금 1.1M$')
   expect(formatEntry({ kind: 'intl', round: 0, pick: 0, bonusK: 450 })).toBe('국제 계약 · 계약금 450K$')
   expect(formatEntry({ kind: 'free', round: 0, pick: 0, bonusK: 0 })).toBe('마이너 계약 입단')
+})
+test('dayAction: 수비 훈련에만 포지션이 붙는다', () => {
+  expect(dayAction('fielding', '2B')).toEqual({ kind: 'fielding', position: '2B' })
+  expect(dayAction('fielding')).toEqual({ kind: 'fielding' })
+  expect(dayAction('batting', '2B')).toEqual({ kind: 'batting' })
+})
+test('fieldingOptions: 지정 안 함 + 8개 포지션과 숙련도, 투수는 없음', () => {
+  const w = newWorld(1), me = w.players[w.me.playerId]
+  const opts = fieldingOptions(me)
+  expect(opts).toHaveLength(9)
+  expect(opts[0]).toEqual(['', '지정 안 함'])
+  expect(opts).toContainEqual(['2B', '2루수 (숙련 80)'])
+  expect(fieldingOptions({ ...me, posSkill: null })).toEqual([])
 })

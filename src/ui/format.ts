@@ -4,6 +4,8 @@ import { MIN_SALARY_K, POSITION_KO, SERVICE_DAYS_PER_YEAR } from '../career/rule
 import { optionsLeft, serviceYears } from '../career/roster'
 import type { CareerEvent } from '../career/events'
 import type { BattingLine, PitchingLine } from '../sim/game'
+import type { FieldPosition, Player } from '../sim/types'
+import { FIELD_POSITIONS } from '../career/generate'
 import { RATING_KO } from '../career/decisions'
 import { dateOfDay } from '../career/schedule'
 import type { LlmSettings } from '../llm/settings'
@@ -30,6 +32,13 @@ export function formatDate(dayIndex: number): string {
   const { month, dom } = dateOfDay(dayIndex)
   return `${month}월 ${dom}일`
 }
+
+export const dayAction = (kind: MyAction['kind'], position?: FieldPosition): MyAction =>
+  kind === 'fielding' && position ? { kind, position } : { kind }
+
+/** 수비 훈련 포지션 선택지. 투수처럼 수비 숙련도가 없으면 빈 목록. */
+export const fieldingOptions = (p: Player): [string, string][] =>
+  p.posSkill ? [['', '지정 안 함'], ...FIELD_POSITIONS.map((x): [string, string] => [x, `${POSITION_KO[x]} (숙련 ${p.posSkill![x]})`])] : []
 
 export const ratingLabel = (r: Rating): string => RATING_KO[r]
 export const levelLabel = teamDisplayName

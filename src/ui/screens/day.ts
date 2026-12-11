@@ -10,7 +10,7 @@ import type { MyAction } from '../../career/world'
 import type { FieldPosition } from '../../sim/types'
 import type { Ctx } from '../app'
 import { h } from '../dom'
-import { ACTION_KO, AXIS_KO, formatBatLine, formatDate, formatPitchLine, serviceLabel, contractLine } from '../format'
+import { ACTION_KO, AXIS_KO, dayAction, fieldingOptions, formatBatLine, formatDate, formatPitchLine, serviceLabel, contractLine } from '../format'
 
 const KINDS = Object.keys(ACTION_KO) as MyAction['kind'][]
 const FIELD: FieldPosition[] = ['C', '1B', '2B', '3B', 'SS', 'LF', 'CF', 'RF']
@@ -66,15 +66,15 @@ export function renderDay(ctx: Ctx): HTMLElement {
   const doIt = actOf(ctx)
   const b = dayBrief(w)
   const offseason = w.phase === 'offseason'
-  const act = (k: MyAction['kind']): MyAction => (k === 'fielding' ? { kind: 'fielding' } : ({ kind: k } as MyAction))
+  const act = (k: MyAction['kind']): MyAction => dayAction(k, ctx.ui.fieldingPos)
   const usable = (k: MyAction['kind']) => validateAction(w, act(k)) === null
   const defaultAction: MyAction = b.injury ? { kind: 'rest' } : b.game ? w.me.routine.gameDay : w.me.routine.offDay
-  const chosen = ctx.ui.selected ?? defaultAction
+  const chosen = act((ctx.ui.selected ?? defaultAction).kind)
   // FA 제안이 있으면 서명해야 진행된다. 제안이 없으면 다음 날에 새 제안이 오거나 은퇴하므로 막지 않는다
   const mustSign = !offseason && isFreeAgent(w) && faOffers(w).length > 0
   const trade = w.me.pendingTrade
   const routine = (slot: 'gameDay' | 'offDay', label: string) => h('label', { className: 'field' }, h('span', {}, label),
-    h('select', { value: w.me.routine[slot].kind, onchange: (e: Event) => { w.me.routine[slot] = act((e.target as HTMLSelectElement).value as MyAction['kind']); ctx.refresh() } },
+    h('select', { value: w.me.routine[slot].kind, onchange: (e: Event) => { w.me.routine[slot] = dayAction((e.target as HTMLSelectElement).value as MyAction['kind']); ctx.refresh() } },
       ...KINDS.filter(usable).filter(k => k !== 'coach').map(k => h('option', { value: k }, ACTION_KO[k]))))
 
   return h('main', {},
@@ -100,9 +100,12 @@ export function renderDay(ctx: Ctx): HTMLElement {
       h('button', { disabled: ctx.ui.busy, onclick: () => doIt(() => { respondTrade(w, false); return w.news.at(-1)!.text }) }, '거절')) : null,
     offseason ? offseasonPanel(ctx) : h('section', {},
       h('h3', {}, '오늘 할 일'),
-      h('div', { className: 'row' }, ...KINDS.map(k => h('button', { className: JSON.stringify(chosen) === JSON.stringify(act(k)) ? 'on' : '', disabled: !usable(k) || ctx.ui.busy, 'data-action': k,
+      h('div', { className: 'row' }, ...KINDS.map(k => h('button', { className: chosen.kind === k ? 'on' : '', disabled: !usable(k) || ctx.ui.busy, 'data-action': k,
         onclick: () => { ctx.ui.selected = act(k); ctx.refresh() } }, ACTION_KO[k]))),
-      h('button', { id: 'next-day', disabled: ctx.ui.busy || mustSign, onclick: () => ctx.step(chosen) }, `다음 날 (${ACTION_KO[chosen.kind]})`),
+      chosen.kind === 'fielding' ? h('label', { className: 'field' }, h('span', {}, '훈련 포지션'),
+        h('select', { value: ctx.ui.fieldingPos ?? '', disabled: ctx.ui.busy, onchange: (e: Event) => { ctx.ui.fieldingPos = ((e.target as HTMLSelectElement).value || undefined) as FieldPosition | undefined; ctx.ui.selected = act('fielding'); ctx.refresh() } },
+          ...fieldingOptions(me).map(([k, t]) => h('option', { value: k }, t)))) : null,
+      h('button', { id: 'next-day', disabled: ctx.ui.busy || mustSign, onclick: () => ctx.step(chosen) }, `다음 날 (${ACTION_KO[chosen.kind]}${chosen.kind === 'fielding' && chosen.position ? ` · ${POSITION_KO[chosen.position]}` : ''})`),
       h('h3', {}, '빠르게 넘기기'),
       h('div', { className: 'row' }, ...FAST.map(([m, t]) => h('button', { disabled: ctx.ui.busy || mustSign, onclick: () => ctx.fast(m) }, t))),
       h('h3', {}, '루틴 (빠르게 넘길 때 쓰는 행동)'), routine('gameDay', '경기가 있는 날'), routine('offDay', '쉬는 날')))
