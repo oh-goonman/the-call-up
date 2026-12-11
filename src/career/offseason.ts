@@ -210,7 +210,11 @@ export async function advanceWeek(world: World, decisions: Decisions): Promise<C
     }
     withdrawOffers(world, runFreeAgency(world).signed)
     if (offerExtension(world)) note('offer', '구단이 연장 계약을 제안했습니다')
-    if (isFreeAgent(world)) note('offer', '아직 계약한 팀이 없습니다. 이대로 계약하지 못하면 선수 생활이 끝날 수 있습니다')
+    if (isFreeAgent(world)) {
+      const n = openFreeAgency(world, 5).length
+      note('offer', n ? `아직 계약하지 않았습니다. ${n}개 구단이 마지막 FA 제안을 보냈습니다. 서명하지 않고 넘기면 연봉이 가장 높은 제안과 계약합니다`
+        : '지금 관심을 보이는 구단이 없습니다. 이대로 계약하지 못하면 선수 생활이 끝날 수 있습니다')
+    }
   } else if (week === 5) {
     settleWaivers(world, note, { all: true })
     // 내 FA를 먼저 정한다. AI의 마지막 라운드가 자리와 예산을 채우면 부르는 팀이 없어진다

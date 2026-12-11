@@ -79,6 +79,6 @@ export function renderContract(ctx: Ctx): HTMLElement {
     me.retired ? null : agentView(ctx),
     !me.retired && w.phase === 'season' ? h('button', { disabled: ctx.ui.busy, onclick: () => act(ctx, () => { const r = requestExtension(w); return r.ok ? '구단이 연장 협상에 응했습니다.' : r.reason ?? '요청할 수 없습니다' }) }, '연장 요청') : null,
     h('h3', {}, '협상'),
-    rows.length ? h('p', { className: 'note' }, '마감 주차가 지나면 서명하지 않은 제안은 합의한 것까지 사라집니다. 연봉 조정은 대신 청문회에서 정해집니다.') : h('p', {}, '진행 중인 협상이 없습니다.'),
+    rows.length ? h('p', { className: 'note' }, '마감 주차가 지나면 서명하지 않은 제안은 합의한 것까지 사라집니다. 연봉 조정은 대신 청문회에서 정해집니다. 마지막 주의 FA 제안은 서명하지 않고 넘기면 연봉이 가장 높은 곳과 계약합니다.') : h('p', {}, '진행 중인 협상이 없습니다.'),
     ...me.talks.map((t, n) => talkPanel(ctx, t, rows[n])))
 }

@@ -71,6 +71,8 @@ export function closeTalks(world: World, week: number): CareerEvent[] {
   const events: CareerEvent[] = []
   world.me.talks = world.me.talks.filter(talk => {
     if (talk.state === 'agreed' || (talk.deadlineWeek ?? 1) > week) return true
+    // FA의 마지막 제안(마감 5주차)은 만료시키지 않고 settleFreeAgent가 고른다
+    if (talk.kind === 'fa' && week >= 5 && isFreeAgent(world)) return true
     if (talk.kind === 'arbitration') {
       arbitrate(world, talk)
       events.push({ kind: 'news', text: world.news[world.news.length - 1].text })
@@ -100,13 +102,13 @@ export function retarget(world: World): void {
 
 export const isFreeAgent = (world: World): boolean => world.me.freeAgent && !world.me.retired
 
-/** 관심 있는 구단 중 한도가 높은 FA_OFFERS_MAX곳이 제안한다. 마감은 3주차 또는 4주차. */
-export function openFreeAgency(world: World): Talk[] {
+/** 관심 있는 구단 중 한도가 높은 FA_OFFERS_MAX곳이 제안한다. 마감을 안 주면 3주차 또는 4주차. */
+export function openFreeAgency(world: World, deadline?: number): Talk[] {
   return TEAMS.map(t => ({ id: t.id, cap: teamCap(world, t.id, 'fa') }))
     .filter(x => x.cap !== null)
     .sort((a, b) => b.cap!.salaryK - a.cap!.salaryK || (a.id < b.id ? -1 : 1))
     .slice(0, FA_OFFERS_MAX)
-    .flatMap(x => openTalk(world, 'fa', x.id, createRng(hashSeed(world.seed, 'faDeadline', world.year, x.id)).next() < 0.5 ? 3 : 4) ?? [])
+    .flatMap(x => openTalk(world, 'fa', x.id, deadline ?? (createRng(hashSeed(world.seed, 'faDeadline', world.year, x.id)).next() < 0.5 ? 3 : 4)) ?? [])
 }
 
 /** 내 포지션이 없는 클럽에서 내보낼 야수: 같은 포지션에 동료가 있는 선수를 먼저, 그중 overall 최저(동률 id). */
