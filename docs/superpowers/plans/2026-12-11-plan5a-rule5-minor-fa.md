@@ -92,7 +92,7 @@ export function protectProspects(world: World): void
 export function runRule5(world: World): { id: string; from: string; to: string }[]
 ```
 - `protectProspects`: 구단별로 자격자를 `overall` 내림차순으로 보며, 40인에서 MLB 클럽이 아닌(내 선수 제외) 최저 선수보다 높으면 `addToForty`.
-- `runRule5`: `draftOrder` 순, 팀당 1명. 후보 P는 다른 구단의 자격자(`il === null`, 웨이버 아님)를 `overall` 내림차순. 지명 조건: 내 팀 MLB의 같은 종류(야수는 같은 포지션) 선수 중 내려보낼 수 있는 최저 m(내 선수·IL·룰5 선수 제외, `optionsLeft > 0`, 서비스 < `CONSENT_SERVICE_YEARS`)이 있고 `overall(P) >= overall(m) − RULE5_MARGIN`이며, 내 AAA에 같은 종류 최저 q(내 선수·IL·웨이버 제외)가 있다.
+- `runRule5`: `draftOrder` 순, 팀당 1명. 후보 P는 다른 구단의 자격자(`il === null`, 웨이버 아님)를 `overall` 내림차순. 지명 조건: 내 팀 MLB의 같은 종류(야수는 같은 포지션) 선수 중 내려보낼 수 있는 최저 m(내 선수·IL·룰5 선수 제외, `optionsLeft > 0`, 서비스 < `CONSENT_SERVICE_YEARS`)이 있고 `overall(P) >= overall(m)`이며, 내 AAA에 같은 종류 최저 q(내 선수·IL·웨이버 제외)가 있다.
 - 이동(3자 순환): P → B의 m 자리(MLB), m → B의 q 자리(AAA), q → P가 있던 원소속 클럽 자리. `addToForty(B, P)`, q는 B의 40인에서 뺀다. `status[P].rule5 = { from: A }`.
 - P가 내 선수면 `me.teamId = B`, `me.level = 'MLB'`, `me.teamSince = year + 1`, `me.pendingTrade = me.pendingConsent = me.pendingOffer = null`, `retarget(world)`.
 
