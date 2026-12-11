@@ -1,4 +1,4 @@
-import { CLAUSE_PREMIUM, DEFER_MAX_PCT, DEFER_PAY_YEARS, DEFER_RATE, MIN_SALARY_K } from './rules'
+import { CLAUSE_PREMIUM, DEFER_MAX_PCT, DEFER_PAY_YEARS, DEFER_RATE, INCENTIVE_P, MIN_SALARY_K } from './rules'
 import type { Clauses, Incentive, Terms, World } from './world'
 
 export function clausesOf(t: Terms): Clauses {
@@ -7,10 +7,10 @@ export function clausesOf(t: Terms): Clauses {
 }
 
 function chance(world: World, { kind, target }: Incentive): number {
-  if (kind === 'allstar' || kind === 'award') return 0.15
+  if (kind === 'allstar' || kind === 'award') return INCENTIVE_P.honor
   const s = world.stats[world.me.playerId]
   const now = !s ? 0 : kind === 'pa' ? s.bat.pa : kind === 'ip' ? s.pitch.outs / 3 : s.g
-  return now >= target ? 0.8 : 0.3
+  return now >= target ? INCENTIVE_P.reached : INCENTIVE_P.missed
 }
 
 /** 구단이 보는 연 가치. */

@@ -81,6 +81,18 @@ describe('offerTerms 조항', () => {
     expect(talk.terms.bonusK).toBe(5_000)
     expect(valueK(s, talk.terms)).toBeLessThanOrEqual(cap.salaryK + 1)
   })
+  it.each([
+    ['연수를 줄여 조항이 빠지면', (y: number) => y, 1],
+    ['연수를 늘리면', () => 1, 7],
+  ])('역제안이 %s 연봉 범위를 다시 잡는다', async (_, demandYears, years) => {
+    const { s, t, cap, talk } = setup(), y = demandYears(cap.years)
+    const bonusK = Math.floor(cap.salaryK / 3) * y
+    const salaryK = salaryFor(s, cap.salaryK, { salaryK: 0, years: y, bonusK })
+    expect(await offerTerms(s, t, { salaryK, years: y, bonusK }, counter(999_999, years))).toBe('counter')
+    const kept = years < y ? {} : { bonusK }
+    expect(talk.terms).toEqual({ ...kept, years, salaryK: salaryFor(s, cap.salaryK, { ...kept, salaryK: 0, years }) })
+    expect(talk.terms.salaryK).toBeGreaterThan(salaryK)
+  })
   it('한도를 넘는 계약금 폭탄은 조항 없는 역제안', async () => {
     const { s, t, cap, talk } = setup()
     const salaryK = cap.salaryK - 100 // 연봉만 보면 한도 안

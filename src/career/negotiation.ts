@@ -133,9 +133,11 @@ export async function offerTerms(world: World, teamId: string, demand: Terms, de
   // 연수가 줄면 같은 조항도 연 가치가 커지므로 역제안 연수로 한도를 다시 잰다
   let room = salaryFor(world, cap.salaryK, { ...kept, salaryK: 0, years: counterYears })
   if (room < MIN_SALARY_K) { kept = {}; room = cap.salaryK }
+  // 조항·연수가 요구와 달라지면 한도도 달라지므로 연봉 범위는 room에서 잡는다
+  const low = counterAt({ salaryK: room, years: counterYears }, round).salaryK
   const counter: Terms = {
     ...kept,
-    salaryK: Math.min(room, fit(a.salaryK, floor.salaryK, capS, floor.salaryK)),
+    salaryK: fit(a.salaryK, low, room, low),
     years: counterYears,
   }
   if (!refused && counter.salaryK >= salaryK && counter.years === years) return keep(agree())

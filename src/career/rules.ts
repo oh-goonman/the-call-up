@@ -74,4 +74,5 @@ export const NEG_BREAK_MAX = 0.9
 export const DEFER_MAX_PCT = 0.5              // 유예할 수 있는 연봉 비율 상한
 export const DEFER_PAY_YEARS = 5              // 계약 중간 시점부터 이 햇수에 걸쳐 지급한다고 본다
 export const DEFER_RATE = 0.05                // 유예분 할인율(연)
+export const INCENTIVE_P = { honor: 0.15, reached: 0.8, missed: 0.3 }   // 인센티브 지급 확률 추정
 export const CLAUSE_PREMIUM = { clubOption: -0.04, playerOption: 0.04, mutualOption: 0, optOut: 0.06, noTrade: 0.04, noDemotion: 0.03 }
