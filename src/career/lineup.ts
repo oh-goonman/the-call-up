@@ -45,6 +45,7 @@ function moveTo(lineup: LineupSpot[], id: string, to: number): LineupSpot[] {
 
 export function nextGameDay(world: World): number {
   const { me } = world
+  if (world.phase === 'postseason') return world.dayIndex // 시리즈는 일정표 밖이고 경기는 오늘이다
   for (let d = world.dayIndex; d < world.schedule.length; d++) {
     const games = [...world.schedule[d].games, ...(world.makeups[d] ?? [])]
     if (games.some(g => g.level === me.level && (g.home === me.teamId || g.away === me.teamId))) return d
@@ -54,7 +55,9 @@ export function nextGameDay(world: World): number {
 
 export function addUsage(world: World, mod: Partial<UsageMod>): void {
   const club = clubKey(world.me.teamId, world.me.level)
-  const old = world.me.usage?.club === club ? world.me.usage : undefined
+  const old = world.me.usage?.club === club ? { ...world.me.usage } : undefined
+  if (mod.pen !== undefined) delete old?.start // 선발 보장과 불펜은 나중 대답이 이긴다
+  if (mod.start !== undefined) delete old?.pen
   const sit = [...new Set([...(old?.sit ?? []), ...(mod.sit ?? [])])]
   world.me.usage = { ...old, ...mod, ...(sit.length && { sit }), club }
 }
@@ -169,8 +172,8 @@ export function managerOptions(world: World, side: TeamGameSide, day: number): M
     return !st.injury && st.fatigue < REST_FATIGUE && !(sitsMe && p.id === myId)
   }).map(p => p.id)
   const forced = use.start && side.startingPitcher.id === myId && world.status[myId].availableFromDay <= day && !world.status[myId].injury
-  const starterIds = forced ? [myId] : rotationOf(world, club, use.sit || use.pen ? myId : undefined)
-    .filter(p => world.status[p.id].availableFromDay <= day).map(p => p.id)
+  const starterIds = forced ? [myId] : rotationOf(world, club, use.pen && !use.start ? myId : undefined) // buildSideFrom과 같아야 불펜과 겹치지 않는다
+    .filter(p => !(use.sit && p.id === myId) && world.status[p.id].availableFromDay <= day).map(p => p.id)
   return { benchIds, starterIds }
 }
 

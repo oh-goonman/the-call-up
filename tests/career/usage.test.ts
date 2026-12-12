@@ -69,6 +69,25 @@ test('start: 투수는 쉬는 날이 지났으면 선발', () => {
   w.status[w.me.playerId].availableFromDay = 0; hurt(w)
   expect(side(w).startingPitcher.id).not.toBe(w.me.playerId)
 })
+test('감독의 선발 후보는 불펜과 겹치지 않는다', () => {
+  function run(make: (d: number) => Parameters<typeof addUsage>[1], resting = false) {
+    const w = newWorld(1, pitcherInput); ace(w)
+    if (resting) w.status[w.me.playerId].availableFromDay = DAY + 1
+    addUsage(w, make(absDay(w, DAY)))
+    const s = side(w), bullpen = s.bullpen.map(p => p.id)
+    expect(managerOptions(w, s, DAY).starterIds.filter(id => bullpen.includes(id))).toEqual([])
+  }
+  run(d => ({ sit: [d] }))
+  run(d => ({ start: d, pen: d }), true)
+  run(d => ({ pen: d }))
+})
+test('addUsage: 나중 대답이 이긴다(start와 pen은 서로 지운다)', () => {
+  const w = newWorld(1), d = absDay(w, DAY)
+  addUsage(w, { start: d, sit: [d] }); addUsage(w, { pen: d })
+  expect(w.me.usage).toMatchObject({ pen: d, sit: [d] }); expect(w.me.usage!.start).toBeUndefined()
+  addUsage(w, { start: d })
+  expect(w.me.usage).toMatchObject({ start: d, sit: [d] }); expect(w.me.usage!.pen).toBeUndefined()
+})
 test('order: 3칸 뒤로, 맨 앞·맨 뒤에서 넘치지 않는다', () => {
   const w = newWorld(1); stud(w)
   const base = side(w).lineup.map(s => s.player.id), at = base.indexOf(w.me.playerId)
@@ -145,4 +164,6 @@ test('nextGameDay: 경기 없는 날을 건너뛴다', () => {
   expect(nextGameDay(w)).toBe(off)
   w.dayIndex = w.schedule.length
   expect(nextGameDay(w)).toBe(w.schedule.length + 1)
+  w.phase = 'postseason' // 시리즈 경기는 오늘
+  expect(nextGameDay(w)).toBe(w.schedule.length)
 })
