@@ -30,6 +30,10 @@ export function addBoost(world: World, b: Boost): void {
 export function pruneEffects(world: World): void {
   const { me } = world, today = absDay(world)
   if (me.boosts) me.boosts = me.boosts.filter(b => b.until >= today)
+  if (me.health?.risk) {
+    me.health.risk = me.health.risk.filter(r => r.until >= today)
+    if (!me.health.risk.length) delete me.health.risk
+  }
   const u = me.usage
   if (!u) return
   u.sit = u.sit?.filter(d => d >= today)
@@ -60,7 +64,8 @@ export function applyAction(world: World, a: MyAction): void {
   for (const [k, v] of Object.entries(exp) as [Rating, number][]) {
     const hits = (world.me.boosts ?? []).filter(b => b.until >= today && b.uses !== 0 && (b.rating === k || b.rating === 'all'))
     for (const b of hits) used.add(b)
-    st.exp[k] = (st.exp[k] ?? 0) + v * Math.max(world.me.coachBonus === k ? 1.5 : 1, ...hits.map(b => b.mult))
+    const mults = hits.map(b => b.mult) // 늘리는 효과는 가장 큰 것 하나, 줄이는 효과는 가장 작은 것을 곱한다
+    st.exp[k] = (st.exp[k] ?? 0) + v * Math.max(world.me.coachBonus === k ? 1.5 : 1, ...mults.filter(m => m >= 1)) * Math.min(1, ...mults)
   }
   for (const b of used) if (b.uses !== undefined) b.uses--
   if (world.me.boosts) world.me.boosts = world.me.boosts.filter(b => b.uses !== 0)

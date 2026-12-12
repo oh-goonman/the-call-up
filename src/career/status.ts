@@ -14,8 +14,8 @@ const INJURIES: Record<InjurySpec['severity'], { names: string[]; min: number; m
   major: { names: ['팔꿈치 인대 파열', '어깨 관절와순 손상', '십자인대 파열', '손목 골절'], min: 41, max: 120 },
 }
 
-export function rollInjury(rng: Rng, o: { pitcher: boolean; pitches: number; fatigue: number }): InjurySpec | null {
-  const p = o.pitcher ? 0.003 + o.pitches * 0.00005 + o.fatigue * 0.00003 : 0.002 + o.fatigue * 0.00003
+export function rollInjury(rng: Rng, o: { pitcher: boolean; pitches: number; fatigue: number; risk?: number }): InjurySpec | null {
+  const p = (o.pitcher ? 0.003 + o.pitches * 0.00005 + o.fatigue * 0.00003 : 0.002 + o.fatigue * 0.00003) * (o.risk ?? 1)
   if (rng.next() >= p) return null
   const u = rng.next()
   const severity: InjurySpec['severity'] = u < 0.6 ? 'minor' : u < 0.9 ? 'moderate' : 'major'

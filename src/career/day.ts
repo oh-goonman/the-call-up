@@ -3,6 +3,7 @@ import { simulateGame, type BattingLine, type GameResult, type PitchingLine, typ
 import type { InjurySpec } from './world'
 import type { Weather } from '../sim/weather'
 import { applyManagerCall, buildSide, restoreSide, type ManagerCall, type SideSnapshot } from './lineup'
+import { injuryRisk } from './medical'
 import { findMakeupDay, weatherFor, type ScheduledGame } from './schedule'
 import { accrueDay } from './roster'
 import { conditionDelta, midpointDays, pitcherRest, rollInjury } from './status'
@@ -73,7 +74,7 @@ export function playScheduledGame(world: World, g: ScheduledGame, day: number, o
       if (starterPitchers.has(id)) st.lastStartDay = day
     }
     if (!st.injury) {
-      const spec = rollInjury(rng, { pitcher: pl.position === 'P', pitches, fatigue: st.fatigue })
+      const spec = rollInjury(rng, { pitcher: pl.position === 'P', pitches, fatigue: st.fatigue, risk: id === world.me.playerId ? injuryRisk(world, day) : undefined })
       if (spec) st.injury = { name: spec.name, daysLeft: midpointDays(spec), spec }
     }
   }
