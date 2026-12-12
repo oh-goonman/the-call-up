@@ -24,6 +24,8 @@ function world(games: Partial<GameEntry>[] = [{}], o: { pitcher?: boolean } = {}
   }))
   return w
 }
+/** 기술 문제 판정에 필요한 7경기를 빈 경기로 채운다 */
+const recent = (g: Partial<GameEntry>, o: { pitcher?: boolean } = {}) => world([...times(6, {}), g], o)
 const coach = (w: World, topic: string) => coachTalks(w, report).find(p => p.topic === topic)
 const cooled = (w: World, topic: 'coach.direction' | 'coach.tech' | 'coach.position' | 'media.interview' | 'media.controversy', ago: number) => {
   w.me.cool = { [topic]: absDay(w) - ago }
@@ -60,19 +62,19 @@ test('direction: 약점·강점 능력치가 ctx에 맞게 들어간다', () => 
 // tech
 const rating = (w: World) => coach(w, 'coach.tech')?.ctx?.rating
 test('tech: 삼진 급증 경계 .32, 타석 50 미만은 판정 안 함', () => {
-  const k = (pa: number, n: number) => world([{ bat: bat({ pa, ab: pa, k: n, hr: 1 }) }])
+  const k = (pa: number, n: number) => recent({ bat: bat({ pa, ab: pa, k: n, hr: 1 }) })
   expect(rating(k(100, 32))).toBe('contact')
   expect(rating(k(100, 31))).toBeUndefined()
   expect(rating(k(49, 40))).toBeUndefined()
 })
 test('tech: 장타 실종은 타수 60에서 장타 0', () => {
-  const none = (ab: number, hr = 0) => world([{ bat: bat({ pa: ab, ab, hr }) }])
+  const none = (ab: number, hr = 0) => recent({ bat: bat({ pa: ab, ab, hr }) })
   expect(rating(none(60))).toBe('power')
   expect(rating(none(59))).toBeUndefined()
   expect(rating(none(60, 1))).toBeUndefined()
 })
 test('tech: 투수 볼넷·피홈런 경계, 아웃 27 미만은 판정 안 함', () => {
-  const p = (o: Parameters<typeof sp>[0]) => rating(world([sp(o)], { pitcher: true }))
+  const p = (o: Parameters<typeof sp>[0]) => rating(recent(sp(o), { pitcher: true }))
   expect(p({ outs: 54, bb: 10 })).toBe('control')
   expect(p({ outs: 54, bb: 9 })).toBeUndefined()
   expect(p({ outs: 27, hr: 2 })).toBe('movement')
@@ -80,9 +82,32 @@ test('tech: 투수 볼넷·피홈런 경계, 아웃 27 미만은 판정 안 함'
   expect(p({ outs: 26, bb: 20, hr: 5 })).toBeUndefined()
 })
 test('tech: 쿨다운 30일', () => {
-  const w = () => world([{ bat: bat({ pa: 100, ab: 100, k: 40, hr: 1 }) }])
+  const w = () => recent({ bat: bat({ pa: 100, ab: 100, k: 40, hr: 1 }) })
   expect(rating(cooled(w(), 'coach.tech', 29))).toBeUndefined()
   expect(rating(cooled(w(), 'coach.tech', 30))).toBe('contact')
+})
+
+// 옮겼다 돌아온 경우
+/** 예전에 뛸 때의 기록, 다른 클럽 한 경기, 돌아온 뒤 n경기 */
+function returned(old: Partial<GameEntry>[], now: Partial<GameEntry>[], o: { pitcher?: boolean } = {}): World {
+  const w = world([...old, {}, ...now], o)
+  w.me.log![old.length].club = clubKey(w.me.teamId, 'AAA')
+  return w
+}
+const whiff = { bat: bat({ pa: 10, ab: 10, k: 8 }) }
+const fine = { bat: bat({ pa: 4, ab: 4, h: 2, hr: 1 }) }
+test('tech: 지금 클럽에 온 뒤 7경기부터 보고, 예전에 뛸 때의 기록은 세지 않는다', () => {
+  expect(rating(returned(times(15, whiff), times(6, whiff)))).toBeUndefined()
+  expect(rating(returned(times(15, whiff), times(7, whiff)))).toBe('contact')
+  expect(rating(returned(times(15, whiff), times(7, fine)))).toBeUndefined()
+  const wild = sp({ outs: 18, bb: 9 }), clean = sp({ outs: 18 })
+  expect(rating(returned(times(7, wild), times(7, clean), { pitcher: true }))).toBeUndefined()
+})
+test('media: 논란도 지금 클럽에 온 뒤의 기록만 본다', () => {
+  const out = { bat: bat({ pa: 4, ab: 4 }) }, many = { bat: bat({ pa: 20, ab: 20 }) }
+  expect(longSlump(returned(times(30, out), times(7, fine)))).toBe(false)
+  expect(longSlump(returned(times(30, out), times(6, many)))).toBe(false)
+  expect(longSlump(returned(times(30, fine), times(7, many)))).toBe(true)
 })
 
 // position
@@ -157,6 +182,27 @@ test('media: 기존 기사 효과(인기·신뢰·소식)는 그대로 난다', 
     expect(events).toContainEqual(expect.objectContaining({ kind: 'news', text: '기사 한 줄', from: 'media' }))
   }
   expect(media).toHaveBeenCalled()
+})
+
+test('확률에서 떨어진 대화는 하루 두 개 자리를 차지하지 않는다', () => {
+  const w = world()
+  openTalks(w, [
+    { topic: 'form.shortCold', facts: '성적', p: 0 }, { topic: 'coach.tech', facts: '코칭', p: 1 },
+    { topic: 'media.controversy', facts: '논란', p: 1 }, { topic: 'media.interview', facts: '인터뷰', p: 1 },
+  ], { fast: false, day: TODAY })
+  expect(w.me.chats!.map(c => c.topic)).toEqual(['coach.tech', 'media.controversy'])
+})
+
+test('stepDay에서 코치 대화가 나온다', async () => {
+  const w = newWorld(1)
+  for (let i = 0; i < 40; i++) {
+    const { events } = await stepDay(w, { kind: 'rest' }, ruleDecisions)
+    const e = events.find(x => x.kind === 'chat' && x.from === 'coach')
+    if (!e) continue
+    expect(w.me.chats!.find(c => c.id === e.chat)).toMatchObject({ topic: 'coach.direction', role: 'coach' })
+    return
+  }
+  expect.unreachable('코치 대화가 없다')
 })
 
 test('하루에 성적·코칭·논란·인터뷰가 모두 조건에 맞으면 성적과 코칭만 남는다', () => {

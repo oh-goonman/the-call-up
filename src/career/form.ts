@@ -42,7 +42,7 @@ export function recordGame(world: World, report: DayReport): void {
 }
 
 /** 올해 지금 클럽의 기록(오래된 것부터) */
-const clubLog = (world: World): GameEntry[] => {
+export const clubLog = (world: World): GameEntry[] => {
   const club = clubKey(world.me.teamId, world.me.level)
   return (world.me.log ?? []).filter(e => e.y === world.year && e.club === club)
 }
@@ -55,15 +55,15 @@ export function stintLog(world: World): GameEntry[] {
   return log.slice(i)
 }
 
-export function hitWindow(world: World, games: number): { ab: number; h: number; pa: number; k: number; xbh: number; n: number } {
-  const lines = clubLog(world).flatMap(e => (e.bat && e.bat.ab > 0 ? [e.bat] : [])).slice(-games)
+export function hitWindow(world: World, games: number, log = clubLog(world)): { ab: number; h: number; pa: number; k: number; xbh: number; n: number } {
+  const lines = log.flatMap(e => (e.bat && e.bat.ab > 0 ? [e.bat] : [])).slice(-games)
   const sum = { ab: 0, h: 0, pa: 0, k: 0, xbh: 0, n: lines.length }
   for (const b of lines) { sum.ab += b.ab; sum.h += b.h; sum.pa += b.pa; sum.k += b.k; sum.xbh += b.d + b.t + b.hr }
   return sum
 }
 
-export function startsWindow(world: World, starts: number): { n: number; outs: number; r: number; bb: number; hr: number; recent: { outs: number; r: number }[] } {
-  const lines = clubLog(world).flatMap(e => (e.role === 'SP' && e.pitch ? [e.pitch] : [])).slice(-starts)
+export function startsWindow(world: World, starts: number, log = clubLog(world)): { n: number; outs: number; r: number; bb: number; hr: number; recent: { outs: number; r: number }[] } {
+  const lines = log.flatMap(e => (e.role === 'SP' && e.pitch ? [e.pitch] : [])).slice(-starts)
   const sum = { n: lines.length, outs: 0, r: 0, bb: 0, hr: 0, recent: lines.map(p => ({ outs: p.outs, r: p.r })) }
   for (const p of lines) { sum.outs += p.outs; sum.r += p.r; sum.bb += p.bb; sum.hr += p.hr }
   return sum

@@ -3,7 +3,7 @@ import { autoAnswer, isCool, queueChat, TOPICS, type Chat, type TopicId } from '
 import { RATING_KO } from './decisions'
 import type { DayReport } from './day'
 import type { CareerEvent } from './events'
-import { absDay, baselineAvg, benchStreak, fireP, hitWindow, inningsText, persona, roll, startedRecently, startsWindow, stintLog } from './form'
+import { absDay, baselineAvg, benchStreak, clubLog, fireP, hitWindow, inningsText, persona, roll, startedRecently, startsWindow, stintLog } from './form'
 import { POSITION_KO, TALK } from './rules'
 import { weakestRatings } from './training'
 import type { GameEntry, Rating, World } from './world'
@@ -47,13 +47,13 @@ const playedToday = (world: World, day: number): boolean => {
 }
 
 /** 감독의 성적 대화 조건. 장기 조건이 맞으면 단기는 보지 않는다 */
-function formTalk(world: World, longOnly = false): Pending | null {
+function formTalk(world: World, longOnly = false, log = clubLog(world)): Pending | null {
   const trait = persona(world, 'manager')
   const wait = (trait.patience - 0.5) * TALK.wait.patience + (npcOf(world, 'manager').trust - 50) / 50 * TALK.wait.trust
 
   if (world.players[world.me.playerId].position === 'P') {
     const long = (): Pending | null => {
-      const w = startsWindow(world, TALK.longPitch.starts)
+      const w = startsWindow(world, TALK.longPitch.starts, log)
       if (w.outs < TALK.longPitch.outs) return null
       const era = w.r * 27 / w.outs, slump = TALK.longPitch.slumpEra + wait * TALK.wait.era
       const line = era >= slump ? slump : era <= TALK.longPitch.hotEra ? TALK.longPitch.hotEra : null
@@ -62,7 +62,7 @@ function formTalk(world: World, longOnly = false): Pending | null {
     }
     const short = (): Pending | null => {
       const { starts, slumpOuts, slumpR, hotOuts, hotR } = TALK.shortPitch
-      const w = startsWindow(world, starts)
+      const w = startsWindow(world, starts, log)
       if (w.n < starts) return null
       const cold = w.recent.every(p => p.outs <= slumpOuts && p.r >= slumpR)
       if (!cold && !w.recent.every(p => p.outs >= hotOuts && p.r <= hotR)) return null
@@ -73,7 +73,7 @@ function formTalk(world: World, longOnly = false): Pending | null {
 
   const adj = Math.max(-TALK.baseline.cap, Math.min(TALK.baseline.cap, (baselineAvg(world) - TALK.baseline.avg) * TALK.baseline.scale))
   const hit = (rule: typeof TALK.shortHit, cold: TopicId, hot: TopicId): Pending | null => {
-    const w = hitWindow(world, rule.games)
+    const w = hitWindow(world, rule.games, log)
     if (w.ab < rule.ab) return null
     const avg = w.h / w.ab, slump = rule.slump + adj - wait, high = rule.hot + adj
     const line = avg < slump ? slump : avg >= high ? high : null
@@ -92,8 +92,16 @@ export function managerTalks(world: World, report: DayReport): Pending[] {
     .flatMap(p => (p && !isCool(world, p.topic, world.dayIndex) ? [p] : []))
 }
 
+/** 코치·기자는 지금 클럽에 이어서 뛴 기록만 말한다. 감독 대화와 같이 minLog경기부터 */
+function stintSlump(world: World): Pending | null {
+  const log = stintLog(world)
+  if (log.length < TALK.minLog) return null
+  const p = formTalk(world, true, log)
+  return p?.topic === 'form.longCold' ? p : null
+}
+
 /** 장기 부진인지. 대화 쿨다운과는 상관없다 */
-export const longSlump = (world: World): boolean => formTalk(world, true)?.topic === 'form.longCold'
+export const longSlump = (world: World): boolean => stintSlump(world) !== null
 
 /** 훈련 방향을 마지막으로 연 뒤 다음까지의 간격(일). 연 날마다 정해진다 */
 const directionGap = (world: World, day: number) => TALK.direction.gap + Math.floor(roll(world, 'dirgap', day) * TALK.direction.spread)
@@ -106,19 +114,21 @@ function directionTalk(world: World): Pending | null {
 }
 
 function techTalk(world: World): Pending | null {
+  const log = stintLog(world)
+  if (log.length < TALK.minLog) return null
   const found = (rating: Rating, facts: string, sev: number): Pending => ({ topic: 'coach.tech', facts, ctx: { rating }, sev })
   if (world.players[world.me.playerId].position === 'P') {
     const { starts, outs, bb9, hr9 } = TALK.pitchTech
-    const w = startsWindow(world, starts)
+    const w = startsWindow(world, starts, log)
     if (w.outs < outs) return null
     const bb = w.bb * 27 / w.outs, hr = w.hr * 27 / w.outs, head = `최근 선발 ${w.n}경기 ${inningsText(w.outs)}`
     if (bb >= bb9) return found('control', `${head} 볼넷 ${w.bb}개`, (bb - bb9) / bb9)
     return hr >= hr9 ? found('movement', `${head} 피홈런 ${w.hr}개`, (hr - hr9) / hr9) : null
   }
   const { games, pa, kRate } = TALK.contact
-  const c = hitWindow(world, games)
+  const c = hitWindow(world, games, log)
   if (c.pa >= pa && c.k / c.pa >= kRate) return found('contact', `최근 ${c.n}경기 ${c.pa}타석 삼진 ${c.k}개`, (c.k / c.pa - kRate) / kRate)
-  const w = hitWindow(world, TALK.power.games)
+  const w = hitWindow(world, TALK.power.games, log)
   return w.ab >= TALK.power.ab && w.xbh === 0 ? found('power', `최근 ${w.n}경기 ${w.ab}타수 장타 없음`, (w.ab - TALK.power.ab) / TALK.power.ab) : null
 }
 
@@ -150,7 +160,7 @@ export function mediaTalks(world: World, report: DayReport, tone: 'great' | 'bad
   if (tone && !isCool(world, 'media.interview', world.dayIndex))
     found.push({ topic: 'media.interview', facts: tone === 'great' ? '오늘 경기에서 크게 활약했습니다.' : '오늘 경기에서 크게 부진했습니다.', p: TALK.interviewP })
   if (longCold && playedToday(world, report.dayIndex) && !isCool(world, 'media.controversy', world.dayIndex))
-    found.push({ topic: 'media.controversy', facts: formTalk(world, true)?.facts ?? '부진이 길어지고 있습니다.', p: TALK.scandalP })
+    found.push({ topic: 'media.controversy', facts: stintSlump(world)?.facts ?? '부진이 길어지고 있습니다.', p: TALK.scandalP })
   return found
 }
 
@@ -160,10 +170,10 @@ const rank = (t: TopicId) => t.startsWith('form.') ? 0 : t.startsWith('coach.') 
 /** day는 방금 치른 경기의 dayIndex. 빠르게 넘기기면 가벼운 대화는 바로 자동 대답한다 */
 export function openTalks(world: World, found: Pending[], o: { fast: boolean; day: number }): CareerEvent[] {
   const fresh = found.filter(p => !world.me.chats?.some(c => c.topic === p.topic))
-  const light = fresh.filter(p => TOPICS[p.topic].light).sort((a, b) => rank(a.topic) - rank(b.topic)).slice(0, TALK.lightPerDay)
+  const passed = fresh.filter(p => roll(world, p.topic, o.day) < ('p' in p ? p.p : fireP(p.sev))) // 떨어진 것은 두 개 자리를 차지하지 않는다
+  const light = passed.filter(p => TOPICS[p.topic].light).sort((a, b) => rank(a.topic) - rank(b.topic)).slice(0, TALK.lightPerDay)
   const events: CareerEvent[] = []
-  for (const p of [...fresh.filter(p => !TOPICS[p.topic].light), ...light]) {
-    if (roll(world, p.topic, o.day) >= ('p' in p ? p.p : fireP(p.sev))) continue
+  for (const p of [...passed.filter(p => !TOPICS[p.topic].light), ...light]) {
     const chat = queueChat(world, p.topic, p.facts, p.ctx)
     const isLight = TOPICS[p.topic].light
     if (o.fast && isLight) autoAnswer(world, chat)
