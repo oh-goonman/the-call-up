@@ -1,4 +1,4 @@
-import { teamDisplayName } from '../../data/teams'
+import { teamDisplayName, TEAMS } from '../../data/teams'
 import { BATTER_STYLES, PITCHER_STYLES } from '../../sim/styles'
 import { canNextDay, canPlay, chatOf, currentItem, isDone, liveText, type Agenda, type AgendaItem } from '../../career/agenda'
 import { chatLine, TOPICS, type Chat } from '../../career/chat'
@@ -14,6 +14,7 @@ import { npcOf, ROLE_KO } from '../../npc/state'
 import type { FieldPosition } from '../../sim/types'
 import type { Ctx } from '../app'
 import { h } from '../dom'
+import { emblem } from '../emblem'
 import { ACTION_KO, agendaLabel, AXIS_KO, choiceView, dayAction, fieldingOptions, formatBatLine, formatDate, formatPitchLine, serviceLabel, contractLine } from '../format'
 
 const KINDS = Object.keys(ACTION_KO) as MyAction['kind'][]
@@ -154,11 +155,16 @@ export function renderDay(ctx: Ctx): HTMLElement {
   // 저녁에는 날짜가 이미 넘어갔을 수 있으니 일정의 날짜를 보여 준다
   const day = evening ? evening.dayIndex : w.dayIndex
 
+  const il = w.status[me.id].il
+  // 상대 이름은 구단 이름으로 시작한다(마이너는 '… 산하 AA')
+  const opponent = TEAMS.find(t => b.game?.opponent.startsWith(t.nameKo))
+  const cell = (label: string, ...body: (Node | string)[]) => h('div', {}, h('dt', {}, label), h('dd', {}, ...body))
   const status = [
-    h('p', {}, `${me.name} (${me.position === 'P' ? '투수' : POSITION_KO[me.position]}, ${me.age}세) — ${teamDisplayName(b.teamId, b.level)}`),
-    h('p', {}, `피로 ${Math.round(b.fatigue)}/100`, b.injury ? ` · 부상: ${b.injury} (${w.status[me.id].injury!.daysLeft}일 남음)` : ''),
-    h('p', {}, serviceLabel(w.status[me.id]), ' · ', isFreeAgent(w) ? 'FA' : contractLine(w, me.id), w.status[me.id].il ? ` · 부상자 명단(${Math.max(1, w.dayIndex - w.status[me.id].il!.sinceDay)}일째)` : ''),
-    offseason || evening ? null : h('p', {}, b.game ? `오늘 경기: ${b.game.opponent} (${b.game.home ? '홈' : '원정'})${b.game.weather ? `, ${b.game.weather.indoor ? '실내' : `${b.game.weather.tempC}°C${b.game.weather.rain ? ' 비' : ''}`}` : ''}` : '오늘은 경기가 없습니다.'),
+    h('dl', { className: 'summary' },
+      cell('소속', emblem(b.teamId), `${me.name} (${me.position === 'P' ? '투수' : POSITION_KO[me.position]}, ${me.age}세) — ${teamDisplayName(b.teamId, b.level)}`),
+      cell('피로', `${Math.round(b.fatigue)}/100`, b.injury ? ` · 부상: ${b.injury} (${w.status[me.id].injury!.daysLeft}일 남음)` : ''),
+      cell('계약', serviceLabel(w.status[me.id]), ' · ', isFreeAgent(w) ? 'FA' : contractLine(w, me.id), il ? ` · 부상자 명단(${Math.max(1, w.dayIndex - il.sinceDay)}일째)` : ''),
+      offseason || evening ? null : cell('오늘 경기', ...(opponent ? [emblem(opponent.id)] : []), b.game ? `${b.game.opponent} (${b.game.home ? '홈' : '원정'})${b.game.weather ? `, ${b.game.weather.indoor ? '실내' : `${b.game.weather.tempC}°C${b.game.weather.rain ? ' 비' : ''}`}` : ''}` : '경기가 없습니다')),
     !isFreeAgent(w) && w.me.talks.some(t => t.state === 'open' || t.state === 'final') ? h('p', { className: 'note' }, '답을 기다리는 계약 제안이 있습니다. 계약 화면에서 확인하세요.') : null,
     w.me.choice || isFreeAgent(w) ? h('p', { className: 'note' }, `${w.me.choice ? '답을 기다리는 선택이 있습니다.' : faOffers(w).length ? 'FA 상태입니다. 제안에 서명해야 합니다.' : 'FA 상태입니다.'} 계약 화면에서 결정하세요.`) : null,
     isFreeAgent(w) ? h('div', { className: 'row' }, h('button', { className: 'secondary', disabled: ctx.ui.busy, onclick: () => ctx.go('contract') }, '계약 화면으로')) : null,

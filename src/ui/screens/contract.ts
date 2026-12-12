@@ -8,6 +8,7 @@ import type { Talk, World } from '../../career/world'
 import { createNpcDecisions } from '../../npc/decisions'
 import type { Ctx } from '../app'
 import { h } from '../dom'
+import { emblem } from '../emblem'
 import { choiceView, clauseDraft, contractLine, draftTerms, formatSalary, hasTarget, INCENTIVE_KO, OPTION_KO, talkRows, termsLine, type ClauseDraft } from '../format'
 
 /** 에이전트의 평가는 해마다 한 번만 묻는다(다시 그릴 때마다 LLM을 부르지 않게). 범위와 대사가 어긋나지 않게 함께 둔다. */
@@ -101,7 +102,7 @@ function talkPanel(ctx: Ctx, talk: Talk, row: ReturnType<typeof talkRows>[number
   }
 
   return h('section', { className: 'offer' },
-    h('h4', {}, `${row.team} · ${row.kind}`),
+    h('h4', {}, emblem(id), `${row.team} · ${row.kind}`),
     h('p', {}, `구단 제시: ${row.terms} · ${row.state}`, talk.state === 'open' || talk.state === 'final' ? ` · ${row.deadline}` : ''),
     historyList(talk),
     talk.state === 'open' && talk.kind !== 'arbitration' ? clauseInputs(d) : null,

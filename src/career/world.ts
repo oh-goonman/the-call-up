@@ -45,7 +45,7 @@ export type PlayerStatus = {
 }
 export type StatLine = { g: number; gs: number; bat: BattingLine; pitch: PitchingLine; field: number }
 export type Standing = { w: number; l: number; rs: number; ra: number }
-export type NewsItem = { year: number; dayIndex: number; text: string }
+export type NewsItem = { year: number; dayIndex: number; text: string; kind?: 'transfer'; read?: true }   // transfer는 이적시장 화면에 나온다
 export type MyAction =
   | { kind: 'batting' } | { kind: 'fielding'; position?: FieldPosition } | { kind: 'conditioning' }
   | { kind: 'pitching' } | { kind: 'rest' } | { kind: 'coach' }
@@ -180,8 +180,8 @@ export function statOf(world: World, id: string): StatLine {
   return (world.stats[id] ??= emptyStat())
 }
 
-export function addNews(world: World, text: string): void {
-  world.news.push({ year: world.year, dayIndex: world.dayIndex, text })
+export function addNews(world: World, text: string, kind?: NewsItem['kind']): void {
+  world.news.push({ year: world.year, dayIndex: world.dayIndex, text, ...(kind && { kind }) })
   if (world.news.length > NEWS_LIMIT) world.news.splice(0, world.news.length - NEWS_LIMIT)
 }
 

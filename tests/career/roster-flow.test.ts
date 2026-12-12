@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import { npcOf } from '../../src/npc/state'
-import { newWorld } from './fixtures'
+import { newWorld, playedLog } from './fixtures'
 import { clubKey, type World } from '../../src/career/world'
 import { accrueDay, addToForty, canSendDown, clearIL, processIL, rosterProblems, settleSeason } from '../../src/career/roster'
 import { fastForward, stepDay } from '../../src/career/career'
@@ -228,7 +228,7 @@ test('하루 루프 30일 동안 매일 rosterProblems가 비어 있다', async 
 
 const toMlb = (w: World) => { moveMe(w, 'MLB'); return w.me.playerId }
 const frontSays = (move: 'promote' | 'demote' | 'hold') => ({ ...ruleDecisions, front: async () => ({ move, line: '테스트' }) })
-const dayBeforeCheck = (w: World) => { w.phase = 'season'; w.dayIndex = 13 }
+const dayBeforeCheck = (w: World) => { playedLog(w, 20); w.phase = 'season'; w.dayIndex = 13 }
 const front = (w: World) => npcOf(w, 'front').trust
 
 test('canSendDown: 40인 밖 ok, 서비스 경계 859 ok·860 service, 옵션 소진 option, noDemotion clause, 우선순위', () => {

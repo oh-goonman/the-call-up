@@ -8,7 +8,7 @@ import { rosterProblems } from '../../src/career/roster'
 import { fromJson, toJson } from '../../src/save'
 import { clubKey, clubOf, type World } from '../../src/career/world'
 import { TEAMS } from '../../src/data/teams'
-import { newWorld } from './fixtures'
+import { newWorld, playedLog } from './fixtures'
 
 const mlb = (w: World, t: string) => w.clubs[clubKey(t, 'MLB')]
 const aaa = (w: World, t: string) => w.clubs[clubKey(t, 'AAA')]
@@ -183,7 +183,7 @@ describe('내 선수의 웨이버 정산', () => {
   it('비시즌 2주차 DFA는 3주차에 결판나 다음 시즌에 남지 않는다', async () => {
     const w = newWorld(1)
     const id = dfaMe(w)
-    w.phase = 'offseason'; w.offseasonWeek = 2; w.dayIndex = 200
+    w.phase = 'offseason'; w.offseasonWeek = 2; w.dayIndex = 200; playedLog(w, 20)
     const d = { ...ruleDecisions, front: async () => ({ move: 'demote' as const, line: '테스트' }) }
     await advanceWeek(w, d)
     expect(w.waivers.map(x => x.id)).toEqual([id])

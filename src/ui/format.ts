@@ -74,21 +74,43 @@ export function ratingRows(world: World): [label: string, now: number, vsLast: s
   return (Object.entries(myRatings(world)) as [Rating, number][]).map(([k, v]) => [ratingLabel(k), v, diff(v, last?.[k]), diff(v, start?.[k])])
 }
 
-export function standingsRows(world: World, level: Level, league: 'AL' | 'NL'): { team: string; w: number; l: number; pct: string }[] {
+/** 이적·계약 소식(이적시장 화면), 최신이 위. */
+export const transferItems = (world: World) => world.news.filter(n => n.kind === 'transfer').reverse()
+
+/** 아직 안 본 소식 화면별. */
+const fresh = (world: World, screen: 'inbox' | 'market') =>
+  (screen === 'inbox' ? inboxItems(world) : transferItems(world)).filter(n => !n.read)
+
+/** 사이드바 뱃지 수. 계약은 소식이 아니라 답해야 하는 제안·선택을 센다. */
+export const unread = (world: World) => ({
+  inbox: fresh(world, 'inbox').length,
+  market: fresh(world, 'market').length,
+  contract: world.me.retired ? 0 : world.me.talks.filter(t => t.state === 'open' || t.state === 'final').length + (world.me.choice ? 1 : 0),
+})
+
+/** 그 화면의 소식을 읽음으로 바꾼다. 바뀐 게 있으면 true. */
+export function markRead(world: World, screen: string): boolean {
+  if (screen !== 'inbox' && screen !== 'market') return false
+  const items = fresh(world, screen)
+  for (const n of items) n.read = true
+  return items.length > 0
+}
+
+export function standingsRows(world: World, level: Level, league: 'AL' | 'NL'): { teamId: string; team: string; w: number; l: number; pct: string }[] {
   return TEAMS.filter(t => t.league === league)
     .map(t => {
       const s = world.standings[clubKey(t.id, level)]
       const p = s.w + s.l ? s.w / (s.w + s.l) : 0
-      return { team: level === 'MLB' ? t.nameKo : teamDisplayName(t.id, level), w: s.w, l: s.l, p, pct: p >= 1 ? '1.000' : p.toFixed(3).replace(/^0/, '') }
+      return { teamId: t.id, team: level === 'MLB' ? t.nameKo : teamDisplayName(t.id, level), w: s.w, l: s.l, p, pct: p >= 1 ? '1.000' : p.toFixed(3).replace(/^0/, '') }
     })
     .sort((a, b) => b.p - a.p || b.w - a.w)
-    .map(({ team, w, l, pct }) => ({ team, w, l, pct }))
+    .map(({ teamId, team, w, l, pct }) => ({ teamId, team, w, l, pct }))
 }
 
 const NPC_ORDER: NpcRole[] = ['manager', 'coach', 'medical', 'front', 'media']
 /** 감독 대사와 소식을 합쳐 최신이 앞. 같은 날은 감독 대사가 먼저 일어난 것으로 친다(안정 정렬). */
 export const inboxItems = (world: World): NewsItem[] =>
-  [...(world.me.managerLog ?? []), ...world.news].sort((a, b) => a.year - b.year || a.dayIndex - b.dayIndex).reverse()
+  [...(world.me.managerLog ?? []), ...world.news.filter(n => n.kind !== 'transfer')].sort((a, b) => a.year - b.year || a.dayIndex - b.dayIndex).reverse()
 
 /** 소식함의 NPC 표: 소속 팀 기준 5역할. 처음 보는 NPC는 이때 만들어진다. */
 export function formatNpcRows(world: World): { role: string; name: string; trust: number; memory: string[] }[] {

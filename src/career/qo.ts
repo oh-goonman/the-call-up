@@ -15,5 +15,5 @@ export function settleQo(world: World, id: string, teamId: string): void {
   delete st.qoFrom
   if (!from || from === teamId) return
   world.extraPicks.push({ teamId: from, kind: 'comp' })
-  if (from === world.me.teamId) addNews(world, `${world.players[id].name} 선수의 이적 보상으로 드래프트 지명권을 받았습니다`)
+  if (from === world.me.teamId) addNews(world, `${world.players[id].name} 선수의 이적 보상으로 드래프트 지명권을 받았습니다`, 'transfer')
 }

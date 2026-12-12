@@ -9,18 +9,20 @@ import { loadSettings, sanitizeSettings, saveSettings, type LlmSettings } from '
 import type { MyAction, World } from '../career/world'
 import { saveWorld, type KeyValueStore } from '../save'
 import { h } from './dom'
-import { STOP_KO } from './format'
+import { markRead, STOP_KO, unread } from './format'
 import { renderAgent } from './screens/agent'
 import { renderContract } from './screens/contract'
 import { renderCreate } from './screens/create'
 import { renderDay } from './screens/day'
 import { renderInbox } from './screens/inbox'
 import { renderLeague } from './screens/league'
+import { renderMarket } from './screens/market'
+import { renderRoster } from './screens/roster'
 import { renderRecords } from './screens/records'
 import { renderSettings } from './screens/settings'
 import { renderStart } from './screens/start'
 
-export type Screen = 'start' | 'create' | 'day' | 'records' | 'league' | 'contract' | 'agent' | 'inbox' | 'settings'
+export type Screen = 'start' | 'create' | 'day' | 'records' | 'league' | 'roster' | 'market' | 'contract' | 'agent' | 'inbox' | 'settings'
 export type UiState = { screen: Screen; message: string; busy: boolean; lastEvents: CareerEvent[]; stopNote: string; selected: MyAction | null; viewing?: string; fieldingPos?: FieldPosition }
 export type Ctx = {
   world: World | null; store: KeyValueStore; ui: UiState
@@ -33,7 +35,7 @@ export type Ctx = {
   play(): Promise<void>; nextDay(): Promise<void>; fast(mode: FastMode): Promise<void>; week(): Promise<void>
 }
 
-const TABS: [Screen, string][] = [['day', '하루'], ['records', '기록'], ['league', '팀·리그'], ['contract', '계약'], ['agent', '에이전트'], ['inbox', '소식함'], ['settings', '설정']]
+const TABS: [Screen, string][] = [['day', '하루'], ['records', '기록'], ['league', '팀 순위'], ['roster', '선수단'], ['market', '이적시장'], ['contract', '계약'], ['agent', '에이전트'], ['inbox', '소식함'], ['settings', '설정']]
 
 export function mountApp(root: HTMLElement, store: KeyValueStore): void {
   const ui: UiState = { screen: 'start', message: '', busy: false, lastEvents: [], stopNote: '', selected: null }
@@ -48,8 +50,13 @@ export function mountApp(root: HTMLElement, store: KeyValueStore): void {
     if (ui.screen === 'start') root.append(renderStart(ctx))
     else if (ui.screen === 'create') root.append(renderCreate(ctx))
     else if (world || ui.screen === 'settings') { // 설정은 월드 없이도 연다
-      if (world) root.append(h('nav', {}, ...TABS.map(([s, label]) => h('button', { className: s === ui.screen ? 'tab on' : 'tab', disabled: ui.busy, onclick: () => go(s) }, label))))
-      const body = { day: renderDay, records: renderRecords, league: renderLeague, contract: renderContract, agent: renderAgent, inbox: renderInbox, settings: renderSettings }[ui.screen]
+      if (world) {
+        if (markRead(world, ui.screen)) void autosave()
+        const count: Partial<Record<Screen, number>> = unread(world)
+        root.append(h('nav', {}, ...TABS.map(([s, label]) => h('button', { className: s === ui.screen ? 'tab on' : 'tab', disabled: ui.busy, onclick: () => go(s) }, label,
+          count[s] ? h('span', { className: 'badge', 'aria-label': `새 알림 ${count[s]}건` }, count[s]! > 99 ? '99+' : String(count[s])) : null))))
+      }
+      const body = { day: renderDay, records: renderRecords, league: renderLeague, roster: renderRoster, market: renderMarket, contract: renderContract, agent: renderAgent, inbox: renderInbox, settings: renderSettings }[ui.screen]
       root.append(body(ctx))
     }
     if (ui.busy) root.append(h('p', { className: 'note' }, '진행 중…'))

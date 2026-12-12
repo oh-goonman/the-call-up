@@ -13,7 +13,8 @@ import { jitterDist } from './generate'
 import { forceRetire, growWorld } from './growth'
 import { hitterValue, overall, pitcherValue } from './overall'
 import { acceptCandidate, declineCandidate, positionCandidates } from './positions'
-import { HITTER_SLOTS, MIN_SALARY_K, PITCHER_COUNT } from './rules'
+import { clubLog } from './form'
+import { HITTER_SLOTS, MIN_SALARY_K, MOVE_MIN_GAMES, PITCHER_COUNT } from './rules'
 import { buildSchedule } from './schedule'
 import { runFreeAgency } from './gm-ai'
 import { payOutstanding } from './money'
@@ -57,9 +58,17 @@ export function moveMe(world: World, to: Level, consented = false): void {
   } else if (wasMlb) addToForty(world, world.me.teamId, swap)
 }
 
+/** 방금 남긴 소식을 이적시장 화면으로 보낸다. */
+const tagTransfer = (world: World) => { world.news.at(-1)!.kind = 'transfer' }
+
 /** 프런트 결정을 내 선수에게 적용한다. 강등이 막히면 동의 요청이나 소식으로 돌린다. */
 export function applyFront(world: World, move: 'promote' | 'demote' | 'hold' | 'trade', line: string, note: (kind: CareerEvent['kind'], text: string, from?: CareerEvent['from'], veto?: true) => void): void {
   if (world.status[world.me.playerId].il || world.waivers.some(w => w.id === world.me.playerId)) return
+  // 뛰어 보지 않은 선수는 능력치만으로 올리거나 내리지 않는다(규칙·LLM 결정 모두)
+  if (move === 'promote' || move === 'demote') {
+    const min = MOVE_MIN_GAMES[world.players[world.me.playerId].position === 'P' ? 'pitcher' : 'hitter']
+    if (clubLog(world).filter(e => e.played).length < min) return
+  }
   const i = LEVELS.indexOf(world.me.level)
   const shown = () => teamDisplayName(world.me.teamId, world.me.level)
   if (move === 'promote' && i < LEVELS.length - 1) { moveMe(world, LEVELS[i + 1]); noteFront(world, 'promote'); note('promotion', `${shown()}(으)로 승격했습니다. ${line}`, 'front') }
@@ -203,8 +212,8 @@ function noteRule5(world: World, note: (kind: CareerEvent['kind'], text: string)
   for (const { id, from, to } of runRule5(world)) {
     const name = world.players[id].name
     if (id === world.me.playerId) note('trade', `룰5 지명: ${teamDisplayName(to, 'MLB')}(으)로 옮깁니다`)
-    else if (to === mine) note('news', `룰5 지명 영입: ${name}`)
-    else if (from === mine) note('news', `룰5 지명 이탈: ${name} (${teamDisplayName(to, 'MLB')})`)
+    else if (to === mine) { note('news', `룰5 지명 영입: ${name}`); tagTransfer(world) }
+    else if (from === mine) { note('news', `룰5 지명 이탈: ${name} (${teamDisplayName(to, 'MLB')})`); tagTransfer(world) }
   }
 }
 
@@ -212,7 +221,7 @@ function noteRule5(world: World, note: (kind: CareerEvent['kind'], text: string)
 export async function advanceWeek(world: World, decisions: Decisions): Promise<CareerEvent[]> {
   if (world.me.retired || world.phase !== 'offseason') return []
   const events: CareerEvent[] = []
-  const note = (kind: CareerEvent['kind'], text: string, from?: CareerEvent['from']) => { addNews(world, text); events.push({ kind, text, from }) }
+  const note = (kind: CareerEvent['kind'], text: string, from?: CareerEvent['from'], veto?: true) => { addNews(world, text, kind === 'trade' || kind === 'dfa' || veto ? 'transfer' : undefined); events.push({ kind, text, from, ...(veto && { veto }) }) }
   const week = world.offseasonWeek
   events.push(...closeTalks(world, week))
   if (week === 0) note('news', `${world.year}년 시상식이 끝났습니다`)
@@ -225,8 +234,8 @@ export async function advanceWeek(world: World, decisions: Decisions): Promise<C
       : '옵트아웃으로 FA가 될 수 있습니다. 다음 주까지 답하지 않으면 계약을 유지합니다')
     if (world.me.choice?.kind === 'qo') note('offer', '구단이 퀄리파잉 오퍼를 제시했습니다. 다음 주까지 답하지 않으면 거절합니다')
     if (world.me.talks.some(t => t.kind === 'arbitration' && t.state === 'open')) note('offer', '구단이 연봉 조정 금액을 제출했습니다')
-    if (isFreeAgent(world)) note('news', 'FA 자격을 얻었습니다')
-    if (!world.me.retired) note('news', `계약 정산: 재계약 ${c.renewed.length}명, 연봉 조정 ${c.arbitrated.length}명, 논텐더 ${c.nonTendered.length}명, FA ${c.freeAgents.length}명`)
+    if (isFreeAgent(world)) { note('news', 'FA 자격을 얻었습니다'); tagTransfer(world) }
+    if (!world.me.retired) { note('news', `계약 정산: 재계약 ${c.renewed.length}명, 연봉 조정 ${c.arbitrated.length}명, 논텐더 ${c.nonTendered.length}명, FA ${c.freeAgents.length}명`); tagTransfer(world) }
   } else if (week === 2) {
     const arbOpen = () => world.me.talks.some(t => t.kind === 'arbitration' && t.state === 'open')
     const had = arbOpen()
@@ -245,7 +254,7 @@ export async function advanceWeek(world: World, decisions: Decisions): Promise<C
     settleWaivers(world, note, { all: true }) // 2주차 DFA도 다음 시즌 전에 결판
     protectProspects(world)
     const { moved } = runMinorFa(world)
-    note('news', `마이너 FA: ${moved}명이 팀을 옮겼습니다`)
+    note('news', `마이너 FA: ${moved}명이 팀을 옮겼습니다`); tagTransfer(world)
     if (!world.me.freeAgent && !world.me.retired && !world.me.choice && minorFaEligible(world, world.me.playerId)) {
       world.me.choice = { kind: 'minorFA' }
       note('consent', '마이너 FA 자격이 생겼습니다. 답하지 않으면 팀에 남습니다')
@@ -264,7 +273,7 @@ export async function advanceWeek(world: World, decisions: Decisions): Promise<C
     }
     withdrawOffers(world, runFreeAgency(world).signed)
     const signed = runIntlSigning(world).filter(x => x.teamId === world.me.teamId).length
-    note('news', `국제 계약: ${teamDisplayName(world.me.teamId, 'MLB')}가 신인 ${signed}명과 계약했습니다`) // 구단 이름은 모두 모음으로 끝난다
+    note('news', `국제 계약: ${teamDisplayName(world.me.teamId, 'MLB')}가 신인 ${signed}명과 계약했습니다`); tagTransfer(world) // 구단 이름은 모두 모음으로 끝난다
     if (offerExtension(world)) note('offer', '구단이 연장 계약을 제안했습니다')
     if (isFreeAgent(world)) {
       openFreeAgency(world, 5)

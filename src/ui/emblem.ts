@@ -1,0 +1,30 @@
+import { h } from './dom'
+
+/** 자체 제작 엠블럼(구단 색 + 약자). 실제 구단 로고는 상표라 쓰지 않는다. 흰 글자가 읽히는 진한 색만. */
+export const TEAM_COLOR: Record<string, string> = {
+  BAL: '#c2410c', BOS: '#bd3039', NYY: '#0c2340', TB: '#092c5c', TOR: '#134a8e',
+  CWS: '#27251f', CLE: '#00385d', DET: '#0c2c56', KC: '#004687', MIN: '#002b5c',
+  ATH: '#003831', HOU: '#b45309', LAA: '#ba0021', SEA: '#005c5c', TEX: '#003278',
+  ATL: '#ce1141', MIA: '#0077a8', NYM: '#002d72', PHI: '#c8102e', WSH: '#ab0003',
+  CHC: '#0e3386', CIN: '#a50f1e', MIL: '#12284b', PIT: '#5c4400', STL: '#9e1b32',
+  ARI: '#8c1d2e', COL: '#33006f', LAD: '#005a9c', SD: '#4a2f1d', SF: '#b4400c',
+}
+
+/** MLB가 쓰는 구단 번호. 로고는 저장소에 넣지 않고 공식 이미지 서버에서 불러온다(개인용). */
+export const LOGO_ID: Record<string, number> = {
+  BAL: 110, BOS: 111, NYY: 147, TB: 139, TOR: 141, CWS: 145, CLE: 114, DET: 116, KC: 118, MIN: 142,
+  ATH: 133, HOU: 117, LAA: 108, SEA: 136, TEX: 140, ATL: 144, MIA: 146, NYM: 121, PHI: 143, WSH: 120,
+  CHC: 112, CIN: 113, MIL: 158, PIT: 134, STL: 138, ARI: 109, COL: 115, LAD: 119, SD: 135, SF: 137,
+}
+export const logoUrl = (teamId: string): string => `https://www.mlbstatic.com/team-logos/${LOGO_ID[teamId]}.svg`
+
+const badge = (teamId: string): HTMLElement =>
+  h('span', { className: 'emblem', style: `background: ${TEAM_COLOR[teamId]}`, 'aria-hidden': 'true' }, teamId)
+
+/** 옆에 팀 이름이 있으므로 화면 읽기에서는 건너뛴다. 오프라인처럼 로고를 못 받으면 약자 엠블럼으로 바꾼다. */
+export function emblem(teamId: string): HTMLElement {
+  const img = h('img', { className: 'logo', src: logoUrl(teamId), alt: '', referrerPolicy: 'no-referrer', onerror: () => img.replaceWith(badge(teamId)) })
+  return img
+}
+
+export const withEmblem = (teamId: string, text: string): HTMLElement => h('span', {}, emblem(teamId), text)

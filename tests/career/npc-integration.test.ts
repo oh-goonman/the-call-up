@@ -8,7 +8,7 @@ import { LlmError, type LlmClient } from '../../src/llm/types'
 import { createNpcDecisions } from '../../src/npc/decisions'
 import { npcOf } from '../../src/npc/state'
 import { fromJson, toJson } from '../../src/save'
-import { newWorld } from './fixtures'
+import { newWorld, playedLog } from './fixtures'
 
 const settings = { ...DEFAULT_SETTINGS, geminiKey: 'k', geminiMinIntervalMs: 0 }
 const counted = (impl: LlmClient) => { const f = Object.assign((async (...a: Parameters<LlmClient>) => { f.n++; f.reqs.push(a[0]); return impl(...a) }) as LlmClient, { n: 0, reqs: [] as Parameters<LlmClient>[0][] }); return f }
@@ -40,7 +40,7 @@ async function play(w: World, days: number, decisions: ReturnType<typeof createN
 
 test('쓰레기·예외 LLM이어도 하루 루프가 끝까지 돌고 월드가 규칙만 쓸 때와 같다', async () => {
   const base = newWorld(1), bad = newWorld(1), throws = newWorld(1)
-  for (const w of [base, bad, throws]) npcOf(w, 'manager') // LLM 경로만 프롬프트를 만들며 감독을 생성하므로, 경기 결과와 무관하게 비교되도록 미리 만든다
+  for (const w of [base, bad, throws]) { npcOf(w, 'manager'); npcOf(w, 'front') } // LLM 경로만 프롬프트를 만들며 감독·프런트를 생성하므로, 경기 결과와 무관하게 비교되도록 미리 만든다
   await play(base, 30, ruleDecisions as never)
   const g = counted(garbage), l = counted(garbage)
   await play(bad, 30, createNpcDecisions(bad, router(g, l)))
@@ -71,7 +71,7 @@ test('gemini가 429를 던지면 local로 이어지고 쿨다운 동안 gemini �
   expect(events.some(e => e.kind === 'npc' && e.text.includes('감독:'))).toBe(true)
 })
 test('비시즌 한 주: 유효한 프런트 답은 적용되고, 무효한 답은 규칙 결과와 같다', async () => {
-  const mk = () => { const w = newWorld(1); w.phase = 'offseason'; w.offseasonWeek = 2; return w }
+  const mk = () => { const w = newWorld(1); w.phase = 'offseason'; w.offseasonWeek = 2; playedLog(w, 20); return w }
   const base = mk(), bad = mk(), ok = mk()
   await advanceWeek(base, ruleDecisions)
   await advanceWeek(bad, createNpcDecisions(bad, router(counted(garbage), counted(garbage))))

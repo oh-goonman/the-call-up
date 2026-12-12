@@ -1,4 +1,4 @@
-import { createWorld, type World } from '../../src/career/world'
+import { clubKey, createWorld, type GameEntry, type World } from '../../src/career/world'
 import type { MyPlayerInput } from '../../src/career/generate'
 
 export const hitterInput: MyPlayerInput = {
@@ -17,4 +17,11 @@ export function newWorld(seed = 1, patch: Partial<MyPlayerInput> = {}): World {
   let json = cache.get(key)
   if (!json) { json = JSON.stringify(createWorld({ seed, me })); cache.set(key, json) }
   return JSON.parse(json) as World
+}
+
+/** 지금 클럽에서 n경기를 뛴 기록을 만든다(승격·강등 조건용) */
+export function playedLog(w: World, n: number, patch: Partial<GameEntry> = {}): void {
+  w.me.log = Array.from({ length: n }, (_, d) => ({
+    y: w.year, d, club: clubKey(w.me.teamId, w.me.level), played: true, started: true, slot: 1, role: null, bat: null, pitch: null, ...patch,
+  }))
 }

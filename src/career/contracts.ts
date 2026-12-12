@@ -22,7 +22,7 @@ export function settleContracts(world: World): ContractResult {
   const myNews = (id: string) => {
     if (world.me.retired) return
     const c = world.status[id].contract!
-    addNews(world, `${world.players[id].name} 선수가 연봉 ${Math.round(c.salaryK / 10)}만 달러에 ${c.yearsLeft}년 계약했습니다`)
+    addNews(world, `${world.players[id].name} 선수가 연봉 ${Math.round(c.salaryK / 10)}만 달러에 ${c.yearsLeft}년 계약했습니다`, 'transfer')
   }
   const release = (id: string, team: string, salary: number, kind: string) => {
     releaseToPool(world, team, id)
@@ -100,6 +100,6 @@ export function settleContracts(world: World): ContractResult {
     }
   }
   out.sort((a, b) => b.salary - a.salary || (a.id < b.id ? -1 : 1))
-  for (const o of out.slice(0, 10)) addNews(world, o.text)
+  for (const o of out.slice(0, 10)) addNews(world, o.text, 'transfer')
   return r
 }

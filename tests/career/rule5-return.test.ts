@@ -13,7 +13,7 @@ import { canTradeMe, runTrades, tradeMe } from '../../src/career/trade'
 import { claimants } from '../../src/career/waivers'
 import { clubKey, clubOf, type World } from '../../src/career/world'
 import { LEVELS, teamDisplayName, TEAMS, type Level } from '../../src/data/teams'
-import { newWorld } from './fixtures'
+import { newWorld, playedLog } from './fixtures'
 
 const ov = (w: World, id: string) => overall(w.players[id])
 const club = (w: World, t: string, lv: Level) => w.clubs[clubKey(t, lv)]
@@ -66,6 +66,7 @@ test('강등 불가 사유는 rule5, 프런트 강등은 원소속 반환', () =
   const { w, id, from } = picked(true)
   expect(canSendDown(w, id)).toEqual({ ok: false, reason: 'rule5' })
   const notes: [string, string][] = []
+  playedLog(w, 20)
   applyFront(w, 'demote', 'x', (k, t) => notes.push([k, t]))
   expect(notes).toEqual([['demotion', `룰5 의무를 채우지 못해 ${teamDisplayName(from, 'MLB')}(으)로 돌아갑니다`]])
   expect(w.me).toMatchObject({ teamId: from, level: 'AAA', teamSince: w.year, pendingConsent: null, pendingTrade: null })

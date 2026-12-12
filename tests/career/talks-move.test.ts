@@ -2,7 +2,7 @@ import { expect, test, vi } from 'vitest'
 import { stepDay, todaysGame } from '../../src/career/career'
 import { ruleDecisions, type Decisions } from '../../src/career/decisions'
 import { roll } from '../../src/career/form'
-import { newWorld } from './fixtures'
+import { newWorld, playedLog } from './fixtures'
 
 // 판정은 늘 걸리게 두고 stepDay가 옮긴 날의 것을 버리는지만 본다
 vi.mock('../../src/career/talks', async load => ({
@@ -17,6 +17,7 @@ async function frontDay(move: 'hold' | 'promote') {
   const w = newWorld(1)
   w.dayIndex = 13
   while (!todaysGame(w) || roll(w, 'form.longCold', w.dayIndex) >= 0.9) w.dayIndex += 14
+  playedLog(w, 20)
   const level = w.me.level
   const decisions: Decisions = { ...ruleDecisions, front: async () => ({ move, line: '' }) }
   const { events } = await stepDay(w, { kind: 'rest' }, decisions)
