@@ -15,7 +15,7 @@ export type TopicId =
   | 'coach.direction' | 'coach.tech' | 'coach.position'
   | 'media.interview' | 'media.controversy'
   | 'medical.injury' | 'medical.rehab' | 'medical.fatigue' | 'medical.checkup'
-  | 'front.notice'
+  | 'front.notice' | 'front.trade'
 export type Chat = { id: string; topic: TopicId; role: NpcRole; title: string; facts: string; line: string | null; ctx: Record<string, number | string>; club?: ClubKey }
 export type ChatOption = { id: string; label: string; auto?: true }
 type Topic = {
@@ -138,7 +138,7 @@ export const TOPICS: Record<TopicId, Topic> = {
     },
   },
   'media.controversy': {
-    role: 'media', title: '논란', light: true, cool: TALK.cool.controversy, ruleLine: '최근 부진에 대한 입장을 듣고 싶습니다.',
+    role: 'media', title: '논란', light: true, cool: TALK.cool.controversy, ruleLine: '이번 일에 대한 입장을 듣고 싶습니다.',
     options: opts(['honest', '솔직히 말합니다'], ['cover', '팀을 감쌉니다'], ['quiet', '말을 아낍니다', true]),
     apply(w, _, id) {
       if (id === 'honest') { popular(w, N.popularity); adjustTrust(w, 'manager', N.honest); adjustTrust(w, 'coach', N.honest) }
@@ -192,6 +192,19 @@ export const TOPICS: Record<TopicId, Topic> = {
     role: 'front', title: '통보', light: false, cool: null, ruleLine: '구단의 결정을 알려 드립니다.',
     options: opts(['ready', '각오를 다지겠습니다', true], ['complain', '납득하기 어렵습니다']),
     apply(w, _, id) { adjustTrust(w, 'front', id === 'ready' ? N.accept : N.refused) },
+  },
+  'front.trade': {
+    role: 'front', title: '이적', light: true, cool: TALK.cool.trade, ruleLine: '앞으로의 계획을 듣고 싶습니다.',
+    options: opts(['request', '트레이드를 요청합니다'], ['stay', '남겠습니다', true]),
+    apply(w, _, id) {
+      if (id === 'stay') return adjustTrust(w, 'front', TALK.trade.stay)
+      w.me.tradeRequest = { club: clubKey(w.me.teamId, w.me.level), until: until(w, TALK.trade.days) }
+      adjustTrust(w, 'front', TALK.trade.front)
+      adjustTrust(w, 'manager', TALK.trade.manager)
+      // 대기 중인 논란이 있으면 그것으로 갈음한다(같은 날이면 id가 겹친다)
+      if (!w.me.chats?.some(c => c.topic === 'media.controversy' && !chatGone(w, c)))
+        queueChat(w, 'media.controversy', '트레이드를 요청했다는 이야기가 돌고 있습니다.')
+    },
   },
 }
 

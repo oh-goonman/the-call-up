@@ -25,6 +25,7 @@ import { positionCandidates } from './positions'
 import { playPostseasonDay, postseasonTeams, seedPostseason, seriesGame } from './postseason'
 import { canTradeMe, runTrades } from './trade'
 import { bodyTalks, onInjury, onRecovery } from './medical'
+import { pursueTrade, tradeTalk } from './front-talks'
 import { queueChat } from './chat'
 import { coachTalks, longSlump, managerTalks, mediaTalks, openTalks } from './talks'
 import { CBT_HARD_OVER_K, CBT_THRESHOLD_K, GM_INTERVAL_DAYS, MANAGER_LOG_LIMIT, POSITION_KO } from './rules'
@@ -227,6 +228,7 @@ export async function stepDay(world: World, action: MyAction, decisions: Decisio
   }
 
   if (world.phase === 'season' && world.dayIndex > 0 && world.dayIndex % GM_INTERVAL_DAYS === 0) runTrades(world)
+  if (world.phase === 'season') pursueTrade(world, note)
   if (world.phase === 'season' && world.dayIndex > 0 && world.dayIndex % 14 === 0 && !status().il && !world.waivers.some(w => w.id === me.playerId)) {
     const p = player()
     const r = await decisions.front({ player: p, level: me.level, perfBonus: perfBonus(world, p.id), age: p.age, canTrade: canTradeMe(world) })
@@ -272,7 +274,7 @@ export async function stepDay(world: World, action: MyAction, decisions: Decisio
   pruneEffects(world)
   // 팀·레벨 이동까지 끝난 뒤에 연다. 기록은 옮기기 전 클럽의 것이라 옮긴 날은 판정하지 않는다
   if (report && world.phase === 'season' && clubKey(me.teamId, me.level) === startClub)
-    events.push(...openTalks(world, [...managerTalks(world, report), ...coachTalks(world, report), ...mediaTalks(world, report, t, longSlump(world)), ...bodyTalks(world, report)], { fast: !!o.fast, day: report.dayIndex }))
+    events.push(...openTalks(world, [...managerTalks(world, report), ...coachTalks(world, report), ...mediaTalks(world, report, t, longSlump(world)), ...bodyTalks(world, report), ...[tradeTalk(world)].flatMap(p => p ?? [])], { fast: !!o.fast, day: report.dayIndex }))
   return { report, events }
 }
 

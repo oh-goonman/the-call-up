@@ -164,7 +164,17 @@ export function resolveItem(world: World, id: string, answer: string): void {
   if (!item || item.id !== id) throw new Error('지금 처리할 항목이 아닙니다')
   const { kind } = item
   // 선택지는 answerChat이 상태를 바꾸기 전에 확인한다
-  if (kind === 'chat') { answerChat(world, item.ref!, answer); item.done = true; return }
+  if (kind === 'chat') {
+    const before = new Set(world.me.chats)
+    answerChat(world, item.ref!, answer)
+    item.done = true
+    // 대답이 부른 대화(이적 요청 → 논란)는 바로 뒤에 잇는다
+    const items = world.agenda!.items
+    const next = (world.me.chats ?? []).filter(c => !before.has(c))
+      .map((c, i): AgendaItem => ({ id: `chat:${items.length + i}`, kind: 'chat', from: c.role, title: c.title, text: c.facts, done: false, ref: c.id }))
+    items.splice(items.indexOf(item) + 1, 0, ...next)
+    return
+  }
   const allowed = kind === 'position' || kind === 'consent' || kind === 'trade' ? ['yes', 'no']
     : kind === 'choice' ? ['yes', 'no', 'later']
     : kind === 'talk' ? (isFreeAgent(world) ? [] : ['ok', 'later'])

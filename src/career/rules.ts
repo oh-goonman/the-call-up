@@ -137,10 +137,15 @@ export const TALK = {
   scandalP: 0.4,
   effectDays: 14,
   trainingMult: 1.5,
-  cool: { usage: 14, short: 14, long: 60, tech: 30, position: 21, interview: 5, controversy: 45 },  // 같은 주제 재발 방지(일). 훈련 방향은 주기가 따로
+  cool: { usage: 14, short: 14, long: 60, tech: 30, position: 21, interview: 5, controversy: 45, trade: 90 },  // 같은 주제 재발 방지(일). 훈련 방향은 주기가 따로
   answer: {                                                       // 대답의 효과. 음수는 줄어든다
     accept: 2, refused: -3, lower: 3, ownForm: -4, boast: -2, honest: -3, cover: 3, popularity: 3,
     order: 3, restFatigue: -20, keepFatigue: 10, keepDays: 3, adaptDays: 3, fieldingExp: 6,
+  },
+  trade: {                                                        // 이적 요청
+    bench: 10, proSeasons: 4, games: 60, pct: 0.42, service: 3, p: 0.5,
+    front: -8, manager: -5, stay: 2,
+    days: 30, every: 7, weekday: 3, tryP: 0.35,                   // 요청 중에는 dayIndex % every === weekday인 날 tryP로 시도
   },
   medical: {
     rush: { mult: 0.75, risk: 1.6, days: 30 },                 // 복귀를 앞당기면 남은 일수가 줄고, 복귀 뒤 위험이 오른다

@@ -117,6 +117,7 @@ export type MyState = {
     injury?: { total: number; rehab?: true; slow?: true; rushed?: true }
   }
   chats?: Chat[]                           // 대답을 기다리는 대화
+  tradeRequest?: { club: ClubKey; until: number }  // until은 absDay
   cool?: Partial<Record<TopicId, number>>  // 주제별 마지막 발생 absDay
   posMark?: Partial<Record<FieldPosition, number>>  // 포지션 점검 때 본 숙련도
 }
