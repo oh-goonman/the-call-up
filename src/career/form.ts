@@ -1,7 +1,7 @@
 import { npcOf, type NpcRole } from '../npc/state'
 import { createRng, hashSeed } from '../sim/rng'
 import type { DayReport } from './day'
-import { usageOn } from './lineup'
+import { sitsToday, usageOn } from './lineup'
 import { TALK } from './rules'
 import { clubKey, type GameEntry, type World } from './world'
 
@@ -32,8 +32,10 @@ export function recordGame(world: World, report: DayReport): void {
     // 조정은 뒤에 지워지므로 그 경기에 걸렸는지를 기록에 남긴다
     const use = usageOn(world, world.clubs[club], world.me.teamId, report.dayIndex)
     const moved = world.players[world.me.playerId].position === 'P' ? use.pen || use.start : use.delta !== 0
+    const sat = use.sit || (!g.started && sitsToday(world, world.me.teamId, report.dayIndex))
+    const forced = use.start && g.started && world.players[world.me.playerId].position !== 'P'
     const entry: GameEntry = {
-      ...(use.sit && { sat: true }), ...(moved && { moved: true }),
+      ...(sat && { sat: true }), ...(forced && { forced: true }), ...(moved && { moved: true }),
       y: world.year, d: report.dayIndex, club,
       played: g.played, started: g.started, slot: g.slot, role: g.role, bat: g.bat, pitch: g.pitch,
     }
@@ -72,7 +74,7 @@ export function startsWindow(world: World, starts: number, log = clubLog(world))
 /** today를 주면 그날 기록(더블헤더)을 모두 빼고, 아니면 마지막 기록을 오늘 경기로 본다 */
 export function startedRecently(world: World, of: number, today?: number): number {
   const log = stintLog(world), before = today === undefined ? log.slice(0, -1) : log.filter(e => e.d !== today)
-  return before.filter(e => !e.sat).slice(-of).filter(e => e.started).length
+  return before.filter(e => !e.sat && !e.forced).slice(-of).filter(e => e.started).length
 }
 
 export function benchStreak(world: World): number {

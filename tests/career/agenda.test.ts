@@ -419,6 +419,16 @@ test('선택지 id로 답하면 완료되고 효과가 난다', () => {
   expect(item.done).toBe(true); expect(w.me.chats).toEqual([])
   expect(npcOf(w, 'manager').trust).toBe(trust + 2)
 })
+test('앞의 마이너행에 동의하면 뒤의 대화는 끝난 것이 된다', () => {
+  const { w } = evening('usage.bench')
+  w.me.level = 'MLB'; w.me.pendingConsent = { to: 'AAA' } as never
+  w.agenda!.items.unshift({ id: 'consent:9', kind: 'consent', title: '통보', text: '', done: false })
+  resolveItem(w, 'consent:9', 'yes')
+  const chat = w.agenda!.items[1]
+  expect(w.me.level).toBe('AAA')
+  expect([isDone(w, chat), chatOf(w, chat), currentItem(w)]).toEqual([true, undefined, null])
+  expect(canNextDay(w)).toBe(true)
+})
 test('모르는 선택지는 예외, 상태 불변', () => {
   const { w } = evening('usage.bench')
   const before = JSON.stringify(w)

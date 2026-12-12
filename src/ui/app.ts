@@ -55,10 +55,12 @@ export function mountApp(root: HTMLElement, store: KeyValueStore): void {
     if (ui.message) root.append(h('p', { className: 'msg', role: 'status' }, ui.message))
   }
   const go = (screen: Screen) => { if (ui.busy) return; ui.screen = screen; ui.message = ''; render() }
-  const autosave = async () => {
+  // 압축이 비동기라 저장이 겹치면 옛 상태가 뒤에 써질 수 있어 한 줄로 세운다
+  let saving = Promise.resolve()
+  const autosave = () => (saving = saving.then(async () => {
     if (!world) return
     try { await saveWorld(store, world) } catch (e) { ui.message = e instanceof Error ? e.message : '저장하지 못했습니다' }
-  }
+  }))
   const run = async (fn: () => Promise<void>) => {
     if (ui.busy) return
     ui.busy = true; ui.message = ''; render()
@@ -82,8 +84,15 @@ export function mountApp(root: HTMLElement, store: KeyValueStore): void {
       // 이적·통보·계약 선택에 답한 아침은 openDay를 다시 불러야 나머지 일정이 붙는다. 실패해도 대답은 남게 먼저 저장한다
       if (world!.agenda?.stage === 'morning') { await autosave(); await open() }
     }),
-    // 대사를 못 받아도 화면은 고정 문장(chatLine)으로 그대로 간다
-    fillLine: id => run(async () => { await fillLine(world!, id, decide()).catch(() => {}) }),
+    // 화면을 잠그지 않는다. 대사를 못 받아도 고정 문장(chatLine)으로 그대로 간다
+    fillLine: async id => {
+      const w = world!
+      await fillLine(w, id, decide()).catch(() => {})
+      // 진행 중이면 그 동작이 끝나며 저장하고 그린다. 그 사이에 답했거나 다른 게임을 열었으면 할 일이 없다
+      if (ui.busy || world !== w || !w.me.chats?.some(c => c.id === id && c.line !== null)) return
+      await autosave()
+      if (ui.screen === 'day') render() // 다른 화면에서 입력 중인 값은 지우지 않는다
+    },
     play: () => run(async () => { take(await runDay(world!, decide())) }),
     nextDay: () => run(async () => {
       nextDay(world!); take()

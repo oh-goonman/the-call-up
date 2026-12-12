@@ -73,8 +73,7 @@ function itemPanel(ctx: Ctx, a: Agenda, item: AgendaItem): HTMLElement {
   // 계약 선택은 계약 화면과 같은 설명·버튼을 쓴다
   const choice = current && item.kind === 'choice' ? choiceView(w) : null
   const chat = current ? chatOf(w, item) : undefined
-  // 알림이 떠 있으면 미룬다(ctx.run이 알림을 지운다)
-  if (chat && chat.line === null && !busy && !ctx.ui.message && !asked.has(chat)) { asked.add(chat); queueMicrotask(() => ctx.fillLine(chat.id)) }
+  if (chat && chat.line === null && !busy && !asked.has(chat)) { asked.add(chat); queueMicrotask(() => ctx.fillLine(chat.id)) }
   const buttons = (): (HTMLElement | null)[] => {
     switch (item.kind) {
       case 'training': case 'game': return []

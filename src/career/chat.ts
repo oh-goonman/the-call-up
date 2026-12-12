@@ -5,14 +5,14 @@ import { absDay, trustHigh } from './form'
 import { addUsage, nextGameDay } from './lineup'
 import { TALK } from './rules'
 import { addBoost } from './training'
-import { addNews, type Rating, type World } from './world'
+import { addNews, clubKey, type ClubKey, type Rating, type World } from './world'
 
 export type TopicId =
   | 'usage.bench' | 'usage.slot'
   | 'form.shortCold' | 'form.shortHot' | 'form.longCold' | 'form.longHot'
   | 'coach.direction' | 'coach.tech' | 'coach.position'
   | 'media.interview' | 'media.controversy'
-export type Chat = { id: string; topic: TopicId; role: NpcRole; title: string; facts: string; line: string | null; ctx: Record<string, number | string> }
+export type Chat = { id: string; topic: TopicId; role: NpcRole; title: string; facts: string; line: string | null; ctx: Record<string, number | string>; club?: ClubKey }
 export type ChatOption = { id: string; label: string; auto?: true }
 type Topic = {
   role: NpcRole; title: string; light: boolean; cool: number | null; ruleLine: string
@@ -73,7 +73,8 @@ export const TOPICS: Record<TopicId, Topic> = {
   },
   'form.longCold': {
     role: 'manager', title: '성적', light: true, cool: TALK.cool.long, ruleLine: '한동안 결과가 좋지 않습니다. 어떻게 하겠습니까?',
-    options: opts(['stay', '자리에서 버티겠습니다', true], ['lower', '역할을 낮춰 다시 시작하겠습니다']),
+    // 신뢰가 낮으면 버티는 쪽이 더 나빠서 자동 대답은 낮춘다
+    options: w => { const high = trustHigh(w, 'manager') || undefined; return opts(['stay', '자리에서 버티겠습니다', high], ['lower', '역할을 낮춰 다시 시작하겠습니다', high ? undefined : true])() },
     apply(w, _, id) {
       if (id === 'lower') { adjustTrust(w, 'manager', N.lower); demote(w); boost(w, 'all') }
       else if (!trustHigh(w, 'manager')) {
@@ -137,15 +138,20 @@ export const TOPICS: Record<TopicId, Topic> = {
 export function queueChat(world: World, topic: TopicId, facts: string, ctx: Chat['ctx'] = {}): Chat {
   const { role, title } = TOPICS[topic], today = absDay(world)
   npcOf(world, role)
-  const chat: Chat = { id: `${today}:${topic}`, topic, role, title, facts, line: null, ctx }
+  const chat: Chat = { id: `${today}:${topic}`, topic, role, title, facts, line: null, ctx, club: clubKey(world.me.teamId, world.me.level) }
   world.me.chats = [...(world.me.chats ?? []), chat]
   world.me.cool = { ...world.me.cool, [topic]: today }
   return chat
 }
 
+/** 대화를 건 클럽을 떠났다(FA 포함). club이 없는 옛 저장의 대화는 그대로 둔다 */
+export const chatGone = (world: World, chat: Chat): boolean =>
+  chat.club !== undefined && (world.me.freeAgent || chat.club !== clubKey(world.me.teamId, world.me.level))
+
 export function answerChat(world: World, chatId: string, optionId: string): void {
   const chat = world.me.chats?.find(c => c.id === chatId)
   if (!chat) throw new Error('없는 대화입니다')
+  if (chatGone(world, chat)) { world.me.chats = world.me.chats!.filter(c => c !== chat); return }
   const topic = TOPICS[chat.topic]
   const option = topic.options(world, chat).find(o => o.id === optionId)
   if (!option) throw new Error(`할 수 없는 대답입니다: ${optionId}`)

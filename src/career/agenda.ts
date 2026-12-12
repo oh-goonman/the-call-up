@@ -1,6 +1,6 @@
 import { teamDisplayName } from '../data/teams'
 import type { NpcRole } from '../npc/state'
-import { answerChat, TOPICS, type Chat } from './chat'
+import { answerChat, chatGone, TOPICS, type Chat } from './chat'
 import { askLineup, coachSession, dayBrief, fastForward, logManager, stepDay, type FastMode } from './career'
 import { respondChoice } from './choices'
 import type { DayReport } from './day'
@@ -122,7 +122,7 @@ async function planDay(world: World, a: Agenda, decisions: Decisions): Promise<v
 }
 
 export const chatOf = (world: World, item: AgendaItem): Chat | undefined =>
-  item.kind === 'chat' ? world.me.chats?.find(c => c.id === item.ref) : undefined
+  item.kind === 'chat' ? world.me.chats?.find(c => c.id === item.ref && !chatGone(world, c)) : undefined
 
 /** 처리했거나, 가리키던 대기 상태가 다른 곳에서 이미 사라진 항목 */
 export function isDone(world: World, item: AgendaItem): boolean {

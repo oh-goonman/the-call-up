@@ -1,5 +1,5 @@
 import { npcOf } from '../npc/state'
-import { autoAnswer, isCool, queueChat, TOPICS, type Chat, type TopicId } from './chat'
+import { autoAnswer, chatGone, isCool, queueChat, TOPICS, type Chat, type TopicId } from './chat'
 import { RATING_KO } from './decisions'
 import type { DayReport } from './day'
 import type { CareerEvent } from './events'
@@ -31,7 +31,7 @@ function usageTalk(world: World, today: GameEntry[], day: number): Pending | nul
     const { of, starts, streak } = TALK.benched
     const recent = startedRecently(world, of, day), run = benchStreak(world)
     const facts = recent >= starts ? `최근 ${of}경기 중 ${recent}경기 선발이었는데 오늘은 선발에서 빠졌습니다.`
-      : run >= streak ? `${run}경기 연속 선발에서 빠졌습니다.` : null
+      : run >= streak && run - today.length < streak ? `${run}경기 연속 선발에서 빠졌습니다.` : null
     return facts ? { topic: 'usage.bench', facts, sev } : null
   }
   const last = before.filter(e => e.started).at(-1)
@@ -169,6 +169,7 @@ const rank = (t: TopicId) => t.startsWith('form.') ? 0 : t.startsWith('coach.') 
 
 /** day는 방금 치른 경기의 dayIndex. 빠르게 넘기기면 가벼운 대화는 바로 자동 대답한다 */
 export function openTalks(world: World, found: Pending[], o: { fast: boolean; day: number }): CareerEvent[] {
+  if (world.me.chats) world.me.chats = world.me.chats.filter(c => !chatGone(world, c))
   const fresh = found.filter(p => !world.me.chats?.some(c => c.topic === p.topic))
   const passed = fresh.filter(p => roll(world, p.topic, o.day) < ('p' in p ? p.p : fireP(p.sev))) // 떨어진 것은 두 개 자리를 차지하지 않는다
   const light = passed.filter(p => TOPICS[p.topic].light).sort((a, b) => rank(a.topic) - rank(b.topic)).slice(0, TALK.lightPerDay)

@@ -8,7 +8,7 @@ import { computeAwards, playAllStarGame, selectAllStars } from './awards'
 import { adjustTrust, noteFront, npcOf, remember } from '../npc/state'
 import type { Decisions } from './decisions'
 import { playDay, type DayReport } from './day'
-import { recordGame } from './form'
+import { inningsText, recordGame } from './form'
 import { applyManagerCall, buildSide, managerOptions, type ManagerCall, type SideSnapshot } from './lineup'
 import { hitterValue } from './overall'
 import { stopEvent, type CareerEvent } from './events'
@@ -84,9 +84,9 @@ function tone(report: DayReport | null): 'great' | 'bad' | null {
   return null
 }
 
-function summarize(report: DayReport): string {
+export function summarize(report: DayReport): string {
   const b = report.myGame!.bat, p = report.myGame!.pitch
-  return b ? `${b.ab}타수 ${b.h}안타${b.hr ? ` ${b.hr}홈런` : ''}` : `${(p!.outs / 3).toFixed(1)}이닝 ${p!.r}실점`
+  return b ? `${b.ab}타수 ${b.h}안타${b.hr ? ` ${b.hr}홈런` : ''}` : `${inningsText(p!.outs)} ${p!.r}실점`
 }
 
 /** 오늘 내 팀 경기가 있으면 감독에게 라인업과 작전 계획을 묻는다. 감독 대사 이벤트는 항상 하나 만든다. 결정은 상태를 바꾸지 않는다. */
@@ -257,7 +257,7 @@ export async function stepDay(world: World, action: MyAction, decisions: Decisio
     note('phase', '시즌이 모두 끝났습니다. 비시즌에 들어갑니다')
   }
   pruneEffects(world)
-  // 팀·레벨 이동까지 끝난 뒤에 연다. 대화에는 팀이 없어 옮긴 날의 것은 버린다
+  // 팀·레벨 이동까지 끝난 뒤에 연다. 기록은 옮기기 전 클럽의 것이라 옮긴 날은 판정하지 않는다
   if (report && world.phase === 'season' && clubKey(me.teamId, me.level) === startClub)
     events.push(...openTalks(world, [...managerTalks(world, report), ...coachTalks(world, report), ...mediaTalks(world, report, t, longSlump(world))], { fast: !!o.fast, day: report.dayIndex }))
   return { report, events }

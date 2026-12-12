@@ -18,7 +18,7 @@ const rotationOf = (world: World, ids: string[], skip?: string): Player[] =>
   sortBy(ids.filter(id => id !== skip && world.status[id].il === null && !world.status[id].injury).map(id => world.players[id]).filter(p => p.position === 'P'), p => p.pitch!.stamina).slice(0, ROTATION_SIZE)
 
 /** 막힌 자리 권유를 거절해 오늘 내 선수가 선발에서 빠지는 날인지 */
-function sitsToday(world: World, teamId: string, day: number): boolean {
+export function sitsToday(world: World, teamId: string, day: number): boolean {
   const { me } = world
   return me.bench?.year === world.year && me.bench.club === clubKey(me.teamId, me.level) && teamId === me.teamId && day % DECLINED_BENCH_EVERY === 0
 }

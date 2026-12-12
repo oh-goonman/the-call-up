@@ -111,6 +111,15 @@ test('벤치: 주전이다가 빠지면, 3경기 연속 결장이면 열린다',
   expect(topics(log('oxoxoox'))).toEqual([])
   expect(topics(log('ooooooo'))).toEqual([])
 })
+test('벤치: 연속 결장은 3경기째에만 말하고 이어지는 동안은 다시 말하지 않는다', () => {
+  const log = (n: number) => world([...times(5, {}), ...times(n, bench)])
+  expect(topics(log(3))).toEqual(['usage.bench'])
+  expect(topics(log(4))).toEqual([])
+  expect(topics(log(9))).toEqual([])
+  const double = log(4) // 더블헤더로 2경기에서 4경기가 되어도 놓치지 않는다
+  double.me.log!.at(-2)!.d = TODAY
+  expect(topics(double)).toEqual(['usage.bench'])
+})
 test('벤치: 더블헤더에서 한 경기라도 선발이면 열리지 않고, 둘 다 빠지면 직전 5경기에 오늘은 안 들어간다', () => {
   const w = world([...times(6, {}), {}, bench])
   w.me.log![6].d = TODAY
@@ -166,6 +175,14 @@ test('대기 중인 주제는 다시 만들지 않는다', () => {
   expect(openTalks(w, [P('usage.bench')], { fast: false, day })).toEqual([])
   expect(w.me.chats).toHaveLength(1)
 })
+test('옮기기 전 클럽의 대화는 치우고 같은 주제를 다시 연다', () => {
+  const w = world([])
+  const day = passDay(w, 'usage.bench')
+  openTalks(w, [P('usage.bench')], { fast: false, day })
+  w.me.level = w.me.level === 'MLB' ? 'AAA' : 'MLB'
+  expect(openTalks(w, [P('usage.bench')], { fast: false, day })).toHaveLength(1)
+  expect(w.me.chats).toHaveLength(1)
+})
 test('같은 상태에서 두 번 판정해도 같고 world.rngState가 변하지 않는다', () => {
   const w = world([...times(30, { bat: bat(4, 0) }), bench]), copy = structuredClone(w), rng = w.rngState
   const a = openTalks(w, managerTalks(w, report), { fast: false, day: TODAY })
@@ -211,6 +228,22 @@ test('내가 쉬겠다고 한 날은 벤치 기용이 아니다', () => {
   w.me.log!.forEach(e => e.d--)
   use(w, { sit: [absDay(w, TODAY)] })
   expect(play(w, TODAY, { started: false })).toEqual([])
+})
+test('포지션 제안을 거절해 빠진 날은 벤치 기용이 아니다', () => {
+  const w = world(times(7, {}))
+  w.me.log!.forEach(e => e.d--)
+  w.me.bench = { year: w.year, club: clubKey(w.me.teamId, w.me.level) }
+  expect(play(w, TODAY, { started: false })).toEqual([]) // TODAY는 DECLINED_BENCH_EVERY의 배수
+  expect(w.me.log!.at(-1)!.sat).toBe(true)
+  expect(play(w, TODAY + 1, { started: false })).toEqual(['usage.bench'])
+})
+test('선발 보장으로만 뛴 경기는 최근 선발에 세지 않는다', () => {
+  const w = world(times(7, bench))
+  w.me.log!.forEach(e => e.d--)
+  use(w, { start: absDay(w, TODAY + 3) })
+  for (let d = TODAY; d <= TODAY + 3; d++) play(w, d, {})
+  delete w.me.usage
+  expect(play(w, TODAY + 4, { started: false })).toEqual([])
 })
 test('내가 쉰 날은 연속 결장에 세지 않는다', () => {
   const w = world([{}, {}, {}, bench, bench, {}, bench])

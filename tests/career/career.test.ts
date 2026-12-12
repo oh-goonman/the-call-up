@@ -1,4 +1,4 @@
-import { advanceWeek, changeStyle, fastForward, perfBonus, rebalanceOrg, requestRetire, respondPosition, stepDay, stopEvent, STOP_KINDS, dayBrief, type CareerEvent } from '../../src/career/career'
+import { advanceWeek, changeStyle, fastForward, perfBonus, rebalanceOrg, requestRetire, respondPosition, stepDay, stopEvent, STOP_KINDS, dayBrief, type CareerEvent, summarize } from '../../src/career/career'
 import { ruleDecisions, type Decisions } from '../../src/career/decisions'
 import { clubKey, emptyStat, type World } from '../../src/career/world'
 import { pitcherValue } from '../../src/career/overall'
@@ -185,4 +185,8 @@ test('(최종 리뷰) 포스트시즌에서 시즌 끝까지는 비시즌까지 
   while (w.phase === 'postseason' && guard++ < 10) await fastForward(w, 'seasonEnd', ruleDecisions)
   expect(w.phase).toBe('offseason')
   expect(guard).toBeLessThanOrEqual(3) // 이벤트(탈락·수상 등)로 멈춰도 몇 번 안에 끝난다
+})
+
+test('투수 요약의 이닝은 야구식 표기', () => {
+  expect(summarize({ myGame: { bat: null, pitch: { outs: 17, r: 2 } } } as never)).toBe('5 2/3이닝 2실점')
 })

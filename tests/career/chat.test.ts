@@ -147,6 +147,43 @@ test('답하면 me.chats에서 빠지고 기억과 소식에 남는다', () => {
   expect(w.news.at(-1)!.text).toBe('감독 기용: 알겠습니다')
   expect(() => answerChat(w, chat.id, 'accept')).toThrow()
 })
+const AUTO: Record<TopicId, string> = {
+  'usage.bench': 'accept', 'usage.slot': 'accept',
+  'form.shortCold': 'more', 'form.shortHot': 'team', 'form.longCold': 'stay', 'form.longHot': 'same',
+  'coach.direction': 'weak', 'coach.tech': 'follow', 'coach.position': 'continue',
+  'media.interview': 'quiet', 'media.controversy': 'quiet',
+}
+test.each([[HIGH, 'stay'], [LOW, 'lower']])('장기 부진의 자동 대답은 신뢰 %i이면 %s, 나머지 주제는 고정', (trust, longCold) => {
+  const w = newWorld(1)
+  npcOf(w, 'manager').trust = trust
+  for (const topic of Object.keys(TOPICS) as TopicId[]) {
+    const chat = queueChat(w, topic, '사실')
+    expect([topic, TOPICS[topic].options(w, chat).filter(o => o.auto).map(o => o.id)])
+      .toEqual([topic, [topic === 'form.longCold' ? longCold : AUTO[topic]]])
+  }
+})
+test.each<[string, (w: World) => void]>([
+  ['팀', w => { w.me.teamId = w.me.teamId === 'NYY' ? 'BOS' : 'NYY' }],
+  ['레벨', w => { w.me.level = w.me.level === 'MLB' ? 'AAA' : 'MLB' }],
+  ['FA', w => { w.me.freeAgent = true }],
+])('%s 변화 뒤의 대답은 효과 없이 대화만 버린다', (_, move) => {
+  const w = newWorld(1)
+  const chat = queueChat(w, 'usage.bench', '사실')
+  move(w)
+  npcOf(w, 'manager').trust = 90
+  const news = w.news.length
+  answerChat(w, chat.id, 'ask')
+  expect([w.me.chats, w.me.usage, npcOf(w, 'manager').trust, npcOf(w, 'manager').memory, w.news.length]).toEqual([[], undefined, 90, [], news])
+})
+test('클럽이 없는 옛 저장의 대화는 그대로 적용된다', () => {
+  const w = newWorld(1)
+  const chat = queueChat(w, 'usage.bench', '사실')
+  delete chat.club
+  w.me.level = w.me.level === 'MLB' ? 'AAA' : 'MLB'
+  const trust = npcOf(w, 'manager').trust
+  answerChat(w, chat.id, 'accept')
+  expect(npcOf(w, 'manager').trust).toBe(trust + 2)
+})
 test('autoAnswer는 auto 선택지를 쓴다', () => {
   const w = newWorld(1)
   for (const topic of Object.keys(TOPICS) as TopicId[]) {
