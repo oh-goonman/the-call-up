@@ -1,4 +1,5 @@
 import type { FieldPosition } from '../sim/types'
+import { fillLine } from '../career/chat'
 import { chooseTraining, fastAgenda, nextDay, openDay, resolveItem, runDay } from '../career/agenda'
 import { advanceWeek, type FastMode } from '../career/career'
 import type { CareerEvent } from '../career/events'
@@ -26,7 +27,8 @@ export type Ctx = {
   /** 하루 진행 같은 비동기 동작: 중복 클릭을 막고, 끝나면 자동 저장하고 다시 그린다. */
   run(fn: () => Promise<void>): Promise<void>
   settings: LlmSettings; setSettings(s: LlmSettings): void; router: Router
-  openDay(): Promise<void>; chooseTraining(action: MyAction): Promise<void>; resolve(id: string, answer: Parameters<typeof resolveItem>[2]): Promise<void>
+  openDay(): Promise<void>; chooseTraining(action: MyAction): Promise<void>; resolve(id: string, answer: string): Promise<void>
+  fillLine(chatId: string): Promise<void>
   play(): Promise<void>; nextDay(): Promise<void>; fast(mode: FastMode): Promise<void>; week(): Promise<void>
 }
 
@@ -80,6 +82,8 @@ export function mountApp(root: HTMLElement, store: KeyValueStore): void {
       // 이적·통보·계약 선택에 답한 아침은 openDay를 다시 불러야 나머지 일정이 붙는다. 실패해도 대답은 남게 먼저 저장한다
       if (world!.agenda?.stage === 'morning') { await autosave(); await open() }
     }),
+    // 대사를 못 받아도 화면은 고정 문장(chatLine)으로 그대로 간다
+    fillLine: id => run(async () => { await fillLine(world!, id, decide()).catch(() => {}) }),
     play: () => run(async () => { take(await runDay(world!, decide())) }),
     nextDay: () => run(async () => {
       nextDay(world!); take()

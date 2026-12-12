@@ -1,4 +1,5 @@
-import { canNextDay, canPlay, chooseTraining, currentItem, isDone, itemsFromEvents, fastAgenda, liveText, nextDay, openDay, resolveItem, runDay } from '../../src/career/agenda'
+import { canNextDay, canPlay, chatOf, chooseTraining, currentItem, isDone, itemsFromEvents, fastAgenda, liveText, nextDay, openDay, resolveItem, runDay } from '../../src/career/agenda'
+import { queueChat, TOPICS, type TopicId } from '../../src/career/chat'
 import { dayBrief, respondConsent, respondPosition, stepDay } from '../../src/career/career'
 import { ruleDecisions, type Decisions } from '../../src/career/decisions'
 import { openFreeAgency, signWith } from '../../src/career/my-contract'
@@ -7,6 +8,8 @@ import { moveMe } from '../../src/career/offseason'
 import { settleWaivers } from '../../src/career/waivers'
 import { clubKey, type World } from '../../src/career/world'
 import { teamDisplayName, TEAMS } from '../../src/data/teams'
+import { npcOf } from '../../src/npc/state'
+import { fromJson, toJson } from '../../src/save'
 import { newWorld } from './fixtures'
 
 const D = ruleDecisions
@@ -27,6 +30,7 @@ async function clear(w: World, d: Decisions = D): Promise<void> {
     const item = currentItem(w)
     if (!item || item.kind === 'game') return
     if (item.kind === 'training') await chooseTraining(w, REST, d)
+    else if (item.kind === 'chat') resolveItem(w, item.id, TOPICS[chatOf(w, item)!.topic].options(w, chatOf(w, item)!)[0].id)
     else resolveItem(w, item.id, ['position', 'consent', 'trade'].includes(item.kind) ? 'no' : item.kind === 'choice' || item.kind === 'talk' ? 'later' : 'ok')
   }
 }
@@ -390,3 +394,81 @@ test('계약 화면에서 역제안한 뒤에는 협상의 지금 조건으로 �
   expect(item.text).not.toContain('12340')
   expect(liveText(w, item)).toContain('12340만 달러, 9년')
 })
+
+/** 대화를 남기고 그 이벤트로 저녁 일정을 만든다 */
+function evening(...topics: TopicId[]) {
+  const w = newWorld(1)
+  const chats = topics.map(t => queueChat(w, t, `${t} 사실`))
+  w.agenda = { year: w.year, dayIndex: 0, stage: 'evening', planned: true, items: [], action: null, call: null, side: null, coached: false, report: null }
+  w.agenda.items = itemsFromEvents(w, chats.map(c => ({ kind: 'chat', chat: c.id, from: c.role, text: c.facts })))
+  return { w, chats }
+}
+test('chat 이벤트가 저녁 일정 항목이 된다', () => {
+  const { w, chats } = evening('form.shortCold', 'media.interview')
+  expect(w.agenda!.items).toMatchObject([
+    { kind: 'chat', from: 'manager', title: '성적', text: 'form.shortCold 사실', ref: chats[0].id, done: false },
+    { kind: 'chat', from: 'media', title: '인터뷰', ref: chats[1].id },
+  ])
+  expect(chatOf(w, w.agenda!.items[1])).toBe(chats[1])
+})
+test('선택지 id로 답하면 완료되고 효과가 난다', () => {
+  const { w } = evening('usage.bench')
+  const trust = npcOf(w, 'manager').trust
+  const item = currentItem(w)!
+  resolveItem(w, item.id, 'accept')
+  expect(item.done).toBe(true); expect(w.me.chats).toEqual([])
+  expect(npcOf(w, 'manager').trust).toBe(trust + 2)
+})
+test('모르는 선택지는 예외, 상태 불변', () => {
+  const { w } = evening('usage.bench')
+  const before = JSON.stringify(w)
+  for (const bad of ['ok', 'yes', 'more']) expect(() => resolveItem(w, currentItem(w)!.id, bad)).toThrow('할 수 없는 대답')
+  expect(JSON.stringify(w)).toBe(before)
+})
+test('다른 곳에서 답이 사라지면 isDone', () => {
+  const { w } = evening('usage.bench')
+  const item = currentItem(w)!
+  w.me.chats = []
+  expect(isDone(w, item)).toBe(true); expect(currentItem(w)).toBeNull()
+  expect(() => resolveItem(w, item.id, 'accept')).toThrow()
+  delete w.me.chats
+  expect(isDone(w, item)).toBe(true)
+})
+test('모든 저녁 항목을 끝내야 nextDay', () => {
+  const { w } = evening('usage.bench', 'media.interview')
+  expect(() => nextDay(w)).toThrow()
+  resolveItem(w, currentItem(w)!.id, 'accept')
+  expect(canNextDay(w)).toBe(false)
+  resolveItem(w, currentItem(w)!.id, 'quiet')
+  nextDay(w); expect(w.agenda).toBeUndefined()
+})
+test('chat 항목이 있는 저녁 일정을 저장하고 불러와도 대화가 그대로이고 한 번만 적용된다', () => {
+  const { w, chats } = evening('usage.bench')
+  const r = fromJson(toJson(w))
+  if (!r.ok) throw new Error(r.reason)
+  const l = r.world
+  expect(l.agenda).toEqual(w.agenda); expect(l.me.chats).toEqual(chats)
+  const trust = npcOf(l, 'manager').trust, item = currentItem(l)!
+  resolveItem(l, item.id, 'accept')
+  expect(() => resolveItem(l, item.id, 'accept')).toThrow()
+  expect(npcOf(l, 'manager').trust).toBe(trust + 2)
+})
+test('fastAgenda: 기용에서 멈추면 chat 항목이 있는 저녁 일정, 성적 등은 자동 처리', async () => {
+  let w = newWorld(1), stoppedFor = ''
+  const auto = () => w.news.some(n => /^(감독 성적|코치 코칭|기자 (인터뷰|논란)): /.test(n.text))
+  for (let seed = 1; seed <= 20 && !(stoppedFor === 'usage' && auto()); seed++) {
+    w = newWorld(seed); stoppedFor = ''
+    while (!(stoppedFor === 'usage' && auto()) && w.phase === 'season') {
+      delete w.agenda
+      const r = await fastAgenda(w, 'seasonEnd', D)
+      stoppedFor = r.stoppedFor
+      if (r.days === 0) break
+    }
+  }
+  expect(stoppedFor).toBe('usage'); expect(auto()).toBe(true)
+  const items = w.agenda!.items.filter(i => i.kind === 'chat')
+  expect(items.length).toBeGreaterThan(0)
+  // 남은 대화는 모두 일정에 올랐고, 가벼운 것은 남지 않는다
+  expect(w.me.chats!.map(c => c.id)).toEqual(items.map(i => i.ref))
+  expect(w.me.chats!.every(c => !TOPICS[c.topic].light)).toBe(true)
+}, 60_000)

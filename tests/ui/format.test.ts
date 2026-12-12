@@ -248,6 +248,8 @@ test('agendaLabel: 말하는 사람: 표제어, 없으면 표제어만', () => {
   const item = { id: 'a', kind: 'notice' as const, text: '', done: false }
   expect(agendaLabel({ ...item, from: 'manager', title: '기용' })).toBe('감독: 기용')
   expect(agendaLabel({ ...item, title: '팀 미팅' })).toBe('팀 미팅')
+  expect(agendaLabel({ ...item, kind: 'chat', from: 'manager', title: '성적' })).toBe('감독: 성적')
+  expect(agendaLabel({ ...item, kind: 'chat', from: 'media', title: '인터뷰' })).toBe('기자: 인터뷰')
 })
 test('choiceView: 계약 화면과 같은 버튼 이름과 결과 설명', () => {
   const w = newWorld(1)

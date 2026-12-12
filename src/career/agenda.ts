@@ -1,5 +1,6 @@
 import { teamDisplayName } from '../data/teams'
 import type { NpcRole } from '../npc/state'
+import { answerChat, TOPICS, type Chat } from './chat'
 import { askLineup, coachSession, dayBrief, fastForward, logManager, stepDay, type FastMode } from './career'
 import { respondChoice } from './choices'
 import type { DayReport } from './day'
@@ -13,7 +14,7 @@ import { respondTrade } from './trade'
 import { validateAction } from './training'
 import type { Choice, MyAction, Talk, World } from './world'
 
-export type AgendaKind = 'meeting' | 'training' | 'game' | 'notice' | 'position' | 'consent' | 'trade' | 'choice' | 'talk'
+export type AgendaKind = 'meeting' | 'training' | 'game' | 'notice' | 'position' | 'consent' | 'trade' | 'choice' | 'talk' | 'chat'
 export type AgendaItem = { id: string; kind: AgendaKind; from?: NpcRole; title: string; text: string; done: boolean; ref?: string }
 export type Agenda = {
   year: number; dayIndex: number; stage: 'morning' | 'evening'; planned: boolean; items: AgendaItem[]
@@ -21,7 +22,7 @@ export type Agenda = {
 }
 
 const TITLE: Record<AgendaKind, string> = {
-  meeting: '팀 미팅', training: '훈련', game: '경기', notice: '', position: '기용', consent: '통보', trade: '이적', choice: '계약', talk: '계약',
+  meeting: '팀 미팅', training: '훈련', game: '경기', notice: '', position: '기용', consent: '통보', trade: '이적', choice: '계약', talk: '계약', chat: '대화',
 }
 const ROLE_TITLE: Record<NpcRole, string> = { manager: '기용', coach: '코칭', medical: '부상', media: '인터뷰', front: '통보', agent: '계약' }
 const CHOICE_TEXT: Record<Choice['kind'], string> = {
@@ -120,6 +121,9 @@ async function planDay(world: World, a: Agenda, decisions: Decisions): Promise<v
   a.planned = true
 }
 
+export const chatOf = (world: World, item: AgendaItem): Chat | undefined =>
+  item.kind === 'chat' ? world.me.chats?.find(c => c.id === item.ref) : undefined
+
 /** 처리했거나, 가리키던 대기 상태가 다른 곳에서 이미 사라진 항목 */
 export function isDone(world: World, item: AgendaItem): boolean {
   if (item.done) return true
@@ -129,6 +133,7 @@ export function isDone(world: World, item: AgendaItem): boolean {
     case 'consent': return !me.pendingConsent
     case 'trade': return !me.pendingTrade
     case 'choice': return !me.choice
+    case 'chat': return !chatOf(world, item)
     case 'talk': {
       const [, teamId, kind] = item.ref!.split(':')
       return !me.talks.some(t => t.teamId === teamId && t.kind === kind && live(t))
@@ -154,10 +159,12 @@ export async function chooseTraining(world: World, action: MyAction, decisions: 
   a.items.splice(a.items.indexOf(item) + 1, 0, { id: `notice:${a.items.length}`, kind: 'notice', from: 'coach', title: ROLE_TITLE.coach, text: coach.text, done: false })
 }
 
-export function resolveItem(world: World, id: string, answer: 'ok' | 'yes' | 'no' | 'later'): void {
+export function resolveItem(world: World, id: string, answer: string): void {
   const item = currentItem(world)
   if (!item || item.id !== id) throw new Error('지금 처리할 항목이 아닙니다')
   const { kind } = item
+  // 선택지는 answerChat이 상태를 바꾸기 전에 확인한다
+  if (kind === 'chat') { answerChat(world, item.ref!, answer); item.done = true; return }
   const allowed = kind === 'position' || kind === 'consent' || kind === 'trade' ? ['yes', 'no']
     : kind === 'choice' ? ['yes', 'no', 'later']
     : kind === 'talk' ? (isFreeAgent(world) ? [] : ['ok', 'later'])
@@ -228,6 +235,8 @@ export function itemsFromEvents(world: World, events: CareerEvent[]): AgendaItem
       : me.pendingTrade && e.veto ? 'trade'
       : me.pendingConsent ? 'consent' : 'notice'
     const from = e.from ?? (e.kind === 'positionOffer' ? 'manager' : 'front')
+    const chat = e.chat ? me.chats?.find(c => c.id === e.chat) : undefined
+    if (chat) { add(items, 'chat', chat.facts, { from: chat.role, title: chat.title, ref: chat.id }); continue }
     add(items, kind, kind === 'trade' || kind === 'consent' ? pendingText(world, kind) : e.text, { from, title: kind === 'notice' ? ROLE_TITLE[from] : TITLE[kind] })
   }
   return items.slice(start)

@@ -1,6 +1,7 @@
 import { teamDisplayName } from '../../data/teams'
 import { BATTER_STYLES, PITCHER_STYLES } from '../../sim/styles'
-import { canNextDay, canPlay, currentItem, isDone, liveText, type Agenda, type AgendaItem } from '../../career/agenda'
+import { canNextDay, canPlay, chatOf, currentItem, isDone, liveText, type Agenda, type AgendaItem } from '../../career/agenda'
+import { chatLine, TOPICS, type Chat } from '../../career/chat'
 import { changeStyle, dayBrief, requestRetire, respondConsent, respondPosition, type FastMode } from '../../career/career'
 import { faOffers, isFreeAgent } from '../../career/my-contract'
 import { requestPosition } from '../../career/positions'
@@ -29,6 +30,9 @@ function lastResult(r: DayReport | null | undefined): HTMLElement | null {
   const line = g.bat ? formatBatLine(g.bat) : g.pitch ? formatPitchLine(g.pitch) : '출전하지 않았습니다'
   return h('p', {}, `${formatDate(r.dayIndex)}: ${score}${g.innings > 9 ? ` (${g.innings}회)` : ''} — ${line}`)
 }
+
+// 대사 요청이 실패해도 다시 그릴 때마다 부르지 않게
+const asked = new WeakSet<Chat>()
 
 /** 상태를 바꾸는 동작: 자동 저장까지 하고(ctx.run) 결과 문구를 보여 준다. */
 function actOf(ctx: Ctx) {
@@ -68,9 +72,13 @@ function itemPanel(ctx: Ctx, a: Agenda, item: AgendaItem): HTMLElement {
   const answer = (label: string, v: Parameters<Ctx['resolve']>[1], className?: string) => button(label, () => ctx.resolve(item.id, v), className)
   // 계약 선택은 계약 화면과 같은 설명·버튼을 쓴다
   const choice = current && item.kind === 'choice' ? choiceView(w) : null
+  const chat = current ? chatOf(w, item) : undefined
+  // 알림이 떠 있으면 미룬다(ctx.run이 알림을 지운다)
+  if (chat && chat.line === null && !busy && !ctx.ui.message && !asked.has(chat)) { asked.add(chat); queueMicrotask(() => ctx.fillLine(chat.id)) }
   const buttons = (): (HTMLElement | null)[] => {
     switch (item.kind) {
       case 'training': case 'game': return []
+      case 'chat': return TOPICS[chat!.topic].options(w, chat!).map(o => h('button', { className: 'opt', 'data-opt': o.id, disabled: busy, onclick: () => ctx.resolve(item.id, o.id) }, o.label))
       case 'position': case 'consent': case 'trade': return [answer('수락', 'yes', 'secondary'), answer('거절', 'no')]
       case 'choice': return [answer(choice!.yes, 'yes', 'secondary'), answer('거절', 'no'), answer('나중에', 'later')]
       // FA는 서명해야 하므로 넘길 수 없다
@@ -82,6 +90,7 @@ function itemPanel(ctx: Ctx, a: Agenda, item: AgendaItem): HTMLElement {
     h('h4', {}, item.from ? `${npcOf(w, item.from).name} ${ROLE_KO[item.from]}` : item.title),
     choice ? h('p', {}, h('strong', {}, choice.title)) : null,
     h('p', { className: 'agenda-text' }, choice ? choice.text : liveText(w, item)),
+    chat ? h('p', {}, `“${chatLine(chat)}”`) : null,
     item.kind === 'training' && !current && a.action ? h('p', { className: 'note' }, `선택: ${ACTION_KO[a.action.kind]}`) : null,
     current && item.kind === 'training' ? trainingPicker(ctx, a) : null,
     current ? h('div', { className: 'row' }, ...buttons()) : null)
