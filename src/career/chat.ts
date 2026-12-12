@@ -5,7 +5,9 @@ import type { CareerEvent } from './events'
 import { absDay, roll, trustHigh } from './form'
 import { addUsage, nextGameDay } from './lineup'
 import { addRisk } from './medical'
-import { TALK } from './rules'
+import { openTalk } from './negotiation'
+import { serviceYears } from './roster'
+import { ARB_MIN_SERVICE, TALK } from './rules'
 import { addBoost } from './training'
 import { addNews, clubKey, type ClubKey, type Rating, type World } from './world'
 
@@ -15,7 +17,7 @@ export type TopicId =
   | 'coach.direction' | 'coach.tech' | 'coach.position'
   | 'media.interview' | 'media.controversy'
   | 'medical.injury' | 'medical.rehab' | 'medical.fatigue' | 'medical.checkup'
-  | 'front.notice' | 'front.trade'
+  | 'front.notice' | 'front.review' | 'front.trade'
 export type Chat = { id: string; topic: TopicId; role: NpcRole; title: string; facts: string; line: string | null; ctx: Record<string, number | string>; club?: ClubKey }
 export type ChatOption = { id: string; label: string; auto?: true }
 type Topic = {
@@ -192,6 +194,19 @@ export const TOPICS: Record<TopicId, Topic> = {
     role: 'front', title: '통보', light: false, cool: null, ruleLine: '구단의 결정을 알려 드립니다.',
     options: opts(['ready', '각오를 다지겠습니다', true], ['complain', '납득하기 어렵습니다']),
     apply(w, _, id) { adjustTrust(w, 'front', id === 'ready' ? N.accept : N.refused) },
+  },
+  'front.review': {
+    role: 'front', title: '평가', light: true, cool: null, ruleLine: '지금까지의 평가를 말씀드리겠습니다.',
+    options: opts(['meet', '기대에 부응하겠습니다', true], ['better', '더 좋은 대우를 원합니다']),
+    apply(w, { ctx }, id) {
+      if (id === 'meet') return adjustTrust(w, 'front', TALK.review.meet)
+      if (!ctx.good) return adjustTrust(w, 'front', TALK.review.better)
+      const st = mine(w)
+      // 연장 요청과 같은 조건. extensionAsked는 쓰지 않는다
+      const ok = serviceYears(st) >= ARB_MIN_SERVICE && st.contract && st.contract.yearsLeft <= 2
+        && roll(w, 'review.ext', w.dayIndex) < TALK.review.p && openTalk(w, 'extension', w.me.teamId, null)
+      if (!ok) addNews(w, '지금은 연장을 논의하기 어렵다고 합니다')
+    },
   },
   'front.trade': {
     role: 'front', title: '이적', light: true, cool: TALK.cool.trade, ruleLine: '앞으로의 계획을 듣고 싶습니다.',

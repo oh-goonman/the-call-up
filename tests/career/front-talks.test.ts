@@ -3,7 +3,7 @@ import { advanceWeek, stepDay } from '../../src/career/career'
 import { answerChat, queueChat } from '../../src/career/chat'
 import { ruleDecisions } from '../../src/career/decisions'
 import { absDay, roll } from '../../src/career/form'
-import { pursueTrade, tradeTalk } from '../../src/career/front-talks'
+import { pursueTrade, reviewTalk, tradeTalk } from '../../src/career/front-talks'
 import { openTalks } from '../../src/career/talks'
 import { moveMe } from '../../src/career/offseason'
 import { OPTION_YEARS, SERVICE_DAYS_PER_YEAR } from '../../src/career/rules'
@@ -73,6 +73,11 @@ test('일정에서는 프런트: 통보 항목', async () => {
 
 const me = (w: World) => w.status[w.me.playerId]
 const club = (w: World) => clubKey(w.me.teamId, w.me.level)
+const rated = (w: World, value: number) => {
+  const p = w.players[w.me.playerId]
+  for (const set of [p.bat, p.pitch]) if (set) for (const k of Object.keys(set)) (set as unknown as Record<string, number>)[k] = value
+  return w
+}
 const benched = (w: World, n: number) => {
   w.me.log = Array.from({ length: n }, (_, d) => ({
     y: w.year, d, club: club(w), played: false, started: false, slot: null, role: null, bat: null, pitch: null,
@@ -85,6 +90,96 @@ const veteran = (w: World, wins = 24, losses = 36, years = 3) => {
   me(w).mlbDays = years * SERVICE_DAYS_PER_YEAR
   return w
 }
+
+test('중간 평가는 100일째부터 연 1회', () => {
+  const w = newWorld(1)
+  w.dayIndex = 99
+  expect(reviewTalk(w, 'mid')).toBeNull()
+  w.dayIndex = 100
+  expect(reviewTalk(w, 'mid')).toMatchObject({ topic: 'front.review', p: 1 })
+  answerChat(w, queueChat(w, 'front.review', '사실', { good: 0 }).id, 'meet')
+  w.dayIndex = 150
+  expect(reviewTalk(w, 'mid')).toBeNull()
+  w.year++
+  w.dayIndex = 100
+  expect(reviewTalk(w, 'mid')).not.toBeNull()
+})
+
+test('평가는 기량과 성적으로 갈리고 은퇴·FA에게는 없다', () => {
+  for (const [value, good, text] of [[80, 1, '기대 이상'], [20, 0, '기대 이하']] as const) {
+    const w = rated(newWorld(1), value)
+    expect(reviewTalk(w, 'end')).toMatchObject({ facts: `시즌 종료 평가: ${text}`, ctx: { good } })
+    w.dayIndex = 100
+    expect(reviewTalk(w, 'mid')!.facts).toBe(`시즌 중간 평가: ${text}`)
+  }
+  for (const out of ['retired', 'freeAgent'] as const) {
+    const w = newWorld(1)
+    w.me[out] = true
+    expect(reviewTalk(w, 'end')).toBeNull()
+  }
+})
+
+test('stepDay: 100일째 뒤 첫 경기에 중간 평가가 열린다', async () => {
+  const w = newWorld(1)
+  w.dayIndex = 100
+  for (let i = 0; i < 10 && !w.me.cool?.['front.review']; i++) await stepDay(w, { kind: 'rest' }, ruleDecisions)
+  expect(w.me.chats).toContainEqual(expect.objectContaining({ topic: 'front.review', title: '평가', role: 'front' }))
+})
+
+test('정규시즌 마지막 날에 종료 평가 항목이 생긴다', async () => {
+  const w = newWorld(1)
+  w.dayIndex = w.schedule.length - 1
+  const { events } = await stepDay(w, { kind: 'rest' }, ruleDecisions)
+  expect(w.phase).toBe('postseason')
+  const chat = w.me.chats!.find(c => c.topic === 'front.review')!
+  expect(chat.facts).toContain('시즌 종료 평가')
+  expect(events).toContainEqual(expect.objectContaining({ kind: 'chat', from: 'front', chat: chat.id }))
+})
+
+test('빠르게 넘기기는 meet으로 자동 처리', async () => {
+  const w = newWorld(1)
+  w.dayIndex = w.schedule.length - 1
+  const front = npcOf(w, 'front').trust
+  await stepDay(w, { kind: 'rest' }, ruleDecisions, { fast: true })
+  expect([npcOf(w, 'front').trust, w.me.chats?.some(c => c.topic === 'front.review'), w.me.talks]).toEqual([front + 2, false, []])
+})
+
+/** 연장 조건(서비스 3년, 잔여 2년)을 갖추고 연장 굴림이 want를 만족하는 날 */
+const extendable = (years = 3, yearsLeft = 2, want = (r: number) => r < 0.5) => {
+  const w = newWorld(1)
+  me(w).mlbDays = years * SERVICE_DAYS_PER_YEAR
+  me(w).contract = { salaryK: 1000, yearsLeft }
+  w.dayIndex = 100
+  while (!want(roll(w, 'review.ext', w.dayIndex))) w.dayIndex++
+  return w
+}
+const review = (w: World, option: 'meet' | 'better', good: 0 | 1) => answerChat(w, queueChat(w, 'front.review', '사실', { good }).id, option)
+
+test('meet은 프런트 +2, 평가가 나쁜데 better면 -5', () => {
+  for (const [option, delta] of [['meet', 2], ['better', -5]] as const) {
+    const w = extendable(), front = npcOf(w, 'front').trust
+    review(w, option, 0)
+    expect([npcOf(w, 'front').trust, w.me.talks]).toEqual([front + delta, []])
+  }
+})
+
+test('평가가 좋고 조건과 굴림이 맞으면 연장 협상이 열린다', () => {
+  const w = extendable(), front = npcOf(w, 'front').trust
+  review(w, 'better', 1)
+  expect(w.me.talks).toMatchObject([{ kind: 'extension', teamId: w.me.teamId, state: 'open', deadlineWeek: null }])
+  expect([w.me.extensionAsked, npcOf(w, 'front').trust]).toEqual([0, front])
+})
+
+test('연장 조건이 안 되면 신뢰는 그대로이고 소식만 남는다', () => {
+  const talking = extendable()
+  review(talking, 'better', 1)
+  for (const w of [extendable(3, 3), extendable(2), extendable(3, 2, r => r >= 0.5), talking]) {
+    const talks = structuredClone(w.me.talks), front = npcOf(w, 'front').trust
+    review(w, 'better', 1)
+    expect([w.me.talks, npcOf(w, 'front').trust]).toEqual([talks, front])
+    expect(w.news.some(n => n.text === '지금은 연장을 논의하기 어렵다고 합니다')).toBe(true)
+  }
+})
 
 test('tradeTalk 조건', () => {
   expect(tradeTalk(newWorld(1))).toBeNull()

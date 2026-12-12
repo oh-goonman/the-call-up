@@ -147,6 +147,7 @@ export const TALK = {
     front: -8, manager: -5, stay: 2,
     days: 30, every: 7, weekday: 3, tryP: 0.35,                   // 요청 중에는 dayIndex % every === weekday인 날 tryP로 시도
   },
+  review: { day: 100, meet: 2, better: -5, p: 0.5 },             // 시즌 평가. p는 연장 협상이 열릴 확률
   medical: {
     rush: { mult: 0.75, risk: 1.6, days: 30 },                 // 복귀를 앞당기면 남은 일수가 줄고, 복귀 뒤 위험이 오른다
     longDays: 30,                                              // 긴 부상: 재활 대화와 복귀 뒤 적응 기간

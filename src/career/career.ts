@@ -25,7 +25,7 @@ import { positionCandidates } from './positions'
 import { playPostseasonDay, postseasonTeams, seedPostseason, seriesGame } from './postseason'
 import { canTradeMe, runTrades } from './trade'
 import { bodyTalks, onInjury, onRecovery } from './medical'
-import { pursueTrade, tradeTalk } from './front-talks'
+import { pursueTrade, reviewTalk, tradeTalk } from './front-talks'
 import { queueChat } from './chat'
 import { coachTalks, longSlump, managerTalks, mediaTalks, openTalks } from './talks'
 import { CBT_HARD_OVER_K, CBT_THRESHOLD_K, GM_INTERVAL_DAYS, MANAGER_LOG_LIMIT, POSITION_KO } from './rules'
@@ -253,6 +253,7 @@ export async function stepDay(world: World, action: MyAction, decisions: Decisio
     world.postseason = seedPostseason(world)
     if (me.level === 'MLB' && postseasonTeams(world.postseason).includes(me.teamId)) note('postseason', '팀이 포스트시즌에 진출했습니다')
     note('phase', '정규시즌이 끝났습니다')
+    events.push(...openTalks(world, [reviewTalk(world, 'end')].flatMap(p => p ?? []), { fast: !!o.fast, day: world.dayIndex }))
   } else if (world.phase === 'postseason' && world.postseason!.round === 'done') {
     const before = me.awards.length
     if (awardPpi(world, computeAwards(world)).includes(me.teamId)) note('news', '유망주 승격 보상: 드래프트 지명권을 받았습니다')
@@ -274,7 +275,7 @@ export async function stepDay(world: World, action: MyAction, decisions: Decisio
   pruneEffects(world)
   // 팀·레벨 이동까지 끝난 뒤에 연다. 기록은 옮기기 전 클럽의 것이라 옮긴 날은 판정하지 않는다
   if (report && world.phase === 'season' && clubKey(me.teamId, me.level) === startClub)
-    events.push(...openTalks(world, [...managerTalks(world, report), ...coachTalks(world, report), ...mediaTalks(world, report, t, longSlump(world)), ...bodyTalks(world, report), ...[tradeTalk(world)].flatMap(p => p ?? [])], { fast: !!o.fast, day: report.dayIndex }))
+    events.push(...openTalks(world, [...managerTalks(world, report), ...coachTalks(world, report), ...mediaTalks(world, report, t, longSlump(world)), ...bodyTalks(world, report), ...[report.myGame ? reviewTalk(world, 'mid') : null, tradeTalk(world)].flatMap(p => p ?? [])], { fast: !!o.fast, day: report.dayIndex }))
   return { report, events }
 }
 
