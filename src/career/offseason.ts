@@ -7,7 +7,7 @@ import { BASE_DIST, BATTER_STYLES, PITCHER_STYLES } from '../sim/styles'
 import type { BatterStyles, PitcherStyles, Player } from '../sim/types'
 import { noteFront, adjustTrust, remember } from '../npc/state'
 import type { Decisions } from './decisions'
-import type { CareerEvent } from './events'
+import { isTurning, type CareerEvent } from './events'
 import { runIntlSigning } from './draft'
 import { jitterDist } from './generate'
 import { forceRetire, growWorld } from './growth'
@@ -99,7 +99,7 @@ export function respondConsent(world: World, accept: boolean): void {
   const st = world.status[world.me.playerId]
   if (world.forty[world.me.teamId].includes(world.me.playerId) && optionsLeft(st) === 0) { addNews(world, '옵션이 남지 않아 강등할 수 없습니다'); return }
   moveMe(world, c.to, true); noteFront(world, 'demote')
-  addNews(world, `${teamDisplayName(world.me.teamId, world.me.level)}(으)로 내려갑니다. 동의했습니다`)
+  addNews(world, `${teamDisplayName(world.me.teamId, world.me.level)}(으)로 내려갑니다. 동의했습니다`, undefined, true)
 }
 
 export function respondPosition(world: World, accept: boolean): void {
@@ -121,7 +121,7 @@ export function changeAgent(world: World, index: 0 | 1 | 2): { ok: boolean; reas
 export function requestRetire(world: World): void {
   world.me.retired = true; world.me.freeAgent = false; world.me.talks = []; world.me.choice = null; world.me.pendingTrade = null
   payOutstanding(world)
-  addNews(world, '은퇴를 선언했습니다')
+  addNews(world, '은퇴를 선언했습니다', undefined, true)
 }
 
 /** 구단의 6개 클럽 선수를 다시 나눈다: 투수는 가치순으로 위 레벨부터, 야수는 포지션 슬롯별 최고. 내 선수는 자기 클럽에 그대로 있다. */
@@ -221,7 +221,7 @@ function noteRule5(world: World, note: (kind: CareerEvent['kind'], text: string)
 export async function advanceWeek(world: World, decisions: Decisions): Promise<CareerEvent[]> {
   if (world.me.retired || world.phase !== 'offseason') return []
   const events: CareerEvent[] = []
-  const note = (kind: CareerEvent['kind'], text: string, from?: CareerEvent['from'], veto?: true) => { addNews(world, text, kind === 'trade' || kind === 'dfa' || veto ? 'transfer' : undefined); events.push({ kind, text, from, ...(veto && { veto }) }) }
+  const note = (kind: CareerEvent['kind'], text: string, from?: CareerEvent['from'], veto?: true) => { addNews(world, text, kind === 'trade' || kind === 'dfa' || veto ? 'transfer' : undefined, !veto && isTurning(kind)); events.push({ kind, text, from, ...(veto && { veto }) }) }
   const week = world.offseasonWeek
   events.push(...closeTalks(world, week))
   if (week === 0) note('news', `${world.year}년 시상식이 끝났습니다`)
@@ -234,7 +234,7 @@ export async function advanceWeek(world: World, decisions: Decisions): Promise<C
       : '옵트아웃으로 FA가 될 수 있습니다. 다음 주까지 답하지 않으면 계약을 유지합니다')
     if (world.me.choice?.kind === 'qo') note('offer', '구단이 퀄리파잉 오퍼를 제시했습니다. 다음 주까지 답하지 않으면 거절합니다')
     if (world.me.talks.some(t => t.kind === 'arbitration' && t.state === 'open')) note('offer', '구단이 연봉 조정 금액을 제출했습니다')
-    if (isFreeAgent(world)) { note('news', 'FA 자격을 얻었습니다'); tagTransfer(world) }
+    if (isFreeAgent(world)) { note('news', 'FA 자격을 얻었습니다'); tagTransfer(world); world.news.at(-1)!.turning = true }
     if (!world.me.retired) { note('news', `계약 정산: 재계약 ${c.renewed.length}명, 연봉 조정 ${c.arbitrated.length}명, 논텐더 ${c.nonTendered.length}명, FA ${c.freeAgents.length}명`); tagTransfer(world) }
   } else if (week === 2) {
     const arbOpen = () => world.me.talks.some(t => t.kind === 'arbitration' && t.state === 'open')

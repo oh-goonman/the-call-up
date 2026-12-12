@@ -115,6 +115,6 @@ export function respondTrade(world: World, accept: boolean): boolean {
     return false
   }
   moveByTrade(world, t.swapped)
-  addNews(world, `${teamDisplayName(t.to, lv)}(으)로 트레이드됐습니다. 동의했습니다`, 'transfer')
+  addNews(world, `${teamDisplayName(t.to, lv)}(으)로 트레이드됐습니다. 동의했습니다`, 'transfer', true)
   return true
 }

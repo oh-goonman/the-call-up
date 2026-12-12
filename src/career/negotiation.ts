@@ -75,7 +75,7 @@ export function sign(world: World, talk: Talk, terms: Terms, how: string): void 
   // 새 계약을 지난 거부 선택으로 버리지 못하게
   if (world.me.choice?.kind === 'outright' || world.me.choice?.kind === 'minorOptout' || world.me.choice?.kind === 'minorFA') world.me.choice = null
   addSigningBonus(world, terms)
-  addNews(world, `${teamDisplayName(talk.teamId, 'MLB')}와 ${how}: 연봉 ${Math.round(terms.salaryK / 10)}만 달러에 ${terms.years}년 계약했습니다`, 'transfer')
+  addNews(world, `${teamDisplayName(talk.teamId, 'MLB')}와 ${how}: 연봉 ${Math.round(terms.salaryK / 10)}만 달러에 ${terms.years}년 계약했습니다`, 'transfer', true)
 }
 
 /** 내 요구를 한 번 낸다. 합의·결렬은 규칙이 정하고, decisions는 한도 안의 역제안과 대사만 정한다. */

@@ -8,3 +8,6 @@ export const STOP_KINDS: CareerEvent['kind'][] = ['injury', 'promotion', 'demoti
 export function stopEvent(events: CareerEvent[]): CareerEvent | null {
   return events.find(e => STOP_KINDS.includes(e.kind)) ?? null
 }
+
+/** 소식함에 남는 전환점 이벤트 */
+export const isTurning = (kind: CareerEvent['kind']): boolean => ['promotion', 'demotion', 'dfa', 'trade', 'retired'].includes(kind)

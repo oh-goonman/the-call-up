@@ -108,9 +108,8 @@ export function standingsRows(world: World, level: Level, league: 'AL' | 'NL'): 
 }
 
 const NPC_ORDER: NpcRole[] = ['manager', 'coach', 'medical', 'front', 'media']
-/** 감독 대사와 소식을 합쳐 최신이 앞. 같은 날은 감독 대사가 먼저 일어난 것으로 친다(안정 정렬). */
-export const inboxItems = (world: World): NewsItem[] =>
-  [...(world.me.managerLog ?? []), ...world.news.filter(n => n.kind !== 'transfer')].sort((a, b) => a.year - b.year || a.dayIndex - b.dayIndex).reverse()
+/** 소식함: 커리어의 전환점만, 최신이 위 */
+export const inboxItems = (world: World): NewsItem[] => world.news.filter(n => n.turning).reverse()
 
 /** 소식함의 NPC 표: 소속 팀 기준 5역할. 처음 보는 NPC는 이때 만들어진다. */
 export function formatNpcRows(world: World): { role: string; name: string; trust: number }[] {
@@ -125,6 +124,20 @@ export function settingsErrors(s: LlmSettings): string[] {
   if (!s.ollamaModel.trim()) out.push('Ollama 모델 이름이 비어 있습니다.')
   if (!s.geminiModel.trim()) out.push('Gemini 모델 이름이 비어 있습니다.')
   return out
+}
+
+export const PHASE_KO = { season: '정규시즌', postseason: '포스트시즌', offseason: '비시즌' } as const
+
+/** 첫 화면의 '이어하기' 옆에 보이는 저장 요약 */
+export function saveSummary(world: World): { teamId: string; player: string; team: string; when: string } {
+  const me = world.players[world.me.playerId]
+  const day = world.agenda?.stage === 'evening' ? world.agenda.dayIndex : world.dayIndex
+  return {
+    teamId: world.me.teamId,
+    player: `${me.name} (${me.position === 'P' ? '투수' : POSITION_KO[me.position]}, ${me.age}세)`,
+    team: world.me.retired ? '은퇴' : world.me.freeAgent ? 'FA' : teamDisplayName(world.me.teamId, world.me.level),
+    when: world.phase === 'offseason' ? `${world.year}년 · 비시즌 ${world.offseasonWeek + 1}/6주` : `${world.year}년 ${formatDate(day)} · ${PHASE_KO[world.phase]}`,
+  }
 }
 
 export const NATIONALITY_KO: Record<Nationality, string> = {

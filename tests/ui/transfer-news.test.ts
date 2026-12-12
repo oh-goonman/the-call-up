@@ -5,11 +5,11 @@ import { addNews } from '../../src/career/world'
 import { inboxItems, transferItems } from '../../src/ui/format'
 import { newWorld } from '../career/fixtures'
 
-test('이적 소식은 이적시장에만, 나머지는 소식함에만 나온다', () => {
+test('이적 소식은 이적시장에만 나온다', () => {
   const w = newWorld(1)
-  addNews(w, '일반 소식'); addNews(w, '이적 소식', 'transfer')
+  addNews(w, '전환점', undefined, true); addNews(w, '이적 소식', 'transfer')
   expect(transferItems(w).map(n => n.text)).toEqual(['이적 소식'])
-  expect(inboxItems(w).map(n => n.text)).toContain('일반 소식')
+  expect(inboxItems(w).map(n => n.text)).toContain('전환점')
   expect(inboxItems(w).map(n => n.text)).not.toContain('이적 소식')
 })
 

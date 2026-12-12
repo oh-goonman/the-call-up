@@ -52,7 +52,7 @@ export function acceptCandidate(world: World, playerId: string, c: PositionCandi
   } else if (!st.practice.includes(c.position)) st.practice.push(c.position)
   if (playerId === world.me.playerId) {
     world.me.pendingOffer = null
-    addNews(world, c.kind === 'change' ? `${POSITION_KO[c.position]}로 포지션을 바꿨습니다` : `${POSITION_KO[c.position]} 연습을 시작합니다`)
+    addNews(world, c.kind === 'change' ? `${POSITION_KO[c.position]}로 포지션을 바꿨습니다` : `${POSITION_KO[c.position]} 연습을 시작합니다`, undefined, c.kind === 'change')
   }
 }
 

@@ -15,12 +15,11 @@ import type { FieldPosition } from '../../sim/types'
 import type { Ctx } from '../app'
 import { h } from '../dom'
 import { emblem } from '../emblem'
-import { ACTION_KO, agendaLabel, AXIS_KO, choiceView, dayAction, fieldingOptions, formatBatLine, formatDate, formatPitchLine, serviceLabel, contractLine } from '../format'
+import { ACTION_KO, agendaLabel, AXIS_KO, choiceView, dayAction, fieldingOptions, formatBatLine, formatDate, formatPitchLine, PHASE_KO, serviceLabel, contractLine } from '../format'
 
 const KINDS = Object.keys(ACTION_KO) as MyAction['kind'][]
 const FIELD: FieldPosition[] = ['C', '1B', '2B', '3B', 'SS', 'LF', 'CF', 'RF']
 const FAST: [FastMode, string][] = [['nextGame', '다음 경기까지'], ['week', '1주'], ['nextEvent', '다음 이벤트까지'], ['seasonEnd', '시즌 끝까지']]
-const PHASE_KO = { season: '정규시즌', postseason: '포스트시즌', offseason: '비시즌' } as const
 
 function lastResult(r: DayReport | null | undefined): HTMLElement | null {
   if (!r?.myGame) return null

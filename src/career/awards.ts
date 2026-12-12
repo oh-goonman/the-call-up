@@ -69,7 +69,7 @@ export function selectAllStars(world: World): { AL: string[]; NL: string[] } {
 export function playAllStarGame(world: World): { alRuns: number; nlRuns: number } {
   const stars = selectAllStars(world)
   world.allStars = stars
-  if (stars.AL.concat(stars.NL).includes(world.me.playerId)) addNews(world, '올스타에 선정됐습니다')
+  if (stars.AL.concat(stars.NL).includes(world.me.playerId)) addNews(world, '올스타에 선정됐습니다', undefined, true)
   const g = simulateGame({
     home: buildSideFrom(world, stars.NL, 'NL', world.dayIndex), away: buildSideFrom(world, stars.AL, 'AL', world.dayIndex),
     weather: INDOOR, postseason: false,
@@ -84,7 +84,7 @@ export function computeAwards(world: World): AwardResult[] {
   const give = (lg: LeagueId, id: string, name: string) => {
     if (id !== me.playerId) return
     me.awards.push(`${world.year} ${lg} ${name}`)
-    addNews(world, `${world.year}년 ${lg} ${name}을(를) 수상했습니다`)
+    addNews(world, `${world.year}년 ${lg} ${name}을(를) 수상했습니다`, undefined, true)
   }
   for (const league of LEAGUES) {
     const ids = mlbIds(world, league)

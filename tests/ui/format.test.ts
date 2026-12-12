@@ -1,4 +1,4 @@
-import { agendaLabel, choiceView, ratingRows, STOP_KO, inboxItems, dayAction, fieldingOptions, formatBatLine, formatDate, formatPitchLine, levelLabel, ratingLabel, contractLine, faRows, formatEntry, formatSalary, payrollRows, rosterRows, serviceLabel, standingsRows } from '../../src/ui/format'
+import { agendaLabel, choiceView, ratingRows, STOP_KO, dayAction, fieldingOptions, formatBatLine, formatDate, formatPitchLine, levelLabel, ratingLabel, contractLine, faRows, formatEntry, formatSalary, payrollRows, rosterRows, serviceLabel, standingsRows } from '../../src/ui/format'
 import { emptyStat } from '../../src/career/world'
 import { TEAMS } from '../../src/data/teams'
 import { newWorld } from '../career/fixtures'
@@ -220,13 +220,6 @@ test('fieldingOptions: 지정 안 함 + 8개 포지션과 숙련도, 투수는 �
   expect(opts[0]).toEqual(['', '지정 안 함'])
   expect(opts).toContainEqual(['2B', '2루수 (숙련 80)'])
   expect(fieldingOptions({ ...me, posSkill: null })).toEqual([])
-})
-test('inboxItems: 감독 대사와 소식을 날짜순으로 섞고 최신이 앞, managerLog가 없어도 된다', () => {
-  const w = newWorld(1)
-  w.news = [{ year: 2027, dayIndex: 1, text: 'n1' }, { year: 2027, dayIndex: 5, text: 'n5' }]
-  expect(inboxItems(w).map(x => x.text)).toEqual(['n5', 'n1'])
-  w.me.managerLog = [{ year: 2027, dayIndex: 5, text: 'm5' }, { year: 2027, dayIndex: 3, text: 'm3' }]
-  expect(inboxItems(w).map(x => x.text)).toEqual(['n5', 'm5', 'm3', 'n1'])
 })
 
 test('ratingRows: 입단·지난 시즌 대비 차이, 기준이 없으면 -', () => {

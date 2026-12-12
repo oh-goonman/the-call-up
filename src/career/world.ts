@@ -45,7 +45,7 @@ export type PlayerStatus = {
 }
 export type StatLine = { g: number; gs: number; bat: BattingLine; pitch: PitchingLine; field: number }
 export type Standing = { w: number; l: number; rs: number; ra: number }
-export type NewsItem = { year: number; dayIndex: number; text: string; kind?: 'transfer'; read?: true }   // transfer는 이적시장 화면에 나온다
+export type NewsItem = { year: number; dayIndex: number; text: string; kind?: 'transfer'; read?: true; turning?: true }   // transfer는 이적시장 화면에 나온다
 export type MyAction =
   | { kind: 'batting' } | { kind: 'fielding'; position?: FieldPosition } | { kind: 'conditioning' }
   | { kind: 'pitching' } | { kind: 'rest' } | { kind: 'coach' }
@@ -180,8 +180,9 @@ export function statOf(world: World, id: string): StatLine {
   return (world.stats[id] ??= emptyStat())
 }
 
-export function addNews(world: World, text: string, kind?: NewsItem['kind']): void {
-  world.news.push({ year: world.year, dayIndex: world.dayIndex, text, ...(kind && { kind }) })
+/** turning: 커리어의 전환점. 소식함에는 이것만 나온다 */
+export function addNews(world: World, text: string, kind?: NewsItem['kind'], turning?: boolean): void {
+  world.news.push({ year: world.year, dayIndex: world.dayIndex, text, ...(kind && { kind }), ...(turning && { turning }) })
   if (world.news.length > NEWS_LIMIT) world.news.splice(0, world.news.length - NEWS_LIMIT)
 }
 
@@ -276,7 +277,7 @@ export function createWorld(input: { seed: number; me: MyPlayerInput }): World {
   const club = teamDisplayName(team.id, level)
   addNews(world, entry.kind === 'draft' ? `${club}에 전체 ${entry.pick}순위(${entry.round}라운드)로 지명되어 입단했습니다`
     : entry.kind === 'intl' ? `${club} 구단과 국제 계약을 맺고 입단했습니다`
-    : `${club}에 입단했습니다`)
+    : `${club}에 입단했습니다`, undefined, true)
   world.me.startRatings = myRatings(world)
   world.rngState = rng.getState()
   markPpi(world)
