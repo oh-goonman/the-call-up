@@ -4,6 +4,7 @@ import type { Decisions } from './decisions'
 import type { CareerEvent } from './events'
 import { absDay, roll, trustHigh } from './form'
 import { addUsage, nextGameDay } from './lineup'
+import { addRisk } from './medical'
 import { TALK } from './rules'
 import { addBoost } from './training'
 import { addNews, clubKey, type ClubKey, type Rating, type World } from './world'
@@ -13,12 +14,13 @@ export type TopicId =
   | 'form.shortCold' | 'form.shortHot' | 'form.longCold' | 'form.longHot'
   | 'coach.direction' | 'coach.tech' | 'coach.position'
   | 'media.interview' | 'media.controversy'
-  | 'medical.injury' | 'medical.rehab'
+  | 'medical.injury' | 'medical.rehab' | 'medical.fatigue' | 'medical.checkup'
 export type Chat = { id: string; topic: TopicId; role: NpcRole; title: string; facts: string; line: string | null; ctx: Record<string, number | string>; club?: ClubKey }
 export type ChatOption = { id: string; label: string; auto?: true }
 type Topic = {
   role: NpcRole; title: string; light: boolean; cool: number | null; ruleLine: string
   stop?: CareerEvent['kind'] // 가볍지 않은 대화의 이벤트 종류. 기본 'usage'
+  skipFast?: true // 빠르게 넘길 때는 만들지 않는다
   options(world: World, chat: Chat): ChatOption[]
   apply(world: World, chat: Chat, optionId: string): void
 }
@@ -165,6 +167,24 @@ export const TOPICS: Record<TopicId, Topic> = {
       else injury.daysLeft = roll(w, 'rehab.hard', w.dayIndex) < M.hard.p
         ? Math.min(injury.spec.maxDays, Math.round(injury.daysLeft * M.hard.worse))
         : Math.max(1, Math.round(injury.daysLeft * M.hard.better))
+    },
+  },
+  'medical.fatigue': {
+    role: 'medical', title: '몸 관리', light: true, cool: M.fatigue.cool, ruleLine: '몸이 많이 지쳐 있습니다.', skipFast: true,
+    options: opts(['rest', '쉬겠습니다'], ['fine', '괜찮습니다', true]),
+    apply(w, _, id) {
+      if (id === 'fine') addRisk(w, M.fatigue.risk, M.fatigue.days)
+      else { addUsage(w, { sit: [nextGame(w)] }); tire(w, N.restFatigue) }
+    },
+  },
+  'medical.checkup': {
+    role: 'medical', title: '몸 관리', light: true, cool: null, ruleLine: '정기 검진 결과를 말씀드리겠습니다.',
+    options: opts(['same', '지금처럼 하겠습니다', true], ['program', '관리 프로그램을 받겠습니다']),
+    apply(w, _, id) {
+      if (id !== 'program') return
+      const { train, risk, days } = M.checkup
+      addBoost(w, { rating: 'all', mult: train, until: until(w, days) })
+      addRisk(w, risk, days)
     },
   },
 }

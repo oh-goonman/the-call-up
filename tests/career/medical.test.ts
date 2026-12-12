@@ -4,11 +4,12 @@ import { fastAgenda } from '../../src/career/agenda'
 import { stepDay } from '../../src/career/career'
 import { answerChat, queueChat, TOPICS } from '../../src/career/chat'
 import { ruleDecisions } from '../../src/career/decisions'
-import { addRisk, injuryRisk, onInjury, onRecovery, rehabTalk } from '../../src/career/medical'
-import { openTalks } from '../../src/career/talks'
+import { addRisk, bodyTalks, injuryRisk, onInjury, onRecovery, rehabTalk } from '../../src/career/medical'
+import { openTalks, type Pending } from '../../src/career/talks'
 import type { World } from '../../src/career/world'
 import { fromJson, toJson } from '../../src/save'
 import { rollInjury } from '../../src/career/status'
+import type { DayReport } from '../../src/career/day'
 import { addBoost, applyAction, pruneEffects } from '../../src/career/training'
 import { createRng } from '../../src/sim/rng'
 import { newWorld } from './fixtures'
@@ -190,4 +191,88 @@ test('빠르게 넘기기는 부상에서 멈추고 대답이 일정에 남는�
   expect(r.world.me.health).toEqual(w.me.health)
   const chat = r.world.me.chats!.find(c => c.topic === 'medical.injury')!
   expect(TOPICS[chat.topic].options(r.world, chat).map(o => o.label)).toEqual(['완전히 낫고 돌아오겠습니다', '빨리 복귀하겠습니다'])
+})
+
+/** 그날 내 클럽 경기가 있었던 것으로 친다 */
+const reportOn = (w: World, day = w.dayIndex) => ({ dayIndex: day, myGame: { postponed: false } }) as DayReport
+const body = (w: World, day = w.dayIndex) => { w.dayIndex = day; return bodyTalks(w, reportOn(w)).map(p => p.topic) }
+const chatOn = (w: World, topic: 'medical.fatigue' | 'medical.checkup', id: string) => answerChat(w, queueChat(w, topic, '사실').id, id)
+
+test('피로 80부터, 10일 안에는 다시 나오지 않는다', () => {
+  const w = newWorld(1)
+  st(w).fatigue = 79
+  expect(body(w)).toEqual([])
+  st(w).fatigue = 80
+  expect(body(w)).toEqual(['medical.fatigue'])
+  w.me.cool = { 'medical.fatigue': absDay(w) - 9 }
+  expect(body(w)).toEqual([])
+  w.me.cool = { 'medical.fatigue': absDay(w) - 10 }
+  expect(body(w)).toEqual(['medical.fatigue'])
+})
+test('쉬겠습니다는 다음 경기 선발 제외와 피로 감소, 괜찮습니다는 3일 위험', () => {
+  const a = newWorld(1)
+  st(a).fatigue = 85
+  chatOn(a, 'medical.fatigue', 'rest')
+  expect(st(a).fatigue).toBe(65)
+  expect(a.me.usage!.sit).toHaveLength(1)
+  expect(injuryRisk(a)).toBe(1)
+  const b = newWorld(1)
+  chatOn(b, 'medical.fatigue', 'fine')
+  expect(injuryRisk(b)).toBe(1.5)
+  expect(b.me.health!.risk).toEqual([{ mult: 1.5, until: absDay(b) + 3 }])
+})
+test('검진은 30일째부터, 60~74일 간격, 해가 바뀌면 다시', () => {
+  const w = newWorld(1)
+  expect(body(w, 29)).toEqual([])
+  expect(body(w, 30)).toEqual(['medical.checkup'])
+  queueChat(w, 'medical.checkup', '사실')
+  expect(body(w, 30 + 59)).toEqual([])
+  expect(body(w, 30 + 74)).toEqual(['medical.checkup'])
+  expect(bodyTalks(w, { ...reportOn(w), myGame: null })).toEqual([])
+  w.year++
+  expect(body(w, 29)).toEqual([])
+  expect(body(w, 30)).toEqual(['medical.checkup'])
+})
+test('관리 프로그램은 21일 훈련 효과와 위험을 줄이고, 지금처럼은 변화 없음', () => {
+  const a = newWorld(1)
+  chatOn(a, 'medical.checkup', 'program')
+  expect(a.me.boosts).toEqual([{ rating: 'all', mult: 0.6, until: absDay(a) + 21 }])
+  expect(a.me.health!.risk).toEqual([{ mult: 0.7, until: absDay(a) + 21 }])
+  const b = newWorld(1)
+  chatOn(b, 'medical.checkup', 'same')
+  expect([b.me.boosts, b.me.health]).toEqual([undefined, undefined])
+})
+test('부상·IL이면 피로·검진이 없다', () => {
+  const w = newWorld(1)
+  w.dayIndex = 40
+  st(w).fatigue = 90
+  st(w).il = { sinceDay: 30, minDays: 10, long: false }
+  expect(body(w)).toEqual([])
+  st(w).il = null
+  hurt(w, 20, { total: 40 })
+  expect(body(w)).toEqual(['medical.rehab'])
+})
+test('빠르게 넘기기는 피로 대화를 만들지 않고 검진은 자동', () => {
+  const w = newWorld(1)
+  w.dayIndex = 30
+  st(w).fatigue = 90
+  const events = openTalks(w, bodyTalks(w, reportOn(w)), { fast: true, day: 30 })
+  expect([events, w.me.chats]).toEqual([[], []])
+  expect(w.me.cool).toEqual({ 'medical.checkup': absDay(w) })
+  expect(injuryRisk(w)).toBe(1)
+})
+test('하루 두 개 제한과 순서: 성적·코칭·검진이 같은 날이면 성적·코칭만', () => {
+  const w = newWorld(1)
+  const found: Pending[] = (['medical.checkup', 'media.controversy', 'coach.tech', 'form.shortCold'] as const).map(topic => ({ topic, facts: '사실', p: 1 }))
+  openTalks(w, found, { fast: false, day: w.dayIndex })
+  expect(w.me.chats!.map(c => c.topic)).toEqual(['form.shortCold', 'coach.tech'])
+  w.me.chats = []
+  openTalks(w, found.slice(0, 3), { fast: false, day: w.dayIndex })
+  expect(w.me.chats!.map(c => c.topic)).toEqual(['coach.tech', 'medical.checkup'])
+})
+test('stepDay가 검진 대화를 연다', async () => {
+  const w = newWorld(1)
+  w.dayIndex = 30
+  for (let i = 0; i < 6 && !w.me.cool?.['medical.checkup']; i++) await stepDay(w, { kind: 'rest' }, ruleDecisions)
+  expect(w.me.cool?.['medical.checkup']).toBeDefined()
 })

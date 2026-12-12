@@ -1,4 +1,6 @@
-import { absDay } from './form'
+import { isCool } from './chat'
+import type { DayReport } from './day'
+import { absDay, roll } from './form'
 import { TALK } from './rules'
 import type { Pending } from './talks'
 import type { World } from './world'
@@ -37,4 +39,25 @@ export function rehabTalk(world: World): Pending | null {
   const injury = world.status[world.me.playerId].injury, care = world.me.health?.injury
   if (!injury || !care || care.rehab || care.total < TALK.medical.longDays || injury.daysLeft > care.total / 2) return null
   return { topic: 'medical.rehab', facts: `${injury.name}: 재활 절반이 지났습니다. 약 ${injury.daysLeft}일 남았습니다.`, p: 1 }
+}
+
+/** 검진일: 시즌 from일째 뒤의 첫 경기, 그 뒤 gap~gap+spread-1일마다. 지난해 검진은 없던 것으로 친다 */
+function checkupDue(world: World, report: DayReport): boolean {
+  if (!report.myGame || report.myGame.postponed || report.dayIndex < TALK.medical.checkup.from) return false
+  const last = world.me.cool?.['medical.checkup']
+  if (last === undefined || Math.floor(last / 1000) !== world.year) return true
+  const { gap, spread } = TALK.medical.checkup
+  return absDay(world) - last >= gap + Math.floor(roll(world, 'checkupgap', last % 1000) * spread)
+}
+
+/** 부상이면 재활만, 건강하고 IL이 아니면 피로·검진 */
+export function bodyTalks(world: World, report: DayReport): Pending[] {
+  const st = world.status[world.me.playerId]
+  if (st.injury) return [rehabTalk(world)].flatMap(p => p ?? [])
+  if (st.il) return []
+  const found: Pending[] = []
+  if (st.fatigue >= TALK.medical.fatigue.from && !isCool(world, 'medical.fatigue', world.dayIndex))
+    found.push({ topic: 'medical.fatigue', facts: `피로가 ${Math.round(st.fatigue)}까지 쌓였습니다.`, p: 1 })
+  if (checkupDue(world, report)) found.push({ topic: 'medical.checkup', facts: '정기 검진을 받았습니다.', p: 1 })
+  return found
 }

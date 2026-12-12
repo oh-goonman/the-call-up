@@ -164,13 +164,14 @@ export function mediaTalks(world: World, report: DayReport, tone: 'great' | 'bad
   return found
 }
 
-/** 가벼운 대화를 남기는 순서: 성적, 코칭, 논란, 인터뷰 */
-const rank = (t: TopicId) => t.startsWith('form.') ? 0 : t.startsWith('coach.') ? 1 : t === 'media.controversy' ? 2 : 3
+/** 가벼운 대화를 남기는 순서: 성적, 코칭, 몸 관리, 평가, 이적, 논란. 나머지(인터뷰)는 맨 뒤 */
+const RANK = ['form.', 'coach.', 'medical.', 'front.review', 'front.trade', 'media.controversy']
+const rank = (t: TopicId) => { const i = RANK.findIndex(prefix => t.startsWith(prefix)); return i < 0 ? RANK.length : i }
 
 /** day는 방금 치른 경기의 dayIndex. 빠르게 넘기기면 가벼운 대화는 바로 자동 대답한다 */
 export function openTalks(world: World, found: Pending[], o: { fast: boolean; day: number }): CareerEvent[] {
   if (world.me.chats) world.me.chats = world.me.chats.filter(c => !chatGone(world, c))
-  const fresh = found.filter(p => !world.me.chats?.some(c => c.topic === p.topic))
+  const fresh = found.filter(p => !(o.fast && TOPICS[p.topic].skipFast) && !world.me.chats?.some(c => c.topic === p.topic))
   const passed = fresh.filter(p => roll(world, p.topic, o.day) < ('p' in p ? p.p : fireP(p.sev))) // 떨어진 것은 두 개 자리를 차지하지 않는다
   const light = passed.filter(p => TOPICS[p.topic].light).sort((a, b) => rank(a.topic) - rank(b.topic)).slice(0, TALK.lightPerDay)
   const events: CareerEvent[] = []

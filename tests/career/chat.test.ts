@@ -152,7 +152,7 @@ const AUTO: Record<TopicId, string> = {
   'form.shortCold': 'more', 'form.shortHot': 'team', 'form.longCold': 'stay', 'form.longHot': 'same',
   'coach.direction': 'weak', 'coach.tech': 'follow', 'coach.position': 'continue',
   'media.interview': 'quiet', 'media.controversy': 'quiet',
-  'medical.injury': 'full', 'medical.rehab': 'slow',
+  'medical.injury': 'full', 'medical.rehab': 'slow', 'medical.fatigue': 'fine', 'medical.checkup': 'same',
 }
 test.each([[HIGH, 'stay'], [LOW, 'lower']])('장기 부진의 자동 대답은 신뢰 %i이면 %s, 나머지 주제는 고정', (trust, longCold) => {
   const w = newWorld(1)

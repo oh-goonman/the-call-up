@@ -147,5 +147,7 @@ export const TALK = {
     longDays: 30,                                              // 긴 부상: 재활 대화와 복귀 뒤 적응 기간
     rust: { normal: 10, slow: 3 },
     hard: { p: 0.25, worse: 1.5, better: 0.8 },
+    fatigue: { from: 80, cool: 10, risk: 1.5, days: 3 },
+    checkup: { from: 30, gap: 60, spread: 15, train: 0.6, risk: 0.7, days: 21 }, // 간격은 gap ~ gap+spread-1일
   },
 }
