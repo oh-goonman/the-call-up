@@ -13,8 +13,8 @@ export type MyGameReport = {
   weather: Weather; postponed: boolean; played: boolean   // played: 내 선수가 출전
   bat: BattingLine | null; pitch: PitchingLine | null
 } & MySpot
-/** 내 선수의 선발 여부, 타순(1~9), 투수 보직 */
-type MySpot = { started: boolean; slot: number | null; role: 'SP' | 'RP' | null }
+/** 내 선수의 선발 여부, 타순(1~9), 투수 보직, 경기 전 부상·IL 여부 */
+type MySpot = { started: boolean; slot: number | null; role: 'SP' | 'RP' | null; unavailable: boolean }
 export type DayReport = { dayIndex: number; games: number; postponed: number; myGame: MyGameReport | null; myGame2?: MyGameReport; myInjury: InjurySpec | null; myRecovered: boolean }
 
 const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x))
@@ -41,6 +41,8 @@ export function playScheduledGame(world: World, g: ScheduledGame, day: number, o
     return o.call ? applyManagerCall(world, built, day, o.call) : built
   }
   const home = side(g.home), away = side(g.away)
+  const myStatus = world.status[world.me.playerId] // 경기 전에 본다: 경기 중에 다칠 수 있다
+  const unavailable = myStatus.injury !== null || myStatus.il !== null
   const condition: Record<string, number> = {}
   for (const p of [...sidePlayers(home), ...sidePlayers(away)]) {
     const st = world.status[p.id]
@@ -78,7 +80,7 @@ export function playScheduledGame(world: World, g: ScheduledGame, day: number, o
   const id = world.me.playerId, my = g.home === world.me.teamId ? home : away
   const i = my.lineup.findIndex(s => s.player.id === id), sp = my.startingPitcher.id === id
   const mine: MySpot = {
-    started: i >= 0 || sp, slot: i >= 0 ? i + 1 : null,
+    started: i >= 0 || sp, slot: i >= 0 ? i + 1 : null, unavailable,
     role: world.players[id].position !== 'P' ? null : sp ? 'SP' : id in result.pitching ? 'RP' : null,
   }
   return { result, weather, mine }
@@ -151,7 +153,7 @@ export function playDay(world: World, o: { call?: ManagerCall; mySide?: SideSnap
     const to = makeupDayFor(world, day, g)
     if (to !== null) (world.makeups[to] ??= []).push(g)
     if (mine(g) && !report.myGame)
-      report.myGame = { level: g.level, home: g.home, away: g.away, homeRuns: 0, awayRuns: 0, innings: 0, weather, postponed: true, played: false, bat: null, pitch: null, started: false, slot: null, role: null }
+      report.myGame = { level: g.level, home: g.home, away: g.away, homeRuns: 0, awayRuns: 0, innings: 0, weather, postponed: true, played: false, bat: null, pitch: null, started: false, slot: null, role: null, unavailable: false }
   }
 
   report.myRecovered = endOfDay(world, played).myRecovered

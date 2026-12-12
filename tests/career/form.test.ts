@@ -41,8 +41,29 @@ test('하루에 두 경기를 하면 둘 다 남는다', () => {
   w.makeups[w.dayIndex] = [g]
   const report = playDay(w)
   recordGame(w, report)
-  expect(w.me.log).toHaveLength(report.myGame2 ? 2 : report.myGame!.postponed ? 0 : 1)
-  expect(report.myGame2).toBeDefined()
+  expect(w.me.log).toHaveLength(2)
+})
+test('부상이나 IL로 빠진 경기는 남지 않는다(부상 마지막 날 포함)', () => {
+  const spec = { name: '염좌', severity: 'minor' as const, minDays: 1, maxDays: 5 }
+  for (const out of [
+    { injury: { name: spec.name, daysLeft: 3, spec }, il: null },
+    { injury: { name: spec.name, daysLeft: 1, spec }, il: null },
+    { injury: null, il: { sinceDay: 0, minDays: 15, long: false } },
+  ]) {
+    const w = newWorld(1), st = w.status[w.me.playerId]
+    Object.assign(st, structuredClone(out))
+    const report = playDay(w)
+    expect(report.myGame).toMatchObject({ postponed: false, played: false })
+    recordGame(w, report)
+    expect(w.me.log ?? []).toEqual([])
+  }
+})
+test('뛴 경기는 그 경기에서 다쳤거나 부상 중이었어도 남는다', () => {
+  const w = newWorld(1)
+  const report = playDay(w)
+  Object.assign(report.myGame!, { played: true, unavailable: true })
+  recordGame(w, report)
+  expect(w.me.log).toHaveLength(1)
 })
 test('우천 취소 날은 남지 않는다', () => {
   const w = newWorld(1)

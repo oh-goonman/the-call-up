@@ -26,7 +26,7 @@ export const fireP = (sev: number): number => TALK.fire.base + TALK.fire.span * 
 
 export function recordGame(world: World, report: DayReport): void {
   for (const g of [report.myGame, report.myGame2]) {
-    if (!g || g.postponed) continue
+    if (!g || g.postponed || (g.unavailable && !g.played)) continue // 부상·IL 결장은 벤치 기용이 아니다
     const entry: GameEntry = {
       y: world.year, d: report.dayIndex, club: clubKey(world.me.teamId, g.level),
       played: g.played, started: g.started, slot: g.slot, role: g.role, bat: g.bat, pitch: g.pitch,

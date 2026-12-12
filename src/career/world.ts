@@ -100,7 +100,7 @@ export type MyState = {
   choice: Choice | null
   seenTalks?: string[]                     // 일정에서 확인한 협상 `연도:팀:종류:라운드`
   seenChoice?: string                      // 일정에서 나중에로 미룬 계약 선택 `연도:종류`
-  log?: GameEntry[]                        // 올해 정규시즌 내 팀 경기(최대 TALK.logLimit)
+  log?: GameEntry[]                        // 올해 정규시즌 내 팀 경기, 부상·IL 결장 제외(최대 TALK.logLimit)
 }
 export type Waiver = { id: string; teamId: string; sinceDay: number }
 export type Phase = 'season' | 'postseason' | 'offseason'
