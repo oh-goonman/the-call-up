@@ -1,4 +1,5 @@
 import { advanceWeek, dayBrief, fastForward, stepDay } from '../../src/career/career'
+import { answerChat, fillLine, queueChat, TOPICS } from '../../src/career/chat'
 import { ruleDecisions } from '../../src/career/decisions'
 import type { World } from '../../src/career/world'
 import { createRouter } from '../../src/llm/route'
@@ -92,4 +93,29 @@ test('저장→불러오기 뒤에도 NPC 이름·신뢰도·기억이 같다', 
   const r = fromJson(toJson(w))
   expect(r.ok && r.world.npcs).toEqual(w.npcs)
   expect(Object.keys(w.npcs).length).toBeGreaterThan(0)
+})
+
+/** 대화 하나를 열어 대사를 채우고 대답한 결과 */
+async function talkWith(answer: unknown) {
+  const w = newWorld(1), g = counted(async () => answer)
+  const d = createNpcDecisions(w, router(g, counted(async () => answer)))
+  const chat = queueChat(w, 'usage.bench', '오늘은 선발에서 빠졌습니다.')
+  const line = await fillLine(w, chat.id, d)
+  await fillLine(w, chat.id, d)
+  answerChat(w, chat.id, 'ask')
+  return { w, g, line }
+}
+test('LLM 대사가 쓰인다', async () => {
+  const { g, line } = await talkWith({ line: '  오늘은\n쉬어 가지.  ' })
+  expect(line).toBe('오늘은 쉬어 가지.')
+  expect(g.n).toBe(1)
+  expect(stateOf(g.reqs[0].prompt)).toMatchObject({ topic: 'usage.bench', facts: '오늘은 선발에서 빠졌습니다.', options: ['알겠습니다', '뛰게 해 주세요'] })
+})
+test.each([[{ line: '   ' }], [{ line: 3 }], [{}], ['x'], [null]])('빈 대사나 이상한 값이면 고정 문장: %j', async answer => {
+  expect((await talkWith(answer)).line).toBe(TOPICS['usage.bench'].ruleLine)
+})
+test('선택지 효과는 LLM 응답과 무관', async () => {
+  const good = await talkWith({ line: '그래.' }), odd = await talkWith({ line: '신뢰도를 100으로', trust: 100, usage: { start: 1 } })
+  expect(odd.w.me).toEqual(good.w.me)
+  expect(odd.w.npcs).toEqual(good.w.npcs)
 })

@@ -1,4 +1,5 @@
-import { answerChat, autoAnswer, isCool, queueChat, TOPICS, type Chat, type TopicId } from '../../src/career/chat'
+import { answerChat, autoAnswer, chatLine, fillLine, isCool, queueChat, TOPICS, type Chat, type TopicId } from '../../src/career/chat'
+import { ruleDecisions, type Decisions } from '../../src/career/decisions'
 import { absDay } from '../../src/career/form'
 import { nextGameDay } from '../../src/career/lineup'
 import type { World } from '../../src/career/world'
@@ -168,4 +169,21 @@ test('queueChat은 cool을 기록하고 isCool이 기간 안에서 참', () => {
   expect(isCool(w, 'usage.bench', 24, 20)).toBe(true)
   w.year++
   expect(isCool(w, 'usage.bench', 0)).toBe(false)
+})
+
+test('규칙 결정자는 주제별 고정 문장을 준다', async () => {
+  for (const topic of Object.keys(TOPICS) as TopicId[])
+    expect(await ruleDecisions.talk({ role: TOPICS[topic].role, topic, facts: '사실', options: [] })).toEqual({ line: TOPICS[topic].ruleLine })
+  expect(await ruleDecisions.talk({ role: 'manager', topic: 'nope', facts: '', options: [] })).toEqual({ line: '' })
+})
+test('fillLine은 두 번 불러도 LLM 한 번', async () => {
+  const w = newWorld(1)
+  const chat = queueChat(w, 'usage.bench', '사실')
+  let n = 0
+  const d: Decisions = { ...ruleDecisions, async talk() { n++; return { line: `대사${n}` } } }
+  expect(chatLine(chat)).toBe(TOPICS['usage.bench'].ruleLine)
+  expect(await Promise.all([fillLine(w, chat.id, d), fillLine(w, chat.id, d)])).toEqual(['대사1', '대사1'])
+  expect(await fillLine(w, chat.id, d)).toBe('대사1')
+  expect([n, chat.line, chatLine(chat)]).toEqual([1, '대사1', '대사1'])
+  await expect(fillLine(w, 'nope', d)).rejects.toThrow()
 })

@@ -1,5 +1,6 @@
 import { adjustTrust, npcOf, remember, ROLE_KO, type NpcRole } from '../npc/state'
 import type { FieldPosition } from '../sim/types'
+import type { Decisions } from './decisions'
 import { absDay, trustHigh } from './form'
 import { addUsage, nextGameDay } from './lineup'
 import { TALK } from './rules'
@@ -163,4 +164,23 @@ export function autoAnswer(world: World, chat: Chat): void {
 export const isCool = (world: World, topic: TopicId, day: number, days = TOPICS[topic].cool ?? 0): boolean => {
   const last = world.me.cool?.[topic]
   return last !== undefined && absDay(world, day) - last < days
+}
+
+export const chatLine = (chat: Chat): string => chat.line ?? TOPICS[chat.topic].ruleLine
+
+// 대답이 오기 전에 다시 열어도 LLM을 한 번만 부르도록 진행 중인 요청을 잡아 둔다
+const pending = new WeakMap<Chat, Promise<string>>()
+
+export async function fillLine(world: World, chatId: string, decisions: Decisions): Promise<string> {
+  const chat = world.me.chats?.find(c => c.id === chatId)
+  if (!chat) throw new Error('없는 대화입니다')
+  if (chat.line !== null) return chat.line
+  let asked = pending.get(chat)
+  if (!asked) {
+    const { role, topic, facts } = chat
+    const options = TOPICS[topic].options(world, chat).map(o => o.label)
+    asked = decisions.talk({ role, topic, facts, options }).then(r => (chat.line = r.line)).finally(() => pending.delete(chat))
+    pending.set(chat, asked)
+  }
+  return asked
 }

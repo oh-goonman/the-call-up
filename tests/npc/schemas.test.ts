@@ -1,4 +1,4 @@
-import { cleanLine, parseCoach, parseFront, parseMedia, parseMedical, parsePosition , parseNegotiation } from '../../src/npc/schemas'
+import { cleanLine, parseCoach, parseFront, parseMedia, parseMedical, parsePosition , parseNegotiation, parseTalk } from '../../src/npc/schemas'
 import type { PositionCandidate } from '../../src/career/positions'
 import type { InjurySpec } from '../../src/career/world'
 
@@ -99,4 +99,9 @@ test('parseNegotiation: 모르는 action·정수 아님·0 이하를 거부한�
   expect(parseNegotiation(ok)).toEqual(ok)
   for (const bad of [{ action: 'sign' }, { ...ok, action: 'sign' }, { ...ok, salaryK: 1.5 }, { ...ok, salaryK: 0 }, { ...ok, years: 0 }, null])
     expect(parseNegotiation(bad)).toBeNull()
+})
+
+test('parseTalk: 빈 대사·비문자열은 null', () => {
+  expect(parseTalk({ line: ' 그래 ' })).toEqual({ line: '그래' })
+  expect(parseTalk({ line: '' })).toBeNull(); expect(parseTalk({ line: 1 })).toBeNull(); expect(parseTalk('그래')).toBeNull()
 })

@@ -4,7 +4,7 @@ import { weakestRatings } from '../career/training'
 import type { World } from '../career/world'
 import type { Router } from '../llm/route'
 import { buildRequest, playerBrief } from './prompts'
-import { agentSchema, coachSchema, frontSchema, lineupSchema, mediaSchema, medicalSchema, negotiationSchema, parseAgent, parseCoach, parseFront, parseLineup, parseMedia, parseMedical, parseNegotiation, parsePosition, positionSchema } from './schemas'
+import { agentSchema, coachSchema, frontSchema, lineupSchema, mediaSchema, medicalSchema, negotiationSchema, talkSchema, parseAgent, parseCoach, parseFront, parseLineup, parseMedia, parseMedical, parseNegotiation, parsePosition, parseTalk, positionSchema } from './schemas'
 
 /** LLM 결정을 시도하고, 못 쓰면(담당 없음·실패·검증 탈락) 규칙 결정을 쓴다. 대사만 못 쓰면 규칙 대사로 바꾼다. */
 export function createNpcDecisions(world: World, router: Router, o: { fast?: boolean } = {}): Decisions {
@@ -27,6 +27,13 @@ export function createNpcDecisions(world: World, router: Router, o: { fast?: boo
     async agentView(ctx) {
       const rule = await ruleDecisions.agentView(ctx)
       const r = await router.ask('agent', buildRequest(world, 'agent', { lo: ctx.lo, hi: ctx.hi }, '선수에게 시장 평가를 한 문장으로 알려 주세요. lo~hi는 예상 연봉 범위(천 달러 단위)입니다.', agentSchema), parseAgent, { fast })
+      return r ?? rule
+    },
+    async talk(ctx) {
+      const rule = await ruleDecisions.talk(ctx)
+      const { role, topic, facts, options } = ctx
+      const task = role === 'manager' || role === 'coach' ? role : 'media'
+      const r = await router.ask(task, buildRequest(world, role, { topic, facts, options }, '이 상황에서 선수에게 건넬 대사 한 문장을 쓰세요. 선택지는 말하지 마세요.', talkSchema), parseTalk, { fast })
       return r ?? rule
     },
     async medical(ctx) {

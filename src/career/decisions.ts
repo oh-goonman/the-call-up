@@ -1,5 +1,7 @@
 import { LEVELS, type Level } from '../data/teams'
+import type { NpcRole } from '../npc/state'
 import type { Player, Position } from '../sim/types'
+import { TOPICS, type TopicId } from './chat'
 import { LEVEL_MEAN } from './generate'
 import type { ManagerCall } from './lineup'
 import { counterAt } from './negotiation'
@@ -32,6 +34,7 @@ export type Decisions = {
   media(ctx: { tone: 'great' | 'bad'; summary: string }): Promise<{ line: string; popularityDelta: number }>
   negotiate(ctx: NegotiateCtx): Promise<{ action: 'accept' | 'counter'; salaryK: number; years: number; line: string }>
   agentView(ctx: { lo: number; hi: number }): Promise<{ line: string }>
+  talk(ctx: { role: NpcRole; topic: string; facts: string; options: string[] }): Promise<{ line: string }>
 }
 
 const EPS = 1e-9
@@ -65,6 +68,9 @@ export const ruleDecisions: Decisions = {
   },
   async agentView({ lo, hi }) {
     return { line: `시장에서는 연 ${Math.round(lo / 10)}만~${Math.round(hi / 10)}만 달러 정도로 봅니다.` }
+  },
+  async talk({ topic }) {
+    return { line: TOPICS[topic as TopicId]?.ruleLine ?? '' }
   },
   async media({ tone, summary }) {
     return tone === 'great'

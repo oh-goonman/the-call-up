@@ -110,3 +110,6 @@ export const parseAgent = (raw: unknown): { line: string } | null => {
   const line = isObj(raw) ? cleanLine(raw.line) : null
   return line ? { line } : null
 }
+
+export const talkSchema = agentSchema
+export const parseTalk = parseAgent
