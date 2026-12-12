@@ -133,15 +133,20 @@ export const TOPICS: Record<TopicId, Topic> = {
   },
   'media.interview': {
     role: 'media', title: '인터뷰', light: true, cool: TALK.cool.interview, ruleLine: '오늘 경기에 대해 한마디 부탁드립니다.',
-    options: opts(['team', '팀 덕분입니다'], ['self', '제 실력입니다'], ['quiet', '말을 아낍니다', true]),
+    // good이 없는 예전 저장의 대화는 호재로 본다
+    options: (_, { ctx }) => ctx.good === 0
+      ? opts(['own', '오늘 결과는 제 책임입니다. 다시 준비해서 나오겠습니다.'], ['deflect', '한 경기로 판단하지 말아 주십시오. 곧 보여 드리겠습니다.'], ['quiet', '지금은 드릴 말씀이 없습니다.', true])()
+      : opts(['team', '동료들이 잘 받쳐 준 덕분입니다. 저는 제 몫을 했을 뿐입니다.'], ['self', '준비한 만큼 나온 결과입니다. 앞으로 더 보여 드리겠습니다.'], ['quiet', '한 경기일 뿐입니다. 다음 경기에 집중하겠습니다.', true])(),
     apply(w, _, id) {
       if (id === 'team') adjustTrust(w, 'manager', N.accept)
       else if (id === 'self') { popular(w, N.popularity); adjustTrust(w, 'manager', N.boast) }
+      else if (id === 'own') { popular(w, N.ownUpPop); adjustTrust(w, 'manager', N.accept) }
+      else if (id === 'deflect') { popular(w, N.deflectPop); adjustTrust(w, 'manager', N.deflect) }
     },
   },
   'media.controversy': {
     role: 'media', title: '논란', light: true, cool: TALK.cool.controversy, ruleLine: '이번 일에 대한 입장을 듣고 싶습니다.',
-    options: opts(['honest', '솔직히 말합니다'], ['cover', '팀을 감쌉니다'], ['quiet', '말을 아낍니다', true]),
+    options: opts(['honest', '숨길 생각은 없습니다. 있었던 일을 그대로 말씀드리겠습니다.'], ['cover', '팀 안의 일입니다. 우리끼리 충분히 풀 수 있습니다.'], ['quiet', '지금은 말을 아끼겠습니다. 정리되면 말씀드리겠습니다.', true]),
     apply(w, _, id) {
       if (id === 'honest') { popular(w, N.popularity); adjustTrust(w, 'manager', N.honest); adjustTrust(w, 'coach', N.honest) }
       else if (id === 'cover') adjustTrust(w, 'manager', N.cover)

@@ -158,7 +158,7 @@ export function coachTalks(world: World, report: DayReport): Pending[] {
 export function mediaTalks(world: World, report: DayReport, tone: 'great' | 'bad' | null, longCold: boolean): Pending[] {
   const found: Pending[] = []
   if (tone && !isCool(world, 'media.interview', world.dayIndex))
-    found.push({ topic: 'media.interview', facts: tone === 'great' ? '오늘 경기에서 크게 활약했습니다.' : '오늘 경기에서 크게 부진했습니다.', p: TALK.interviewP })
+    found.push({ topic: 'media.interview', facts: tone === 'great' ? '오늘 경기에서 크게 활약했습니다.' : '오늘 경기에서 크게 부진했습니다.', ctx: { good: tone === 'great' ? 1 : 0 }, p: TALK.interviewP })
   if (longCold && playedToday(world, report.dayIndex) && !isCool(world, 'media.controversy', world.dayIndex))
     found.push({ topic: 'media.controversy', facts: stintSlump(world)?.facts ?? '부진이 길어지고 있습니다.', p: TALK.scandalP })
   return found

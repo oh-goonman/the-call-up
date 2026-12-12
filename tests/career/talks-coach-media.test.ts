@@ -152,7 +152,8 @@ test('position: 투수는 없음', () => {
 // media
 test('media: tone 없으면 인터뷰 없음, 있으면 확률 0.5, 쿨다운 5일', () => {
   expect(mediaTalks(world(), report, null, false)).toEqual([])
-  expect(mediaTalks(world(), report, 'great', false)).toMatchObject([{ topic: 'media.interview', p: 0.5 }])
+  expect(mediaTalks(world(), report, 'great', false)).toMatchObject([{ topic: 'media.interview', p: 0.5, ctx: { good: 1 } }])
+  expect(mediaTalks(world(), report, 'bad', false)).toMatchObject([{ ctx: { good: 0 } }])
   expect(mediaTalks(cooled(world(), 'media.interview', 4), report, 'bad', false)).toEqual([])
   expect(mediaTalks(cooled(world(), 'media.interview', 5), report, 'bad', false)).toHaveLength(1)
 })

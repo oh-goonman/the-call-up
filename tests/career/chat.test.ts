@@ -118,6 +118,16 @@ test('media.interview: 선택지마다 표의 효과가 난다', () => {
   const quiet = play('media.interview', 'quiet')
   expect([quiet.trust('manager'), quiet.me.popularity]).toEqual([0, pop])
 })
+test('media.interview: 부진한 날은 선택지와 효과가 다르다', () => {
+  const pop = newWorld(1).me.popularity, bad = { ctx: { good: 0 } }
+  const own = play('media.interview', 'own', bad)
+  expect([own.trust('manager'), own.me.popularity]).toEqual([2, pop - 2])
+  const deflect = play('media.interview', 'deflect', bad)
+  expect([deflect.trust('manager'), deflect.me.popularity]).toEqual([-3, pop + 2])
+  const quiet = play('media.interview', 'quiet', bad)
+  expect([quiet.trust('manager'), quiet.me.popularity]).toEqual([0, pop])
+  expect(() => play('media.interview', 'team', bad)).toThrow()
+})
 test('media.controversy: 선택지마다 표의 효과가 난다', () => {
   const pop = newWorld(1).me.popularity
   const honest = play('media.controversy', 'honest')
