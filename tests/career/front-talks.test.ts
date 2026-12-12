@@ -168,6 +168,7 @@ test('평가가 좋고 조건과 굴림이 맞으면 연장 협상이 열린다'
   review(w, 'better', 1)
   expect(w.me.talks).toMatchObject([{ kind: 'extension', teamId: w.me.teamId, state: 'open', deadlineWeek: null }])
   expect([w.me.extensionAsked, npcOf(w, 'front').trust]).toEqual([0, front])
+  expect(w.news.map(n => n.text)).toContain('구단이 연장 협상을 제안했습니다')
 })
 
 test('연장 조건이 안 되면 신뢰는 그대로이고 소식만 남는다', () => {

@@ -102,7 +102,8 @@ test('빨리 복귀는 남은 일수를 줄이되 minDays 아래로는 안 간�
     hurt(w, left, { min })
     answer(w, 'medical.injury', 'rush')
     expect(st(w).injury!.daysLeft).toBe(want)
-    expect(w.me.health!.injury!.rushed).toBe(true)
+    // 일수가 줄지 않으면 재발 위험도 없다
+    expect(w.me.health!.injury!.rushed).toBe(want < left ? true : undefined)
   }
 })
 test('회복 처리: rushed 위험과 긴 부상의 적응 기간', () => {
