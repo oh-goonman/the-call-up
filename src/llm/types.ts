@@ -25,7 +25,11 @@ export async function callJson(fetch: FetchLike, url: string, headers: Record<st
     const s = Number(res.headers.get('retry-after'))
     throw new LlmError('rate', '호출 한도를 넘었습니다', Number.isFinite(s) && s > 0 ? s * 1000 : undefined)
   }
-  if (!res.ok) throw new LlmError('bad', `응답 오류 ${res.status}`)
+  if (!res.ok) {
+    // 서버가 적어 준 이유(모델 이름·키 문제 등)를 함께 보여 준다
+    const why = await res.json().then(j => (isObj(j) && isObj(j.error) && typeof j.error.message === 'string' ? j.error.message : ''), () => '')
+    throw new LlmError('bad', `응답 오류 ${res.status}${why ? `: ${why.slice(0, 200)}` : ''}`)
+  }
   try {
     const text = extract(await res.json())
     if (typeof text !== 'string') throw new Error('구조')

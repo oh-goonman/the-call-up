@@ -44,8 +44,12 @@ test('gemini: JSON 응답 설정과 스키마가 들어간다', async () => {
   expect(body.systemInstruction.parts[0].text).toBe('SYS')
   expect(body.contents[0].parts[0].text).toBe('PROMPT')
 })
+test('HTTP 오류 문구에는 상태 코드와 서버의 설명이 들어간다', async () => {
+  const { f } = fake({ status: 404, body: { error: { message: 'models/x is not found' } } } as never)
+  await expect(createGemini({ apiKey: 'k', model: 'x', fetch: f })(req)).rejects.toThrow('응답 오류 404: models/x is not found')
+})
 test.each([
-  ['429+Retry-After', { status: 429, headers: { 'retry-after': '7' } }, 'rate', 7000],
+  ['429+Retry-After',{ status: 429, headers: { 'retry-after': '7' } }, 'rate', 7000],
   ['500', { status: 500, body: {} }, 'bad', undefined],
   ['JSON 아님', { status: 200 }, 'bad', undefined],
   ['구조 오류', { body: { message: {} } }, 'bad', undefined],

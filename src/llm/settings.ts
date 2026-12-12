@@ -12,7 +12,7 @@ export const TASKS: TaskKind[] = ['manager', 'front', 'coach', 'medical', 'media
 export const DEFAULT_SETTINGS: LlmSettings = {
   enabled: true,
   assign: { manager: 'gemini', front: 'gemini', coach: 'local', medical: 'local', media: 'local', agent: 'local' },
-  geminiKey: '', geminiModel: 'gemini-2.5-flash', geminiMinIntervalMs: 4000,
+  geminiKey: '', geminiModel: 'gemini-3.5-flash-lite', geminiMinIntervalMs: 4000,
   ollamaUrl: 'http://localhost:11434', ollamaModel: 'qwen2.5:7b',
 }
 
@@ -31,7 +31,8 @@ export function sanitizeSettings(raw: unknown): LlmSettings {
     enabled: typeof r.enabled === 'boolean' ? r.enabled : DEFAULT_SETTINGS.enabled,
     assign,
     geminiKey: typeof r.geminiKey === 'string' ? r.geminiKey.trim() : '',
-    geminiModel: str(r.geminiModel, DEFAULT_SETTINGS.geminiModel),
+    // 옛 기본값은 새 사용자에게 막혀 404가 난다
+    geminiModel: str(r.geminiModel === 'gemini-2.5-flash' ? '' : r.geminiModel, DEFAULT_SETTINGS.geminiModel),
     geminiMinIntervalMs: typeof iv === 'number' && Number.isFinite(iv) && iv >= 0 && iv <= 60_000 ? iv : DEFAULT_SETTINGS.geminiMinIntervalMs,
     ollamaUrl: httpUrl(r.ollamaUrl, DEFAULT_SETTINGS.ollamaUrl),
     ollamaModel: str(r.ollamaModel, DEFAULT_SETTINGS.ollamaModel),

@@ -70,6 +70,8 @@ test('ping 이유 문구', async () => {
   expect(await mk(new LlmError('rate', '')).ping('local')).toBe('호출 한도를 넘었습니다')
   expect(await mk(new LlmError('network', '')).ping('local')).toContain('연결할 수 없습니다')
   expect(await mk(new LlmError('bad', '')).ping('local')).toBe('응답을 해석할 수 없습니다')
+  // HTTP 오류는 상태 코드를 보여 줘야 원인(키·모델 이름)을 알 수 있다
+  expect(await mk(new LlmError('bad', '응답 오류 404')).ping('local')).toBe('응답 오류 404')
   expect(await mk(new LlmError('bad', '')).ping('gemini')).toBeNull()
   expect(await createRouter(() => S({ geminiKey: '' })).ping('gemini')).toBe('Gemini 키가 없습니다')
 })

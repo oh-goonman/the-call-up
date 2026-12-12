@@ -74,7 +74,10 @@ export function createRouter(settings: () => LlmSettings, deps: Deps = {}): Rout
     async ping(provider) {
       const c = client(provider)
       if (!c) return 'Gemini 키가 없습니다'
-      try { await call(c, PING); return null } catch (e) { return e instanceof LlmError ? REASON[e.kind] : '알 수 없는 오류' }
+      try { await call(c, PING); return null } catch (e) {
+        if (!(e instanceof LlmError)) return '알 수 없는 오류'
+        return e.kind === 'bad' && e.message ? e.message : REASON[e.kind] // HTTP 상태 코드를 그대로 보여 준다
+      }
     },
   }
 }

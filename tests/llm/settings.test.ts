@@ -12,6 +12,10 @@ test('sanitizeSettings: 알 수 없는 담당·잘못된 URL·범위 밖 간격�
   expect(s.ollamaModel).toBe(DEFAULT_SETTINGS.ollamaModel)
   expect(sanitizeSettings({ ollamaUrl: '' }).ollamaUrl).toBe(DEFAULT_SETTINGS.ollamaUrl)
 })
+test('sanitizeSettings: 종료된 옛 기본 모델은 새 기본값으로 바꾼다', () => {
+  expect(sanitizeSettings({ geminiModel: 'gemini-2.5-flash' }).geminiModel).toBe(DEFAULT_SETTINGS.geminiModel)
+  expect(sanitizeSettings({ geminiModel: 'gemini-3.8-flash' }).geminiModel).toBe('gemini-3.8-flash')
+})
 test('sanitizeSettings: 에이전트 담당 기본은 local', () => {
   expect(sanitizeSettings(null).assign.agent).toBe('local')
 })
