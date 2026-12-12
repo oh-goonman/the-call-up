@@ -7,7 +7,7 @@ import { injuryRisk } from './medical'
 import { findMakeupDay, weatherFor, type ScheduledGame } from './schedule'
 import { accrueDay } from './roster'
 import { conditionDelta, midpointDays, pitcherRest, rollInjury } from './status'
-import { addBatting, addPitching, clubKey, statOf, worldRng, type World } from './world'
+import { addBatting, addPitching, clubKey, emptyStat, statOf, worldRng, type World } from './world'
 
 export type MyGameReport = {
   level: Level; home: string; away: string; homeRuns: number; awayRuns: number; innings: number
@@ -26,6 +26,18 @@ function enoughPlayers(world: World, teamId: string, level: Level): boolean {
   const ids = world.clubs[clubKey(teamId, level)]
   const p = ids.filter(id => world.players[id].position === 'P').length
   return p >= 1 && ids.length - p >= 9
+}
+
+/** 내 기록을 지금 구단·그 경기 레벨의 줄에 더한다. */
+function addSplit(world: World, level: Level, result: GameResult, starters: Set<string>): void {
+  const { playerId: id, teamId } = world.me
+  if (!appeared(result).has(id)) return
+  const splits = (world.me.splits ??= [])
+  let s = splits.find(x => x.year === world.year && x.teamId === teamId && x.level === level)
+  if (!s) splits.push(s = { year: world.year, teamId, level, stat: emptyStat() })
+  s.stat.g++; if (starters.has(id)) s.stat.gs++
+  if (result.batting[id]) addBatting(s.stat.bat, result.batting[id])
+  if (result.pitching[id]) addPitching(s.stat.pitch, result.pitching[id])
 }
 
 /** 경기 한 번을 시뮬레이션하고 기록·피로·부상을 반영한다. 우천 판정은 호출한 쪽이 한다. */
@@ -59,6 +71,7 @@ export function playScheduledGame(world: World, g: ScheduledGame, day: number, o
     for (const [id, l] of Object.entries(result.batting)) addBatting(statOf(world, id).bat, l)
     for (const [id, l] of Object.entries(result.pitching)) addPitching(statOf(world, id).pitch, l)
     for (const [id, n] of Object.entries(result.fieldingChances)) statOf(world, id).field += n
+    addSplit(world, g.level, result, starters)
     const hk = clubKey(g.home, g.level), ak = clubKey(g.away, g.level)
     const hs = world.standings[hk], as = world.standings[ak]
     hs.rs += result.homeRuns; hs.ra += result.awayRuns; as.rs += result.awayRuns; as.ra += result.homeRuns

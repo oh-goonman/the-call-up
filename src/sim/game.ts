@@ -16,7 +16,7 @@ export type BattingLine = {
   pa: number; ab: number; h: number; d: number; t: number; hr: number; r: number; rbi: number
   bb: number; hbp: number; k: number; sb: number; cs: number; sh: number; sf: number; ph: number
 }
-export type PitchingLine = { outs: number; h: number; r: number; bb: number; k: number; hr: number; hbp: number; pitches: number; bf: number }
+export type PitchingLine = { outs: number; h: number; r: number; bb: number; k: number; hr: number; hbp: number; pitches: number; bf: number; w: number; l: number; sv: number; hld: number; cg: number; sho: number }
 export type GameResult = {
   homeRuns: number; awayRuns: number; innings: number
   batting: Record<string, BattingLine>; pitching: Record<string, PitchingLine>; fieldingChances: Record<string, number>
@@ -70,6 +70,8 @@ type Side = {
   pitcherPitches: number
   pitcherRuns: number
   runs: number
+  /** 등판 순서. 승·세이브·홀드 판정용 */
+  used: { p: Player; lead: number; runners: number; leftAhead: boolean }[]
 }
 
 function withCondition(p: Player, cond: Record<string, number> | undefined): Player {
@@ -85,7 +87,7 @@ export function simulateGame(input: GameInput, rng: Rng): GameResult {
   const pitching: Record<string, PitchingLine> = {}
   const fieldingChances: Record<string, number> = {}
   const bl = (p: Player) => (batting[p.id] ??= { pa: 0, ab: 0, h: 0, d: 0, t: 0, hr: 0, r: 0, rbi: 0, bb: 0, hbp: 0, k: 0, sb: 0, cs: 0, sh: 0, sf: 0, ph: 0 })
-  const pl = (p: Player) => (pitching[p.id] ??= { outs: 0, h: 0, r: 0, bb: 0, k: 0, hr: 0, hbp: 0, pitches: 0, bf: 0 })
+  const pl = (p: Player) => (pitching[p.id] ??= { outs: 0, h: 0, r: 0, bb: 0, k: 0, hr: 0, hbp: 0, pitches: 0, bf: 0, w: 0, l: 0, sv: 0, hld: 0, cg: 0, sho: 0 })
 
   const makeSide = (s: TeamGameSide): Side => {
     const c = (p: Player) => withCondition(p, input.condition)
@@ -94,7 +96,7 @@ export function simulateGame(input: GameInput, rng: Rng): GameResult {
     return {
       plan: s.plan, order: s.lineup.map(x => c(x.player)), positions: s.lineup.map(x => x.position),
       bench: s.bench.map(c), bullpen: s.bullpen.map(c), pitcher: starter, isStarter: true,
-      pitcherPitches: 0, pitcherRuns: 0, runs: 0,
+      pitcherPitches: 0, pitcherRuns: 0, runs: 0, used: [{ p: starter, lead: 0, runners: 0, leftAhead: false }],
     }
   }
   const home = makeSide(input.home), away = makeSide(input.away)
@@ -111,11 +113,12 @@ export function simulateGame(input: GameInput, rng: Rng): GameResult {
   let gameOver = false
   let walkOffKind: GameResult['walkOff'] = null
   let homerPlay = false // 끝내기 홈런이면 나머지 주자 득점도 인정
+  let winner: Player | null = null, loser: Player | null = null // 마지막으로 앞선 시점의 투수
 
   const pitchLimit = (s: Side) =>
     s.isStarter ? Math.min(s.plan.starterPitchLimit, 70 + s.pitcher.pitch!.stamina * 0.5) : 30
 
-  function changePitcher(f: Side, lead: number) {
+  function changePitcher(f: Side, lead: number, ahead: number, runners: number) {
     const needsChange = f.pitcherPitches >= pitchLimit(f) || (f.isStarter && f.pitcherRuns >= f.plan.starterRunLimit)
     if (!needsChange) return
     const avail = (id: string | null) => (id ? f.bullpen.find(p => p.id === id && !usedPitchers.has(p.id)) : undefined)
@@ -126,10 +129,12 @@ export function simulateGame(input: GameInput, rng: Rng): GameResult {
     if (!next) next = f.plan.bullpenOrder.filter(id => id !== f.plan.closerId).map(avail).find(Boolean)
     if (!next) next = f.bullpen.find(p => !usedPitchers.has(p.id))
     if (!next) return // 남은 투수가 없으면 현재 투수가 계속 던진다
-    bringIn(f, next)
+    bringIn(f, next, ahead, runners)
   }
 
-  function bringIn(f: Side, next: Player) {
+  function bringIn(f: Side, next: Player, ahead: number, runners: number) {
+    f.used.at(-1)!.leftAhead = ahead > 0
+    f.used.push({ p: next, lead: ahead, runners, leftAhead: false })
     usedPitchers.add(next.id)
     pl(next)
     Object.assign(f, { pitcher: next, isStarter: false, pitcherPitches: 0, pitcherRuns: 0 })
@@ -145,7 +150,7 @@ export function simulateGame(input: GameInput, rng: Rng): GameResult {
     const lead0 = f.runs - b.runs
     const closer = inning >= 9 && lead0 >= 1 && lead0 <= 3 && f.plan.closerId
       ? f.bullpen.find(p => p.id === f.plan.closerId && !usedPitchers.has(p.id)) : undefined
-    if (closer) bringIn(f, closer)
+    if (closer) bringIn(f, closer, lead0, inning >= 10 ? 1 : 0)
 
     if (inning >= 10 && !input.postseason) {
       const prev = (batIdx.get(b)! + 8) % 9
@@ -161,6 +166,8 @@ export function simulateGame(input: GameInput, rng: Rng): GameResult {
       bl(runner).r++
       if (batter) bl(batter).rbi++
       pl(resp).r++
+      if (diff() === 0) winner = loser = null
+      else if (diff() === 1) { winner = b.pitcher; loser = resp } // 이 점수로 앞섰다
       if (walkOff() && !gameOver) { gameOver = true; walkOffKind = homerPlay ? 'HR' : 'other' }
     }
     const s2Mod = (p: Player, key: 'steal' | 'tactic' | 'advance' | 'dp') => BATTER_STYLES.s2[p.batStyles.s2].pa?.[key] ?? 1
@@ -172,7 +179,7 @@ export function simulateGame(input: GameInput, rng: Rng): GameResult {
     while (outs < 3 && !gameOver) {
       const idx = batIdx.get(b)!
       const lead = f.runs - b.runs
-      changePitcher(f, lead)
+      changePitcher(f, lead, -diff(), bases.filter(Boolean).length)
 
       const pinchOk = inning >= b.plan.pinch.fromInning && Math.abs(diff()) <= b.plan.pinch.maxRunDiff
       // 대타
@@ -355,6 +362,24 @@ export function simulateGame(input: GameInput, rng: Rng): GameResult {
     }
   }
 
+  /** MLB 기록 규칙의 승·패·세이브·홀드·완투·완봉. 블론세이브는 적지 않는다 */
+  function decide(s: Side, other: Side) {
+    const starter = s.used[0].p, last = s.used.at(-1)!
+    if (s.used.length === 1) { pl(starter).cg = 1; if (other.runs === 0) pl(starter).sho = 1 }
+    if (s.runs < other.runs) { pl(loser!).l = 1; return }
+    // 선발은 5이닝을 채워야 승리. 못 채우면 가장 오래 던진 구원 투수
+    const won = winner!.id === starter.id && pl(starter).outs < 15 && s.used.length > 1
+      ? s.used.slice(1).reduce((a, x) => (pl(x.p).outs > pl(a.p).outs ? x : a)).p : winner!
+    pl(won).w = 1
+    const close = (x: Side['used'][number]) => x.lead > 0 && (x.lead <= 3 || x.lead <= x.runners + 2)
+    for (const x of s.used.slice(1)) {
+      const l = pl(x.p)
+      if (x.p.id === won.id || l.outs === 0) continue
+      if (x === last) { if (x.lead > 0 && ((x.lead <= 3 && l.outs >= 3) || x.lead <= x.runners + 2 || l.outs >= 9)) l.sv = 1 }
+      else if (close(x) && x.leftAhead) l.hld = 1
+    }
+  }
+
   function pickWeighted(t: BattedBallType): FieldPosition {
     const w = CHANCE_WEIGHTS[t]
     const entries = Object.entries(w) as [FieldPosition, number][]
@@ -370,5 +395,6 @@ export function simulateGame(input: GameInput, rng: Rng): GameResult {
     inning++
   }
 
+  decide(home, away); decide(away, home)
   return { homeRuns: home.runs, awayRuns: away.runs, innings: inning, batting, pitching, fieldingChances, walkOff: walkOffKind }
 }

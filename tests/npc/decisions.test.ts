@@ -1,4 +1,4 @@
-import { ruleDecisions } from '../../src/career/decisions'
+import { RATING_KO, ruleDecisions } from '../../src/career/decisions'
 import { weakestRatings } from '../../src/career/training'
 import type { Router, TaskKind } from '../../src/llm/route'
 import type { LlmRequest } from '../../src/llm/types'
@@ -20,18 +20,18 @@ function fakeRouter(answer: (task: TaskKind) => unknown | null) {
 }
 const me = (w = newWorld(1)) => ({ w, p: w.players[w.me.playerId] })
 
-test('LLM 답이 유효하면 그 결정을 쓴다(5종)', async () => {
+test('LLM 답이 유효하면 값만 쓰고 대사는 템플릿(기사는 LLM 대사)', async () => {
   const { w, p } = me()
   const weakest = weakestRatings(p)
   const cand = [{ kind: 'change' as const, position: '2B' as const, reason: 'misfit' as const }]
   const { router } = fakeRouter(t => ({
     medical: { recoveryDays: 8, line: 'M' }, coach: { rating: weakest[3], line: 'C' }, front: { move: 'hold', line: 'F' },
-    manager: { pickIndex: 0, line: 'P' }, media: { popularityDelta: 2, line: 'D' }, agent: { line: 'A' } }[t]))
+    manager: { pickIndex: 0, line: 'P' }, media: { popularityDelta: 2, line: 'D' } }[t as 'media']))
   const d = createNpcDecisions(w, router)
-  expect(await d.medical({ injury: spec, fatigue: 50 })).toEqual({ recoveryDays: 8, line: 'M' })
-  expect(await d.coachAdvice({ player: p, weakest })).toEqual({ rating: weakest[3], line: 'C' })
-  expect(await d.front({ player: p, level: 'AA', perfBonus: 0, age: 20, canTrade: false })).toEqual({ move: 'hold', line: 'F' })
-  expect(await d.positionAdvice({ player: p, candidates: cand })).toEqual({ pick: cand[0], line: 'P' })
+  expect(await d.medical({ injury: spec, fatigue: 50 })).toEqual({ recoveryDays: 8, line: '햄스트링입니다. 약 8일 쉬어야 합니다.' })
+  expect(await d.coachAdvice({ player: p, weakest })).toEqual({ rating: weakest[3], line: `${RATING_KO[weakest[3]]}부터 보강합시다. 다음 ${RATING_KO[weakest[3]]} 훈련 효과가 1.5배입니다.` })
+  expect(await d.front({ player: p, level: 'AA', perfBonus: 0, age: 20, canTrade: false })).toEqual({ move: 'hold', line: '지금 자리에서 더 지켜보겠습니다.' })
+  expect(await d.positionAdvice({ player: p, candidates: cand })).toEqual({ pick: cand[0], line: '감독이 2루수 포지션 변경을 권합니다' })
   expect(await d.media({ tone: 'great', summary: 's' })).toEqual({ popularityDelta: 2, line: 'D' })
 })
 test('router가 null이면 ruleDecisions와 같은 결과', async () => {
@@ -46,11 +46,10 @@ test('검증 실패 답은 규칙 결정', async () => {
   const d = createNpcDecisions(w, fakeRouter(() => ({ recoveryDays: 999, line: 'x' })).router)
   expect(await d.medical({ injury: spec, fatigue: 1 })).toEqual(await ruleDecisions.medical({ injury: spec, fatigue: 1 }))
 })
-test('line만 비었으면 결정은 LLM 것·대사는 규칙 대사', async () => {
+test('결정은 LLM 것, 대사의 숫자도 그 값', async () => {
   const { w } = me()
   const d = createNpcDecisions(w, fakeRouter(() => ({ recoveryDays: 6, line: '   ' })).router)
-  const rule = await ruleDecisions.medical({ injury: spec, fatigue: 1 })
-  expect(await d.medical({ injury: spec, fatigue: 1 })).toEqual({ recoveryDays: 6, line: rule.line })
+  expect(await d.medical({ injury: spec, fatigue: 1 })).toEqual({ recoveryDays: 6, line: '햄스트링입니다. 약 6일 쉬어야 합니다.' })
 })
 test('후보가 없으면 router를 부르지 않는다', async () => {
   const { w, p } = me(); const { router, seen } = fakeRouter(() => ({ pickIndex: 0, line: 'x' }))
@@ -113,7 +112,7 @@ test('프런트: trade는 canTrade일 때만 쓰고 아니면 규칙으로, 규�
   const { w, p } = me()
   const d = createNpcDecisions(w, fakeRouter(() => ({ move: 'trade', line: '트레이드' })).router)
   const ctx = { player: p, level: 'AA' as const, perfBonus: 0, age: 20 }
-  expect(await d.front({ ...ctx, canTrade: true })).toEqual({ move: 'trade', line: '트레이드' })
+  expect(await d.front({ ...ctx, canTrade: true })).toEqual({ move: 'trade', line: '새 팀에서의 활약을 기대하겠습니다.' })
   expect(await d.front({ ...ctx, canTrade: false })).toEqual(await ruleDecisions.front({ ...ctx, canTrade: false }))
   for (const perfBonus of [-100, 0, 100]) expect((await ruleDecisions.front({ ...ctx, perfBonus, canTrade: true })).move).not.toBe('trade')
 })
@@ -124,7 +123,7 @@ test('negotiate: 유효한 답은 그대로 쓰고 task는 front, 상태는 그 
   const { w } = me()
   npcOf(w, 'front', 'NYY').trust = 77
   const { router, seen } = fakeRouter(() => ({ action: 'counter', salaryK: 9500, years: 2, line: 'N' }))
-  expect(await createNpcDecisions(w, router).negotiate(neg)).toEqual({ action: 'counter', salaryK: 9500, years: 2, line: 'N' })
+  expect(await createNpcDecisions(w, router).negotiate(neg)).toEqual({ action: 'counter', salaryK: 9500, years: 2, line: '저희는 2년, 연 950만 달러를 제안합니다.' })
   expect(seen[0].task).toBe('front')
   const state = JSON.parse(seen[0].req.prompt.slice(0, seen[0].req.prompt.lastIndexOf('\n')))
   expect(state).toMatchObject({ kind: 'fa', round: 1, demand: neg.demand, cap: neg.cap, trust: 50, npc: { trust: 77 } })
@@ -139,20 +138,16 @@ test('negotiate: router null·해석 실패·한도 밖 답은 규칙 결정', a
   const d = createNpcDecisions(w, fakeRouter(() => ({ action: 'accept', salaryK: 12000, years: 3, line: 'x' })).router)
   expect(await d.negotiate(over)).toEqual(await ruleDecisions.negotiate(over))
 })
-test('negotiate: 대사가 비면 결정과 어긋나지 않는 대사를 쓴다', async () => {
+test('negotiate: 대사는 결정한 숫자로 만든다', async () => {
   const { w } = me()
   const d = createNpcDecisions(w, fakeRouter(() => ({ action: 'counter', salaryK: 9500, years: 2, line: ' ' })).router)
   expect((await d.negotiate(neg)).line).toBe('저희는 2년, 연 950만 달러를 제안합니다.')
 })
-test('agentView: task agent·내 에이전트 이름, 실패하면 규칙 대사', async () => {
+test('agentView: 고를 값이 없어 LLM을 부르지 않고 규칙 문장', async () => {
   const { w } = me()
   const { router, seen } = fakeRouter(() => ({ line: 'A' }))
-  expect(await createNpcDecisions(w, router).agentView({ lo: 8000, hi: 12000 })).toEqual({ line: 'A' })
-  expect(seen[0].task).toBe('agent')
-  expect(seen[0].req.prompt).toContain(w.me.agent.name)
-  expect(Object.keys(w.npcs)).toEqual(['agent'])
-  for (const a of [null, { line: '' }])
-    expect(await createNpcDecisions(w, fakeRouter(() => a).router).agentView({ lo: 8000, hi: 12000 })).toEqual({ line: '시장에서는 연 800만~1200만 달러 정도로 봅니다.' })
+  expect(await createNpcDecisions(w, router).agentView({ lo: 8000, hi: 12000 })).toEqual({ line: '시장에서는 연 800만~1200만 달러 정도로 봅니다.' })
+  expect(seen).toHaveLength(0)
 })
 
 test('메디컬·프런트 대화의 대사는 그 담당에게 묻는다', async () => {

@@ -1,22 +1,20 @@
-import { addBatting, addPitching, emptyStat, statOf, type StatLine } from '../../career/world'
-import { formatBatLine, formatEntry, formatPitchLine, ratingRows } from '../format'
+import { formatEntry, ratingRows } from '../format'
+import { recordTables } from '../records'
 import type { Ctx } from '../app'
 import { h, table } from '../dom'
 
-const line = (s: StatLine, pitcher: boolean) => (pitcher ? formatPitchLine(s.pitch) : formatBatLine(s.bat))
-
 export function renderRecords(ctx: Ctx): HTMLElement {
-  const w = ctx.world!, me = w.players[w.me.playerId], pitcher = me.position === 'P'
-  const now = statOf(w, me.id)
-  const total = emptyStat()
-  for (const s of [...w.me.seasons.map(x => x.stat), now]) { total.g += s.g; addBatting(total.bat, s.bat); addPitching(total.pitch, s.pitch) }
+  const w = ctx.world!, me = w.players[w.me.playerId]
+  const { head, season, career } = recordTables(w)
   return h('main', {},
     h('h2', {}, `${me.name} 기록`),
-    h('div', { className: 'cols' }, h('div', {},
     h('p', {}, `입단: ${formatEntry(w.me.entry)}`),
-    h('p', {}, `이번 시즌: ${now.g}경기 · ${line(now, pitcher)}`),
-    h('p', {}, `통산: ${total.g}경기 · ${line(total, pitcher)}`),
-    w.me.seasons.length ? table(['연도', '소속', '기록'], w.me.seasons.map(s => [s.year, `${s.teamId} ${s.level}`, `${s.stat.g}경기 ${line(s.stat, pitcher)}`])) : null,
+    h('h3', {}, '시즌 기록'),
+    season.length ? table(['연도', '소속', '레벨', ...head], season) : h('p', {}, '아직 출전 기록이 없습니다.'),
+    h('h3', {}, '통산 기록'),
+    career.length ? table(['레벨', ...head], career) : h('p', {}, '아직 출전 기록이 없습니다.'),
+    season.some(r => r[2] === '-') ? h('p', { className: 'note' }, '레벨이 -인 줄은 구단별로 나눠 적기 전의 기록이라 승·패·세이브 등이 없습니다.') : null,
+    h('div', { className: 'cols' }, h('div', {},
     h('h3', {}, '수상'), w.me.awards.length ? h('ul', {}, ...w.me.awards.map(a => h('li', {}, a))) : h('p', {}, '아직 수상 기록이 없습니다.')
     ), h('div', {},
     h('h3', {}, '능력치'), table(['능력치', '값', '지난 시즌 대비', '입단 대비'], ratingRows(w)))))

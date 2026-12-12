@@ -1,12 +1,12 @@
-import { ruleDecisions, type Decisions } from '../career/decisions'
+import { lines, ruleDecisions, type Decisions } from '../career/decisions'
 import { counterAt } from '../career/negotiation'
 import { weakestRatings } from '../career/training'
 import type { World } from '../career/world'
-import type { Router } from '../llm/route'
+import type { Router, TaskKind } from '../llm/route'
 import { buildRequest, playerBrief } from './prompts'
-import { agentSchema, coachSchema, frontSchema, lineupSchema, mediaSchema, medicalSchema, negotiationSchema, talkSchema, parseAgent, parseCoach, parseFront, parseLineup, parseMedia, parseMedical, parseNegotiation, parsePosition, parseTalk, positionSchema } from './schemas'
+import { coachSchema, frontSchema, lineupSchema, mediaSchema, medicalSchema, negotiationSchema, talkSchema, parseCoach, parseFront, parseLineup, parseMedia, parseMedical, parseNegotiation, parsePosition, parseTalk, positionSchema } from './schemas'
 
-/** LLM 결정을 시도하고, 못 쓰면(담당 없음·실패·검증 탈락) 규칙 결정을 쓴다. 대사만 못 쓰면 규칙 대사로 바꾼다. */
+/** LLM 결정을 시도하고, 못 쓰면(담당 없음·실패·검증 탈락) 규칙 결정을 쓴다. 정보를 전하는 대사는 LLM이 고른 값으로 틀을 채우고, 매번 달라야 하는 대사(면담·타순·기사)만 LLM이 쓴다. */
 export function createNpcDecisions(world: World, router: Router, o: { fast?: boolean } = {}): Decisions {
   const fast = o.fast
   const withLine = <T extends { line: string }>(r: T | null, rule: { line: string }, fallback: T): T =>
@@ -15,51 +15,47 @@ export function createNpcDecisions(world: World, router: Router, o: { fast?: boo
     async negotiate(ctx) {
       const rule = await ruleDecisions.negotiate(ctx)
       const { teamId, kind, round, demand, cap, trust } = ctx
-      const r = await router.ask('front', buildRequest(world, 'front', { kind, round, demand, cap, trust }, '선수의 요구(demand)를 cap을 넘지 않게 수락(accept) 또는 역제안(counter)하세요. salaryK는 연봉(천 달러 단위)입니다. 대사에 cap은 말하지 마세요.', negotiationSchema, teamId), parseNegotiation, { fast })
+      const r = await router.ask('front', buildRequest(world, 'front', { kind, round, demand, cap, trust }, '선수의 요구(demand)를 cap을 넘지 않게 수락(accept) 또는 역제안(counter)하세요. salaryK는 연봉(천 달러 단위)입니다. ', negotiationSchema, teamId), parseNegotiation, { fast })
       if (!r) return rule
       // 한도 밖 답은 negotiation.ts가 숫자를 잘라내 대사와 어긋나므로 통째로 버린다.
       const within = (t: { salaryK: number; years: number }) => t.salaryK <= cap.salaryK && t.years <= cap.years
       const valid = r.action === 'accept' ? within(demand) : within(r) && r.salaryK >= counterAt(cap, round).salaryK
       if (!valid) return rule
-      // 규칙 대사에는 규칙의 숫자가 들어 있어서 빈 대사 대신 쓸 수 없다.
-      return { ...r, line: r.line || (r.action === 'accept' ? '좋습니다. 그 조건으로 합시다.' : `저희는 ${r.years}년, 연 ${Math.round(r.salaryK / 10)}만 달러를 제안합니다.`) }
+      return { ...r, line: lines.negotiate(r.action, r) }
     },
-    async agentView(ctx) {
-      const rule = await ruleDecisions.agentView(ctx)
-      const r = await router.ask('agent', buildRequest(world, 'agent', { lo: ctx.lo, hi: ctx.hi }, '선수에게 시장 평가를 한 문장으로 알려 주세요. lo~hi는 예상 연봉 범위(천 달러 단위)입니다.', agentSchema), parseAgent, { fast })
-      return r ?? rule
-    },
+    agentView: ruleDecisions.agentView, // 고를 값이 없다
     async talk(ctx) {
       const rule = await ruleDecisions.talk(ctx)
       const { role, topic, facts, options } = ctx
-      const r = await router.ask(role, buildRequest(world, role, { topic, facts, options }, '이 상황에서 선수에게 건넬 대사 한 문장을 쓰세요. 선택지는 말하지 마세요.', talkSchema), parseTalk, { fast })
+      // 면담 주제의 담당에는 에이전트가 없다
+      const r = await router.ask(role as TaskKind, buildRequest(world, role, { topic, facts, options }, '이 상황에서 선수에게 건넬 대사 한 문장을 쓰세요. 선택지는 말하지 마세요.', talkSchema), parseTalk, { fast })
       return r ?? rule
     },
     async medical(ctx) {
       const rule = await ruleDecisions.medical(ctx)
       const s = ctx.injury
       const r = await router.ask('medical', buildRequest(world, 'medical', { injury: s, fatigue: ctx.fatigue }, `회복 일수를 ${s.minDays}~${s.maxDays}일 안에서 정하세요.`, medicalSchema(s)), parseMedical(s), { fast })
-      return withLine(r, rule, rule)
+      return r ? { ...r, line: lines.medical(ctx.injury.name, r.recoveryDays) } : rule
     },
     async coachAdvice(ctx) {
       const rule = await ruleDecisions.coachAdvice(ctx)
       const ratings = weakestRatings(ctx.player)
       const r = await router.ask('coach', buildRequest(world, 'coach', { player: playerBrief(ctx.player), weakest: ctx.weakest }, '훈련 보너스를 붙일 능력치를 하나 고르세요.', coachSchema(ratings)), parseCoach(ratings), { fast })
-      return withLine(r, rule, rule)
+      return r ? { ...r, line: lines.coach(r.rating) } : rule
     },
     async front(ctx) {
       const rule = await ruleDecisions.front(ctx)
       const r = await router.ask('front', buildRequest(world, 'front', { player: playerBrief(ctx.player), level: ctx.level, perfBonus: ctx.perfBonus, age: ctx.age, canTrade: ctx.canTrade }, `이 선수를 승격, 강등, 유지${ctx.canTrade ? ', 트레이드(trade)' : ''} 중 어떻게 할지 정하세요. 트레이드 가능 여부: ${ctx.canTrade ? '가능' : '불가'}.`, frontSchema), parseFront(ctx.level, ctx.canTrade), { fast })
       // 규칙이 정한 방향과 반대(승격↔강등)로 가는 LLM 답은 쓰지 않는다. 이름 등으로 승격을 유도하지 못하게 규칙을 한계로 둔다.
       if (r && ((r.move === 'promote' && rule.move === 'demote') || (r.move === 'demote' && rule.move === 'promote'))) return rule
-      return withLine(r, rule, rule)
+      return r ? { ...r, line: lines.front[r.move] } : rule
     },
     async positionAdvice(ctx) {
       const rule = await ruleDecisions.positionAdvice(ctx)
       if (!ctx.candidates.length) return rule
       const cands = ctx.candidates.map((c, i) => ({ index: i, ...c }))
       const r = await router.ask('manager', buildRequest(world, 'manager', { player: playerBrief(ctx.player), candidates: cands }, '후보 중 하나를 권하거나(index) 권하지 않으면 -1을 고르세요.', positionSchema(cands.length)), parsePosition(ctx.candidates), { fast })
-      return withLine(r, rule, rule)
+      return r ? { ...r, line: r.pick ? lines.position(r.pick) : '' } : rule
     },
     async lineup(ctx) {
       const rule = await ruleDecisions.lineup(ctx)

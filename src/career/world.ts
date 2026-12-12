@@ -90,6 +90,7 @@ export type MyState = {
   teamSince: number                        // 지금 구단에 온 해(10-5 거부권)
   pendingTrade: { to: string; swapped: string } | null   // 거부권 때문에 동의를 기다리는 트레이드
   seasons: SeasonLine[]; awards: string[]
+  splits?: SeasonLine[]                    // 내 기록을 연도·구단·레벨별로 나눈 것(예전 저장에는 없음)
   startRatings?: Partial<Record<Rating, number>> // 입단 때 능력치(예전 저장에는 없음)
   routine: { gameDay: MyAction; offDay: MyAction }
   coachBonus: Rating | null
@@ -152,7 +153,7 @@ export type World = {
 const NEWS_LIMIT = 200
 
 export const emptyBat = (): BattingLine => ({ pa: 0, ab: 0, h: 0, d: 0, t: 0, hr: 0, r: 0, rbi: 0, bb: 0, hbp: 0, k: 0, sb: 0, cs: 0, sh: 0, sf: 0, ph: 0 })
-export const emptyPitch = (): PitchingLine => ({ outs: 0, h: 0, r: 0, bb: 0, k: 0, hr: 0, hbp: 0, pitches: 0, bf: 0 })
+export const emptyPitch = (): PitchingLine => ({ outs: 0, h: 0, r: 0, bb: 0, k: 0, hr: 0, hbp: 0, pitches: 0, bf: 0, w: 0, l: 0, sv: 0, hld: 0, cg: 0, sho: 0 })
 export const emptyStat = (): StatLine => ({ g: 0, gs: 0, bat: emptyBat(), pitch: emptyPitch(), field: 0 })
 export const freshStatus = (): PlayerStatus => ({
   fatigue: 0, injury: null, exp: {}, availableFromDay: -99, lastStartDay: -99, practice: [], adaptDays: 0, mlbSeasons: 0, proSeasons: 0,
@@ -293,5 +294,5 @@ export function addBatting(to: BattingLine, from: BattingLine): void {
   for (const k of Object.keys(emptyBat()) as (keyof BattingLine)[]) to[k] = (to[k] ?? 0) + (from[k] ?? 0) // 예전 저장에는 ph가 없다
 }
 export function addPitching(to: PitchingLine, from: PitchingLine): void {
-  for (const k of Object.keys(to) as (keyof PitchingLine)[]) to[k] += from[k]
+  for (const k of Object.keys(emptyPitch()) as (keyof PitchingLine)[]) to[k] = (to[k] ?? 0) + (from[k] ?? 0) // 예전 저장에는 승패가 없다
 }

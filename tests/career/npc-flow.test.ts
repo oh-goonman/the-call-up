@@ -39,7 +39,8 @@ test('LLM 대사가 있으면 감독 이름과 함께 나온다', async () => {
   const { d } = spy({ lineup: async () => call({ line: '오늘도 잘 부탁합니다' }) })
   const { events } = await stepDay(w, REST, d)
   const t = events.find(x => x.kind === 'npc')!.text
-  expect(t === `${npcOf(w, 'manager').name} 감독: "오늘도 잘 부탁합니다"` || t.includes('벤치')).toBe(true)
+  // 대사가 있어도 타순·포지션 안내는 남는다
+  if (!t.includes('벤치')) expect(t).toMatch(new RegExp(`^${npcOf(w, 'manager').name} 감독: "오늘도 잘 부탁합니다"\\n오늘은 \\d번 .+\\(으\\)로 나갑니다\\.$`))
 })
 test('유효한 order는 경기에 반영되고, 순열이 아닌 order는 무시된다(규칙 타순과 결과가 같다)', async () => {
   const mk = async () => { const w = newWorld(1); await toGameDay(w); return w }

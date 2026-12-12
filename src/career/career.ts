@@ -123,7 +123,7 @@ export async function askLineup(world: World, decisions: Decisions): Promise<{ c
     && (r.order === null || final.lineup.map(s => s.player.id).join() === r.order.join())
     && (r.starterId === null || final.startingPitcher.id === r.starterId)
   const quoted = !!r.line && applied && (slot >= 0 || starting)
-  const text = quoted ? `${npcOf(world, 'manager').name} 감독: "${r.line}"` : template
+  const text = quoted ? `${npcOf(world, 'manager').name} 감독: "${r.line}"\n${template}` : template
   return { call: r, side: final, event: { kind: 'npc', text }, quoted }
 }
 
@@ -226,7 +226,7 @@ export async function stepDay(world: World, action: MyAction, decisions: Decisio
     me.popularity = clamp(me.popularity + m.popularityDelta, 0, 100)
     const d = dateOfDay(report!.dayIndex), memo = `${d.month}월 ${d.dom}일 ${summarize(report!)}`
     adjustTrust(world, 'manager', t === 'great' ? 2 : -1); remember(world, 'manager', memo); remember(world, 'media', memo)
-    note('news', m.line, 'media')
+    note('news', m.popularityDelta ? `${m.line} (인기도 ${m.popularityDelta > 0 ? '+' : ''}${m.popularityDelta})` : m.line, 'media')
   }
 
   if (world.phase === 'season' && world.dayIndex > 0 && world.dayIndex % GM_INTERVAL_DAYS === 0) runTrades(world)

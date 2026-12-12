@@ -20,19 +20,19 @@ export function cleanLine(s: unknown): string | null {
 const lineOf = (o: Record<string, unknown>) => cleanLine(o.line) ?? ''
 
 export const medicalSchema = (spec: InjurySpec): JsonSchema => ({
-  type: 'object', properties: { recoveryDays: { type: 'integer', minimum: spec.minDays, maximum: spec.maxDays }, line: lineProp }, required: ['recoveryDays', 'line'],
+  type: 'object', properties: { recoveryDays: { type: 'integer', minimum: spec.minDays, maximum: spec.maxDays } }, required: ['recoveryDays'],
 })
 export const parseMedical = (spec: InjurySpec) => (raw: unknown): { recoveryDays: number; line: string } | null =>
   isObj(raw) && isInt(raw.recoveryDays) && raw.recoveryDays >= spec.minDays && raw.recoveryDays <= spec.maxDays ? { recoveryDays: raw.recoveryDays, line: lineOf(raw) } : null
 
 export const coachSchema = (ratings: Rating[]): JsonSchema => ({
-  type: 'object', properties: { rating: { type: 'string', enum: ratings }, line: lineProp }, required: ['rating', 'line'],
+  type: 'object', properties: { rating: { type: 'string', enum: ratings } }, required: ['rating'],
 })
 export const parseCoach = (ratings: Rating[]) => (raw: unknown): { rating: Rating; line: string } | null =>
   isObj(raw) && typeof raw.rating === 'string' && (ratings as string[]).includes(raw.rating) ? { rating: raw.rating as Rating, line: lineOf(raw) } : null
 
 export const frontSchema: JsonSchema = {
-  type: 'object', properties: { move: { type: 'string', enum: ['promote', 'demote', 'hold', 'trade'] }, line: lineProp }, required: ['move', 'line'],
+  type: 'object', properties: { move: { type: 'string', enum: ['promote', 'demote', 'hold', 'trade'] } }, required: ['move'],
 }
 export const parseFront = (level: Level, canTrade: boolean) => (raw: unknown): { move: 'promote' | 'demote' | 'hold' | 'trade'; line: string } | null => {
   if (!isObj(raw) || (raw.move !== 'promote' && raw.move !== 'demote' && raw.move !== 'hold' && raw.move !== 'trade')) return null
@@ -42,7 +42,7 @@ export const parseFront = (level: Level, canTrade: boolean) => (raw: unknown): {
 }
 
 export const positionSchema = (n: number): JsonSchema => ({
-  type: 'object', properties: { pickIndex: { type: 'integer', minimum: -1, maximum: n - 1, description: '-1이면 권유하지 않음' }, line: lineProp }, required: ['pickIndex', 'line'],
+  type: 'object', properties: { pickIndex: { type: 'integer', minimum: -1, maximum: n - 1, description: '-1이면 권유하지 않음' } }, required: ['pickIndex'],
 })
 export const parsePosition = (candidates: PositionCandidate[]) => (raw: unknown): { pick: PositionCandidate | null; line: string } | null => {
   if (!isObj(raw) || !isInt(raw.pickIndex) || raw.pickIndex < -1 || raw.pickIndex >= candidates.length) return null
@@ -97,19 +97,16 @@ export const parseLineup = (ctx: LineupCtx) => (raw: unknown): (ManagerCall & { 
 
 export const negotiationSchema: JsonSchema = {
   type: 'object',
-  properties: { action: { type: 'string', enum: ['accept', 'counter'] }, salaryK: { type: 'integer', minimum: 1 }, years: { type: 'integer', minimum: 1 }, line: lineProp },
-  required: ['action', 'salaryK', 'years', 'line'],
+  properties: { action: { type: 'string', enum: ['accept', 'counter'] }, salaryK: { type: 'integer', minimum: 1 }, years: { type: 'integer', minimum: 1 } },
+  required: ['action', 'salaryK', 'years'],
 }
 export const parseNegotiation = (raw: unknown): { action: 'accept' | 'counter'; salaryK: number; years: number; line: string } | null => {
   if (!isObj(raw) || (raw.action !== 'accept' && raw.action !== 'counter') || !isInt(raw.salaryK) || raw.salaryK <= 0 || !isInt(raw.years) || raw.years <= 0) return null
   return { action: raw.action, salaryK: raw.salaryK, years: raw.years, line: lineOf(raw) }
 }
 
-export const agentSchema: JsonSchema = { type: 'object', properties: { line: lineProp }, required: ['line'] }
-export const parseAgent = (raw: unknown): { line: string } | null => {
+export const talkSchema: JsonSchema = { type: 'object', properties: { line: lineProp }, required: ['line'] }
+export const parseTalk = (raw: unknown): { line: string } | null => {
   const line = isObj(raw) ? cleanLine(raw.line) : null
   return line ? { line } : null
 }
-
-export const talkSchema = agentSchema
-export const parseTalk = parseAgent

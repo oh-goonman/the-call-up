@@ -6,7 +6,7 @@ import type { Provider, TaskKind } from '../../llm/route'
 import { settingsErrors } from '../format'
 import type { LlmSettings } from '../../llm/settings'
 
-const TASK_KO: Record<TaskKind, string> = { manager: '감독', front: '프런트', coach: '코치', medical: '메디컬', media: '미디어·팬', agent: '에이전트' }
+const TASK_KO: Record<TaskKind, string> = { manager: '감독', front: '프런트', coach: '코치', medical: '메디컬', media: '미디어·팬' }
 const WHO_KO: Record<Provider | 'rules', string> = { gemini: 'Gemini', local: '로컬 7B', rules: '규칙' }
 
 let draft: LlmSettings | null = null

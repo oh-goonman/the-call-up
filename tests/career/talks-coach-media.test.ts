@@ -179,7 +179,7 @@ test('media: 기존 기사 효과(인기·신뢰·소식)는 그대로 난다', 
     const great = g.bat ? g.bat.h >= 3 || g.bat.hr >= 2 : false
     expect(w.me.popularity).toBe(popularity + 4)
     expect(npcOf(w, 'manager').trust).toBe(trust + (great ? 2 : -1))
-    expect(events).toContainEqual(expect.objectContaining({ kind: 'news', text: '기사 한 줄', from: 'media' }))
+    expect(events).toContainEqual(expect.objectContaining({ kind: 'news', text: '기사 한 줄 (인기도 +4)', from: 'media' }))
   }
   expect(media).toHaveBeenCalled()
 })

@@ -16,9 +16,6 @@ test('sanitizeSettings: 종료된 옛 기본 모델은 새 기본값으로 바�
   expect(sanitizeSettings({ geminiModel: 'gemini-2.5-flash' }).geminiModel).toBe(DEFAULT_SETTINGS.geminiModel)
   expect(sanitizeSettings({ geminiModel: 'gemini-3.8-flash' }).geminiModel).toBe('gemini-3.8-flash')
 })
-test('sanitizeSettings: 에이전트 담당 기본은 local', () => {
-  expect(sanitizeSettings(null).assign.agent).toBe('local')
-})
 test('loadSettings: 없거나 깨진 JSON이면 기본값', () => {
   const st = mem()
   expect(loadSettings(st)).toEqual(DEFAULT_SETTINGS)

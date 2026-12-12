@@ -1,0 +1,54 @@
+import { expect, test } from 'vitest'
+import { playScheduledGame } from '../../src/career/day'
+import { emptyStat } from '../../src/career/world'
+import { recordTables } from '../../src/ui/records'
+import { newWorld } from '../career/fixtures'
+
+const hitter = () => {
+  const s = emptyStat()
+  s.g = 10; Object.assign(s.bat, { pa: 45, ab: 40, h: 12, d: 2, t: 1, hr: 3, bb: 4, sf: 1, k: 8 })
+  return s
+}
+
+test('타자 표: 비율 기록과 레벨별 통산', () => {
+  const w = newWorld(1)
+  w.me.splits = [
+    { year: 2027, teamId: 'LAD', level: 'AAA', stat: hitter() },
+    { year: 2027, teamId: 'LAD', level: 'MLB', stat: hitter() },
+  ]
+  w.stats[w.me.playerId] = emptyStat()
+  for (const k of ['pa', 'ab', 'h', 'd', 't', 'hr', 'bb', 'sf', 'k'] as const) w.stats[w.me.playerId].bat[k] = hitter().bat[k] * 2
+  w.stats[w.me.playerId].g = 20
+  const t = recordTables(w)
+  const col = (name: string) => t.head.indexOf(name)
+
+  expect(t.season).toHaveLength(2)
+  const row = t.season[0].slice(3)
+  expect([row[col('AVG')], row[col('OBP')], row[col('SLG')], row[col('OPS')]]).toEqual(['.300', '.356', '.625', '.981'])
+  expect(t.career).toHaveLength(2)
+  expect(t.career[0][col('G') + 1]).toBe(10)
+})
+
+test('나누기 전 기록은 한 줄로 남고 투수의 승패는 -', () => {
+  const w = newWorld(1)
+  w.players[w.me.playerId].position = 'P'
+  const old = emptyStat(); old.g = 5; old.gs = 5; old.pitch.outs = 37; old.pitch.r = 6; old.pitch.h = 10; old.pitch.bb = 4
+  delete (old.pitch as Partial<typeof old.pitch>).w
+  w.me.seasons = [{ year: 2027, teamId: 'LAD', level: 'AA', stat: old }]
+  w.year = 2028
+  const t = recordTables(w)
+  const row = t.season[0]
+  const col = (name: string) => row[3 + t.head.indexOf(name)]
+  expect(row[2]).toBe('-')
+  expect([col('W'), col('SV'), col('IP'), col('ERA'), col('WHIP')]).toEqual(['-', '-', '12.1', '4.38', '1.14'])
+})
+
+test('내 경기 기록은 소속별로 쌓인다', () => {
+  const w = newWorld(1)
+  const me = w.me
+  const g = w.schedule.flatMap(d => d.games).find(x => x.level === me.level && (x.home === me.teamId || x.away === me.teamId))!
+  for (let i = 0; i < 10; i++) playScheduledGame(w, g, i * 6, { makeup: false, postseason: false })
+  const split = w.me.splits!.find(s => s.teamId === me.teamId && s.level === me.level)!
+  expect(split.stat.g).toBe(w.stats[me.playerId].g)
+  expect(split.stat.bat.pa).toBe(w.stats[me.playerId].bat.pa)
+})
