@@ -132,6 +132,7 @@ export const TALK = {
   power: { games: 20, ab: 60 },
   pitchTech: { starts: 3, outs: 27, bb9: 5, hr9: 2 },
   positionGain: 8,
+  direction: { gap: 21, spread: 8, p: 0.8 },                   // 간격은 gap ~ gap+spread-1일
   interviewP: 0.5,
   scandalP: 0.4,
   effectDays: 14,

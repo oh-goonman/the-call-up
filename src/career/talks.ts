@@ -1,12 +1,16 @@
 import { npcOf } from '../npc/state'
 import { autoAnswer, isCool, queueChat, TOPICS, type Chat, type TopicId } from './chat'
+import { RATING_KO } from './decisions'
 import type { DayReport } from './day'
 import type { CareerEvent } from './events'
-import { baselineAvg, benchStreak, fireP, hitWindow, inningsText, persona, roll, startedRecently, startsWindow, stintLog } from './form'
-import { TALK } from './rules'
-import type { GameEntry, World } from './world'
+import { absDay, baselineAvg, benchStreak, fireP, hitWindow, inningsText, persona, roll, startedRecently, startsWindow, stintLog } from './form'
+import { POSITION_KO, TALK } from './rules'
+import { weakestRatings } from './training'
+import type { GameEntry, Rating, World } from './world'
+import { ELIGIBLE_SKILL, type FieldPosition } from '../sim/types'
 
-export type Pending = { topic: TopicId; facts: string; ctx?: Chat['ctx']; sev: number }
+/** p는 정해진 확률, 없으면 넘은 정도(sev)로 구한다 */
+export type Pending = { topic: TopicId; facts: string; ctx?: Chat['ctx'] } & ({ sev: number } | { p: number })
 
 const ROLE = { SP: '선발', RP: '불펜' }
 const avgText = (x: number) => x.toFixed(3).replace(/^0/, '')
@@ -36,8 +40,14 @@ function usageTalk(world: World, today: GameEntry[], day: number): Pending | nul
   return { topic: 'usage.slot', facts: `타순이 ${oldSlot}번에서 ${newSlot}번으로 바뀌었습니다.`, ctx: { oldSlot, newSlot }, sev }
 }
 
-/** 장기 조건이 맞으면 단기는 보지 않는다 */
-function formTalk(world: World): Pending | null {
+/** 부상·IL이 아니고 오늘 경기 기록이 있다 */
+const playedToday = (world: World, day: number): boolean => {
+  const st = world.status[world.me.playerId]
+  return !st.injury && !st.il && stintLog(world).some(e => e.d === day)
+}
+
+/** 감독의 성적 대화 조건. 장기 조건이 맞으면 단기는 보지 않는다 */
+function formTalk(world: World, longOnly = false): Pending | null {
   const trait = persona(world, 'manager')
   const wait = (trait.patience - 0.5) * TALK.wait.patience + (npcOf(world, 'manager').trust - 50) / 50 * TALK.wait.trust
 
@@ -58,7 +68,7 @@ function formTalk(world: World): Pending | null {
       if (!cold && !w.recent.every(p => p.outs >= hotOuts && p.r <= hotR)) return null
       return { topic: cold ? 'form.shortCold' : 'form.shortHot', facts: `최근 선발 ${starts}경기 ${inningsText(w.outs)} ${w.r}실점`, sev: TALK.fire.shortPitchSev }
     }
-    return long() ?? short()
+    return long() ?? (longOnly ? null : short())
   }
 
   const adj = Math.max(-TALK.baseline.cap, Math.min(TALK.baseline.cap, (baselineAvg(world) - TALK.baseline.avg) * TALK.baseline.scale))
@@ -70,7 +80,7 @@ function formTalk(world: World): Pending | null {
     if (line === null) return null
     return { topic: line === slump ? cold : hot, facts: `최근 ${w.n}경기 타율 ${avgText(avg)}(${w.ab}타수 ${w.h}안타)`, sev: Math.abs(avg - line) / TALK.fire.avgDiff }
   }
-  return hit(TALK.longHit, 'form.longCold', 'form.longHot') ?? hit(TALK.shortHit, 'form.shortCold', 'form.shortHot')
+  return hit(TALK.longHit, 'form.longCold', 'form.longHot') ?? (longOnly ? null : hit(TALK.shortHit, 'form.shortCold', 'form.shortHot'))
 }
 
 /** 판정만 한다. 상태를 바꾸지 않는다 */
@@ -82,6 +92,68 @@ export function managerTalks(world: World, report: DayReport): Pending[] {
     .flatMap(p => (p && !isCool(world, p.topic, world.dayIndex) ? [p] : []))
 }
 
+/** 장기 부진인지. 대화 쿨다운과는 상관없다 */
+export const longSlump = (world: World): boolean => formTalk(world, true)?.topic === 'form.longCold'
+
+/** 훈련 방향을 마지막으로 연 뒤 다음까지의 간격(일). 연 날마다 정해진다 */
+const directionGap = (world: World, day: number) => TALK.direction.gap + Math.floor(roll(world, 'dirgap', day) * TALK.direction.spread)
+
+function directionTalk(world: World): Pending | null {
+  const last = world.me.cool?.['coach.direction']
+  if (last !== undefined && absDay(world) - last < directionGap(world, last % 1000)) return null
+  const order = weakestRatings(world.players[world.me.playerId]), weak = order[0], strong = order.at(-1)!
+  return { topic: 'coach.direction', facts: `가장 약한 능력은 ${RATING_KO[weak]}, 가장 강한 능력은 ${RATING_KO[strong]}입니다.`, ctx: { weak, strong, days: directionGap(world, world.dayIndex) }, p: TALK.direction.p }
+}
+
+function techTalk(world: World): Pending | null {
+  const found = (rating: Rating, facts: string, sev: number): Pending => ({ topic: 'coach.tech', facts, ctx: { rating }, sev })
+  if (world.players[world.me.playerId].position === 'P') {
+    const { starts, outs, bb9, hr9 } = TALK.pitchTech
+    const w = startsWindow(world, starts)
+    if (w.outs < outs) return null
+    const bb = w.bb * 27 / w.outs, hr = w.hr * 27 / w.outs, head = `최근 선발 ${w.n}경기 ${inningsText(w.outs)}`
+    if (bb >= bb9) return found('control', `${head} 볼넷 ${w.bb}개`, (bb - bb9) / bb9)
+    return hr >= hr9 ? found('movement', `${head} 피홈런 ${w.hr}개`, (hr - hr9) / hr9) : null
+  }
+  const { games, pa, kRate } = TALK.contact
+  const c = hitWindow(world, games)
+  if (c.pa >= pa && c.k / c.pa >= kRate) return found('contact', `최근 ${c.n}경기 ${c.pa}타석 삼진 ${c.k}개`, (c.k / c.pa - kRate) / kRate)
+  const w = hitWindow(world, TALK.power.games)
+  return w.ab >= TALK.power.ab && w.xbh === 0 ? found('power', `최근 ${w.n}경기 ${w.ab}타수 장타 없음`, (w.ab - TALK.power.ab) / TALK.power.ab) : null
+}
+
+/** 처음 본 연습 포지션은 posMark만 채운다 */
+function positionTalk(world: World): Pending | null {
+  const { posSkill } = world.players[world.me.playerId]
+  if (!posSkill) return null // 투수
+  const practice = world.status[world.me.playerId].practice
+  for (const pos of practice) if (world.me.posMark?.[pos] === undefined) world.me.posMark = { ...world.me.posMark, [pos]: posSkill[pos] }
+  if (isCool(world, 'coach.position', world.dayIndex)) return null
+  for (const [pos, mark] of Object.entries(world.me.posMark ?? {}) as [FieldPosition, number][]) {
+    const skill = posSkill[pos]
+    // 끝난 뒤 대답하면 mark도 70 이상이 되어 다시 걸리지 않는다
+    const moved = practice.includes(pos) ? skill - mark >= TALK.positionGain : skill >= ELIGIBLE_SKILL && mark < ELIGIBLE_SKILL
+    if (moved) return { topic: 'coach.position', facts: `${POSITION_KO[pos]} 숙련도가 ${mark}에서 ${skill}(으)로 올랐습니다.`, ctx: { pos }, sev: (skill - mark - TALK.positionGain) / TALK.positionGain }
+  }
+  return null
+}
+
+/** posMark를 채우는 것 말고는 상태를 바꾸지 않는다 */
+export function coachTalks(world: World, report: DayReport): Pending[] {
+  if (!playedToday(world, report.dayIndex)) return []
+  const tech = isCool(world, 'coach.tech', world.dayIndex) ? null : techTalk(world)
+  return [directionTalk(world), tech, positionTalk(world)].flatMap(p => p ?? [])
+}
+
+export function mediaTalks(world: World, report: DayReport, tone: 'great' | 'bad' | null, longCold: boolean): Pending[] {
+  const found: Pending[] = []
+  if (tone && !isCool(world, 'media.interview', world.dayIndex))
+    found.push({ topic: 'media.interview', facts: tone === 'great' ? '오늘 경기에서 크게 활약했습니다.' : '오늘 경기에서 크게 부진했습니다.', p: TALK.interviewP })
+  if (longCold && playedToday(world, report.dayIndex) && !isCool(world, 'media.controversy', world.dayIndex))
+    found.push({ topic: 'media.controversy', facts: formTalk(world, true)?.facts ?? '부진이 길어지고 있습니다.', p: TALK.scandalP })
+  return found
+}
+
 /** 가벼운 대화를 남기는 순서: 성적, 코칭, 논란, 인터뷰 */
 const rank = (t: TopicId) => t.startsWith('form.') ? 0 : t.startsWith('coach.') ? 1 : t === 'media.controversy' ? 2 : 3
 
@@ -91,7 +163,7 @@ export function openTalks(world: World, found: Pending[], o: { fast: boolean; da
   const light = fresh.filter(p => TOPICS[p.topic].light).sort((a, b) => rank(a.topic) - rank(b.topic)).slice(0, TALK.lightPerDay)
   const events: CareerEvent[] = []
   for (const p of [...fresh.filter(p => !TOPICS[p.topic].light), ...light]) {
-    if (roll(world, p.topic, o.day) >= fireP(p.sev)) continue
+    if (roll(world, p.topic, o.day) >= ('p' in p ? p.p : fireP(p.sev))) continue
     const chat = queueChat(world, p.topic, p.facts, p.ctx)
     const isLight = TOPICS[p.topic].light
     if (o.fast && isLight) autoAnswer(world, chat)

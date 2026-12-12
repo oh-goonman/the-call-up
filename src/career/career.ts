@@ -24,7 +24,7 @@ import { settleWaivers } from './waivers'
 import { positionCandidates } from './positions'
 import { playPostseasonDay, postseasonTeams, seedPostseason, seriesGame } from './postseason'
 import { canTradeMe, runTrades } from './trade'
-import { managerTalks, openTalks } from './talks'
+import { coachTalks, longSlump, managerTalks, mediaTalks, openTalks } from './talks'
 import { CBT_HARD_OVER_K, CBT_THRESHOLD_K, GM_INTERVAL_DAYS, MANAGER_LOG_LIMIT, POSITION_KO } from './rules'
 import { dateOfDay, weatherFor, type ScheduledGame } from './schedule'
 import { applyAction, pruneEffects, validateAction, weakestRatings } from './training'
@@ -259,7 +259,7 @@ export async function stepDay(world: World, action: MyAction, decisions: Decisio
   pruneEffects(world)
   // 팀·레벨 이동까지 끝난 뒤에 연다. 대화에는 팀이 없어 옮긴 날의 것은 버린다
   if (report && world.phase === 'season' && clubKey(me.teamId, me.level) === startClub)
-    events.push(...openTalks(world, managerTalks(world, report), { fast: !!o.fast, day: report.dayIndex }))
+    events.push(...openTalks(world, [...managerTalks(world, report), ...coachTalks(world, report), ...mediaTalks(world, report, t, longSlump(world))], { fast: !!o.fast, day: report.dayIndex }))
   return { report, events }
 }
 

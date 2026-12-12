@@ -198,7 +198,7 @@ test('prepared가 있으면 감독과 코치를 다시 부르지 않는다', asy
   const trust = npcOf(w, 'coach').trust
   const { events } = await stepDay(w, { kind: 'coach' }, d, { prepared: { call: null, mySide: null, coached: true } })
   expect(calls).toHaveLength(0); expect(coached).toBe(0)
-  expect(events.some(e => e.kind === 'npc' || e.from === 'coach')).toBe(false)
+  expect(events.some(e => e.kind === 'npc' || (e.from === 'coach' && e.kind !== 'chat'))).toBe(false)
   expect(npcOf(w, 'coach').trust).toBeCloseTo(trust + 1)
 })
 test('prepared의 라인업 사본으로 경기한다', async () => {

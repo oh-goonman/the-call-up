@@ -8,6 +8,8 @@ import { newWorld } from './fixtures'
 vi.mock('../../src/career/talks', async load => ({
   ...await load<typeof import('../../src/career/talks')>(),
   managerTalks: () => [{ topic: 'form.longCold', facts: '사실', sev: 1 }],
+  coachTalks: () => [],
+  mediaTalks: () => [],
 }))
 
 /** 14일째 밤(프런트 결정)에 경기가 있는 날 */
