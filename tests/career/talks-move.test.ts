@@ -20,10 +20,10 @@ async function frontDay(move: 'hold' | 'promote') {
   const level = w.me.level
   const decisions: Decisions = { ...ruleDecisions, front: async () => ({ move, line: '' }) }
   const { events } = await stepDay(w, { kind: 'rest' }, decisions)
-  return { moved: w.me.level !== level, talked: events.some(e => e.kind === 'chat'), pending: w.me.chats?.length ?? 0 }
+  return { moved: w.me.level !== level, talked: events.some(e => e.kind === 'chat'), pending: w.me.chats?.map(c => c.topic) ?? [] }
 }
 
 test('그날 레벨이 바뀌면 대화를 버린다', async () => {
-  expect(await frontDay('hold')).toEqual({ moved: false, talked: true, pending: 1 })
-  expect(await frontDay('promote')).toEqual({ moved: true, talked: false, pending: 0 })
+  expect(await frontDay('hold')).toEqual({ moved: false, talked: true, pending: ['form.longCold'] })
+  expect(await frontDay('promote')).toEqual({ moved: true, talked: false, pending: ['front.notice'] })
 })

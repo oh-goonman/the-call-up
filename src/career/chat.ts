@@ -15,6 +15,7 @@ export type TopicId =
   | 'coach.direction' | 'coach.tech' | 'coach.position'
   | 'media.interview' | 'media.controversy'
   | 'medical.injury' | 'medical.rehab' | 'medical.fatigue' | 'medical.checkup'
+  | 'front.notice'
 export type Chat = { id: string; topic: TopicId; role: NpcRole; title: string; facts: string; line: string | null; ctx: Record<string, number | string>; club?: ClubKey }
 export type ChatOption = { id: string; label: string; auto?: true }
 type Topic = {
@@ -186,6 +187,11 @@ export const TOPICS: Record<TopicId, Topic> = {
       addBoost(w, { rating: 'all', mult: train, until: until(w, days) })
       addRisk(w, risk, days)
     },
+  },
+  'front.notice': {
+    role: 'front', title: '통보', light: false, cool: null, ruleLine: '구단의 결정을 알려 드립니다.',
+    options: opts(['ready', '각오를 다지겠습니다', true], ['complain', '납득하기 어렵습니다']),
+    apply(w, _, id) { adjustTrust(w, 'front', id === 'ready' ? N.accept : N.refused) },
   },
 }
 

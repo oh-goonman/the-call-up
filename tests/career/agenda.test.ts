@@ -469,7 +469,7 @@ test('fastAgenda: 기용에서 멈추면 chat 항목이 있는 저녁 일정, �
   for (let seed = 1; seed <= 20 && !(stoppedFor === 'usage' && auto()); seed++) {
     w = newWorld(seed); stoppedFor = ''
     while (!(stoppedFor === 'usage' && auto()) && w.phase === 'season') {
-      delete w.agenda
+      delete w.agenda; delete w.me.chats // 지난 일정의 대화(통보 등)는 대답한 것으로 친다
       const r = await fastAgenda(w, 'seasonEnd', D)
       stoppedFor = r.stoppedFor
       if (r.days === 0) break

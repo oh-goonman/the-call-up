@@ -230,7 +230,14 @@ export async function stepDay(world: World, action: MyAction, decisions: Decisio
   if (world.phase === 'season' && world.dayIndex > 0 && world.dayIndex % 14 === 0 && !status().il && !world.waivers.some(w => w.id === me.playerId)) {
     const p = player()
     const r = await decisions.front({ player: p, level: me.level, perfBonus: perfBonus(world, p.id), age: p.age, canTrade: canTradeMe(world) })
-    applyFront(world, r.move, r.line, note)
+    applyFront(world, r.move, r.line, (kind, text, from, veto) => {
+      note(kind, text, from, veto)
+      if (from !== 'front' || (kind !== 'promotion' && kind !== 'demotion' && kind !== 'dfa')) return
+      // 옮긴 뒤에 불려서 대화의 club은 새 클럽이다. 대사는 따로 보여 주니 facts에서 뺀다
+      const chat = queueChat(world, 'front.notice', text.replace(r.line, '').trim())
+      chat.line = r.line
+      events.at(-1)!.chat = chat.id
+    })
     const candidates = p.position === 'P' || me.pendingOffer ? [] : positionCandidates(world, p.id)
     if (candidates.length) {
       const a = await decisions.positionAdvice({ player: p, candidates })
