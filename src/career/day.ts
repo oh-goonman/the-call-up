@@ -12,8 +12,10 @@ export type MyGameReport = {
   level: Level; home: string; away: string; homeRuns: number; awayRuns: number; innings: number
   weather: Weather; postponed: boolean; played: boolean   // played: 내 선수가 출전
   bat: BattingLine | null; pitch: PitchingLine | null
-}
-export type DayReport = { dayIndex: number; games: number; postponed: number; myGame: MyGameReport | null; myInjury: InjurySpec | null; myRecovered: boolean }
+} & MySpot
+/** 내 선수의 선발 여부, 타순(1~9), 투수 보직 */
+type MySpot = { started: boolean; slot: number | null; role: 'SP' | 'RP' | null }
+export type DayReport = { dayIndex: number; games: number; postponed: number; myGame: MyGameReport | null; myGame2?: MyGameReport; myInjury: InjurySpec | null; myRecovered: boolean }
 
 const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x))
 const sidePlayers = (s: TeamGameSide) => [...s.lineup.map(x => x.player), ...s.bench, s.startingPitcher, ...s.bullpen]
@@ -26,7 +28,7 @@ function enoughPlayers(world: World, teamId: string, level: Level): boolean {
 }
 
 /** 경기 한 번을 시뮬레이션하고 기록·피로·부상을 반영한다. 우천 판정은 호출한 쪽이 한다. */
-export function playScheduledGame(world: World, g: ScheduledGame, day: number, o: { makeup: boolean; postseason: boolean; call?: ManagerCall; mySide?: SideSnapshot }): { result: GameResult; weather: Weather } | null {
+export function playScheduledGame(world: World, g: ScheduledGame, day: number, o: { makeup: boolean; postseason: boolean; call?: ManagerCall; mySide?: SideSnapshot }): { result: GameResult; weather: Weather; mine: MySpot } | null {
   if (!enoughPlayers(world, g.home, g.level) || !enoughPlayers(world, g.away, g.level)) return null
   const rng = worldRng(world)
   const side = (teamId: string): TeamGameSide => {
@@ -73,7 +75,13 @@ export function playScheduledGame(world: World, g: ScheduledGame, day: number, o
       if (spec) st.injury = { name: spec.name, daysLeft: midpointDays(spec), spec }
     }
   }
-  return { result, weather }
+  const id = world.me.playerId, my = g.home === world.me.teamId ? home : away
+  const i = my.lineup.findIndex(s => s.player.id === id), sp = my.startingPitcher.id === id
+  const mine: MySpot = {
+    started: i >= 0 || sp, slot: i >= 0 ? i + 1 : null,
+    role: world.players[id].position !== 'P' ? null : sp ? 'SP' : id in result.pitching ? 'RP' : null,
+  }
+  return { result, weather, mine }
 }
 
 /** 하루를 마무리한다: 쉰 선수 피로 회복, 부상 일수 감소, 적응 일수 감소. 내 선수가 부상에서 회복했는지 돌려준다. */
@@ -121,13 +129,15 @@ export function playDay(world: World, o: { call?: ManagerCall; mySide?: SideSnap
     if (!out) return
     report.games++
     for (const id of appeared(out.result)) played.add(id)
-    if (mine(g) && !report.myGame) {
+    if (mine(g)) {
       const r = out.result
-      report.myGame = {
+      const game: MyGameReport = {
         level: g.level, home: g.home, away: g.away, homeRuns: r.homeRuns, awayRuns: r.awayRuns, innings: r.innings, weather: out.weather,
         postponed: false, played: me.playerId in r.batting || me.playerId in r.pitching,
-        bat: r.batting[me.playerId] ?? null, pitch: r.pitching[me.playerId] ?? null,
+        bat: r.batting[me.playerId] ?? null, pitch: r.pitching[me.playerId] ?? null, ...out.mine,
       }
+      if (!report.myGame) report.myGame = game
+      else report.myGame2 = game // 순연 경기가 겹친 날
     }
   }
 
@@ -141,7 +151,7 @@ export function playDay(world: World, o: { call?: ManagerCall; mySide?: SideSnap
     const to = makeupDayFor(world, day, g)
     if (to !== null) (world.makeups[to] ??= []).push(g)
     if (mine(g) && !report.myGame)
-      report.myGame = { level: g.level, home: g.home, away: g.away, homeRuns: 0, awayRuns: 0, innings: 0, weather, postponed: true, played: false, bat: null, pitch: null }
+      report.myGame = { level: g.level, home: g.home, away: g.away, homeRuns: 0, awayRuns: 0, innings: 0, weather, postponed: true, played: false, bat: null, pitch: null, started: false, slot: null, role: null }
   }
 
   report.myRecovered = endOfDay(world, played).myRecovered

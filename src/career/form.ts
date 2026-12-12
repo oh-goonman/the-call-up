@@ -1,0 +1,72 @@
+import { npcOf, type NpcRole } from '../npc/state'
+import { createRng, hashSeed } from '../sim/rng'
+import type { DayReport } from './day'
+import { TALK } from './rules'
+import { clubKey, type GameEntry, type World } from './world'
+
+const clamp01 = (x: number) => Math.min(1, Math.max(0, x))
+// hashSeed 값을 그대로 쓰면 끝 글자만 다른 키가 거의 같은 값이 되어 rng를 한 번 거친다
+const rngOf = (...parts: (string | number)[]) => createRng(hashSeed(...parts))
+
+export const absDay = (w: World, d = w.dayIndex): number => w.year * 1000 + d
+
+export function roll(world: World, key: string, day: number): number {
+  return rngOf(world.seed, 'talk', world.year, day, key).next()
+}
+
+export function persona(world: World, role: NpcRole, teamId = world.me.teamId): { patience: number; firm: number } {
+  const rng = rngOf(world.seed, 'persona', teamId, role)
+  return { patience: rng.next(), firm: rng.next() }
+}
+
+export const trustHigh = (world: World, role: NpcRole): boolean =>
+  npcOf(world, role).trust >= TALK.trustLine.base + (persona(world, role).firm - 0.5) * TALK.trustLine.firm
+
+export const fireP = (sev: number): number => TALK.fire.base + TALK.fire.span * clamp01(sev)
+
+export function recordGame(world: World, report: DayReport): void {
+  for (const g of [report.myGame, report.myGame2]) {
+    if (!g || g.postponed) continue
+    const entry: GameEntry = {
+      y: world.year, d: report.dayIndex, club: clubKey(world.me.teamId, g.level),
+      played: g.played, started: g.started, slot: g.slot, role: g.role, bat: g.bat, pitch: g.pitch,
+    }
+    world.me.log = [...(world.me.log ?? []).filter(e => e.y === world.year), entry].slice(-TALK.logLimit)
+  }
+}
+
+/** 올해 지금 클럽의 기록(오래된 것부터) */
+const current = (world: World): GameEntry[] => {
+  const club = clubKey(world.me.teamId, world.me.level)
+  return (world.me.log ?? []).filter(e => e.y === world.year && e.club === club)
+}
+
+export function hitWindow(world: World, games: number): { ab: number; h: number; pa: number; k: number; xbh: number; n: number } {
+  const lines = current(world).flatMap(e => (e.bat && e.bat.ab > 0 ? [e.bat] : [])).slice(-games)
+  const sum = { ab: 0, h: 0, pa: 0, k: 0, xbh: 0, n: lines.length }
+  for (const b of lines) { sum.ab += b.ab; sum.h += b.h; sum.pa += b.pa; sum.k += b.k; sum.xbh += b.d + b.t + b.hr }
+  return sum
+}
+
+export function startsWindow(world: World, starts: number): { n: number; outs: number; r: number; bb: number; hr: number; recent: { outs: number; r: number }[] } {
+  const lines = current(world).flatMap(e => (e.role === 'SP' && e.pitch ? [e.pitch] : [])).slice(-starts)
+  const sum = { n: lines.length, outs: 0, r: 0, bb: 0, hr: 0, recent: lines.map(p => ({ outs: p.outs, r: p.r })) }
+  for (const p of lines) { sum.outs += p.outs; sum.r += p.r; sum.bb += p.bb; sum.hr += p.hr }
+  return sum
+}
+
+export function startedRecently(world: World, of: number): number {
+  return current(world).slice(0, -1).slice(-of).filter(e => e.started).length // 마지막 기록이 오늘 경기
+}
+
+export function benchStreak(world: World): number {
+  const latest = current(world).reverse()
+  const i = latest.findIndex(e => e.started)
+  return i < 0 ? latest.length : i
+}
+
+export function baselineAvg(world: World): number {
+  let ab = 0, h = 0
+  for (const s of world.me.seasons) if (s.year < world.year) { ab += s.stat.bat.ab; h += s.stat.bat.h }
+  return ab >= TALK.baseline.minAb ? h / ab : TALK.baseline.avg
+}

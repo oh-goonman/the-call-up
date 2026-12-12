@@ -107,3 +107,18 @@ test('agenda 없는 저장 읽기', () => {
   expect(obj.agenda).toBeUndefined()
   expect(fromJson(JSON.stringify(obj)).ok).toBe(true)
 })
+test('log 있는 저장 왕복', async () => {
+  const w = newWorld(1)
+  await days(w, 5)
+  expect(w.me.log!.length).toBeGreaterThan(0)
+  const r = fromJson(toJson(w))
+  expect(r.ok && r.world.me.log).toEqual(w.me.log)
+})
+test('log 없는 예전 저장 읽기', async () => {
+  const obj = JSON.parse(toJson(newWorld(1)))
+  expect(obj.me.log).toBeUndefined()
+  const r = fromJson(JSON.stringify(obj))
+  if (!r.ok) throw new Error(r.reason)
+  await days(r.world, 3)
+  expect(r.world.me.log!.length).toBeGreaterThan(0)
+})

@@ -8,6 +8,7 @@ import { computeAwards, playAllStarGame, selectAllStars } from './awards'
 import { adjustTrust, noteFront, npcOf, remember } from '../npc/state'
 import type { Decisions } from './decisions'
 import { playDay, type DayReport } from './day'
+import { recordGame } from './form'
 import { applyManagerCall, buildSide, managerOptions, type ManagerCall, type SideSnapshot } from './lineup'
 import { hitterValue } from './overall'
 import { stopEvent, type CareerEvent } from './events'
@@ -189,6 +190,7 @@ export async function stepDay(world: World, action: MyAction, decisions: Decisio
 
   if (world.phase === 'season') {
     report = playDay(world, { call, mySide })
+    recordGame(world, report)
     offerMinorOptout(world, note)
   } else {
     playPostseasonDay(world, { call, mySide })

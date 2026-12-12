@@ -112,3 +112,26 @@ export const QO_OFFER_RATIO = 0.9           // 시장 가치가 QO의 이 배 �
 export const QO_ACCEPT_RATIO = 1.1          // AI 선수는 시장 가치가 QO의 이 배 미만이면 수락
 export const DECLINED_BENCH_EVERY = 3        // 막힌 자리 권유를 거절하면 이 날 간격으로 선발에서 뺀다
 export const MANAGER_LOG_LIMIT = 30       // 소식함에 남기는 감독 LLM 대사 수
+
+/** 감독·코치·기자 대화의 발생 조건과 효과 */
+export const TALK = {
+  logLimit: 60,
+  shortHit: { games: 5, ab: 12, slump: 0.1, hot: 0.4 },          // 부진은 미만, 호조는 이상
+  longHit: { games: 30, ab: 90, slump: 0.2, hot: 0.3 },
+  shortPitch: { starts: 2, slumpOuts: 12, slumpR: 5, hotOuts: 18, hotR: 2 },
+  longPitch: { starts: 8, outs: 90, slumpEra: 6, hotEra: 3 },
+  wait: { patience: 0.04, trust: 0.02, era: 25 },                // 타율 단위, era는 평균자책으로 바꾸는 배율
+  baseline: { avg: 0.25, minAb: 100, scale: 0.6, cap: 0.03 },
+  trustLine: { base: 50, firm: 20 },
+  fire: { base: 0.4, span: 0.5, avgDiff: 0.1, eraDiff: 3, shortPitchSev: 0.5 },
+  benched: { of: 5, starts: 4, streak: 3 },
+  slotMove: 3,
+  contact: { games: 15, pa: 50, kRate: 0.32 },
+  power: { games: 20, ab: 60 },
+  pitchTech: { starts: 3, outs: 27, bb9: 5, hr9: 2 },
+  positionGain: 8,
+  interviewP: 0.5,
+  scandalP: 0.4,
+  effectDays: 14,
+  trainingMult: 1.5,
+}
