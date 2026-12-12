@@ -72,8 +72,8 @@
 - Produces:
   ```ts
   // world.ts
-  export type GameEntry = { y: number; d: number; played: boolean; started: boolean; slot: number | null; role: 'SP' | 'RP' | null; bat: BattingLine | null; pitch: PitchingLine | null }
-  // MyState.log?: GameEntry[]   (최대 60개, 정규시즌 내 팀 경기마다 하나, 결장 포함, 우천 취소 제외)
+  export type GameEntry = { y: number; d: number; club: ClubKey; played: boolean; started: boolean; slot: number | null; role: 'SP' | 'RP' | null; bat: BattingLine | null; pitch: PitchingLine | null }
+  // MyState.log?: GameEntry[]   (최대 60개, 정규시즌 내 팀 경기마다 하나, 결장 포함, 우천 취소 제외. `club`은 그때 내 클럽 키이고, 아래 창 함수는 지금 클럽의 기록만 센다)
   // day.ts: MyGameReport에 started: boolean; slot: number | null; role: 'SP' | 'RP' | null 추가
   // form.ts
   export const absDay = (w: World, d = w.dayIndex): number => w.year * 1000 + d
@@ -251,7 +251,7 @@
   export function openTalks(world: World, found: Pending[], o: { fast: boolean; day: number }): CareerEvent[]
   //   우선순위로 정렬해 가벼운 대화 둘까지 자르고(기용은 따로), 확률(`fireP`)과 `roll`로 걸러 queueChat. fast면 기용만 남기고 나머지는 autoAnswer로 즉시 처리. 이벤트: 기용은 kind 'usage', 나머지 'chat'. text는 facts, from은 역할, chat은 id
   ```
-- `stepDay`: `recordGame` 뒤, 정규시즌이고 내 경기가 있었고 부상 중이 아닐 때만 `openTalks(world, [...managerTalks(world, report)], { fast: !!o.fast, day: report.dayIndex })`의 이벤트를 `events`에 넣는다. 팀이 바뀐 지 7일(`me.teamSince` 해 기준이 아니라 `log`에 이 팀 기록이 7경기 미만) 안에는 만들지 않는다. 같은 날 이미 있는 `me.chats` 주제는 다시 만들지 않는다.
+- `stepDay`: `recordGame` 뒤, 정규시즌이고 내 경기가 있었고 부상 중이 아닐 때만 `openTalks(world, [...managerTalks(world, report)], { fast: !!o.fast, day: report.dayIndex })`의 이벤트를 `events`에 넣는다. 지금 클럽의 `log`가 7경기 미만이면(팀·레벨을 옮긴 직후) 만들지 않는다. 같은 날 이미 있는 `me.chats` 주제는 다시 만들지 않는다.
 
 **판정** (수치 표대로, `facts` 문구 예시):
 - `usage.bench`: "최근 5경기 중 N경기 선발이었는데 오늘은 선발에서 빠졌습니다." / "3경기 연속 선발에서 빠졌습니다." 쿨다운 14일. 확률은 항상 `fireP(0.5)`.
