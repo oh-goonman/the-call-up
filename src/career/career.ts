@@ -13,7 +13,7 @@ import { applyManagerCall, buildSide, managerOptions, type ManagerCall, type Sid
 import { hitterValue } from './overall'
 import { stopEvent, type CareerEvent } from './events'
 import { nextDraftOrder, runAmateurDraft } from './draft'
-import { faOffers, isFreeAgent, openFreeAgency } from './my-contract'
+import { faOffers, isFreeAgent, openFreeAgency, requestExtension } from './my-contract'
 import { cbtPayroll, cbtTax } from './market'
 import { applyFront, perfBonus, retireUnsigned } from './offseason'
 import { settleSeasonMoney } from './money'
@@ -28,7 +28,7 @@ import { bodyTalks, onInjury, onRecovery } from './medical'
 import { pursueTrade, reviewTalk, tradeTalk } from './front-talks'
 import { queueChat } from './chat'
 import { coachTalks, longSlump, managerTalks, mediaTalks, openTalks } from './talks'
-import { CBT_HARD_OVER_K, CBT_THRESHOLD_K, GM_INTERVAL_DAYS, MANAGER_LOG_LIMIT, POSITION_KO } from './rules'
+import { AGENT_EXTEND_DAY, CBT_HARD_OVER_K, CBT_THRESHOLD_K, GM_INTERVAL_DAYS, MANAGER_LOG_LIMIT, POSITION_KO } from './rules'
 import { dateOfDay, weatherFor, type ScheduledGame } from './schedule'
 import { applyAction, pruneEffects, validateAction, weakestRatings } from './training'
 import { addNews, clubKey, myRatings, statOf, type MyAction, type Phase, type World } from './world'
@@ -170,6 +170,7 @@ export async function stepDay(world: World, action: MyAction, decisions: Decisio
 
   let report: DayReport | null = null
   if (world.phase === 'season') {
+    if (me.strategy === 'extend' && world.dayIndex >= AGENT_EXTEND_DAY && requestExtension(world).ok) note('offer', '에이전트가 구단에 연장 계약을 요청했습니다')
     const kind = world.schedule[world.dayIndex]?.kind
     if (world.schedule[world.dayIndex + 1]?.kind === 'allstar') {
       world.allStars = selectAllStars(world)

@@ -261,3 +261,12 @@ test('choiceView: 계약 화면과 같은 버튼 이름과 결과 설명', () =>
   expect(choiceView(w)).toMatchObject({ yes: '수락' })
   expect(choiceView(w)!.title).toContain('퀄리파잉 오퍼: 연봉')
 })
+
+import { agentRows, STRATEGY_KO } from '../../src/ui/format'
+
+test('agentRows: 3명, 현재 에이전트만 current, 실력은 0~100', () => {
+  const rows = agentRows(newWorld(1))
+  expect(rows.map(r => [r.index, r.skill, r.feePct, r.current])).toEqual([[0, 30, 4, false], [1, 60, 5, true], [2, 90, 6, false]])
+  expect(rows[1].name).toBe(newWorld(1).me.agent.name)
+  expect(Object.values(STRATEGY_KO)).toEqual(['상황에 맞게', '연장 계약 노리기', 'FA까지 가기'])
+})

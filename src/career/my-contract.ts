@@ -26,7 +26,7 @@ export function openArbitration(world: World): Talk | null {
 export function offerExtension(world: World): Talk | null {
   const id = world.me.playerId, st = world.status[id]
   if (world.me.retired || st.contract?.yearsLeft !== 1 || serviceYears(st) < ARB_MIN_SERVICE) return null
-  if (world.me.freeAgent || marketValue(world, id) < salaryOf(world, id) || world.me.talks.some(t => t.kind !== 'extension')) return null
+  if (world.me.strategy === 'market' || world.me.freeAgent || marketValue(world, id) < salaryOf(world, id) || world.me.talks.some(t => t.kind !== 'extension')) return null
   return openTalk(world, 'extension', world.me.teamId, 5)
 }
 
@@ -46,6 +46,7 @@ export function requestExtension(world: World): { ok: boolean; reason?: string }
 export async function delegate(world: World, teamId: string, decisions: Decisions): Promise<void> {
   const talk = world.me.talks.find(t => t.teamId === teamId)
   if (!talk || talk.state !== 'open') throw new Error(`진행 중인 협상이 없습니다: ${teamId}`)
+  talk.delegated = true
   const { lo, hi } = marketEstimate(world)
   // 조정 한도는 시장 가치가 아니라 청문회 기준액에 묶이므로 추정치를 그 비율로 옮긴다
   const scale = talk.kind === 'arbitration' ? arbFair(world) / marketValue(world, world.me.playerId) : 1

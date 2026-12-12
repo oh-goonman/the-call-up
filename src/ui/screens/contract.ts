@@ -1,5 +1,4 @@
-import { agentCandidates, marketEstimate } from '../../career/agents'
-import { changeAgent } from '../../career/career'
+import { marketEstimate } from '../../career/agents'
 import { respondChoice } from '../../career/choices'
 import { clauseError } from '../../career/clauses'
 import { acceptTalk, offerTerms } from '../../career/negotiation'
@@ -75,14 +74,9 @@ function choicePanel(ctx: Ctx): HTMLElement | null {
     h('button', { disabled: ctx.ui.busy, onclick: () => answer(false) }, '거절'))
 }
 
-function agentSelect(ctx: Ctx): HTMLElement {
-  const w = ctx.world!
-  const list = agentCandidates(w.seed)
-  const select = h('select', { value: String(Math.max(0, list.findIndex(a => a.name === w.me.agent.name))), 'aria-label': '에이전트 선택' },
-    ...list.map((a, n) => h('option', { value: String(n) }, `${a.name} (실력 ${Math.round(a.skill * 100)}, 수수료 ${a.feePct}%)`))) as HTMLSelectElement
-  return h('div', { className: 'row' }, '에이전트 변경: ', select,
-    h('button', { disabled: ctx.ui.busy, onclick: () => { const n = Number(select.value) as 0 | 1 | 2; void act(ctx, () => { const r = changeAgent(w, n); return r.ok ? '에이전트를 바꿨습니다.' : r.reason! }) } }, '바꾸기'))
-}
+/** 주고받은 제안. 에이전트 화면도 같이 쓴다. */
+export const historyList = (talk: Talk): HTMLElement | null =>
+  talk.history.length ? h('ul', {}, ...talk.history.map(x => h('li', {}, `${x.by === 'me' ? '나' : '구단'}: ${termsLine(x.terms)}${x.line ? ` "${x.line}"` : ''}`))) : null
 
 function talkPanel(ctx: Ctx, talk: Talk, row: ReturnType<typeof talkRows>[number]): HTMLElement {
   const w = ctx.world!, id = talk.teamId, busy = ctx.ui.busy
@@ -109,7 +103,7 @@ function talkPanel(ctx: Ctx, talk: Talk, row: ReturnType<typeof talkRows>[number
   return h('section', { className: 'offer' },
     h('h4', {}, `${row.team} · ${row.kind}`),
     h('p', {}, `구단 제시: ${row.terms} · ${row.state}`, talk.state === 'open' || talk.state === 'final' ? ` · ${row.deadline}` : ''),
-    talk.history.length ? h('ul', {}, ...talk.history.map(x => h('li', {}, `${x.by === 'me' ? '나' : '구단'}: ${termsLine(x.terms)}${x.line ? ` "${x.line}"` : ''}`))) : null,
+    historyList(talk),
     talk.state === 'open' && talk.kind !== 'arbitration' ? clauseInputs(d) : null,
     talk.state === 'open' ? h('div', { className: 'row' }, years, ' 연 ', salary, ' M$ ',
       button('요청', request),
@@ -127,7 +121,6 @@ export function renderContract(ctx: Ctx): HTMLElement {
     h('p', {}, `누적 수입(수수료 제외): ${formatSalary(me.earningsK)}`),
     me.payments.length ? h('p', {}, `앞으로 받을 돈(계약금·유예분, 수수료 떼기 전): ${formatSalary(me.payments.reduce((n, p) => n + p.amountK, 0))}`) : null,
     h('p', {}, `에이전트: ${me.agent.name} (수수료 ${me.agent.feePct}%)`),
-    !me.retired && w.phase === 'offseason' ? agentSelect(ctx) : null,
     me.retired ? null : agentView(ctx),
     !me.retired && w.phase === 'season' ? h('button', { disabled: ctx.ui.busy, onclick: () => act(ctx, () => { const r = requestExtension(w); return r.ok ? '구단이 연장 협상에 응했습니다.' : r.reason ?? '요청할 수 없습니다' }) }, '연장 요청') : null,
     ), h('div', {},

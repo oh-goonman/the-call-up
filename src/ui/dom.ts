@@ -15,5 +15,5 @@ export function h(tag: string, props: Record<string, unknown> = {}, ...children:
   return el
 }
 
-export const table = (head: string[], rows: (string | number)[][]): HTMLElement =>
-  h('table', {}, h('thead', {}, h('tr', {}, ...head.map(t => h('th', {}, t)))), h('tbody', {}, ...rows.map(r => h('tr', {}, ...r.map(c => h('td', {}, String(c)))))))
+export const table = (head: string[], rows: (string | number | Node)[][]): HTMLElement =>
+  h('table', {}, h('thead', {}, h('tr', {}, ...head.map(t => h('th', {}, t)))), h('tbody', {}, ...rows.map(r => h('tr', {}, ...r.map(c => h('td', {}, c instanceof Node ? c : String(c)))))))

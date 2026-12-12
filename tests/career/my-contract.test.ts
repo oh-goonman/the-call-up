@@ -4,8 +4,8 @@ import { settleContracts } from '../../src/career/contracts'
 import { ruleDecisions } from '../../src/career/decisions'
 import { STOP_KINDS } from '../../src/career/events'
 import { salaryOf } from '../../src/career/market'
-import { closeTalks, offerExtension, openArbitration, rejectTalk, requestExtension, retarget } from '../../src/career/my-contract'
-import { acceptTalk, arbFair, counterAt, offerTerms, teamCap } from '../../src/career/negotiation'
+import { closeTalks, delegate, offerExtension, openArbitration, rejectTalk, requestExtension, retarget } from '../../src/career/my-contract'
+import { acceptTalk, arbFair, counterAt, offerTerms, openTalk, teamCap } from '../../src/career/negotiation'
 import { advanceWeek, requestRetire } from '../../src/career/offseason'
 import { addToForty, rosterProblems } from '../../src/career/roster'
 import { ARB_FILING, MIN_SALARY_K, SERVICE_DAYS_PER_YEAR } from '../../src/career/rules'
@@ -231,5 +231,50 @@ describe('수입', () => {
     expect(w.phase).toBe('offseason')
     expect(salaryOf(w, me)).toBe(1000)
     expect(w.me.earningsK).toBe(950)
+  })
+})
+
+describe('에이전트 방침', () => {
+  const ASKED = '에이전트가 구단에 연장 계약을 요청했습니다'
+  const step = async (w: World, day: number) => {
+    w.dayIndex = day
+    const { events } = await stepDay(w, { kind: 'rest' }, ruleDecisions, { fast: true })
+    return events.filter(e => e.text === ASKED)
+  }
+  it('위임한 협상에는 delegated가 남는다', async () => {
+    const { w, t } = setup()
+    requestExtension(w)
+    expect(w.me.talks[0].delegated).toBeUndefined()
+    await delegate(w, t, ruleDecisions)
+    expect(w.me.talks[0].delegated).toBe(true)
+  })
+  it('FA까지 가기면 구단 연장 제안을 받지 않는다', () => {
+    const { w } = setup()
+    offseason(w, 4)
+    w.me.strategy = 'market'
+    expect(offerExtension(w)).toBeNull()
+    delete w.me.strategy
+    expect(offerExtension(w)).not.toBeNull()
+  })
+  it('연장 계약 노리기면 정규시즌 60일째에 에이전트가 요청한다', async () => {
+    const { w, t } = setup()
+    w.me.strategy = 'extend'
+    expect(await step(w, 60)).toEqual([expect.objectContaining({ kind: 'offer' })])
+    expect(w.me.talks).toEqual([expect.objectContaining({ kind: 'extension', teamId: t })])
+    expect(w.me.extensionAsked).toBe(w.year)
+  })
+  it('59일째·방침 없음·자격 없음·이미 요청·이미 협상 중이면 요청하지 않는다', async () => {
+    const cases: [ReturnType<typeof setup>, number, (s: ReturnType<typeof setup>) => void][] = [
+      [setup(), 59, () => {}],
+      [setup(), 60, s => { delete s.w.me.strategy }],
+      [setup(1), 60, () => {}],
+      [setup(), 60, s => { s.w.me.extensionAsked = s.w.year }],
+      [setup(), 60, s => { openTalk(s.w, 'extension', s.t, null) }],
+    ]
+    for (const [s, day, prepare] of cases) {
+      s.w.me.strategy = 'extend'
+      prepare(s)
+      expect(await step(s.w, day)).toEqual([])
+    }
   })
 })

@@ -69,6 +69,7 @@ export type Talk = {
   terms: Terms                                                              // 팀의 현재 제시
   history: { by: 'me' | 'team'; terms: Terms; line: string }[]
   deadlineWeek: number | null
+  delegated?: true                                                          // 에이전트에게 맡긴 협상
 }
 export type Entry = { kind: 'draft' | 'intl' | 'free'; round: number; pick: number; bonusK: number }   // draft가 아니면 round·pick 0
 export type GameEntry = {
@@ -99,6 +100,7 @@ export type MyState = {
   retired: boolean
   styleChanged: { s1: boolean; s2: boolean; s3: boolean }   // 이번 비시즌에 바꿨는지
   agent: Agent
+  strategy?: 'extend' | 'market'           // 계약 방침, 없으면 상황에 맞게
   talks: Talk[]
   earningsK: number
   entry: Entry

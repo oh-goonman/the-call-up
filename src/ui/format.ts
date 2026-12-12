@@ -1,4 +1,5 @@
 import { LEVELS, teamDisplayName, TEAMS, type Level, type Nationality } from '../data/teams'
+import { agentCandidates } from '../career/agents'
 import { inningsText } from '../career/form'
 import { overall } from '../career/overall'
 import { MIN_SALARY_K, POSITION_KO, SERVICE_DAYS_PER_YEAR } from '../career/rules'
@@ -231,5 +232,14 @@ export function talkRows(world: World): { teamId: string; team: string; kind: st
     teamId: t.teamId, team: teamDisplayName(t.teamId, 'MLB'), kind: TALK_KIND_KO[t.kind], terms: termsLine(t.terms),
     // 마감 없는 시즌 중 요청은 closeTalks가 1주(0부터)로 본다. 화면 주차는 1부터
     deadline: t.kind === 'fa' && t.deadlineWeek === null ? '서명해야 진행됩니다' : `비시즌 ${(t.deadlineWeek ?? 1) + 1}주차까지`, state: TALK_STATE_KO[t.state],
+  }))
+}
+
+export const STRATEGY_KO: Record<'' | 'extend' | 'market', string> = { '': '상황에 맞게', extend: '연장 계약 노리기', market: 'FA까지 가기' }
+
+export function agentRows(world: World): { index: 0 | 1 | 2; name: string; skill: number; feePct: number; current: boolean }[] {
+  return agentCandidates(world.seed).map((a, i) => ({
+    index: i as 0 | 1 | 2, name: a.name, skill: Math.round(a.skill * 100), feePct: a.feePct,
+    current: a.name === world.me.agent.name && a.feePct === world.me.agent.feePct,
   }))
 }
