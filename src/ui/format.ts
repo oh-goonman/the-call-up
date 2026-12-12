@@ -113,8 +113,8 @@ export const inboxItems = (world: World): NewsItem[] =>
   [...(world.me.managerLog ?? []), ...world.news.filter(n => n.kind !== 'transfer')].sort((a, b) => a.year - b.year || a.dayIndex - b.dayIndex).reverse()
 
 /** 소식함의 NPC 표: 소속 팀 기준 5역할. 처음 보는 NPC는 이때 만들어진다. */
-export function formatNpcRows(world: World): { role: string; name: string; trust: number; memory: string[] }[] {
-  return NPC_ORDER.map(r => { const n = npcOf(world, r); return { role: ROLE_KO[r], name: n.name, trust: Math.round(n.trust), memory: [...n.memory] } })
+export function formatNpcRows(world: World): { role: string; name: string; trust: number }[] {
+  return NPC_ORDER.map(r => { const n = npcOf(world, r); return { role: ROLE_KO[r], name: n.name, trust: Math.round(n.trust) } })
 }
 
 /** 설정 입력의 문제(저장 전에 막는다). */
