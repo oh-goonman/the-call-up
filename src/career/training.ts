@@ -1,7 +1,8 @@
+import { absDay } from './form'
 import { FIELD_POSITIONS } from './generate'
 import { ELIGIBLE_SKILL, type FieldPosition, type Player } from '../sim/types'
 import { POSITION_KO } from './rules'
-import { addNews, type MyAction, type Rating, type World } from './world'
+import { addNews, clubKey, type Boost, type MyAction, type Rating, type World } from './world'
 
 const BAT_KEYS: Rating[] = ['contact', 'power', 'eye', 'speed', 'fielding', 'arm']
 const PITCH_KEYS: Rating[] = ['velocity', 'stuff', 'movement', 'control', 'stamina']
@@ -21,6 +22,24 @@ function effect(isPitcher: boolean, a: MyAction): { exp: Partial<Record<Rating, 
   }
 }
 
+export function addBoost(world: World, b: Boost): void {
+  world.me.boosts = [...(world.me.boosts ?? []), b]
+}
+
+/** 지난 usage·boost 정리. 팀이나 레벨이 바뀌어 있으면 usage를 지운다 */
+export function pruneEffects(world: World): void {
+  const { me } = world, today = absDay(world)
+  if (me.boosts) me.boosts = me.boosts.filter(b => b.until >= today)
+  const u = me.usage
+  if (!u) return
+  u.sit = u.sit?.filter(d => d >= today)
+  if (!u.sit?.length) delete u.sit
+  if (u.start !== undefined && u.start < today) delete u.start
+  if (u.pen !== undefined && u.pen < today) delete u.pen
+  if (u.order && u.order.until < today) delete u.order
+  if (u.club !== clubKey(me.teamId, me.level) || Object.keys(u).length === 1) delete me.usage // 1 = club만 남음
+}
+
 /** 할 수 없는 이유(한국어) 또는 null. */
 export function validateAction(world: World, a: MyAction): string | null {
   const p = me(world)
@@ -37,10 +56,14 @@ export function applyAction(world: World, a: MyAction): void {
   if (why) throw new Error(why)
   const p = me(world), st = world.status[p.id]
   const { exp, fatigue } = effect(p.position === 'P', a)
+  const today = absDay(world), used = new Set<Boost>()
   for (const [k, v] of Object.entries(exp) as [Rating, number][]) {
-    const bonus = world.me.coachBonus === k ? 1.5 : 1
-    st.exp[k] = (st.exp[k] ?? 0) + v * bonus
+    const hits = (world.me.boosts ?? []).filter(b => b.until >= today && b.uses !== 0 && (b.rating === k || b.rating === 'all'))
+    for (const b of hits) used.add(b)
+    st.exp[k] = (st.exp[k] ?? 0) + v * Math.max(world.me.coachBonus === k ? 1.5 : 1, ...hits.map(b => b.mult))
   }
+  for (const b of used) if (b.uses !== undefined) b.uses--
+  if (world.me.boosts) world.me.boosts = world.me.boosts.filter(b => b.uses !== 0)
   if (world.me.coachBonus && world.me.coachBonus in exp) world.me.coachBonus = null
   st.fatigue = clamp(st.fatigue + fatigue, 0, 100)
 

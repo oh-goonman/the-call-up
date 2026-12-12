@@ -26,7 +26,7 @@ import { playPostseasonDay, postseasonTeams, seedPostseason, seriesGame } from '
 import { canTradeMe, runTrades } from './trade'
 import { CBT_HARD_OVER_K, CBT_THRESHOLD_K, GM_INTERVAL_DAYS, MANAGER_LOG_LIMIT, POSITION_KO } from './rules'
 import { dateOfDay, weatherFor, type ScheduledGame } from './schedule'
-import { applyAction, validateAction, weakestRatings } from './training'
+import { applyAction, pruneEffects, validateAction, weakestRatings } from './training'
 import { addNews, clubKey, myRatings, statOf, type MyAction, type Phase, type World } from './world'
 
 export * from './events'
@@ -254,6 +254,7 @@ export async function stepDay(world: World, action: MyAction, decisions: Decisio
     for (const a of me.awards.slice(before)) events.push({ kind: 'award', text: a })
     note('phase', '시즌이 모두 끝났습니다. 비시즌에 들어갑니다')
   }
+  pruneEffects(world)
   return { report, events }
 }
 

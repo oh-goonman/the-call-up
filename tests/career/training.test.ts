@@ -1,4 +1,5 @@
-import { applyAction, validateAction, weakestRatings } from '../../src/career/training'
+import { absDay } from '../../src/career/form'
+import { addBoost, applyAction, validateAction, weakestRatings } from '../../src/career/training'
 import type { MyAction, World } from '../../src/career/world'
 import { newWorld, pitcherInput } from './fixtures'
 
@@ -73,4 +74,37 @@ test('weakestRatings: 낮은 순, 투수는 투구 능력치', () => {
   expect(r).toHaveLength(5)
   expect(me(w).pitch![r[0] as 'stuff']).toBeLessThanOrEqual(me(w).pitch![r[4] as 'stuff'])
   expect(weakestRatings(me(newWorld(1)))).toHaveLength(6)
+})
+test('boost: 맞는 능력치 경험치가 올라간다, all은 전부, uses 1은 한 번만', () => {
+  const w = newWorld(1)
+  addBoost(w, { rating: 'eye', mult: 2, until: absDay(w) })
+  applyAction(w, { kind: 'batting' })
+  expect(st(w).exp).toEqual({ contact: 4, power: 4, eye: 6 })
+  const a = newWorld(1)
+  addBoost(a, { rating: 'all', mult: 2, until: absDay(a), uses: 1 })
+  applyAction(a, { kind: 'batting' })
+  expect(st(a).exp).toEqual({ contact: 8, power: 8, eye: 6 }); expect(a.me.boosts ?? []).toEqual([])
+  applyAction(a, { kind: 'batting' })
+  expect(st(a).exp).toEqual({ contact: 12, power: 12, eye: 9 })
+  const old = newWorld(1)
+  addBoost(old, { rating: 'all', mult: 2, until: absDay(old) - 1 })
+  applyAction(old, { kind: 'batting' })
+  expect(st(old).exp).toEqual({ contact: 4, power: 4, eye: 3 })
+})
+test('휴식은 boost를 소모하지 않는다', () => {
+  const w = newWorld(1)
+  addBoost(w, { rating: 'all', mult: 2, until: absDay(w), uses: 1 })
+  addBoost(w, { rating: 'speed', mult: 2, until: absDay(w), uses: 1 })
+  applyAction(w, { kind: 'rest' }); applyAction(w, { kind: 'coach' })
+  expect(w.me.boosts!.map(b => b.uses)).toEqual([1, 1])
+  applyAction(w, { kind: 'batting' }) // speed를 올리지 않는 훈련은 speed 효과를 남긴다
+  expect(w.me.boosts!.map(b => b.rating)).toEqual(['speed'])
+})
+test('coachBonus와 겹치면 큰 쪽 하나만', () => {
+  const w = newWorld(1)
+  w.me.coachBonus = 'contact'
+  addBoost(w, { rating: 'contact', mult: 2, until: absDay(w) })
+  addBoost(w, { rating: 'contact', mult: 1.25, until: absDay(w) })
+  applyAction(w, { kind: 'batting' })
+  expect(st(w).exp.contact).toBe(8); expect(w.me.coachBonus).toBeNull()
 })
