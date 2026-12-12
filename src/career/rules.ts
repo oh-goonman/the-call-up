@@ -116,6 +116,8 @@ export const MANAGER_LOG_LIMIT = 30       // 소식함에 남기는 감독 LLM �
 /** 감독·코치·기자 대화의 발생 조건과 효과 */
 export const TALK = {
   logLimit: 60,
+  minLog: 7,                                                      // 지금 클럽 기록이 이보다 적으면 대화가 없다
+  lightPerDay: 2,
   shortHit: { games: 5, ab: 12, slump: 0.1, hot: 0.4 },          // 부진은 미만, 호조는 이상
   longHit: { games: 30, ab: 90, slump: 0.2, hot: 0.3 },
   shortPitch: { starts: 2, slumpOuts: 12, slumpR: 5, hotOuts: 18, hotR: 2 },
@@ -123,7 +125,7 @@ export const TALK = {
   wait: { patience: 0.04, trust: 0.02, era: 25 },                // 타율 단위, era는 평균자책으로 바꾸는 배율
   baseline: { avg: 0.25, minAb: 100, scale: 0.6, cap: 0.03 },
   trustLine: { base: 50, firm: 20 },
-  fire: { base: 0.4, span: 0.5, avgDiff: 0.1, eraDiff: 3, shortPitchSev: 0.5 },
+  fire: { base: 0.4, span: 0.5, avgDiff: 0.1, eraDiff: 3, shortPitchSev: 0.5, usageSev: 0.5 },
   benched: { of: 5, starts: 4, streak: 3 },
   slotMove: 3,
   contact: { games: 15, pa: 50, kRate: 0.32 },

@@ -24,6 +24,7 @@ import { settleWaivers } from './waivers'
 import { positionCandidates } from './positions'
 import { playPostseasonDay, postseasonTeams, seedPostseason, seriesGame } from './postseason'
 import { canTradeMe, runTrades } from './trade'
+import { managerTalks, openTalks } from './talks'
 import { CBT_HARD_OVER_K, CBT_THRESHOLD_K, GM_INTERVAL_DAYS, MANAGER_LOG_LIMIT, POSITION_KO } from './rules'
 import { dateOfDay, weatherFor, type ScheduledGame } from './schedule'
 import { applyAction, pruneEffects, validateAction, weakestRatings } from './training'
@@ -154,6 +155,7 @@ export async function stepDay(world: World, action: MyAction, decisions: Decisio
   const why = validateAction(world, action)
   if (why) throw new Error(why)
   const player = () => world.players[me.playerId], status = () => world.status[me.playerId]
+  const startClub = clubKey(me.teamId, me.level)
 
   // 코치 신뢰도: 훈련하면 조금 오르고, 멀쩡한데 쉬면 조금 내린다
   if (action.kind === 'coach') adjustTrust(world, 'coach', 1)
@@ -255,6 +257,9 @@ export async function stepDay(world: World, action: MyAction, decisions: Decisio
     note('phase', '시즌이 모두 끝났습니다. 비시즌에 들어갑니다')
   }
   pruneEffects(world)
+  // 팀·레벨 이동까지 끝난 뒤에 연다. 대화에는 팀이 없어 옮긴 날의 것은 버린다
+  if (report && world.phase === 'season' && clubKey(me.teamId, me.level) === startClub)
+    events.push(...openTalks(world, managerTalks(world, report), { fast: !!o.fast, day: report.dayIndex }))
   return { report, events }
 }
 

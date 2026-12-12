@@ -36,31 +36,33 @@ export function recordGame(world: World, report: DayReport): void {
 }
 
 /** 올해 지금 클럽의 기록(오래된 것부터) */
-const current = (world: World): GameEntry[] => {
+export const clubLog = (world: World): GameEntry[] => {
   const club = clubKey(world.me.teamId, world.me.level)
   return (world.me.log ?? []).filter(e => e.y === world.year && e.club === club)
 }
 
 export function hitWindow(world: World, games: number): { ab: number; h: number; pa: number; k: number; xbh: number; n: number } {
-  const lines = current(world).flatMap(e => (e.bat && e.bat.ab > 0 ? [e.bat] : [])).slice(-games)
+  const lines = clubLog(world).flatMap(e => (e.bat && e.bat.ab > 0 ? [e.bat] : [])).slice(-games)
   const sum = { ab: 0, h: 0, pa: 0, k: 0, xbh: 0, n: lines.length }
   for (const b of lines) { sum.ab += b.ab; sum.h += b.h; sum.pa += b.pa; sum.k += b.k; sum.xbh += b.d + b.t + b.hr }
   return sum
 }
 
 export function startsWindow(world: World, starts: number): { n: number; outs: number; r: number; bb: number; hr: number; recent: { outs: number; r: number }[] } {
-  const lines = current(world).flatMap(e => (e.role === 'SP' && e.pitch ? [e.pitch] : [])).slice(-starts)
+  const lines = clubLog(world).flatMap(e => (e.role === 'SP' && e.pitch ? [e.pitch] : [])).slice(-starts)
   const sum = { n: lines.length, outs: 0, r: 0, bb: 0, hr: 0, recent: lines.map(p => ({ outs: p.outs, r: p.r })) }
   for (const p of lines) { sum.outs += p.outs; sum.r += p.r; sum.bb += p.bb; sum.hr += p.hr }
   return sum
 }
 
-export function startedRecently(world: World, of: number): number {
-  return current(world).slice(0, -1).slice(-of).filter(e => e.started).length // 마지막 기록이 오늘 경기
+/** today를 주면 그날 기록(더블헤더)을 모두 빼고, 아니면 마지막 기록을 오늘 경기로 본다 */
+export function startedRecently(world: World, of: number, today?: number): number {
+  const log = clubLog(world), before = today === undefined ? log.slice(0, -1) : log.filter(e => e.d !== today)
+  return before.slice(-of).filter(e => e.started).length
 }
 
 export function benchStreak(world: World): number {
-  const latest = current(world).reverse()
+  const latest = clubLog(world).reverse()
   const i = latest.findIndex(e => e.started)
   return i < 0 ? latest.length : i
 }
