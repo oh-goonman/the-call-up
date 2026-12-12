@@ -8,6 +8,7 @@ import { agentCandidates } from './agents'
 import { entryFor, initialDraftOrder } from './draft'
 import { markPpi } from './ppi'
 import type { AwardResult } from './awards'
+import type { Chat, TopicId } from './chat'
 import type { PostseasonState } from './postseason'
 import type { PositionCandidate } from './positions'
 import type { NpcState } from '../npc/state'
@@ -110,6 +111,9 @@ export type MyState = {
   log?: GameEntry[]                        // 올해 정규시즌 내 팀 경기, 부상·IL 결장 제외(최대 TALK.logLimit)
   usage?: UsageMod & { club: ClubKey }     // 출전 조정. club이 지금 클럽과 다르면 쓰지 않는다
   boosts?: Boost[]                         // 훈련 효과
+  chats?: Chat[]                           // 대답을 기다리는 대화
+  cool?: Partial<Record<TopicId, number>>  // 주제별 마지막 발생 absDay
+  posMark?: Partial<Record<FieldPosition, number>>  // 포지션 점검 때 본 숙련도
 }
 export type Waiver = { id: string; teamId: string; sinceDay: number }
 export type Phase = 'season' | 'postseason' | 'offseason'

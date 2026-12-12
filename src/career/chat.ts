@@ -1,0 +1,166 @@
+import { adjustTrust, npcOf, remember, ROLE_KO, type NpcRole } from '../npc/state'
+import type { FieldPosition } from '../sim/types'
+import { absDay, trustHigh } from './form'
+import { addUsage, nextGameDay } from './lineup'
+import { TALK } from './rules'
+import { addBoost } from './training'
+import { addNews, type Rating, type World } from './world'
+
+export type TopicId =
+  | 'usage.bench' | 'usage.slot'
+  | 'form.shortCold' | 'form.shortHot' | 'form.longCold' | 'form.longHot'
+  | 'coach.direction' | 'coach.tech' | 'coach.position'
+  | 'media.interview' | 'media.controversy'
+export type Chat = { id: string; topic: TopicId; role: NpcRole; title: string; facts: string; line: string | null; ctx: Record<string, number | string> }
+export type ChatOption = { id: string; label: string; auto?: true }
+type Topic = {
+  role: NpcRole; title: string; light: boolean; cool: number | null; ruleLine: string
+  options(world: World, chat: Chat): ChatOption[]
+  apply(world: World, chat: Chat, optionId: string): void
+}
+
+const N = TALK.answer
+const opts = (...list: [id: string, label: string, auto?: true][]) => (): ChatOption[] =>
+  list.map(([id, label, auto]) => ({ id, label, ...(auto && { auto }) }))
+
+const isPitcher = (w: World) => w.players[w.me.playerId].position === 'P'
+const mine = (w: World) => w.status[w.me.playerId]
+const until = (w: World, days = TALK.effectDays) => absDay(w) + days
+const nextGame = (w: World) => absDay(w, nextGameDay(w))
+const tire = (w: World, d: number) => { mine(w).fatigue = Math.min(100, Math.max(0, mine(w).fatigue + d)) }
+const popular = (w: World, d: number) => { w.me.popularity = Math.min(100, Math.max(0, w.me.popularity + d)) }
+const move = (w: World, delta: number) => addUsage(w, { order: { delta, until: until(w) } })
+const boost = (w: World, rating: Rating | 'all', days?: number) => addBoost(w, { rating, mult: TALK.trainingMult, until: until(w, days) })
+/** 타자는 타순을 내리고 투수는 불펜으로 */
+const demote = (w: World) => isPitcher(w) ? addUsage(w, { pen: until(w) }) : move(w, N.order)
+
+export const TOPICS: Record<TopicId, Topic> = {
+  'usage.bench': {
+    role: 'manager', title: '기용', light: false, cool: TALK.cool.usage, ruleLine: '오늘은 벤치에서 지켜봤으면 합니다.',
+    options: opts(['accept', '알겠습니다', true], ['ask', '뛰게 해 주세요']),
+    apply(w, _, id) {
+      if (id === 'accept') adjustTrust(w, 'manager', N.accept)
+      else if (trustHigh(w, 'manager')) addUsage(w, { start: nextGame(w) })
+      else adjustTrust(w, 'manager', N.refused)
+    },
+  },
+  'usage.slot': {
+    role: 'manager', title: '기용', light: false, cool: TALK.cool.usage, ruleLine: '당분간 역할을 이렇게 가져가겠습니다.',
+    options: opts(['accept', '맡겨 주세요', true], ['old', '전 자리가 좋습니다']),
+    apply(w, { ctx }, id) {
+      if (id === 'accept') adjustTrust(w, 'manager', N.accept)
+      else if (!trustHigh(w, 'manager')) adjustTrust(w, 'manager', N.refused)
+      else if (!isPitcher(w)) move(w, Number(ctx.oldSlot) - Number(ctx.newSlot))
+      else addUsage(w, ctx.oldRole === 'SP' ? { start: until(w) } : { pen: until(w) })
+    },
+  },
+  'form.shortCold': {
+    role: 'manager', title: '성적', light: true, cool: TALK.cool.short, ruleLine: '요즘 타이밍이 안 맞는 것 같네.',
+    options: opts(['more', '더 해 보겠습니다', true], ['rest', '하루 쉬고 싶습니다']),
+    apply(w, _, id) {
+      if (id === 'more') addBoost(w, { rating: 'all', mult: TALK.trainingMult, until: until(w), uses: 1 })
+      else { addUsage(w, { sit: [nextGame(w)] }); tire(w, N.restFatigue) }
+    },
+  },
+  'form.shortHot': {
+    role: 'manager', title: '성적', light: true, cool: TALK.cool.short, ruleLine: '요즘 감이 좋군.',
+    options: opts(['team', '팀 덕분입니다', true], ['keep', '계속 내보내 주세요']),
+    apply(w, _, id) {
+      if (id === 'team') adjustTrust(w, 'manager', N.accept)
+      else { addUsage(w, { start: until(w, N.keepDays) }); tire(w, N.keepFatigue) }
+    },
+  },
+  'form.longCold': {
+    role: 'manager', title: '성적', light: true, cool: TALK.cool.long, ruleLine: '한동안 결과가 좋지 않습니다. 어떻게 하겠습니까?',
+    options: opts(['stay', '자리에서 버티겠습니다', true], ['lower', '역할을 낮춰 다시 시작하겠습니다']),
+    apply(w, _, id) {
+      if (id === 'lower') { adjustTrust(w, 'manager', N.lower); demote(w); boost(w, 'all') }
+      else if (!trustHigh(w, 'manager')) {
+        demote(w)
+        if (!isPitcher(w)) addUsage(w, { sit: [nextGame(w)] })
+      }
+    },
+  },
+  'form.longHot': {
+    role: 'manager', title: '성적', light: true, cool: TALK.cool.long, ruleLine: '꾸준히 잘해 주고 있어요.',
+    options: opts(['same', '지금처럼 하겠습니다', true], ['ask', '중심 타순(선발 자리)을 맡겨 주세요']),
+    apply(w, _, id) {
+      if (id === 'same') adjustTrust(w, 'manager', N.accept)
+      else if (!trustHigh(w, 'manager')) adjustTrust(w, 'manager', N.refused)
+      else if (isPitcher(w)) addUsage(w, { start: until(w) })
+      else move(w, -N.order)
+    },
+  },
+  'coach.direction': {
+    role: 'coach', title: '코칭', light: true, cool: null, ruleLine: '이번 달은 어디에 힘을 쏟겠습니까?',
+    options: opts(['weak', '약점을 채우겠습니다', true], ['strong', '강점을 살리겠습니다']),
+    apply(w, { ctx }, id) { boost(w, ctx[id] as Rating, Number(ctx.days)) },
+  },
+  'coach.tech': {
+    role: 'coach', title: '코칭', light: true, cool: TALK.cool.tech, ruleLine: '최근 기록에 문제가 보입니다.',
+    options: opts(['follow', '처방대로 해 보겠습니다', true], ['own', '제 폼을 지키겠습니다']),
+    apply(w, { ctx }, id) {
+      if (id === 'own') return adjustTrust(w, 'coach', N.ownForm)
+      boost(w, ctx.rating as Rating)
+      mine(w).adaptDays = Math.max(mine(w).adaptDays, N.adaptDays)
+    },
+  },
+  'coach.position': {
+    role: 'coach', title: '코칭', light: true, cool: TALK.cool.position, ruleLine: '연습한 포지션이 성과를 보이고 있습니다.',
+    options: opts(['continue', '계속 연습하겠습니다', true], ['focus', '본 포지션에 집중하겠습니다']),
+    apply(w, { ctx }, id) {
+      const pos = ctx.pos as FieldPosition, st = mine(w)
+      if (id === 'continue') boost(w, 'fielding')
+      else { st.practice = st.practice.filter(p => p !== pos); st.exp.fielding = (st.exp.fielding ?? 0) + N.fieldingExp }
+      w.me.posMark = { ...w.me.posMark, [pos]: w.players[w.me.playerId].posSkill![pos] }
+    },
+  },
+  'media.interview': {
+    role: 'media', title: '인터뷰', light: true, cool: TALK.cool.interview, ruleLine: '오늘 경기에 대해 한마디 부탁드립니다.',
+    options: opts(['team', '팀 덕분입니다'], ['self', '제 실력입니다'], ['quiet', '말을 아낍니다', true]),
+    apply(w, _, id) {
+      if (id === 'team') adjustTrust(w, 'manager', N.accept)
+      else if (id === 'self') { popular(w, N.popularity); adjustTrust(w, 'manager', N.boast) }
+    },
+  },
+  'media.controversy': {
+    role: 'media', title: '논란', light: true, cool: TALK.cool.controversy, ruleLine: '최근 부진에 대한 입장을 듣고 싶습니다.',
+    options: opts(['honest', '솔직히 말합니다'], ['cover', '팀을 감쌉니다'], ['quiet', '말을 아낍니다', true]),
+    apply(w, _, id) {
+      if (id === 'honest') { popular(w, N.popularity); adjustTrust(w, 'manager', N.honest); adjustTrust(w, 'coach', N.honest) }
+      else if (id === 'cover') adjustTrust(w, 'manager', N.cover)
+    },
+  },
+}
+
+export function queueChat(world: World, topic: TopicId, facts: string, ctx: Chat['ctx'] = {}): Chat {
+  const { role, title } = TOPICS[topic], today = absDay(world)
+  npcOf(world, role)
+  const chat: Chat = { id: `${today}:${topic}`, topic, role, title, facts, line: null, ctx }
+  world.me.chats = [...(world.me.chats ?? []), chat]
+  world.me.cool = { ...world.me.cool, [topic]: today }
+  return chat
+}
+
+export function answerChat(world: World, chatId: string, optionId: string): void {
+  const chat = world.me.chats?.find(c => c.id === chatId)
+  if (!chat) throw new Error('없는 대화입니다')
+  const topic = TOPICS[chat.topic]
+  const option = topic.options(world, chat).find(o => o.id === optionId)
+  if (!option) throw new Error(`할 수 없는 대답입니다: ${optionId}`)
+  topic.apply(world, chat, optionId)
+  const memo = `${chat.title}: ${option.label}`
+  remember(world, chat.role, memo)
+  addNews(world, `${ROLE_KO[chat.role]} ${memo}`)
+  world.me.chats = world.me.chats!.filter(c => c !== chat)
+}
+
+export function autoAnswer(world: World, chat: Chat): void {
+  answerChat(world, chat.id, TOPICS[chat.topic].options(world, chat).find(o => o.auto)!.id)
+}
+
+/** day는 올해의 dayIndex */
+export const isCool = (world: World, topic: TopicId, day: number, days = TOPICS[topic].cool ?? 0): boolean => {
+  const last = world.me.cool?.[topic]
+  return last !== undefined && absDay(world, day) - last < days
+}

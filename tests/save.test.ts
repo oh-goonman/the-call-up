@@ -1,5 +1,6 @@
 import { compress, decompress, fromJson, hasSave, loadWorld, saveWorld, SAVE_KEY, SAVE_MESSAGES, toJson, type KeyValueStore } from '../src/save'
 import { chooseTraining, currentItem, openDay, resolveItem, runDay } from '../src/career/agenda'
+import { queueChat } from '../src/career/chat'
 import { stepDay } from '../src/career/career'
 import { playDay } from '../src/career/day'
 import { ruleDecisions } from '../src/career/decisions'
@@ -121,4 +122,17 @@ test('log 없는 예전 저장 읽기', async () => {
   if (!r.ok) throw new Error(r.reason)
   await days(r.world, 3)
   expect(r.world.me.log!.length).toBeGreaterThan(0)
+})
+test('chats·cool 있는 저장 왕복', () => {
+  const w = newWorld(1)
+  queueChat(w, 'usage.bench', '사실')
+  w.me.posMark = { '3B': 40 }
+  const r = fromJson(toJson(w))
+  expect(r.ok && r.world.me).toEqual(w.me)
+  expect(w.me.chats).toHaveLength(1)
+})
+test('chats·cool·posMark 없는 예전 저장 읽기', () => {
+  const obj = JSON.parse(toJson(newWorld(1)))
+  expect([obj.me.chats, obj.me.cool, obj.me.posMark]).toEqual([undefined, undefined, undefined])
+  expect(fromJson(JSON.stringify(obj)).ok).toBe(true)
 })
