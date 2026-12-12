@@ -1,4 +1,5 @@
 import { LEVELS, teamDisplayName, TEAMS, type Level, type Nationality } from '../data/teams'
+import { inningsText } from '../career/form'
 import { overall } from '../career/overall'
 import { MIN_SALARY_K, POSITION_KO, SERVICE_DAYS_PER_YEAR } from '../career/rules'
 import { optionsLeft, serviceYears } from '../career/roster'
@@ -22,9 +23,7 @@ export function formatBatLine(l: BattingLine): string {
 }
 
 export function formatPitchLine(l: PitchingLine): string {
-  const whole = Math.floor(l.outs / 3), frac = l.outs % 3
-  const innings = frac === 0 ? `${whole}이닝` : `${whole ? `${whole} ` : ''}${frac}/3이닝`
-  const parts = [innings, `${l.h}피안타`, `${l.r}실점`, `${l.k}삼진`]
+  const parts = [inningsText(l.outs), `${l.h}피안타`, `${l.r}실점`, `${l.k}삼진`]
   if (l.bb > 0) parts.push(`${l.bb}볼넷`)
   if (l.hr > 0) parts.push(`${l.hr}피홈런`)
   return parts.join(' ')

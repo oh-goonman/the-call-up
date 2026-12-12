@@ -72,6 +72,7 @@ export type Talk = {
 }
 export type Entry = { kind: 'draft' | 'intl' | 'free'; round: number; pick: number; bonusK: number }   // draft가 아니면 round·pick 0
 export type GameEntry = {
+  sat?: true; moved?: true               // 내가 쉬겠다고 한 날, 출전 조정(타순·보직)이 걸린 경기
   y: number; d: number; club: ClubKey; played: boolean; started: boolean; slot: number | null; role: 'SP' | 'RP' | null
   bat: BattingLine | null; pitch: PitchingLine | null
 }

@@ -1,6 +1,7 @@
 import { npcOf, type NpcRole } from '../npc/state'
 import { createRng, hashSeed } from '../sim/rng'
 import type { DayReport } from './day'
+import { usageOn } from './lineup'
 import { TALK } from './rules'
 import { clubKey, type GameEntry, type World } from './world'
 
@@ -27,8 +28,13 @@ export const fireP = (sev: number): number => TALK.fire.base + TALK.fire.span * 
 export function recordGame(world: World, report: DayReport): void {
   for (const g of [report.myGame, report.myGame2]) {
     if (!g || g.postponed || (g.unavailable && !g.played)) continue // 부상·IL 결장은 벤치 기용이 아니다
+    const club = clubKey(world.me.teamId, g.level)
+    // 조정은 뒤에 지워지므로 그 경기에 걸렸는지를 기록에 남긴다
+    const use = usageOn(world, world.clubs[club], world.me.teamId, report.dayIndex)
+    const moved = world.players[world.me.playerId].position === 'P' ? use.pen || use.start : use.delta !== 0
     const entry: GameEntry = {
-      y: world.year, d: report.dayIndex, club: clubKey(world.me.teamId, g.level),
+      ...(use.sit && { sat: true }), ...(moved && { moved: true }),
+      y: world.year, d: report.dayIndex, club,
       played: g.played, started: g.started, slot: g.slot, role: g.role, bat: g.bat, pitch: g.pitch,
     }
     world.me.log = [...(world.me.log ?? []).filter(e => e.y === world.year), entry].slice(-TALK.logLimit)
@@ -36,9 +42,17 @@ export function recordGame(world: World, report: DayReport): void {
 }
 
 /** 올해 지금 클럽의 기록(오래된 것부터) */
-export const clubLog = (world: World): GameEntry[] => {
+const clubLog = (world: World): GameEntry[] => {
   const club = clubKey(world.me.teamId, world.me.level)
   return (world.me.log ?? []).filter(e => e.y === world.year && e.club === club)
+}
+
+/** 마지막으로 지금 클럽에 온 뒤의 기록. 예전에 뛰던 때의 것은 뺀다 */
+export function stintLog(world: World): GameEntry[] {
+  const club = clubKey(world.me.teamId, world.me.level), log = world.me.log ?? []
+  let i = log.length
+  while (i > 0 && log[i - 1].y === world.year && log[i - 1].club === club) i--
+  return log.slice(i)
 }
 
 export function hitWindow(world: World, games: number): { ab: number; h: number; pa: number; k: number; xbh: number; n: number } {
@@ -57,14 +71,20 @@ export function startsWindow(world: World, starts: number): { n: number; outs: n
 
 /** today를 주면 그날 기록(더블헤더)을 모두 빼고, 아니면 마지막 기록을 오늘 경기로 본다 */
 export function startedRecently(world: World, of: number, today?: number): number {
-  const log = clubLog(world), before = today === undefined ? log.slice(0, -1) : log.filter(e => e.d !== today)
-  return before.slice(-of).filter(e => e.started).length
+  const log = stintLog(world), before = today === undefined ? log.slice(0, -1) : log.filter(e => e.d !== today)
+  return before.filter(e => !e.sat).slice(-of).filter(e => e.started).length
 }
 
 export function benchStreak(world: World): number {
-  const latest = clubLog(world).reverse()
+  const latest = stintLog(world).filter(e => !e.sat).reverse()
   const i = latest.findIndex(e => e.started)
   return i < 0 ? latest.length : i
+}
+
+/** 야구식 이닝 표기 */
+export function inningsText(outs: number): string {
+  const whole = Math.floor(outs / 3), frac = outs % 3
+  return frac === 0 ? `${whole}이닝` : `${whole ? `${whole} ` : ''}${frac}/3이닝`
 }
 
 export function baselineAvg(world: World): number {

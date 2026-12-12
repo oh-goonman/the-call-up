@@ -3,7 +3,8 @@ import { stepDay } from '../../src/career/career'
 import type { DayReport } from '../../src/career/day'
 import { ruleDecisions } from '../../src/career/decisions'
 import { stopEvent } from '../../src/career/events'
-import { absDay, roll } from '../../src/career/form'
+import { absDay, recordGame, roll } from '../../src/career/form'
+import { addUsage } from '../../src/career/lineup'
 import { managerTalks, openTalks, type Pending } from '../../src/career/talks'
 import { clubKey, emptyBat, emptyPitch, emptyStat, type GameEntry, type World } from '../../src/career/world'
 import type { TopicId } from '../../src/career/chat'
@@ -193,4 +194,53 @@ test('부진한 날 stepDay 이벤트에 chat이 있고 me.chats에 대기한다
     return
   }
   throw new Error('대화가 생기지 않았습니다')
+})
+
+/** 오늘 경기를 실제 기록 경로(recordGame)로 남기고 판정한다 */
+function play(w: World, day: number, g: { started?: boolean; slot?: number | null; role?: 'SP' | 'RP' | null }) {
+  const started = g.started ?? true
+  const myGame = { level: w.me.level, postponed: false, unavailable: false, played: started || !!g.role, started, slot: null, role: null, bat: null, pitch: null, ...g }
+  const r = { dayIndex: day, myGame } as unknown as DayReport
+  recordGame(w, r)
+  return managerTalks(w, r).map(p => p.topic)
+}
+const use = (w: World, mod: Parameters<typeof addUsage>[1]) => addUsage(w, mod)
+
+test('내가 쉬겠다고 한 날은 벤치 기용이 아니다', () => {
+  const w = world(times(7, {}))
+  w.me.log!.forEach(e => e.d--)
+  use(w, { sit: [absDay(w, TODAY)] })
+  expect(play(w, TODAY, { started: false })).toEqual([])
+})
+test('내가 쉰 날은 연속 결장에 세지 않는다', () => {
+  const w = world([{}, {}, {}, bench, bench, {}, bench])
+  w.me.log!.forEach(e => e.d--)
+  use(w, { sit: [absDay(w, TODAY)] })
+  play(w, TODAY, { started: false })
+  delete w.me.usage
+  play(w, TODAY + 1, { started: false })
+  expect(w.me.log!.length).toBe(9)
+  expect(managerTalks(w, { dayIndex: TODAY + 1 } as DayReport)).toEqual([])
+})
+test('타순 조정 중의 변화와 끝난 뒤의 복귀는 말하지 않고, 그 뒤의 변화는 말한다', () => {
+  const w = world(times(7, { slot: 5 }))
+  w.me.log!.forEach(e => e.d--)
+  use(w, { order: { delta: 3, until: absDay(w, TODAY) } })
+  expect(play(w, TODAY, { slot: 8 })).toEqual([])
+  expect(play(w, TODAY + 1, { slot: 5 })).toEqual([])
+  expect(play(w, TODAY + 2, { slot: 8 })).toEqual(['usage.slot'])
+})
+test.each([['pen', 'SP', 'RP'], ['start', 'RP', 'SP']] as const)('%s 조정 중의 보직 변화와 복귀는 말하지 않는다', (key, from, to) => {
+  const w = world(times(7, { role: from, started: from === 'SP', slot: null }), { pitcher: true })
+  w.me.log!.forEach(e => e.d--)
+  use(w, { [key]: absDay(w, TODAY) })
+  expect(play(w, TODAY, { role: to, started: to === 'SP' })).toEqual([])
+  expect(play(w, TODAY + 1, { role: from, started: from === 'SP' })).toEqual([])
+})
+test('예전 팀으로 돌아오면 이번에 이어진 경기만 센다', () => {
+  expect(topics(world([...times(10, {}), ...times(3, { club: 'XXX:MLB' as GameEntry['club'] }), bench]))).toEqual([])
+})
+test('투수 성적 문구의 이닝은 야구식 표기', () => {
+  const found = managerTalks(world([...times(6, idle), sp(7, 5), sp(7, 5)], { pitcher: true }), report)
+  expect(found[0].facts).toBe('최근 선발 2경기 4 2/3이닝 10실점')
 })

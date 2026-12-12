@@ -24,7 +24,7 @@ function sitsToday(world: World, teamId: string, day: number): boolean {
 }
 
 /** 내 클럽 라인업에 그날 적용되는 출전 조정. 다른 클럽이나 올스타면 모두 꺼진 값 */
-function usageOn(world: World, ids: string[], teamId: string, day: number) {
+export function usageOn(world: World, ids: string[], teamId: string, day: number) {
   const { me } = world
   const u = me.usage?.club === clubKey(me.teamId, me.level) && teamId === me.teamId && ids.includes(me.playerId) ? me.usage : undefined
   const d = absDay(world, day), sit = !!u?.sit?.includes(d)
