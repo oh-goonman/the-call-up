@@ -24,6 +24,8 @@ import { settleWaivers } from './waivers'
 import { positionCandidates } from './positions'
 import { playPostseasonDay, postseasonTeams, seedPostseason, seriesGame } from './postseason'
 import { canTradeMe, runTrades } from './trade'
+import { onInjury, onRecovery, rehabTalk } from './medical'
+import { queueChat } from './chat'
 import { coachTalks, longSlump, managerTalks, mediaTalks, openTalks } from './talks'
 import { CBT_HARD_OVER_K, CBT_THRESHOLD_K, GM_INTERVAL_DAYS, MANAGER_LOG_LIMIT, POSITION_KO } from './rules'
 import { dateOfDay, weatherFor, type ScheduledGame } from './schedule'
@@ -203,8 +205,12 @@ export async function stepDay(world: World, action: MyAction, decisions: Decisio
     const m = await decisions.medical({ injury: inj.spec, fatigue: status().fatigue })
     inj.daysLeft = clamp(Math.round(m.recoveryDays), inj.spec.minDays, inj.spec.maxDays)
     remember(world, 'medical', `${inj.name}으로 쉬어야 함`)
-    note('injury', m.line, 'medical')
-  } else if (hadInjury && !inj) note('recovered', '부상에서 회복했습니다')
+    onInjury(world)
+    const chat = queueChat(world, 'medical.injury', `${inj.name}: 약 ${inj.daysLeft}일`)
+    chat.line = m.line
+    addNews(world, m.line)
+    events.push({ kind: 'injury', text: m.line, from: 'medical', chat: chat.id })
+  } else if (hadInjury && !inj) { onRecovery(world); note('recovered', '부상에서 회복했습니다') }
   const il = processIL(world) // 포스트시즌에도 다 나은 선수가 복귀하도록 비시즌 전까지 매일
   if (il.placed.includes(me.playerId)) note('injury', '부상자 명단에 올랐습니다', 'medical')
   if (il.activated.includes(me.playerId)) note('recovered', '부상자 명단에서 돌아왔습니다')
@@ -259,7 +265,7 @@ export async function stepDay(world: World, action: MyAction, decisions: Decisio
   pruneEffects(world)
   // 팀·레벨 이동까지 끝난 뒤에 연다. 기록은 옮기기 전 클럽의 것이라 옮긴 날은 판정하지 않는다
   if (report && world.phase === 'season' && clubKey(me.teamId, me.level) === startClub)
-    events.push(...openTalks(world, [...managerTalks(world, report), ...coachTalks(world, report), ...mediaTalks(world, report, t, longSlump(world))], { fast: !!o.fast, day: report.dayIndex }))
+    events.push(...openTalks(world, [...managerTalks(world, report), ...coachTalks(world, report), ...mediaTalks(world, report, t, longSlump(world)), ...[rehabTalk(world)].flatMap(p => p ?? [])], { fast: !!o.fast, day: report.dayIndex }))
   return { report, events }
 }
 

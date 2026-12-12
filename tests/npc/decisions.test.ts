@@ -154,3 +154,11 @@ test('agentView: task agent·내 에이전트 이름, 실패하면 규칙 대사
   for (const a of [null, { line: '' }])
     expect(await createNpcDecisions(w, fakeRouter(() => a).router).agentView({ lo: 8000, hi: 12000 })).toEqual({ line: '시장에서는 연 800만~1200만 달러 정도로 봅니다.' })
 })
+
+test('메디컬·프런트 대화의 대사는 그 담당에게 묻는다', async () => {
+  const { w } = me()
+  const { router, seen } = fakeRouter(() => ({ line: 'T' }))
+  const d = createNpcDecisions(w, router)
+  for (const role of ['medical', 'front'] as const) expect(await d.talk({ role, topic: 'medical.rehab', facts: 'f', options: [] })).toEqual({ line: 'T' })
+  expect(seen.map(s => s.task)).toEqual(['medical', 'front'])
+})

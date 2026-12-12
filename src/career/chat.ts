@@ -1,7 +1,8 @@
 import { adjustTrust, npcOf, remember, ROLE_KO, type NpcRole } from '../npc/state'
 import type { FieldPosition } from '../sim/types'
 import type { Decisions } from './decisions'
-import { absDay, trustHigh } from './form'
+import type { CareerEvent } from './events'
+import { absDay, roll, trustHigh } from './form'
 import { addUsage, nextGameDay } from './lineup'
 import { TALK } from './rules'
 import { addBoost } from './training'
@@ -12,15 +13,18 @@ export type TopicId =
   | 'form.shortCold' | 'form.shortHot' | 'form.longCold' | 'form.longHot'
   | 'coach.direction' | 'coach.tech' | 'coach.position'
   | 'media.interview' | 'media.controversy'
+  | 'medical.injury' | 'medical.rehab'
 export type Chat = { id: string; topic: TopicId; role: NpcRole; title: string; facts: string; line: string | null; ctx: Record<string, number | string>; club?: ClubKey }
 export type ChatOption = { id: string; label: string; auto?: true }
 type Topic = {
   role: NpcRole; title: string; light: boolean; cool: number | null; ruleLine: string
+  stop?: CareerEvent['kind'] // 가볍지 않은 대화의 이벤트 종류. 기본 'usage'
   options(world: World, chat: Chat): ChatOption[]
   apply(world: World, chat: Chat, optionId: string): void
 }
 
 const N = TALK.answer
+const M = TALK.medical
 const opts = (...list: [id: string, label: string, auto?: true][]) => (): ChatOption[] =>
   list.map(([id, label, auto]) => ({ id, label, ...(auto && { auto }) }))
 
@@ -34,6 +38,11 @@ const move = (w: World, delta: number) => addUsage(w, { order: { delta, until: u
 const boost = (w: World, rating: Rating | 'all', days?: number) => addBoost(w, { rating, mult: TALK.trainingMult, until: until(w, days) })
 /** 타자는 타순을 내리고 투수는 불펜으로 */
 const demote = (w: World) => isPitcher(w) ? addUsage(w, { pen: until(w) }) : move(w, N.order)
+/** 대답하기 전에 부상이 끝났으면 null */
+const hurt = (w: World) => {
+  const injury = mine(w).injury, care = w.me.health?.injury
+  return injury && care ? { injury, care } : null
+}
 
 export const TOPICS: Record<TopicId, Topic> = {
   'usage.bench': {
@@ -131,6 +140,31 @@ export const TOPICS: Record<TopicId, Topic> = {
     apply(w, _, id) {
       if (id === 'honest') { popular(w, N.popularity); adjustTrust(w, 'manager', N.honest); adjustTrust(w, 'coach', N.honest) }
       else if (id === 'cover') adjustTrust(w, 'manager', N.cover)
+    },
+  },
+  'medical.injury': {
+    role: 'medical', title: '부상', light: false, cool: null, ruleLine: '무리하지 말고 회복 계획을 정합시다.',
+    options: opts(['full', '완전히 낫고 돌아오겠습니다', true], ['rush', '빨리 복귀하겠습니다']),
+    apply(w, _, id) {
+      const h = hurt(w)
+      if (!h || id !== 'rush') return
+      const { injury, care } = h
+      injury.daysLeft = Math.min(injury.daysLeft, Math.max(injury.spec.minDays, Math.round(injury.daysLeft * M.rush.mult)))
+      care.rushed = true
+    },
+  },
+  'medical.rehab': {
+    role: 'medical', title: '부상', light: false, cool: null, ruleLine: '재활 강도를 정해야 합니다.', stop: 'injury',
+    options: opts(['slow', '천천히 하겠습니다', true], ['hard', '강하게 하겠습니다']),
+    apply(w, _, id) {
+      const h = hurt(w)
+      if (!h) return
+      const { injury, care } = h
+      care.rehab = true
+      if (id === 'slow') care.slow = true
+      else injury.daysLeft = roll(w, 'rehab.hard', w.dayIndex) < M.hard.p
+        ? Math.min(injury.spec.maxDays, Math.round(injury.daysLeft * M.hard.worse))
+        : Math.max(1, Math.round(injury.daysLeft * M.hard.better))
     },
   },
 }

@@ -142,4 +142,10 @@ export const TALK = {
     accept: 2, refused: -3, lower: 3, ownForm: -4, boast: -2, honest: -3, cover: 3, popularity: 3,
     order: 3, restFatigue: -20, keepFatigue: 10, keepDays: 3, adaptDays: 3, fieldingExp: 6,
   },
+  medical: {
+    rush: { mult: 0.75, risk: 1.6, days: 30 },                 // 복귀를 앞당기면 남은 일수가 줄고, 복귀 뒤 위험이 오른다
+    longDays: 30,                                              // 긴 부상: 재활 대화와 복귀 뒤 적응 기간
+    rust: { normal: 10, slow: 3 },
+    hard: { p: 0.25, worse: 1.5, better: 0.8 },
+  },
 }

@@ -32,8 +32,7 @@ export function createNpcDecisions(world: World, router: Router, o: { fast?: boo
     async talk(ctx) {
       const rule = await ruleDecisions.talk(ctx)
       const { role, topic, facts, options } = ctx
-      const task = role === 'manager' || role === 'coach' ? role : 'media'
-      const r = await router.ask(task, buildRequest(world, role, { topic, facts, options }, '이 상황에서 선수에게 건넬 대사 한 문장을 쓰세요. 선택지는 말하지 마세요.', talkSchema), parseTalk, { fast })
+      const r = await router.ask(role, buildRequest(world, role, { topic, facts, options }, '이 상황에서 선수에게 건넬 대사 한 문장을 쓰세요. 선택지는 말하지 마세요.', talkSchema), parseTalk, { fast })
       return r ?? rule
     },
     async medical(ctx) {

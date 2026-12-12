@@ -178,7 +178,7 @@ export function openTalks(world: World, found: Pending[], o: { fast: boolean; da
     const chat = queueChat(world, p.topic, p.facts, p.ctx)
     const isLight = TOPICS[p.topic].light
     if (o.fast && isLight) autoAnswer(world, chat)
-    else events.push({ kind: isLight ? 'chat' : 'usage', text: p.facts, from: chat.role, chat: chat.id })
+    else events.push({ kind: isLight ? 'chat' : TOPICS[p.topic].stop ?? 'usage', text: p.facts, from: chat.role, chat: chat.id })
   }
   return events
 }
