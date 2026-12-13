@@ -4,7 +4,7 @@ import { openArbitration, openFreeAgency } from './my-contract'
 import { arbEligible, serviceYears } from './roster'
 import type { CareerEvent } from './events'
 import { addNews, type Choice, type World } from './world'
-import { FA_SERVICE_YEARS, MIN_SALARY_K, MINOR_OPTOUT_DATES, MINOR_OPTOUT_SERVICE } from './rules'
+import { FA_SERVICE_YEARS, MIN_SALARY_K, MINOR_OPTOUT_DATES, MINOR_OPTOUT_SERVICE, OFFSEASON } from './rules'
 import { dateOfDay } from './schedule'
 
 /** FA가 된다. 보류된 트레이드와 남은 선택은 없던 일. */
@@ -71,7 +71,7 @@ export function respondChoice(world: World, yes: boolean): void {
     st.contract = { salaryK: Math.max(MIN_SALARY_K, salaryOf(world, id)), yearsLeft: 1 }
     world.me.talks = []
     goFree(world)
-    openFreeAgency(world, choice.kind === 'minorFA' ? 5 : undefined)
+    openFreeAgency(world, choice.kind === 'minorFA' ? OFFSEASON.weeks - 1 : undefined)
   }
 }
 

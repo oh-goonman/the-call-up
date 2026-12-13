@@ -62,7 +62,7 @@ describe('에이전트 위임', () => {
     openArbitration(w)
     await delegate(w, t, ruleDecisions)
     const fair = arbFair(w)
-    closeTalks(w, 3)
+    closeTalks(w, 14)
     expect(contract(w)).toEqual({ salaryK: fair, yearsLeft: 1 })
   })
   it('팀의 현재 제시보다 낮게 부르지 않는다', async () => {

@@ -1,6 +1,6 @@
 import type { FieldPosition } from '../sim/types'
-import { chooseTraining, fastAgenda, nextDay, openDay, resolveItem, runDay } from '../career/agenda'
-import { advanceWeek, type FastMode } from '../career/career'
+import { chooseTraining, fastAgenda, nextDay, openDay, resolveItem, runDay, skipWeeks } from '../career/agenda'
+import { type FastMode } from '../career/career'
 import type { CareerEvent } from '../career/events'
 import { createNpcDecisions } from '../npc/decisions'
 import { finishIntl } from '../career/intl/day'
@@ -35,7 +35,7 @@ export type Ctx = {
   run(fn: () => Promise<void>): Promise<void>
   settings: LlmSettings; setSettings(s: LlmSettings): void; router: Router
   openDay(): Promise<void>; chooseTraining(action: MyAction): Promise<void>; resolve(id: string, answer: string): Promise<void>
-  play(): Promise<void>; nextDay(): Promise<void>; fast(mode: FastMode): Promise<void>; week(): Promise<void>
+  play(): Promise<void>; nextDay(): Promise<void>; skipWeeks(): Promise<void>; fast(mode: FastMode): Promise<void>
   intl(join: boolean): Promise<void>; finishIntl(): Promise<void>
 }
 
@@ -101,6 +101,7 @@ export function mountApp(root: HTMLElement, store: KeyValueStore): void {
       if (world!.agenda?.stage === 'morning') { await autosave(); await open() }
     }),
     play: () => run(async () => { take(await runDay(world!, decide())) }),
+    skipWeeks: () => run(async () => { take(await skipWeeks(world!, decide())) }),
     nextDay: () => run(async () => {
       take(nextDay(world!))
       if ((world!.phase !== 'offseason' || world!.intl?.stage === 'play') && !world!.me.retired) { await autosave(); await openDay(world!, decide()) }
@@ -111,7 +112,6 @@ export function mountApp(root: HTMLElement, store: KeyValueStore): void {
       // 올스타·수상처럼 소식에 없는 마지막 날 이벤트도 보여 준다
       take([...news, ...r.events.filter(e => !news.some(n => n.text === e.text))], `${r.days}일 진행 · ${STOP_KO[r.stoppedFor]}`)
     }),
-    week: () => run(async () => { take(await advanceWeek(world!, decide())) }),
     intl: join => run(async () => {
       take(respondIntl(world!, join))
       if (world!.intl?.stage === 'play') { await autosave(); await openDay(world!, decide()) }

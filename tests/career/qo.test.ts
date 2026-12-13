@@ -79,7 +79,7 @@ describe('퀄리파잉 오퍼', () => {
   })
   it('새 시즌이 시작되면 qoFrom이 없다', async () => {
     const w = newWorld(), id = w.forty.NYY.find(x => x !== w.me.playerId)!
-    w.phase = 'offseason'; w.offseasonWeek = 5
+    w.phase = 'offseason'; w.offseasonWeek = 19
     w.status[id].qoFrom = 'NYY'
     await nextWeek(w, {} as Decisions)
     expect(w.year).toBe(2028)

@@ -22,7 +22,7 @@ const total = (w: World) => w.me.payments.reduce((n, p) => n + p.amountK, 0)
 describe('서명', () => {
   it('조항이 계약에 남고 옵트아웃은 남은 연수로 바뀐다', () => {
     const w = setup()
-    w.phase = 'offseason'; w.offseasonWeek = 4
+    w.phase = 'offseason'; w.offseasonWeek = 10
     signed(w, { years: 5, salaryK: 2000, noTrade: true, deferPct: 0.2, optOutAfter: 2 })
     expect(w.status[w.me.playerId].contract).toStrictEqual({ noTrade: true, deferPct: 0.2, salaryK: 2000, yearsLeft: 5, optOutAt: 3 })
   })

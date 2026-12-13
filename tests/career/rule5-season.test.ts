@@ -11,7 +11,7 @@ test('5시즌+비시즌을 선택 없이 돌려도 명단 규칙·선수 수가 
     for (let i = 0; i < 20 && w.phase === 'offseason'; i++) {
       const week = w.offseasonWeek
       await nextWeek(w, ruleDecisions)
-      if (week === 3) picks.push(Object.values(w.status).filter(s => s.rule5).length)
+      if (week === 4) picks.push(Object.values(w.status).filter(s => s.rule5).length)
     }
     expect(w.phase).toBe('season')
     expect(rosterProblems(w)).toEqual([])

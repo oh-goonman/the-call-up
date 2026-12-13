@@ -1,4 +1,5 @@
 import { SAVE_VERSION, type World } from './career/world'
+import { OFFSEASON } from './career/rules'
 import { buildSchedule } from './career/schedule'
 import { createRng } from './sim/rng'
 
@@ -22,6 +23,15 @@ export function toJson(world: World): string {
   return JSON.stringify(rest)
 }
 
+/** 6주 비시즌으로 저장한 게임의 주 번호와 협상 마감을 20주로 옮긴다 */
+function toWeekly(world: World): void {
+  if (world.phase === 'offseason') world.offseasonWeek = [0, 1, 2, OFFSEASON.meetings, OFFSEASON.winter, OFFSEASON.camp][world.offseasonWeek] ?? 0
+  for (const t of world.me.talks) if (t.deadlineWeek !== null) {
+    t.deadlineWeek = t.kind === 'arbitration' ? OFFSEASON.camp : [0, 1, 2, ...OFFSEASON.faDue, OFFSEASON.weeks - 1][t.deadlineWeek] ?? t.deadlineWeek
+  }
+  world.offseasonWeeks = OFFSEASON.weeks
+}
+
 export function fromJson(text: string): LoadResult {
   let raw: unknown
   try { raw = JSON.parse(text) } catch { return { ok: false, reason: 'invalid' } }
@@ -34,6 +44,7 @@ export function fromJson(text: string): LoadResult {
   if (!isObj(status) || !Object.keys(players).every(id => { const s = status[id]; return isObj(s) && typeof s.proSeasons === 'number' })) return { ok: false, reason: 'invalid' }
   if (!Object.values(clubs).every(ids => Array.isArray(ids) && ids.every(id => typeof id === 'string' && id in players))) return { ok: false, reason: 'invalid' }
   const world = raw as unknown as World
+  if (world.offseasonWeeks !== OFFSEASON.weeks) toWeekly(world)
   world.schedule = buildSchedule(createRng(world.scheduleSeed), world.calendar, world.year)
   return { ok: true, world }
 }

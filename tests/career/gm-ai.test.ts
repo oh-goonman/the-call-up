@@ -218,10 +218,10 @@ describe('runFreeAgency', () => {
 })
 
 describe('advanceWeek의 FA 영입', () => {
-  it('3·4주차는 일반, 5주차는 final로 호출한다', async () => {
+  it('4주차부터 매주 일반, 마지막 주는 final로 호출한다', async () => {
     const w = newWorld(); w.phase = 'offseason'; w.year = 2028 // 국제전이 없는 해
     const spy = vi.mocked(runFreeAgency); spy.mockClear()
-    for (let wk = 0; wk < 6; wk++) { w.offseasonWeek = wk; await advanceWeek(w, ruleDecisions) }
-    expect(spy.mock.calls.map(c => c[1])).toEqual([undefined, undefined, { final: true }])
+    for (let wk = 0; wk < 20; wk++) { w.offseasonWeek = wk; await advanceWeek(w, ruleDecisions) }
+    expect(spy.mock.calls.map(c => c[1])).toEqual([...Array<undefined>(16).fill(undefined), { final: true }])
   })
 })

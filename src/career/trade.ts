@@ -4,7 +4,7 @@ import type { Player } from '../sim/types'
 import { isFreeAgent, retarget } from './my-contract'
 import { overall } from './overall'
 import { serviceYears, swapPlayers } from './roster'
-import { NEG_TRUST_VETO, TRADE_DEADLINE, TRADE_MARGIN, TRADES_PER_CHECK, VETO_SERVICE, VETO_TEAM_YEARS } from './rules'
+import { NEG_TRUST_VETO, OFFSEASON, TRADE_DEADLINE, TRADE_MARGIN, TRADES_PER_CHECK, VETO_SERVICE, VETO_TEAM_YEARS } from './rules'
 import { dateOfDay } from './schedule'
 import { addNews, clubKey, clubOf, worldRng, type World } from './world'
 
@@ -24,14 +24,14 @@ export function teamValue(world: World, teamId: string, id: string): number {
 }
 
 export function isTradeWindow(world: World): boolean {
-  if (world.phase === 'offseason') return world.offseasonWeek >= 3
+  if (world.phase === 'offseason') return world.offseasonWeek >= OFFSEASON.meetings
   if (world.phase !== 'season') return false
   const d = dateOfDay(world.dayIndex)
   return d.month < TRADE_DEADLINE.month || (d.month === TRADE_DEADLINE.month && d.dom <= TRADE_DEADLINE.day)
 }
 
 /** 구단 간 선수 맞교환. 창이 닫혀 있으면 월드와 RNG를 건드리지 않는다. */
-export function runTrades(world: World): { a: string; b: string }[] {
+export function runTrades(world: World, max = TRADES_PER_CHECK): { a: string; b: string }[] {
   if (!isTradeWindow(world)) return []
   const rng = worldRng(world), done: { a: string; b: string }[] = [], used = new Set<string>()
   const shuffle = <T,>(xs: T[]): T[] => { for (let i = xs.length - 1; i > 0; i--) { const j = Math.floor(rng.next() * (i + 1)); [xs[i], xs[j]] = [xs[j], xs[i]] } return xs }
@@ -39,7 +39,7 @@ export function runTrades(world: World): { a: string; b: string }[] {
   const cands = (t: string, lv: Level) => world.clubs[clubKey(t, lv)].filter(free).sort(byId)
   const ids = TEAMS.map(t => t.id).sort(byId)
   for (const x of shuffle([...ids])) {
-    if (done.length >= TRADES_PER_CHECK) break
+    if (done.length >= max) break
     if (used.has(x)) continue
     const partners = shuffle(ids.filter(t => t !== x && !used.has(t))).slice(0, PARTNERS)
     let hit = false

@@ -16,7 +16,7 @@ test('이어하기 정보: 선수·소속·시점', () => {
 test('비시즌은 몇 주째인지, 은퇴는 소속 대신 은퇴', () => {
   const w = newWorld(1)
   w.phase = 'offseason'; w.offseasonWeek = 2
-  expect(saveSummary(w).when).toBe('2027년 · 비시즌 3/6주')
+  expect(saveSummary(w).when).toBe('2027년 · 비시즌 3/20주')
   w.me.retired = true
   expect(saveSummary(w).team).toBe('은퇴')
 })

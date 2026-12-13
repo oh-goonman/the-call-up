@@ -11,22 +11,69 @@ import { stepIntlDay } from './intl/day'
 import { concludeIntl } from './intl/offseason'
 import { myNation, todaysIntlGame } from './intl/tournament'
 import { faOffers, isFreeAgent } from './my-contract'
-import { respondConsent, respondPosition } from './offseason'
-import { POSITION_KO } from './rules'
+import { advanceWeek, respondConsent, respondPosition } from './offseason'
+import { OFFSEASON, POSITION_KO } from './rules'
+import { campOf } from './spring'
 import { respondTrade } from './trade'
-import { validateAction } from './training'
+import { applyAction, validateAction } from './training'
 import type { Choice, MyAction, Talk, World } from './world'
 
-export type AgendaKind = 'meeting' | 'training' | 'game' | 'notice' | 'position' | 'consent' | 'trade' | 'choice' | 'talk' | 'chat'
+export type AgendaKind = 'meeting' | 'training' | 'game' | 'notice' | 'position' | 'consent' | 'trade' | 'choice' | 'talk' | 'chat' | 'week'
 export type AgendaItem = { id: string; kind: AgendaKind; from?: NpcRole; title: string; text: string; done: boolean; ref?: string }
 export type Agenda = {
   year: number; dayIndex: number; stage: 'morning' | 'evening'; planned: boolean; items: AgendaItem[]
   action: MyAction | null; call: ManagerCall | null; side: SideSnapshot | null; coached: boolean; report: DayReport | null
   intl?: number // 국제전 일정이면 대회 며칠째(0부터)
+  week?: number // 비시즌 일정이면 몇 주째(0부터)
 }
 
 const TITLE: Record<AgendaKind, string> = {
-  meeting: '팀 미팅', training: '훈련', game: '경기', notice: '', position: '기용', consent: '통보', trade: '이적', choice: '계약', talk: '계약', chat: '대화',
+  meeting: '팀 미팅', training: '훈련', game: '경기', notice: '', position: '기용', consent: '통보', trade: '이적', choice: '계약', talk: '계약', chat: '대화', week: '비시즌',
+}
+const WEEK_TEXT: Record<number, string> = {
+  0: '시상식을 마무리합니다', 1: '능력치가 성장하고 계약을 정산합니다', 2: '구단이 선수단을 다시 짭니다',
+  [OFFSEASON.meetings]: '윈터미팅이 열립니다. 룰5 지명과 마이너 FA가 있습니다', [OFFSEASON.winter]: '국제 계약과 연장 계약, 포지션 논의를 합니다',
+  [OFFSEASON.weeks - 1]: 'FA를 마무리하고 다음 시즌을 시작합니다',
+}
+
+/** 비시즌 주(0부터)의 날짜. 첫 주가 11월 7일이다 */
+export function weekDate(week: number): string {
+  const d = new Date(Date.UTC(2000, 10, 7 + 7 * week))
+  return `${d.getUTCMonth() + 1}월 ${Math.ceil(d.getUTCDate() / 7)}주`
+}
+
+function weekText(world: World): string {
+  const week = world.offseasonWeek
+  if (week < OFFSEASON.camp) return WEEK_TEXT[week] ?? '개인 훈련을 하는 주입니다'
+  const camp = campOf(world)
+  const text = !camp ? '스프링캠프 기간이지만 시범경기에 나가지 않습니다' : `${camp === 'MLB' ? '메이저' : camp} 캠프에서 시범경기를 치릅니다`
+  const s = world.me.spring
+  const line = !s ? '' : world.players[world.me.playerId].position === 'P' ? `\n지금까지 ${s.g}경기 ${Math.floor(s.pitch.outs / 3)}이닝 ${s.pitch.r}실점`
+    : `\n지금까지 ${s.g}경기 ${s.bat.ab}타수 ${s.bat.h}안타 ${s.bat.hr}홈런`
+  return (week === OFFSEASON.weeks - 1 ? `${WEEK_TEXT[week]}. ` : '') + text + line
+}
+
+/** 비시즌에 매주 하는 훈련. 고르지 않았으면 타자는 타격, 투수는 투구 */
+export const offTraining = (world: World): MyAction => world.me.offTraining ?? { kind: world.players[world.me.playerId].position === 'P' ? 'pitching' : 'batting' }
+
+/** 한 주치 훈련. 피로는 시즌을 열 때 지우므로 쌓지 않는다 */
+function trainWeek(world: World): void {
+  const action = offTraining(world), st = world.status[world.me.playerId]
+  if (validateAction(world, action)) return
+  const fatigue = st.fatigue
+  for (let i = 0; i < OFFSEASON.trainDays; i++) applyAction(world, action)
+  st.fatigue = fatigue
+}
+
+/** 답할 것이 없는 주를 이어서 넘긴다. 답할 일·대회·FA 제안이 생기거나 스프링캠프가 시작되면 멈춘다 */
+export async function skipWeeks(world: World, decisions: Decisions): Promise<CareerEvent[]> {
+  const events: CareerEvent[] = []
+  for (;;) {
+    events.push(...await runDay(world, decisions))
+    if (world.agenda || world.intl || world.phase !== 'offseason' || world.me.retired || events.some(e => e.kind === 'offer')) return events
+    await openDay(world, decisions)
+    if (world.offseasonWeek >= OFFSEASON.camp || world.agenda!.items.length > 1 || !canPlay(world)) return events
+  }
 }
 const ROLE_TITLE: Record<NpcRole, string> = { manager: '기용', coach: '코칭', medical: '부상', media: '기사', front: '통보', agent: '계약' }
 const CHOICE_TEXT: Record<Choice['kind'], string> = {
@@ -77,6 +124,10 @@ export async function openDay(world: World, decisions: Decisions): Promise<Agend
     if (old?.intl !== undefined && (old.stage === 'evening' || old.intl === world.intl.day)) return old
     return (world.agenda = await startIntlDay(world, decisions))
   }
+  if (world.phase === 'offseason' && !world.intl) {
+    if (old && (old.stage === 'evening' || (old.year === world.year && old.week === world.offseasonWeek))) return old
+    return (world.agenda = startWeek(world))
+  }
   const a = old && (old.stage === 'evening' || (old.year === world.year && old.dayIndex === world.dayIndex)) ? old : startDay(world)
   if (a.stage === 'morning' && !a.planned && a.items.every(i => !BLOCKING.includes(i.kind) || isDone(world, i))) await planDay(world, a, decisions)
   return (world.agenda = a)
@@ -104,16 +155,31 @@ function pend(world: World, items: AgendaItem[], kind: 'position' | 'consent' | 
   add(items, kind, pendingText(world, kind), { from })
 }
 
+/** 답을 기다리는 이적·통보·계약 선택과 아직 안 본 협상 */
+function addPending(world: World, items: AgendaItem[]): void {
+  const me = world.me
+  if (me.pendingTrade) pend(world, items, 'trade', 'front')
+  if (me.pendingConsent) pend(world, items, 'consent', 'front')
+  if (me.choice && me.seenChoice !== choiceKey(world)) pend(world, items, 'choice', 'front')
+  addTalks(world, items, me.talks.filter(t => live(t) && !me.seenTalks?.includes(talkRef(world, t))))
+}
+
+/** 비시즌 한 주의 일정. 답할 것을 먼저 두고, 마지막 '이번 주' 항목에서 주를 넘긴다. */
+function startWeek(world: World): Agenda {
+  const me = world.me, week = world.offseasonWeek
+  if (me.retired) throw new Error('일정을 만들 수 없는 때입니다')
+  const items: AgendaItem[] = []
+  addPending(world, items)
+  if (me.pendingOffer) pend(world, items, 'position', 'manager')
+  add(items, 'week', weekText(world), { title: `비시즌 ${week + 1}/${OFFSEASON.weeks}주 · ${weekDate(week)}` })
+  return { year: world.year, dayIndex: world.dayIndex, stage: 'morning', planned: true, items, action: null, call: null, side: null, coached: false, report: null, week }
+}
+
 function startDay(world: World): Agenda {
   const me = world.me
   if (me.retired || world.phase === 'offseason') throw new Error('일정을 만들 수 없는 때입니다')
   const items: AgendaItem[] = []
-  if (!isFreeAgent(world)) {
-    if (me.pendingTrade) pend(world, items, 'trade', 'front')
-    if (me.pendingConsent) pend(world, items, 'consent', 'front')
-    if (me.choice && me.seenChoice !== choiceKey(world)) pend(world, items, 'choice', 'front')
-    addTalks(world, items, me.talks.filter(t => live(t) && !me.seenTalks?.includes(talkRef(world, t))))
-  }
+  if (!isFreeAgent(world)) addPending(world, items)
   return { year: world.year, dayIndex: world.dayIndex, stage: 'morning', planned: false, items, action: null, call: null, side: null, coached: false, report: null }
 }
 
@@ -202,8 +268,8 @@ export function resolveItem(world: World, id: string, answer: string): void {
   }
   const allowed = kind === 'position' || kind === 'consent' || kind === 'trade' ? ['yes', 'no']
     : kind === 'choice' ? ['yes', 'no', 'later']
-    : kind === 'talk' ? (isFreeAgent(world) ? [] : ['ok', 'later'])
-    : kind === 'training' || kind === 'game' ? [] : ['ok']
+    : kind === 'talk' ? (isFreeAgent(world) && world.phase !== 'offseason' ? [] : ['ok', 'later']) // 비시즌 FA는 서명을 미룰 수 있다
+    : kind === 'training' || kind === 'game' || kind === 'week' ? [] : ['ok']
   if (!allowed.includes(answer)) throw new Error(`할 수 없는 대답입니다: ${answer}`)
   const yes = answer === 'yes'
   if (kind === 'position') respondPosition(world, yes)
@@ -220,13 +286,23 @@ export function resolveItem(world: World, id: string, answer: string): void {
 
 export function canPlay(world: World): boolean {
   const a = world.agenda
-  return a?.stage === 'morning' && a.planned && a.items.every(i => i.kind === 'game' || isDone(world, i))
+  return a?.stage === 'morning' && a.planned && a.items.every(i => i.kind === 'game' || i.kind === 'week' || isDone(world, i))
 }
 
 /** 하루를 진행한다. 일정 항목이 되지 않은 이벤트를 돌려주니 화면이 보여 준다. */
 export async function runDay(world: World, decisions: Decisions): Promise<CareerEvent[]> {
   if (!canPlay(world)) throw new Error('아침 일정을 먼저 끝내야 합니다')
   const a = world.agenda!
+  if (a.week !== undefined) {
+    const events = await advanceWeek(world, decisions)
+    // 발탁 때문에 주가 멈췄으면 다음에 같은 주를 다시 진행하므로 훈련도 그때 한다
+    if (world.phase !== 'offseason' || world.offseasonWeek !== a.week) trainWeek(world)
+    for (const i of a.items) i.done = true
+    const added = itemsFromEvents(world, events)
+    // 확인할 것이 없으면 바로 다음 주 일정으로 넘어간다
+    if (added.length) { a.stage = 'evening'; a.items.push(...added) } else delete world.agenda
+    return events.filter(e => !isItemEvent(e))
+  }
   const action: MyAction = a.action ?? { kind: 'rest' }
   const { report, events } = a.intl !== undefined ? await stepIntlDay(world, action, decisions, { call: a.call, mySide: a.side })
     : await stepDay(world, action, decisions, { prepared: { call: a.call, mySide: a.side, coached: a.coached } })

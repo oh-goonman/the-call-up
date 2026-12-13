@@ -29,7 +29,7 @@ describe('마이너 계약 옵트아웃', () => {
   it('각 날짜에 선택지, MLB면 없음', async () => {
     // 3월 27일: 시즌 시작
     const start = setup()
-    start.w.phase = 'offseason'; start.w.offseasonWeek = 5
+    start.w.phase = 'offseason'; start.w.offseasonWeek = 19
     const events = await nextWeek(start.w, ruleDecisions)
     expect(start.w.me.choice).toEqual({ kind: 'minorOptout' })
     expect(events.some(e => e.kind === 'consent')).toBe(true)
@@ -151,14 +151,14 @@ describe('남은 거부 선택', () => {
   })
   it('5주차에 생긴 outright 선택은 다음 시즌 첫날에도 답할 수 있고, 이전 선택은 5주차에 기본값', async () => {
     const fresh = setup({ salaryK: 2000, yearsLeft: 3 }, 4, 20)
-    fresh.w.phase = 'offseason'; fresh.w.offseasonWeek = 5
+    fresh.w.phase = 'offseason'; fresh.w.offseasonWeek = 19
     fresh.w.waivers.push({ id: fresh.id, teamId: fresh.w.me.teamId, sinceDay: 0 })
     await nextWeek(fresh.w, ruleDecisions)
     expect([fresh.w.phase, fresh.w.me.choice]).toEqual(['season', { kind: 'outright' }])
     respondChoice(fresh.w, true)
     expect(fresh.w.me.freeAgent).toBe(true)
     const old = setup({ salaryK: 2000, yearsLeft: 3 }, 4, 20)
-    old.w.phase = 'offseason'; old.w.offseasonWeek = 5; old.w.me.choice = { kind: 'outright' }
+    old.w.phase = 'offseason'; old.w.offseasonWeek = 19; old.w.me.choice = { kind: 'outright' }
     await nextWeek(old.w, ruleDecisions)
     expect([old.w.phase, old.w.me.choice]).toEqual(['season', null])
   })

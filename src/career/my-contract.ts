@@ -11,13 +11,13 @@ import { settleQo } from './qo'
 import { arbFair, arbFiling, counterAt, hearing, offerTerms, openTalk, sign, teamCap } from './negotiation'
 import { moveMe } from './offseason'
 import { addToForty, removeFromForty, serviceYears, swapPlayers } from './roster'
-import { AGENT_ASK, ARB_MIN_SERVICE, FA_OFFERS_MAX, FA_RETIRE_AGE, MIN_SALARY_K, MINOR_OFFER_MARGIN, MINOR_OFFERS, MINOR_SALARY_K } from './rules'
+import { AGENT_ASK, ARB_MIN_SERVICE, FA_OFFERS_MAX, FA_RETIRE_AGE, MIN_SALARY_K, MINOR_OFFER_MARGIN, MINOR_OFFERS, MINOR_SALARY_K, OFFSEASON } from './rules'
 import { addNews, clubKey, type Talk, type World } from './world'
 
 /** 서비스 3~5년 만료: 구단 제출액을 첫 제시로 하는 연봉 조정. */
 export function openArbitration(world: World): Talk | null {
   if (world.me.retired) return null
-  const talk = openTalk(world, 'arbitration', world.me.teamId, 3)
+  const talk = openTalk(world, 'arbitration', world.me.teamId, OFFSEASON.camp)
   if (talk) talk.terms = { years: 1, salaryK: arbFiling(world) }
   return talk
 }
@@ -27,7 +27,7 @@ export function offerExtension(world: World): Talk | null {
   const id = world.me.playerId, st = world.status[id]
   if (world.me.retired || st.contract?.yearsLeft !== 1 || serviceYears(st) < ARB_MIN_SERVICE) return null
   if (world.me.strategy === 'market' || world.me.freeAgent || marketValue(world, id) < salaryOf(world, id) || world.me.talks.some(t => t.kind !== 'extension')) return null
-  return openTalk(world, 'extension', world.me.teamId, 5)
+  return openTalk(world, 'extension', world.me.teamId, OFFSEASON.camp)
 }
 
 export function requestExtension(world: World): { ok: boolean; reason?: string } {
@@ -75,8 +75,8 @@ export function closeTalks(world: World, week: number): CareerEvent[] {
   const events: CareerEvent[] = []
   world.me.talks = world.me.talks.filter(talk => {
     if (talk.state === 'agreed' || (talk.deadlineWeek ?? 1) > week) return true
-    // FA의 마지막 제안(마감 5주차)은 만료시키지 않고 settleFreeAgent가 고른다
-    if (talk.kind === 'fa' && week >= 5 && isFreeAgent(world)) return true
+    // FA의 마지막 제안(마감이 마지막 주)은 만료시키지 않고 settleFreeAgent가 고른다
+    if (talk.kind === 'fa' && week >= OFFSEASON.weeks - 1 && isFreeAgent(world)) return true
     if (talk.kind === 'arbitration') {
       arbitrate(world, talk)
       events.push({ kind: 'news', text: world.news[world.news.length - 1].text })
@@ -120,10 +120,10 @@ function minorOffers(world: World, deadline: (teamId: string) => number | null):
   return talks
 }
 
-/** 관심 있는 구단 중 한도가 높은 FA_OFFERS_MAX곳이 제안하고, MLB 제안이 없으면 마이너 제안. 비시즌 밖에서는 마감이 없고, 비시즌은 마감을 안 주면 3주차 또는 4주차. */
+/** 관심 있는 구단 중 한도가 높은 FA_OFFERS_MAX곳이 제안하고, MLB 제안이 없으면 마이너 제안. 비시즌 밖에서는 마감이 없고, 비시즌은 마감을 안 주면 OFFSEASON.faDue 중 하나(적어도 2주 뒤). */
 export function openFreeAgency(world: World, deadline?: number): Talk[] {
   const due = (teamId: string) => world.phase !== 'offseason' ? null
-    : deadline ?? (createRng(hashSeed(world.seed, 'faDeadline', world.year, teamId)).next() < 0.5 ? 3 : 4)
+    : deadline ?? Math.min(OFFSEASON.weeks - 1, Math.max(world.offseasonWeek + 2, OFFSEASON.faDue[createRng(hashSeed(world.seed, 'faDeadline', world.year, teamId)).next() < 0.5 ? 0 : 1]))
   const mlb = TEAMS.map(t => ({ id: t.id, cap: teamCap(world, t.id, 'fa') }))
     .filter(x => x.cap !== null)
     .sort((a, b) => b.cap!.salaryK - a.cap!.salaryK || (a.id < b.id ? -1 : 1))

@@ -128,7 +128,7 @@ describe('마이너 계약 FA', () => {
   it('비시즌에는 마이너 제안도 마지막에 고른다', async () => {
     const { w, c } = setup(43)
     noMlbRoom(w)
-    w.phase = 'offseason'; w.offseasonWeek = 5; w.me.freeAgent = true
+    w.phase = 'offseason'; w.offseasonWeek = 19; w.me.freeAgent = true
     await nextWeek(w, ruleDecisions)
     expect(w.me.retired).toBe(false); expect(w.phase).toBe('season')
     expect(c()!.minor).toBe(true)

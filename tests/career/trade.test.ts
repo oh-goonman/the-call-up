@@ -56,7 +56,7 @@ describe('isTradeWindow', () => {
     w.dayIndex = dayOf(8, 1); expect(isTradeWindow(w)).toBe(false)
     w.dayIndex = dayOf(6, 15); w.phase = 'postseason'; expect(isTradeWindow(w)).toBe(false)
     w.phase = 'offseason'
-    for (const [wk, open] of [[0, false], [2, false], [3, true], [4, true], [5, true]] as const) { w.offseasonWeek = wk; expect(isTradeWindow(w)).toBe(open) }
+    for (const [wk, open] of [[0, false], [3, false], [4, true], [10, true], [19, true]] as const) { w.offseasonWeek = wk; expect(isTradeWindow(w)).toBe(open) }
   })
 })
 

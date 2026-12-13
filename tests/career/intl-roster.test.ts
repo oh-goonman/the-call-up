@@ -9,7 +9,7 @@ const offseason = (year: number, week: number) => { const w = newWorld(1); w.pha
 test('열리는 해와 주', () => {
   expect(dueTournament(offseason(2027, 1))).toBe('premier12')
   expect(dueTournament(offseason(2031, 1))).toBe('premier12')
-  expect(dueTournament(offseason(2029, 5))).toBe('wbc')
+  expect(dueTournament(offseason(2029, 17))).toBe('wbc')
   expect(dueTournament(offseason(2028, 1))).toBeNull()
   expect(dueTournament(offseason(2027, 2))).toBeNull()
 })

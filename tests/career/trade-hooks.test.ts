@@ -11,11 +11,11 @@ vi.mock('../../src/career/trade', async orig => {
 beforeEach(() => { calls.n = 0 })
 
 describe('runTrades 호출 지점', () => {
-  it('비시즌 3주차에서만 부른다', async () => {
-    const w = newWorld(); w.phase = 'offseason'; w.offseasonWeek = 2
+  it('비시즌에는 윈터미팅 주부터 매주 부른다', async () => {
+    const w = newWorld(); w.phase = 'offseason'; w.offseasonWeek = 3
     await nextWeek(w, ruleDecisions); expect(calls.n).toBe(0)
     await nextWeek(w, ruleDecisions); expect(calls.n).toBe(1)
-    await nextWeek(w, ruleDecisions); expect(calls.n).toBe(1)
+    await nextWeek(w, ruleDecisions); expect(calls.n).toBe(2)
   })
   it('시즌 중에는 dayIndex가 14의 배수가 되는 날에만 부른다', async () => {
     const w = newWorld(); w.dayIndex = 40 // 하루 뒤 41

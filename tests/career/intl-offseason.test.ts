@@ -42,9 +42,9 @@ test('참가하면 인기도 +3, 성적에 따라 더 오르고 전환점 소식
 })
 
 test('WBC에 참가하면 피로 30으로 시즌을 시작한다', async () => {
-  const w = at(5, 2029); star(w)
+  const w = at(17, 2029); star(w)
   await advanceWeek(w, ruleDecisions); respondIntl(w, true); concludeIntl(w)
-  await advanceWeek(w, ruleDecisions)
+  while (w.phase === 'offseason') await advanceWeek(w, ruleDecisions)
   expect([w.year, w.phase, w.status[w.me.playerId].fatigue]).toEqual([2030, 'season', 30])
   expect(w.intlTired).toBeUndefined()
 })

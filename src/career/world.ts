@@ -13,7 +13,7 @@ import type { PostseasonState } from './postseason'
 import type { PositionCandidate } from './positions'
 import type { NpcState } from '../npc/state'
 import type { Agenda } from './agenda'
-import { ARB_MIN_SERVICE, CONTRACT_MAX_YEARS, FA_SERVICE_YEARS, HITTER_SLOTS, MIN_SALARY_K, OPTION_YEARS, PITCHER_COUNT, ROSTER_FORTY, SERVICE_DAYS_PER_YEAR } from './rules'
+import { ARB_MIN_SERVICE, CONTRACT_MAX_YEARS, FA_SERVICE_YEARS, HITTER_SLOTS, MIN_SALARY_K, OPTION_YEARS, PITCHER_COUNT, ROSTER_FORTY, SERVICE_DAYS_PER_YEAR, OFFSEASON } from './rules'
 import type { IntlRecord, IntlState } from './intl/tournament'
 import { buildSchedule, type ScheduleDay, type ScheduledGame } from './schedule'
 
@@ -92,6 +92,8 @@ export type MyState = {
   pendingTrade: { to: string; swapped: string } | null   // 거부권 때문에 동의를 기다리는 트레이드
   seasons: SeasonLine[]; awards: string[]
   splits?: SeasonLine[]                    // 내 기록을 연도·구단·레벨별로 나눈 것(예전 저장에는 없음)
+  offTraining?: MyAction                   // 비시즌에 매주 하는 훈련
+  spring?: StatLine                        // 올 스프링캠프 시범경기 내 기록
   intl?: IntlRecord[]                      // 참가한 국제전 성적(시즌·통산 기록에 넣지 않는다)
   postSplits?: SeasonLine[]                // 포스트시즌 내 기록(정규시즌 기록과 섞지 않는다)
   startRatings?: Partial<Record<Rating, number>> // 입단 때 능력치(예전 저장에는 없음)
@@ -132,7 +134,7 @@ export type Waiver = { id: string; teamId: string; sinceDay: number }
 export type Phase = 'season' | 'postseason' | 'offseason'
 export type World = {
   version: number; seed: number; rngState: number; scheduleSeed: number
-  year: number; dayIndex: number; phase: Phase; offseasonWeek: number
+  year: number; dayIndex: number; phase: Phase; offseasonWeek: number; offseasonWeeks?: number
   players: Record<string, Player>; status: Record<string, PlayerStatus>
   forty: Record<string, string[]>          // 팀 id → 40인 명단 선수 id
   clubs: Record<ClubKey, string[]>; standings: Record<ClubKey, Standing>
@@ -276,7 +278,7 @@ export function createWorld(input: { seed: number; me: MyPlayerInput }): World {
   const scheduleSeed = Math.floor(rng.next() * 2 ** 32) >>> 0
   const world: World = {
     version: SAVE_VERSION, seed: input.seed, rngState: 0, scheduleSeed,
-    year: 2027, dayIndex: 0, phase: 'season', offseasonWeek: 0,
+    year: 2027, dayIndex: 0, phase: 'season', offseasonWeek: 0, offseasonWeeks: OFFSEASON.weeks,
     players, status, forty, clubs, standings, stats: {}, makeups: {}, madeUp: {}, parks: {},
     me: {
       playerId: me.id, teamId: team.id, level, popularity: 20, teamSince: 2027, pendingTrade: null, seasons: [], awards: [],

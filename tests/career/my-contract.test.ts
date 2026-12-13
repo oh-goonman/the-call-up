@@ -34,7 +34,7 @@ describe('연봉 조정', () => {
     expect(r.arbitrated).toContain(me)
     expect(contract(w)).toEqual({ salaryK: 1000, yearsLeft: 1 })
     expect(w.me.talks).toEqual([expect.objectContaining({
-      kind: 'arbitration', teamId: t, state: 'open', deadlineWeek: 3,
+      kind: 'arbitration', teamId: t, state: 'open', deadlineWeek: 14,
       terms: { years: 1, salaryK: Math.max(MIN_SALARY_K, Math.round(arbFair(w) * ARB_FILING)) },
     })])
     expect(rosterProblems(w)).toEqual(problems)
@@ -46,16 +46,16 @@ describe('연봉 조정', () => {
     acceptTalk(w, t)
     expect(contract(w)).toEqual({ salaryK: terms.salaryK, yearsLeft: 1 })
   })
-  it('아무것도 안 하면 3주차에 기준액으로 확정, 조정한 해에는 연장 제안 없음', async () => {
+  it('아무것도 안 하면 캠프 시작 주에 기준액으로 확정, 조정한 해에는 연장 제안 없음', async () => {
     const { w } = setup()
     offseason(w, 1)
     const e = await nextWeek(w, ruleDecisions)
     expect(e.map(x => x.kind)).toContain('offer')
     expect(STOP_KINDS).toContain('offer')
-    await nextWeek(w, ruleDecisions)
+    while (w.offseasonWeek < 14) await nextWeek(w, ruleDecisions)
     const fair = arbFair(w)
     await nextWeek(w, ruleDecisions)
-    expect(w.offseasonWeek).toBe(4)
+    expect(w.offseasonWeek).toBe(15)
     expect(contract(w)).toEqual({ salaryK: fair, yearsLeft: 1 })
     expect(w.me.talks.every(x => x.state === 'agreed')).toBe(true)
     await nextWeek(w, ruleDecisions)
@@ -79,21 +79,21 @@ describe('연봉 조정', () => {
 })
 
 describe('연장', () => {
-  it('4주차 제안: 5주차 마감, 미결이면 계약 불변·협상 제거', () => {
+  it('1월 제안: 캠프 시작 주 마감, 미결이면 계약 불변·협상 제거', () => {
     const { w, t } = setup()
-    offseason(w, 4)
-    expect(offerExtension(w)).toMatchObject({ kind: 'extension', teamId: t, deadlineWeek: 5 })
-    expect(closeTalks(w, 4)).toEqual([])
-    expect(closeTalks(w, 5)).toHaveLength(1)
+    offseason(w, 10)
+    expect(offerExtension(w)).toMatchObject({ kind: 'extension', teamId: t, deadlineWeek: 14 })
+    expect(closeTalks(w, 13)).toEqual([])
+    expect(closeTalks(w, 14)).toHaveLength(1)
     expect(w.me.talks).toEqual([])
     expect(contract(w)).toEqual({ salaryK: 1000, yearsLeft: 1 })
   })
-  it('advanceWeek 4주차에 제안하고 시즌 시작 때 비운다', async () => {
+  it('advanceWeek 11주차에 제안하고 시즌 시작 때 비운다', async () => {
     const { w } = setup(7)
-    offseason(w, 4)
+    offseason(w, 10)
     expect((await nextWeek(w, ruleDecisions)).map(x => x.kind)).toContain('offer')
     expect(w.me.talks[0].kind).toBe('extension')
-    await nextWeek(w, ruleDecisions)
+    while (w.phase === 'offseason') await nextWeek(w, ruleDecisions)
     expect(w.phase).toBe('season')
     expect(w.me.talks).toEqual([])
   })

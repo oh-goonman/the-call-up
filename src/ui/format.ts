@@ -3,7 +3,7 @@ import { agentCandidates } from '../career/agents'
 import { TOURNAMENT_KO } from '../career/intl/offseason'
 import { inningsText } from '../career/form'
 import { overall } from '../career/overall'
-import { MIN_SALARY_K, POSITION_KO, SERVICE_DAYS_PER_YEAR } from '../career/rules'
+import { MIN_SALARY_K, POSITION_KO, SERVICE_DAYS_PER_YEAR, OFFSEASON } from '../career/rules'
 import { optionsLeft, serviceYears } from '../career/roster'
 import { validateAction } from '../career/training'
 import type { CareerEvent } from '../career/events'
@@ -152,8 +152,11 @@ export const PHASE_KO = { season: '정규시즌', postseason: '포스트시즌',
 /** 오늘 일정이 아직 없거나 이어 붙여야 하면 true. 하루 화면이 버튼 없이 바로 연다. */
 export function needsOpenDay(world: World): boolean {
   if (world.me.retired) return false
-  if (world.phase === 'offseason') return world.intl?.stage === 'play' && !world.agenda
   const a = world.agenda
+  if (world.phase === 'offseason') {
+    if (world.intl) return world.intl.stage === 'play' && !a
+    return !a || (a.stage === 'morning' && a.week !== world.offseasonWeek)
+  }
   // 계약 화면 등에서 아침의 선택에 이미 답했으면 나머지 일정을 이어 붙인다
   return !a || (a.stage === 'morning' && !a.planned && !currentItem(world))
 }
@@ -164,7 +167,7 @@ export function dayHeader(world: World): string {
   const evening = world.agenda?.stage === 'evening' ? world.agenda : null
   if (world.intl?.stage === 'play') return intlHeader(world, evening?.intl)!
   const phase = `${PHASE_KO[world.phase]} · ${world.year}년`
-  return world.phase === 'offseason' && !evening ? phase : `${formatDate(evening?.dayIndex ?? world.dayIndex)} · ${phase}`
+  return world.phase === 'offseason' && (!evening || evening.week !== undefined) ? phase : `${formatDate(evening?.dayIndex ?? world.dayIndex)} · ${phase}`
 }
 
 /** 대회에 참가 중이면 그 나라. 이때 소속 표시는 구단 대신 대표팀이다 */
@@ -182,7 +185,7 @@ export function saveSummary(world: World): { teamId: string; nation: Nationality
     nation,
     player: `${me.name} (${me.position === 'P' ? '투수' : POSITION_KO[me.position]}, ${me.age}세)`,
     team: world.me.retired ? '은퇴' : nation ? nationalTeamName(nation) : world.me.freeAgent ? 'FA' : teamDisplayName(world.me.teamId, world.me.level),
-    when: world.phase === 'offseason' ? `${world.year}년 · 비시즌 ${world.offseasonWeek + 1}/6주` : `${world.year}년 ${formatDate(day)} · ${PHASE_KO[world.phase]}`,
+    when: world.phase === 'offseason' ? `${world.year}년 · 비시즌 ${world.offseasonWeek + 1}/${OFFSEASON.weeks}주` : `${world.year}년 ${formatDate(day)} · ${PHASE_KO[world.phase]}`,
   }
 }
 

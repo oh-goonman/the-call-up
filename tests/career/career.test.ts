@@ -63,7 +63,7 @@ test('(RF3) fastForward 모드가 모두 400일 안에 끝나고 days가 정확�
   expect(se.stoppedFor === 'done' || STOP_KINDS.includes(se.stoppedFor as CareerEvent['kind'])).toBe(true)
   expect(await fastForward(w, 'nextGame', ruleDecisions)).toBeDefined()
 }, 120_000)
-test('(RF3) 한 시즌 전체: 정규시즌 → 포스트시즌 → 비시즌 6주 → 다음 시즌', async () => {
+test('(RF3) 한 시즌 전체: 정규시즌 → 포스트시즌 → 비시즌 20주 → 다음 시즌', async () => {
   const w = newWorld(1)
   const startYear = w.year
   let guard = 0
@@ -74,7 +74,7 @@ test('(RF3) 한 시즌 전체: 정규시즌 → 포스트시즌 → 비시즌 6�
   expect(Object.values(w.status).some(s => s.mlbSeasons > 0)).toBe(true)
   const lastWins = w.standings[clubKey('LAD', 'MLB')].w
   expect(lastWins).toBeGreaterThan(0)
-  for (let i = 0; i < 6; i++) await nextWeek(w, ruleDecisions)
+  for (let i = 0; i < 20; i++) await nextWeek(w, ruleDecisions)
   expect(w.phase).toBe('season'); expect(w.year).toBe(startYear + 1); expect(w.dayIndex).toBe(0); expect(w.offseasonWeek).toBe(0)
   expect(w.standings[clubKey('LAD', 'MLB')]).toEqual({ w: 0, l: 0, rs: 0, ra: 0 }); expect(w.stats).toEqual({}); expect(w.makeups).toEqual({})
   expect(w.postseason).toBeNull(); expect(w.allStars).toBeNull()
@@ -131,7 +131,7 @@ test('changeStyle: 비시즌 전반에만, 축마다 한 번, 투수·타자 스
   const d = me(w).dist; expect(d.GB + d.LD + d.FB + d.PU).toBeCloseTo(1, 6)
   expect(changeStyle(w, 's1', cur).ok).toBe(false)           // 같은 축은 한 번
   expect(changeStyle(w, 's2', me(w).batStyles.s2 === 'grind' ? 'speed' : 'grind').ok).toBe(true)
-  w.offseasonWeek = 5
+  w.offseasonWeek = 14
   expect(changeStyle(w, 's3', me(w).batStyles.s3 === 'calm' ? 'oppo' : 'calm').ok).toBe(false)
   const p = newWorld(1, pitcherInput); p.phase = 'offseason'
   expect(changeStyle(p, 's1', 'gap').ok).toBe(false); expect(changeStyle(p, 's1', me(p).pitchStyles!.s1 === 'funky' ? 'command' : 'funky').ok).toBe(true)

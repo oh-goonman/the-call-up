@@ -71,7 +71,7 @@ test('시즌 종료 뒤 draftOrder 첫 팀이 승률 최저 팀', async () => {
 
 test('비시즌 4주차에 국제 계약, rosterProblems []', async () => {
   const w = newWorld(), before = Object.keys(w.players)
-  w.phase = 'offseason'; w.offseasonWeek = 4
+  w.phase = 'offseason'; w.offseasonWeek = 10
   const events = await nextWeek(w, ruleDecisions)
   expect(added(before, w).filter(p => p.nationality !== 'USA' && p.age <= 18).length).toBeGreaterThanOrEqual(150)
   expect(events.map(e => e.text)).toContain(`국제 계약: ${teamDisplayName(w.me.teamId, 'MLB')}가 신인 5명과 계약했습니다`)

@@ -183,10 +183,18 @@ export const TALK = {
   },
 }
 
+// ---- 비시즌 (주 번호는 0부터) ----
+export const OFFSEASON = {
+  weeks: 20, meetings: 4, winter: 10, camp: 14,       // 윈터미팅, 1월, 스프링캠프 시작 주
+  faDue: [6, 9] as const,                              // FA 첫 제안의 마감 주
+  trainDays: 2,                                        // 비시즌 1주 훈련 = 시즌 중 훈련 며칠치
+  springGames: 5, inviteGap: 5, springTop: 2,          // 주당 시범경기, 초청선수 overall 여유, 개막 로스터 성적 점수(−4~4)
+}
+
 // ---- 국제전 ----
 export const INTL = {
   nations: ['USA', 'DOM', 'VEN', 'JPN', 'KOR', 'MEX', 'PUR', 'CUB'] as Nationality[], // 내 국적이 없으면 마지막(CUB) 자리에
-  premier12From: 2027, wbcFrom: 2029, every: 4, premier12Week: 1, wbcWeek: 5,        // world.year 기준. 그 주를 진행하기 직전에 열린다
+  premier12From: 2027, wbcFrom: 2029, every: 4, premier12Week: 1, wbcWeek: 17,       // world.year 기준. 그 주를 진행하기 직전에 열린다
   popJoin: 3, popDecline: -2, popRunnerUp: 4, popChampion: 8,
   wbcFatigue: 30, premierHeal: 120,                                                  // WBC 뒤 시즌 시작 피로, 프리미어12 부상에서 빼는 일수
 }

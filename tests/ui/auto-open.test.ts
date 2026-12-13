@@ -14,10 +14,10 @@ test('시즌 중 일정이 없으면 화면이 바로 연다', async () => {
   expect(needsOpenDay(w)).toBe(false)
 })
 
-test('비시즌은 참가 중인 대회만 바로 연다', () => {
+test('비시즌은 주간 일정을 열고, 대회는 참가를 정한 뒤에 연다', () => {
   const w = newWorld(1)
   w.phase = 'offseason'; w.offseasonWeek = 1
-  expect(needsOpenDay(w)).toBe(false)
+  expect(needsOpenDay(w)).toBe(true)
   createTournament(w, 'premier12')
   expect(needsOpenDay(w)).toBe(false) // 참가를 정하기 전
   w.intl!.stage = 'play'

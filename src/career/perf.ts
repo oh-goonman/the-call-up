@@ -16,6 +16,9 @@ function rawBonus(isP: boolean, s: StatLine): number {
   return clamp((obp + slg - 0.72) * 20, -4, 4)
 }
 
+/** 시범경기 성적 점수(−4~4). 경기가 적어 최소 표본(타석 40, 아웃 30)을 낮춘다 */
+export const springScore = (isP: boolean, s: StatLine): number => (sample(isP, s) >= (isP ? 30 : 40) ? rawBonus(isP, s) : 0)
+
 /** 타자 OPS·투수 평균자책으로 만든 성적 보정(−4~4). 표본이 작거나 기록이 없으면 0. 월드를 바꾸지 않는다. */
 export function perfBonus(world: World, id: string): number {
   const isP = world.players[id].position === 'P', s = world.stats[id]
