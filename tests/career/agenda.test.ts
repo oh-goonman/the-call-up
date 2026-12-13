@@ -291,7 +291,7 @@ test('부상으로 멈추면 부상 항목이 있는 저녁 일정이 생긴다'
   expect(w.agenda!.items.some(i => i.from === 'medical')).toBe(true)
   // 일정의 날짜는 진행한 날이다(다음 날이 아니라)
   expect(w.agenda!.dayIndex).toBe(w.dayIndex - 1)
-}, 60_000)
+}, 180_000) // 혼자 25초. 전체 실행에서는 60초를 넘는다
 test('그냥 끝나면 일정이 없다', async () => {
   const w = newWorld(1)
   expect(await fastAgenda(w, 'nextGame', D)).toMatchObject({ stoppedFor: 'done' })
