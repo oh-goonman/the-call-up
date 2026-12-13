@@ -22,6 +22,8 @@ import { awardPpi } from './ppi'
 import { clearIL, expandRosters, processIL, settleSeason, shrinkRosters } from './roster'
 import { runGmCheck } from './gm-ai'
 import { settleWaivers } from './waivers'
+import { absDay } from './form'
+import { POSITION_OFFER_GAP } from './rules'
 import { positionCandidates } from './positions'
 import { playPostseasonDay, postseasonTeams, seedPostseason, seriesGame } from './postseason'
 import { canTradeMe, runTrades } from './trade'
@@ -33,6 +35,7 @@ import { coachTalks, longSlump, managerTalks, mediaTalks, openTalks } from './ta
 import { AGENT_EXTEND_DAY, CBT_HARD_OVER_K, CBT_THRESHOLD_K, GM_INTERVAL_DAYS, IL_LONG_DAYS, POSITION_KO, SEPTEMBER } from './rules'
 import { dateOfDay, weatherFor, type ScheduledGame } from './schedule'
 import { applyAction, pruneEffects, validateAction, weakestRatings } from './training'
+import { npcOf } from '../npc/state'
 import { addNews, clubKey, myRatings, statOf, type MyAction, type Phase, type World } from './world'
 
 export * from './events'
@@ -161,7 +164,7 @@ export async function stepDay(world: World, action: MyAction, decisions: Decisio
   const me = world.me
   if (me.retired) return { report: null, events }
   if (world.phase === 'offseason') throw new Error('비시즌에는 advanceWeek를 써야 합니다')
-  const note = (kind: CareerEvent['kind'], text: string, from?: CareerEvent['from'], veto?: true) => { addNews(world, text, kind === 'trade' || kind === 'dfa' || veto ? 'transfer' : undefined, !veto && isTurning(kind)); events.push({ kind, text, from, ...(veto && { veto }) }) }
+  const note = (kind: CareerEvent['kind'], text: string, from?: CareerEvent['from'], veto?: true) => { addNews(world, text, kind === 'trade' || kind === 'dfa' || veto ? 'transfer' : from === 'media' ? 'media' : undefined, !veto && isTurning(kind)); if (from === 'media') world.news.at(-1)!.by = { name: npcOf(world, 'media').name, team: world.me.teamId }; events.push({ kind, text, from, ...(veto && { veto }) }) }
   if (isFreeAgent(world)) {
     if (faOffers(world).length) throw new Error('FA 상태입니다. 계약 화면에서 제안에 서명해야 진행할 수 있습니다')
     // 제안을 모두 거절·결렬했으면 다시 받고, 부르는 팀이 정말 없으면 은퇴
@@ -246,10 +249,12 @@ export async function stepDay(world: World, action: MyAction, decisions: Decisio
       if (text.includes(r.line)) chat.line = r.line
       events.at(-1)!.chat = chat.id
     })
-    const candidates = p.position === 'P' || me.pendingOffer ? [] : positionCandidates(world, p.id)
+    const lastOffer = me.posOfferedAt
+    const recent = lastOffer !== undefined && absDay(world) - lastOffer < POSITION_OFFER_GAP
+    const candidates = p.position === 'P' || me.pendingOffer || recent ? [] : positionCandidates(world, p.id)
     if (candidates.length) {
       const a = await decisions.positionAdvice({ player: p, candidates })
-      if (a.pick) { me.pendingOffer = a.pick; remember(world, 'manager', '포지션 변경·확대를 권함'); note('positionOffer', a.line || '감독이 포지션 변경을 권합니다', 'manager') }
+      if (a.pick) { me.pendingOffer = a.pick; me.posOfferedAt = absDay(world); remember(world, 'manager', '포지션 변경·확대를 권함'); note('positionOffer', a.line || '감독이 포지션 변경을 권합니다', 'manager') }
     }
   }
 

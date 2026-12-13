@@ -76,7 +76,7 @@ export const agendaLabel = (item: AgendaItem): string => item.from ? `${ROLE_KO[
 
 /** 수비 훈련 포지션 선택지. 투수처럼 수비 숙련도가 없으면 빈 목록. */
 export const fieldingOptions = (p: Player): [string, string][] =>
-  p.posSkill ? [['', '지정 안 함'], ...FIELD_POSITIONS.map((x): [string, string] => [x, `${POSITION_KO[x]} (숙련 ${p.posSkill![x]})`])] : []
+  p.posSkill ? [['', '지정 안 함'], ...FIELD_POSITIONS.map((x): [string, string] => [x, `${POSITION_KO[x]} (숙련 ${Math.floor(p.posSkill![x])})`])] : []
 
 export const ratingLabel = (r: Rating): string => RATING_KO[r]
 export const levelLabel = teamDisplayName
@@ -122,8 +122,15 @@ export function standingsRows(world: World, level: Level, league: 'AL' | 'NL'): 
 }
 
 const NPC_ORDER: NpcRole[] = ['manager', 'coach', 'medical', 'front', 'media']
-/** 소식함: 커리어의 전환점만, 최신이 위 */
-export const inboxItems = (world: World): NewsItem[] => world.news.filter(n => n.turning).reverse()
+/** 소식함: 커리어의 전환점과 내 기사, 최신이 위 */
+export const inboxItems = (world: World): NewsItem[] => world.news.filter(n => n.turning || n.kind === 'media').reverse()
+
+/** 기사를 게시글 카드로 보여 줄 때의 조각. 글 끝의 "(인기도 +3)"은 따로 뗀다. */
+export function tweetOf(world: World, item: NewsItem): { name: string; handle: string; body: string; popularity: string | null } {
+  const by = item.by ?? { name: npcOf(world, 'media').name, team: world.me.teamId }
+  const m = item.text.match(/ \(인기도 ([+-]\d+)\)$/)
+  return { name: by.name, handle: `@${by.team.toLowerCase()}_beat`, body: m ? item.text.slice(0, m.index) : item.text, popularity: m ? m[1] : null }
+}
 
 /** 소식함의 NPC 표: 소속 팀 기준 5역할. 처음 보는 NPC는 이때 만들어진다. */
 export function formatNpcRows(world: World): { role: string; name: string; trust: number }[] {

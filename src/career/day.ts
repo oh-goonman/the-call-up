@@ -1,6 +1,9 @@
 import type { Level } from '../data/teams'
 import { simulateGame, type BattingLine, type GameResult, type PitchingLine, type TeamGameSide } from '../sim/game'
 import type { InjurySpec } from './world'
+import { GAME_SKILL_CAP, GAME_SKILL_GAIN } from './rules'
+import { gainPosSkill } from './training'
+import type { FieldPosition } from '../sim/types'
 import type { Weather } from '../sim/weather'
 import type { Rng } from '../sim/rng'
 import { applyManagerCall, buildSide, restoreSide, type ManagerCall, type SideSnapshot } from './lineup'
@@ -19,7 +22,7 @@ export type MyGameReport = {
   bat: BattingLine | null; pitch: PitchingLine | null
 } & MySpot
 /** 내 선수의 선발 여부, 타순(1~9), 투수 보직, 경기 전 부상·IL 여부 */
-type MySpot = { started: boolean; slot: number | null; role: 'SP' | 'RP' | null; unavailable: boolean }
+type MySpot = { started: boolean; slot: number | null; pos?: FieldPosition | 'DH'; role: 'SP' | 'RP' | null; unavailable: boolean }
 export type DayReport = { dayIndex: number; games: number; postponed: number; myGame: MyGameReport | null; myGame2?: MyGameReport; myInjury: InjurySpec | null; myRecovered: boolean }
 
 const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x))
@@ -66,7 +69,7 @@ export function mySpot(world: World, side: TeamGameSide, result: GameResult, una
   const id = world.me.playerId
   const i = side.lineup.findIndex(s => s.player.id === id), sp = side.startingPitcher.id === id
   return {
-    started: i >= 0 || sp, slot: i >= 0 ? i + 1 : null, unavailable,
+    started: i >= 0 || sp, slot: i >= 0 ? i + 1 : null, ...(i >= 0 && { pos: side.lineup[i].position }), unavailable,
     role: world.players[id].position !== 'P' ? null : sp ? 'SP' : id in result.pitching ? 'RP' : null,
   }
 }
@@ -116,6 +119,8 @@ export function playScheduledGame(world: World, g: ScheduledGame, day: number, o
     for (const [id, k] of [[result.winnerId, 'w'], [result.loserId, 'l']] as const) if (id && !(id in result.pitching) && world.players[id]) statOf(world, id).pitch[k]++
   afterGame(world, result, starterPitchers, day, rng)
   const mine = mySpot(world, g.home === world.me.teamId ? home : away, result, unavailable)
+  // 선발로 선 자리는 뛰면서 익는다. 이어하기 경기는 이미 센 것이라 뺀다
+  if (mine.pos && mine.pos !== 'DH' && !g.resume && (world.players[world.me.playerId].posSkill?.[mine.pos] ?? GAME_SKILL_CAP) < GAME_SKILL_CAP) gainPosSkill(world, mine.pos, GAME_SKILL_GAIN)
   return { result, weather, mine }
 }
 

@@ -173,8 +173,9 @@ export const ruleDecisions: Decisions = {
     if (level !== 'ROK' && score + EPS < LEVEL_MEAN[level] - 8) return { move: 'demote', line: lines.front('demote', day) }
     return { move: 'hold', line: lines.front('hold', day) }
   },
-  async positionAdvice() {
-    return { pick: null, line: '' } // 설계 9절의 대체 규칙: 권유 안 함
+  async positionAdvice({ candidates }) {
+    const pick = candidates[0] ?? null
+    return { pick, line: pick ? lines.position(pick) : '' }
   },
   async lineup() {
     return { swaps: [], order: null, starterId: null, plan: null, line: '' } // 대체 규칙: 규칙 라인업·계획 그대로

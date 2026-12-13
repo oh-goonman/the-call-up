@@ -29,8 +29,8 @@ test('front: 승격·강등·유지 경계', async () => {
   expect((await ruleDecisions.front(ctx(1, 'ROK'))).move).toBe('hold')    // 최저 레벨은 강등 없음
   for (const m of ['promote', 'demote', 'hold'] as const) expect((await ruleDecisions.front(ctx(m === 'promote' ? 99 : m === 'demote' ? 1 : 43, 'AA'))).line.length).toBeGreaterThan(0)
 })
-test('positionAdvice는 권유 안 함, media는 부호', async () => {
-  expect(await ruleDecisions.positionAdvice({ player: base, candidates: [{ kind: 'change', position: 'LF', reason: 'blocked' }] })).toEqual({ pick: null, line: '' })
+test('positionAdvice는 첫 후보를 권함, media는 부호', async () => {
+  expect(await ruleDecisions.positionAdvice({ player: base, candidates: [{ kind: 'change', position: 'LF', reason: 'blocked' }] })).toEqual({ pick: { kind: 'change', position: 'LF', reason: 'blocked' }, line: '감독이 좌익수 포지션 변경을 권합니다' })
   expect((await ruleDecisions.media({ tone: 'great', summary: '3안타', name: '홍길동', day: 0 })).popularityDelta).toBe(3)
   expect((await ruleDecisions.media({ tone: 'bad', summary: '무안타', name: '홍길동', day: 0 })).popularityDelta).toBe(-3)
 })

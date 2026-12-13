@@ -203,7 +203,7 @@ test('itemsFromEvents: 대사와 대답할 선택만 항목이 된다', () => {
     { kind: 'consent', text: '아웃라이트를 거부할 수 있습니다' },
     { kind: 'positionOffer', text: '권유', from: 'manager' },
   ])
-  expect(items.map(i => [i.kind, i.title])).toEqual([['notice', '기사'], ['trade', '이적'], ['consent', '통보'], ['choice', '계약'], ['notice', '기용']])
+  expect(items.map(i => [i.kind, i.title])).toEqual([['trade', '이적'], ['consent', '통보'], ['choice', '계약'], ['notice', '기용']])
   expect(new Set(items.map(i => i.id)).size).toBe(items.length)
 })
 test('부상 중 경기일: 감독은 한 번 묻고(미팅·경기 항목만 없다), 결과는 stepDay와 같다', async () => {

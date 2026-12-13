@@ -1,5 +1,6 @@
 import { pastRainouts } from '../career/day'
 import { dateOfDay, weatherFor, type ScheduledGame } from '../career/schedule'
+import { POSITION_KO } from '../career/rules'
 import type { Level } from '../data/teams'
 import type { GameEntry, World } from '../career/world'
 import { formatBatLine, formatPitchLine } from './format'
@@ -18,7 +19,7 @@ export const scheduleMonths = (world: World): number[] => [...new Set(world.sche
 /** 화면에 처음 보여 줄 달 */
 export const currentMonth = (world: World): number => Math.min(dateOfDay(world.dayIndex).month, scheduleMonths(world).at(-1)!)
 
-const appearance = (e: GameEntry): string => e.started ? (e.slot ? `선발 ${e.slot}번` : '선발') : e.played ? (e.role ? '구원 등판' : '교체 출전') : e.sat ? '휴식' : '벤치'
+const appearance = (e: GameEntry): string => e.started ? (e.slot ? `선발 ${e.slot}번` : '선발') + (e.pos ? ` · ${POSITION_KO[e.pos]}` : '') : e.played ? (e.role ? '구원 등판' : '교체 출전') : e.sat ? '휴식' : '벤치'
 
 /** 그 달의 날짜별 내 팀 일정. 지난 날은 그때 뛰던 팀으로 보여 준다(경기 점수는 저장하지 않는다). */
 export function scheduleRows(world: World, month: number): ScheduleRow[] {

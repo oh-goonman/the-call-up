@@ -218,7 +218,7 @@ test('fieldingOptions: 지정 안 함 + 8개 포지션과 숙련도, 투수는 �
   const opts = fieldingOptions(me)
   expect(opts).toHaveLength(9)
   expect(opts[0]).toEqual(['', '지정 안 함'])
-  expect(opts).toContainEqual(['2B', '2루수 (숙련 80)'])
+  expect(opts).toContainEqual(['2B', '2루수 (숙련 0)'])
   expect(fieldingOptions({ ...me, posSkill: null })).toEqual([])
 })
 

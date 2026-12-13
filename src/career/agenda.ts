@@ -260,7 +260,8 @@ export async function fastAgenda(world: World, mode: FastMode, decisions: Decisi
   return { days, stoppedFor, events: items.length ? events.filter(e => !isItemEvent(e)) : events }
 }
 
-const isItemEvent = (e: CareerEvent) => !!e.from || e.kind === 'consent' || e.kind === 'positionOffer'
+// 기사(media 소식)는 읽을거리라 일정에 넣지 않고 소식함에만 둔다
+const isItemEvent = (e: CareerEvent) => (!!e.from && !(e.kind === 'news' && e.from === 'media')) || e.kind === 'consent' || e.kind === 'positionOffer'
 
 /** 대사(from)와 대답할 선택이 있는 이벤트만 일정 항목이 된다. 지금 일정 뒤에 붙일 항목을 돌려준다. */
 export function itemsFromEvents(world: World, events: CareerEvent[]): AgendaItem[] {

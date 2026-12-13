@@ -58,6 +58,13 @@
       ul { padding-left: 1.2rem }
       ul.news { list-style: none; padding: 0 }
       ul.news li { padding: 10px 0; border-bottom: 1px solid var(--gray-100) }
+      li.tweet { display: flex; gap: 10px }
+      li.tweet > div { min-width: 0; flex: 1 }
+      li.tweet .avatar { flex: none; width: 40px; height: 40px; border-radius: 50%; background: var(--blue-100); color: var(--blue-700); font-weight: 700; line-height: 40px; text-align: center }
+      li.tweet .by { display: flex; flex-wrap: wrap; gap: 0 6px; align-items: baseline }
+      li.tweet .by span { font-size: 14px; color: var(--gray-600) }
+      li.tweet p { margin: 2px 0 6px; overflow-wrap: anywhere }
+      li.tweet .pop { display: inline-block; padding: 0 8px; border-radius: 9999px; background: var(--gray-100); font-size: 13px; color: var(--gray-600) }
       ul.agenda { list-style: none; padding: 0; margin: 0 0 8px }
       ul.agenda button { display: flex; align-items: center; gap: 10px; width: 100%; margin: 0 0 6px; text-align: left; background: #fff; border-color: var(--gray-200) }
       ul.agenda button span { flex: none; min-width: 2.5rem; font-size: 14px; color: var(--gray-600) }

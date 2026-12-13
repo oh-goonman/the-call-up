@@ -177,7 +177,7 @@ export function renderDay(ctx: Ctx): HTMLElement {
     w.me.choice || isFreeAgent(w) ? h('p', { className: 'note' }, `${w.me.choice ? '답을 기다리는 선택이 있습니다.' : faOffers(w).length ? 'FA 상태입니다. 제안에 서명해야 합니다.' : 'FA 상태입니다.'} 계약 화면에서 결정하세요.`) : null,
     isFreeAgent(w) ? h('div', { className: 'row' }, h('button', { className: 'secondary', disabled: ctx.ui.busy, onclick: () => ctx.go('contract') }, '계약 화면으로')) : null,
     ctx.ui.stopNote ? h('p', { className: 'note' }, ctx.ui.stopNote) : null,
-    ...ctx.ui.lastEvents.map(e => h('p', { className: `event ${e.kind}` }, e.text)),
+    ...ctx.ui.lastEvents.filter(e => !(e.kind === 'news' && e.from === 'media')).map(e => h('p', { className: `event ${e.kind}` }, e.text)),
   ]
 
   const offers = offseason && !evening && !w.intl ? [

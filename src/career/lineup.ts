@@ -85,7 +85,11 @@ export function buildSideFrom(world: World, ids: string[], teamId: string, day: 
   const placed: { player: Player; position: LineupSpot['position'] }[] = []
   for (const pos of FILL_ORDER) {
     const practiceDay = day % 7 === 0 // 연습 포지션은 이 날만 배치 후보가 된다
-    const able = left.filter(p => canPlayAt(p, pos) || (practiceDay && st(p).practice.includes(pos)))
+    // 포지션을 바꾼 내 선수는 익히는 중인 새 주 포지션에도 선다
+    const learning = (p: Player) => p.id === myId && p.position === pos && (p.posSkill?.[pos as FieldPosition] ?? 0) > 0
+    // 내 주 포지션 차례가 남았으면 다른 자리에는 먼저 세우지 않는다(옮긴 자리에서 뛰게)
+    const saved = (p: Player) => p.id === myId && p.position !== pos && FILL_ORDER.indexOf(p.position as FieldPosition) > FILL_ORDER.indexOf(pos)
+    const able = left.filter(p => (practiceDay && st(p).practice.includes(pos)) || (!saved(p) && (canPlayAt(p, pos) || learning(p))))
     const p = able.length ? maxBy(able, x => hitterValue(x) + 0.3 * effectiveFielding(x, pos)) : maxBy(left, x => x.posSkill?.[pos] ?? 0) // 비상 배치
     taken(p); placed.push({ player: p, position: pos })
   }

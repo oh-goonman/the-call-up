@@ -1,7 +1,7 @@
 import { absDay } from './form'
 import { FIELD_POSITIONS } from './generate'
 import { ELIGIBLE_SKILL, type FieldPosition, type Player } from '../sim/types'
-import { POSITION_KO } from './rules'
+import { POSITION_KO, TRAIN_SKILL_GAIN } from './rules'
 import { addNews, clubKey, type Boost, type MyAction, type Rating, type World } from './world'
 
 const BAT_KEYS: Rating[] = ['contact', 'power', 'eye', 'speed', 'fielding', 'arm']
@@ -56,6 +56,17 @@ export function validateAction(world: World, a: MyAction): string | null {
   return null
 }
 
+/** 내 선수의 포지션 숙련도를 올린다. 연습하던 포지션이 뛸 수 있는 수준이 되면 알린다. */
+export function gainPosSkill(world: World, pos: FieldPosition, amount: number): void {
+  const p = me(world), st = world.status[p.id]
+  if (!p.posSkill) return
+  p.posSkill[pos] = Math.min(100, p.posSkill[pos] + amount)
+  if (st.practice.includes(pos) && p.posSkill[pos] >= ELIGIBLE_SKILL) {
+    st.practice = st.practice.filter(x => x !== pos)
+    addNews(world, `${POSITION_KO[pos]} 포지션 가능`)
+  }
+}
+
 export function applyAction(world: World, a: MyAction): void {
   const why = validateAction(world, a)
   if (why) throw new Error(why)
@@ -76,13 +87,7 @@ export function applyAction(world: World, a: MyAction): void {
   if (a.kind === 'fielding' && p.posSkill) {
     const targets = new Set<FieldPosition>(st.practice)
     if (a.position) targets.add(a.position)
-    for (const pos of targets) {
-      p.posSkill[pos] = Math.min(100, p.posSkill[pos] + 2)
-      if (st.practice.includes(pos) && p.posSkill[pos] >= ELIGIBLE_SKILL) {
-        st.practice = st.practice.filter(x => x !== pos)
-        addNews(world, `${POSITION_KO[pos]} 포지션 가능`)
-      }
-    }
+    for (const pos of targets) gainPosSkill(world, pos, TRAIN_SKILL_GAIN)
   }
 }
 

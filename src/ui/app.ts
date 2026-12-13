@@ -107,7 +107,7 @@ export function mountApp(root: HTMLElement, store: KeyValueStore): void {
     }),
     fast: mode => run(async () => {
       const r = await fastAgenda(world!, mode, decide(true))
-      const news: CareerEvent[] = world!.news.slice(-5).map(n => ({ kind: 'news', text: n.text }))
+      const news: CareerEvent[] = world!.news.filter(n => n.kind !== 'media').slice(-5).map(n => ({ kind: 'news', text: n.text }))
       // 올스타·수상처럼 소식에 없는 마지막 날 이벤트도 보여 준다
       take([...news, ...r.events.filter(e => !news.some(n => n.text === e.text))], `${r.days}일 진행 · ${STOP_KO[r.stoppedFor]}`)
     }),

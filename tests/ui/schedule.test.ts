@@ -30,13 +30,13 @@ test('지난 경기에는 내 출전과 기록, 그때 뛰던 팀의 상대가 �
   w.dayIndex = 3
   const bat = { pa: 4, ab: 4, h: 2, d: 0, t: 0, hr: 1, rbi: 2, r: 1, bb: 0, hbp: 0, k: 1, sf: 0, sh: 0, gidp: 0, sb: 0, cs: 0, ph: 0 }
   w.me.log = [
-    { y: w.year, d: 0, club: clubKey(w.me.teamId, 'AAA'), played: true, started: true, slot: 3, role: null, bat, pitch: null },
+    { y: w.year, d: 0, club: clubKey(w.me.teamId, 'AAA'), played: true, started: true, slot: 3, pos: 'SS', role: null, bat, pitch: null },
     { y: w.year, d: 1, club: clubKey(w.me.teamId, 'MLB'), played: false, started: false, slot: null, role: null, bat: null, pitch: null },
     { y: w.year - 1, d: 2, club: clubKey(w.me.teamId, 'MLB'), played: true, started: true, slot: 1, role: null, bat, pitch: null },
   ]
   const [a, b, c] = scheduleRows(w, 3)
   const aaa = w.schedule[0].games.find(g => g.level === 'AAA' && (g.home === w.me.teamId || g.away === w.me.teamId))!
-  expect(a).toMatchObject({ past: true, appearance: '선발 3번', opponents: [{ teamId: aaa.home === w.me.teamId ? aaa.away : aaa.home }] })
+  expect(a).toMatchObject({ past: true, appearance: '선발 3번 · 유격수', opponents: [{ teamId: aaa.home === w.me.teamId ? aaa.away : aaa.home }] })
   expect(a.record).toContain('4타수 2안타')
   expect(b).toMatchObject({ appearance: '벤치', record: '' })
   expect(c.appearance).toBe('') // 작년 기록은 붙이지 않는다

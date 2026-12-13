@@ -46,7 +46,7 @@ export type PlayerStatus = {
 }
 export type StatLine = { g: number; gs: number; bat: BattingLine; pitch: PitchingLine; field: number }
 export type Standing = { w: number; l: number; rs: number; ra: number }
-export type NewsItem = { year: number; dayIndex: number; text: string; kind?: 'transfer'; read?: true; turning?: true }   // transfer는 이적시장 화면에 나온다
+export type NewsItem = { year: number; dayIndex: number; text: string; kind?: 'transfer' | 'media'; read?: true; turning?: true; by?: { name: string; team: string } }   // transfer는 이적시장, media(기사)는 소식함에 나온다
 export type MyAction =
   | { kind: 'batting' } | { kind: 'fielding'; position?: FieldPosition } | { kind: 'conditioning' }
   | { kind: 'pitching' } | { kind: 'rest' } | { kind: 'coach' }
@@ -76,6 +76,7 @@ export type Entry = { kind: 'draft' | 'intl' | 'free'; round: number; pick: numb
 export type GameEntry = {
   sat?: true; moved?: true; forced?: true // 내 선택으로 쉰 날, 출전 조정(타순·보직)이 걸린 경기, 선발 보장이 걸린 채 선발로 뛴 타자
   y: number; d: number; club: ClubKey; played: boolean; started: boolean; slot: number | null; role: 'SP' | 'RP' | null
+  pos?: FieldPosition | 'DH'               // 선발 타자의 수비 위치(예전 기록에는 없음)
   bat: BattingLine | null; pitch: PitchingLine | null
 }
 export type UsageMod = {                          // 날짜는 모두 absDay
@@ -97,6 +98,7 @@ export type MyState = {
   routine: { gameDay: MyAction; offDay: MyAction }
   coachBonus: Rating | null
   pendingOffer: PositionCandidate | null   // 감독이 권한 포지션 제안
+  posOfferedAt?: number                    // 시즌 중 마지막 포지션 권유(absDay)
   pendingConsent: { to: Level; reason: 'service' | 'clause' } | null   // 프런트가 요청한 마이너행(본인 동의 대기)
   declined: number                          // 거절한 포지션 권유 수(계획 3에서 신뢰도에 반영)
   bench?: { year: number; club: ClubKey }   // 막힌 자리 권유를 거절한 해와 클럽(출장 감소)

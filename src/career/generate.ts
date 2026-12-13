@@ -170,6 +170,13 @@ export function generatePlayer(rng: Rng, opts: { level: Level; position: Positio
   return p
 }
 
+/** 내 선수는 고른 포지션만 익힌 채 시작한다. 지명타자는 수비 위치가 없다. */
+const MY_POS_SKILL = 80
+function mySkillFor(position: Position): Record<FieldPosition, number> | null {
+  if (position === 'P') return null
+  return Object.fromEntries(FIELD_POSITIONS.map(p => [p, p === position ? MY_POS_SKILL : 0])) as Record<FieldPosition, number>
+}
+
 export function createMyPlayer(rng: Rng, input: MyPlayerInput, level: Level): Player {
   const name = input.name.trim()
   if (name.length < 1 || name.length > 30) throw new Error('이름은 1~30자여야 합니다')
@@ -177,9 +184,10 @@ export function createMyPlayer(rng: Rng, input: MyPlayerInput, level: Level): Pl
   if (!Number.isFinite(input.heightCm) || input.heightCm < 150 || input.heightCm > 220) throw new Error('키는 150~220cm여야 합니다')
   if (!Number.isFinite(input.weightKg) || input.weightKg < 45 || input.weightKg > 170) throw new Error('몸무게는 45~170kg여야 합니다')
   if (input.position === 'P' && !input.pitchStyles) throw new Error('투수는 투구 스타일 3축이 필요합니다')
-  return build(rng, {
+  const me = build(rng, {
     mean: LEVEL_MEAN[level], mine: true, position: input.position, nationality: input.nationality, name, age: input.age,
     body: { heightCm: input.heightCm, weightKg: input.weightKg }, bats: input.bats, throws: input.throws,
     batStyles: input.batStyles, pitchStyles: input.position === 'P' ? input.pitchStyles : null,
   })
+  return { ...me, posSkill: mySkillFor(input.position) }
 }

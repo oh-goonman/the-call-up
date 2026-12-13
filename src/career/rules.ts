@@ -33,6 +33,11 @@ export const ROTATION_SIZE = 5
 export const POSITION_KO: Record<Exclude<Position, 'P'>, string> = {
   C: '포수', '1B': '1루수', '2B': '2루수', '3B': '3루수', SS: '유격수', LF: '좌익수', CF: '중견수', RF: '우익수', DH: '지명타자',
 }
+export const POSITION_OFFER_GAP = 45 // 시즌 중 감독의 포지션 권유 간격(일)
+export const CONVERT_SKILL = 40      // 포지션을 바꿨을 때의 시작 숙련도
+export const GAME_SKILL_GAIN = 0.25  // 선발 한 경기에 오르는 숙련도(화면에는 정수만 보인다)
+export const TRAIN_SKILL_GAIN = 0.5  // 수비 훈련 한 번에 오르는 숙련도
+export const GAME_SKILL_CAP = 80     // 선발 출전만으로 오르는 숙련도 상한
 export const DFA_DAYS = 7
 export const TRADE_DEADLINE = { month: 7, day: 31 }
 export const GM_INTERVAL_DAYS = 14
