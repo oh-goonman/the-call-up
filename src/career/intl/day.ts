@@ -30,7 +30,6 @@ export async function stepIntlDay(world: World, action: MyAction, decisions: Dec
     const m = await decisions.media({ tone: t, summary: summarize(report), name: world.players[me.playerId].name, day: report.dayIndex })
     me.popularity = Math.min(100, Math.max(0, me.popularity + m.popularityDelta))
     remember(world, 'media', `대표팀 ${day + 1}일차 ${summarize(report)}`)
-    note('news', m.popularityDelta ? `${m.line} (인기도 ${m.popularityDelta > 0 ? '+' : ''}${m.popularityDelta})` : m.line, 'media')
     if (!o.quiet) {
       const facts = t === 'great' ? '대표팀 경기에서 크게 활약했습니다.' : '대표팀 경기에서 크게 부진했습니다.'
       const chat = queueChat(world, 'media.interview', facts, { good: t === 'great' ? 1 : 0, intl: 1 })

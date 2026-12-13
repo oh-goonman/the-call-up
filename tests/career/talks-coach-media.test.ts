@@ -168,19 +168,19 @@ test('media: 장기 부진인 날 논란이 열릴 수 있고 쿨다운 45일', 
   expect(mediaTalks(cooled(slump(), 'media.controversy', 44), report, null, true)).toEqual([])
   expect(mediaTalks(cooled(slump(), 'media.controversy', 45), report, null, true)).toHaveLength(1)
 })
-test('media: 기존 기사 효과(인기·신뢰·소식)는 그대로 난다', async () => {
-  const media = vi.fn(async () => ({ popularityDelta: 4, line: '기사 한 줄' }))
+test('media: 크게 활약·부진한 날은 기사 없이 인기·신뢰만 바뀐다', async () => {
+  const media = vi.fn(async () => ({ popularityDelta: 4 }))
   const w = newWorld(1)
   for (let i = 0; i < 40 && !media.mock.calls.length; i++) {
     while (!todaysGame(w)) w.dayIndex++
     const popularity = w.me.popularity, trust = npcOf(w, 'manager').trust
-    const { report: r, events } = await stepDay(w, { kind: 'rest' }, { ...ruleDecisions, media }, { fast: false })
+    const { report: r } = await stepDay(w, { kind: 'rest' }, { ...ruleDecisions, media }, { fast: false })
     if (!media.mock.calls.length) continue
     const g = r!.myGame!
     const great = g.bat ? g.bat.h >= 3 || g.bat.hr >= 2 : false
     expect(w.me.popularity).toBe(popularity + 4)
     expect(npcOf(w, 'manager').trust).toBe(trust + (great ? 2 : -1))
-    expect(events).toContainEqual(expect.objectContaining({ kind: 'news', text: '기사 한 줄 (인기도 +4)', from: 'media' }))
+    expect(w.news.some(n => n.text.includes('(인기도'))).toBe(false)
   }
   expect(media).toHaveBeenCalled()
 })

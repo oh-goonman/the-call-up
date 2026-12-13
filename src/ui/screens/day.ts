@@ -117,7 +117,7 @@ function trainingPicker(ctx: Ctx, a: Agenda): HTMLElement {
       onclick: () => { ctx.ui.selected = act(k); ctx.refresh() } }, ACTION_KO[k]))),
     chosen.kind === 'fielding' ? h('label', { className: 'field' }, h('span', {}, '훈련 포지션'),
       h('select', { value: ctx.ui.fieldingPos ?? '', disabled: busy, onchange: (e: Event) => { ctx.ui.fieldingPos = ((e.target as HTMLSelectElement).value || undefined) as FieldPosition | undefined; ctx.ui.selected = act('fielding'); ctx.refresh() } },
-        ...fieldingOptions(w.players[w.me.playerId]).map(([k, t]) => h('option', { value: k }, t)))) : null,
+        ...fieldingOptions(w.players[w.me.playerId], w.status[w.me.playerId].practice).map(([k, t]) => h('option', { value: k }, t)))) : null,
     h('button', { id: 'decide', className: 'primary', disabled: busy, onclick: () => ctx.chooseTraining(chosen) }, '결정'))
 }
 
@@ -140,7 +140,7 @@ function agendaView(ctx: Ctx, a: Agenda, mustSign: boolean): HTMLElement {
       // 자동으로 이어 붙이다 실패했을 때
       ctx.ui.message && a.stage === 'morning' && !a.planned && !current ? retryOpen(ctx) : null,
       canPlay(w) ? (() => {
-        const play = h('button', { id: 'play', className: 'primary', disabled: busy || mustSign, onclick: () => ctx.play() }, a.week !== undefined ? '1주 진행' : a.items.some(i => i.kind === 'game') ? '경기 진행' : '하루 마치기')
+        const play = h('button', { id: 'play', className: 'primary', disabled: busy || mustSign, onclick: () => ctx.play() }, a.week !== undefined ? '1주 진행' : a.items.some(i => i.kind === 'game') ? '경기 진행' : '다음 날')
         return a.week !== undefined && a.items.length === 1 && a.week < OFFSEASON.camp - 1
           ? h('div', { className: 'row pair' }, play, h('button', { id: 'skip-weeks', disabled: busy, onclick: () => ctx.skipWeeks() }, '다음 일정까지')) : play
       })() : null,
@@ -173,12 +173,27 @@ export function renderDay(ctx: Ctx): HTMLElement {
   const opponent = TEAMS.find(t => b.game?.opponent.startsWith(t.nameKo))
   const cell = (label: string, ...body: (Node | string)[]) => h('div', {}, h('dt', {}, label), h('dd', {}, ...body))
   const nation = nationalTeam(w)
+  // 칸은 항상 둔다. 저녁에는 날짜가 넘어가 b.game이 다음 날 경기라서 그날 결과의 상대를 쓴다
+  const todayGame = (): (Node | string)[] => {
+    if (offseason) return ['경기가 없습니다']
+    if (!evening) {
+      const g = b.game
+      if (!g) return ['경기가 없습니다']
+      const sky = g.weather ? `, ${g.weather.indoor ? '실내' : `${g.weather.tempC}°C${g.weather.rain ? ' 비' : ''}`}` : ''
+      return [...(opponent ? [emblem(opponent.id)] : []), `${g.opponent} (${g.home ? '홈' : '원정'})${sky}`]
+    }
+    const g = evening.report?.myGame
+    if (!g) return [evening.report ? '경기가 없습니다' : '-'] // 빠르게 넘기다 멈춘 저녁에는 그날 기록이 없다
+    const home = g.home === b.teamId || (!!nation && g.home === `intl-${me.nationality}`), id = home ? g.away : g.home
+    const intl = id.startsWith('intl-') ? NATIONALITY_KO[id.slice(5) as Nationality] : null
+    return [...(intl ? [] : [emblem(id)]), `${intl ?? teamDisplayName(id, g.level)} (${home ? '홈' : '원정'})${g.postponed ? ', 우천 연기' : ''}`]
+  }
   const status = [
-    h('dl', { className: 'summary' },
+    h('dl', { className: 'summary day' },
       cell('소속', nation ? nationEmblem(nation) : emblem(b.teamId), `${me.name} (${me.position === 'P' ? '투수' : POSITION_KO[me.position]}, ${me.age}세) — ${nation ? nationalTeamName(nation) : teamDisplayName(b.teamId, b.level)}`),
       cell('피로', `${Math.round(b.fatigue)}/100`, b.injury ? ` · 부상: ${b.injury} (${w.status[me.id].injury!.daysLeft}일 남음)` : ''),
       cell('계약', serviceLabel(w.status[me.id]), ' · ', isFreeAgent(w) ? 'FA' : contractLine(w, me.id), il ? ` · 부상자 명단(${Math.max(1, w.dayIndex - il.sinceDay)}일째)` : ''),
-      offseason || evening ? null : cell('오늘 경기', ...(opponent ? [emblem(opponent.id)] : []), b.game ? `${b.game.opponent} (${b.game.home ? '홈' : '원정'})${b.game.weather ? `, ${b.game.weather.indoor ? '실내' : `${b.game.weather.tempC}°C${b.game.weather.rain ? ' 비' : ''}`}` : ''}` : '경기가 없습니다')),
+      cell('오늘 경기', ...todayGame())),
     !isFreeAgent(w) && w.me.talks.some(t => t.state === 'open' || t.state === 'final') ? h('p', { className: 'note' }, '답을 기다리는 계약 제안이 있습니다. 계약 화면에서 확인하세요.') : null,
     w.me.choice || isFreeAgent(w) ? h('p', { className: 'note' }, `${w.me.choice ? '답을 기다리는 선택이 있습니다.' : faOffers(w).length ? 'FA 상태입니다. 제안에 서명해야 합니다.' : 'FA 상태입니다.'} 계약 화면에서 결정하세요.`) : null,
     isFreeAgent(w) ? h('div', { className: 'row' }, h('button', { className: 'secondary', disabled: ctx.ui.busy, onclick: () => ctx.go('contract') }, '계약 화면으로')) : null,

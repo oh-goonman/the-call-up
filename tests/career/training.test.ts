@@ -64,6 +64,7 @@ test('수비 훈련은 연습 포지션 숙련도를 올리고 70이 되면 연�
   expect(st(w).exp).toEqual({ fielding: 4, arm: 2 }); expect(st(w).fatigue).toBe(8)
   expect(me(w).posSkill!['2B']).toBe(70); expect(st(w).practice).toEqual([])
   expect(w.news.at(-1)!.text).toContain('2루수 포지션 가능')
+  st(w).practice = ['LF']
   const before = me(w).posSkill!['LF']
   applyAction(w, { kind: 'fielding', position: 'LF' })
   expect(me(w).posSkill!.LF).toBe(before + 0.5)
@@ -107,4 +108,15 @@ test('coachBonus와 겹치면 큰 쪽 하나만', () => {
   addBoost(w, { rating: 'contact', mult: 1.25, until: absDay(w) })
   applyAction(w, { kind: 'batting' })
   expect(st(w).exp.contact).toBe(8); expect(w.me.coachBonus).toBeNull()
+})
+
+test('수비 훈련 포지션은 주 포지션과 변경·확대가 확정된 포지션만 연다', () => {
+  const w = newWorld(1), a: MyAction = { kind: 'fielding', position: '2B' }
+  expect(validateAction(w, { kind: 'fielding', position: 'SS' })).toBeNull()
+  expect(validateAction(w, a)).toContain('확대')
+  st(w).practice = ['2B']
+  expect(validateAction(w, a)).toBeNull()
+  expect(validateAction(w, { kind: 'fielding', position: '3B' })).not.toBeNull()
+  st(w).practice = []; me(w).posSkill!['2B'] = 70 // 연습을 마친 포지션은 계속 연다
+  expect(validateAction(w, a)).toBeNull()
 })

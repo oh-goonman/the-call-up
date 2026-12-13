@@ -1,5 +1,5 @@
 import type { FieldPosition } from '../sim/types'
-import { chooseTraining, fastAgenda, nextDay, openDay, resolveItem, runDay, skipWeeks } from '../career/agenda'
+import { chooseTraining, fastAgenda, nextDay, openDay, resolveItem, runDay, skipWeeks, finishQuietDay, advanceEmptyDay } from '../career/agenda'
 import { type FastMode } from '../career/career'
 import type { CareerEvent } from '../career/events'
 import { createNpcDecisions } from '../npc/decisions'
@@ -86,21 +86,27 @@ export function mountApp(root: HTMLElement, store: KeyValueStore): void {
     ui.lastEvents = events; ui.stopNote = note; ui.selected = null; ui.viewing = undefined
   }
   const open = async () => { await openDay(world!, decide()) }
+  const endQuiet = async () => { const events = await finishQuietDay(world!, decide()); if (events) take(events) }
   const ctxOf = (): Ctx => ({
     world, store, ui, settings, router, setSettings: s => { settings = sanitizeSettings(s); saveSettings(store, settings) }, go, refresh: render, say: m => { ui.message = m; render() },
     setWorld: w => { world = w; take(); ui.fieldingPos = undefined },
     run,
     // 화면이 자동으로 부른다. 직전 진행의 요약·이벤트는 남긴다
     openDay: () => run(open),
-    chooseTraining: action => run(async () => { await chooseTraining(world!, action, decide()); ui.selected = null; ui.viewing = undefined }),
+    chooseTraining: action => run(async () => { await chooseTraining(world!, action, decide()); ui.selected = null; ui.viewing = undefined; await endQuiet() }),
     resolve: (id, answer) => run(async () => {
       const trade = world!.agenda?.items.find(i => i.id === id)?.kind === 'trade'
       resolveItem(world!, id, answer); ui.viewing = undefined
       if (trade) ui.message = world!.news.at(-1)!.text
       // 이적·통보·계약 선택에 답한 아침은 openDay를 다시 불러야 나머지 일정이 붙는다. 실패해도 대답은 남게 먼저 저장한다
-      if (world!.agenda?.stage === 'morning') { await autosave(); await open() }
+      if (world!.agenda?.stage === 'morning') { await autosave(); await open(); await endQuiet() }
     }),
-    play: () => run(async () => { take(await runDay(world!, decide())) }),
+    play: () => run(async () => {
+      const a = world!.agenda!
+      const empty = !a.items.length && a.week === undefined
+      take(await (empty ? advanceEmptyDay : runDay)(world!, decide()))
+      if (empty && !world!.agenda && (world!.phase !== 'offseason' || world!.intl?.stage === 'play') && !world!.me.retired) { await autosave(); await open() }
+    }),
     skipWeeks: () => run(async () => { take(await skipWeeks(world!, decide())) }),
     nextDay: () => run(async () => {
       take(nextDay(world!))

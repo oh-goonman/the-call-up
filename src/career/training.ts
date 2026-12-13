@@ -51,10 +51,15 @@ export function validateAction(world: World, a: MyAction): string | null {
   if (isP && (a.kind === 'batting' || a.kind === 'fielding')) return `투수는 ${a.kind === 'batting' ? '타격' : '수비'} 훈련을 할 수 없습니다`
   if (!isP && a.kind === 'pitching') return '야수는 투구 훈련을 할 수 없습니다'
   if (a.kind === 'fielding' && a.position !== undefined && !(FIELD_POSITIONS as readonly string[]).includes(a.position)) return '수비 훈련 포지션이 올바르지 않습니다'
+  if (a.kind === 'fielding' && a.position && !trainablePositions(p, world.status[p.id].practice).includes(a.position)) return '포지션 변경이나 확대가 확정돼야 그 포지션을 훈련할 수 있습니다'
   if (world.intl && a.kind === 'coach') return '대회 중에는 코치를 찾아갈 수 없습니다'
   if (world.status[p.id].injury && a.kind !== 'rest' && a.kind !== 'coach') return '부상 중에는 휴식과 코치 찾아가기만 할 수 있습니다'
   return null
 }
+
+/** 수비 훈련을 고를 수 있는 포지션: 주 포지션, 연습 중(변경·확대 확정), 이미 소화할 수 있는 곳 */
+export const trainablePositions = (p: Player, practice: FieldPosition[]): FieldPosition[] =>
+  p.posSkill ? FIELD_POSITIONS.filter(x => x === p.position || practice.includes(x) || p.posSkill![x] >= ELIGIBLE_SKILL) : []
 
 /** 내 선수의 포지션 숙련도를 올린다. 연습하던 포지션이 뛸 수 있는 수준이 되면 알린다. */
 export function gainPosSkill(world: World, pos: FieldPosition, amount: number): void {

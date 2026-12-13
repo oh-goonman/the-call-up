@@ -83,6 +83,10 @@
       dl.summary div { padding: 10px 14px; border-radius: 12px; background: var(--gray-50); border: 1px solid var(--gray-200) }
       dl.summary dt { font-size: 14px; line-height: 20px; color: var(--gray-600) }
       dl.summary dd { margin: 2px 0 0; font-weight: 600; color: var(--gray-1000) }
+      /* 하루 화면은 날마다 같은 모양: 넓으면 4칸, 좁으면 2×2, 글은 세 줄 자리를 늘 비워 둔다 */
+      dl.summary.day { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 1fr }
+      dl.summary.day dd { min-height: 81px }
+      @media (min-width: 1100px) { dl.summary.day { grid-template-columns: repeat(4, minmax(0, 1fr)) } }
       th, td { text-align: left; padding: 10px 10px 10px 0; border-bottom: 1px solid var(--gray-100) }
       th:last-child, td:last-child { padding-right: 0 }
       th abbr { cursor: help; text-decoration: underline dotted; text-underline-offset: 3px }

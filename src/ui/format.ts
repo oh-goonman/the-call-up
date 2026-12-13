@@ -1,3 +1,4 @@
+import { trainablePositions } from '../career/training'
 import { LEVELS, teamDisplayName, TEAMS, NATIONALITY_KO, type Level, type Nationality } from '../data/teams'
 import { agentCandidates } from '../career/agents'
 import { TOURNAMENT_KO } from '../career/intl/offseason'
@@ -10,7 +11,6 @@ import type { CareerEvent } from '../career/events'
 import { currentItem, type AgendaItem } from '../career/agenda'
 import type { BattingLine, PitchingLine } from '../sim/game'
 import type { FieldPosition, Player } from '../sim/types'
-import { FIELD_POSITIONS } from '../career/generate'
 import { RATING_KO } from '../career/decisions'
 import { dateOfDay } from '../career/schedule'
 import type { LlmSettings } from '../llm/settings'
@@ -75,8 +75,8 @@ export function choiceView(world: World): { title: string; text: string; yes: st
 export const agendaLabel = (item: AgendaItem): string => item.from ? `${ROLE_KO[item.from]}: ${item.title}` : item.title
 
 /** 수비 훈련 포지션 선택지. 투수처럼 수비 숙련도가 없으면 빈 목록. */
-export const fieldingOptions = (p: Player): [string, string][] =>
-  p.posSkill ? [['', '지정 안 함'], ...FIELD_POSITIONS.map((x): [string, string] => [x, `${POSITION_KO[x]} (숙련 ${Math.floor(p.posSkill![x])})`])] : []
+export const fieldingOptions = (p: Player, practice: FieldPosition[]): [string, string][] =>
+  p.posSkill ? [['', '지정 안 함'], ...trainablePositions(p, practice).map((x): [string, string] => [x, `${POSITION_KO[x]} (숙련 ${Math.floor(p.posSkill![x])})`])] : []
 
 export const ratingLabel = (r: Rating): string => RATING_KO[r]
 export const levelLabel = teamDisplayName

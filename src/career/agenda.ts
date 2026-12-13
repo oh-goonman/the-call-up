@@ -323,6 +323,21 @@ export function nextDay(world: World): CareerEvent[] {
   return intl && world.intl && (world.intl.champion || !todaysIntlGame(world)) ? concludeIntl(world) : []
 }
 
+/** 경기 없는 날은 마지막 항목을 끝내면 바로 하루를 마치고 '다음 날'을 기다린다. 해당 없으면 null */
+export async function finishQuietDay(world: World, decisions: Decisions): Promise<CareerEvent[] | null> {
+  const a = world.agenda
+  // 항목이 하나도 없는 아침은 누른 것이 없으니 '하루 마치기'로 넘긴다
+  if (!a || a.week !== undefined || !a.items.length || a.items.some(i => i.kind === 'game') || !canPlay(world)) return null
+  return runDay(world, decisions)
+}
+
+/** 누를 항목이 없는 날의 '다음 날': 하루를 마치고, 저녁에 확인할 것이 없으면 바로 넘어간다 */
+export async function advanceEmptyDay(world: World, decisions: Decisions): Promise<CareerEvent[]> {
+  const events = await runDay(world, decisions)
+  if (!world.agenda!.items.length) events.push(...nextDay(world))
+  return events
+}
+
 /** 빠르게 넘기고, 이벤트 때문에 멈췄으면 그날의 저녁 일정을 띄운다. */
 export async function fastAgenda(world: World, mode: FastMode, decisions: Decisions): Promise<{ days: number; stoppedFor: CareerEvent['kind'] | 'done'; events: CareerEvent[] }> {
   if (world.agenda?.stage === 'evening' && currentItem(world)) throw new Error('저녁 일정을 먼저 끝내야 합니다')

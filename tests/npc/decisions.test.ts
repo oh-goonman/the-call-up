@@ -33,7 +33,7 @@ test('LLM 답이 유효하면 값만 쓰고 대사는 템플릿(기사 포함)',
   expect(await d.front({ player: p, level: 'AA', perfBonus: 0, age: 20, canTrade: false })).toEqual({ move: 'hold', line: '지금 자리에서 더 지켜보겠습니다.' })
   expect(await d.positionAdvice({ player: p, candidates: cand })).toEqual({ pick: cand[0], line: '감독이 2루수 포지션 변경을 권합니다' })
   const news = { tone: 'great' as const, summary: 's', name: 'n', day: 0 }
-  expect(await d.media(news)).toEqual({ popularityDelta: 2, line: (await ruleDecisions.media(news)).line }) // 모델이 보낸 문장은 쓰지 않는다
+  expect(await d.media(news)).toEqual({ popularityDelta: 2 }) // 모델이 보낸 문장은 쓰지 않는다
 })
 test('router가 null이면 ruleDecisions와 같은 결과', async () => {
   const { w, p } = me()

@@ -31,7 +31,7 @@ export type Decisions = {
   front(ctx: FrontContext): Promise<{ move: 'promote' | 'demote' | 'hold' | 'trade'; line: string }>
   positionAdvice(ctx: { player: Player; candidates: PositionCandidate[] }): Promise<{ pick: PositionCandidate | null; line: string }>
   lineup(ctx: LineupCtx): Promise<ManagerCall & { line: string }>
-  media(ctx: { tone: 'great' | 'bad'; summary: string; name: string; day: number }): Promise<{ line: string; popularityDelta: number }>
+  media(ctx: { tone: 'great' | 'bad'; summary: string; name: string; day: number }): Promise<{ popularityDelta: number }>
   negotiate(ctx: NegotiateCtx): Promise<{ action: 'accept' | 'counter'; salaryK: number; years: number; line: string }>
   agentView(ctx: { lo: number; hi: number }): Promise<{ line: string }>
 }
@@ -101,63 +101,6 @@ export const lines = {
     action === 'accept' ? '좋습니다. 그 조건으로 합시다.' : `저희는 ${t.years}년, 연 ${Math.round(t.salaryK / 10)}만 달러를 제안합니다.`,
 }
 
-// 성적 기사는 모델이 쓰지 않는다: 틀에 그날 성적만 넣는다. 성적은 조사가 붙지 않는 자리에 둔다
-// {n}은 선수 이름, {r}은 그날 성적
-const NEWS: Record<'great' | 'bad', string[]> = {
-  great: [
-    '{n}, {r} 맹활약.',
-    '{r}, 오늘의 주인공은 {n}.',
-    '{n}의 날! {r} 기록.',
-    '뜨거웠던 {n}, {r}.',
-    '{n}, 존재감 폭발. {r}.',
-    '기자석을 들썩이게 한 {n}, {r}.',
-    '{r}. {n}의 이름을 기억해야 할 이유.',
-    '{n}, 인생 경기 예감. {r}.',
-    '오늘 밤의 스타 {n}, {r}.',
-    '{n}, 말이 필요 없는 {r}.',
-    '{r}! {n}, 절정의 감각.',
-    '시선 집중! {n}, {r}.',
-    '{n}, 팬들을 일으켜 세웠다. {r}.',
-    '눈부신 하루, {n} {r}.',
-    '{n}, 스카우트 수첩에 남을 {r}.',
-    '{r}, {n} 상승세 뚜렷.',
-    '{n}, 컨디션 최고조. {r}.',
-    '이것이 {n}의 실력. {r}.',
-    '{n}, 완벽에 가까운 하루. {r}.',
-    '하이라이트를 장식한 {n}, {r}.',
-    '{n}, 물오른 기량 과시. {r}.',
-    '{r}. {n}에게 쏟아지는 박수.',
-    '{n}, 오늘만큼은 누구도 부럽지 않다. {r}.',
-    '신문 1면감 {n}, {r}.',
-  ],
-  bad: [
-    '{n}, {r} 부진.',
-    '힘겨웠던 {n}, {r}.',
-    '{n}의 아쉬운 하루, {r}.',
-    '{n}, {r}. 반등이 필요합니다.',
-    '{n}, 고개 숙인 하루. {r}.',
-    '{r}. {n}에게 무슨 일이?',
-    '{n}, 풀리지 않는 실타래. {r}.',
-    '침묵한 {n}, {r}.',
-    '{n}, 잊고 싶은 {r}.',
-    '{r}, {n} 감각 회복 시급.',
-    '{n}, 무거운 발걸음. {r}.',
-    '흔들린 {n}, {r}.',
-    '{n}, 컨디션 난조. {r}.',
-    '{n}의 긴 하루. {r}.',
-    '{n}, 기대에 못 미쳤다. {r}.',
-    '{r}. {n}의 숙제가 늘었다.',
-    '{n}, 슬럼프 조짐? {r}.',
-    '야속한 결과, {n} {r}.',
-    '{n}, 다음 경기를 기약. {r}.',
-    '답답했던 {n}, {r}.',
-    '{n}, 제 모습을 찾지 못했다. {r}.',
-    '{r}, 팬들의 한숨 부른 {n}.',
-    '{n}, 쓰디쓴 하루. {r}.',
-    '{n}에게 필요한 건 휴식일까. {r}.',
-  ],
-}
-
 export const ruleDecisions: Decisions = {
   async medical({ injury, day = 0 }) {
     const n = midpointDays(injury)
@@ -189,8 +132,7 @@ export const ruleDecisions: Decisions = {
   async agentView({ lo, hi }) {
     return { line: `시장에서는 연 ${Math.round(lo / 10)}만~${Math.round(hi / 10)}만 달러 정도로 봅니다.` }
   },
-  async media({ tone, summary, name, day }) {
-    const news = NEWS[tone]
-    return { line: news[day % news.length].replace('{r}', () => summary).replace('{n}', () => name), popularityDelta: tone === 'great' ? 3 : -3 }
+  async media({ tone }) {
+    return { popularityDelta: tone === 'great' ? 3 : -3 }
   },
 }

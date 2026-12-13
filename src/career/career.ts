@@ -36,6 +36,7 @@ import { AGENT_EXTEND_DAY, CBT_HARD_OVER_K, CBT_THRESHOLD_K, GM_INTERVAL_DAYS, I
 import { dateOfDay, weatherFor, type ScheduledGame } from './schedule'
 import { applyAction, pruneEffects, validateAction, weakestRatings } from './training'
 import { npcOf } from '../npc/state'
+import { milestones } from './milestones'
 import { addNews, clubKey, myRatings, statOf, type MyAction, type Phase, type World } from './world'
 
 export * from './events'
@@ -213,6 +214,7 @@ export async function stepDay(world: World, action: MyAction, decisions: Decisio
   if (world.phase === 'season') {
     report = playDay(world, { call, mySide })
     recordGame(world, report)
+    for (const m of milestones(world, report)) note('news', m, 'media') // 기사는 마일스톤만 쓴다
     offerMinorOptout(world, note)
   } else {
     playPostseasonDay(world, { call, mySide })
@@ -232,7 +234,6 @@ export async function stepDay(world: World, action: MyAction, decisions: Decisio
     me.popularity = clamp(me.popularity + m.popularityDelta, 0, 100)
     const d = dateOfDay(report!.dayIndex), memo = `${d.month}월 ${d.dom}일 ${summarize(report!)}`
     adjustTrust(world, 'manager', t === 'great' ? 2 : -1); remember(world, 'manager', memo); remember(world, 'media', memo)
-    note('news', m.popularityDelta ? `${m.line} (인기도 ${m.popularityDelta > 0 ? '+' : ''}${m.popularityDelta})` : m.line, 'media')
   }
 
   if (world.phase === 'season' && world.dayIndex > 0 && world.dayIndex % GM_INTERVAL_DAYS === 0) runTrades(world)
