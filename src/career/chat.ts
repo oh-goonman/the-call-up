@@ -137,11 +137,13 @@ export const TOPICS: Record<TopicId, Topic> = {
     options: (_, { ctx }) => ctx.good === 0
       ? opts(['own', '오늘 결과는 제 책임입니다. 다시 준비해서 나오겠습니다.'], ['deflect', '한 경기로 판단하지 말아 주십시오. 곧 보여 드리겠습니다.'], ['quiet', '지금은 드릴 말씀이 없습니다.', true])()
       : opts(['team', '동료들이 잘 받쳐 준 덕분입니다. 저는 제 몫을 했을 뿐입니다.'], ['self', '준비한 만큼 나온 결과입니다. 앞으로 더 보여 드리겠습니다.'], ['quiet', '한 경기일 뿐입니다. 다음 경기에 집중하겠습니다.', true])(),
-    apply(w, _, id) {
-      if (id === 'team') adjustTrust(w, 'manager', N.accept)
-      else if (id === 'self') { popular(w, N.popularity); adjustTrust(w, 'manager', N.boast) }
-      else if (id === 'own') { popular(w, N.ownUpPop); adjustTrust(w, 'manager', N.accept) }
-      else if (id === 'deflect') { popular(w, N.deflectPop); adjustTrust(w, 'manager', N.deflect) }
+    apply(w, { ctx }, id) {
+      // 국제전 인터뷰는 구단 감독의 신뢰를 바꾸지 않는다
+      const manager = (d: number) => { if (!ctx.intl) adjustTrust(w, 'manager', d) }
+      if (id === 'team') manager(N.accept)
+      else if (id === 'self') { popular(w, N.popularity); manager(N.boast) }
+      else if (id === 'own') { popular(w, N.ownUpPop); manager(N.accept) }
+      else if (id === 'deflect') { popular(w, N.deflectPop); manager(N.deflect) }
     },
   },
   'media.controversy': {
@@ -241,7 +243,7 @@ export function queueChat(world: World, topic: TopicId, facts: string, ctx: Chat
 
 /** 대화를 건 클럽을 떠났다(FA 포함). club이 없는 옛 저장의 대화는 그대로 둔다 */
 export const chatGone = (world: World, chat: Chat): boolean =>
-  chat.role !== 'medical' && chat.club !== undefined && (world.me.freeAgent || chat.club !== clubKey(world.me.teamId, world.me.level))
+  chat.role !== 'medical' && !chat.ctx?.intl && chat.club !== undefined && (world.me.freeAgent || chat.club !== clubKey(world.me.teamId, world.me.level))
 
 export function answerChat(world: World, chatId: string, optionId: string): void {
   const chat = world.me.chats?.find(c => c.id === chatId)

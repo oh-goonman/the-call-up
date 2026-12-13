@@ -51,6 +51,7 @@ export function validateAction(world: World, a: MyAction): string | null {
   if (isP && (a.kind === 'batting' || a.kind === 'fielding')) return `투수는 ${a.kind === 'batting' ? '타격' : '수비'} 훈련을 할 수 없습니다`
   if (!isP && a.kind === 'pitching') return '야수는 투구 훈련을 할 수 없습니다'
   if (a.kind === 'fielding' && a.position !== undefined && !(FIELD_POSITIONS as readonly string[]).includes(a.position)) return '수비 훈련 포지션이 올바르지 않습니다'
+  if (world.intl && a.kind === 'coach') return '대회 중에는 코치를 찾아갈 수 없습니다'
   if (world.status[p.id].injury && a.kind !== 'rest' && a.kind !== 'coach') return '부상 중에는 휴식과 코치 찾아가기만 할 수 있습니다'
   return null
 }

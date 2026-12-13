@@ -1,4 +1,5 @@
 import { NAMES } from '../data/names'
+import type { Nationality } from '../data/teams'
 import { createRng, hashSeed, pick } from '../sim/rng'
 import type { World } from '../career/world'
 
@@ -18,7 +19,8 @@ export function npcOf(world: World, role: NpcRole, teamId = world.me.teamId): Np
   const key = `${teamId}:${role}`
   return (world.npcs[key] ??= (() => {
     const rng = createRng(hashSeed(world.seed, 'npc', teamId, role))
-    return { name: `${pick(rng, NAMES.USA.first)} ${pick(rng, NAMES.USA.last)}`, trust: 50, memory: [] }
+    const names = NAMES[teamId.startsWith('intl-') ? teamId.slice(5) as Nationality : 'USA'] // 대표팀 감독은 그 나라 이름
+    return { name: `${pick(rng, names.first)} ${pick(rng, names.last)}`, trust: 50, memory: [] }
   })())
 }
 

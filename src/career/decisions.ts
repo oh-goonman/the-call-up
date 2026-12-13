@@ -22,6 +22,7 @@ export type LineupCtx = {
   order: BatterBrief[]; myId: string
   bench: (BatterBrief & { canPlay: Position[] })[]
   starters: PitcherBrief[]; starterId: string; relievers: PitcherBrief[]
+  npcTeam?: string // 대표팀 감독에게 물을 때(intl-<국적>)
 }
 export type FrontContext = { player: Player; level: Level; perfBonus: number; age: number; canTrade: boolean }
 export type NegotiateCtx = { teamId: string; kind: Talk['kind']; round: number; demand: Terms; cap: Terms; trust: number }

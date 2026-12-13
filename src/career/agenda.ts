@@ -1,4 +1,4 @@
-import { teamDisplayName } from '../data/teams'
+import { NATIONALITY_KO, teamDisplayName } from '../data/teams'
 import type { NpcRole } from '../npc/state'
 import { answerChat, chatGone, TOPICS, type Chat } from './chat'
 import { askLineup, coachSession, dayBrief, fastForward, logManager, stepDay, type FastMode } from './career'
@@ -7,6 +7,9 @@ import type { DayReport } from './day'
 import type { Decisions } from './decisions'
 import { stopEvent, type CareerEvent } from './events'
 import { snapshotSide, type ManagerCall, type SideSnapshot } from './lineup'
+import { stepIntlDay } from './intl/day'
+import { concludeIntl } from './intl/offseason'
+import { myNation, todaysIntlGame } from './intl/tournament'
 import { faOffers, isFreeAgent } from './my-contract'
 import { respondConsent, respondPosition } from './offseason'
 import { POSITION_KO } from './rules'
@@ -19,6 +22,7 @@ export type AgendaItem = { id: string; kind: AgendaKind; from?: NpcRole; title: 
 export type Agenda = {
   year: number; dayIndex: number; stage: 'morning' | 'evening'; planned: boolean; items: AgendaItem[]
   action: MyAction | null; call: ManagerCall | null; side: SideSnapshot | null; coached: boolean; report: DayReport | null
+  intl?: number // 국제전 일정이면 대회 며칠째(0부터)
 }
 
 const TITLE: Record<AgendaKind, string> = {
@@ -69,9 +73,31 @@ const BLOCKING: AgendaKind[] = ['trade', 'consent', 'choice']
  */
 export async function openDay(world: World, decisions: Decisions): Promise<Agenda> {
   const old = world.agenda
+  if (world.intl?.stage === 'play') {
+    if (old?.intl !== undefined && (old.stage === 'evening' || old.intl === world.intl.day)) return old
+    return (world.agenda = await startIntlDay(world, decisions))
+  }
   const a = old && (old.stage === 'evening' || (old.year === world.year && old.dayIndex === world.dayIndex)) ? old : startDay(world)
   if (a.stage === 'morning' && !a.planned && a.items.every(i => !BLOCKING.includes(i.kind) || isDone(world, i))) await planDay(world, a, decisions)
   return (world.agenda = a)
+}
+
+async function startIntlDay(world: World, decisions: Decisions): Promise<Agenda> {
+  const items: AgendaItem[] = [], nation = myNation(world)
+  const g = todaysIntlGame(world), injury = world.status[world.me.playerId].injury
+  const a: Agenda = { year: world.year, dayIndex: world.dayIndex, stage: 'morning', planned: true, items, action: null, call: null, side: null, coached: false, report: null, intl: world.intl!.day }
+  const opponent = g ? `${NATIONALITY_KO[g.home === nation ? g.away : g.home]} · ${g.home === nation ? '홈' : '원정'}` : ''
+  const l = await askLineup(world, decisions)
+  if (l) {
+    a.call = l.call; a.side = snapshotSide(l.side)
+    add(items, 'meeting', `${l.event.text}\n${opponent}`)
+  }
+  if (injury) {
+    a.action = { kind: 'rest' }
+    add(items, 'notice', `${injury.name}: ${injury.daysLeft}일 남았습니다`, { from: 'medical', title: ROLE_TITLE.medical })
+  } else add(items, 'training', '오늘 할 훈련을 고릅니다')
+  if (g) add(items, 'game', opponent)
+  return a
 }
 
 function pend(world: World, items: AgendaItem[], kind: 'position' | 'consent' | 'trade' | 'choice', from: NpcRole): void {
@@ -202,7 +228,9 @@ export function canPlay(world: World): boolean {
 export async function runDay(world: World, decisions: Decisions): Promise<CareerEvent[]> {
   if (!canPlay(world)) throw new Error('아침 일정을 먼저 끝내야 합니다')
   const a = world.agenda!
-  const { report, events } = await stepDay(world, a.action ?? { kind: 'rest' }, decisions, { prepared: { call: a.call, mySide: a.side, coached: a.coached } })
+  const action: MyAction = a.action ?? { kind: 'rest' }
+  const { report, events } = a.intl !== undefined ? await stepIntlDay(world, action, decisions, { call: a.call, mySide: a.side })
+    : await stepDay(world, action, decisions, { prepared: { call: a.call, mySide: a.side, coached: a.coached } })
   a.stage = 'evening'; a.report = report
   // 저녁에 같은 종류의 대기 상태가 새로 생겨도 아침 항목이 되살아나지 않게
   for (const i of a.items) i.done = true
@@ -212,9 +240,12 @@ export async function runDay(world: World, decisions: Decisions): Promise<Career
 
 export const canNextDay = (world: World): boolean => world.agenda?.stage === 'evening' && currentItem(world) === null
 
-export function nextDay(world: World): void {
+/** 저녁을 끝낸다. 탈락했거나 대회가 끝난 날이면 대회를 마무리하고 그 소식을 돌려준다. */
+export function nextDay(world: World): CareerEvent[] {
   if (!canNextDay(world)) throw new Error('저녁 일정을 먼저 끝내야 합니다')
+  const intl = world.agenda!.intl !== undefined
   delete world.agenda
+  return intl && world.intl && (world.intl.champion || !todaysIntlGame(world)) ? concludeIntl(world) : []
 }
 
 /** 빠르게 넘기고, 이벤트 때문에 멈췄으면 그날의 저녁 일정을 띄운다. */
