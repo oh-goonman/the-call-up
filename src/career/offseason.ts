@@ -179,9 +179,10 @@ function startNextSeason(world: World): void {
   const rng = worldRng(world)
   world.year++; world.dayIndex = 0; world.phase = 'season'; world.offseasonWeek = 0
   world.scheduleSeed = Math.floor(rng.next() * 2 ** 32) >>> 0
-  world.schedule = buildSchedule(createRng(world.scheduleSeed))
+  world.calendar = 2
+  world.schedule = buildSchedule(createRng(world.scheduleSeed), 2, world.year)
   for (const k of Object.keys(world.standings)) world.standings[k] = { w: 0, l: 0, rs: 0, ra: 0 }
-  world.stats = {}; world.makeups = {}; world.postseason = null; world.allStars = null
+  world.stats = {}; world.makeups = {}; world.madeUp = {}; world.postseason = null; world.allStars = null
   const changed = Object.values(world.me.styleChanged).some(Boolean)
   for (const [id, st] of Object.entries(world.status)) {
     st.fatigue = 0; st.availableFromDay = -99; st.lastStartDay = -99 // 부상 일수는 그대로 이어진다

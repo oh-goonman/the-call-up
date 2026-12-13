@@ -2,6 +2,9 @@ import type { Level, Nationality } from '../data/teams'
 import type { Position } from '../sim/types'
 
 export const SEASON_START = { month: 3, day: 27 }
+/** 개방 구장 경기 하나의 확률. ppd 경기 전 순연, stop 경기 중 중단. legacy는 달력 2 이전 저장의 올해 시즌 */
+export const RAIN = { ppd: 0.015, stop: 0.01, legacy: 0.06 }
+export const MINOR_DOUBLEHEADER_INNINGS = 7
 export const GAMES_PER_LEVEL: Record<Level, number> = { MLB: 162, AAA: 150, AA: 138, 'A+': 120, A: 120, ROK: 60 }
 export const SERIES_LEN = 3
 export const SERIES_COUNT = 54

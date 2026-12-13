@@ -11,6 +11,9 @@ export type TeamGameSide = {
 }
 export type GameInput = {
   home: TeamGameSide; away: TeamGameSide; weather: Weather; postseason: boolean; condition?: Record<string, number>
+  innings?: number    // 정규 이닝(기본 9, 마이너 더블헤더 7)
+  stopAfter?: number  // 이 이닝을 마치고 비로 멈춘다
+  resume?: { inning: number; home: number; away: number; winner: string | null; loser: string | null } // 멈춘 곳부터 이어서
 }
 export type BattingLine = {
   pa: number; ab: number; h: number; d: number; t: number; hr: number; r: number; rbi: number
@@ -21,6 +24,8 @@ export type GameResult = {
   homeRuns: number; awayRuns: number; innings: number
   batting: Record<string, BattingLine>; pitching: Record<string, PitchingLine>; fieldingChances: Record<string, number>
   walkOff: 'HR' | 'other' | null
+  halted?: 'called' | 'suspended'  // 비: called는 그대로 끝, suspended는 나중에 이어서
+  winnerId: string | null; loserId: string | null
 }
 
 /** 2아웃 전 땅볼 아웃(병살 아님) 때 주자 이동. 밀리는 주자는 반드시 진루, 아니면 prob 확률로 진루. */
@@ -109,11 +114,19 @@ export function simulateGame(input: GameInput, rng: Rng): GameResult {
   for (const p of [...home.order, ...home.bench, ...away.order, ...away.bench])
     if (p.batStyles.s2 === 'guess') guess.set(p.id, pick(rng, s1Keys))
 
+  const reg = input.innings ?? 9, shift = 9 - reg // 작전·투수 교체의 이닝 기준은 9이닝 경기에 맞춰져 있다
   let inning = 1
+  let halted: GameResult['halted']
   let gameOver = false
   let walkOffKind: GameResult['walkOff'] = null
   let homerPlay = false // 끝내기 홈런이면 나머지 주자 득점도 인정
-  let winner: Player | null = null, loser: Player | null = null // 마지막으로 앞선 시점의 투수
+  let winner: string | null = null, loser: string | null = null // 마지막으로 앞선 시점의 투수 id
+  if (input.resume) {
+    const r = input.resume
+    inning = r.inning + 1; home.runs = r.home; away.runs = r.away; winner = r.winner; loser = r.loser
+  }
+  // 이어하기의 승패투수는 이번에 안 나왔을 수 있다. 그때는 줄을 만들지 않고 winnerId·loserId로만 알린다(줄이 있으면 출전이다)
+  const credit = (id: string, k: 'w' | 'l') => { const line = pitching[id]; if (line) line[k] = 1 }
 
   const pitchLimit = (s: Side) =>
     s.isStarter ? Math.min(s.plan.starterPitchLimit, 70 + s.pitcher.pitch!.stamina * 0.5) : 30
@@ -123,9 +136,9 @@ export function simulateGame(input: GameInput, rng: Rng): GameResult {
     if (!needsChange) return
     const avail = (id: string | null) => (id ? f.bullpen.find(p => p.id === id && !usedPitchers.has(p.id)) : undefined)
     let next: Player | undefined
-    if (inning >= 9 && lead > 0 && lead <= 3) next = avail(f.plan.closerId)
-    if (!next && (inning === 7 || inning === 8) && lead > 0) next = f.plan.setupIds.map(avail).find(Boolean)
-    if (!next && f.isStarter && inning <= 5) next = f.plan.longReliefIds.map(avail).find(Boolean)
+    if (inning >= reg && lead > 0 && lead <= 3) next = avail(f.plan.closerId)
+    if (!next && (inning === reg - 2 || inning === reg - 1) && lead > 0) next = f.plan.setupIds.map(avail).find(Boolean)
+    if (!next && f.isStarter && inning <= 5 - shift) next = f.plan.longReliefIds.map(avail).find(Boolean)
     if (!next) next = f.plan.bullpenOrder.filter(id => id !== f.plan.closerId).map(avail).find(Boolean)
     if (!next) next = f.bullpen.find(p => !usedPitchers.has(p.id))
     if (!next) return // 남은 투수가 없으면 현재 투수가 계속 던진다
@@ -144,15 +157,15 @@ export function simulateGame(input: GameInput, rng: Rng): GameResult {
     let outs = 0
     const bases: (Player | null)[] = [null, null, null]
     const diff = () => b.runs - f.runs
-    const walkOff = () => isBottom && inning >= 9 && home.runs > away.runs
+    const walkOff = () => isBottom && inning >= reg && home.runs > away.runs
 
     // 세이브 상황 9회 이후: 지치지 않았어도 마무리 투입
     const lead0 = f.runs - b.runs
-    const closer = inning >= 9 && lead0 >= 1 && lead0 <= 3 && f.plan.closerId
+    const closer = inning >= reg && lead0 >= 1 && lead0 <= 3 && f.plan.closerId
       ? f.bullpen.find(p => p.id === f.plan.closerId && !usedPitchers.has(p.id)) : undefined
-    if (closer) bringIn(f, closer, lead0, inning >= 10 ? 1 : 0)
+    if (closer) bringIn(f, closer, lead0, inning > reg ? 1 : 0)
 
-    if (inning >= 10 && !input.postseason) {
+    if (inning > reg && !input.postseason) {
       const prev = (batIdx.get(b)! + 8) % 9
       bases[1] = b.order[prev] // 연장 자동 주자: 직전 타순 타자
       charged.set(bases[1].id, f.pitcher)
@@ -167,7 +180,7 @@ export function simulateGame(input: GameInput, rng: Rng): GameResult {
       if (batter) bl(batter).rbi++
       pl(resp).r++
       if (diff() === 0) winner = loser = null
-      else if (diff() === 1) { winner = b.pitcher; loser = resp } // 이 점수로 앞섰다
+      else if (diff() === 1) { winner = b.pitcher.id; loser = resp.id } // 이 점수로 앞섰다
       if (walkOff() && !gameOver) { gameOver = true; walkOffKind = homerPlay ? 'HR' : 'other' }
     }
     const s2Mod = (p: Player, key: 'steal' | 'tactic' | 'advance' | 'dp') => BATTER_STYLES.s2[p.batStyles.s2].pa?.[key] ?? 1
@@ -181,7 +194,7 @@ export function simulateGame(input: GameInput, rng: Rng): GameResult {
       const lead = f.runs - b.runs
       changePitcher(f, lead, -diff(), bases.filter(Boolean).length)
 
-      const pinchOk = inning >= b.plan.pinch.fromInning && Math.abs(diff()) <= b.plan.pinch.maxRunDiff
+      const pinchOk = inning + shift >= b.plan.pinch.fromInning && Math.abs(diff()) <= b.plan.pinch.maxRunDiff
       // 대타
       if (pinchOk) {
         const cur = b.order[idx]
@@ -202,7 +215,7 @@ export function simulateGame(input: GameInput, rng: Rng): GameResult {
         }
       }
       // 대수비
-      if (inning >= f.plan.pinch.fromInning && lead > 0 && lead <= f.plan.pinch.maxRunDiff) {
+      if (inning + shift >= f.plan.pinch.fromInning && lead > 0 && lead <= f.plan.pinch.maxRunDiff) {
         for (const sub of f.plan.pinch.defenseSubs) {
           const slot = f.order.findIndex(p => p.id === sub.outId)
           const inP = f.bench.find(p => p.id === sub.inId)
@@ -211,7 +224,7 @@ export function simulateGame(input: GameInput, rng: Rng): GameResult {
       }
 
       const batter = b.order[idx]
-      const lateClose = inning >= 7 && Math.abs(diff()) <= 2
+      const lateClose = inning >= reg - 2 && Math.abs(diff()) <= 2
 
       // 도루
       if (bases[0] && !bases[1]) {
@@ -365,16 +378,17 @@ export function simulateGame(input: GameInput, rng: Rng): GameResult {
   /** MLB 기록 규칙의 승·패·세이브·홀드·완투·완봉. 블론세이브는 적지 않는다 */
   function decide(s: Side, other: Side) {
     const starter = s.used[0].p, last = s.used.at(-1)!
-    if (s.used.length === 1) { pl(starter).cg = 1; if (other.runs === 0) pl(starter).sho = 1 }
-    if (s.runs < other.runs) { pl(loser!).l = 1; return }
-    // 선발은 5이닝을 채워야 승리. 못 채우면 가장 오래 던진 구원 투수
-    const won = winner!.id === starter.id && pl(starter).outs < 15 && s.used.length > 1
-      ? s.used.slice(1).reduce((a, x) => (pl(x.p).outs > pl(a.p).outs ? x : a)).p : winner!
-    pl(won).w = 1
+    if (s.used.length === 1 && !input.resume) { pl(starter).cg = 1; if (other.runs === 0) pl(starter).sho = 1 }
+    if (s.runs < other.runs) { credit(loser!, 'l'); return }
+    // 선발은 5이닝(7이닝 경기는 4이닝)을 채워야 승리. 못 채우면 가장 오래 던진 구원 투수
+    const won = winner === starter.id && pl(starter).outs < (reg === 9 ? 15 : 12) && s.used.length > 1
+      ? s.used.slice(1).reduce((a, x) => (pl(x.p).outs > pl(a.p).outs ? x : a)).p.id : winner!
+    winner = won
+    credit(won, 'w')
     const close = (x: Side['used'][number]) => x.lead > 0 && (x.lead <= 3 || x.lead <= x.runners + 2)
     for (const x of s.used.slice(1)) {
       const l = pl(x.p)
-      if (x.p.id === won.id || l.outs === 0) continue
+      if (x.p.id === won || l.outs === 0) continue
       if (x === last) { if (x.lead > 0 && ((x.lead <= 3 && l.outs >= 3) || x.lead <= x.runners + 2 || l.outs >= 9)) l.sv = 1 }
       else if (close(x) && x.leftAhead) l.hld = 1
     }
@@ -390,11 +404,12 @@ export function simulateGame(input: GameInput, rng: Rng): GameResult {
 
   while (!gameOver) {
     playHalf(away, home, false)
-    if (!(inning >= 9 && home.runs > away.runs)) playHalf(home, away, true)
-    if (inning >= 9 && home.runs !== away.runs) break
+    if (!(inning >= reg && home.runs > away.runs)) playHalf(home, away, true)
+    if (inning >= reg && home.runs !== away.runs) break
+    if (inning === input.stopAfter) { halted = inning >= 5 && home.runs !== away.runs ? 'called' : 'suspended'; break }
     inning++
   }
 
-  decide(home, away); decide(away, home)
-  return { homeRuns: home.runs, awayRuns: away.runs, innings: inning, batting, pitching, fieldingChances, walkOff: walkOffKind }
+  if (halted !== 'suspended') { decide(home, away); decide(away, home) }
+  return { homeRuns: home.runs, awayRuns: away.runs, innings: inning, batting, pitching, fieldingChances, walkOff: walkOffKind, ...(halted && { halted }), winnerId: winner, loserId: loser }
 }

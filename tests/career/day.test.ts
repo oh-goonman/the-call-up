@@ -88,6 +88,8 @@ test('mySide를 복원하지 못하면 call을 적용한다', () => {
 
 test('(RF4) 시즌 전체: 우천 재편성·취소 후 경기 수·기록 합계가 맞고 한 클럽이 하루 3경기 이상 하지 않는다', () => {
   const w = newWorld(1)
+  // 더블헤더 임시 콜업을 끈다: 아래 합계는 선수 기록이 한 레벨에서만 쌓인다고 본다
+  for (const t of TEAMS) w.forty[t.id] = w.forty[t.id].filter(id => club(w, t.id).includes(id))
   const t0 = Date.now()
   let maxPerDay = 0
   for (let d = 0; d < w.schedule.length; d++) {

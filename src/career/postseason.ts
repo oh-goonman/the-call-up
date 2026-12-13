@@ -84,7 +84,7 @@ export function playPostseasonDay(world: World, o: { call?: ManagerCall; mySide?
   for (const s of st.series.filter(x => x.round === st.round && x.winner === null)) {
     const g = { level: 'MLB' as const, ...seriesGame(s) }
     const homeIsHigh = g.home === s.high
-    if (weatherFor(world.seed, world.year, day, g, false).rain) continue
+    if (weatherFor(world.seed, world.year, day, g, false, world.calendar).rain) continue
     const out = playScheduledGame(world, g, day, { makeup: false, postseason: true, call: o.call, mySide: o.mySide }) // 내 팀 쪽에만 적용된다
     if (!out) throw new Error(`포스트시즌 경기를 할 수 없습니다: ${g.home} vs ${g.away}`)
     for (const id of [...Object.keys(out.result.batting), ...Object.keys(out.result.pitching)]) played.add(id)

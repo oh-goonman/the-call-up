@@ -1,4 +1,7 @@
 import { expect, test } from 'vitest'
+import { playDay } from '../../src/career/day'
+import { recordGame } from '../../src/career/form'
+import { weatherFor, type ScheduledGame } from '../../src/career/schedule'
 import { clubKey } from '../../src/career/world'
 import { scheduleMonths, scheduleRows } from '../../src/ui/schedule'
 import { newWorld } from '../career/fixtures'
@@ -46,4 +49,35 @@ test('비로 밀려 다시 잡힌 경기는 그 날에 함께 보인다', () => 
   expect(at()).toMatchObject({ opponents: [], note: '이동일' })
   w.makeups[off] = [{ level: 'MLB', home: w.me.teamId, away: w.me.teamId === 'NYY' ? 'BOS' : 'NYY' }]
   expect(at()).toMatchObject({ note: '', opponents: [{ home: true, makeup: true }] })
+})
+
+test('비로 밀린 지난 경기: 원래 날은 우천 순연, 치른 날은 두 경기로 보인다', () => {
+  for (let seed = 1; seed < 800; seed++) {
+    const w = newWorld(seed); w.me.level = 'MLB'
+    const mine = (g: ScheduledGame) => g.level === 'MLB' && (g.home === w.me.teamId || g.away === w.me.teamId)
+    const rained = w.schedule.slice(0, 20).findIndex((d, i) => d.games.some(g => mine(g) && weatherFor(w.seed, w.year, i, g, false, w.calendar).rain))
+    if (rained < 0) continue
+    for (let day = 0; day < rained + 15; day++) { w.dayIndex = day; recordGame(w, playDay(w)) }
+    w.dayIndex = rained + 15
+    const rows = Array.from({ length: w.schedule[w.dayIndex].month - 2 }, (_, i) => scheduleRows(w, i + 3)).flat().filter(r => r.past)
+    const first = rows.find(r => r.day === rained)!
+    expect(first.opponents).toMatchObject([{ rain: true }])
+    expect(first.appearance).toBe('')
+    const made = rows.find(r => r.day > rained && r.opponents.some(o => o.makeup))!
+    expect(made.opponents.filter(o => !o.rain)).toHaveLength(made.appearance.split(' / ').length)
+    // 모든 지난 날: 치른 경기 수와 기록 수가 같다(부상으로 빠지면 기록이 없다)
+    for (const r of rows) if (r.appearance) expect(r.opponents.filter(o => !o.rain).length, r.date).toBe(r.appearance.split(' / ').length)
+    return
+  }
+  throw new Error('비 온 경기를 찾지 못했다')
+})
+
+test('비로 멈춘 경기는 원래 날에 서스펜디드, 치른 날에 이어하기로 보인다', () => {
+  const w = world()
+  const g = w.schedule[0].games.find(x => x.level === 'MLB' && (x.home === w.me.teamId || x.away === w.me.teamId))!
+  w.madeUp = { 1: [{ ...g, from: 0, resume: { inning: 3, home: 1, away: 0, winner: null, loser: null, innings: 9, appeared: [] } }] }
+  w.dayIndex = 3
+  const [a, b] = scheduleRows(w, 3)
+  expect(a.opponents).toMatchObject([{ suspended: true, resume: false }])
+  expect(b.opponents.map(o => o.resume)).toContain(true)
 })

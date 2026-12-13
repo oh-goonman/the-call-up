@@ -7,12 +7,12 @@ const MONTH_TEMP: Record<number, number> = { 3: 8, 4: 11, 5: 16, 6: 22, 7: 25, 8
 const CLIMATE_ADJ: Record<Climate, number> = { cold: 0, mild: 3, hot: 7 }
 export const INDOOR: Weather = { tempC: 22, windOut: 0, rain: false, indoor: true }
 
-export function rollWeather(rng: Rng, team: Team, month: number): Weather {
+export function rollWeather(rng: Rng, team: Team, month: number, rainRate = 0.06): Weather {
   if (team.roof !== 'open') return { ...INDOOR }
   return {
     tempC: Math.round(normal(rng, (MONTH_TEMP[month] ?? 20) + CLIMATE_ADJ[team.climate], 4)),
     windOut: rng.next() * 2 - 1,
-    rain: rng.next() < 0.06,
+    rain: rng.next() < rainRate,
     indoor: false,
   }
 }

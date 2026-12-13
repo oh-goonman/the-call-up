@@ -136,6 +136,8 @@ export type World = {
   clubs: Record<ClubKey, string[]>; standings: Record<ClubKey, Standing>
   stats: Record<string, StatLine>
   makeups: Record<number, ScheduledGame[]>
+  madeUp?: Record<number, ScheduledGame[]> // 올해 치른 순연·이어하기 경기(일정 화면용)
+  calendar?: 2                             // 일정·우천 규칙. 옛 저장은 다음 시즌부터 붙는다
   me: MyState
   draftOrder: string[]                     // 30개 팀 id, 지명 순서
   freeAgents: string[]                     // 자유계약 풀(어느 클럽에도 속하지 않은 선수 id)
@@ -273,7 +275,7 @@ export function createWorld(input: { seed: number; me: MyPlayerInput }): World {
   const world: World = {
     version: SAVE_VERSION, seed: input.seed, rngState: 0, scheduleSeed,
     year: 2027, dayIndex: 0, phase: 'season', offseasonWeek: 0,
-    players, status, forty, clubs, standings, stats: {}, makeups: {}, parks: {},
+    players, status, forty, clubs, standings, stats: {}, makeups: {}, madeUp: {}, parks: {},
     me: {
       playerId: me.id, teamId: team.id, level, popularity: 20, teamSince: 2027, pendingTrade: null, seasons: [], awards: [],
       routine: { gameDay: isP ? { kind: 'pitching' } : { kind: 'batting' }, offDay: { kind: 'rest' } },
@@ -281,7 +283,7 @@ export function createWorld(input: { seed: number; me: MyPlayerInput }): World {
       agent, talks: [], entry, earningsK: Math.round(entry.bonusK * (1 - agent.feePct / 100)), payments: [], seasonContract: null, extensionAsked: 0, freeAgent: false, choice: null,
     },
     draftOrder, freeAgents: [], waivers: [], npcs: {}, postseason: null, allStars: null, lastAwards: null, extraPicks: [], cbtPenalty: [], qoK: 0, news: [],
-    schedule: buildSchedule(createRng(scheduleSeed)),
+    calendar: 2, schedule: buildSchedule(createRng(scheduleSeed), 2, 2027),
   }
   const club = teamDisplayName(team.id, level)
   addNews(world, entry.kind === 'draft' ? `${club}에 전체 ${entry.pick}순위(${entry.round}라운드)로 지명되어 입단했습니다`

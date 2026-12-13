@@ -9,7 +9,7 @@ import { requestPosition } from '../../career/positions'
 import { respondTrade } from '../../career/trade'
 import { POSITION_KO } from '../../career/rules'
 import { validateAction } from '../../career/training'
-import type { DayReport } from '../../career/day'
+import type { DayReport, MyGameReport } from '../../career/day'
 import type { MyAction } from '../../career/world'
 import { npcOf, ROLE_KO } from '../../npc/state'
 import type { FieldPosition } from '../../sim/types'
@@ -22,6 +22,14 @@ const KINDS = Object.keys(ACTION_KO) as MyAction['kind'][]
 const FIELD: FieldPosition[] = ['C', '1B', '2B', '3B', 'SS', 'LF', 'CF', 'RF']
 const FAST: [FastMode, string][] = [['nextGame', '다음 경기까지'], ['week', '1주'], ['nextEvent', '다음 이벤트까지'], ['seasonEnd', '시즌 끝까지']]
 
+/** 점수 뒤에 붙는 설명: 비로 멈췄는지, 정규 이닝과 다른지 */
+function gameNote(g: MyGameReport): string {
+  const scheduled = g.scheduled ?? 9
+  if (g.halted) return ` (${g.innings}회 ${g.halted === 'called' ? '강우 콜드' : '비로 일시정지'})`
+  if (g.innings > scheduled) return ` (${g.innings}회)`
+  return scheduled < 9 ? ` (${scheduled}이닝 경기)` : ''
+}
+
 function lastResult(r: DayReport | null | undefined, date?: string): HTMLElement | null {
   if (!r?.myGame) return null
   const g = r.myGame
@@ -30,7 +38,7 @@ function lastResult(r: DayReport | null | undefined, date?: string): HTMLElement
   if (g.postponed) return h('p', {}, `${date}: 우천으로 경기가 연기됐습니다.`)
   const score = `${name(g.away)} ${g.awayRuns} : ${g.homeRuns} ${name(g.home)}`
   const line = g.bat ? formatBatLine(g.bat) : g.pitch ? formatPitchLine(g.pitch) : '출전하지 않았습니다'
-  return h('p', {}, `${date}: ${score}${g.innings > 9 ? ` (${g.innings}회)` : ''} — ${line}`)
+  return h('p', {}, `${date}: ${score}${gameNote(g)} — ${line}`)
 }
 
 

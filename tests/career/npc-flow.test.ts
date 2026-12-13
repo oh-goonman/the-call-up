@@ -109,8 +109,9 @@ test('신뢰도: 코치 면담 +1, 멀쩡한 휴식 −0.2, 포지션 수락 +2�
   expect(npcOf(w, 'coach').trust).toBeCloseTo(51)
   await stepDay(w, REST, ruleDecisions, { fast: true })
   expect(npcOf(w, 'coach').trust).toBeCloseTo(50.8)
+  const before = npcOf(w, 'manager').trust
   w.me.pendingOffer = { kind: 'expand', position: '1B', reason: 'opportunity' }; respondPosition(w, true)
-  expect(npcOf(w, 'manager').trust).toBeGreaterThanOrEqual(52)
+  expect(npcOf(w, 'manager').trust).toBeCloseTo(before + 2)
   const t = npcOf(w, 'manager').trust
   w.me.pendingOffer = { kind: 'expand', position: '1B', reason: 'opportunity' }; respondPosition(w, false)
   expect(npcOf(w, 'manager').trust).toBeCloseTo(t - 3)

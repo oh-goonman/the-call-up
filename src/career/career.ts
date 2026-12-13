@@ -71,7 +71,7 @@ export function dayBrief(world: World): DayBrief {
   const game = tg ? {
     opponent: teamDisplayName(tg.g.home === me.teamId ? tg.g.away : tg.g.home, tg.g.level),
     home: tg.g.home === me.teamId,
-    weather: weatherFor(world.seed, world.year, world.dayIndex, tg.g, tg.makeup),
+    weather: weatherFor(world.seed, world.year, world.dayIndex, tg.g, tg.makeup, world.calendar),
   } : null
   return {
     dayIndex: world.dayIndex, ...dateOfDay(world.dayIndex), phase: world.phase, teamId: me.teamId, level: me.level,
@@ -104,7 +104,7 @@ export async function askLineup(world: World, decisions: Decisions): Promise<{ c
     ids = intlSideIds(world); npcTeam = intlTeamId(myNation(world)); day = intlGameDay(world)
   } else {
     const tg = todaysGame(world)
-    if (!tg || weatherFor(world.seed, world.year, world.dayIndex, tg.g, tg.makeup).rain) return null
+    if (!tg || weatherFor(world.seed, world.year, world.dayIndex, tg.g, tg.makeup, world.calendar).rain) return null
   }
   try { side = npcTeam ? buildSideFrom(world, ids!, npcTeam, day) : buildSide(world, me.teamId, me.level, day) } catch { return null }
   const batter = (p: Player, position: Position) => ({

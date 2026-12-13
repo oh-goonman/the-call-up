@@ -34,7 +34,7 @@ export function fromJson(text: string): LoadResult {
   if (!isObj(status) || !Object.keys(players).every(id => { const s = status[id]; return isObj(s) && typeof s.proSeasons === 'number' })) return { ok: false, reason: 'invalid' }
   if (!Object.values(clubs).every(ids => Array.isArray(ids) && ids.every(id => typeof id === 'string' && id in players))) return { ok: false, reason: 'invalid' }
   const world = raw as unknown as World
-  world.schedule = buildSchedule(createRng(world.scheduleSeed))
+  world.schedule = buildSchedule(createRng(world.scheduleSeed), world.calendar, world.year)
   return { ok: true, world }
 }
 
