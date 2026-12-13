@@ -11,10 +11,16 @@ export type Roof = 'open' | 'retractable' | 'dome'
 export type Climate = 'cold' | 'mild' | 'hot'
 export type Team = {
   id: string; nameKo: string; league: 'AL' | 'NL'; division: 'East' | 'Central' | 'West'; roof: Roof; climate: Climate
+  tz: number // 동부 기준 서쪽으로 몇 시간
 }
 
+const WEST: Record<string, number> = {
+  CWS: 1, KC: 1, MIN: 1, HOU: 1, TEX: 1, CHC: 1, MIL: 1, STL: 1,
+  COL: 2, ARI: 2,
+  ATH: 3, LAA: 3, SEA: 3, LAD: 3, SD: 3, SF: 3,
+}
 const t = (id: string, nameKo: string, league: Team['league'], division: Team['division'], roof: Roof, climate: Climate): Team =>
-  ({ id, nameKo, league, division, roof, climate })
+  ({ id, nameKo, league, division, roof, climate, tz: WEST[id] ?? 0 })
 
 export const TEAMS: readonly Team[] = [
   t('BAL', '볼티모어 오리올스', 'AL', 'East', 'open', 'mild'),

@@ -61,3 +61,16 @@ export function findMakeupDay(schedule: ScheduleDay[], fromDay: number, g: Sched
   }
   return null
 }
+
+/** 그날 MLB 경기장과 직전 MLB 경기장의 시차(시간). 어느 쪽이 없으면 0. 순연 경기는 보지 않는다. */
+export function travelHours(schedule: ScheduleDay[], day: number, teamId: string): number {
+  const venue = (d: number) => schedule[d]?.games.find(g => g.level === 'MLB' && (g.home === teamId || g.away === teamId))?.home
+  const tz = (id: string) => TEAMS.find(t => t.id === id)!.tz
+  const today = venue(day)
+  if (!today) return 0
+  for (let d = day - 1; d >= 0; d--) {
+    const last = venue(d)
+    if (last) return Math.abs(tz(today) - tz(last))
+  }
+  return 0
+}

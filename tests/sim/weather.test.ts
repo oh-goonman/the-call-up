@@ -2,7 +2,7 @@ import { createRng } from '../../src/sim/rng'
 import type { Roof, Team } from '../../src/data/teams'
 import { rollWeather, hrMultiplier } from '../../src/sim/weather'
 
-const team = (roof: Roof): Team => ({ id: 'X', nameKo: 'x', league: 'AL', division: 'East', roof, climate: 'hot' })
+const team = (roof: Roof): Team => ({ id: 'X', nameKo: 'x', league: 'AL', division: 'East', roof, climate: 'hot', tz: 0 })
 test('지붕 구장은 비·바람·보정 없음', () => {
   const r = createRng(1)
   for (const roof of ['dome', 'retractable'] as const) for (let i = 0; i < 100; i++) {

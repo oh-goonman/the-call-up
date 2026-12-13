@@ -4,7 +4,8 @@ import type { InjurySpec } from './world'
 import type { Weather } from '../sim/weather'
 import { applyManagerCall, buildSide, restoreSide, type ManagerCall, type SideSnapshot } from './lineup'
 import { injuryRisk } from './medical'
-import { findMakeupDay, weatherFor, type ScheduledGame } from './schedule'
+import { TRAVEL_FATIGUE, TRAVEL_MIN_HOURS } from './rules'
+import { findMakeupDay, travelHours, weatherFor, type ScheduledGame } from './schedule'
 import { accrueDay } from './roster'
 import { conditionDelta, midpointDays, pitcherRest, rollInjury } from './status'
 import { addBatting, addPitching, clubKey, emptyStat, statOf, worldRng, type World, type SeasonLine } from './world'
@@ -155,6 +156,12 @@ export function playDay(world: World, o: { call?: ManagerCall; mySide?: SideSnap
       if (!report.myGame) report.myGame = game
       else report.myGame2 = game // 순연 경기가 겹친 날
     }
+  }
+
+  // 장거리 이동: 그날 경기 전에 MLB 선수 피로가 오른다
+  for (const g of entry?.games ?? []) if (g.level === 'MLB') for (const t of [g.home, g.away]) {
+    if (travelHours(world.schedule, day, t) < TRAVEL_MIN_HOURS) continue
+    for (const id of world.clubs[clubKey(t, 'MLB')]) { const st = world.status[id]; st.fatigue = clamp(st.fatigue + TRAVEL_FATIGUE, 0, 100) }
   }
 
   const makeups = world.makeups[day] ?? []

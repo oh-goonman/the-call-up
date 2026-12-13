@@ -13,6 +13,8 @@ export const isTravelAfter = (k: number): boolean => k % 5 === 1 || k % 5 === 3
 export const ROSTER_SIZE = 26
 export const ROSTER_FORTY = 40
 export const ACTIVE_SIZE = 26
+export const TRAVEL_MIN_HOURS = 2 // MLB 경기장이 이만큼 이상 시차가 나는 곳으로 바뀌면
+export const TRAVEL_FATIGUE = 5
 export const SEPTEMBER = 9 // 9월부터 정규시즌 끝까지 투수·야수 1명씩 확장
 export const PITCHER_ACTIVE_MAX = 13
 export const IL_MIN_DAYS = { hitter: 10, pitcher: 15 } as const
