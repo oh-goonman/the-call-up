@@ -12,6 +12,7 @@ import type { MyAction, World } from '../career/world'
 import { saveWorld, type KeyValueStore } from '../save'
 import { h } from './dom'
 import { markRead, STOP_KO, unread } from './format'
+import { progressDone, progressStart } from './progress'
 import { renderAgent } from './screens/agent'
 import { renderContract } from './screens/contract'
 import { renderCreate } from './screens/create'
@@ -62,7 +63,6 @@ export function mountApp(root: HTMLElement, store: KeyValueStore): void {
       const body = { day: renderDay, records: renderRecords, league: renderLeague, roster: renderRoster, market: renderMarket, contract: renderContract, agent: renderAgent, inbox: renderInbox, settings: renderSettings }[ui.screen]
       root.append(body(ctx))
     }
-    if (ui.busy) root.append(h('p', { className: 'note' }, '진행 중…'))
     if (ui.message) root.append(h('p', { className: 'msg', role: 'status' }, ui.message))
   }
   const go = (screen: Screen) => { if (ui.busy) return; ui.screen = screen; ui.message = ''; render() }
@@ -74,8 +74,10 @@ export function mountApp(root: HTMLElement, store: KeyValueStore): void {
   }))
   const run = async (fn: () => Promise<void>) => {
     if (ui.busy) return
-    ui.busy = true; ui.message = ''; render()
-    try { await fn(); await autosave() } catch (e) { ui.message = e instanceof Error ? e.message : String(e) }
+    ui.busy = true; ui.message = ''; render(); progressStart()
+    // 시뮬레이션은 화면을 붙잡으므로 표시를 먼저 그리게 한 번 쉰다
+    await new Promise(r => setTimeout(r, 30))
+    try { await fn(); await autosave(); progressDone(true) } catch (e) { ui.message = e instanceof Error ? e.message : String(e); progressDone(false) }
     ui.busy = false; render()
   }
   const take = (events: CareerEvent[] = [], note = '') => {
