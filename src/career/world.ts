@@ -152,7 +152,7 @@ export type World = {
   parks?: Record<string, string>           // 구단별 마지막 MLB 경기장(이동 피로)
   expanded?: string[]                      // 9월 확장 로스터로 올린 선수(포스트시즌 전에 지운다)
   qoK: number                              // 이번 비시즌 퀄리파잉 오퍼 금액, 정산 전에는 0
-  news: NewsItem[]                         // 최대 200개, 오래된 것부터 버린다
+  news: NewsItem[]                         // 최대 400개, 전환점이 아닌 오래된 것부터 버린다
   schedule: ScheduleDay[]                  // 저장하지 않음(scheduleSeed로 다시 만든다)
   agenda?: Agenda                          // 진행 중인 오늘 일정
   intl?: IntlState                         // 진행 중인 국제전(phase는 offseason 그대로)
@@ -160,7 +160,7 @@ export type World = {
   intlTired?: true                         // WBC에 참가해 다음 시즌을 피로가 쌓인 채 시작한다
 }
 
-const NEWS_LIMIT = 200
+const NEWS_LIMIT = 400
 
 export const emptyBat = (): BattingLine => ({ pa: 0, ab: 0, h: 0, d: 0, t: 0, hr: 0, r: 0, rbi: 0, bb: 0, hbp: 0, k: 0, sb: 0, cs: 0, sh: 0, sf: 0, ph: 0 })
 export const emptyPitch = (): PitchingLine => ({ outs: 0, h: 0, r: 0, bb: 0, k: 0, hr: 0, hbp: 0, pitches: 0, bf: 0, w: 0, l: 0, sv: 0, hld: 0, cg: 0, sho: 0 })
@@ -194,7 +194,7 @@ export function statOf(world: World, id: string): StatLine {
 /** turning: 커리어의 전환점. 소식함에는 이것만 나온다 */
 export function addNews(world: World, text: string, kind?: NewsItem['kind'], turning?: boolean): void {
   world.news.push({ year: world.year, dayIndex: world.dayIndex, text, ...(kind && { kind }), ...(turning && { turning }) })
-  if (world.news.length > NEWS_LIMIT) world.news.splice(0, world.news.length - NEWS_LIMIT)
+  while (world.news.length > NEWS_LIMIT) world.news.splice(Math.max(0, world.news.findIndex(n => !n.turning)), 1)
 }
 
 export function clubOf(world: World, id: string): ClubKey {

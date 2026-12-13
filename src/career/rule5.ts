@@ -1,9 +1,9 @@
-import { LEVELS, TEAMS } from '../data/teams'
+import { LEVELS, TEAMS, teamDisplayName } from '../data/teams'
 import { retarget } from './my-contract'
 import { overall } from './overall'
 import { addToForty, bestMinor, canSendDown, removeFromForty } from './roster'
 import { RULE5_YEARS_OLD, RULE5_YEARS_YOUNG, RULE5_YOUNG_AGE } from './rules'
-import { clubKey, clubOf, offForty, type World } from './world'
+import { addNews, clubKey, clubOf, offForty, type World } from './world'
 
 export function rule5Eligible(world: World, id: string): boolean {
   if (!offForty(world, id)) return false
@@ -60,6 +60,8 @@ export function runRule5(world: World): { id: string; from: string; to: string }
         me.pendingTrade = me.pendingConsent = me.pendingOffer = null
         retarget(world)
       }
+      // 내가 얽힌 지명은 호출하는 쪽(noteRule5)이 알린다
+      if (id !== me.playerId && from !== me.teamId && to !== me.teamId) addNews(world, `룰5 지명: ${teamDisplayName(from, 'MLB')} → ${teamDisplayName(to, 'MLB')} — ${world.players[id].name}`, 'transfer')
       pool.splice(pool.indexOf(id), 1)
       picks.push({ id, from, to })
       break

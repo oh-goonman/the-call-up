@@ -1,9 +1,9 @@
-import { LEVELS, TEAMS, type Level } from '../data/teams'
+import { LEVELS, TEAMS, teamDisplayName, type Level } from '../data/teams'
 import { addRookie } from './growth'
 import { overall } from './overall'
 import { settleQo } from './qo'
 import { addToForty, removeFromForty } from './roster'
-import { clubKey, worldRng, type Contract, type World } from './world'
+import { addNews, clubKey, worldRng, type Contract, type World } from './world'
 
 const isP = (world: World, id: string): boolean => world.players[id].position === 'P'
 
@@ -62,11 +62,17 @@ export function signFreeAgent(world: World, teamId: string, faId: string, contra
   if (!out) throw new Error(`대체할 선수가 없습니다: ${teamId}`)
   for (const l of LEVELS) { const c = world.clubs[clubKey(teamId, l)], i = c.indexOf(out); if (i >= 0) c[i] = faId }
   const f = world.forty[teamId], i = f.indexOf(out)
-  if (i >= 0) f[i] = faId
+  if (i >= 0) {
+    f[i] = faId
+    addNews(world, `방출: ${teamDisplayName(teamId, 'MLB')} — ${world.players[out].name}`, 'transfer')
+  }
   world.waivers = world.waivers.filter(w => w.id !== out)
   world.freeAgents.splice(world.freeAgents.indexOf(faId), 1); world.freeAgents.push(out)
   const so = world.status[out], sf = world.status[faId]
   so.contract = null; sf.contract = contract; sf.outrighted = false
-  if (contract) settleQo(world, faId, teamId) // 마이너 흡수는 보상 대상이 아니다
+  if (contract) { // 마이너 흡수는 소식도 보상도 없다
+    addNews(world, `FA 계약: ${teamDisplayName(teamId, 'MLB')} — ${world.players[faId].name} (${contract.yearsLeft}년, 연봉 ${Math.round(contract.salaryK / 10)}만 달러)`, 'transfer')
+    settleQo(world, faId, teamId)
+  }
   return { released: out }
 }

@@ -1,9 +1,10 @@
+import { teamDisplayName } from '../data/teams'
 import { retarget } from './my-contract'
 import { overall } from './overall'
 import { CLAIM_MARGIN, DFA_DAYS, OUTRIGHT_REFUSE_SERVICE } from './rules'
 import { addToForty, bestMinor, exchangeMlbAaa, isActiveMlb, removeFromForty, serviceYears, swapPlayers } from './roster'
 import type { CareerEvent } from './events'
-import { clubKey, type Waiver, type World } from './world'
+import { addNews, clubKey, type Waiver, type World } from './world'
 
 /** MLB 선수를 방출 대기(DFA)시킨다: 같은 종류 마이너 최고 선수와 자리를 바꿔 AAA 이하로 내려가고 40인에서 빠진다. */
 export function dfa(world: World, teamId: string, id: string): { replacement: string } {
@@ -51,6 +52,7 @@ export function resolveWaivers(world: World, o: { all?: boolean } = {}): { claim
       addToForty(world, c.claimant, w.id)
       claimed.push({ id: w.id, to: c.claimant })
       if (w.id === world.me.playerId) { world.me.pendingOffer = null; world.me.pendingConsent = null; retarget(world) }
+      else addNews(world, `웨이버 영입: ${teamDisplayName(w.teamId, 'MLB')} → ${teamDisplayName(c.claimant, 'MLB')} — ${world.players[w.id].name}`, 'transfer')
     } else { world.status[w.id].outrighted = true; outrighted.push(w.id) }
   }
   return { claimed, outrighted }

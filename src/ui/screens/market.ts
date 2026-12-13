@@ -12,7 +12,7 @@ export function renderMarket(ctx: Ctx): HTMLElement {
     h('h2', {}, '이적시장'),
     h('div', { className: 'cols' }, h('div', {},
     h('h3', {}, '이적 소식'),
-    news.length ? h('ul', { className: 'news' }, ...news.map(n => h('li', {}, `${n.year}년 ${formatDate(n.dayIndex)} — ${n.text}`))) : h('p', {}, '이적 소식이 없습니다.'),
+    news.length ? h('div', { className: 'scroll' }, h('ul', { className: 'news' }, ...news.map(n => h('li', {}, `${n.year}년 ${formatDate(n.dayIndex)} — ${n.text}`)))) : h('p', {}, '이적 소식이 없습니다.'),
     ), h('div', {},
     h('h3', {}, 'FA 시장 (상위 15명)'),
     fa.length ? table(['이름', '포지션', '나이', '종합', '희망 연봉'], fa.map(r => [r.name, r.position, r.age, r.ovr, formatSalary(r.ask)])) : h('p', {}, '지금은 FA 선수가 없습니다.'),

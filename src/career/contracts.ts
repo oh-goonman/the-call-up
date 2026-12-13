@@ -1,5 +1,5 @@
 import { createRng, hashSeed } from '../sim/rng'
-import { TEAMS } from '../data/teams'
+import { TEAMS, teamDisplayName } from '../data/teams'
 import { defaultChoice, expireMine } from './choices'
 import { releaseToPool } from './freeagents'
 import { marketValue } from './market'
@@ -27,7 +27,7 @@ export function settleContracts(world: World): ContractResult {
   const release = (id: string, team: string, salary: number, kind: string) => {
     releaseToPool(world, team, id)
     r.freeAgents.push(id)
-    out.push({ id, salary, text: `${world.players[id].name} 선수가 ${kind}로 자유계약 선수가 되었습니다` })
+    out.push({ id, salary, text: `방출: ${teamDisplayName(team, 'MLB')} — ${world.players[id].name} (${kind})` })
   }
 
   /** 내 선수는 40인 밖이어도 정산한다. 옵트아웃·옵션은 선택지가 된다. */
@@ -100,7 +100,7 @@ export function settleContracts(world: World): ContractResult {
       }
     }
   }
-  out.sort((a, b) => b.salary - a.salary || (a.id < b.id ? -1 : 1))
-  for (const o of out.slice(0, 10)) addNews(world, o.text, 'transfer')
+  out.sort((a, b) => a.salary - b.salary || (a.id < b.id ? -1 : 1)) // 화면은 최신이 위라 고액 선수가 맨 위에 온다
+  for (const o of out) addNews(world, o.text, 'transfer')
   return r
 }

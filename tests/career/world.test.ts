@@ -62,12 +62,12 @@ test('초기 상태와 월드는 JSON으로 저장 가능', () => {
   expect(w.schedule.length).toBeGreaterThan(180)
   expect(JSON.parse(JSON.stringify(w))).toEqual(w)
 })
-test('statOf는 없으면 만들어 돌려주고 같은 객체를 쓴다, addNews는 200개로 자른다', () => {
+test('statOf는 없으면 만들어 돌려주고 같은 객체를 쓴다, addNews는 400개로 자른다', () => {
   const w = newWorld(1)
   const s = statOf(w, 'x'); s.g = 3
   expect(statOf(w, 'x').g).toBe(3)
-  for (let i = 0; i < 250; i++) addNews(w, `n${i}`)
-  expect(w.news).toHaveLength(200); expect(w.news.at(-1)!.text).toBe('n249')
+  for (let i = 0; i < 450; i++) addNews(w, `n${i}`)
+  expect(w.news).toHaveLength(400); expect(w.news.at(-1)!.text).toBe('n449')
 })
 test('overall: 99/1 경계와 투수·타자 구분', () => {
   const r = createRng(1)
