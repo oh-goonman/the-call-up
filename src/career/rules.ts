@@ -98,7 +98,7 @@ export const DRAFT_AGE: [number, number] = [18, 22]
 export const INTL_AGE: [number, number] = [16, 24]
 export const INTL_BONUS_MIN_K = 10
 export const INTL_BONUS_MAX_K = 5_000
-export const DRAFT_SCORE_SD = 3
+export const DRAFT_SCORE_SD = 15             // 내 입단 평가: 작을수록 능력치 차이가 순위·계약금에 크게 반영된다
 export const DRAFT_TOP_BONUS = 8             // 1순위 신인 평균 = ROK 평균 + 이 값
 export const DRAFT_LAST_BONUS = -8           // 마지막 순위. 사이는 선형
 export const INTL_AGE_NEW: [number, number] = [16, 18]

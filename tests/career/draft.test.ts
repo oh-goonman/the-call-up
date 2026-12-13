@@ -1,3 +1,5 @@
+import { createMyPlayer } from '../../src/career/generate'
+import { createRng } from '../../src/sim/rng'
 import { entryFor, initialDraftOrder, runAmateurDraft, runIntlSigning, slotBonusK } from '../../src/career/draft'
 import { overall } from '../../src/career/overall'
 import { rosterProblems } from '../../src/career/roster'
@@ -142,5 +144,12 @@ test('국제 계약: 팀당 5명, USA 없음, 16~18세', () => {
   for (const x of intl) {
     const p = w.players[x.id]
     expect(p.nationality).not.toBe('USA'); expect(p.age).toBeGreaterThanOrEqual(16); expect(p.age).toBeLessThanOrEqual(18)
+  }
+})
+test('능력치를 다시 뽑아도 계약금은 비슷한 범위에 있다', () => {
+  for (const nationality of ['KOR', 'USA'] as const) for (const me of [hitterInput, pitcherInput]) {
+    const bonus = Array.from({ length: 400 }, (_, s) => entryFor(createMyPlayer(createRng(s + 1), { ...me, nationality }, 'A'), 'A').bonusK).sort((a, b) => a - b)
+    expect(bonus[380] / bonus[20], `${nationality} ${me.position} 90%`).toBeLessThanOrEqual(2.5)
+    expect(bonus[399] / bonus[0], `${nationality} ${me.position} 전체`).toBeLessThanOrEqual(8)
   }
 })
