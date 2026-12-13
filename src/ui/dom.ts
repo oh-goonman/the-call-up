@@ -16,5 +16,5 @@ export function h(tag: string, props: Record<string, unknown> = {}, ...children:
 }
 
 // 좁은 화면에서는 표만 옆으로 밀 수 있게 감싼다
-export const table = (head: string[], rows: (string | number | Node)[][]): HTMLElement =>
+export const table = (head: (string | Node)[], rows: (string | number | Node)[][]): HTMLElement =>
   h('div', { className: 'scroll' }, h('table', {}, h('thead', {}, h('tr', {}, ...head.map(t => h('th', {}, t)))), h('tbody', {}, ...rows.map(r => h('tr', {}, ...r.map(c => h('td', {}, c instanceof Node ? c : String(c))))))))

@@ -21,6 +21,18 @@ const HITTER: [string, (s: StatLine) => string | number][] = [
 ]
 const totalBases = (s: StatLine) => s.bat.h + s.bat.d + 2 * s.bat.t + 3 * s.bat.hr
 
+// 같은 약자라도 투수 기록은 맞은 쪽 뜻이라 따로 둔다
+const HITTER_TIPS: Record<string, string> = {
+  G: '경기', PA: '타석', AB: '타수', R: '득점', H: '안타', '2B': '2루타', '3B': '3루타', HR: '홈런', RBI: '타점',
+  BB: '볼넷', HBP: '몸에 맞는 공', SO: '삼진', SB: '도루 성공', CS: '도루 실패',
+  AVG: '타율 (안타 ÷ 타수)', OBP: '출루율', SLG: '장타율', OPS: '출루율 + 장타율',
+}
+const PITCHER_TIPS: Record<string, string> = {
+  W: '승', L: '패', ERA: '평균자책점 (9이닝당 자책점)', G: '경기', GS: '선발 등판', CG: '완투', SHO: '완봉', SV: '세이브', HLD: '홀드',
+  IP: '투구 이닝 (소수점 뒤는 아웃 수)', H: '피안타', R: '실점', ER: '자책점', HR: '피홈런', BB: '볼넷 허용', HBP: '몸에 맞는 공', SO: '탈삼진',
+  WHIP: '이닝당 출루 허용 (피안타 + 볼넷) ÷ 이닝', 'K/9': '9이닝당 탈삼진',
+}
+
 const DECISIONS = ['W', 'L', 'CG', 'SHO', 'SV', 'HLD']
 const PITCHER: [string, (s: StatLine) => string | number][] = [
   ['W', s => s.pitch.w], ['L', s => s.pitch.l], ['ERA', s => per(s.pitch.r * 27, s.pitch.outs)], ['G', s => s.g], ['GS', s => s.gs],
@@ -52,8 +64,9 @@ function lines(world: World): Line[] {
   })
 }
 
-export function recordTables(world: World): { head: string[]; season: Row[]; career: Row[]; post: Row[]; intl: Row[] } {
-  const cols = world.players[world.me.playerId].position === 'P' ? PITCHER : HITTER
+export function recordTables(world: World): { head: string[]; tips: Record<string, string>; season: Row[]; career: Row[]; post: Row[]; intl: Row[] } {
+  const isP = world.players[world.me.playerId].position === 'P'
+  const cols = isP ? PITCHER : HITTER
   const cells = (s: StatLine, partial: boolean) => cols.map(([name, get]) => (partial && DECISIONS.includes(name) ? '-' : get(s)))
   const all = lines(world)
   const label = (level: Level | null) => (level === null ? '-' : level === 'MLB' ? 'MLB' : LEVEL_NAME_KO[level])
@@ -67,6 +80,7 @@ export function recordTables(world: World): { head: string[]; season: Row[]; car
   const team = (id: string) => TEAMS.find(t => t.id === id)?.nameKo ?? id
   return {
     head: cols.map(c => c[0]),
+    tips: isP ? PITCHER_TIPS : HITTER_TIPS,
     intl: (world.me.intl ?? []).map(l => [l.year, TOURNAMENT_KO[l.kind], NATIONALITY_KO[l.nation], INTL_RESULT_KO[l.result], ...cells(l.stat, false)]),
     post: (world.me.postSplits ?? []).map(l => [l.year, team(l.teamId), ...cells(l.stat, false)]),
     season: all.map(l => [l.year, team(l.teamId), label(l.level), ...cells(l.stat, l.partial)]),

@@ -76,6 +76,9 @@
       dl.summary dd { margin: 2px 0 0; font-weight: 600; color: var(--gray-1000) }
       th, td { text-align: left; padding: 10px 10px 10px 0; border-bottom: 1px solid var(--gray-100) }
       th:last-child, td:last-child { padding-right: 0 }
+      th abbr { cursor: help; text-decoration: underline dotted; text-underline-offset: 3px }
+      .tip { position: fixed; z-index: 20; max-width: min(260px, calc(100vw - 16px)); padding: 6px 10px; border-radius: 8px; background: var(--gray-1000); color: #fff; font-size: 14px; line-height: 20px; box-shadow: 0 6px 20px rgb(20 26 36 / .24); pointer-events: none }
+      .tip[hidden] { display: none }
       tr.today td { background: var(--gray-100); font-weight: 600 }
       th { font-size: 14px; font-weight: 600; color: var(--gray-600); border-bottom-color: var(--gray-200) }
       /* 표마다 안에서 스크롤하고 제목 줄은 위에 남는다. 합쳐진 테두리는 따라오지 않아 선은 그림자로 긋는다 */

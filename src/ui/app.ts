@@ -24,6 +24,7 @@ import { renderRoster } from './screens/roster'
 import { renderRecords } from './screens/records'
 import { renderSettings } from './screens/settings'
 import { renderStart } from './screens/start'
+import { hideTip, installTips } from './tooltip'
 
 export type Screen = 'start' | 'create' | 'day' | 'schedule' | 'records' | 'league' | 'roster' | 'market' | 'contract' | 'agent' | 'inbox' | 'settings'
 export type UiState = { screen: Screen; message: string; busy: boolean; lastEvents: CareerEvent[]; stopNote: string; selected: MyAction | null; viewing?: string; fieldingPos?: FieldPosition }
@@ -41,6 +42,7 @@ export type Ctx = {
 const TABS: [Screen, string][] = [['day', '하루'], ['schedule', '일정'], ['records', '기록'], ['league', '팀 순위'], ['roster', '선수단'], ['market', '이적시장'], ['contract', '계약'], ['agent', '에이전트'], ['inbox', '소식함'], ['settings', '설정']]
 
 export function mountApp(root: HTMLElement, store: KeyValueStore): void {
+  installTips()
   const ui: UiState = { screen: 'start', message: '', busy: false, lastEvents: [], stopNote: '', selected: null }
   let world: World | null = null
   let settings = loadSettings(store)
@@ -48,6 +50,7 @@ export function mountApp(root: HTMLElement, store: KeyValueStore): void {
   const decide = (fast = false) => createNpcDecisions(world!, router, { fast })
 
   const render = () => {
+    hideTip() // 가리키던 요소가 사라진다
     root.replaceChildren()
     const ctx = ctxOf()
     if (ui.screen === 'start') root.append(renderStart(ctx))

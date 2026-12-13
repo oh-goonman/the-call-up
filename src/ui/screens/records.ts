@@ -5,18 +5,20 @@ import { h, table } from '../dom'
 
 export function renderRecords(ctx: Ctx): HTMLElement {
   const w = ctx.world!, me = w.players[w.me.playerId]
-  const { head, season, career, post, intl } = recordTables(w)
+  const { head: names, tips, season, career, post, intl } = recordTables(w)
+  // 표마다 새 노드가 필요하다
+  const head = () => names.map(n => h('abbr', { 'data-tip': tips[n], tabIndex: 0 }, n))
   return h('main', {},
     h('h2', {}, `${me.name} 기록`),
     h('p', {}, `입단: ${formatEntry(w.me.entry)}`),
     h('h3', {}, '시즌 기록'),
-    season.length ? table(['연도', '소속', '레벨', ...head], season) : h('p', {}, '아직 출전 기록이 없습니다.'),
+    season.length ? table(['연도', '소속', '레벨', ...head()], season) : h('p', {}, '아직 출전 기록이 없습니다.'),
     post.length ? h('h3', {}, '포스트시즌 기록') : null,
-    post.length ? table(['연도', '소속', ...head], post) : null,
+    post.length ? table(['연도', '소속', ...head()], post) : null,
     intl.length ? h('h3', {}, '국제전') : null,
-    intl.length ? table(['연도', '대회', '나라', '성적', ...head], intl) : null,
+    intl.length ? table(['연도', '대회', '나라', '성적', ...head()], intl) : null,
     h('h3', {}, '통산 기록'),
-    career.length ? table(['레벨', ...head], career) : h('p', {}, '아직 출전 기록이 없습니다.'),
+    career.length ? table(['레벨', ...head()], career) : h('p', {}, '아직 출전 기록이 없습니다.'),
     season.some(r => r[2] === '-') ? h('p', { className: 'note' }, '레벨이 -인 줄은 구단별로 나눠 적기 전의 기록이라 승·패·세이브 등이 없습니다.') : null,
     h('div', { className: 'cols' }, h('div', {},
     h('h3', {}, '수상'), w.me.awards.length ? h('ul', {}, ...w.me.awards.map(a => h('li', {}, a))) : h('p', {}, '아직 수상 기록이 없습니다.')
