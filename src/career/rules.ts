@@ -123,6 +123,15 @@ export const QO_OFFER_RATIO = 0.9           // 시장 가치가 QO의 이 배 �
 export const QO_ACCEPT_RATIO = 1.1          // AI 선수는 시장 가치가 QO의 이 배 미만이면 수락
 export const DECLINED_BENCH_EVERY = 3        // 막힌 자리 권유를 거절하면 이 날 간격으로 선발에서 뺀다
 export const MOVE_MIN_GAMES = { hitter: 20, pitcher: 5 }   // 지금 레벨에서 이만큼 뛰어야 승격·강등한다
+/** 승격하려면 지금 레벨에서 뛰어야 하는 경기 수(지난 해 포함). 강등은 MOVE_MIN_GAMES */
+export const PROMOTE_MIN_GAMES: Record<'hitter' | 'pitcher', Record<Level, number>> = {
+  hitter: { ROK: 20, A: 60, 'A+': 60, AA: 80, AAA: 50, MLB: 0 },
+  pitcher: { ROK: 5, A: 12, 'A+': 12, AA: 15, AAA: 10, MLB: 0 },
+}
+/** 메이저로 승격하려면 내 포지션 메이저의 가장 약한 선수보다 이만큼 나아야 한다 */
+export const MLB_PROMOTE_MARGIN = 2
+/** 아래 레벨에서 낸 좋은 성적은 한 단계마다 이 비율로, 윗 레벨의 부진도 이 비율로 반영한다 */
+export const LEVEL_STAT_DISCOUNT = 0.5
 
 /** 감독·코치·기자 대화의 발생 조건과 효과 */
 export const TALK = {

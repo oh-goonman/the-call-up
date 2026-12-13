@@ -71,7 +71,7 @@ test('gemini가 429를 던지면 local로 이어지고 쿨다운 동안 gemini �
   expect(events.some(e => e.kind === 'npc')).toBe(true)
 })
 test('비시즌 한 주: 유효한 프런트 답은 적용되고, 무효한 답은 규칙 결과와 같다', async () => {
-  const mk = () => { const w = newWorld(1); w.phase = 'offseason'; w.offseasonWeek = 2; playedLog(w, 20); return w }
+  const mk = () => { const w = newWorld(1); w.phase = 'offseason'; w.offseasonWeek = 2; playedLog(w, 90); return w }
   const base = mk(), bad = mk(), ok = mk()
   await nextWeek(base, ruleDecisions)
   await nextWeek(bad, createNpcDecisions(bad, router(counted(garbage), counted(garbage))))

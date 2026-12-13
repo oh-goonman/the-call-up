@@ -14,7 +14,7 @@ import { newWorld, playedLog, nextWeek } from './fixtures'
 
 const says = (move: 'promote' | 'demote') => ({ ...ruleDecisions, front: async () => ({ move, line: '테스트 대사' }) })
 /** 다음 stepDay가 프런트 점검일(dayIndex % 14 === 0)이 되게 한다 */
-const checkDay = async (w: World, move: 'promote' | 'demote') => { w.dayIndex = 13; playedLog(w, 20); return (await stepDay(w, { kind: 'rest' }, says(move))).events }
+const checkDay = async (w: World, move: 'promote' | 'demote') => { w.dayIndex = 13; playedLog(w, 90); return (await stepDay(w, { kind: 'rest' }, says(move))).events }
 
 const cases = [
   ['promotion', 'promote', (_: World) => {}],
@@ -60,7 +60,7 @@ test('비시즌 advanceWeek는 통보 대화를 만들지 않는다', async () =
   const w = newWorld(1)
   w.phase = 'offseason'
   w.offseasonWeek = 2
-  playedLog(w, 20)
+  playedLog(w, 90)
   const events = await nextWeek(w, says('promote'))
   expect(events.some(e => e.kind === 'promotion')).toBe(true)
   expect(w.me.chats ?? []).toEqual([])

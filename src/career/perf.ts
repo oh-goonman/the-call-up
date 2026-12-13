@@ -1,16 +1,40 @@
-import type { World } from './world'
+import { LEVELS } from '../data/teams'
+import { LEVEL_STAT_DISCOUNT } from './rules'
+import type { StatLine, World } from './world'
 
 const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x))
 
-/** 타자 OPS·투수 평균자책으로 만든 성적 보정(−4~4). 표본이 작거나 기록이 없으면 0. 월드를 바꾸지 않는다. */
-export function perfBonus(world: World, id: string): number {
-  const p = world.players[id], s = world.stats[id]
-  if (!s) return 0
-  if (p.position === 'P') return s.pitch.outs >= 45 ? clamp((4.1 - (s.pitch.r * 27) / s.pitch.outs) * 2, -4, 4) : 0
+/** 표본 크기(타자 타석, 투수 아웃)와 그 최소치를 따지지 않은 성적 보정(−4~4) */
+const sample = (isP: boolean, s: StatLine): number => (isP ? s.pitch.outs : s.bat.pa)
+const minSample = (isP: boolean): number => (isP ? 45 : 60)
+function rawBonus(isP: boolean, s: StatLine): number {
+  if (isP) return clamp((4.1 - (s.pitch.r * 27) / s.pitch.outs) * 2, -4, 4)
   const b = s.bat
-  if (b.pa < 60) return 0
   const obpDen = b.ab + b.bb + b.hbp + b.sf
   const obp = obpDen ? (b.h + b.bb + b.hbp) / obpDen : 0
   const slg = b.ab ? (b.h - b.d - b.t - b.hr + 2 * b.d + 3 * b.t + 4 * b.hr) / b.ab : 0
   return clamp((obp + slg - 0.72) * 20, -4, 4)
+}
+
+/** 타자 OPS·투수 평균자책으로 만든 성적 보정(−4~4). 표본이 작거나 기록이 없으면 0. 월드를 바꾸지 않는다. */
+export function perfBonus(world: World, id: string): number {
+  const isP = world.players[id].position === 'P', s = world.stats[id]
+  return s && sample(isP, s) >= minSample(isP) ? rawBonus(isP, s) : 0
+}
+
+/** 승강 판단용 내 성적 보정: 올 시즌 기록을 레벨별로 나눠 지금 레벨에 맞게 깎은 뒤 표본 크기로 섞는다. 레벨별 기록이 없는 예전 저장은 perfBonus. */
+export function levelPerfBonus(world: World, id: string): number {
+  const splits = id === world.me.playerId ? world.me.splits?.filter(s => s.year === world.year) : undefined
+  if (!splits?.length) return perfBonus(world, id)
+  const isP = world.players[id].position === 'P', here = LEVELS.indexOf(world.me.level)
+  let total = 0, sum = 0
+  for (const { level, stat } of splits) {
+    const n = sample(isP, stat)
+    if (!n) continue
+    const raw = rawBonus(isP, stat), below = here - LEVELS.indexOf(level)
+    // 아래 레벨의 호성적과 윗 레벨의 부진만 깎는다
+    const discounted = below > 0 ? raw > 0 : below < 0 && raw < 0
+    total += n; sum += n * raw * (discounted ? LEVEL_STAT_DISCOUNT ** Math.abs(below) : 1)
+  }
+  return total >= minSample(isP) ? sum / total : 0
 }

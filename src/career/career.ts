@@ -15,6 +15,7 @@ import { isTurning, stopEvent, type CareerEvent } from './events'
 import { nextDraftOrder, runAmateurDraft } from './draft'
 import { faOffers, isFreeAgent, openFreeAgency, requestExtension } from './my-contract'
 import { cbtPayroll, cbtTax } from './market'
+import { levelPerfBonus } from './perf'
 import { applyFront, perfBonus, retireUnsigned } from './offseason'
 import { settleSeasonMoney } from './money'
 import { awardPpi } from './ppi'
@@ -235,7 +236,7 @@ export async function stepDay(world: World, action: MyAction, decisions: Decisio
   if (world.phase === 'season') pursueTrade(world, note)
   if (world.phase === 'season' && world.dayIndex > 0 && world.dayIndex % 14 === 0 && !status().il && !world.waivers.some(w => w.id === me.playerId)) {
     const p = player()
-    const r = await decisions.front({ player: p, level: me.level, perfBonus: perfBonus(world, p.id), age: p.age, canTrade: canTradeMe(world), day: world.year + world.dayIndex })
+    const r = await decisions.front({ player: p, level: me.level, perfBonus: levelPerfBonus(world, p.id), age: p.age, canTrade: canTradeMe(world), day: world.year + world.dayIndex })
     applyFront(world, r.move, r.line, (kind, text, from, veto) => {
       note(kind, text, from, veto)
       if (from !== 'front' || (kind !== 'promotion' && kind !== 'demotion' && kind !== 'dfa')) return

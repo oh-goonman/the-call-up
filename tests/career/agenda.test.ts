@@ -172,7 +172,7 @@ test('부상 중과 경기 없는 날에도 다음 날로 간다', async () => {
   expect(o.dayIndex).toBe(d0 + 1)
 })
 test('우천이면 팀 미팅과 경기 항목이 없다', async () => {
-  const w = newWorld(1)
+  const w = newWorld(2)
   await toDay(w, b => !!b.game?.weather?.rain)
   await openDay(w, D)
   expect(kinds(w)).not.toContain('meeting'); expect(kinds(w)).not.toContain('game')

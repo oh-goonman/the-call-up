@@ -17,7 +17,7 @@ async function frontDay(move: 'hold' | 'promote') {
   const w = newWorld(1)
   w.dayIndex = 13
   while (!todaysGame(w) || roll(w, 'form.longCold', w.dayIndex) >= 0.9) w.dayIndex += 14
-  playedLog(w, 20)
+  playedLog(w, 90)
   const level = w.me.level
   const decisions: Decisions = { ...ruleDecisions, front: async () => ({ move, line: '' }) }
   const { events } = await stepDay(w, { kind: 'rest' }, decisions)
