@@ -65,3 +65,8 @@ export type Nationality = 'USA' | 'DOM' | 'VEN' | 'CUB' | 'MEX' | 'PUR' | 'CAN' 
 export const NATIONALITY_WEIGHTS: Record<Nationality, number> = {
   USA: 70, DOM: 11, VEN: 8, CUB: 2, MEX: 2, PUR: 2, CAN: 1.5, PAN: 1, COL: 1, KOR: 0.75, JPN: 0.75,
 }
+
+export const NATIONALITY_KO: Record<Nationality, string> = {
+  USA: '미국', DOM: '도미니카공화국', VEN: '베네수엘라', CUB: '쿠바', MEX: '멕시코', PUR: '푸에르토리코',
+  CAN: '캐나다', PAN: '파나마', COL: '콜롬비아', KOR: '한국', JPN: '일본',
+}

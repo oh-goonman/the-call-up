@@ -119,7 +119,8 @@ export function rosterProblems(world: World): string[] {
     if (!world.players[id]) out.push(`자유계약 풀에 없는 선수 ${id}`)
     if (seen.has(id)) out.push(`${id}: 클럽과 풀 양쪽에 있음`)
   }
-  for (const id of Object.keys(world.players)) if (!seen.has(id) && !pool.has(id)) out.push(`${id}: 클럽과 풀 어디에도 없음`)
+  const temps = new Set(world.intl?.temps)
+  for (const id of Object.keys(world.players)) if (!seen.has(id) && !pool.has(id) && !temps.has(id)) out.push(`${id}: 클럽과 풀 어디에도 없음`)
   return out
 }
 

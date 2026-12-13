@@ -2,6 +2,7 @@ import type { Level } from '../data/teams'
 import { simulateGame, type BattingLine, type GameResult, type PitchingLine, type TeamGameSide } from '../sim/game'
 import type { InjurySpec } from './world'
 import type { Weather } from '../sim/weather'
+import type { Rng } from '../sim/rng'
 import { applyManagerCall, buildSide, restoreSide, type ManagerCall, type SideSnapshot } from './lineup'
 import { injuryRisk } from './medical'
 import { TRAVEL_FATIGUE, TRAVEL_MIN_HOURS } from './rules'
@@ -21,7 +22,7 @@ export type DayReport = { dayIndex: number; games: number; postponed: number; my
 
 const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x))
 const sidePlayers = (s: TeamGameSide) => [...s.lineup.map(x => x.player), ...s.bench, s.startingPitcher, ...s.bullpen]
-const appeared = (r: GameResult) => new Set([...Object.keys(r.batting), ...Object.keys(r.pitching)])
+export const appeared = (r: GameResult) => new Set([...Object.keys(r.batting), ...Object.keys(r.pitching)])
 
 function enoughPlayers(world: World, teamId: string, level: Level): boolean {
   const ids = world.clubs[clubKey(teamId, level)]
@@ -38,6 +39,34 @@ function addSplit(world: World, splits: SeasonLine[], level: Level, result: Game
   s.stat.g++; if (starters.has(id)) s.stat.gs++
   if (result.batting[id]) addBatting(s.stat.bat, result.batting[id])
   if (result.pitching[id]) addPitching(s.stat.pitch, result.pitching[id])
+}
+
+/** 경기에 나온 선수의 피로·등판 가능일·부상을 반영한다. */
+export function afterGame(world: World, result: GameResult, starterPitchers: Set<string>, day: number, rng: Rng): void {
+  for (const id of appeared(result)) {
+    const st = world.status[id], pl = world.players[id]
+    const pitches = result.pitching[id]?.pitches ?? 0
+    const pitcher = id in result.pitching
+    st.fatigue = clamp(st.fatigue + (pitcher ? 6 : 4), 0, 100)
+    if (pitcher) {
+      st.availableFromDay = day + pitcherRest(pitches, starterPitchers.has(id))
+      if (starterPitchers.has(id)) st.lastStartDay = day
+    }
+    if (!st.injury) {
+      const spec = rollInjury(rng, { pitcher: pl.position === 'P', pitches, fatigue: st.fatigue, risk: id === world.me.playerId ? injuryRisk(world, day) : undefined })
+      if (spec) st.injury = { name: spec.name, daysLeft: midpointDays(spec), spec }
+    }
+  }
+}
+
+/** 그 경기에서 내 선수의 자리. unavailable은 경기 전에 본 값을 받는다(경기 중에 다칠 수 있다). */
+export function mySpot(world: World, side: TeamGameSide, result: GameResult, unavailable: boolean): MySpot {
+  const id = world.me.playerId
+  const i = side.lineup.findIndex(s => s.player.id === id), sp = side.startingPitcher.id === id
+  return {
+    started: i >= 0 || sp, slot: i >= 0 ? i + 1 : null, unavailable,
+    role: world.players[id].position !== 'P' ? null : sp ? 'SP' : id in result.pitching ? 'RP' : null,
+  }
 }
 
 /** 경기 한 번을 시뮬레이션하고 기록·피로·부상을 반영한다. 우천 판정은 호출한 쪽이 한다. */
@@ -78,33 +107,16 @@ export function playScheduledGame(world: World, g: ScheduledGame, day: number, o
     hs.rs += result.homeRuns; hs.ra += result.awayRuns; as.rs += result.awayRuns; as.ra += result.homeRuns
     if (result.homeRuns > result.awayRuns) { hs.w++; as.l++ } else { as.w++; hs.l++ }
   }
-  for (const id of appeared(result)) {
-    const st = world.status[id], pl = world.players[id]
-    const pitches = result.pitching[id]?.pitches ?? 0
-    const pitcher = id in result.pitching
-    st.fatigue = clamp(st.fatigue + (pitcher ? 6 : 4), 0, 100)
-    if (pitcher) {
-      st.availableFromDay = day + pitcherRest(pitches, starterPitchers.has(id))
-      if (starterPitchers.has(id)) st.lastStartDay = day
-    }
-    if (!st.injury) {
-      const spec = rollInjury(rng, { pitcher: pl.position === 'P', pitches, fatigue: st.fatigue, risk: id === world.me.playerId ? injuryRisk(world, day) : undefined })
-      if (spec) st.injury = { name: spec.name, daysLeft: midpointDays(spec), spec }
-    }
-  }
-  const id = world.me.playerId, my = g.home === world.me.teamId ? home : away
-  const i = my.lineup.findIndex(s => s.player.id === id), sp = my.startingPitcher.id === id
-  const mine: MySpot = {
-    started: i >= 0 || sp, slot: i >= 0 ? i + 1 : null, unavailable,
-    role: world.players[id].position !== 'P' ? null : sp ? 'SP' : id in result.pitching ? 'RP' : null,
-  }
+  afterGame(world, result, starterPitchers, day, rng)
+  const mine = mySpot(world, g.home === world.me.teamId ? home : away, result, unavailable)
   return { result, weather, mine }
 }
 
 /** 하루를 마무리한다: 쉰 선수 피로 회복, 부상 일수 감소, 적응 일수 감소. 내 선수가 부상에서 회복했는지 돌려준다. */
-export function endOfDay(world: World, playedIds: Set<string>): { myRecovered: boolean } {
+export function endOfDay(world: World, playedIds: Set<string>, ids = Object.keys(world.status)): { myRecovered: boolean } {
   let myRecovered = false
-  for (const [id, st] of Object.entries(world.status)) {
+  for (const id of ids) {
+    const st = world.status[id]
     if (!playedIds.has(id)) st.fatigue = clamp(st.fatigue - 25, 0, 100)
     if (st.injury) {
       st.injury.daysLeft--

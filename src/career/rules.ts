@@ -1,4 +1,4 @@
-import type { Level } from '../data/teams'
+import type { Level, Nationality } from '../data/teams'
 import type { Position } from '../sim/types'
 
 export const SEASON_START = { month: 3, day: 27 }
@@ -162,4 +162,12 @@ export const TALK = {
     fatigue: { from: 80, cool: 10, risk: 1.5, days: 3 },
     checkup: { from: 30, gap: 60, spread: 15, train: 0.6, risk: 0.7, days: 21 }, // 간격은 gap ~ gap+spread-1일
   },
+}
+
+// ---- 국제전 ----
+export const INTL = {
+  nations: ['USA', 'DOM', 'VEN', 'JPN', 'KOR', 'MEX', 'PUR', 'CUB'] as Nationality[], // 내 국적이 없으면 마지막(CUB) 자리에
+  premier12From: 2027, wbcFrom: 2029, every: 4, premier12Week: 1, wbcWeek: 5,        // world.year 기준. 그 주를 진행하기 직전에 열린다
+  popJoin: 3, popDecline: -2, popRunnerUp: 4, popChampion: 8,
+  wbcFatigue: 30, premierHeal: 120,                                                  // WBC 뒤 시즌 시작 피로, 프리미어12 부상에서 빼는 일수
 }

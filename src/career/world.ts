@@ -14,6 +14,7 @@ import type { PositionCandidate } from './positions'
 import type { NpcState } from '../npc/state'
 import type { Agenda } from './agenda'
 import { ARB_MIN_SERVICE, CONTRACT_MAX_YEARS, FA_SERVICE_YEARS, HITTER_SLOTS, MIN_SALARY_K, OPTION_YEARS, PITCHER_COUNT, ROSTER_FORTY, SERVICE_DAYS_PER_YEAR } from './rules'
+import type { IntlRecord, IntlState } from './intl/tournament'
 import { buildSchedule, type ScheduleDay, type ScheduledGame } from './schedule'
 
 export const SAVE_VERSION = 10
@@ -91,6 +92,7 @@ export type MyState = {
   pendingTrade: { to: string; swapped: string } | null   // 거부권 때문에 동의를 기다리는 트레이드
   seasons: SeasonLine[]; awards: string[]
   splits?: SeasonLine[]                    // 내 기록을 연도·구단·레벨별로 나눈 것(예전 저장에는 없음)
+  intl?: IntlRecord[]                      // 참가한 국제전 성적(시즌·통산 기록에 넣지 않는다)
   postSplits?: SeasonLine[]                // 포스트시즌 내 기록(정규시즌 기록과 섞지 않는다)
   startRatings?: Partial<Record<Rating, number>> // 입단 때 능력치(예전 저장에는 없음)
   routine: { gameDay: MyAction; offDay: MyAction }
@@ -152,6 +154,9 @@ export type World = {
   news: NewsItem[]                         // 최대 200개, 오래된 것부터 버린다
   schedule: ScheduleDay[]                  // 저장하지 않음(scheduleSeed로 다시 만든다)
   agenda?: Agenda                          // 진행 중인 오늘 일정
+  intl?: IntlState                         // 진행 중인 국제전(phase는 offseason 그대로)
+  intlDone?: string                        // 마지막으로 연 대회("연도:종류")
+  intlTired?: true                         // WBC에 참가해 다음 시즌을 피로가 쌓인 채 시작한다
 }
 
 const NEWS_LIMIT = 200

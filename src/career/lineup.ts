@@ -143,8 +143,8 @@ export const snapshotSide = (side: TeamGameSide): SideSnapshot => ({
 })
 
 /** 없는 id가 있거나 그 선수가 그 팀 클럽에 없으면 null */
-export function restoreSide(world: World, s: SideSnapshot): TeamGameSide | null {
-  const club = LEVELS.map(l => world.clubs[clubKey(s.teamId, l)]).find(ids => ids?.includes(s.starterId))
+export function restoreSide(world: World, s: SideSnapshot, ids?: string[]): TeamGameSide | null {
+  const club = ids ?? LEVELS.map(l => world.clubs[clubKey(s.teamId, l)]).find(x => x?.includes(s.starterId))
   const all = [...s.lineup.map(x => x.id), ...s.benchIds, ...s.bullpenIds]
   if (!club || !all.every(id => club.includes(id))) return null
   const get = (id: string) => world.players[id]
@@ -163,8 +163,12 @@ export type ManagerCall = {
 export type ManagerOptions = { benchIds: string[]; starterIds: string[] }
 
 /** 감독이 오늘 고를 수 있는 벤치 야수와 선발 투수 */
-export function managerOptions(world: World, side: TeamGameSide, day: number): ManagerOptions {
-  const club = Object.values(world.clubs).find(ids => ids.includes(side.startingPitcher.id)) ?? [] // side에는 레벨이 없다
+/** side의 선수 목록. 대표팀은 world.clubs에 없고 소속 구단과 섞이면 안 되니 ids를 꼭 넘긴다 */
+const clubIds = (world: World, side: TeamGameSide, ids?: string[]): string[] =>
+  ids ?? Object.values(world.clubs).find(x => x.includes(side.startingPitcher.id)) ?? [] // side에는 레벨이 없다
+
+export function managerOptions(world: World, side: TeamGameSide, day: number, ids?: string[]): ManagerOptions {
+  const club = clubIds(world, side, ids)
   const myId = world.me.playerId, use = usageOn(world, club, side.teamId, day)
   const sitsMe = sitsToday(world, side.teamId, day) || use.sit
   const benchIds = side.bench.filter(p => {
@@ -201,11 +205,11 @@ function trimPlan(raw: unknown, roster: PlanRoster): unknown {
 }
 
 /** 규칙으로 만든 side에 감독 결정을 얹는다. 어긋난 부분만 버리고 규칙 값을 쓴다. */
-export function applyManagerCall(world: World, side: TeamGameSide, day: number, call: ManagerCall): TeamGameSide {
-  const { benchIds, starterIds } = managerOptions(world, side, day)
+export function applyManagerCall(world: World, side: TeamGameSide, day: number, call: ManagerCall, ids?: string[]): TeamGameSide {
+  const { benchIds, starterIds } = managerOptions(world, side, day, ids)
   let { lineup, bench, startingPitcher } = side
   const myId = world.me.playerId
-  const use = usageOn(world, Object.values(world.clubs).find(ids => ids.includes(side.startingPitcher.id)) ?? [], side.teamId, day)
+  const use = usageOn(world, clubIds(world, side, ids), side.teamId, day)
 
   const spot = (id: string) => side.lineup.find(s => s.player.id === id)
   const sub = (id: string) => side.bench.find(p => p.id === id)!

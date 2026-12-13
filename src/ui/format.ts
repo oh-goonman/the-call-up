@@ -1,4 +1,4 @@
-import { LEVELS, teamDisplayName, TEAMS, type Level, type Nationality } from '../data/teams'
+import { LEVELS, teamDisplayName, TEAMS, NATIONALITY_KO, type Level, type Nationality } from '../data/teams'
 import { agentCandidates } from '../career/agents'
 import { inningsText } from '../career/form'
 import { overall } from '../career/overall'
@@ -145,10 +145,7 @@ export function saveSummary(world: World): { teamId: string; player: string; tea
   }
 }
 
-export const NATIONALITY_KO: Record<Nationality, string> = {
-  USA: '미국', DOM: '도미니카공화국', VEN: '베네수엘라', CUB: '쿠바', MEX: '멕시코', PUR: '푸에르토리코',
-  CAN: '캐나다', PAN: '파나마', COL: '콜롬비아', KOR: '한국', JPN: '일본',
-}
+export { NATIONALITY_KO }
 export const ACTION_KO: Record<MyAction['kind'], string> = {
   batting: '타격 훈련', fielding: '수비 훈련', conditioning: '컨디셔닝', pitching: '투구 훈련', rest: '휴식', coach: '코치 찾아가기',
 }
