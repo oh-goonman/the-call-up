@@ -239,7 +239,8 @@ export async function stepDay(world: World, action: MyAction, decisions: Decisio
       if (from !== 'front' || (kind !== 'promotion' && kind !== 'demotion' && kind !== 'dfa')) return
       // 옮긴 뒤에 불려서 대화의 club은 새 클럽이다. 대사는 따로 보여 주니 facts에서 뺀다
       const chat = queueChat(world, 'front.notice', text.replace(r.line, '').trim())
-      chat.line = r.line
+      // 룰5 복귀처럼 그 대사가 붙지 않은 소식은 비워 둔다(화면이 채운다)
+      if (text.includes(r.line)) chat.line = r.line
       events.at(-1)!.chat = chat.id
     })
     const candidates = p.position === 'P' || me.pendingOffer ? [] : positionCandidates(world, p.id)
