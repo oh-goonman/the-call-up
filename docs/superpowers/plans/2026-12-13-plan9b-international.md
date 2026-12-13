@@ -260,7 +260,7 @@ test('발탁 뒤 하루: 미팅·훈련·경기, 5일 안에 비시즌으로 돌
 test('대회 끝까지는 LLM 없이도 끝난다', async () => {
   const w = await invited()
   await finishIntl(w, ruleDecisions)
-  expect(w.intl?.stage === 'play' ? w.status[w.me.playerId].injury : null).toBeDefined()
+  expect(w.intl === undefined || w.status[w.me.playerId].injury !== null).toBe(true)
 })
 ```
 
