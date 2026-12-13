@@ -241,7 +241,7 @@ export function queueChat(world: World, topic: TopicId, facts: string, ctx: Chat
 
 /** 대화를 건 클럽을 떠났다(FA 포함). club이 없는 옛 저장의 대화는 그대로 둔다 */
 export const chatGone = (world: World, chat: Chat): boolean =>
-  chat.club !== undefined && (world.me.freeAgent || chat.club !== clubKey(world.me.teamId, world.me.level))
+  chat.role !== 'medical' && chat.club !== undefined && (world.me.freeAgent || chat.club !== clubKey(world.me.teamId, world.me.level))
 
 export function answerChat(world: World, chatId: string, optionId: string): void {
   const chat = world.me.chats?.find(c => c.id === chatId)

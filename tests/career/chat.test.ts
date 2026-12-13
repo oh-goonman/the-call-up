@@ -1,4 +1,4 @@
-import { answerChat, autoAnswer, chatLine, fillLine, isCool, queueChat, TOPICS, type Chat, type TopicId } from '../../src/career/chat'
+import { answerChat, autoAnswer, chatGone, chatLine, fillLine, isCool, queueChat, TOPICS, type Chat, type TopicId } from '../../src/career/chat'
 import { ruleDecisions, type Decisions } from '../../src/career/decisions'
 import { absDay } from '../../src/career/form'
 import { nextGameDay } from '../../src/career/lineup'
@@ -235,4 +235,11 @@ test('fillLine은 두 번 불러도 LLM 한 번', async () => {
   expect(await fillLine(w, chat.id, d)).toBe('대사1')
   expect([n, chat.line, chatLine(chat)]).toEqual([1, '대사1', '대사1'])
   await expect(fillLine(w, 'nope', d)).rejects.toThrow()
+})
+
+test('메디컬 대화는 클럽을 옮겨도 남고, 감독 대화는 사라진다', () => {
+  const w = newWorld(1)
+  const medical = queueChat(w, 'medical.injury', '사실'), manager = queueChat(w, 'usage.bench', '사실')
+  w.me.level = w.me.level === 'MLB' ? 'AAA' : 'MLB'
+  expect([chatGone(w, medical), chatGone(w, manager)]).toEqual([false, true])
 })
