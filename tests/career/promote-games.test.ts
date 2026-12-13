@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest'
+import { npcOf } from '../../src/npc/state'
 import { applyFront } from '../../src/career/offseason'
-import { levelPerfBonus } from '../../src/career/perf'
+import { levelPerfBonus, trustBonus } from '../../src/career/perf'
 import { clubKey, emptyStat, type World } from '../../src/career/world'
 import { overall } from '../../src/career/overall'
 import type { Level } from '../../src/data/teams'
@@ -8,6 +9,8 @@ import { newWorld, pitcherInput, playedLog } from './fixtures'
 
 const move = (w: World, m: 'promote' | 'demote') => { const before = w.me.level; applyFront(w, m, '', () => {}); return w.me.level !== before }
 const setAll = (w: World, id: string, v: number) => { const p = w.players[id]; for (const r of [p.bat, p.pitch]) if (r) for (const k of Object.keys(r)) (r as unknown as Record<string, number>)[k] = v }
+/** 윗 레벨에도 뛸 자리가 있는 선수 */
+const strong = (w: World) => { setAll(w, w.me.playerId, 70); return w }
 const split = (w: World, level: Level, patch: { g?: number; pa?: number; h?: number; year?: number } = {}) => {
   const stat = emptyStat()
   stat.g = patch.g ?? 0
@@ -17,7 +20,7 @@ const split = (w: World, level: Level, patch: { g?: number; pa?: number; h?: num
 }
 
 test('승격은 레벨별 최소 출전을 채워야 한다 (타자 AA 80경기)', () => {
-  const w = newWorld(1, { age: 23 })
+  const w = strong(newWorld(1, { age: 23 }))
   playedLog(w, 79)
   expect(move(w, 'promote')).toBe(false)
   playedLog(w, 80)
@@ -26,7 +29,7 @@ test('승격은 레벨별 최소 출전을 채워야 한다 (타자 AA 80경기)
 })
 
 test('투수 AA는 15경기', () => {
-  const w = newWorld(1, { ...pitcherInput, age: 23 })
+  const w = strong(newWorld(1, { ...pitcherInput, age: 23 }))
   playedLog(w, 14)
   expect(move(w, 'promote')).toBe(false)
   playedLog(w, 15)
@@ -34,7 +37,7 @@ test('투수 AA는 15경기', () => {
 })
 
 test('같은 레벨에서 지난 해에 뛴 경기도 센다', () => {
-  const w = newWorld(1, { age: 23 })
+  const w = strong(newWorld(1, { age: 23 }))
   split(w, 'AA', { g: 60, year: w.year - 1 })
   split(w, 'A+', { g: 100, year: w.year - 1 })
   split(w, 'AA', { g: 19 })
@@ -52,8 +55,8 @@ test('강등은 그대로 20경기', () => {
 })
 
 test('안 뛴 경기와 다른 클럽·지난 해 기록은 세지 않는다', () => {
-  const w = newWorld(1, { age: 23 })
-  playedLog(w, 90, { played: false })
+  const w = strong(newWorld(1, { age: 23 }))
+  playedLog(w, 90, { played: false, sat: true })
   expect(move(w, 'promote')).toBe(false)
   playedLog(w, 90, { club: clubKey(w.me.teamId, 'A') })
   expect(move(w, 'promote')).toBe(false)
@@ -64,6 +67,7 @@ test('안 뛴 경기와 다른 클럽·지난 해 기록은 세지 않는다', (
 test('메이저 승격은 내 포지션 메이저 선수보다 2 이상 나아야 한다', () => {
   const w = newWorld(1, { age: 23 })
   w.me.level = 'AA'
+  strong(w)
   playedLog(w, 90)
   expect(move(w, 'promote')).toBe(true) // AAA
   playedLog(w, 60)
@@ -95,4 +99,41 @@ test('성적 보정: 시즌의 레벨별 기록을 타석 수로 섞고, 기록�
   const few = newWorld(1, { age: 23 })
   split(few, 'AA', { pa: 59, h: 40 })
   expect(levelPerfBonus(few, few.me.playerId)).toBe(0)
+})
+
+test('윗 레벨에 뛸 자리가 없으면 승격하지 않는다', () => {
+  for (const input of [{ age: 23 }, { ...pitcherInput, age: 23 }]) {
+    const w = newWorld(1, input)
+    playedLog(w, 90)
+    for (const id of w.clubs[clubKey(w.me.teamId, 'AAA')]) setAll(w, id, 60)
+    setAll(w, w.me.playerId, 50)
+    expect(move(w, 'promote')).toBe(false)
+    setAll(w, w.me.playerId, 70)
+    expect(move(w, 'promote')).toBe(true)
+  }
+})
+
+test('계속 못 뛰면 뛴 경기가 적어도 점수와 상관없이 내려보낸다', () => {
+  const idle = (played: number) => {
+    const w = newWorld(1, { age: 23 })
+    playedLog(w, 10, { played: false, started: false })
+    for (const e of w.me.log!.slice(0, played)) e.played = true
+    applyFront(w, 'hold', '', () => {})
+    return w.me.level
+  }
+  expect(idle(1)).toBe('A+')
+  expect(idle(2)).toBe('AA')
+})
+
+test('내가 쉬겠다고 한 날은 못 뛴 경기로 세지 않는다', () => {
+  const w = newWorld(1, { age: 23 })
+  playedLog(w, 10, { played: false, started: false, sat: true })
+  applyFront(w, 'hold', '', () => {})
+  expect(w.me.level).toBe('AA')
+})
+
+test('감독·프런트 신뢰는 승강 점수를 ±3까지 바꾼다', () => {
+  const w = newWorld(1, { age: 23 })
+  const at = (t: number) => { npcOf(w, 'manager').trust = t; npcOf(w, 'front').trust = t; return trustBonus(w) }
+  expect([at(0), at(50), at(100)]).toEqual([-3, 0, 3])
 })

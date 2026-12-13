@@ -30,6 +30,13 @@ export function playedLog(w: World, n: number, patch: Partial<GameEntry> = {}): 
   }))
 }
 
+/** 윗 레벨에도 뛸 자리가 있는 선수로 만든다(승격 테스트용) */
+export function strongMe(w: World): World {
+  const p = w.players[w.me.playerId]
+  for (const r of [p.bat, p.pitch]) if (r) for (const k of Object.keys(r)) (r as unknown as Record<string, number>)[k] = 70
+  return w
+}
+
 /** 비시즌 한 주. 국가대표 발탁이 오면 거절하고 그 주를 마저 진행한다. */
 export async function nextWeek(w: World, d: Decisions): Promise<CareerEvent[]> {
   const events = await advanceWeek(w, d)

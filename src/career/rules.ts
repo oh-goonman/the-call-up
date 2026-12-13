@@ -127,6 +127,10 @@ export const QO_TOP_N = 125
 export const QO_OFFER_RATIO = 0.9           // 시장 가치가 QO의 이 배 이상이면 구단이 제시
 export const QO_ACCEPT_RATIO = 1.1          // AI 선수는 시장 가치가 QO의 이 배 미만이면 수락
 export const DECLINED_BENCH_EVERY = 3        // 막힌 자리 권유를 거절하면 이 날 간격으로 선발에서 뺀다
+/** 감독·프런트 신뢰 평균(50이 기준)이 승강 점수를 이만큼까지 올리거나 내린다 */
+export const TRUST_BONUS_MAX = 3
+/** 지금 클럽의 최근 games경기 중 most경기 이하만 뛰면 점수와 상관없이 내려보낸다 */
+export const IDLE_DEMOTE = { hitter: { games: 10, most: 1 }, pitcher: { games: 15, most: 1 } }
 export const MOVE_MIN_GAMES = { hitter: 20, pitcher: 5 }   // 지금 레벨에서 이만큼 뛰어야 승격·강등한다
 /** 승격하려면 지금 레벨에서 뛰어야 하는 경기 수(지난 해 포함). 강등은 MOVE_MIN_GAMES */
 export const PROMOTE_MIN_GAMES: Record<'hitter' | 'pitcher', Record<Level, number>> = {

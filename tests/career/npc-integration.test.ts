@@ -7,7 +7,7 @@ import { LlmError, type LlmClient } from '../../src/llm/types'
 import { createNpcDecisions } from '../../src/npc/decisions'
 import { npcOf } from '../../src/npc/state'
 import { fromJson, toJson } from '../../src/save'
-import { newWorld, playedLog, nextWeek } from './fixtures'
+import { newWorld, playedLog, nextWeek, strongMe } from './fixtures'
 
 const settings = { ...DEFAULT_SETTINGS, geminiKey: 'k', geminiMinIntervalMs: 0 }
 const counted = (impl: LlmClient) => { const f = Object.assign((async (...a: Parameters<LlmClient>) => { f.n++; f.reqs.push(a[0]); return impl(...a) }) as LlmClient, { n: 0, reqs: [] as Parameters<LlmClient>[0][] }); return f }
@@ -71,7 +71,7 @@ test('gemini가 429를 던지면 local로 이어지고 쿨다운 동안 gemini �
   expect(events.some(e => e.kind === 'npc')).toBe(true)
 })
 test('비시즌 한 주: 유효한 프런트 답은 적용되고, 무효한 답은 규칙 결과와 같다', async () => {
-  const mk = () => { const w = newWorld(1); w.phase = 'offseason'; w.offseasonWeek = 2; playedLog(w, 90); return w }
+  const mk = () => { const w = strongMe(newWorld(1)); w.phase = 'offseason'; w.offseasonWeek = 2; playedLog(w, 90); return w }
   const base = mk(), bad = mk(), ok = mk()
   await nextWeek(base, ruleDecisions)
   await nextWeek(bad, createNpcDecisions(bad, router(counted(garbage), counted(garbage))))

@@ -10,7 +10,7 @@ import { OPTION_YEARS, SERVICE_DAYS_PER_YEAR } from '../../src/career/rules'
 import { clubKey, type World } from '../../src/career/world'
 import { TEAMS } from '../../src/data/teams'
 import { npcOf } from '../../src/npc/state'
-import { newWorld, playedLog, nextWeek } from './fixtures'
+import { newWorld, playedLog, nextWeek, strongMe } from './fixtures'
 
 const says = (move: 'promote' | 'demote') => ({ ...ruleDecisions, front: async () => ({ move, line: '테스트 대사' }) })
 /** 다음 stepDay가 프런트 점검일(dayIndex % 14 === 0)이 되게 한다 */
@@ -24,7 +24,7 @@ const cases = [
 
 test('승격·강등·DFA는 통보 대화가 붙는다', async () => {
   for (const [kind, move, setup] of cases) {
-    const w = newWorld(1)
+    const w = strongMe(newWorld(1))
     setup(w)
     const events = await checkDay(w, move)
     const chat = w.me.chats!.find(c => c.topic === 'front.notice')!
@@ -37,7 +37,7 @@ test('승격·강등·DFA는 통보 대화가 붙는다', async () => {
 
 test('각오를 다지면 프런트 신뢰 +2, 납득하지 못하면 -3', async () => {
   for (const [option, delta] of [['ready', 2], ['complain', -3]] as const) {
-    const w = newWorld(1)
+    const w = strongMe(newWorld(1))
     await checkDay(w, 'promote')
     const before = npcOf(w, 'front').trust
     answerChat(w, w.me.chats!.find(c => c.topic === 'front.notice')!.id, option)
@@ -57,7 +57,7 @@ test('동의 요청은 대화 없이 그대로', async () => {
 })
 
 test('비시즌 advanceWeek는 통보 대화를 만들지 않는다', async () => {
-  const w = newWorld(1)
+  const w = strongMe(newWorld(1))
   w.phase = 'offseason'
   w.offseasonWeek = 2
   playedLog(w, 90)
@@ -67,7 +67,7 @@ test('비시즌 advanceWeek는 통보 대화를 만들지 않는다', async () =
 })
 
 test('일정에서는 프런트: 통보 항목', async () => {
-  const w = newWorld(1)
+  const w = strongMe(newWorld(1))
   const items = itemsFromEvents(w, await checkDay(w, 'promote'))
   expect(items).toContainEqual(expect.objectContaining({ kind: 'chat', from: 'front', title: '통보' }))
 })

@@ -2,7 +2,7 @@ import { expect, test, vi } from 'vitest'
 import { stepDay, todaysGame } from '../../src/career/career'
 import { ruleDecisions, type Decisions } from '../../src/career/decisions'
 import { roll } from '../../src/career/form'
-import { newWorld, playedLog } from './fixtures'
+import { newWorld, playedLog, strongMe } from './fixtures'
 
 // 판정은 늘 걸리게 두고 stepDay가 옮긴 날의 것을 버리는지만 본다
 vi.mock('../../src/career/talks', async load => ({
@@ -14,7 +14,7 @@ vi.mock('../../src/career/talks', async load => ({
 
 /** 14일째 밤(프런트 결정)에 경기가 있는 날 */
 async function frontDay(move: 'hold' | 'promote') {
-  const w = newWorld(1)
+  const w = strongMe(newWorld(1))
   w.dayIndex = 13
   while (!todaysGame(w) || roll(w, 'form.longCold', w.dayIndex) >= 0.9) w.dayIndex += 14
   playedLog(w, 90)

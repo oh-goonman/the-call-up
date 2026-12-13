@@ -6,7 +6,7 @@ import { playPostseasonDay, seedPostseason } from '../../src/career/postseason'
 import { clubKey, type World } from '../../src/career/world'
 import { TEAMS } from '../../src/data/teams'
 import { npcOf } from '../../src/npc/state'
-import { newWorld, pitcherInput, playedLog } from './fixtures'
+import { newWorld, pitcherInput, playedLog, strongMe } from './fixtures'
 
 const REST = { kind: 'rest' } as const
 async function toGameDay(w: World, wantNoGame = false): Promise<void> {
@@ -206,7 +206,7 @@ test('LLM 대사 이벤트에 from이 붙는다', async () => {
   for (let i = 0; i < 60 && !media; i++) media = (await stepDay(w, REST, ruleDecisions, { fast: true })).events.find(e => e.from === 'media')
   expect(media).toBeDefined()
   const seen: (string | undefined)[] = []
-  const up = newWorld(1); playedLog(up, 90)
+  const up = strongMe(newWorld(1)); playedLog(up, 90)
   applyFront(up, 'promote', '', (_k, _t, from) => seen.push(from))
   expect(seen).toEqual(['front'])
 })

@@ -1,7 +1,7 @@
 import { createRng } from '../sim/rng'
 import { agentCandidates } from './agents'
 import { defaultChoice, offerMinorOptout } from './choices'
-import { levelPerfBonus, perfBonus } from './perf'
+import { moveBonus, perfBonus } from './perf'
 import { LEVELS, teamDisplayName, TEAMS, type Level } from '../data/teams'
 import { BASE_DIST, BATTER_STYLES, PITCHER_STYLES } from '../sim/styles'
 import type { BatterStyles, PitcherStyles, Player } from '../sim/types'
@@ -16,8 +16,9 @@ import { jitterDist } from './generate'
 import { forceRetire, growWorld } from './growth'
 import { hitterValue, overall, pitcherValue } from './overall'
 import { acceptCandidate, declineCandidate, positionCandidates } from './positions'
-import { clubLog } from './form'
-import { HITTER_SLOTS, MIN_SALARY_K, MOVE_MIN_GAMES, PITCHER_COUNT, PROMOTE_MIN_GAMES, MLB_PROMOTE_MARGIN, INTL, OFFSEASON, TRADES_PER_CHECK } from './rules'
+import { clubLog, stintLog } from './form'
+import { buildSideFrom, rotationOf } from './lineup'
+import { HITTER_SLOTS, MIN_SALARY_K, MOVE_MIN_GAMES, IDLE_DEMOTE, PITCHER_COUNT, PROMOTE_MIN_GAMES, MLB_PROMOTE_MARGIN, INTL, OFFSEASON, TRADES_PER_CHECK } from './rules'
 import { buildSchedule } from './schedule'
 import { majorRival, openCamp, openingRoster, springWeek } from './spring'
 import { runFreeAgency } from './gm-ai'
@@ -68,14 +69,43 @@ const tagTransfer = (world: World) => { world.news.at(-1)!.kind = 'transfer' }
 /** 메이저에 내 자리를 차지할 만한가: 같은 포지션(없으면 야수 전체)에서 가장 약한 선수보다 MLB_PROMOTE_MARGIN 이상 나아야 한다. */
 function beatsMajorLeaguer(world: World): boolean {
   const rival = majorRival(world)
-  return !rival || overall(me(world)) + levelPerfBonus(world, world.me.playerId) >= overall(rival) + MLB_PROMOTE_MARGIN
+  return !rival || overall(me(world)) + moveBonus(world) >= overall(rival) + MLB_PROMOTE_MARGIN
+}
+
+/** to 레벨에 가면 뛸 자리가 있는가: 타자는 선발 라인업, 투수는 선발 로테이션이나 마무리·필승조에 들어야 한다. */
+function hasSpot(world: World, to: Level): boolean {
+  const { playerId: id, teamId } = world.me, mine = world.players[id], isP = mine.position === 'P'
+  const club = world.clubs[clubKey(teamId, to)]
+  const same = club.filter(x => (world.players[x].position === 'P') === isP && world.status[x].il === null)
+  // moveMe처럼 같은 종류의 가장 약한 선수와 자리를 바꾼 라인업을 짜 본다. 날짜 998은 감독 지시·휴식이 걸리지 않는 날
+  const swap = same.reduce((a, b) => (overall(world.players[b]) < overall(world.players[a]) ? b : a))
+  const st = world.status[id], fatigue = st.fatigue
+  st.fatigue = 0
+  const ids = [...club.filter(x => x !== swap), id]
+  const side = buildSideFrom(world, ids, teamId, 998)
+  st.fatigue = fatigue
+  if (!isP) return side.lineup.some(s => s.player.id === id)
+  return rotationOf(world, ids).some(p => p.id === id) || side.plan.closerId === id || side.plan.setupIds.includes(id)
+}
+
+/** 올라간 뒤(또는 지금 클럽에서) 거의 못 뛰고 있는가. 스스로 쉰 날은 세지 않는다. */
+function idle(world: World): boolean {
+  const { games, most } = IDLE_DEMOTE[world.players[world.me.playerId].position === 'P' ? 'pitcher' : 'hitter']
+  const recent = stintLog(world).filter(e => !e.sat).slice(-games)
+  return recent.length >= games && recent.filter(e => e.played).length <= most
 }
 
 /** 프런트 결정을 내 선수에게 적용한다. 강등이 막히면 동의 요청이나 소식으로 돌린다. */
 export function applyFront(world: World, move: 'promote' | 'demote' | 'hold' | 'trade', line: string, note: (kind: CareerEvent['kind'], text: string, from?: CareerEvent['from'], veto?: true) => void): void {
   if (world.status[world.me.playerId].il || world.waivers.some(w => w.id === world.me.playerId)) return
+  // 거의 못 뛰는 선수는 자리만 차지하므로 내려보낸다. 옵션이 없거나 룰5라 잃게 되는 경우는 두고 본다
+  let benched = false
+  if (move !== 'trade' && world.phase === 'season' && world.me.level !== 'ROK' && !world.expanded?.includes(world.me.playerId) && idle(world)) {
+    const c = canSendDown(world, world.me.playerId)
+    if (c.ok || (c.reason !== 'rule5' && c.reason !== 'option')) { benched = true; move = 'demote'; line = '출전 기회를 주려고 내려보냅니다.' }
+  }
   // 뛰어 보지 않은 선수는 능력치만으로 올리거나 내리지 않는다(규칙·LLM 결정 모두)
-  if (move === 'promote' || move === 'demote') {
+  if (!benched && (move === 'promote' || move === 'demote')) {
     const kind = world.players[world.me.playerId].position === 'P' ? 'pitcher' : 'hitter'
     const here = clubLog(world).filter(e => e.played).length
     if (move === 'demote' && here < MOVE_MIN_GAMES[kind]) return
@@ -84,6 +114,8 @@ export function applyFront(world: World, move: 'promote' | 'demote' | 'hold' | '
       const career = (world.me.splits ?? []).filter(s => s.level === world.me.level).reduce((n, s) => n + s.stat.g, 0)
       if (Math.max(here, career) < PROMOTE_MIN_GAMES[kind][world.me.level]) return
       if (world.me.level === 'AAA' && !beatsMajorLeaguer(world)) return
+      const next = LEVELS[LEVELS.indexOf(world.me.level) + 1]
+      if (next && !hasSpot(world, next)) return
     }
   }
   const i = LEVELS.indexOf(world.me.level)
@@ -285,7 +317,7 @@ export async function advanceWeek(world: World, decisions: Decisions): Promise<C
       const n = openFreeAgency(world).length
       if (n) note('offer', `${n}개 구단이 FA 계약을 제안했습니다`)
     } else if (!world.status[p.id].il) {
-      const r = await decisions.front({ player: p, level: world.me.level, perfBonus: levelPerfBonus(world, p.id), age: p.age, canTrade: canTradeMe(world), day: world.year })
+      const r = await decisions.front({ player: p, level: world.me.level, perfBonus: moveBonus(world), age: p.age, canTrade: canTradeMe(world), day: world.year })
       applyFront(world, r.move, r.line, note)
     }
   } else if (week === OFFSEASON.meetings) {

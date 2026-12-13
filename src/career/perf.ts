@@ -1,5 +1,6 @@
+import { npcOf } from '../npc/state'
 import { LEVELS } from '../data/teams'
-import { LEVEL_STAT_DISCOUNT } from './rules'
+import { LEVEL_STAT_DISCOUNT, TRUST_BONUS_MAX } from './rules'
 import type { StatLine, World } from './world'
 
 const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x))
@@ -24,6 +25,15 @@ export function perfBonus(world: World, id: string): number {
   const isP = world.players[id].position === 'P', s = world.stats[id]
   return s && sample(isP, s) >= minSample(isP) ? rawBonus(isP, s) : 0
 }
+
+/** 승강 점수에 들어가는 감독·프런트 신뢰 보정 */
+export function trustBonus(world: World): number {
+  const t = (npcOf(world, 'manager').trust + npcOf(world, 'front').trust) / 2
+  return (t - 50) / 50 * TRUST_BONUS_MAX
+}
+
+/** 승강 점수에서 능력치에 더하는 값: 내 성적과 신뢰 */
+export const moveBonus = (world: World): number => levelPerfBonus(world, world.me.playerId) + trustBonus(world)
 
 /** 승강 판단용 내 성적 보정: 올 시즌 기록을 레벨별로 나눠 지금 레벨에 맞게 깎은 뒤 표본 크기로 섞는다. 레벨별 기록이 없는 예전 저장은 perfBonus. */
 export function levelPerfBonus(world: World, id: string): number {

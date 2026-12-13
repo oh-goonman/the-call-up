@@ -2,7 +2,7 @@ import { changeStyle, fastForward, perfBonus, rebalanceOrg, requestRetire, respo
 import { ruleDecisions, type Decisions } from '../../src/career/decisions'
 import { clubKey, emptyStat, type World } from '../../src/career/world'
 import { pitcherValue } from '../../src/career/overall'
-import { newWorld, pitcherInput, playedLog, nextWeek } from './fixtures'
+import { newWorld, pitcherInput, playedLog, nextWeek, strongMe } from './fixtures'
 import { vi } from 'vitest'
 import { seedPostseason } from '../../src/career/postseason'
 
@@ -137,7 +137,7 @@ test('changeStyle: 비시즌 전반에만, 축마다 한 번, 투수·타자 스
   expect(changeStyle(p, 's1', 'gap').ok).toBe(false); expect(changeStyle(p, 's1', me(p).pitchStyles!.s1 === 'funky' ? 'command' : 'funky').ok).toBe(true)
 })
 test('승격: 가짜 front가 promote를 주면 레벨이 한 단계 오르고 클럽 인원이 유지된다', async () => {
-  const w = newWorld(1); playedLog(w, 90)
+  const w = strongMe(newWorld(1)); playedLog(w, 90)
   const d = fake({ front: async () => ({ move: 'promote', line: '승격!' }) })
   const events: CareerEvent[] = []
   for (let i = 0; i < 14; i++) events.push(...(await stepDay(w, rest, d)).events)
