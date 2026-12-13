@@ -105,3 +105,8 @@ test('parseTalk: 빈 대사·비문자열은 null', () => {
   expect(parseTalk({ line: ' 그래 ' })).toEqual({ line: '그래' })
   expect(parseTalk({ line: '' })).toBeNull(); expect(parseTalk({ line: 1 })).toBeNull(); expect(parseTalk('그래')).toBeNull()
 })
+
+test('cleanLine: 태그·마크다운 조각이 섞인 깨진 대사는 버린다', () => {
+  for (const bad of ['로드 라슨은 오늘의 무 *</line>', '<line>좋았어</line>', '좋았어"}', '**최고**였어', '```json', '좋\uFFFD았어']) expect(cleanLine(bad), bad).toBeNull()
+  expect(cleanLine('5타수 3안타! "오늘은 최고였다" (3-2 승)')).toBe('5타수 3안타! "오늘은 최고였다" (3-2 승)')
+})

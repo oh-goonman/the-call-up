@@ -10,11 +10,14 @@ const isInt = (x: unknown): x is number => typeof x === 'number' && Number.isInt
 const LINE_MAX = 80
 const lineProp = { type: 'string', description: '한국어 한 문장 대사(80자 이내)' }
 
-/** 대사 정리: 한 줄로 합치고 80자로 자른다. 문자열이 아니거나 비면 null. */
+// 작은 모델은 대사에 태그·JSON·마크다운 조각을 섞으며 문장을 망친다. 떼어 내도 말이 안 되므로 통째로 버린다
+const BROKEN = /[<>{}*`\\\uFFFD]/
+
+/** 대사 정리: 한 줄로 합치고 80자로 자른다. 문자열이 아니거나 비거나 깨졌으면 null. */
 export function cleanLine(s: unknown): string | null {
   if (typeof s !== 'string') return null
   const t = s.replace(/\s+/g, ' ').trim()
-  return t ? t.slice(0, LINE_MAX) : null
+  return t && !BROKEN.test(t) ? t.slice(0, LINE_MAX) : null
 }
 // 결정은 맞는데 대사만 쓸 수 없으면 line을 ''로 돌려준다. decisions.ts가 규칙 대사로 바꿔 넣는다.
 const lineOf = (o: Record<string, unknown>) => cleanLine(o.line) ?? ''
