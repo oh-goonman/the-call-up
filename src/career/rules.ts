@@ -45,6 +45,8 @@ export const ARB_MIN_SERVICE = 3
 export const SUPER_TWO_SHARE = 0.22 // 서비스 2년차 중 상위 비율은 한 해 일찍 연봉 조정
 export const FA_SERVICE_YEARS = 6
 export const ARB_FACTOR = [0.4, 0.6, 0.8]
+export const ARB_MAX_K = 32_000      // 실제 조정 최고액(2026 스쿠발 3,200만 달러)
+export const MARKET_CAP_K = 60_000   // 실제 연평균 최고액 수준(2026 터커 6,000만 달러)
 export const MARKET_BASE_OVERALL = 48
 export const MARKET_K = 115
 export const UTILITY_BONUS = 2
@@ -72,6 +74,7 @@ export const MAX_AGE_FOR_YEARS = 38
 export const ARB_FILING = 0.85
 export const ARB_CAP_RATIO = 1.1             // 조정 협상 한도 = 청문회 기준액의 이 배
 export const NEG_AFFORD_FLOOR = 0.7           // FA: 시장 가치의 이 비율도 못 주는 팀은 제안하지 않는다
+export const FA_STAR_VALUE_K = 20_000         // 시장 가치가 이 이상(퀄리파잉 오퍼급)인 확실한 보강은 예산을 넘겨서라도 잡는다
 export const NEG_TRUST_DIVISOR = 500          // 신뢰 50 기준, 차이/이 값만큼 한도가 오르내린다
 export const NEG_TRUST_BREAK = -5
 export const NEG_TRUST_PUSH = -3

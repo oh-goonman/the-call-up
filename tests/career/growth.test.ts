@@ -13,10 +13,10 @@ test('ageDrift: 어릴수록 크고 나이 들수록 음수, 30세 이상 speed�
   expect(ageDrift(36, 'power')).toBe(-2)
   expect(ageDrift(20, 'speed')).toBe(2)
 })
-test('훈련 경험치 100 → 능력치 +1(노이즈 평균), 모든 능력치 1~99', () => {
+test('젊을 때 훈련 경험치 300 → 능력치 +1(노이즈 평균), 모든 능력치 1~99', () => {
   const w = newWorld(1)
   const p = w.players[w.me.playerId], st = w.status[w.me.playerId]
-  p.age = 28
+  p.age = 24
   const r = createRng(5)
   const mean = (exp: number) => {
     let s = 0
@@ -24,7 +24,7 @@ test('훈련 경험치 100 → 능력치 +1(노이즈 평균), 모든 능력치 
     return s / 4000
   }
   expect(mean(TRAIN_EXP_PER_POINT) - mean(0)).toBeCloseTo(1, 0)
-  expect(mean(0)).toBeCloseTo(-0.2, 0)
+  expect(mean(0)).toBeCloseTo(1.2, 0)
 })
 test('극단 입력(능력치 99·1, 나이 50·16)에서도 범위 안', () => {
   const w = newWorld(1, pitcherInput)

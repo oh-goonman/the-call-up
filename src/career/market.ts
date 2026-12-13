@@ -5,7 +5,7 @@ import { isUtility } from './generate'
 import { perfBonus } from './perf'
 import { overall } from './overall'
 import {
-  AGE_DECLINE_PER_YEAR, AGE_DECLINE_START, CBT_TAX_RATE, CBT_THRESHOLD_K, MARKET_BASE_OVERALL, MARKET_K, MINOR_SALARY_K, MIN_SALARY_K,
+  AGE_DECLINE_PER_YEAR, AGE_DECLINE_START, CBT_TAX_RATE, CBT_THRESHOLD_K, MARKET_BASE_OVERALL, MARKET_CAP_K, MARKET_K, MINOR_SALARY_K, MIN_SALARY_K,
   TEAM_BUDGET_BASE_K, TEAM_BUDGET_SPREAD, UTILITY_BONUS,
 } from './rules'
 import type { World } from './world'
@@ -23,7 +23,7 @@ export function marketValue(world: World, id: string): number {
   const s = overall(p) + perfBonus(world, id) + (isUtility(p) ? UTILITY_BONUS : 0) - MARKET_BASE_OVERALL
   const base = MIN_SALARY_K + MARKET_K * Math.max(0, s) ** 2
   const age = Math.max(0.2, 1 - AGE_DECLINE_PER_YEAR * Math.max(0, p.age - AGE_DECLINE_START))
-  return Math.max(MIN_SALARY_K, Math.round(base * age))
+  return Math.max(MIN_SALARY_K, Math.round(Math.min(MARKET_CAP_K, base) * age))
 }
 
 /** 구단 예산. 시드와 팀으로만 정해져 시즌이 지나도 불변. */

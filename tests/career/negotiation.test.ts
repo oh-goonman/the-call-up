@@ -3,7 +3,7 @@ import { ruleDecisions, type Decisions } from '../../src/career/decisions'
 import { marketValue } from '../../src/career/market'
 import { acceptTalk, counterAt, hearing, offerTerms, openTalk, teamCap } from '../../src/career/negotiation'
 import { rosterProblems } from '../../src/career/roster'
-import { MIN_SALARY_K } from '../../src/career/rules'
+import { ARB_MAX_K, FA_STAR_VALUE_K, MIN_SALARY_K } from '../../src/career/rules'
 import { clubKey, type Talk, type Terms, type World } from '../../src/career/world'
 import { npcOf } from '../../src/npc/state'
 import { createRng, hashSeed } from '../../src/sim/rng'
@@ -69,9 +69,13 @@ describe('teamCap 예산', () => {
     expect(marketValue(w, me)).toBeGreaterThan(3000)
     expect(teamCap(w, t, 'extension')!.salaryK).toBe(3000)
   })
-  it('예산을 넘긴 팀은 FA 제안이 없다(현 소속 포함)', () => {
-    const { w, t } = setup(1, 'fa')
+  it('예산을 넘긴 팀은 평범한 선수에게 FA 제안이 없고(현 소속 포함), 최상급에게는 넘겨서라도 제안한다', () => {
+    const { w, me, t } = setup(1, 'fa')
     overBudget(w)
+    expect(teamCap(w, t, 'fa')!.salaryK).toBeGreaterThanOrEqual(marketValue(w, me) * 0.7)
+    const bat = w.players[me].bat
+    for (const k of Object.keys(bat) as (keyof typeof bat)[]) bat[k] = 58
+    expect(marketValue(w, me)).toBeLessThan(FA_STAR_VALUE_K)
     expect(teamCap(w, t, 'fa')).toBeNull()
     expect(teamCap(w, t === 'NYY' ? 'BOS' : 'NYY', 'fa')).toBeNull()
   })
@@ -224,7 +228,7 @@ describe('acceptTalk · hearing', () => {
   it('청문회는 기준액에 가까운 쪽', () => {
     const { w, me } = setup(1, 'arbitration')
     w.status[me].mlbDays = 4 * 172
-    const fair = Math.max(3000, Math.round(marketValue(w, me) * 0.6)), filing = Math.round(fair * 0.85)
+    const fair = Math.max(3000, Math.min(ARB_MAX_K, Math.round(marketValue(w, me) * 0.6))), filing = Math.round(fair * 0.85)
     expect(hearing(w, talk(w), { salaryK: fair, years: 1 })).toEqual({ salaryK: fair, years: 1 })
     expect(hearing(w, talk(w), { salaryK: fair * 2, years: 1 })).toEqual({ salaryK: filing, years: 1 })
   })

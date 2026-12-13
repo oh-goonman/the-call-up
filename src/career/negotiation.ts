@@ -9,7 +9,7 @@ import { addSigningBonus } from './money'
 import { overall } from './overall'
 import { serviceYears } from './roster'
 import {
-  AGENT_CAP_BONUS, ARB_CAP_RATIO, ARB_FACTOR, ARB_FILING, ARB_MIN_SERVICE, CONTRACT_MAX_YEARS, FA_SIGN_MARGIN, MAX_AGE_FOR_YEARS,
+  AGENT_CAP_BONUS, ARB_CAP_RATIO, ARB_FACTOR, ARB_FILING, ARB_MAX_K, ARB_MIN_SERVICE, CONTRACT_MAX_YEARS, FA_SIGN_MARGIN, FA_STAR_VALUE_K, MAX_AGE_FOR_YEARS,
   MIN_SALARY_K, NEG_AFFORD_FLOOR, NEG_BREAK_MAX, NEG_BREAK_ROUND, NEG_BREAK_SLOPE, NEG_COUNTER, NEG_NEED_BONUS, NEG_PUSH_RATIO,
   NEG_ROUNDS, NEG_TRUST_BREAK, NEG_TRUST_DIVISOR, NEG_TRUST_PUSH,
 } from './rules'
@@ -33,7 +33,10 @@ export function teamCap(world: World, teamId: string, kind: Talk['kind']): Terms
   const out = kind !== 'fa' || world.forty[teamId].includes(id) ? id : w
   let affordable = Math.floor(payrollRoom(world, teamId) + (out === null ? 0 : salaryOf(world, out)))
   if (kind !== 'fa') affordable = Math.max(salaryOf(world, id), affordable) // 예산을 넘긴 팀도 현재 연봉은 지킨다
-  else if (affordable < mv * NEG_AFFORD_FLOOR) return null
+  else if (affordable < mv * NEG_AFFORD_FLOOR) {
+    if (!need || mv < FA_STAR_VALUE_K) return null
+    affordable = Math.round(mv * NEG_AFFORD_FLOOR)
+  }
   return {
     salaryK: clamp(ask, MIN_SALARY_K, Math.max(MIN_SALARY_K, affordable)),
     years: clamp(MAX_AGE_FOR_YEARS - me.age, 1, CONTRACT_MAX_YEARS),
@@ -169,7 +172,7 @@ export function acceptTalk(world: World, teamId: string): void {
 export function arbFair(world: World): number {
   const id = world.me.playerId
   const factor = ARB_FACTOR[clamp(serviceYears(world.status[id]) - ARB_MIN_SERVICE, 0, ARB_FACTOR.length - 1)]
-  return Math.max(salaryOf(world, id), Math.round(marketValue(world, id) * factor))
+  return Math.max(salaryOf(world, id), Math.min(ARB_MAX_K, Math.round(marketValue(world, id) * factor)))
 }
 
 /** 구단 제출액. */

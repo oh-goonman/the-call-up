@@ -2,7 +2,7 @@ import { TEAMS } from '../../src/data/teams'
 import { marketValue, payroll, cbtTax, payrollRoom, salaryOf, teamBudget } from '../../src/career/market'
 import { overall } from '../../src/career/overall'
 import { isUtility } from '../../src/career/generate'
-import { AGE_DECLINE_PER_YEAR, AGE_DECLINE_START, MARKET_BASE_OVERALL, MARKET_K, MINOR_SALARY_K, MIN_SALARY_K, TEAM_BUDGET_BASE_K, TEAM_BUDGET_SPREAD, UTILITY_BONUS } from '../../src/career/rules'
+import { AGE_DECLINE_PER_YEAR, AGE_DECLINE_START, MARKET_BASE_OVERALL, MARKET_CAP_K, MARKET_K, MINOR_SALARY_K, MIN_SALARY_K, TEAM_BUDGET_BASE_K, TEAM_BUDGET_SPREAD, UTILITY_BONUS } from '../../src/career/rules'
 import { newWorld } from './fixtures'
 import type { World } from '../../src/career/world'
 
@@ -17,7 +17,7 @@ function forge(w: W, r: number, age: number, util = false): string {
   return id
 }
 const expected = (s: number, age: number) =>
-  Math.round((MIN_SALARY_K + MARKET_K * Math.max(0, s) ** 2) * Math.max(0.2, 1 - AGE_DECLINE_PER_YEAR * Math.max(0, age - AGE_DECLINE_START)))
+  Math.round(Math.min(MARKET_CAP_K, MIN_SALARY_K + MARKET_K * Math.max(0, s) ** 2) * Math.max(0.2, 1 - AGE_DECLINE_PER_YEAR * Math.max(0, age - AGE_DECLINE_START)))
 
 describe('marketValue', () => {
   it('overall 70 선수는 공식값(56,420)이고 범위 50,000~65,000 안', () => {
