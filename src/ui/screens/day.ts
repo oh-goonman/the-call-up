@@ -15,7 +15,7 @@ import type { FieldPosition } from '../../sim/types'
 import type { Ctx } from '../app'
 import { h } from '../dom'
 import { emblem } from '../emblem'
-import { ACTION_KO, agendaLabel, AXIS_KO, choiceView, dayAction, fieldingOptions, formatBatLine, formatDate, formatPitchLine, PHASE_KO, serviceLabel, contractLine } from '../format'
+import { ACTION_KO, agendaLabel, AXIS_KO, choiceView, dayAction, fieldingOptions, formatBatLine, formatDate, formatPitchLine, PHASE_KO, routineKinds, serviceLabel, contractLine } from '../format'
 
 const KINDS = Object.keys(ACTION_KO) as MyAction['kind'][]
 const FIELD: FieldPosition[] = ['C', '1B', '2B', '3B', 'SS', 'LF', 'CF', 'RF']
@@ -150,7 +150,7 @@ export function renderDay(ctx: Ctx): HTMLElement {
   const trade = offseason ? w.me.pendingTrade : null
   const routine = (slot: 'gameDay' | 'offDay', label: string) => h('label', { className: 'field' }, h('span', {}, label),
     h('select', { value: w.me.routine[slot].kind, onchange: (e: Event) => { w.me.routine[slot] = dayAction((e.target as HTMLSelectElement).value as MyAction['kind']); ctx.refresh() } },
-      ...KINDS.filter(k => k !== 'coach' && validateAction(w, dayAction(k)) === null).map(k => h('option', { value: k }, ACTION_KO[k]))))
+      ...routineKinds(w, slot).map(k => h('option', { value: k }, ACTION_KO[k]))))
   // 저녁에는 날짜가 이미 넘어갔을 수 있으니 일정의 날짜를 보여 준다
   const day = evening ? evening.dayIndex : w.dayIndex
 

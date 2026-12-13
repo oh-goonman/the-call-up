@@ -4,6 +4,7 @@ import { inningsText } from '../career/form'
 import { overall } from '../career/overall'
 import { MIN_SALARY_K, POSITION_KO, SERVICE_DAYS_PER_YEAR } from '../career/rules'
 import { optionsLeft, serviceYears } from '../career/roster'
+import { validateAction } from '../career/training'
 import type { CareerEvent } from '../career/events'
 import type { AgendaItem } from '../career/agenda'
 import type { BattingLine, PitchingLine } from '../sim/game'
@@ -37,6 +38,10 @@ export function formatDate(dayIndex: number): string {
 
 export const dayAction = (kind: MyAction['kind'], position?: FieldPosition): MyAction =>
   kind === 'fielding' && position ? { kind, position } : { kind }
+
+/** 루틴 선택지. 지금 고른 루틴은 못 하는 상태여도 남긴다(빠지면 select가 빈칸이 된다). */
+export const routineKinds = (world: World, slot: 'gameDay' | 'offDay'): MyAction['kind'][] =>
+  (Object.keys(ACTION_KO) as MyAction['kind'][]).filter(k => k !== 'coach' && (k === world.me.routine[slot].kind || validateAction(world, dayAction(k)) === null))
 
 const CHOICE_TEXT = {
   option: '거절하면 계약이 만료됩니다(서비스 연차에 따라 FA, 연봉 조정, 재계약). 답하지 않고 넘기면 옵션 연봉이 시장 가치 이상일 때만 행사합니다.',
