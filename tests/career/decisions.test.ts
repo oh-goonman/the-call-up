@@ -31,6 +31,13 @@ test('front: 승격·강등·유지 경계', async () => {
 })
 test('positionAdvice는 권유 안 함, media는 부호', async () => {
   expect(await ruleDecisions.positionAdvice({ player: base, candidates: [{ kind: 'change', position: 'LF', reason: 'blocked' }] })).toEqual({ pick: null, line: '' })
-  expect((await ruleDecisions.media({ tone: 'great', summary: '3안타' })).popularityDelta).toBe(3)
-  expect((await ruleDecisions.media({ tone: 'bad', summary: '무안타' })).popularityDelta).toBe(-3)
+  expect((await ruleDecisions.media({ tone: 'great', summary: '3안타', name: '홍길동', day: 0 })).popularityDelta).toBe(3)
+  expect((await ruleDecisions.media({ tone: 'bad', summary: '무안타', name: '홍길동', day: 0 })).popularityDelta).toBe(-3)
+})
+test('기사 문장은 틀에 선수 이름과 그날 성적을 넣고, 날마다 틀이 바뀐다', async () => {
+  for (const tone of ['great', 'bad'] as const) {
+    const lines = await Promise.all(Array.from({ length: 24 }, (_, i) => i).map(async day => (await ruleDecisions.media({ tone, summary: '4타수 3안타', name: '홍길동', day })).line))
+    for (const l of lines) { expect(l).toContain('홍길동'); expect(l).toContain('4타수 3안타'); expect(l).not.toMatch(/[{}]/) }
+    expect(new Set(lines).size).toBe(24)
+  }
 })

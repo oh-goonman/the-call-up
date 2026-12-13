@@ -1,4 +1,4 @@
-import { cleanLine, parseCoach, parseFront, parseMedia, parseMedical, parsePosition , parseNegotiation, parseTalk } from '../../src/npc/schemas'
+import { cleanLine, parseCoach, parseFront, parseMedia, parseMedical, parsePosition , parseNegotiation } from '../../src/npc/schemas'
 import type { PositionCandidate } from '../../src/career/positions'
 import type { InjurySpec } from '../../src/career/world'
 
@@ -35,13 +35,13 @@ test('parsePosition: -1은 권유 안 함, 범위 밖 인덱스는 거부, pick�
   expect(parsePosition(cands)({ pickIndex: -2, line: 'a' })).toBeNull()
   expect(parsePosition([])({ pickIndex: 0, line: 'a' })).toBeNull()
 })
-test('parseMedia: ±5 이내 정수, 톤과 반대 방향은 거부', () => {
-  expect(parseMedia('great')({ popularityDelta: 4, line: 'a' })).toEqual({ popularityDelta: 4, line: 'a' })
-  expect(parseMedia('great')({ popularityDelta: 6, line: 'a' })).toBeNull()
-  expect(parseMedia('great')({ popularityDelta: -1, line: 'a' })).toBeNull()
-  expect(parseMedia('bad')({ popularityDelta: 2, line: 'a' })).toBeNull()
-  expect(parseMedia('bad')({ popularityDelta: -5, line: 'a' })).not.toBeNull()
-  expect(parseMedia('bad')({ popularityDelta: -2.5, line: 'a' })).toBeNull()
+test('parseMedia: ±5 이내 정수, 톤과 반대 방향은 거부, 대사는 받지 않는다', () => {
+  expect(parseMedia('great')({ popularityDelta: 4, line: 'a' })).toEqual({ popularityDelta: 4 })
+  expect(parseMedia('great')({ popularityDelta: 6 })).toBeNull()
+  expect(parseMedia('great')({ popularityDelta: -1 })).toBeNull()
+  expect(parseMedia('bad')({ popularityDelta: 2 })).toBeNull()
+  expect(parseMedia('bad')({ popularityDelta: -5 })).not.toBeNull()
+  expect(parseMedia('bad')({ popularityDelta: -2.5 })).toBeNull()
 })
 
 import { lineupSchema, parseLineup } from '../../src/npc/schemas'
@@ -99,11 +99,6 @@ test('parseNegotiation: 모르는 action·정수 아님·0 이하를 거부한�
   expect(parseNegotiation(ok)).toEqual(ok)
   for (const bad of [{ action: 'sign' }, { ...ok, action: 'sign' }, { ...ok, salaryK: 1.5 }, { ...ok, salaryK: 0 }, { ...ok, years: 0 }, null])
     expect(parseNegotiation(bad)).toBeNull()
-})
-
-test('parseTalk: 빈 대사·비문자열은 null', () => {
-  expect(parseTalk({ line: ' 그래 ' })).toEqual({ line: '그래' })
-  expect(parseTalk({ line: '' })).toBeNull(); expect(parseTalk({ line: 1 })).toBeNull(); expect(parseTalk('그래')).toBeNull()
 })
 
 test('cleanLine: 태그·마크다운 조각이 섞인 깨진 대사는 버린다', () => {

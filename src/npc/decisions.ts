@@ -2,11 +2,11 @@ import { lines, ruleDecisions, type Decisions } from '../career/decisions'
 import { counterAt } from '../career/negotiation'
 import { weakestRatings } from '../career/training'
 import type { World } from '../career/world'
-import type { Router, TaskKind } from '../llm/route'
+import type { Router } from '../llm/route'
 import { buildRequest, playerBrief } from './prompts'
-import { coachSchema, frontSchema, lineupSchema, mediaSchema, medicalSchema, negotiationSchema, talkSchema, parseCoach, parseFront, parseLineup, parseMedia, parseMedical, parseNegotiation, parsePosition, parseTalk, positionSchema } from './schemas'
+import { coachSchema, frontSchema, lineupSchema, mediaSchema, medicalSchema, negotiationSchema, parseCoach, parseFront, parseLineup, parseMedia, parseMedical, parseNegotiation, parsePosition, positionSchema } from './schemas'
 
-/** LLM 결정을 시도하고, 못 쓰면(담당 없음·실패·검증 탈락) 규칙 결정을 쓴다. 정보를 전하는 대사는 LLM이 고른 값으로 틀을 채우고, 매번 달라야 하는 대사(면담·타순·기사)만 LLM이 쓴다. */
+/** LLM 결정을 시도하고, 못 쓰면(담당 없음·실패·검증 탈락) 규칙 결정을 쓴다. 정보를 전하는 대사는 LLM이 고른 값으로 틀을 채우고, 타순 대사만 LLM에게 받는다. */
 export function createNpcDecisions(world: World, router: Router, o: { fast?: boolean } = {}): Decisions {
   const fast = o.fast
   const withLine = <T extends { line: string }>(r: T | null, rule: { line: string }, fallback: T): T =>
@@ -24,18 +24,11 @@ export function createNpcDecisions(world: World, router: Router, o: { fast?: boo
       return { ...r, line: lines.negotiate(r.action, r) }
     },
     agentView: ruleDecisions.agentView, // 고를 값이 없다
-    async talk(ctx) {
-      const rule = await ruleDecisions.talk(ctx)
-      const { role, topic, facts, options } = ctx
-      // 면담 주제의 담당에는 에이전트가 없다
-      const r = await router.ask(role as TaskKind, buildRequest(world, role, { topic, facts, options }, '이 상황에서 선수에게 건넬 대사 한 문장을 쓰세요. 선택지는 말하지 마세요.', talkSchema), parseTalk, { fast })
-      return r ?? rule
-    },
     async medical(ctx) {
       const rule = await ruleDecisions.medical(ctx)
       const s = ctx.injury
       const r = await router.ask('medical', buildRequest(world, 'medical', { injury: s, fatigue: ctx.fatigue }, `회복 일수를 ${s.minDays}~${s.maxDays}일 안에서 정하세요.`, medicalSchema(s)), parseMedical(s), { fast })
-      return r ? { ...r, line: lines.medical(ctx.injury.name, r.recoveryDays) } : rule
+      return r ? { ...r, line: lines.medical(ctx.injury.name, r.recoveryDays, ctx.day) } : rule
     },
     async coachAdvice(ctx) {
       const rule = await ruleDecisions.coachAdvice(ctx)
@@ -48,7 +41,7 @@ export function createNpcDecisions(world: World, router: Router, o: { fast?: boo
       const r = await router.ask('front', buildRequest(world, 'front', { player: playerBrief(ctx.player), level: ctx.level, perfBonus: ctx.perfBonus, age: ctx.age, canTrade: ctx.canTrade }, `이 선수를 승격, 강등, 유지${ctx.canTrade ? ', 트레이드(trade)' : ''} 중 어떻게 할지 정하세요. 트레이드 가능 여부: ${ctx.canTrade ? '가능' : '불가'}.`, frontSchema), parseFront(ctx.level, ctx.canTrade), { fast })
       // 규칙이 정한 방향과 반대(승격↔강등)로 가는 LLM 답은 쓰지 않는다. 이름 등으로 승격을 유도하지 못하게 규칙을 한계로 둔다.
       if (r && ((r.move === 'promote' && rule.move === 'demote') || (r.move === 'demote' && rule.move === 'promote'))) return rule
-      return r ? { ...r, line: lines.front[r.move] } : rule
+      return r ? { ...r, line: lines.front(r.move, ctx.day) } : rule
     },
     async positionAdvice(ctx) {
       const rule = await ruleDecisions.positionAdvice(ctx)
@@ -66,8 +59,8 @@ export function createNpcDecisions(world: World, router: Router, o: { fast?: boo
     },
     async media(ctx) {
       const rule = await ruleDecisions.media(ctx)
-      const r = await router.ask('media', buildRequest(world, 'media', { tone: ctx.tone, summary: ctx.summary }, '기사 한 줄과 인기도 변화(-5~5)를 정하세요.', mediaSchema), parseMedia(ctx.tone), { fast })
-      return withLine(r, rule, rule)
+      const r = await router.ask('media', buildRequest(world, 'media', { tone: ctx.tone, summary: ctx.summary }, `이 경기 기록에 대한 인기도 변화를 정하세요. ${ctx.tone === 'bad' ? '부진이므로 -5~0' : '활약이므로 0~5'} 사이 정수입니다.`, mediaSchema(ctx.tone)), parseMedia(ctx.tone), { fast })
+      return r ? { ...rule, popularityDelta: r.popularityDelta } : rule
     },
   }
 }

@@ -20,7 +20,7 @@ function fakeRouter(answer: (task: TaskKind) => unknown | null) {
 }
 const me = (w = newWorld(1)) => ({ w, p: w.players[w.me.playerId] })
 
-test('LLM 답이 유효하면 값만 쓰고 대사는 템플릿(기사는 LLM 대사)', async () => {
+test('LLM 답이 유효하면 값만 쓰고 대사는 템플릿(기사 포함)', async () => {
   const { w, p } = me()
   const weakest = weakestRatings(p)
   const cand = [{ kind: 'change' as const, position: '2B' as const, reason: 'misfit' as const }]
@@ -32,14 +32,16 @@ test('LLM 답이 유효하면 값만 쓰고 대사는 템플릿(기사는 LLM �
   expect(await d.coachAdvice({ player: p, weakest })).toEqual({ rating: weakest[3], line: `${RATING_KO[weakest[3]]}부터 보강합시다. 다음 ${RATING_KO[weakest[3]]} 훈련 효과가 1.5배입니다.` })
   expect(await d.front({ player: p, level: 'AA', perfBonus: 0, age: 20, canTrade: false })).toEqual({ move: 'hold', line: '지금 자리에서 더 지켜보겠습니다.' })
   expect(await d.positionAdvice({ player: p, candidates: cand })).toEqual({ pick: cand[0], line: '감독이 2루수 포지션 변경을 권합니다' })
-  expect(await d.media({ tone: 'great', summary: 's' })).toEqual({ popularityDelta: 2, line: 'D' })
+  const news = { tone: 'great' as const, summary: 's', name: 'n', day: 0 }
+  expect(await d.media(news)).toEqual({ popularityDelta: 2, line: (await ruleDecisions.media(news)).line }) // 모델이 보낸 문장은 쓰지 않는다
 })
 test('router가 null이면 ruleDecisions와 같은 결과', async () => {
   const { w, p } = me()
   const d = createNpcDecisions(w, fakeRouter(() => null).router)
   expect(await d.medical({ injury: spec, fatigue: 1 })).toEqual(await ruleDecisions.medical({ injury: spec, fatigue: 1 }))
   expect(await d.front({ player: p, level: 'A', perfBonus: 0, age: 19, canTrade: false })).toEqual(await ruleDecisions.front({ player: p, level: 'A', perfBonus: 0, age: 19, canTrade: false }))
-  expect(await d.media({ tone: 'bad', summary: 's' })).toEqual(await ruleDecisions.media({ tone: 'bad', summary: 's' }))
+  const news = { tone: 'bad' as const, summary: 's', name: 'n', day: 0 }
+  expect(await d.media(news)).toEqual(await ruleDecisions.media(news))
 })
 test('검증 실패 답은 규칙 결정', async () => {
   const { w } = me()
@@ -74,8 +76,8 @@ test('에이전트는 선수의 에이전트라고 알린다', () => {
 })
 test('fast 옵션이 router.ask까지 전달된다', async () => {
   const { w } = me(); const { router, seen } = fakeRouter(() => null)
-  await createNpcDecisions(w, router, { fast: true }).media({ tone: 'great', summary: 's' })
-  await createNpcDecisions(w, router).media({ tone: 'great', summary: 's' })
+  await createNpcDecisions(w, router, { fast: true }).media({ tone: 'great', summary: 's', name: 'n', day: 0 })
+  await createNpcDecisions(w, router).media({ tone: 'great', summary: 's', name: 'n', day: 0 })
   expect(seen.map(s => s.fast)).toEqual([true, undefined])
 })
 
@@ -148,12 +150,4 @@ test('agentView: 고를 값이 없어 LLM을 부르지 않고 규칙 문장', as
   const { router, seen } = fakeRouter(() => ({ line: 'A' }))
   expect(await createNpcDecisions(w, router).agentView({ lo: 8000, hi: 12000 })).toEqual({ line: '시장에서는 연 800만~1200만 달러 정도로 봅니다.' })
   expect(seen).toHaveLength(0)
-})
-
-test('메디컬·프런트 대화의 대사는 그 담당에게 묻는다', async () => {
-  const { w } = me()
-  const { router, seen } = fakeRouter(() => ({ line: 'T' }))
-  const d = createNpcDecisions(w, router)
-  for (const role of ['medical', 'front'] as const) expect(await d.talk({ role, topic: 'medical.rehab', facts: 'f', options: [] })).toEqual({ line: 'T' })
-  expect(seen.map(s => s.task)).toEqual(['medical', 'front'])
 })

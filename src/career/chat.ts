@@ -1,6 +1,6 @@
 import { adjustTrust, npcOf, remember, ROLE_KO, type NpcRole } from '../npc/state'
 import type { FieldPosition } from '../sim/types'
-import type { Decisions } from './decisions'
+import { CHAT_LINES } from './chat-lines'
 import type { CareerEvent } from './events'
 import { absDay, roll, trustHigh } from './form'
 import { addUsage, nextGameDay } from './lineup'
@@ -21,7 +21,7 @@ export type TopicId =
 export type Chat = { id: string; topic: TopicId; role: NpcRole; title: string; facts: string; line: string | null; ctx: Record<string, number | string>; club?: ClubKey }
 export type ChatOption = { id: string; label: string; auto?: true }
 type Topic = {
-  role: NpcRole; title: string; light: boolean; cool: number | null; ruleLine: string
+  role: NpcRole; title: string; light: boolean; cool: number | null
   stop?: CareerEvent['kind'] // 가볍지 않은 대화의 이벤트 종류. 기본 'usage'
   skipFast?: true // 빠르게 넘길 때는 만들지 않는다
   options(world: World, chat: Chat): ChatOption[]
@@ -51,7 +51,7 @@ const hurt = (w: World) => {
 
 export const TOPICS: Record<TopicId, Topic> = {
   'usage.bench': {
-    role: 'manager', title: '기용', light: false, cool: TALK.cool.usage, ruleLine: '오늘은 벤치에서 지켜봤으면 합니다.',
+    role: 'manager', title: '기용', light: false, cool: TALK.cool.usage,
     options: opts(['accept', '알겠습니다', true], ['ask', '뛰게 해 주세요']),
     apply(w, _, id) {
       if (id === 'accept') adjustTrust(w, 'manager', N.accept)
@@ -60,7 +60,7 @@ export const TOPICS: Record<TopicId, Topic> = {
     },
   },
   'usage.slot': {
-    role: 'manager', title: '기용', light: false, cool: TALK.cool.usage, ruleLine: '당분간 역할을 이렇게 가져가겠습니다.',
+    role: 'manager', title: '기용', light: false, cool: TALK.cool.usage,
     options: opts(['accept', '맡겨 주세요', true], ['old', '전 자리가 좋습니다']),
     apply(w, { ctx }, id) {
       if (id === 'accept') adjustTrust(w, 'manager', N.accept)
@@ -70,7 +70,7 @@ export const TOPICS: Record<TopicId, Topic> = {
     },
   },
   'form.shortCold': {
-    role: 'manager', title: '성적', light: true, cool: TALK.cool.short, ruleLine: '요즘 타이밍이 안 맞는 것 같네.',
+    role: 'manager', title: '성적', light: true, cool: TALK.cool.short,
     options: opts(['more', '더 해 보겠습니다', true], ['rest', '하루 쉬고 싶습니다']),
     apply(w, _, id) {
       if (id === 'more') addBoost(w, { rating: 'all', mult: TALK.trainingMult, until: until(w), uses: 1 })
@@ -78,7 +78,7 @@ export const TOPICS: Record<TopicId, Topic> = {
     },
   },
   'form.shortHot': {
-    role: 'manager', title: '성적', light: true, cool: TALK.cool.short, ruleLine: '요즘 감이 좋군.',
+    role: 'manager', title: '성적', light: true, cool: TALK.cool.short,
     options: opts(['team', '팀 덕분입니다', true], ['keep', '계속 내보내 주세요']),
     apply(w, _, id) {
       if (id === 'team') adjustTrust(w, 'manager', N.accept)
@@ -86,7 +86,7 @@ export const TOPICS: Record<TopicId, Topic> = {
     },
   },
   'form.longCold': {
-    role: 'manager', title: '성적', light: true, cool: TALK.cool.long, ruleLine: '한동안 결과가 좋지 않습니다. 어떻게 하겠습니까?',
+    role: 'manager', title: '성적', light: true, cool: TALK.cool.long,
     // 신뢰가 낮으면 버티는 쪽이 더 나빠서 자동 대답은 낮춘다
     options: w => { const high = trustHigh(w, 'manager') || undefined; return opts(['stay', '자리에서 버티겠습니다', high], ['lower', '역할을 낮춰 다시 시작하겠습니다', high ? undefined : true])() },
     apply(w, _, id) {
@@ -98,7 +98,7 @@ export const TOPICS: Record<TopicId, Topic> = {
     },
   },
   'form.longHot': {
-    role: 'manager', title: '성적', light: true, cool: TALK.cool.long, ruleLine: '꾸준히 잘해 주고 있어요.',
+    role: 'manager', title: '성적', light: true, cool: TALK.cool.long,
     options: opts(['same', '지금처럼 하겠습니다', true], ['ask', '중심 타순(선발 자리)을 맡겨 주세요']),
     apply(w, _, id) {
       if (id === 'same') adjustTrust(w, 'manager', N.accept)
@@ -108,12 +108,12 @@ export const TOPICS: Record<TopicId, Topic> = {
     },
   },
   'coach.direction': {
-    role: 'coach', title: '코칭', light: true, cool: null, ruleLine: '이번 달은 어디에 힘을 쏟겠습니까?',
+    role: 'coach', title: '코칭', light: true, cool: null,
     options: opts(['weak', '약점을 채우겠습니다', true], ['strong', '강점을 살리겠습니다']),
     apply(w, { ctx }, id) { boost(w, ctx[id] as Rating, Number(ctx.days)) },
   },
   'coach.tech': {
-    role: 'coach', title: '코칭', light: true, cool: TALK.cool.tech, ruleLine: '최근 기록에 문제가 보입니다.',
+    role: 'coach', title: '코칭', light: true, cool: TALK.cool.tech,
     options: opts(['follow', '처방대로 해 보겠습니다', true], ['own', '제 폼을 지키겠습니다']),
     apply(w, { ctx }, id) {
       if (id === 'own') return adjustTrust(w, 'coach', N.ownForm)
@@ -122,7 +122,7 @@ export const TOPICS: Record<TopicId, Topic> = {
     },
   },
   'coach.position': {
-    role: 'coach', title: '코칭', light: true, cool: TALK.cool.position, ruleLine: '연습한 포지션이 성과를 보이고 있습니다.',
+    role: 'coach', title: '코칭', light: true, cool: TALK.cool.position,
     options: opts(['continue', '계속 연습하겠습니다', true], ['focus', '본 포지션에 집중하겠습니다']),
     apply(w, { ctx }, id) {
       const pos = ctx.pos as FieldPosition, st = mine(w)
@@ -132,7 +132,7 @@ export const TOPICS: Record<TopicId, Topic> = {
     },
   },
   'media.interview': {
-    role: 'media', title: '인터뷰', light: true, cool: TALK.cool.interview, ruleLine: '오늘 경기에 대해 한마디 부탁드립니다.',
+    role: 'media', title: '인터뷰', light: true, cool: TALK.cool.interview,
     // good이 없는 예전 저장의 대화는 호재로 본다
     options: (_, { ctx }) => ctx.good === 0
       ? opts(['own', '오늘 결과는 제 책임입니다. 다시 준비해서 나오겠습니다.'], ['deflect', '한 경기로 판단하지 말아 주십시오. 곧 보여 드리겠습니다.'], ['quiet', '지금은 드릴 말씀이 없습니다.', true])()
@@ -147,7 +147,7 @@ export const TOPICS: Record<TopicId, Topic> = {
     },
   },
   'media.controversy': {
-    role: 'media', title: '논란', light: true, cool: TALK.cool.controversy, ruleLine: '이번 일에 대한 입장을 듣고 싶습니다.',
+    role: 'media', title: '논란', light: true, cool: TALK.cool.controversy,
     options: opts(['honest', '숨길 생각은 없습니다. 있었던 일을 그대로 말씀드리겠습니다.'], ['cover', '팀 안의 일입니다. 우리끼리 충분히 풀 수 있습니다.'], ['quiet', '지금은 말을 아끼겠습니다. 정리되면 말씀드리겠습니다.', true]),
     apply(w, _, id) {
       if (id === 'honest') { popular(w, N.popularity); adjustTrust(w, 'manager', N.honest); adjustTrust(w, 'coach', N.honest) }
@@ -155,7 +155,7 @@ export const TOPICS: Record<TopicId, Topic> = {
     },
   },
   'medical.injury': {
-    role: 'medical', title: '부상', light: false, cool: null, ruleLine: '무리하지 말고 회복 계획을 정합시다.',
+    role: 'medical', title: '부상', light: false, cool: null,
     options: opts(['full', '완전히 낫고 돌아오겠습니다', true], ['rush', '빨리 복귀하겠습니다']),
     apply(w, _, id) {
       const h = hurt(w)
@@ -168,7 +168,7 @@ export const TOPICS: Record<TopicId, Topic> = {
     },
   },
   'medical.rehab': {
-    role: 'medical', title: '부상', light: false, cool: null, ruleLine: '재활 강도를 정해야 합니다.', stop: 'injury',
+    role: 'medical', title: '부상', light: false, cool: null, stop: 'injury',
     options: opts(['slow', '천천히 하겠습니다', true], ['hard', '강하게 하겠습니다']),
     apply(w, _, id) {
       const h = hurt(w)
@@ -182,7 +182,7 @@ export const TOPICS: Record<TopicId, Topic> = {
     },
   },
   'medical.fatigue': {
-    role: 'medical', title: '몸 관리', light: true, cool: M.fatigue.cool, ruleLine: '몸이 많이 지쳐 있습니다.', skipFast: true,
+    role: 'medical', title: '몸 관리', light: true, cool: M.fatigue.cool, skipFast: true,
     options: opts(['rest', '쉬겠습니다'], ['fine', '괜찮습니다', true]),
     apply(w, _, id) {
       if (id === 'fine') addRisk(w, M.fatigue.risk, M.fatigue.days)
@@ -190,7 +190,7 @@ export const TOPICS: Record<TopicId, Topic> = {
     },
   },
   'medical.checkup': {
-    role: 'medical', title: '몸 관리', light: true, cool: null, ruleLine: '정기 검진 결과를 말씀드리겠습니다.',
+    role: 'medical', title: '몸 관리', light: true, cool: null,
     options: opts(['same', '지금처럼 하겠습니다', true], ['program', '관리 프로그램을 받겠습니다']),
     apply(w, _, id) {
       if (id !== 'program') return
@@ -200,12 +200,12 @@ export const TOPICS: Record<TopicId, Topic> = {
     },
   },
   'front.notice': {
-    role: 'front', title: '통보', light: false, cool: null, ruleLine: '구단의 결정을 알려 드립니다.',
+    role: 'front', title: '통보', light: false, cool: null,
     options: opts(['ready', '각오를 다지겠습니다', true], ['complain', '납득하기 어렵습니다']),
     apply(w, _, id) { adjustTrust(w, 'front', id === 'ready' ? N.accept : N.refused) },
   },
   'front.review': {
-    role: 'front', title: '평가', light: true, cool: null, ruleLine: '지금까지의 평가를 말씀드리겠습니다.',
+    role: 'front', title: '평가', light: true, cool: null,
     options: opts(['meet', '기대에 부응하겠습니다', true], ['better', '더 좋은 대우를 원합니다']),
     apply(w, { ctx }, id) {
       if (id === 'meet') return adjustTrust(w, 'front', TALK.review.meet)
@@ -218,7 +218,7 @@ export const TOPICS: Record<TopicId, Topic> = {
     },
   },
   'front.trade': {
-    role: 'front', title: '이적', light: true, cool: TALK.cool.trade, ruleLine: '앞으로의 계획을 듣고 싶습니다.',
+    role: 'front', title: '이적', light: true, cool: TALK.cool.trade,
     options: opts(['request', '트레이드를 요청합니다'], ['stay', '남겠습니다', true]),
     apply(w, _, id) {
       if (id === 'stay') return adjustTrust(w, 'front', TALK.trade.stay)
@@ -269,21 +269,18 @@ export const isCool = (world: World, topic: TopicId, day: number, days = TOPICS[
   return last !== undefined && absDay(world, day) - last < days
 }
 
-export const chatLine = (chat: Chat): string => chat.line ?? TOPICS[chat.topic].ruleLine
+/** 같은 주제라도 상황이 다르면 다른 틀을 쓴다 */
+function lineKey({ topic, ctx }: Chat): string {
+  if (topic === 'usage.slot') return ctx.newRole ? (ctx.newRole === 'SP' ? 'slot.start' : 'slot.pen') : Number(ctx.newSlot) > Number(ctx.oldSlot) ? 'slot.down' : 'slot.up'
+  if (topic === 'coach.tech') return ctx.rating ? `tech.${ctx.rating}` : topic
+  if (topic === 'media.interview') return ctx.good === 0 ? 'interview.bad' : 'interview.good'
+  if (topic === 'front.review') return ctx.good ? 'review.good' : 'review.bad'
+  return topic
+}
 
-// 대답이 오기 전에 다시 열어도 LLM을 한 번만 부르도록 진행 중인 요청을 잡아 둔다
-const pending = new WeakMap<Chat, Promise<string>>()
-
-export async function fillLine(world: World, chatId: string, decisions: Decisions): Promise<string> {
-  const chat = world.me.chats?.find(c => c.id === chatId)
-  if (!chat) throw new Error('없는 대화입니다')
+/** 정해 둔 대사(line)가 없으면 틀에서 고른다. id 앞의 날짜로 골라 다시 그려도 같다 */
+export function chatLine(chat: Chat): string {
   if (chat.line !== null) return chat.line
-  let asked = pending.get(chat)
-  if (!asked) {
-    const { role, topic, facts } = chat
-    const options = TOPICS[topic].options(world, chat).map(o => o.label)
-    asked = decisions.talk({ role, topic, facts, options }).then(r => (chat.line = r.line)).finally(() => pending.delete(chat))
-    pending.set(chat, asked)
-  }
-  return asked
+  const list = CHAT_LINES[lineKey(chat)]
+  return list[(Number.parseInt(chat.id, 10) || 0) % list.length]
 }

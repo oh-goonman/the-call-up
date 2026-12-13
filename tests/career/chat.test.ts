@@ -1,5 +1,6 @@
-import { answerChat, autoAnswer, chatGone, chatLine, fillLine, isCool, queueChat, TOPICS, type Chat, type TopicId } from '../../src/career/chat'
-import { ruleDecisions, type Decisions } from '../../src/career/decisions'
+import { answerChat, autoAnswer, chatGone, chatLine, isCool, queueChat, TOPICS, type Chat, type TopicId } from '../../src/career/chat'
+import { CHAT_LINES } from '../../src/career/chat-lines'
+import { lines } from '../../src/career/decisions'
 import { absDay } from '../../src/career/form'
 import { nextGameDay } from '../../src/career/lineup'
 import type { World } from '../../src/career/world'
@@ -220,21 +221,32 @@ test('queueChat은 cool을 기록하고 isCool이 기간 안에서 참', () => {
   expect(isCool(w, 'usage.bench', 0)).toBe(false)
 })
 
-test('규칙 결정자는 주제별 고정 문장을 준다', async () => {
-  for (const topic of Object.keys(TOPICS) as TopicId[])
-    expect(await ruleDecisions.talk({ role: TOPICS[topic].role, topic, facts: '사실', options: [] })).toEqual({ line: TOPICS[topic].ruleLine })
-  expect(await ruleDecisions.talk({ role: 'manager', topic: 'nope', facts: '', options: [] })).toEqual({ line: '' })
+const at = (topic: TopicId, day: number, ctx: Chat['ctx'] = {}): Chat => ({ id: `${day}:${topic}`, topic, role: TOPICS[topic].role, title: '', facts: '', line: null, ctx })
+const spread = (topic: TopicId, ctx?: Chat['ctx']) => new Set(Array.from({ length: 24 }, (_, day) => chatLine(at(topic, day, ctx))))
+
+test('모든 대화는 틀에서 대사를 고르고 날마다 달라진다', () => {
+  for (const topic of Object.keys(TOPICS) as TopicId[]) expect(spread(topic).size, topic).toBeGreaterThanOrEqual(10)
+  for (const [key, list] of Object.entries(CHAT_LINES)) expect(new Set(list).size, key).toBe(list.length)
+  expect(chatLine(at('usage.bench', 3))).toBe(chatLine(at('usage.bench', 3)))
 })
-test('fillLine은 두 번 불러도 LLM 한 번', async () => {
-  const w = newWorld(1)
-  const chat = queueChat(w, 'usage.bench', '사실')
-  let n = 0
-  const d: Decisions = { ...ruleDecisions, async talk() { n++; return { line: `대사${n}` } } }
-  expect(chatLine(chat)).toBe(TOPICS['usage.bench'].ruleLine)
-  expect(await Promise.all([fillLine(w, chat.id, d), fillLine(w, chat.id, d)])).toEqual(['대사1', '대사1'])
-  expect(await fillLine(w, chat.id, d)).toBe('대사1')
-  expect([n, chat.line, chatLine(chat)]).toEqual([1, '대사1', '대사1'])
-  await expect(fillLine(w, 'nope', d)).rejects.toThrow()
+test('상황이 다르면 다른 틀을 쓴다', () => {
+  const apart = (topic: TopicId, a: Chat['ctx'], b: Chat['ctx']) => { const x = spread(topic, a); expect([...spread(topic, b)].filter(l => x.has(l)), topic).toEqual([]) }
+  apart('usage.slot', { oldSlot: 8, newSlot: 3 }, { oldSlot: 3, newSlot: 8 })
+  apart('usage.slot', { oldRole: 'RP', newRole: 'SP' }, { oldRole: 'SP', newRole: 'RP' })
+  apart('media.interview', { good: 1 }, { good: 0 })
+  apart('front.review', { good: 1 }, { good: 0 })
+  apart('coach.tech', { rating: 'control' }, { rating: 'contact' })
+  apart('coach.tech', { rating: 'power' }, { rating: 'movement' })
+})
+test('미리 정해진 대사가 있으면 그것을 보여 준다', () => {
+  expect(chatLine({ ...at('medical.injury', 0), line: '진단입니다' })).toBe('진단입니다')
+})
+test('부상 진단과 구단 통보도 여러 문장을 돌려 쓴다', () => {
+  const days = Array.from({ length: 12 }, (_, i) => i)
+  const medical = days.map(seed => lines.medical('햄스트링', 7, seed))
+  for (const l of medical) { expect(l).toContain('햄스트링'); expect(l).toContain('7일') }
+  expect(new Set(medical).size).toBeGreaterThanOrEqual(6)
+  for (const move of ['promote', 'demote', 'hold', 'trade'] as const) expect(new Set(days.map(seed => lines.front(move, seed))).size, move).toBeGreaterThanOrEqual(6)
 })
 
 test('메디컬 대화는 클럽을 옮겨도 남고, 감독 대화는 사라진다', () => {

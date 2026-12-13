@@ -26,7 +26,7 @@ export async function stepIntlDay(world: World, action: MyAction, decisions: Dec
   await bodyCheck(world, decisions, hadInjury, note, events)
   const t = tone(report)
   if (t) {
-    const m = await decisions.media({ tone: t, summary: summarize(report) })
+    const m = await decisions.media({ tone: t, summary: summarize(report), name: world.players[me.playerId].name, day: report.dayIndex })
     me.popularity = Math.min(100, Math.max(0, me.popularity + m.popularityDelta))
     remember(world, 'media', `대표팀 ${day + 1}일차 ${summarize(report)}`)
     note('news', m.popularityDelta ? `${m.line} (인기도 ${m.popularityDelta > 0 ? '+' : ''}${m.popularityDelta})` : m.line, 'media')

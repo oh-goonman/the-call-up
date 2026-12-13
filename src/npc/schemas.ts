@@ -52,13 +52,13 @@ export const parsePosition = (candidates: PositionCandidate[]) => (raw: unknown)
   return { pick: raw.pickIndex === -1 ? null : candidates[raw.pickIndex], line: lineOf(raw) }
 }
 
-export const mediaSchema: JsonSchema = {
-  type: 'object', properties: { popularityDelta: { type: 'integer', minimum: -5, maximum: 5 }, line: lineProp }, required: ['popularityDelta', 'line'],
-}
-export const parseMedia = (tone: 'great' | 'bad') => (raw: unknown): { line: string; popularityDelta: number } | null => {
+export const mediaSchema = (tone: 'great' | 'bad'): JsonSchema => ({
+  type: 'object', properties: { popularityDelta: { type: 'integer', minimum: tone === 'bad' ? -5 : 0, maximum: tone === 'bad' ? 0 : 5 } }, required: ['popularityDelta'],
+})
+export const parseMedia = (tone: 'great' | 'bad') => (raw: unknown): { popularityDelta: number } | null => {
   if (!isObj(raw) || !isInt(raw.popularityDelta) || Math.abs(raw.popularityDelta) > 5) return null
   if ((tone === 'great' && raw.popularityDelta < 0) || (tone === 'bad' && raw.popularityDelta > 0)) return null
-  return { popularityDelta: raw.popularityDelta, line: lineOf(raw) }
+  return { popularityDelta: raw.popularityDelta }
 }
 
 const int = (minimum: number, maximum: number): JsonSchema => ({ type: 'integer', minimum, maximum })
@@ -106,10 +106,4 @@ export const negotiationSchema: JsonSchema = {
 export const parseNegotiation = (raw: unknown): { action: 'accept' | 'counter'; salaryK: number; years: number; line: string } | null => {
   if (!isObj(raw) || (raw.action !== 'accept' && raw.action !== 'counter') || !isInt(raw.salaryK) || raw.salaryK <= 0 || !isInt(raw.years) || raw.years <= 0) return null
   return { action: raw.action, salaryK: raw.salaryK, years: raw.years, line: lineOf(raw) }
-}
-
-export const talkSchema: JsonSchema = { type: 'object', properties: { line: lineProp }, required: ['line'] }
-export const parseTalk = (raw: unknown): { line: string } | null => {
-  const line = isObj(raw) ? cleanLine(raw.line) : null
-  return line ? { line } : null
 }

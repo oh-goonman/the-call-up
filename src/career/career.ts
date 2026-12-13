@@ -143,7 +143,7 @@ export async function bodyCheck(world: World, decisions: Decisions, hadInjury: b
   const status = () => world.status[world.me.playerId]
   const inj = status().injury
   if (inj && !hadInjury) {
-    const m = await decisions.medical({ injury: inj.spec, fatigue: status().fatigue })
+    const m = await decisions.medical({ injury: inj.spec, fatigue: status().fatigue, day: world.year + world.dayIndex })
     inj.daysLeft = clamp(Math.round(m.recoveryDays), inj.spec.minDays, inj.spec.maxDays)
     remember(world, 'medical', `${inj.name}으로 쉬어야 함`)
     onInjury(world)
@@ -224,7 +224,7 @@ export async function stepDay(world: World, action: MyAction, decisions: Decisio
 
   const t = tone(report)
   if (t) {
-    const m = await decisions.media({ tone: t, summary: summarize(report!) })
+    const m = await decisions.media({ tone: t, summary: summarize(report!), name: world.players[me.playerId].name, day: report!.dayIndex })
     me.popularity = clamp(me.popularity + m.popularityDelta, 0, 100)
     const d = dateOfDay(report!.dayIndex), memo = `${d.month}월 ${d.dom}일 ${summarize(report!)}`
     adjustTrust(world, 'manager', t === 'great' ? 2 : -1); remember(world, 'manager', memo); remember(world, 'media', memo)
@@ -235,7 +235,7 @@ export async function stepDay(world: World, action: MyAction, decisions: Decisio
   if (world.phase === 'season') pursueTrade(world, note)
   if (world.phase === 'season' && world.dayIndex > 0 && world.dayIndex % 14 === 0 && !status().il && !world.waivers.some(w => w.id === me.playerId)) {
     const p = player()
-    const r = await decisions.front({ player: p, level: me.level, perfBonus: perfBonus(world, p.id), age: p.age, canTrade: canTradeMe(world) })
+    const r = await decisions.front({ player: p, level: me.level, perfBonus: perfBonus(world, p.id), age: p.age, canTrade: canTradeMe(world), day: world.year + world.dayIndex })
     applyFront(world, r.move, r.line, (kind, text, from, veto) => {
       note(kind, text, from, veto)
       if (from !== 'front' || (kind !== 'promotion' && kind !== 'demotion' && kind !== 'dfa')) return

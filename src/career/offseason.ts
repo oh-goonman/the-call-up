@@ -258,7 +258,7 @@ export async function advanceWeek(world: World, decisions: Decisions): Promise<C
       const n = openFreeAgency(world).length
       if (n) note('offer', `${n}개 구단이 FA 계약을 제안했습니다`)
     } else if (!world.status[p.id].il) {
-      const r = await decisions.front({ player: p, level: world.me.level, perfBonus: perfBonus(world, p.id), age: p.age, canTrade: canTradeMe(world) })
+      const r = await decisions.front({ player: p, level: world.me.level, perfBonus: perfBonus(world, p.id), age: p.age, canTrade: canTradeMe(world), day: world.year })
       applyFront(world, r.move, r.line, note)
     }
   } else if (week === 3) {

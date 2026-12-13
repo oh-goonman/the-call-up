@@ -2,7 +2,7 @@ import { teamDisplayName, TEAMS, type Nationality } from '../../data/teams'
 import { TOURNAMENT_KO } from '../../career/intl/offseason'
 import { BATTER_STYLES, PITCHER_STYLES } from '../../sim/styles'
 import { canNextDay, canPlay, chatOf, currentItem, isDone, liveText, type Agenda, type AgendaItem } from '../../career/agenda'
-import { chatLine, TOPICS, type Chat } from '../../career/chat'
+import { chatLine, TOPICS } from '../../career/chat'
 import { changeStyle, dayBrief, requestRetire, respondConsent, respondPosition, type FastMode } from '../../career/career'
 import { faOffers, isFreeAgent } from '../../career/my-contract'
 import { requestPosition } from '../../career/positions'
@@ -33,8 +33,6 @@ function lastResult(r: DayReport | null | undefined, date?: string): HTMLElement
   return h('p', {}, `${date}: ${score}${g.innings > 9 ? ` (${g.innings}회)` : ''} — ${line}`)
 }
 
-// 대사 요청이 실패해도 다시 그릴 때마다 부르지 않게
-const asked = new WeakSet<Chat>()
 
 /** 상태를 바꾸는 동작: 자동 저장까지 하고(ctx.run) 결과 문구를 보여 준다. */
 function actOf(ctx: Ctx) {
@@ -75,7 +73,6 @@ function itemPanel(ctx: Ctx, a: Agenda, item: AgendaItem): HTMLElement {
   // 계약 선택은 계약 화면과 같은 설명·버튼을 쓴다
   const choice = current && item.kind === 'choice' ? choiceView(w) : null
   const chat = current ? chatOf(w, item) : undefined
-  if (chat && chat.line === null && !busy && !asked.has(chat)) { asked.add(chat); queueMicrotask(() => ctx.fillLine(chat.id)) }
   const buttons = (): (HTMLElement | null)[] => {
     switch (item.kind) {
       case 'training': case 'game': return []

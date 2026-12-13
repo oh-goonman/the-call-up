@@ -1,5 +1,4 @@
 import type { FieldPosition } from '../sim/types'
-import { fillLine } from '../career/chat'
 import { chooseTraining, fastAgenda, nextDay, openDay, resolveItem, runDay } from '../career/agenda'
 import { advanceWeek, type FastMode } from '../career/career'
 import type { CareerEvent } from '../career/events'
@@ -34,7 +33,6 @@ export type Ctx = {
   run(fn: () => Promise<void>): Promise<void>
   settings: LlmSettings; setSettings(s: LlmSettings): void; router: Router
   openDay(): Promise<void>; chooseTraining(action: MyAction): Promise<void>; resolve(id: string, answer: string): Promise<void>
-  fillLine(chatId: string): Promise<void>
   play(): Promise<void>; nextDay(): Promise<void>; fast(mode: FastMode): Promise<void>; week(): Promise<void>
   intl(join: boolean): Promise<void>; finishIntl(): Promise<void>
 }
@@ -98,15 +96,6 @@ export function mountApp(root: HTMLElement, store: KeyValueStore): void {
       // 이적·통보·계약 선택에 답한 아침은 openDay를 다시 불러야 나머지 일정이 붙는다. 실패해도 대답은 남게 먼저 저장한다
       if (world!.agenda?.stage === 'morning') { await autosave(); await open() }
     }),
-    // 화면을 잠그지 않는다. 대사를 못 받아도 고정 문장(chatLine)으로 그대로 간다
-    fillLine: async id => {
-      const w = world!
-      await fillLine(w, id, decide()).catch(() => {})
-      // 진행 중이면 그 동작이 끝나며 저장하고 그린다. 그 사이에 답했거나 다른 게임을 열었으면 할 일이 없다
-      if (ui.busy || world !== w || !w.me.chats?.some(c => c.id === id && c.line !== null)) return
-      await autosave()
-      if (ui.screen === 'day') render() // 다른 화면에서 입력 중인 값은 지우지 않는다
-    },
     play: () => run(async () => { take(await runDay(world!, decide())) }),
     nextDay: () => run(async () => {
       take(nextDay(world!))
