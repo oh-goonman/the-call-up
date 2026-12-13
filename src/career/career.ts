@@ -5,7 +5,7 @@ import type { Player, Position } from '../sim/types'
 import type { Weather } from '../sim/weather'
 import { defaultChoice, offerMinorOptout } from './choices'
 import { computeAwards, playAllStarGame, selectAllStars } from './awards'
-import { adjustTrust, noteFront, npcOf, remember } from '../npc/state'
+import { adjustTrust, noteFront, remember } from '../npc/state'
 import type { Decisions } from './decisions'
 import { playDay, type DayReport } from './day'
 import { inningsText, recordGame } from './form'
@@ -29,7 +29,7 @@ import { pursueTrade, reviewTalk, tradeTalk } from './front-talks'
 import { queueChat } from './chat'
 import { intlGameDay, intlSideIds, intlTeamId, myNation, todaysIntlGame } from './intl/tournament'
 import { coachTalks, longSlump, managerTalks, mediaTalks, openTalks } from './talks'
-import { AGENT_EXTEND_DAY, CBT_HARD_OVER_K, CBT_THRESHOLD_K, GM_INTERVAL_DAYS, IL_LONG_DAYS, MANAGER_LOG_LIMIT, POSITION_KO, SEPTEMBER } from './rules'
+import { AGENT_EXTEND_DAY, CBT_HARD_OVER_K, CBT_THRESHOLD_K, GM_INTERVAL_DAYS, IL_LONG_DAYS, POSITION_KO, SEPTEMBER } from './rules'
 import { dateOfDay, weatherFor, type ScheduledGame } from './schedule'
 import { applyAction, pruneEffects, validateAction, weakestRatings } from './training'
 import { addNews, clubKey, myRatings, statOf, type MyAction, type Phase, type World } from './world'
@@ -94,7 +94,7 @@ export function summarize(report: DayReport): string {
 }
 
 /** 오늘 내 팀 경기가 있으면 감독에게 라인업과 작전 계획을 묻는다. 감독 대사 이벤트는 항상 하나 만든다. 결정은 상태를 바꾸지 않는다. */
-export async function askLineup(world: World, decisions: Decisions): Promise<{ call: ManagerCall; side: TeamGameSide; event: CareerEvent; quoted: boolean } | null> {
+export async function askLineup(world: World, decisions: Decisions): Promise<{ call: ManagerCall; side: TeamGameSide; event: CareerEvent } | null> {
   const me = world.me
   // 대표팀은 world.clubs에 없다: 선수 목록(ids)과 NPC 팀(npcTeam)을 따로 넘긴다
   const intl = world.intl?.stage === 'play'
@@ -126,19 +126,7 @@ export async function askLineup(world: World, decisions: Decisions): Promise<{ c
   const starting = final.startingPitcher.id === me.playerId
   const template = slot >= 0 ? `오늘은 ${slot + 1}번 ${POSITION_KO[final.lineup[slot].position]}(으)로 나갑니다.`
     : starting ? '오늘 선발로 나갑니다.' : '오늘은 벤치에서 대기합니다.'
-  // 버려진 결정이 있으면 대사가 실제 경기와 어긋날 수 있다
-  const applied = r.swaps.every(s => final.lineup.some(x => x.player.id === s.inId))
-    && (r.order === null || final.lineup.map(s => s.player.id).join() === r.order.join())
-    && (r.starterId === null || final.startingPitcher.id === r.starterId)
-  const quoted = !!r.line && applied && (slot >= 0 || starting)
-  const text = quoted ? `${npcOf(world, 'manager', npcTeam ?? me.teamId).name} 감독: "${r.line}"\n${template}` : template
-  return { call: r, side: final, event: { kind: 'npc', text }, quoted }
-}
-
-export function logManager(world: World, text: string): void {
-  const log = world.me.managerLog ?? []
-  if (log.at(-1)?.text !== text)
-    world.me.managerLog = [...log, { year: world.year, dayIndex: world.dayIndex, text }].slice(-MANAGER_LOG_LIMIT)
+  return { call: r, side: final, event: { kind: 'npc', text: template } }
 }
 
 /** 코치 조언을 받아 coachBonus를 정하고 소식에 남긴다 */
@@ -215,7 +203,6 @@ export async function stepDay(world: World, action: MyAction, decisions: Decisio
     const l = await askLineup(world, decisions)
     if (l) {
       events.push(l.event); call = l.call
-      if (l.quoted) logManager(world, l.event.text)
     }
   }
 

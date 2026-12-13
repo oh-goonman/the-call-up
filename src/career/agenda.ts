@@ -1,7 +1,7 @@
 import { NATIONALITY_KO, teamDisplayName } from '../data/teams'
 import type { NpcRole } from '../npc/state'
 import { answerChat, chatGone, TOPICS, type Chat } from './chat'
-import { askLineup, coachSession, dayBrief, fastForward, logManager, stepDay, type FastMode } from './career'
+import { askLineup, coachSession, dayBrief, fastForward, stepDay, type FastMode } from './career'
 import { respondChoice } from './choices'
 import type { DayReport } from './day'
 import type { Decisions } from './decisions'
@@ -132,7 +132,6 @@ async function planDay(world: World, a: Agenda, decisions: Decisions): Promise<v
   const l = await askLineup(world, decisions)
   if (l) {
     a.call = l.call; a.side = snapshotSide(l.side)
-    if (l.quoted) logManager(world, l.event.text)
     if (playing) {
       const w = playing.weather!
       add(items, 'meeting', `${l.event.text}\n${playing.opponent} · ${playing.home ? '홈' : '원정'} · ${w.indoor ? '실내' : `${w.tempC}℃`}`)

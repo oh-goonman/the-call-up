@@ -120,7 +120,6 @@ export const QO_OFFER_RATIO = 0.9           // 시장 가치가 QO의 이 배 �
 export const QO_ACCEPT_RATIO = 1.1          // AI 선수는 시장 가치가 QO의 이 배 미만이면 수락
 export const DECLINED_BENCH_EVERY = 3        // 막힌 자리 권유를 거절하면 이 날 간격으로 선발에서 뺀다
 export const MOVE_MIN_GAMES = { hitter: 20, pitcher: 5 }   // 지금 레벨에서 이만큼 뛰어야 승격·강등한다
-export const MANAGER_LOG_LIMIT = 30       // 소식함에 남기는 감독 LLM 대사 수
 
 /** 감독·코치·기자 대화의 발생 조건과 효과 */
 export const TALK = {

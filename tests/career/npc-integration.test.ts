@@ -48,12 +48,13 @@ test('쓰레기·예외 LLM이어도 하루 루프가 끝까지 돌고 월드가
   expect(g.n).toBeGreaterThan(0)
   expect(toJson(bad)).toBe(toJson(base)); expect(toJson(throws)).toBe(toJson(base))
 })
-test('유효한 LLM: 감독 대사가 이벤트로 나오고 타순이 바뀐 경기도 정상 진행된다', async () => {
+test('유효한 LLM: 감독 대사는 보이지 않고 타순이 바뀐 경기도 정상 진행된다', async () => {
   const w = newWorld(1), g = counted(smart)
   const events = await play(w, 30, createNpcDecisions(w, router(g, counted(smart))))
   expect(w.dayIndex).toBeGreaterThanOrEqual(30)
   expect(g.reqs.filter(isLineup).length).toBeGreaterThan(5)
-  expect(events.some(e => e.kind === 'npc' && e.text.includes(`${npcOf(w, 'manager').name} 감독: "타순을 바꿨습니다"`))).toBe(true)
+  expect(events.some(e => e.kind === 'npc')).toBe(true)
+  expect(events.some(e => e.text.includes('타순을 바꿨습니다'))).toBe(false)
   expect(w.stats[w.me.playerId].g).toBeGreaterThan(5)
 })
 test('fast 모드: gemini는 한 번도 불리지 않고 타순은 묻지 않는다', async () => {
@@ -68,7 +69,7 @@ test('gemini가 429를 던지면 local로 이어지고 쿨다운 동안 gemini �
   const events = await play(w, 20, createNpcDecisions(w, router(g, l)))
   expect(g.n).toBe(1)
   expect(l.reqs.filter(isLineup).length).toBeGreaterThan(3)
-  expect(events.some(e => e.kind === 'npc' && e.text.includes('감독:'))).toBe(true)
+  expect(events.some(e => e.kind === 'npc')).toBe(true)
 })
 test('비시즌 한 주: 유효한 프런트 답은 적용되고, 무효한 답은 규칙 결과와 같다', async () => {
   const mk = () => { const w = newWorld(1); w.phase = 'offseason'; w.offseasonWeek = 2; playedLog(w, 20); return w }

@@ -10,7 +10,6 @@ test('소식함에는 커리어의 전환점만, 최신이 위', () => {
   addNews(w, '코치 조언')
   addNews(w, '남의 이적', 'transfer')
   addNews(w, '내 계약', 'transfer', true)
-  w.me.managerLog = [{ year: w.year, dayIndex: 0, text: '감독: 대사' }]
   expect(inboxItems(w).map(n => n.text)).toEqual(['내 계약', expect.stringContaining('입단')])
   expect(transferItems(w).map(n => n.text)).toEqual(['내 계약', '남의 이적'])
 })

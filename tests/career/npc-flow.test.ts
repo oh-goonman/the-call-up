@@ -34,13 +34,11 @@ test('경기 있는 날 감독에게 타순을 묻고 npc 이벤트가 나온다
   expect(w.news.slice(news).some(n => n.text === e.text)).toBe(false)
   expect(stopEvent([e])).toBeNull()
 })
-test('LLM 대사가 있으면 감독 이름과 함께 나온다', async () => {
+test('LLM이 대사를 줘도 팀 미팅에는 출전 정보만 나온다', async () => {
   const w = newWorld(1); await toGameDay(w)
   const { d } = spy({ lineup: async () => call({ line: '오늘도 잘 부탁합니다' }) })
   const { events } = await stepDay(w, REST, d)
-  const t = events.find(x => x.kind === 'npc')!.text
-  // 대사가 있어도 타순·포지션 안내는 남는다
-  if (!t.includes('벤치')) expect(t).toMatch(new RegExp(`^${npcOf(w, 'manager').name} 감독: "오늘도 잘 부탁합니다"\\n오늘은 \\d번 .+\\(으\\)로 나갑니다\\.$`))
+  expect(events.find(x => x.kind === 'npc')!.text).toMatch(/^(오늘은 \d번 .+\(으\)로 나갑니다\.|오늘 선발로 나갑니다\.|오늘은 벤치에서 대기합니다\.)$/)
 })
 test('유효한 order는 경기에 반영되고, 순열이 아닌 order는 무시된다(규칙 타순과 결과가 같다)', async () => {
   const mk = async () => { const w = newWorld(1); await toGameDay(w); return w }
@@ -118,25 +116,6 @@ test('신뢰도: 코치 면담 +1, 멀쩡한 휴식 −0.2, 포지션 수락 +2�
   expect(npcOf(w, 'manager').trust).toBeCloseTo(t - 3)
   expect(npcOf(w, 'manager').memory.join()).toContain('거절')
 })
-test('LLM 감독 대사는 managerLog에 최대 30개 남고, 규칙 문장은 남지 않는다', async () => {
-  const w = newWorld(1)
-  setBatAll(w, w.me.playerId, 99)
-  await toGameDay(w)
-  await stepDay(w, REST, ruleDecisions)
-  expect(w.me.managerLog ?? []).toEqual([])
-  await toGameDay(w)
-  w.me.managerLog = Array.from({ length: 30 }, (_, i) => ({ year: w.year, dayIndex: 0, text: `old${i}` }))
-  const { d } = spy({ lineup: async () => call({ line: '오늘도 잘 부탁합니다' }) })
-  await stepDay(w, REST, d)
-  expect(w.me.managerLog).toHaveLength(30)
-  expect(w.me.managerLog!.at(-1)!.text).toContain('오늘도 잘 부탁합니다')
-  expect(w.me.managerLog![0].text).toBe('old1')
-  await toGameDay(w)
-  const last = w.me.managerLog!.at(-1)
-  await stepDay(w, REST, d)
-  expect(w.me.managerLog!.at(-1)).toBe(last)   // 같은 문장은 다시 넣지 않는다
-})
-
 /** 내 선수가 MLB에 있고 내 팀이 와일드카드 시리즈를 치르는, 비 안 오는 포스트시즌 날 */
 function postseasonWorld(): World {
   const w = newWorld(1), me = w.me.playerId, team = w.me.teamId
@@ -176,12 +155,11 @@ test('포스트시즌도 빠르게 넘기기는 묻지 않는다', async () => {
   expect(calls).toHaveLength(0)
 })
 
-test('감독 결정이 그대로 적용되지 않으면 대사 대신 기본 문구를 쓰고 기록하지 않는다', async () => {
+test('감독 결정이 그대로 적용되지 않아도 실제 라인업 기준으로 알린다', async () => {
   for (const bad of [{ swaps: [{ outId: 'nobody', inId: 'nobody' }] }, { order: ['x'] }, { starterId: 'nobody' }]) {
     const w = newWorld(1); setBatAll(w, w.me.playerId, 99); await toGameDay(w)
     const { events } = await stepDay(w, REST, spy({ lineup: async () => call({ ...bad, line: '오늘은 쉬어' }) }).d)
     expect(events.find(e => e.kind === 'npc')!.text).toMatch(/번 .+\(으\)로 나갑니다/)
-    expect(w.me.managerLog ?? []).toEqual([])
   }
 })
 
