@@ -18,13 +18,14 @@ import { renderCreate } from './screens/create'
 import { renderDay } from './screens/day'
 import { renderInbox } from './screens/inbox'
 import { renderLeague } from './screens/league'
+import { renderSchedule } from './screens/schedule'
 import { renderMarket } from './screens/market'
 import { renderRoster } from './screens/roster'
 import { renderRecords } from './screens/records'
 import { renderSettings } from './screens/settings'
 import { renderStart } from './screens/start'
 
-export type Screen = 'start' | 'create' | 'day' | 'records' | 'league' | 'roster' | 'market' | 'contract' | 'agent' | 'inbox' | 'settings'
+export type Screen = 'start' | 'create' | 'day' | 'schedule' | 'records' | 'league' | 'roster' | 'market' | 'contract' | 'agent' | 'inbox' | 'settings'
 export type UiState = { screen: Screen; message: string; busy: boolean; lastEvents: CareerEvent[]; stopNote: string; selected: MyAction | null; viewing?: string; fieldingPos?: FieldPosition }
 export type Ctx = {
   world: World | null; store: KeyValueStore; ui: UiState
@@ -37,7 +38,7 @@ export type Ctx = {
   intl(join: boolean): Promise<void>; finishIntl(): Promise<void>
 }
 
-const TABS: [Screen, string][] = [['day', '하루'], ['records', '기록'], ['league', '팀 순위'], ['roster', '선수단'], ['market', '이적시장'], ['contract', '계약'], ['agent', '에이전트'], ['inbox', '소식함'], ['settings', '설정']]
+const TABS: [Screen, string][] = [['day', '하루'], ['schedule', '일정'], ['records', '기록'], ['league', '팀 순위'], ['roster', '선수단'], ['market', '이적시장'], ['contract', '계약'], ['agent', '에이전트'], ['inbox', '소식함'], ['settings', '설정']]
 
 export function mountApp(root: HTMLElement, store: KeyValueStore): void {
   const ui: UiState = { screen: 'start', message: '', busy: false, lastEvents: [], stopNote: '', selected: null }
@@ -58,7 +59,7 @@ export function mountApp(root: HTMLElement, store: KeyValueStore): void {
         root.append(h('nav', {}, ...TABS.map(([s, label]) => h('button', { className: s === ui.screen ? 'tab on' : 'tab', disabled: ui.busy, onclick: () => go(s) }, label,
           count[s] ? h('span', { className: 'badge', 'aria-label': `새 알림 ${count[s]}건` }, count[s]! > 99 ? '99+' : String(count[s])) : null))))
       }
-      const body = { day: renderDay, records: renderRecords, league: renderLeague, roster: renderRoster, market: renderMarket, contract: renderContract, agent: renderAgent, inbox: renderInbox, settings: renderSettings }[ui.screen]
+      const body = { day: renderDay, schedule: renderSchedule, records: renderRecords, league: renderLeague, roster: renderRoster, market: renderMarket, contract: renderContract, agent: renderAgent, inbox: renderInbox, settings: renderSettings }[ui.screen]
       root.append(body(ctx))
     }
     if (ui.message) root.append(h('p', { className: 'msg', role: 'status' }, ui.message))

@@ -72,12 +72,12 @@ test('우천 취소 날은 남지 않는다', () => {
   recordGame(w, { dayIndex: 0, myGame: null } as DayReport)
   expect(w.me.log ?? []).toEqual([])
 })
-test('log는 60개로 잘리고 지난 해 것은 버린다', () => {
+test('log는 한 시즌치(200개)로 잘리고 지난 해 것은 버린다', () => {
   const w = newWorld(1)
   const report = playDay(w)
-  w.me.log = [entry(w, { y: w.year - 1 }), ...Array.from({ length: 60 }, (_, i) => entry(w, { d: i }))]
+  w.me.log = [entry(w, { y: w.year - 1 }), ...Array.from({ length: 200 }, (_, i) => entry(w, { d: i }))]
   recordGame(w, report)
-  expect(w.me.log).toHaveLength(60)
+  expect(w.me.log).toHaveLength(200)
   expect(w.me.log.every(e => e.y === w.year)).toBe(true)
   expect(w.me.log.at(-1)!.d).toBe(report.dayIndex)
   expect(w.me.log[0].d).toBe(1)

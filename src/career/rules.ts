@@ -123,7 +123,7 @@ export const MOVE_MIN_GAMES = { hitter: 20, pitcher: 5 }   // 지금 레벨에�
 
 /** 감독·코치·기자 대화의 발생 조건과 효과 */
 export const TALK = {
-  logLimit: 60,
+  logLimit: 200,
   minLog: 7,                                                      // 지금 클럽 기록이 이보다 적으면 대화가 없다
   lightPerDay: 2,
   shortHit: { games: 5, ab: 12, slump: 0.1, hot: 0.4 },          // 부진은 미만, 호조는 이상
