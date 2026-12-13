@@ -205,7 +205,7 @@ test('GM 점검: 룰5 투수가 최저여도 다음 투수의 교체를 막지 �
 test('룰5 복귀 통보에는 일반 강등 대사가 붙지 않는다', async () => {
   const { w } = picked(true)
   playedLog(w, 20)
-  w.dayIndex = 14
+  w.dayIndex = 13 // 하루를 치른 뒤 14일째에 프런트 점검
   await stepDay(w, { kind: 'rest' }, { ...ruleDecisions, front: async () => ({ move: 'demote', line: '테스트 대사' }) }, { fast: true })
   const chat = w.me.chats!.find(c => c.topic === 'front.notice')!
   expect(chat.facts).toContain('룰5')
