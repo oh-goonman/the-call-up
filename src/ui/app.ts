@@ -4,6 +4,8 @@ import { chooseTraining, fastAgenda, nextDay, openDay, resolveItem, runDay } fro
 import { advanceWeek, type FastMode } from '../career/career'
 import type { CareerEvent } from '../career/events'
 import { createNpcDecisions } from '../npc/decisions'
+import { finishIntl } from '../career/intl/day'
+import { respondIntl } from '../career/intl/offseason'
 import { createRouter, type Router } from '../llm/route'
 import { loadSettings, sanitizeSettings, saveSettings, type LlmSettings } from '../llm/settings'
 import type { MyAction, World } from '../career/world'
@@ -33,6 +35,7 @@ export type Ctx = {
   openDay(): Promise<void>; chooseTraining(action: MyAction): Promise<void>; resolve(id: string, answer: string): Promise<void>
   fillLine(chatId: string): Promise<void>
   play(): Promise<void>; nextDay(): Promise<void>; fast(mode: FastMode): Promise<void>; week(): Promise<void>
+  intl(join: boolean): Promise<void>; finishIntl(): Promise<void>
 }
 
 const TABS: [Screen, string][] = [['day', '하루'], ['records', '기록'], ['league', '팀 순위'], ['roster', '선수단'], ['market', '이적시장'], ['contract', '계약'], ['agent', '에이전트'], ['inbox', '소식함'], ['settings', '설정']]
@@ -103,8 +106,8 @@ export function mountApp(root: HTMLElement, store: KeyValueStore): void {
     },
     play: () => run(async () => { take(await runDay(world!, decide())) }),
     nextDay: () => run(async () => {
-      nextDay(world!); take()
-      if (world!.phase !== 'offseason' && !world!.me.retired) { await autosave(); await open() }
+      take(nextDay(world!))
+      if ((world!.phase !== 'offseason' || world!.intl?.stage === 'play') && !world!.me.retired) { await autosave(); await openDay(world!, decide()) }
     }),
     fast: mode => run(async () => {
       const r = await fastAgenda(world!, mode, decide(true))
@@ -113,6 +116,11 @@ export function mountApp(root: HTMLElement, store: KeyValueStore): void {
       take([...news, ...r.events.filter(e => !news.some(n => n.text === e.text))], `${r.days}일 진행 · ${STOP_KO[r.stoppedFor]}`)
     }),
     week: () => run(async () => { take(await advanceWeek(world!, decide())) }),
+    intl: join => run(async () => {
+      take(respondIntl(world!, join))
+      if (world!.intl?.stage === 'play') { await autosave(); await openDay(world!, decide()) }
+    }),
+    finishIntl: () => run(async () => { take(await finishIntl(world!, decide(true))) }),
   })
   render()
 }

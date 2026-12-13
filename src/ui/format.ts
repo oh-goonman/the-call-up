@@ -1,5 +1,6 @@
 import { LEVELS, teamDisplayName, TEAMS, NATIONALITY_KO, type Level, type Nationality } from '../data/teams'
 import { agentCandidates } from '../career/agents'
+import { TOURNAMENT_KO } from '../career/intl/offseason'
 import { inningsText } from '../career/form'
 import { overall } from '../career/overall'
 import { MIN_SALARY_K, POSITION_KO, SERVICE_DAYS_PER_YEAR } from '../career/rules'
@@ -34,6 +35,14 @@ export function formatPitchLine(l: PitchingLine): string {
 export function formatDate(dayIndex: number): string {
   const { month, dom } = dateOfDay(dayIndex)
   return `${month}월 ${dom}일`
+}
+
+/** 대회 중 제목. day는 보여 줄 대회 날짜(0부터, 기본은 오늘) */
+export function intlHeader(world: World, day = world.intl?.day ?? 0): string | null {
+  const s = world.intl
+  if (!s) return null
+  const [month, first] = s.kind === 'premier12' ? [11, 10] : [3, 8]
+  return `${month}월 ${first + day}일 · ${TOURNAMENT_KO[s.kind]} · ${day + 1}일차`
 }
 
 export const dayAction = (kind: MyAction['kind'], position?: FieldPosition): MyAction =>

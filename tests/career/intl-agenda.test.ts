@@ -7,7 +7,7 @@ import { finishIntl } from '../../src/career/intl/day'
 import { respondIntl } from '../../src/career/intl/offseason'
 import type { World } from '../../src/career/world'
 import { npcOf } from '../../src/npc/state'
-import { newWorld } from './fixtures'
+import { newWorld, pitcherInput } from './fixtures'
 
 async function invited() {
   const w = newWorld(1); w.phase = 'offseason'; w.offseasonWeek = 1
@@ -79,4 +79,18 @@ test('대회 끝까지는 LLM 없이도 끝난다', async () => {
   const w = await invited()
   await finishIntl(w, ruleDecisions)
   expect(w.intl === undefined || w.status[w.me.playerId].injury !== null).toBe(true)
+})
+
+test('투수도 발탁돼 하루를 치르고 대회를 끝낸다', async () => {
+  const w = newWorld(1, pitcherInput); w.phase = 'offseason'; w.offseasonWeek = 1
+  Object.assign(w.players[w.me.playerId].pitch!, { velocity: 99, stuff: 99, movement: 99, control: 99, stamina: 99 })
+  for (const k of Object.keys(w.forty)) w.forty[k] = w.forty[k].filter(id => id !== w.me.playerId)
+  await advanceWeek(w, ruleDecisions)
+  respondIntl(w, true)
+  await openDay(w, ruleDecisions)
+  await playOneIntlDay(w)
+  await finishIntl(w, ruleDecisions)
+  if (w.intl) return // 다쳐서 멈춤
+  expect(w.me.intl![0].stat.g).toBeGreaterThan(0)
+  expect(w.me.intl![0].stat.pitch.outs).toBeGreaterThan(0)
 })

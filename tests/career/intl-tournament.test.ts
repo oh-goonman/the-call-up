@@ -49,3 +49,12 @@ test('내 선수의 국제전 성적이 따로 쌓인다', () => {
   expect(w.intl!.stat.g).toBeGreaterThanOrEqual(3)
   expect(w.intl!.stat.bat.pa).toBeGreaterThan(0)
 })
+
+test('대회가 끝나면 대표 선수의 피로와 등판 간격이 남지 않는다', () => {
+  const w = start()
+  const ids = Object.values(w.intl!.rosters).flat().filter(id => !w.intl!.temps.includes(id))
+  finish(w)
+  expect(ids.some(id => w.status[id].fatigue > 0)).toBe(true)
+  endTournament(w)
+  expect(ids.filter(id => w.status[id].fatigue > 0 || w.status[id].availableFromDay > w.dayIndex)).toEqual([])
+})

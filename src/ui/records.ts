@@ -1,7 +1,10 @@
-import { LEVEL_NAME_KO, LEVELS, TEAMS, type Level } from '../data/teams'
+import { LEVEL_NAME_KO, LEVELS, NATIONALITY_KO, TEAMS, type Level } from '../data/teams'
+import { TOURNAMENT_KO } from '../career/intl/offseason'
+import type { IntlResult } from '../career/intl/tournament'
 import { addBatting, addPitching, emptyBat, emptyPitch, emptyStat, statOf, type SeasonLine, type StatLine, type World } from '../career/world'
 
 type Row = (string | number)[]
+const INTL_RESULT_KO: Record<IntlResult, string> = { champion: '우승', runnerUp: '준우승', semi: '4강', group: '조별 탈락' }
 /** partial: 승패·세이브를 적기 전의 기록이 섞여 있다 */
 type Line = { year: number; teamId: string; level: Level | null; stat: StatLine; partial: boolean }
 
@@ -49,7 +52,7 @@ function lines(world: World): Line[] {
   })
 }
 
-export function recordTables(world: World): { head: string[]; season: Row[]; career: Row[]; post: Row[] } {
+export function recordTables(world: World): { head: string[]; season: Row[]; career: Row[]; post: Row[]; intl: Row[] } {
   const cols = world.players[world.me.playerId].position === 'P' ? PITCHER : HITTER
   const cells = (s: StatLine, partial: boolean) => cols.map(([name, get]) => (partial && DECISIONS.includes(name) ? '-' : get(s)))
   const all = lines(world)
@@ -64,6 +67,7 @@ export function recordTables(world: World): { head: string[]; season: Row[]; car
   const team = (id: string) => TEAMS.find(t => t.id === id)?.nameKo ?? id
   return {
     head: cols.map(c => c[0]),
+    intl: (world.me.intl ?? []).map(l => [l.year, TOURNAMENT_KO[l.kind], NATIONALITY_KO[l.nation], INTL_RESULT_KO[l.result], ...cells(l.stat, false)]),
     post: (world.me.postSplits ?? []).map(l => [l.year, team(l.teamId), ...cells(l.stat, false)]),
     season: all.map(l => [l.year, team(l.teamId), label(l.level), ...cells(l.stat, l.partial)]),
     career,

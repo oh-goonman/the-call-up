@@ -1,4 +1,5 @@
-import { teamDisplayName, TEAMS } from '../../data/teams'
+import { teamDisplayName, TEAMS, type Nationality } from '../../data/teams'
+import { TOURNAMENT_KO } from '../../career/intl/offseason'
 import { BATTER_STYLES, PITCHER_STYLES } from '../../sim/styles'
 import { canNextDay, canPlay, chatOf, currentItem, isDone, liveText, type Agenda, type AgendaItem } from '../../career/agenda'
 import { chatLine, TOPICS, type Chat } from '../../career/chat'
@@ -15,20 +16,21 @@ import type { FieldPosition } from '../../sim/types'
 import type { Ctx } from '../app'
 import { h } from '../dom'
 import { emblem } from '../emblem'
-import { ACTION_KO, agendaLabel, AXIS_KO, choiceView, dayAction, fieldingOptions, formatBatLine, formatDate, formatPitchLine, PHASE_KO, routineKinds, serviceLabel, contractLine } from '../format'
+import { ACTION_KO, agendaLabel, AXIS_KO, choiceView, dayAction, fieldingOptions, formatBatLine, formatDate, formatPitchLine, intlHeader, NATIONALITY_KO, PHASE_KO, routineKinds, serviceLabel, contractLine } from '../format'
 
 const KINDS = Object.keys(ACTION_KO) as MyAction['kind'][]
 const FIELD: FieldPosition[] = ['C', '1B', '2B', '3B', 'SS', 'LF', 'CF', 'RF']
 const FAST: [FastMode, string][] = [['nextGame', '다음 경기까지'], ['week', '1주'], ['nextEvent', '다음 이벤트까지'], ['seasonEnd', '시즌 끝까지']]
 
-function lastResult(r: DayReport | null | undefined): HTMLElement | null {
+function lastResult(r: DayReport | null | undefined, date?: string): HTMLElement | null {
   if (!r?.myGame) return null
   const g = r.myGame
-  const name = (id: string) => teamDisplayName(id, g.level)
-  if (g.postponed) return h('p', {}, `${formatDate(r.dayIndex)}: 우천으로 경기가 연기됐습니다.`)
+  const name = (id: string) => (id.startsWith('intl-') ? NATIONALITY_KO[id.slice(5) as Nationality] : teamDisplayName(id, g.level))
+  date ??= formatDate(r.dayIndex)
+  if (g.postponed) return h('p', {}, `${date}: 우천으로 경기가 연기됐습니다.`)
   const score = `${name(g.away)} ${g.awayRuns} : ${g.homeRuns} ${name(g.home)}`
   const line = g.bat ? formatBatLine(g.bat) : g.pitch ? formatPitchLine(g.pitch) : '출전하지 않았습니다'
-  return h('p', {}, `${formatDate(r.dayIndex)}: ${score}${g.innings > 9 ? ` (${g.innings}회)` : ''} — ${line}`)
+  return h('p', {}, `${date}: ${score}${g.innings > 9 ? ` (${g.innings}회)` : ''} — ${line}`)
 }
 
 // 대사 요청이 실패해도 다시 그릴 때마다 부르지 않게
@@ -123,7 +125,7 @@ function agendaView(ctx: Ctx, a: Agenda, mustSign: boolean): HTMLElement {
         h('span', {}, done ? '완료' : now ? '지금' : '대기'), agendaLabel(i)))
     }))),
     h('div', {},
-      lastResult(a.report),
+      lastResult(a.report, a.intl === undefined ? undefined : intlHeader(w, a.intl)?.split(' · ')[0]),
       shown ? itemPanel(ctx, a, shown) : null,
       // 자동으로 이어 붙이다 실패했을 때 다시 시도
       a.stage === 'morning' && !a.planned && !current ? h('button', { id: 'open-day', className: 'primary', disabled: busy, onclick: () => ctx.openDay() }, '오늘 일정 보기') : null,
@@ -141,7 +143,9 @@ export function renderDay(ctx: Ctx): HTMLElement {
   const offseason = w.phase === 'offseason'
   // 저녁 일정은 비시즌까지 남는다. 끝내고 '다음 날'로 지워야 비시즌 화면이 나온다
   const evening = w.agenda?.stage === 'evening' ? w.agenda : null
-  const agenda = offseason ? evening : w.agenda
+  // 국제전은 비시즌 안에서 하루 일정을 그대로 쓴다
+  const playing = w.intl?.stage === 'play', invited = w.intl?.stage === 'invite'
+  const agenda = offseason && !playing ? evening : w.agenda
   // FA 제안이 있으면 서명해야 진행된다. 제안이 없으면 다음 날에 새 제안이 오거나 은퇴하므로 막지 않는다
   const mustSign = !offseason && isFreeAgent(w) && faOffers(w).length > 0
   const unfinished = !!evening && currentItem(w) !== null
@@ -171,7 +175,7 @@ export function renderDay(ctx: Ctx): HTMLElement {
     ...ctx.ui.lastEvents.map(e => h('p', { className: `event ${e.kind}` }, e.text)),
   ]
 
-  const offers = offseason && !evening ? [
+  const offers = offseason && !evening && !w.intl ? [
     w.me.pendingOffer ? h('section', { className: 'offer' },
       h('p', {}, `포지션 제안: ${POSITION_KO[w.me.pendingOffer.position]} ${w.me.pendingOffer.kind === 'change' ? '변경' : '확대'}`),
       h('button', { className: 'secondary', onclick: () => doIt(() => { respondPosition(w, true); return '' }) }, '수락'), h('button', { onclick: () => doIt(() => { respondPosition(w, false); return '' }) }, '거절')) : null,
@@ -185,10 +189,15 @@ export function renderDay(ctx: Ctx): HTMLElement {
   ] : []
 
   return h('main', {},
-    h('h2', {}, `${formatDate(day)} · ${PHASE_KO[w.phase]} · ${w.year}년`),
+    h('h2', {}, playing ? intlHeader(w, evening?.intl) : `${formatDate(day)} · ${PHASE_KO[w.phase]} · ${w.year}년`),
     ...status, ...offers,
+    playing ? h('div', { className: 'row' }, h('button', { id: 'finish-intl', disabled: ctx.ui.busy || unfinished, onclick: () => ctx.finishIntl() }, '대회 끝까지')) : null,
+    invited && !evening ? h('section', { className: 'offer' },
+      h('p', {}, `${NATIONALITY_KO[me.nationality]} 대표팀에 발탁됐습니다. ${TOURNAMENT_KO[w.intl!.kind]}에 참가할까요? 참가하면 인기도가 오르고, 거절하면 내려갑니다.`),
+      h('button', { className: 'secondary', disabled: ctx.ui.busy, onclick: () => ctx.intl(true) }, '참가'), h('button', { disabled: ctx.ui.busy, onclick: () => ctx.intl(false) }, '거절')) : null,
     agenda ? agendaView(ctx, agenda, mustSign)
-      : offseason ? offseasonPanel(ctx)
+      : invited ? null
+      : offseason && !playing ? offseasonPanel(ctx)
       : h('button', { id: 'open-day', className: 'primary', disabled: ctx.ui.busy, onclick: () => ctx.openDay() }, '오늘 일정 보기'),
     offseason ? null : h('section', {},
       h('h3', {}, '빠르게 넘기기'),

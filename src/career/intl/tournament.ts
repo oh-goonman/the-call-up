@@ -130,6 +130,8 @@ export function endTournament(world: World): void {
   const id = world.me.playerId, nation = myNation(world)
   if (s.stage === 'play' && intlSideIds(world).includes(id))
     (world.me.intl ??= []).push({ year: s.year, kind: s.kind, nation, result: intlResult(s, nation), stat: s.stat })
+  // 대회의 피로와 등판 간격은 남기지 않는다(WBC 참가 피로는 startNextSeason이 따로 넣는다)
+  for (const x of Object.values(s.rosters).flat()) Object.assign(world.status[x], { fatigue: 0, availableFromDay: -99, lastStartDay: -99 })
   // 11월 부상은 시즌까지 남은 기간만큼 나아 있다(뽑을 때 부상자는 뺐으니 모두 대회에서 생긴 것)
   if (s.kind === 'premier12') for (const x of Object.values(s.rosters).flat()) {
     const st = world.status[x]
