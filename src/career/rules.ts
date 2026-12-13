@@ -13,6 +13,7 @@ export const isTravelAfter = (k: number): boolean => k % 5 === 1 || k % 5 === 3
 export const ROSTER_SIZE = 26
 export const ROSTER_FORTY = 40
 export const ACTIVE_SIZE = 26
+export const SEPTEMBER = 9 // 9월부터 정규시즌 끝까지 투수·야수 1명씩 확장
 export const PITCHER_ACTIVE_MAX = 13
 export const IL_MIN_DAYS = { hitter: 10, pitcher: 15 } as const
 export const IL_LONG_DAYS = 60                // 남은 일수가 이 이상이면 60일 IL(40인에서 빠짐)

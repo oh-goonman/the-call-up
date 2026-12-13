@@ -18,7 +18,7 @@ import { cbtPayroll, cbtTax } from './market'
 import { applyFront, perfBonus, retireUnsigned } from './offseason'
 import { settleSeasonMoney } from './money'
 import { awardPpi } from './ppi'
-import { clearIL, processIL, settleSeason } from './roster'
+import { clearIL, expandRosters, processIL, settleSeason, shrinkRosters } from './roster'
 import { runGmCheck } from './gm-ai'
 import { settleWaivers } from './waivers'
 import { positionCandidates } from './positions'
@@ -28,7 +28,7 @@ import { bodyTalks, onInjury, onRecovery } from './medical'
 import { pursueTrade, reviewTalk, tradeTalk } from './front-talks'
 import { queueChat } from './chat'
 import { coachTalks, longSlump, managerTalks, mediaTalks, openTalks } from './talks'
-import { AGENT_EXTEND_DAY, CBT_HARD_OVER_K, CBT_THRESHOLD_K, GM_INTERVAL_DAYS, IL_LONG_DAYS, MANAGER_LOG_LIMIT, POSITION_KO } from './rules'
+import { AGENT_EXTEND_DAY, CBT_HARD_OVER_K, CBT_THRESHOLD_K, GM_INTERVAL_DAYS, IL_LONG_DAYS, MANAGER_LOG_LIMIT, POSITION_KO, SEPTEMBER } from './rules'
 import { dateOfDay, weatherFor, type ScheduledGame } from './schedule'
 import { applyAction, pruneEffects, validateAction, weakestRatings } from './training'
 import { addNews, clubKey, myRatings, statOf, type MyAction, type Phase, type World } from './world'
@@ -217,6 +217,7 @@ export async function stepDay(world: World, action: MyAction, decisions: Decisio
   const il = processIL(world) // 포스트시즌에도 다 나은 선수가 복귀하도록 비시즌 전까지 매일
   if (il.placed.includes(me.playerId)) note('injury', '부상자 명단에 올랐습니다', 'medical')
   if (il.activated.includes(me.playerId)) note('recovered', '부상자 명단에서 돌아왔습니다')
+  if (world.phase === 'season' && !world.expanded && dateOfDay(world.dayIndex).month === SEPTEMBER && expandRosters(world).includes(me.playerId)) note('promotion', '확장 로스터로 콜업됐습니다')
   settleWaivers(world, note)
   if (world.phase === 'season' && world.dayIndex > 0 && world.dayIndex % GM_INTERVAL_DAYS === 7) runGmCheck(world)
 
@@ -253,6 +254,9 @@ export async function stepDay(world: World, action: MyAction, decisions: Decisio
   if (world.phase === 'season' && world.dayIndex >= world.schedule.length) {
     world.phase = 'postseason'
     if (me.choice?.kind === 'minorOptout') defaultChoice(world) // 옵트아웃은 정규시즌까지
+    const up = me.level === 'MLB'
+    shrinkRosters(world)
+    if (up && me.level !== 'MLB') note('demotion', '확장 로스터가 끝나 AAA로 돌아갑니다')
     world.postseason = seedPostseason(world)
     if (me.level === 'MLB' && postseasonTeams(world.postseason).includes(me.teamId)) note('postseason', '팀이 포스트시즌에 진출했습니다')
     note('phase', '정규시즌이 끝났습니다')

@@ -97,7 +97,7 @@ export function rosterProblems(world: World): string[] {
     const mlb = world.clubs[clubKey(t.id, 'MLB')]
     const active = mlb.filter(id => world.status[id]?.il === null)
     for (const id of active) if (!f.includes(id)) out.push(`${t.id}: MLB 선수 ${id}가 40인에 없음`)
-    if (active.length !== ACTIVE_SIZE) out.push(`${t.id}: MLB 현역이 ${active.length}명`)
+    if (active.length !== ACTIVE_SIZE + (world.expanded ? 2 : 0)) out.push(`${t.id}: MLB 현역이 ${active.length}명`)
     for (const id of mlb) if (world.status[id]?.il?.long && f.includes(id)) out.push(`${t.id}: 60일 IL 선수 ${id}가 40인에 있음`)
   }
   const pool = new Set(world.freeAgents)
@@ -135,18 +135,49 @@ export function settleSeason(world: World): void {
 const isP = (world: World, id: string): boolean => world.players[id].position === 'P'
 const byId = (a: string, b: string): number => (a < b ? -1 : 1)
 
-/** 같은 종류의 부상 없는 마이너 최고 선수(내 선수·웨이버 대기자 제외)와 그 클럽. AAA부터 아래로(aaaOnly면 AAA만) 찾고, 야수는 `position`이 있으면 같은 포지션을 먼저 찾는다. */
-export function bestMinor(world: World, teamId: string, pitcher: boolean, position?: string, aaaOnly = false): { id: string; club: string[] } | null {
+/** 같은 종류의 부상 없는 마이너 최고 선수(웨이버 대기자 제외, 내 선수는 includeMe일 때 AAA에 있으면 포함)와 그 클럽. AAA부터 아래로(aaaOnly면 AAA만) 찾고, 야수는 `position`이 있으면 같은 포지션을 먼저 찾는다. */
+export function bestMinor(world: World, teamId: string, pitcher: boolean, position?: string, aaaOnly = false, includeMe = false): { id: string; club: string[] } | null {
   const wait = new Set(world.waivers.map(w => w.id))
   for (const pos of position && !pitcher ? [position, null] : [null]) {
     for (const lv of [...LEVELS].reverse().slice(1, aaaOnly ? 2 : undefined)) {
       const club = world.clubs[clubKey(teamId, lv)]
       const cands = club.filter(id => isP(world, id) === pitcher && (!pos || world.players[id].position === pos)
-        && id !== world.me.playerId && !wait.has(id) && world.status[id].injury === null)
+        && (id !== world.me.playerId || (includeMe && lv === 'AAA')) && !wait.has(id) && world.status[id].injury === null)
       if (cands.length) return { id: cands.reduce((a, b) => (overall(world.players[b]) > overall(world.players[a]) ? b : a)), club }
     }
   }
   return null
+}
+
+/** 9월 확장 로스터: 구단마다 마이너 최고 투수·야수를 1명씩 올린다. 올린 id를 world.expanded에 남긴다. */
+export function expandRosters(world: World): string[] {
+  const called: string[] = []
+  for (const t of TEAMS) for (const pitcher of [true, false]) {
+    const best = bestMinor(world, t.id, pitcher, undefined, false, true)
+    if (!best) continue
+    best.club.splice(best.club.indexOf(best.id), 1); world.clubs[clubKey(t.id, 'MLB')].push(best.id)
+    addToForty(world, t.id, best.id)
+    if (best.id === world.me.playerId) world.me.level = 'MLB'
+    called.push(best.id)
+  }
+  world.expanded = called
+  return called
+}
+
+/** 포스트시즌 전: 구단마다 투수·야수 1명씩 AAA로. 올린 선수가 아직 현역이면 그 선수, 아니면 최저(내 선수·룰5 제외). */
+export function shrinkRosters(world: World): void {
+  const up = world.expanded
+  if (!up) return
+  for (const t of TEAMS) for (const pitcher of [true, false]) {
+    const mlb = world.clubs[clubKey(t.id, 'MLB')]
+    const same = mlb.filter(id => world.status[id].il === null && isP(world, id) === pitcher)
+    if (mlb.filter(id => world.status[id].il === null).length <= ACTIVE_SIZE) break
+    const rest = same.filter(id => id !== world.me.playerId && !world.status[id].rule5)
+    const down = same.find(id => up.includes(id)) ?? rest.reduce((a, b) => (overall(world.players[b]) < overall(world.players[a]) ? b : a))
+    mlb.splice(mlb.indexOf(down), 1); world.clubs[clubKey(t.id, 'AAA')].push(down)
+    if (down === world.me.playerId) { world.me.level = 'AAA'; world.me.pendingConsent = null }
+  }
+  delete world.expanded
 }
 
 /** 같은 종류의 부상 없는 마이너 최고 선수를 MLB 클럽으로 올리고 40인에 넣는다. */
