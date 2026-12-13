@@ -1,10 +1,10 @@
 import { TEAMS } from '../data/teams'
 import { marketValue, salaryOf } from './market'
 import { openArbitration, openFreeAgency } from './my-contract'
-import { serviceYears } from './roster'
+import { arbEligible, serviceYears } from './roster'
 import type { CareerEvent } from './events'
 import { addNews, type Choice, type World } from './world'
-import { ARB_MIN_SERVICE, FA_SERVICE_YEARS, MIN_SALARY_K, MINOR_OPTOUT_DATES, MINOR_OPTOUT_SERVICE } from './rules'
+import { FA_SERVICE_YEARS, MIN_SALARY_K, MINOR_OPTOUT_DATES, MINOR_OPTOUT_SERVICE } from './rules'
 import { dateOfDay } from './schedule'
 
 /** FA가 된다. 보류된 트레이드와 남은 선택은 없던 일. */
@@ -24,7 +24,7 @@ export function expireMine(world: World): 'freeAgent' | 'arbitration' | 'renewed
     return 'freeAgent'
   }
   if (!inForty) return 'kept'
-  if (svc >= ARB_MIN_SERVICE) { openArbitration(world); return 'arbitration' }
+  if (arbEligible(world, id)) { openArbitration(world); return 'arbitration' }
   st.contract = { salaryK: MIN_SALARY_K + 40 * svc, yearsLeft: 1 }
   return 'renewed'
 }

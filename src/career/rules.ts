@@ -40,6 +40,7 @@ export const MIN_SALARY_K = 760             // 천 달러 단위. 검증 필요
 export const MINOR_SALARY_K = 60
 export const CONTRACT_MAX_YEARS = 7
 export const ARB_MIN_SERVICE = 3
+export const SUPER_TWO_SHARE = 0.22 // 서비스 2년차 중 상위 비율은 한 해 일찍 연봉 조정
 export const FA_SERVICE_YEARS = 6
 export const ARB_FACTOR = [0.4, 0.6, 0.8]
 export const MARKET_BASE_OVERALL = 48

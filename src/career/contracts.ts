@@ -6,7 +6,7 @@ import { marketValue } from './market'
 import { overall } from './overall'
 import { qoAmount } from './qo'
 import { ARB_FACTOR, ARB_MIN_SERVICE, FA_SERVICE_YEARS, MIN_SALARY_K, QO_ACCEPT_RATIO, QO_OFFER_RATIO } from './rules'
-import { serviceYears } from './roster'
+import { arbEligible, serviceYears, superTwoCutoff } from './roster'
 import { addNews, clubKey, type World } from './world'
 
 export interface ContractResult { renewed: string[]; arbitrated: string[]; nonTendered: string[]; freeAgents: string[] }
@@ -60,6 +60,7 @@ export function settleContracts(world: World): ContractResult {
     if (how === 'renewed') { r.renewed.push(id); myNews(id) }
     else if (how === 'arbitration') r.arbitrated.push(id)
   }
+  const superTwo = superTwoCutoff(world) // 방출로 40인이 바뀌기 전에 한 번만
   const myId = world.me.playerId
   if (world.status[myId].contract) { done.add(myId); settleMine(myId) }
 
@@ -70,7 +71,7 @@ export function settleContracts(world: World): ContractResult {
       if (!team) continue // 앞선 방출 연쇄로 이미 40인에서 빠짐
       const st = world.status[id], mine = id === world.me.playerId, svc = serviceYears(st)
       const set = (salaryK: number, yearsLeft: number) => { st.contract = { salaryK, yearsLeft } }
-      if (!st.contract || svc < ARB_MIN_SERVICE) {
+      if (!st.contract || !arbEligible(world, id, superTwo)) {
         const expired = !!st.contract // 계약 없이 채워지는 경우는 재계약이 아니다
         if (st.contract && --st.contract.yearsLeft > 0) continue
         set(MIN_SALARY_K + 40 * svc, 1)
@@ -82,7 +83,7 @@ export function settleContracts(world: World): ContractResult {
       const old = st.contract.salaryK, mv = marketValue(world, id)
       if (svc < FA_SERVICE_YEARS) {
         if (mv < old * 0.5) { r.nonTendered.push(id); release(id, team, old, '논텐더'); continue }
-        set(Math.max(old, Math.round(mv * ARB_FACTOR[svc - ARB_MIN_SERVICE])), 1); r.arbitrated.push(id)
+        set(Math.max(old, Math.round(mv * ARB_FACTOR[Math.max(0, svc - ARB_MIN_SERVICE)])), 1); r.arbitrated.push(id)
       } else {
         const pitcher = world.players[id].position === 'P'
         const mates = world.clubs[clubKey(team, 'MLB')].filter(q => (world.players[q].position === 'P') === pitcher)

@@ -1,9 +1,22 @@
 import { LEVELS, TEAMS } from '../data/teams'
 import { overall } from './overall'
-import { ACTIVE_SIZE, CONSENT_SERVICE_YEARS, IL_LONG_DAYS, IL_MIN_DAYS, OPTION_MINOR_DAYS, OPTION_YEARS, ROSTER_FORTY, SERVICE_DAYS_PER_YEAR } from './rules'
+import { ACTIVE_SIZE, ARB_MIN_SERVICE, CONSENT_SERVICE_YEARS, IL_LONG_DAYS, IL_MIN_DAYS, OPTION_MINOR_DAYS, OPTION_YEARS, ROSTER_FORTY, SERVICE_DAYS_PER_YEAR, SUPER_TWO_SHARE } from './rules'
 import { clubKey, clubOf, type PlayerStatus, type World } from './world'
 
 export const serviceYears = (st: PlayerStatus): number => Math.floor(st.mlbDays / SERVICE_DAYS_PER_YEAR)
+/** 슈퍼 투 기준선: 40인의 서비스 2년차 mlbDays 상위 22%의 마지막 값. 대상이 없으면 Infinity. */
+export function superTwoCutoff(world: World): number {
+  const days = TEAMS.flatMap(t => world.forty[t.id]).map(id => world.status[id]).filter(st => serviceYears(st) === ARB_MIN_SERVICE - 1)
+    .map(st => st.mlbDays).sort((a, b) => b - a)
+  return days[Math.ceil(days.length * SUPER_TWO_SHARE - 1e-9) - 1] ?? Infinity // 1e-9: 100 * 0.22 = 22.000000000000004
+}
+
+/** 연봉 조정 대상: 서비스 3년 이상이거나 슈퍼 투. 여러 명을 볼 때는 cutoff를 한 번만 구해 넘긴다. */
+export function arbEligible(world: World, id: string, cutoff = superTwoCutoff(world)): boolean {
+  const st = world.status[id], svc = serviceYears(st)
+  return svc >= ARB_MIN_SERVICE || (svc === ARB_MIN_SERVICE - 1 && st.mlbDays >= cutoff)
+}
+
 export const optionsLeft = (st: PlayerStatus): number => OPTION_YEARS - st.optionsUsed
 
 export const isActiveMlb = (world: World, id: string): boolean =>
