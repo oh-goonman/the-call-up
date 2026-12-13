@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest'
 import { playScheduledGame } from '../../src/career/day'
-import { emptyStat } from '../../src/career/world'
+import { clubKey, emptyStat } from '../../src/career/world'
+import { TEAMS } from '../../src/data/teams'
 import { recordTables } from '../../src/ui/records'
 import { newWorld } from '../career/fixtures'
 
@@ -51,4 +52,19 @@ test('내 경기 기록은 소속별로 쌓인다', () => {
   const split = w.me.splits!.find(s => s.teamId === me.teamId && s.level === me.level)!
   expect(split.stat.g).toBe(w.stats[me.playerId].g)
   expect(split.stat.bat.pa).toBe(w.stats[me.playerId].bat.pa)
+})
+
+test('포스트시즌 기록은 따로 쌓이고 정규시즌 기록에 섞이지 않는다', () => {
+  const w = newWorld(1)
+  w.me.level = 'MLB'
+  const id = w.me.playerId, mlb = w.clubs[clubKey(w.me.teamId, 'MLB')]
+  for (const list of Object.values(w.clubs)) if (list.includes(id)) list.splice(list.indexOf(id), 1)
+  mlb.push(id)
+  Object.assign(w.players[id].bat, { contact: 99, power: 99, eye: 99, speed: 99, fielding: 99, arm: 99 }) // 선발에 들어야 기록이 남는다
+  const other = TEAMS.find(t => t.id !== w.me.teamId)!.id
+  for (let i = 0; i < 10; i++) playScheduledGame(w, { level: 'MLB', home: w.me.teamId, away: other }, i * 6, { makeup: false, postseason: true })
+  expect(w.stats[id]?.g ?? 0).toBe(0)
+  expect(w.me.splits ?? []).toEqual([])
+  expect(w.me.postSplits![0].stat.g).toBeGreaterThan(0)
+  expect(recordTables(w).post).toHaveLength(1)
 })

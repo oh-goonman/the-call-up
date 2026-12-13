@@ -7,7 +7,7 @@ import { injuryRisk } from './medical'
 import { findMakeupDay, weatherFor, type ScheduledGame } from './schedule'
 import { accrueDay } from './roster'
 import { conditionDelta, midpointDays, pitcherRest, rollInjury } from './status'
-import { addBatting, addPitching, clubKey, emptyStat, statOf, worldRng, type World } from './world'
+import { addBatting, addPitching, clubKey, emptyStat, statOf, worldRng, type World, type SeasonLine } from './world'
 
 export type MyGameReport = {
   level: Level; home: string; away: string; homeRuns: number; awayRuns: number; innings: number
@@ -29,10 +29,9 @@ function enoughPlayers(world: World, teamId: string, level: Level): boolean {
 }
 
 /** 내 기록을 지금 구단·그 경기 레벨의 줄에 더한다. */
-function addSplit(world: World, level: Level, result: GameResult, starters: Set<string>): void {
+function addSplit(world: World, splits: SeasonLine[], level: Level, result: GameResult, starters: Set<string>): void {
   const { playerId: id, teamId } = world.me
   if (!appeared(result).has(id)) return
-  const splits = (world.me.splits ??= [])
   let s = splits.find(x => x.year === world.year && x.teamId === teamId && x.level === level)
   if (!s) splits.push(s = { year: world.year, teamId, level, stat: emptyStat() })
   s.stat.g++; if (starters.has(id)) s.stat.gs++
@@ -66,12 +65,13 @@ export function playScheduledGame(world: World, g: ScheduledGame, day: number, o
 
   const starters = new Set([...home.lineup, ...away.lineup].map(s => s.player.id).concat(home.startingPitcher.id, away.startingPitcher.id))
   const starterPitchers = new Set([home.startingPitcher.id, away.startingPitcher.id])
+  if (o.postseason) addSplit(world, (world.me.postSplits ??= []), 'MLB', result, starters)
   if (!o.postseason) {
     for (const id of appeared(result)) { const s = statOf(world, id); s.g++; if (starters.has(id)) s.gs++ }
     for (const [id, l] of Object.entries(result.batting)) addBatting(statOf(world, id).bat, l)
     for (const [id, l] of Object.entries(result.pitching)) addPitching(statOf(world, id).pitch, l)
     for (const [id, n] of Object.entries(result.fieldingChances)) statOf(world, id).field += n
-    addSplit(world, g.level, result, starters)
+    addSplit(world, (world.me.splits ??= []), g.level, result, starters)
     const hk = clubKey(g.home, g.level), ak = clubKey(g.away, g.level)
     const hs = world.standings[hk], as = world.standings[ak]
     hs.rs += result.homeRuns; hs.ra += result.awayRuns; as.rs += result.awayRuns; as.ra += result.homeRuns

@@ -49,7 +49,7 @@ function lines(world: World): Line[] {
   })
 }
 
-export function recordTables(world: World): { head: string[]; season: Row[]; career: Row[] } {
+export function recordTables(world: World): { head: string[]; season: Row[]; career: Row[]; post: Row[] } {
   const cols = world.players[world.me.playerId].position === 'P' ? PITCHER : HITTER
   const cells = (s: StatLine, partial: boolean) => cols.map(([name, get]) => (partial && DECISIONS.includes(name) ? '-' : get(s)))
   const all = lines(world)
@@ -61,9 +61,11 @@ export function recordTables(world: World): { head: string[]; season: Row[]; car
     for (const { stat } of group) { sum.g += stat.g; sum.gs += stat.gs; addBatting(sum.bat, stat.bat); addPitching(sum.pitch, stat.pitch) }
     return [[level === null ? '구분 전' : label(level), ...cells(sum, level === null)]]
   })
+  const team = (id: string) => TEAMS.find(t => t.id === id)?.nameKo ?? id
   return {
     head: cols.map(c => c[0]),
-    season: all.map(l => [l.year, TEAMS.find(t => t.id === l.teamId)?.nameKo ?? l.teamId, label(l.level), ...cells(l.stat, l.partial)]),
+    post: (world.me.postSplits ?? []).map(l => [l.year, team(l.teamId), ...cells(l.stat, false)]),
+    season: all.map(l => [l.year, team(l.teamId), label(l.level), ...cells(l.stat, l.partial)]),
     career,
   }
 }
