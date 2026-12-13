@@ -128,15 +128,17 @@ const retryOpen = (ctx: Ctx): HTMLElement => h('button', { id: 'open-day', class
 function agendaView(ctx: Ctx, a: Agenda, mustSign: boolean, notices: HTMLElement[]): HTMLElement {
   const w = ctx.world!, busy = ctx.ui.busy
   // 알림이 있으면 일정 맨 앞에 두고, 확인해야 다음으로 간다
-  const told = notices.length > 0
-  const current = told ? null : currentItem(w)
-  const shown = a.items.find(i => i.id === ctx.ui.viewing && isDone(w, i)) ?? current
+  // 방금 끝난 경기가 있으면 결과부터 보여 준다
+  const unseen = a.items.find(i => i.id === ctx.ui.unseen)
+  const told = !unseen && notices.length > 0
+  const current = unseen ?? (told ? null : currentItem(w))
+  const shown = unseen ?? a.items.find(i => i.id === ctx.ui.viewing && isDone(w, i)) ?? current
   // 내용 상자는 늘 같은 자리에 두고, 확인할 알림이 있으면 그것부터 보여 준다
   const panel = told ? h('section', { className: 'offer' }, h('h4', {}, '알림'), ...notices,
         h('div', { className: 'row' }, h('button', { id: 'seen', className: 'secondary', disabled: busy, onclick: () => { ctx.ui.lastEvents = []; ctx.ui.stopNote = ''; ctx.refresh() } }, '확인')))
         : shown ? itemPanel(ctx, a, shown) : h('section', { className: 'offer' }, h('p', { className: 'note' }, a.week !== undefined ? '이번 주 일정을 모두 마쳤습니다.' : a.items.length ? '오늘 일정을 모두 마쳤습니다.' : '오늘은 일정이 없습니다.'))
   // 진행 버튼도 내용 상자 안 맨 아래에 둔다
-  const foot = [
+  const foot = unseen ? [h('button', { id: 'seen-result', className: 'primary', disabled: busy, onclick: () => { ctx.ui.unseen = undefined; ctx.refresh() } }, '확인')] : [
       // 자동으로 이어 붙이다 실패했을 때
       ctx.ui.message && a.stage === 'morning' && !a.planned && !current ? retryOpen(ctx) : null,
       !told && canPlay(w) ? (() => {
@@ -152,9 +154,9 @@ function agendaView(ctx: Ctx, a: Agenda, mustSign: boolean, notices: HTMLElement
       told ? h('li', {}, h('button', { 'aria-current': 'step' }, h('span', {}, '지금'), '알림')) : null,
       ...a.items.map(i => {
       const done = isDone(w, i), now = i === current
-      return h('li', {}, h('button', { disabled: told || (!done && !now), 'aria-current': now ? 'step' : undefined,
+      return h('li', {}, h('button', { disabled: told || (unseen ? !now : !done && !now), 'aria-current': now ? 'step' : undefined,
         onclick: () => { ctx.ui.viewing = done ? i.id : undefined; ctx.refresh() } },
-        h('span', {}, done ? '완료' : now ? '지금' : '대기'), agendaLabel(i)))
+        h('span', {}, now ? '지금' : done ? '완료' : '대기'), agendaLabel(i)))
     }))),
     h('div', {}, panel))
 }

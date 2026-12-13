@@ -27,7 +27,7 @@ import { renderStart } from './screens/start'
 import { hideTip, installTips } from './tooltip'
 
 export type Screen = 'start' | 'create' | 'day' | 'schedule' | 'records' | 'league' | 'roster' | 'market' | 'contract' | 'agent' | 'inbox' | 'settings'
-export type UiState = { screen: Screen; message: string; busy: boolean; lastEvents: CareerEvent[]; stopNote: string; selected: MyAction | null; viewing?: string; fieldingPos?: FieldPosition }
+export type UiState = { screen: Screen; message: string; busy: boolean; lastEvents: CareerEvent[]; stopNote: string; selected: MyAction | null; viewing?: string; unseen?: string; fieldingPos?: FieldPosition }
 export type Ctx = {
   world: World | null; store: KeyValueStore; ui: UiState
   go(screen: Screen): void; refresh(): void; say(message: string): void; setWorld(w: World | null): void
@@ -83,7 +83,7 @@ export function mountApp(root: HTMLElement, store: KeyValueStore): void {
     ui.busy = false; render()
   }
   const take = (events: CareerEvent[] = [], note = '') => {
-    ui.lastEvents = events; ui.stopNote = note; ui.selected = null; ui.viewing = undefined
+    ui.lastEvents = events; ui.stopNote = note; ui.selected = null; ui.viewing = undefined; ui.unseen = undefined
   }
   const open = async () => { await openDay(world!, decide()) }
   const endQuiet = async () => { const events = await finishQuietDay(world!, decide()); if (events) take(events) }
@@ -105,6 +105,8 @@ export function mountApp(root: HTMLElement, store: KeyValueStore): void {
       const a = world!.agenda!
       const empty = !a.items.length && a.week === undefined
       take(await (empty ? advanceEmptyDay : runDay)(world!, decide()))
+      // 방금 치른 경기는 결과를 확인해야 다음 일정으로 넘어간다
+      if (world!.agenda?.report?.myGame) ui.unseen = world!.agenda.items.find(i => i.kind === 'game')?.id
       if (empty && !world!.agenda && (world!.phase !== 'offseason' || world!.intl?.stage === 'play') && !world!.me.retired) { await autosave(); await open() }
     }),
     skipWeeks: () => run(async () => { take(await skipWeeks(world!, decide())) }),
