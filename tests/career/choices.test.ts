@@ -3,11 +3,11 @@ import { defaultChoice, respondChoice } from '../../src/career/choices'
 import { settleContracts } from '../../src/career/contracts'
 import { ruleDecisions } from '../../src/career/decisions'
 import { marketValue } from '../../src/career/market'
-import { advanceWeek, requestRetire } from '../../src/career/offseason'
+import { requestRetire } from '../../src/career/offseason'
 import { addToForty, removeFromForty, rosterProblems } from '../../src/career/roster'
 import { MIN_SALARY_K, SERVICE_DAYS_PER_YEAR } from '../../src/career/rules'
 import { clubOf, type Contract } from '../../src/career/world'
-import { newWorld } from './fixtures'
+import { newWorld, nextWeek } from './fixtures'
 
 const HIGH = 100_000
 function setup(contract: Partial<Contract>, years = 7) {
@@ -80,14 +80,14 @@ describe('옵션·옵트아웃', () => {
     for (const salaryK of [MIN_SALARY_K, HIGH]) {
       const { w, c } = setup({ option: { by: 'player', salaryK } })
       const exercise = salaryK >= marketValue(w, w.me.playerId)
-      const events = await advanceWeek(w, ruleDecisions)
+      const events = await nextWeek(w, ruleDecisions)
       expect(events.some(e => e.kind === 'offer' && e.text.includes('옵션'))).toBe(true)
       expect(w.me.choice).toEqual({ kind: 'option' })
-      await advanceWeek(w, ruleDecisions)
+      await nextWeek(w, ruleDecisions)
       expect(w.me.choice).toBeNull()
       if (exercise) expect(c()).toEqual({ salaryK, yearsLeft: 1 })
       else expect(w.me.freeAgent).toBe(true)
-      while (w.phase === 'offseason' && !w.me.retired) await advanceWeek(w, ruleDecisions)
+      while (w.phase === 'offseason' && !w.me.retired) await nextWeek(w, ruleDecisions)
       expect(w.phase).toBe('season')
       expect(w.me.choice).toBeNull()
       expect(c()!.yearsLeft).toBeGreaterThanOrEqual(1)
@@ -105,8 +105,8 @@ describe('옵션·옵트아웃', () => {
   })
   it('2주차 기본값이 옵션을 거절해 조정이 열리면 알린다', async () => {
     const { w } = setup({ option: { by: 'player', salaryK: MIN_SALARY_K } }, 4)
-    await advanceWeek(w, ruleDecisions)
-    const events = await advanceWeek(w, ruleDecisions)
+    await nextWeek(w, ruleDecisions)
+    const events = await nextWeek(w, ruleDecisions)
     expect(w.me.talks.map(t => t.kind)).toEqual(['arbitration'])
     expect(events.some(e => e.kind === 'offer' && e.text.includes('연봉 조정'))).toBe(true)
   })
@@ -128,7 +128,7 @@ describe('옵션·옵트아웃', () => {
       expect(s.w.me.freeAgent).toBe(true)
       expect(s.c()).toEqual({ salaryK: 1000, yearsLeft: 1 })
       s.w.offseasonWeek = 2
-      while (s.w.phase === 'offseason' && !s.w.me.retired) await advanceWeek(s.w, ruleDecisions)
+      while (s.w.phase === 'offseason' && !s.w.me.retired) await nextWeek(s.w, ruleDecisions)
       if (!s.w.me.retired) { expect(s.w.phase).toBe('season'); expect(rosterProblems(s.w)).toEqual([]) }
     }
     const k = out(4)

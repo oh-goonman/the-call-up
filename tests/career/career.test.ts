@@ -1,8 +1,8 @@
-import { advanceWeek, changeStyle, fastForward, perfBonus, rebalanceOrg, requestRetire, respondPosition, stepDay, stopEvent, STOP_KINDS, dayBrief, type CareerEvent, summarize } from '../../src/career/career'
+import { changeStyle, fastForward, perfBonus, rebalanceOrg, requestRetire, respondPosition, stepDay, stopEvent, STOP_KINDS, dayBrief, type CareerEvent, summarize } from '../../src/career/career'
 import { ruleDecisions, type Decisions } from '../../src/career/decisions'
 import { clubKey, emptyStat, type World } from '../../src/career/world'
 import { pitcherValue } from '../../src/career/overall'
-import { newWorld, pitcherInput, playedLog } from './fixtures'
+import { newWorld, pitcherInput, playedLog, nextWeek } from './fixtures'
 import { vi } from 'vitest'
 import { seedPostseason } from '../../src/career/postseason'
 
@@ -74,7 +74,7 @@ test('(RF3) 한 시즌 전체: 정규시즌 → 포스트시즌 → 비시즌 6�
   expect(Object.values(w.status).some(s => s.mlbSeasons > 0)).toBe(true)
   const lastWins = w.standings[clubKey('LAD', 'MLB')].w
   expect(lastWins).toBeGreaterThan(0)
-  for (let i = 0; i < 6; i++) await advanceWeek(w, ruleDecisions)
+  for (let i = 0; i < 6; i++) await nextWeek(w, ruleDecisions)
   expect(w.phase).toBe('season'); expect(w.year).toBe(startYear + 1); expect(w.dayIndex).toBe(0); expect(w.offseasonWeek).toBe(0)
   expect(w.standings[clubKey('LAD', 'MLB')]).toEqual({ w: 0, l: 0, rs: 0, ra: 0 }); expect(w.stats).toEqual({}); expect(w.makeups).toEqual({})
   expect(w.postseason).toBeNull(); expect(w.allStars).toBeNull()
@@ -91,10 +91,10 @@ test('(RF3) 한 시즌 전체: 정규시즌 → 포스트시즌 → 비시즌 6�
 test('(RF3) 내 선수가 강제 은퇴하면 이후 진행 함수가 바로 반환한다', async () => {
   const w = newWorld(1)
   w.phase = 'offseason'; w.offseasonWeek = 1; me(w).age = 44
-  const events = await advanceWeek(w, ruleDecisions)
+  const events = await nextWeek(w, ruleDecisions)
   expect(w.me.retired).toBe(true); expect(events.some(e => e.kind === 'retired')).toBe(true)
   const week = w.offseasonWeek
-  expect(await advanceWeek(w, ruleDecisions)).toEqual([]); expect(w.offseasonWeek).toBe(week)
+  expect(await nextWeek(w, ruleDecisions)).toEqual([]); expect(w.offseasonWeek).toBe(week)
   expect(await stepDay(w, rest, ruleDecisions)).toEqual({ report: null, events: [] })
   expect(await fastForward(w, 'seasonEnd', ruleDecisions)).toEqual({ days: 0, stoppedFor: 'retired', events: [] })
 })

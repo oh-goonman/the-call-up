@@ -1,9 +1,9 @@
-import { advanceWeek, stepDay } from '../../src/career/career'
+import { stepDay } from '../../src/career/career'
 import { ruleDecisions } from '../../src/career/decisions'
 import { cbtTax } from '../../src/career/market'
 import { rosterProblems } from '../../src/career/roster'
 import { TEAMS } from '../../src/data/teams'
-import { newWorld } from './fixtures'
+import { newWorld, nextWeek } from './fixtures'
 
 test('5시즌+비시즌: 명단 유지, QO·보상 지명권·유망주 표시·사치세가 돈다', async () => {
   const w = newWorld(1), start = Object.keys(w.players).length, offered = new Set<string>()
@@ -20,7 +20,7 @@ test('5시즌+비시즌: 명단 유지, QO·보상 지명권·유망주 표시·
     const ppi = w.extraPicks.filter(p => p.kind === 'ppi').length, taxed = TEAMS.filter(t => cbtTax(w, t.id) > 0).length
     const before = offered.size
     for (let i = 0; i < 20 && w.phase === 'offseason'; i++) {
-      await advanceWeek(w, ruleDecisions)
+      await nextWeek(w, ruleDecisions)
       for (const [id, s] of Object.entries(w.status)) if (s.qoUsed) offered.add(id)
     }
     expect(w.phase).toBe('season')

@@ -1,4 +1,4 @@
-import { advanceWeek, stepDay } from '../../src/career/career'
+import { stepDay } from '../../src/career/career'
 import { ruleDecisions } from '../../src/career/decisions'
 import { nextDraftOrder } from '../../src/career/draft'
 import { seedPostseason } from '../../src/career/postseason'
@@ -7,7 +7,7 @@ import { clubKey, type World } from '../../src/career/world'
 import { TEAMS, teamDisplayName } from '../../src/data/teams'
 import { fromJson, toJson } from '../../src/save'
 import { overall } from '../../src/career/overall'
-import { newWorld } from './fixtures'
+import { newWorld, nextWeek } from './fixtures'
 
 const step = (w: World) => stepDay(w, { kind: 'rest' }, ruleDecisions, { fast: true })
 const beforeDraft = (): World => {
@@ -72,7 +72,7 @@ test('시즌 종료 뒤 draftOrder 첫 팀이 승률 최저 팀', async () => {
 test('비시즌 4주차에 국제 계약, rosterProblems []', async () => {
   const w = newWorld(), before = Object.keys(w.players)
   w.phase = 'offseason'; w.offseasonWeek = 4
-  const events = await advanceWeek(w, ruleDecisions)
+  const events = await nextWeek(w, ruleDecisions)
   expect(added(before, w).filter(p => p.nationality !== 'USA' && p.age <= 18).length).toBeGreaterThanOrEqual(150)
   expect(events.map(e => e.text)).toContain(`국제 계약: ${teamDisplayName(w.me.teamId, 'MLB')}가 신인 5명과 계약했습니다`)
   expect(rosterProblems(w)).toEqual([])
@@ -89,7 +89,7 @@ test('5시즌+비시즌을 선택 없이 돌려도 명단 규칙·선수 수·�
   for (let year = 1; year <= 5; year++) {
     for (let d = 0; w.phase !== 'offseason' && d < 700; d++) await step(w)
     expect(w.phase).toBe('offseason')
-    for (let i = 0; i < 20 && w.phase === 'offseason'; i++) await advanceWeek(w, ruleDecisions)
+    for (let i = 0; i < 20 && w.phase === 'offseason'; i++) await nextWeek(w, ruleDecisions)
     expect(w.phase).toBe('season')
     expect(rosterProblems(w)).toEqual([])
     years.push(shape(w))

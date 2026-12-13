@@ -3,13 +3,13 @@ import { settleContracts } from '../../src/career/contracts'
 import { ruleDecisions } from '../../src/career/decisions'
 import { isFreeAgent, offerExtension, openFreeAgency, signWith, withdrawOffers } from '../../src/career/my-contract'
 import { offerTerms } from '../../src/career/negotiation'
-import { advanceWeek, requestRetire } from '../../src/career/offseason'
+import { requestRetire } from '../../src/career/offseason'
 import { addToForty, rosterProblems } from '../../src/career/roster'
 import { FA_OFFERS_MAX, MIN_SALARY_K, SERVICE_DAYS_PER_YEAR } from '../../src/career/rules'
 import { canTradeMe } from '../../src/career/trade'
 import { clubKey, clubOf, type World } from '../../src/career/world'
 import { npcOf } from '../../src/npc/state'
-import { newWorld } from './fixtures'
+import { newWorld, nextWeek } from './fixtures'
 
 // 마지막 AI FA 라운드가 모든 구단의 예산을 다 써 버리는 상황을 끼워 넣을 수 있게 감싼다
 const afterFinalRound = vi.hoisted(() => ({ run: null as null | ((w: any) => void) }))
@@ -41,7 +41,7 @@ function freeAgent(week = 3, rating = 70) {
   return s
 }
 const faTalks = (w: World) => w.me.talks.filter(t => t.kind === 'fa')
-const toSeason = async (w: World) => { for (let i = 0; i < 7 && w.phase === 'offseason' && !w.me.retired; i++) await advanceWeek(w, ruleDecisions) }
+const toSeason = async (w: World) => { for (let i = 0; i < 7 && w.phase === 'offseason' && !w.me.retired; i++) await nextWeek(w, ruleDecisions) }
 
 describe('FA', () => {
   it('서비스 7년 만료: FA, 기존 연봉 1년, 팀 그대로, 트레이드 불가', () => {
@@ -54,7 +54,7 @@ describe('FA', () => {
   })
   it('2주차 뒤 제안은 FA_OFFERS_MAX개 이하, 마감 3 또는 4', async () => {
     const { w } = freeAgent(2)
-    const events = await advanceWeek(w, ruleDecisions)
+    const events = await nextWeek(w, ruleDecisions)
     expect(events.map(e => e.kind)).toContain('offer')
     expect(faTalks(w).length).toBeGreaterThan(0)
     expect(faTalks(w).length).toBeLessThanOrEqual(FA_OFFERS_MAX)
@@ -124,7 +124,7 @@ describe('FA', () => {
     const offers = openFreeAgency(w)
     // 마감 전이고 철회되지 않는 제안으로 만든다. 최고 연봉은 첫 번째가 아니다
     offers.forEach((x, i) => { x.deadlineWeek = 6; x.state = 'final'; x.terms = { years: 1, salaryK: MIN_SALARY_K + (i === 1 ? 100 : i) } })
-    await advanceWeek(w, ruleDecisions)
+    await nextWeek(w, ruleDecisions)
     expect(w.me.teamId).toBe(offers[1].teamId)
     expect(w.status[w.me.playerId].contract!.salaryK).toBe(MIN_SALARY_K + 100)
   })
@@ -151,7 +151,7 @@ describe('FA', () => {
   })
   it('제안을 방치해도 AI의 마지막 FA 라운드보다 먼저 계약한다', async () => {
     const { w, me } = freeAgent(2)
-    await advanceWeek(w, ruleDecisions)
+    await nextWeek(w, ruleDecisions)
     expect(faTalks(w).length).toBeGreaterThan(0)
     afterFinalRound.run = x => { for (const f of Object.values(x.forty) as string[][]) for (const id of f) if (id !== me) x.status[id].contract = { salaryK: 100_000, yearsLeft: 1 } }
     try { await toSeason(w) } finally { afterFinalRound.run = null }
@@ -160,7 +160,7 @@ describe('FA', () => {
   })
   it('4주차까지 FA면 새 제안과 경고를 내고, 마지막 주에 서명할 수 있다', async () => {
     const { w } = freeAgent(2)
-    for (let i = 0; i < 3; i++) await advanceWeek(w, ruleDecisions)
+    for (let i = 0; i < 3; i++) await nextWeek(w, ruleDecisions)
     expect(w.offseasonWeek).toBe(5)
     const offers = faTalks(w).filter(t => t.state === 'open')
     expect(offers.length).toBeGreaterThan(0)
@@ -171,17 +171,17 @@ describe('FA', () => {
   })
   it('마지막 주를 그냥 넘기면 그 제안 중 연봉이 가장 높은 팀과 계약', async () => {
     const { w, me } = freeAgent(4)
-    await advanceWeek(w, ruleDecisions)
+    await nextWeek(w, ruleDecisions)
     const offers = faTalks(w)
     offers.forEach((x, i) => { x.terms = { years: 1, salaryK: MIN_SALARY_K + (i === 1 ? 100 : i) } })
-    const events = await advanceWeek(w, ruleDecisions)
+    const events = await nextWeek(w, ruleDecisions)
     expect(events.map(e => e.text)).not.toContain('계약 제안이 만료되었습니다')
     expect(w.me.teamId).toBe(offers[1].teamId)
     expect(w.status[me].contract!.salaryK).toBe(MIN_SALARY_K + 100)
   })
   it('4주차에 관심 있는 구단이 없으면 멈추는 경고를 낸다', async () => {
     const { w } = freeAgent(4, 20)
-    const events = await advanceWeek(w, ruleDecisions)
+    const events = await nextWeek(w, ruleDecisions)
     expect(faTalks(w)).toEqual([])
     const warn = events.find(e => e.kind === 'offer' && e.text.includes('선수 생활이 끝날 수'))
     expect(warn).toBeDefined()
@@ -190,7 +190,7 @@ describe('FA', () => {
   it('부르는 팀이 없으면 은퇴', async () => {
     const { w } = freeAgent(5, 20)
     w.players[w.me.playerId].age = 36
-    const events = await advanceWeek(w, ruleDecisions)
+    const events = await nextWeek(w, ruleDecisions)
     expect(events.map(e => e.kind)).toContain('retired')
     expect(w.me.retired).toBe(true)
     expect(w.me.freeAgent).toBe(false)

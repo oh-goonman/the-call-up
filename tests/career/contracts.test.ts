@@ -1,12 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { settleContracts } from '../../src/career/contracts'
 import { marketValue } from '../../src/career/market'
-import { advanceWeek } from '../../src/career/offseason'
 import { ARB_FACTOR, MIN_SALARY_K, SERVICE_DAYS_PER_YEAR } from '../../src/career/rules'
 import { addToForty, rosterProblems } from '../../src/career/roster'
 import { clubOf, clubKey, type World } from '../../src/career/world'
 import { TEAMS } from '../../src/data/teams'
-import { newWorld } from './fixtures'
+import { newWorld, nextWeek } from './fixtures'
 
 const other = (w: World, t: string, p: boolean, skip = 0) => w.clubs[clubKey(t, 'MLB')].filter(id => (w.players[id].position === 'P') === p && id !== w.me.playerId)[skip]
 const setup = (w: World, id: string, years: number, salaryK: number, yearsLeft: number) => {
@@ -119,7 +118,7 @@ describe('settleContracts', () => {
     const w = newWorld(), id = other(w, 'NYY', true)
     w.phase = 'offseason'; w.offseasonWeek = 1
     setup(w, id, 1, 5000, 5)
-    await advanceWeek(w, {} as never)
+    await nextWeek(w, {} as never)
     if (w.players[id] && TEAMS.some(t => w.forty[t.id].includes(id))) expect(w.status[id].contract!.yearsLeft).toBe(4)
     else expect(w.status[id]?.contract ?? null).toBeNull()
   })

@@ -2,14 +2,13 @@ import { describe, expect, it } from 'vitest'
 import { settleContracts } from '../../src/career/contracts'
 import { signFreeAgent } from '../../src/career/freeagents'
 import { marketValue, salaryOf } from '../../src/career/market'
-import { advanceWeek } from '../../src/career/offseason'
 import { qoAmount, settleQo } from '../../src/career/qo'
 import { QO_TOP_N, SERVICE_DAYS_PER_YEAR } from '../../src/career/rules'
 import { rosterProblems } from '../../src/career/roster'
 import { clubKey, type World } from '../../src/career/world'
 import { TEAMS } from '../../src/data/teams'
 import type { Decisions } from '../../src/career/decisions'
-import { newWorld } from './fixtures'
+import { newWorld, nextWeek } from './fixtures'
 
 /** 만료 베테랑 한 명만 정산한다. 40인 연봉을 전부 `ratio`로 정해 qoK = mv / ratio가 되게 하고, 구단이 재계약하지 않는 선수를 찾는다. */
 function expire(ratio: number, used = false) {
@@ -82,7 +81,7 @@ describe('퀄리파잉 오퍼', () => {
     const w = newWorld(), id = w.forty.NYY.find(x => x !== w.me.playerId)!
     w.phase = 'offseason'; w.offseasonWeek = 5
     w.status[id].qoFrom = 'NYY'
-    await advanceWeek(w, {} as Decisions)
+    await nextWeek(w, {} as Decisions)
     expect(w.year).toBe(2028)
     expect(Object.values(w.status).filter(s => s.qoFrom !== undefined)).toEqual([])
   })

@@ -15,7 +15,7 @@ test('이적 소식은 이적시장에만 나온다', () => {
 
 test('비시즌 계약 정산 소식에 이적 표시가 붙는다', async () => {
   const t = newWorld(1)
-  t.phase = 'offseason'; t.offseasonWeek = 1
+  t.phase = 'offseason'; t.offseasonWeek = 1; t.year = 2028 // 국제전이 없는 해
   await advanceWeek(t, ruleDecisions)
   expect(transferItems(t).some(n => /자유계약|계약 정산/.test(n.text))).toBe(true)
   expect(inboxItems(t).some(n => /자유계약|계약 정산/.test(n.text))).toBe(false)

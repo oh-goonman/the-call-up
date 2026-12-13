@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import { ruleDecisions, type Decisions } from '../../src/career/decisions'
-import { advanceWeek } from '../../src/career/offseason'
 import { marketValue } from '../../src/career/market'
 import { acceptTalk, counterAt, hearing, offerTerms, openTalk, teamCap } from '../../src/career/negotiation'
 import { rosterProblems } from '../../src/career/roster'
@@ -8,7 +7,7 @@ import { MIN_SALARY_K } from '../../src/career/rules'
 import { clubKey, type Talk, type Terms, type World } from '../../src/career/world'
 import { npcOf } from '../../src/npc/state'
 import { createRng, hashSeed } from '../../src/sim/rng'
-import { newWorld } from './fixtures'
+import { newWorld, nextWeek } from './fixtures'
 
 function setup(seed = 1, kind: Talk['kind'] = 'extension') {
   const w = newWorld(seed), me = w.me.playerId, t = w.me.teamId
@@ -96,8 +95,8 @@ describe('비시즌 정산 전에 맺은 연장', () => {
     else await offerTerms(w, t, d, ruleDecisions)
     expect(w.status[me].contract).toEqual({ salaryK: d.salaryK, yearsLeft: 2 })
     expect(w.me.seasonContract).toBeFalsy()
-    await advanceWeek(w, ruleDecisions)
-    await advanceWeek(w, ruleDecisions)
+    await nextWeek(w, ruleDecisions)
+    await nextWeek(w, ruleDecisions)
     expect(w.status[me].contract).toEqual({ salaryK: d.salaryK, yearsLeft: 1 })
     expect(w.me.talks.some(x => x.kind === 'arbitration')).toBe(false)
   })

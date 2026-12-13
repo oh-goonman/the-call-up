@@ -1,10 +1,9 @@
 import { expect, test } from 'vitest'
-import { newWorld } from './fixtures'
+import { newWorld, nextWeek } from './fixtures'
 import { clubKey, type World } from '../../src/career/world'
 import { rosterProblems } from '../../src/career/roster'
 import { runTrades } from '../../src/career/trade'
 import { stepDay } from '../../src/career/career'
-import { advanceWeek } from '../../src/career/offseason'
 import { dfa } from '../../src/career/waivers'
 import { dateOfDay } from '../../src/career/schedule'
 import { DFA_DAYS, TRADE_DEADLINE } from '../../src/career/rules'
@@ -55,7 +54,7 @@ test('구단 운영 AI 한 시즌: DFA 발생·웨이버 7일 이내 결판, 마
   }
 
   // 비시즌 진입 시점에 대기 중인 웨이버를 하나 만들어 두면 1주차에 결판난다
-  while (w.offseasonWeek < 1) await advanceWeek(w, ruleDecisions)
+  while (w.offseasonWeek < 1) await nextWeek(w, ruleDecisions)
   expect(w.offseasonWeek).toBe(1)
   const id = aiMlb(w)
   dfa(w, TEAMS.find(t => w.clubs[clubKey(t.id, 'MLB')].includes(id))!.id, id)
@@ -63,7 +62,7 @@ test('구단 운영 AI 한 시즌: DFA 발생·웨이버 7일 이내 결판, 마
   const year = w.year
   for (let i = 0; i < 20 && w.phase === 'offseason'; i++) {
     const wk = w.offseasonWeek
-    await advanceWeek(w, ruleDecisions)
+    await nextWeek(w, ruleDecisions)
     if (wk === 1) expect(w.waivers).toEqual([])
     else expect(rosterProblems(w)).toEqual([])
   }

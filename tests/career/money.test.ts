@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { addSigningBonus, payOutstanding, settleSeasonMoney } from '../../src/career/money'
 import { sign } from '../../src/career/negotiation'
-import { advanceWeek, requestRetire } from '../../src/career/offseason'
+import { requestRetire } from '../../src/career/offseason'
 import { stepDay } from '../../src/career/career'
 import { ruleDecisions } from '../../src/career/decisions'
 import { emptyStat, type Contract, type Talk, type Terms, type World } from '../../src/career/world'
-import { newWorld } from './fixtures'
+import { newWorld, nextWeek } from './fixtures'
 
 function setup(contract: Contract | null = null) {
   const w = newWorld(1)
@@ -102,7 +102,7 @@ describe('은퇴', () => {
     w.players[w.me.playerId].age = 45
     w.me.payments = [{ year: w.year + 3, amountK: 700 }]
     w.phase = 'offseason'; w.offseasonWeek = 1
-    await advanceWeek(w, ruleDecisions)
+    await nextWeek(w, ruleDecisions)
     expect(w.me.retired).toBe(true)
     expect(w.me.earningsK).toBe(700)
   })

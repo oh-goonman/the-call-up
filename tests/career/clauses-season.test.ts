@@ -5,13 +5,13 @@ import { settleContracts } from '../../src/career/contracts'
 import { ruleDecisions } from '../../src/career/decisions'
 import { signWith } from '../../src/career/my-contract'
 import { sign } from '../../src/career/negotiation'
-import { advanceWeek, moveMe } from '../../src/career/offseason'
+import { moveMe } from '../../src/career/offseason'
 import { addToForty, removeFromForty, rosterProblems } from '../../src/career/roster'
 import { MINOR_SALARY_K, SERVICE_DAYS_PER_YEAR } from '../../src/career/rules'
 import { settleWaivers } from '../../src/career/waivers'
 import { clubKey, type Contract, type Terms, type World } from '../../src/career/world'
 import { loadWorld, saveWorld, toJson, type KeyValueStore } from '../../src/save'
-import { newWorld } from './fixtures'
+import { newWorld, nextWeek } from './fixtures'
 
 const rate = (w: World, id: string, v: number) => {
   const p = w.players[id]
@@ -53,7 +53,7 @@ describe('계약 조항 시즌 통합', () => {
       expect(rosterProblems(w)).toEqual([])
       while (w.phase === 'offseason' && !w.me.retired) {
         const wk = w.offseasonWeek
-        await advanceWeek(w, ruleDecisions)
+        await nextWeek(w, ruleDecisions)
         if (w.me.choice) choices++
         if (wk !== 1) expect(rosterProblems(w)).toEqual([]) // 1주(은퇴)의 빈자리는 2주 재편에서 채워진다
       }

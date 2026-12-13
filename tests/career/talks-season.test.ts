@@ -1,9 +1,8 @@
 import { expect, test } from 'vitest'
-import { newWorld } from './fixtures'
+import { newWorld, nextWeek } from './fixtures'
 import { ruleDecisions } from '../../src/career/decisions'
 import { signWith } from '../../src/career/my-contract'
 import { offerTerms, teamCap } from '../../src/career/negotiation'
-import { advanceWeek } from '../../src/career/offseason'
 import { addToForty, rosterProblems } from '../../src/career/roster'
 import { MIN_SALARY_K, SERVICE_DAYS_PER_YEAR } from '../../src/career/rules'
 import type { Talk, World } from '../../src/career/world'
@@ -39,7 +38,7 @@ test.each([1, 2])('시드 %i: 비시즌 3번(조정 -> FA 협상 계약 -> FA �
     let talked = false
     while (w.phase === 'offseason') {
       const wk = w.offseasonWeek
-      await advanceWeek(w, ruleDecisions)
+      await nextWeek(w, ruleDecisions)
       expect(w.me.retired).toBe(false)
       if (wk >= 2) expect(rosterProblems(w)).toEqual([])
       expect(w.status[me].contract!.salaryK).toBeGreaterThanOrEqual(MIN_SALARY_K)

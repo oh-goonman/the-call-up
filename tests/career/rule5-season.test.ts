@@ -1,7 +1,7 @@
-import { advanceWeek, stepDay } from '../../src/career/career'
+import { stepDay } from '../../src/career/career'
 import { ruleDecisions } from '../../src/career/decisions'
 import { rosterProblems } from '../../src/career/roster'
-import { newWorld } from './fixtures'
+import { newWorld, nextWeek } from './fixtures'
 
 test('5시즌+비시즌을 선택 없이 돌려도 명단 규칙·선수 수가 유지되고 룰5 지명이 나온다', async () => {
   const w = newWorld(1), start = Object.keys(w.players).length, picks: number[] = []
@@ -10,7 +10,7 @@ test('5시즌+비시즌을 선택 없이 돌려도 명단 규칙·선수 수가 
     expect(w.phase).toBe('offseason')
     for (let i = 0; i < 20 && w.phase === 'offseason'; i++) {
       const week = w.offseasonWeek
-      await advanceWeek(w, ruleDecisions)
+      await nextWeek(w, ruleDecisions)
       if (week === 3) picks.push(Object.values(w.status).filter(s => s.rule5).length)
     }
     expect(w.phase).toBe('season')

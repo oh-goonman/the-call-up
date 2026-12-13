@@ -1,3 +1,7 @@
+import type { Decisions } from '../../src/career/decisions'
+import type { CareerEvent } from '../../src/career/events'
+import { advanceWeek } from '../../src/career/offseason'
+import { respondIntl } from '../../src/career/intl/offseason'
 import { clubKey, createWorld, type GameEntry, type World } from '../../src/career/world'
 import type { MyPlayerInput } from '../../src/career/generate'
 
@@ -25,3 +29,12 @@ export function playedLog(w: World, n: number, patch: Partial<GameEntry> = {}): 
     y: w.year, d, club: clubKey(w.me.teamId, w.me.level), played: true, started: true, slot: 1, role: null, bat: null, pitch: null, ...patch,
   }))
 }
+
+/** 비시즌 한 주. 국가대표 발탁이 오면 거절하고 그 주를 마저 진행한다. */
+export async function nextWeek(w: World, d: Decisions): Promise<CareerEvent[]> {
+  const events = await advanceWeek(w, d)
+  if (!w.intl) return events
+  respondIntl(w, false)
+  return advanceWeek(w, d)
+}
+

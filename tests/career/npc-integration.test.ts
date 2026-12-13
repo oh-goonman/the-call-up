@@ -1,4 +1,4 @@
-import { advanceWeek, dayBrief, fastForward, stepDay } from '../../src/career/career'
+import { dayBrief, fastForward, stepDay } from '../../src/career/career'
 import { answerChat, fillLine, queueChat, TOPICS } from '../../src/career/chat'
 import { ruleDecisions } from '../../src/career/decisions'
 import type { World } from '../../src/career/world'
@@ -8,7 +8,7 @@ import { LlmError, type LlmClient } from '../../src/llm/types'
 import { createNpcDecisions } from '../../src/npc/decisions'
 import { npcOf } from '../../src/npc/state'
 import { fromJson, toJson } from '../../src/save'
-import { newWorld, playedLog } from './fixtures'
+import { newWorld, playedLog, nextWeek } from './fixtures'
 
 const settings = { ...DEFAULT_SETTINGS, geminiKey: 'k', geminiMinIntervalMs: 0 }
 const counted = (impl: LlmClient) => { const f = Object.assign((async (...a: Parameters<LlmClient>) => { f.n++; f.reqs.push(a[0]); return impl(...a) }) as LlmClient, { n: 0, reqs: [] as Parameters<LlmClient>[0][] }); return f }
@@ -73,12 +73,12 @@ test('gemini가 429를 던지면 local로 이어지고 쿨다운 동안 gemini �
 test('비시즌 한 주: 유효한 프런트 답은 적용되고, 무효한 답은 규칙 결과와 같다', async () => {
   const mk = () => { const w = newWorld(1); w.phase = 'offseason'; w.offseasonWeek = 2; playedLog(w, 20); return w }
   const base = mk(), bad = mk(), ok = mk()
-  await advanceWeek(base, ruleDecisions)
-  await advanceWeek(bad, createNpcDecisions(bad, router(counted(garbage), counted(garbage))))
+  await nextWeek(base, ruleDecisions)
+  await nextWeek(bad, createNpcDecisions(bad, router(counted(garbage), counted(garbage))))
   expect(toJson(bad)).toBe(toJson(base))
   const hold: LlmClient = async () => ({ move: 'hold', line: '지켜봅시다' }) // 규칙은 승격이지만 반대가 아닌 '유지'는 받아들인다
   const trust = npcOf(ok, 'front').trust
-  await advanceWeek(ok, createNpcDecisions(ok, router(counted(hold), counted(hold))))
+  await nextWeek(ok, createNpcDecisions(ok, router(counted(hold), counted(hold))))
   expect(base.me.level).toBe('A+'); expect(ok.me.level).toBe('A')
   expect(npcOf(ok, 'front').trust).toBe(trust)
 })

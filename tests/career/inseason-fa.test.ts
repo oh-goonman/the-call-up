@@ -4,12 +4,12 @@ import { respondChoice } from '../../src/career/choices'
 import { settleContracts } from '../../src/career/contracts'
 import { ruleDecisions } from '../../src/career/decisions'
 import { openFreeAgency, rejectTalk, requestExtension, signWith } from '../../src/career/my-contract'
-import { advanceWeek, moveMe } from '../../src/career/offseason'
+import { moveMe } from '../../src/career/offseason'
 import { addToForty, removeFromForty, rosterProblems, swapPlayers } from '../../src/career/roster'
 import { MINOR_OFFERS, MINOR_SALARY_K, MIN_SALARY_K, SERVICE_DAYS_PER_YEAR } from '../../src/career/rules'
 import { settleWaivers } from '../../src/career/waivers'
 import { clubKey, clubOf, type Contract, type World } from '../../src/career/world'
-import { newWorld } from './fixtures'
+import { newWorld, nextWeek } from './fixtures'
 
 const rate = (w: World, id: string, v: number) => {
   const p = w.players[id]
@@ -129,7 +129,7 @@ describe('마이너 계약 FA', () => {
     const { w, c } = setup(43)
     noMlbRoom(w)
     w.phase = 'offseason'; w.offseasonWeek = 5; w.me.freeAgent = true
-    await advanceWeek(w, ruleDecisions)
+    await nextWeek(w, ruleDecisions)
     expect(w.me.retired).toBe(false); expect(w.phase).toBe('season')
     expect(c()!.minor).toBe(true)
   })

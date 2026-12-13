@@ -4,13 +4,12 @@ import { settleContracts } from '../../src/career/contracts'
 import { ruleDecisions } from '../../src/career/decisions'
 import { cbtTax, payroll, teamBudget } from '../../src/career/market'
 import { openFreeAgency, signWith } from '../../src/career/my-contract'
-import { advanceWeek } from '../../src/career/offseason'
 import { addToForty, rosterProblems } from '../../src/career/roster'
 import { SERVICE_DAYS_PER_YEAR } from '../../src/career/rules'
 import { clubOf } from '../../src/career/world'
 import { TEAMS } from '../../src/data/teams'
 import { payrollRows } from '../../src/ui/format'
-import { newWorld } from './fixtures'
+import { newWorld, nextWeek } from './fixtures'
 
 /** 서비스 7년 만료를 앞둔 내 선수. 40인 연봉이 전부 `salaryK`라 qoK = salaryK. */
 function setup(salaryK = 1000) {
@@ -27,7 +26,7 @@ function setup(salaryK = 1000) {
 describe('내 퀄리파잉 오퍼', () => {
   it('1주차 정산으로 FA가 되면 선택지와 알림이 온다', async () => {
     const { w, me } = setup()
-    const events = await advanceWeek(w, ruleDecisions)
+    const events = await nextWeek(w, ruleDecisions)
     expect(w.me.choice).toEqual({ kind: 'qo' })
     expect(w.status[me].qoUsed).toBe(true)
     expect(events).toContainEqual({ kind: 'offer', text: '구단이 퀄리파잉 오퍼를 제시했습니다. 다음 주까지 답하지 않으면 거절합니다' })
@@ -71,8 +70,8 @@ describe('내 퀄리파잉 오퍼', () => {
   })
   it('답 없이 2주차를 넘기면 거절이고 FA 제안이 열린다', async () => {
     const { w, me, t } = setup()
-    await advanceWeek(w, ruleDecisions)
-    await advanceWeek(w, ruleDecisions)
+    await nextWeek(w, ruleDecisions)
+    await nextWeek(w, ruleDecisions)
     expect(w.me.choice?.kind).not.toBe('qo')
     expect(w.me.freeAgent).toBe(true)
     expect(w.status[me].qoFrom).toBe(t)

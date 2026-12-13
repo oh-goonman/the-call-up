@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { advanceWeek, moveMe } from '../../src/career/offseason'
+import { moveMe } from '../../src/career/offseason'
 import { stepDay } from '../../src/career/career'
 import { ruleDecisions } from '../../src/career/decisions'
 import { claimants, dfa, resolveWaivers } from '../../src/career/waivers'
@@ -8,7 +8,7 @@ import { rosterProblems } from '../../src/career/roster'
 import { fromJson, toJson } from '../../src/save'
 import { clubKey, clubOf, type World } from '../../src/career/world'
 import { TEAMS } from '../../src/data/teams'
-import { newWorld, playedLog } from './fixtures'
+import { newWorld, playedLog, nextWeek } from './fixtures'
 
 const mlb = (w: World, t: string) => w.clubs[clubKey(t, 'MLB')]
 const aaa = (w: World, t: string) => w.clubs[clubKey(t, 'AAA')]
@@ -185,9 +185,9 @@ describe('내 선수의 웨이버 정산', () => {
     const id = dfaMe(w)
     w.phase = 'offseason'; w.offseasonWeek = 2; w.dayIndex = 200; playedLog(w, 20)
     const d = { ...ruleDecisions, front: async () => ({ move: 'demote' as const, line: '테스트' }) }
-    await advanceWeek(w, d)
+    await nextWeek(w, d)
     expect(w.waivers.map(x => x.id)).toEqual([id])
-    while (w.phase === 'offseason') await advanceWeek(w, d)
+    while (w.phase === 'offseason') await nextWeek(w, d)
     expect(w.waivers).toEqual([])
     const k = clubOf(w, id)
     expect(k).toBe(clubKey(w.me.teamId, w.me.level))

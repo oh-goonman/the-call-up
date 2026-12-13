@@ -4,11 +4,11 @@ import { respondChoice } from '../../src/career/choices'
 import { ruleDecisions } from '../../src/career/decisions'
 import { sign } from '../../src/career/negotiation'
 import { openFreeAgency, signWith } from '../../src/career/my-contract'
-import { advanceWeek, changeAgent, moveMe } from '../../src/career/offseason'
+import { changeAgent, moveMe } from '../../src/career/offseason'
 import { removeFromForty, rosterProblems } from '../../src/career/roster'
 import { MINOR_SALARY_K, SERVICE_DAYS_PER_YEAR } from '../../src/career/rules'
 import { clubKey, type Contract, type World } from '../../src/career/world'
-import { newWorld } from './fixtures'
+import { newWorld, nextWeek } from './fixtures'
 
 const rate = (w: World, id: string, v: number) => {
   const p = w.players[id]
@@ -30,7 +30,7 @@ describe('마이너 계약 옵트아웃', () => {
     // 3월 27일: 시즌 시작
     const start = setup()
     start.w.phase = 'offseason'; start.w.offseasonWeek = 5
-    const events = await advanceWeek(start.w, ruleDecisions)
+    const events = await nextWeek(start.w, ruleDecisions)
     expect(start.w.me.choice).toEqual({ kind: 'minorOptout' })
     expect(events.some(e => e.kind === 'consent')).toBe(true)
     // 5월 1일(35일째), 6월 1일(66일째)
@@ -107,7 +107,7 @@ describe('이전 리뷰 수정', () => {
       const { w, id } = setup({ ...contract }, 4, 20)
       w.phase = 'offseason'; w.offseasonWeek = 1
       w.waivers.push({ id, teamId: w.me.teamId, sinceDay: 0 })
-      await advanceWeek(w, ruleDecisions)
+      await nextWeek(w, ruleDecisions)
       expect(w.me.choice).toEqual({ kind: 'outright' })
       if ('option' in contract) expect(w.status[id].contract).toEqual({ salaryK: 100_000, yearsLeft: 1 })
     }
@@ -153,20 +153,20 @@ describe('남은 거부 선택', () => {
     const fresh = setup({ salaryK: 2000, yearsLeft: 3 }, 4, 20)
     fresh.w.phase = 'offseason'; fresh.w.offseasonWeek = 5
     fresh.w.waivers.push({ id: fresh.id, teamId: fresh.w.me.teamId, sinceDay: 0 })
-    await advanceWeek(fresh.w, ruleDecisions)
+    await nextWeek(fresh.w, ruleDecisions)
     expect([fresh.w.phase, fresh.w.me.choice]).toEqual(['season', { kind: 'outright' }])
     respondChoice(fresh.w, true)
     expect(fresh.w.me.freeAgent).toBe(true)
     const old = setup({ salaryK: 2000, yearsLeft: 3 }, 4, 20)
     old.w.phase = 'offseason'; old.w.offseasonWeek = 5; old.w.me.choice = { kind: 'outright' }
-    await advanceWeek(old.w, ruleDecisions)
+    await nextWeek(old.w, ruleDecisions)
     expect([old.w.phase, old.w.me.choice]).toEqual(['season', null])
   })
   it('1주차에 강제 은퇴하면 남은 선택이 없다', async () => {
     const { w, id } = setup({ salaryK: 2000, yearsLeft: 3 }, 4, 20)
     w.phase = 'offseason'; w.offseasonWeek = 1; w.players[id].age = 44
     w.waivers.push({ id, teamId: w.me.teamId, sinceDay: 0 })
-    await advanceWeek(w, ruleDecisions)
+    await nextWeek(w, ruleDecisions)
     expect([w.me.retired, w.me.choice]).toEqual([true, null])
   })
 })

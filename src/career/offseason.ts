@@ -7,6 +7,9 @@ import { BASE_DIST, BATTER_STYLES, PITCHER_STYLES } from '../sim/styles'
 import type { BatterStyles, PitcherStyles, Player } from '../sim/types'
 import { noteFront, adjustTrust, remember } from '../npc/state'
 import type { Decisions } from './decisions'
+import { concludeIntl } from './intl/offseason'
+import { dueTournament } from './intl/roster'
+import { createTournament, intlSideIds } from './intl/tournament'
 import { isTurning, type CareerEvent } from './events'
 import { runIntlSigning } from './draft'
 import { jitterDist } from './generate'
@@ -14,7 +17,7 @@ import { forceRetire, growWorld } from './growth'
 import { hitterValue, overall, pitcherValue } from './overall'
 import { acceptCandidate, declineCandidate, positionCandidates } from './positions'
 import { clubLog } from './form'
-import { HITTER_SLOTS, MIN_SALARY_K, MOVE_MIN_GAMES, PITCHER_COUNT } from './rules'
+import { HITTER_SLOTS, MIN_SALARY_K, MOVE_MIN_GAMES, PITCHER_COUNT, INTL } from './rules'
 import { buildSchedule } from './schedule'
 import { runFreeAgency } from './gm-ai'
 import { payOutstanding } from './money'
@@ -185,6 +188,7 @@ function startNextSeason(world: World): void {
     delete st.qoFrom
     if (id === world.me.playerId && changed) st.adaptDays = 30
   }
+  if (world.intlTired) { world.status[world.me.playerId].fatigue = INTL.wbcFatigue; delete world.intlTired }
   world.me.styleChanged = { s1: false, s2: false, s3: false }
   world.me.coachBonus = null
   world.me.talks = []
@@ -220,8 +224,15 @@ function noteRule5(world: World, note: (kind: CareerEvent['kind'], text: string)
 /** 비시즌 한 주. 주 0 시상 정리 / 1 성장·은퇴 / 2 조직 재편·레벨 이동 / 3 스타일 창 안내 / 4 포지션 제안 / 5 다음 시즌 시작. */
 export async function advanceWeek(world: World, decisions: Decisions): Promise<CareerEvent[]> {
   if (world.me.retired || world.phase !== 'offseason') return []
+  if (world.intl) return [] // 대회가 끝나기 전에는 주를 넘기지 않는다
   const events: CareerEvent[] = []
   const note = (kind: CareerEvent['kind'], text: string, from?: CareerEvent['from'], veto?: true) => { addNews(world, text, kind === 'trade' || kind === 'dfa' || veto ? 'transfer' : undefined, !veto && isTurning(kind)); events.push({ kind, text, from, ...(veto && { veto }) }) }
+  const due = dueTournament(world)
+  if (due) {
+    createTournament(world, due)
+    if (intlSideIds(world).includes(world.me.playerId)) return [{ kind: 'news', text: '대표팀에 발탁됐습니다' }]
+    events.push(...concludeIntl(world))
+  }
   const week = world.offseasonWeek
   events.push(...closeTalks(world, week))
   if (week === 0) note('news', `${world.year}년 시상식이 끝났습니다`)

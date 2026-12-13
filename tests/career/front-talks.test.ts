@@ -1,5 +1,5 @@
 import { currentItem, itemsFromEvents, resolveItem } from '../../src/career/agenda'
-import { advanceWeek, stepDay } from '../../src/career/career'
+import { stepDay } from '../../src/career/career'
 import { answerChat, queueChat } from '../../src/career/chat'
 import { ruleDecisions } from '../../src/career/decisions'
 import { absDay, roll } from '../../src/career/form'
@@ -10,7 +10,7 @@ import { OPTION_YEARS, SERVICE_DAYS_PER_YEAR } from '../../src/career/rules'
 import { clubKey, type World } from '../../src/career/world'
 import { TEAMS } from '../../src/data/teams'
 import { npcOf } from '../../src/npc/state'
-import { newWorld, playedLog } from './fixtures'
+import { newWorld, playedLog, nextWeek } from './fixtures'
 
 const says = (move: 'promote' | 'demote') => ({ ...ruleDecisions, front: async () => ({ move, line: '테스트 대사' }) })
 /** 다음 stepDay가 프런트 점검일(dayIndex % 14 === 0)이 되게 한다 */
@@ -61,7 +61,7 @@ test('비시즌 advanceWeek는 통보 대화를 만들지 않는다', async () =
   w.phase = 'offseason'
   w.offseasonWeek = 2
   playedLog(w, 20)
-  const events = await advanceWeek(w, says('promote'))
+  const events = await nextWeek(w, says('promote'))
   expect(events.some(e => e.kind === 'promotion')).toBe(true)
   expect(w.me.chats ?? []).toEqual([])
 })

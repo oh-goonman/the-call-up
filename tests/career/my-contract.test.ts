@@ -6,13 +6,13 @@ import { STOP_KINDS } from '../../src/career/events'
 import { salaryOf } from '../../src/career/market'
 import { closeTalks, delegate, offerExtension, openArbitration, rejectTalk, requestExtension, retarget } from '../../src/career/my-contract'
 import { acceptTalk, arbFair, counterAt, offerTerms, openTalk, teamCap } from '../../src/career/negotiation'
-import { advanceWeek, requestRetire } from '../../src/career/offseason'
+import { requestRetire } from '../../src/career/offseason'
 import { addToForty, rosterProblems } from '../../src/career/roster'
 import { ARB_FILING, MIN_SALARY_K, SERVICE_DAYS_PER_YEAR } from '../../src/career/rules'
 import { tradeMe } from '../../src/career/trade'
 import { dfa, resolveWaivers } from '../../src/career/waivers'
 import { clubKey, clubOf, type World } from '../../src/career/world'
-import { newWorld } from './fixtures'
+import { newWorld, nextWeek } from './fixtures'
 
 /** 40인에 든 MLB급 내 선수. */
 function setup(years = 4, salaryK = 1000, yearsLeft = 1) {
@@ -49,16 +49,16 @@ describe('연봉 조정', () => {
   it('아무것도 안 하면 3주차에 기준액으로 확정, 조정한 해에는 연장 제안 없음', async () => {
     const { w } = setup()
     offseason(w, 1)
-    const e = await advanceWeek(w, ruleDecisions)
+    const e = await nextWeek(w, ruleDecisions)
     expect(e.map(x => x.kind)).toContain('offer')
     expect(STOP_KINDS).toContain('offer')
-    await advanceWeek(w, ruleDecisions)
+    await nextWeek(w, ruleDecisions)
     const fair = arbFair(w)
-    await advanceWeek(w, ruleDecisions)
+    await nextWeek(w, ruleDecisions)
     expect(w.offseasonWeek).toBe(4)
     expect(contract(w)).toEqual({ salaryK: fair, yearsLeft: 1 })
     expect(w.me.talks.every(x => x.state === 'agreed')).toBe(true)
-    await advanceWeek(w, ruleDecisions)
+    await nextWeek(w, ruleDecisions)
     expect(w.me.talks.some(x => x.kind === 'extension')).toBe(false)
   })
   it('거절하면 바로 청문회(기준액)', () => {
@@ -91,9 +91,9 @@ describe('연장', () => {
   it('advanceWeek 4주차에 제안하고 시즌 시작 때 비운다', async () => {
     const { w } = setup(7)
     offseason(w, 4)
-    expect((await advanceWeek(w, ruleDecisions)).map(x => x.kind)).toContain('offer')
+    expect((await nextWeek(w, ruleDecisions)).map(x => x.kind)).toContain('offer')
     expect(w.me.talks[0].kind).toBe('extension')
-    await advanceWeek(w, ruleDecisions)
+    await nextWeek(w, ruleDecisions)
     expect(w.phase).toBe('season')
     expect(w.me.talks).toEqual([])
   })

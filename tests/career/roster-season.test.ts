@@ -1,9 +1,8 @@
 import { expect, test } from 'vitest'
-import { newWorld } from './fixtures'
+import { newWorld, nextWeek } from './fixtures'
 import { clubKey } from '../../src/career/world'
 import { rosterProblems } from '../../src/career/roster'
 import { stepDay } from '../../src/career/career'
-import { advanceWeek } from '../../src/career/offseason'
 import { fromJson, toJson } from '../../src/save'
 import { TEAMS } from '../../src/data/teams'
 import { ruleDecisions } from '../../src/career/decisions'
@@ -43,7 +42,7 @@ test('시즌 하나: 불변식 유지, 시즌 끝 정리, 서비스 일수 상�
   const year = w.year
   for (let i = 0; i < 20 && w.phase === 'offseason'; i++) {
     const wk = w.offseasonWeek
-    await advanceWeek(w, ruleDecisions)
+    await nextWeek(w, ruleDecisions)
     if (wk !== 1) expect(rosterProblems(w)).toEqual([]) // 1주(은퇴)의 빈자리는 2주 재편에서 채워지는 설계
   }
   expect(w.phase).toBe('season')

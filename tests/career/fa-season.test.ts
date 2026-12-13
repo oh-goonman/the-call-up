@@ -1,9 +1,8 @@
 import { expect, test, vi } from 'vitest'
-import { newWorld } from './fixtures'
+import { newWorld, nextWeek } from './fixtures'
 import { clubKey, type World } from '../../src/career/world'
 import { addToForty, rosterProblems } from '../../src/career/roster'
 import { stepDay } from '../../src/career/career'
-import { advanceWeek } from '../../src/career/offseason'
 import { payroll, salaryOf, teamBudget } from '../../src/career/market'
 import { fromJson, toJson } from '../../src/save'
 import { TEAMS } from '../../src/data/teams'
@@ -48,9 +47,9 @@ test('계약·FA 세 시즌(내 선수 40인): 계약 부여, 풀 정리, 예산
   const me = w.me.playerId
   let copy: World | null = null, copyWeeks = 0
   const offseason = async (first: boolean) => {
-    while (w.offseasonWeek < 1) await advanceWeek(w, ruleDecisions)
+    while (w.offseasonWeek < 1) await nextWeek(w, ruleDecisions)
     expect(w.offseasonWeek).toBe(1)
-    await advanceWeek(w, ruleDecisions) // 1주차 정산 -> 2주차
+    await nextWeek(w, ruleDecisions) // 1주차 정산 -> 2주차
     for (const t of TEAMS) for (const id of w.forty[t.id]) {
       if (id === me) continue
       expect(w.status[id].contract?.yearsLeft).toBeGreaterThanOrEqual(1)
@@ -63,8 +62,8 @@ test('계약·FA 세 시즌(내 선수 40인): 계약 부여, 풀 정리, 예산
     for (let i = 0; i < 20 && w.phase === 'offseason'; i++) {
       const wk = w.offseasonWeek
       if (first && wk === 3) { const r = fromJson(toJson(w)); expect(r.ok).toBe(true); if (r.ok) { copy = r.world; copyWeeks = 0 } }
-      await advanceWeek(w, ruleDecisions)
-      if (first && copy) { await advanceWeek(copy, ruleDecisions); copyWeeks++ }
+      await nextWeek(w, ruleDecisions)
+      if (first && copy) { await nextWeek(copy, ruleDecisions); copyWeeks++ }
       for (const l of faLog) if (l.after > l.before) expect(l.after).toBeLessThanOrEqual(l.budget) // FA 영입으로 지출을 늘린 구단은 예산 안에서만(기존 초과분은 허용)
       if (wk >= 3) expect(faLog.length).toBeGreaterThan(0)
       faLog.length = 0
