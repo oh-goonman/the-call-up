@@ -86,3 +86,21 @@ test('usedNames가 비어 있으면 난수 소비와 결과가 기존과 같다'
   const b = generatePlayer(createRng(9), { level: 'MLB', position: '1B', usedNames: new Set() })
   expect(b).toEqual(a)
 })
+
+test('내 선수는 다시 뽑아도 나이대 평균 근처에서만 바뀐다', () => {
+  const base: MyPlayerInput = { name: '테스트', position: 'SS', nationality: 'KOR', age: 19, heightCm: 185, weightKg: 82, bats: 'R', throws: 'R',
+    batStyles: { s1: 'contact', s2: 'speed', s3: 'calm' }, pitchStyles: null }
+  const ranges = (level: 'A' | 'AA', position: 'SS' | 'P') => {
+    const seen: Record<string, number[]> = {}
+    for (let s = 1; s <= 300; s++) {
+      const p = createMyPlayer(createRng(s), { ...base, position, pitchStyles: position === 'P' ? { s1: 'power', s2: 'aggressive', s3: 'strikeout' } : null }, level)
+      for (const [k, v] of Object.entries(position === 'P' ? p.pitch! : p.bat)) (seen[k] ??= []).push(v)
+    }
+    return Object.values(seen).map(v => ({ width: Math.max(...v) - Math.min(...v), mean: v.reduce((a, b) => a + b, 0) / v.length }))
+  }
+  for (const position of ['SS', 'P'] as const) {
+    const young = ranges('A', position), older = ranges('AA', position)
+    for (const r of [...young, ...older]) expect(r.width).toBeLessThanOrEqual(10)
+    expect(older.every((r, i) => r.mean > young[i].mean)).toBe(true)
+  }
+})

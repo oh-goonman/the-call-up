@@ -9,6 +9,9 @@ import { ELIGIBLE_SKILL } from '../sim/types'
 
 export const LEVEL_MEAN: Record<Level, number> = { ROK: 30, A: 35, 'A+': 39, AA: 43, AAA: 47, MLB: 52 }
 export const RATING_SD = 7
+// 내 선수는 다시 뽑아도 나이대 평균 ±MY_RATING_SPREAD 안에서만 바뀐다(스타일·체격 보정은 따로)
+export const MY_RATING_SD = 3
+export const MY_RATING_SPREAD = 5
 export { ELIGIBLE_SKILL }
 
 export const FIELD_POSITIONS: readonly FieldPosition[] = ['C', '1B', '2B', '3B', 'SS', 'LF', 'CF', 'RF']
@@ -86,11 +89,11 @@ function posSkillFor(position: Position): Record<FieldPosition, number> | null {
 type Body = { heightCm: number; weightKg: number }
 
 function build(rng: Rng, o: {
-  mean: number; position: Position; nationality: Nationality; name: string; age: number; body: Body
+  mean: number; mine?: true; position: Position; nationality: Nationality; name: string; age: number; body: Body
   bats: Player['bats']; throws: Player['throws']; batStyles: BatterStyles; pitchStyles: PitcherStyles | null
 }): Player {
   const isP = o.position === 'P'
-  const r = (m: number) => normal(rng, m, RATING_SD)
+  const r = (m: number) => o.mine ? clamp(normal(rng, m, MY_RATING_SD), m - MY_RATING_SPREAD, m + MY_RATING_SPREAD) : normal(rng, m, RATING_SD)
 
   const batKeys: BatRating[] = ['contact', 'power', 'eye', 'speed', 'fielding', 'arm']
   const batAlloc = isP ? {} : BATTER_STYLES.s1[o.batStyles.s1].ratings ?? {}
@@ -175,7 +178,7 @@ export function createMyPlayer(rng: Rng, input: MyPlayerInput, level: Level): Pl
   if (!Number.isFinite(input.weightKg) || input.weightKg < 45 || input.weightKg > 170) throw new Error('몸무게는 45~170kg여야 합니다')
   if (input.position === 'P' && !input.pitchStyles) throw new Error('투수는 투구 스타일 3축이 필요합니다')
   return build(rng, {
-    mean: LEVEL_MEAN[level], position: input.position, nationality: input.nationality, name, age: input.age,
+    mean: LEVEL_MEAN[level], mine: true, position: input.position, nationality: input.nationality, name, age: input.age,
     body: { heightCm: input.heightCm, weightKg: input.weightKg }, bats: input.bats, throws: input.throws,
     batStyles: input.batStyles, pitchStyles: input.position === 'P' ? input.pitchStyles : null,
   })
