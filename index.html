@@ -75,6 +75,11 @@
       ul.agenda button:disabled { background: var(--gray-50); color: var(--gray-600) }
       ul.agenda button:disabled span { color: inherit }
       .agenda-text { white-space: pre-line }
+      ul.people { list-style: none; padding: 0; margin: 0 }
+      ul.people li { border: 1px solid var(--gray-200); border-radius: 12px; padding: 10px 14px; margin: 0 0 8px }
+      ul.people div { display: flex; justify-content: space-between; gap: 8px }
+      ul.people span { color: var(--gray-600); font-size: 14px }
+      ul.people p { margin: 6px 0 0 }
       .cols > div > section.offer:first-child { margin-top: 0 }
 
       .scroll { overflow: auto; max-height: min(420px, 70vh); margin: 8px 0; scrollbar-width: thin }
@@ -140,6 +145,12 @@
         .row > button.primary { margin: 0 }
         /* 왼쪽 일정 줄과 오른쪽 버튼의 윗선·높이를 맞춘다 */
         ul.agenda button { min-height: 44px }
+        /* 하루 화면의 일정 목록과 내용 상자는 항목에 따라 커졌다 작아지지 않게 넉넉히 잡는다 */
+        .cols.day ul.agenda, .cols.day section.offer { box-sizing: border-box; min-height: 440px; margin: 0 }
+        /* 진행 버튼은 상자 바닥에 붙여 자리가 움직이지 않게 한다 */
+        .cols.day section.offer { display: flex; flex-direction: column }
+        .cols.day section.offer > .foot { margin-top: auto }
+        .cols.day ul.agenda { border: 1px solid var(--gray-200); border-radius: 16px; padding: 10px }
         .cols > div > button.primary:first-child { margin-top: 0 }
         select, input:not([type=checkbox]) { min-height: 38px; padding: 4px 10px; border-radius: 8px }
         th, td { padding-top: 8px; padding-bottom: 8px }

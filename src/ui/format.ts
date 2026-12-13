@@ -1,4 +1,5 @@
 import { trainablePositions } from '../career/training'
+import { opinionOf } from '../career/opinion'
 import { LEVELS, teamDisplayName, TEAMS, NATIONALITY_KO, type Level, type Nationality } from '../data/teams'
 import { agentCandidates } from '../career/agents'
 import { TOURNAMENT_KO } from '../career/intl/offseason'
@@ -133,8 +134,8 @@ export function tweetOf(world: World, item: NewsItem): { name: string; handle: s
 }
 
 /** 소식함의 NPC 표: 소속 팀 기준 5역할. 처음 보는 NPC는 이때 만들어진다. */
-export function formatNpcRows(world: World): { role: string; name: string; trust: number }[] {
-  return NPC_ORDER.map(r => { const n = npcOf(world, r); return { role: ROLE_KO[r], name: n.name, trust: Math.round(n.trust) } })
+export function formatNpcRows(world: World): { role: string; name: string; trust: number; opinion: string | null }[] {
+  return NPC_ORDER.map(r => { const n = npcOf(world, r); return { role: ROLE_KO[r], name: n.name, trust: Math.round(n.trust), opinion: opinionOf(world, r) } })
 }
 
 /** 설정 입력의 문제(저장 전에 막는다). */
