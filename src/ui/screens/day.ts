@@ -16,7 +16,7 @@ import type { FieldPosition } from '../../sim/types'
 import type { Ctx } from '../app'
 import { h } from '../dom'
 import { emblem, nationEmblem } from '../emblem'
-import { ACTION_KO, agendaLabel, AXIS_KO, choiceView, dayAction, dayHeader, fieldingOptions, formatBatLine, formatDate, formatPitchLine, intlHeader, NATIONALITY_KO, nationalTeam, nationalTeamName, routineKinds, serviceLabel, contractLine } from '../format'
+import { ACTION_KO, agendaLabel, AXIS_KO, choiceView, dayAction, dayHeader, fieldingOptions, formatBatLine, formatDate, formatPitchLine, intlHeader, NATIONALITY_KO, nationalTeam, nationalTeamName, needsOpenDay, routineKinds, serviceLabel, contractLine } from '../format'
 
 const KINDS = Object.keys(ACTION_KO) as MyAction['kind'][]
 const FIELD: FieldPosition[] = ['C', '1B', '2B', '3B', 'SS', 'LF', 'CF', 'RF']
@@ -113,6 +113,8 @@ function trainingPicker(ctx: Ctx, a: Agenda): HTMLElement {
     h('button', { id: 'decide', className: 'primary', disabled: busy, onclick: () => ctx.chooseTraining(chosen) }, '결정'))
 }
 
+const retryOpen = (ctx: Ctx): HTMLElement => h('button', { id: 'open-day', className: 'primary', disabled: ctx.ui.busy, onclick: () => ctx.openDay() }, '다시 시도')
+
 function agendaView(ctx: Ctx, a: Agenda, mustSign: boolean): HTMLElement {
   const w = ctx.world!, busy = ctx.ui.busy
   const current = currentItem(w)
@@ -127,8 +129,8 @@ function agendaView(ctx: Ctx, a: Agenda, mustSign: boolean): HTMLElement {
     h('div', {},
       lastResult(a.report, a.intl === undefined ? undefined : intlHeader(w, a.intl)?.split(' · ')[0]),
       shown ? itemPanel(ctx, a, shown) : null,
-      // 자동으로 이어 붙이다 실패했을 때 다시 시도
-      a.stage === 'morning' && !a.planned && !current ? h('button', { id: 'open-day', className: 'primary', disabled: busy, onclick: () => ctx.openDay() }, '오늘 일정 보기') : null,
+      // 자동으로 이어 붙이다 실패했을 때
+      ctx.ui.message && a.stage === 'morning' && !a.planned && !current ? retryOpen(ctx) : null,
       canPlay(w) ? h('button', { id: 'play', className: 'primary', disabled: busy || mustSign, onclick: () => ctx.play() }, a.items.some(i => i.kind === 'game') ? '경기 진행' : '하루 마치기') : null,
       canNextDay(w) ? h('button', { id: 'next-day', className: 'primary', disabled: busy, onclick: () => ctx.nextDay() }, '다음 날') : null))
 }
@@ -149,8 +151,8 @@ export function renderDay(ctx: Ctx): HTMLElement {
   // FA 제안이 있으면 서명해야 진행된다. 제안이 없으면 다음 날에 새 제안이 오거나 은퇴하므로 막지 않는다
   const mustSign = !offseason && isFreeAgent(w) && faOffers(w).length > 0
   const unfinished = !!evening && currentItem(w) !== null
-  // 계약 화면 등에서 아침의 선택에 이미 답했으면 나머지 일정을 이어 붙인다
-  if (!offseason && !ctx.ui.busy && !ctx.ui.message && agenda?.stage === 'morning' && !agenda.planned && !currentItem(w)) queueMicrotask(() => ctx.openDay())
+  // 실패하면 메시지가 남아 다시 열지 않는다(아래 '다시 시도')
+  if (needsOpenDay(w) && !ctx.ui.busy && !ctx.ui.message) queueMicrotask(() => ctx.openDay())
   const trade = offseason ? w.me.pendingTrade : null
   const routine = (slot: 'gameDay' | 'offDay', label: string) => h('label', { className: 'field' }, h('span', {}, label),
     h('select', { value: w.me.routine[slot].kind, onchange: (e: Event) => { w.me.routine[slot] = dayAction((e.target as HTMLSelectElement).value as MyAction['kind']); ctx.refresh() } },
@@ -196,7 +198,7 @@ export function renderDay(ctx: Ctx): HTMLElement {
     agenda ? agendaView(ctx, agenda, mustSign)
       : invited ? null
       : offseason && !playing ? offseasonPanel(ctx)
-      : h('button', { id: 'open-day', className: 'primary', disabled: ctx.ui.busy, onclick: () => ctx.openDay() }, '오늘 일정 보기'),
+      : ctx.ui.message ? retryOpen(ctx) : null,
     offseason ? null : h('section', {},
       h('h3', {}, '빠르게 넘기기'),
       h('div', { className: 'row' }, ...FAST.map(([m, t]) => h('button', { disabled: ctx.ui.busy || mustSign || unfinished, onclick: () => ctx.fast(m) }, t))),

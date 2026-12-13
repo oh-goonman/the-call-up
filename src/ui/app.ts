@@ -86,7 +86,8 @@ export function mountApp(root: HTMLElement, store: KeyValueStore): void {
     world, store, ui, settings, router, setSettings: s => { settings = sanitizeSettings(s); saveSettings(store, settings) }, go, refresh: render, say: m => { ui.message = m; render() },
     setWorld: w => { world = w; take(); ui.fieldingPos = undefined },
     run,
-    openDay: () => run(async () => { take(); await open() }),
+    // 화면이 자동으로 부른다. 직전 진행의 요약·이벤트는 남긴다
+    openDay: () => run(open),
     chooseTraining: action => run(async () => { await chooseTraining(world!, action, decide()); ui.selected = null; ui.viewing = undefined }),
     resolve: (id, answer) => run(async () => {
       const trade = world!.agenda?.items.find(i => i.id === id)?.kind === 'trade'

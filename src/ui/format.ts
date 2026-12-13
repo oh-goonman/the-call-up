@@ -7,7 +7,7 @@ import { MIN_SALARY_K, POSITION_KO, SERVICE_DAYS_PER_YEAR } from '../career/rule
 import { optionsLeft, serviceYears } from '../career/roster'
 import { validateAction } from '../career/training'
 import type { CareerEvent } from '../career/events'
-import type { AgendaItem } from '../career/agenda'
+import { currentItem, type AgendaItem } from '../career/agenda'
 import type { BattingLine, PitchingLine } from '../sim/game'
 import type { FieldPosition, Player } from '../sim/types'
 import { FIELD_POSITIONS } from '../career/generate'
@@ -141,6 +141,15 @@ export function settingsErrors(s: LlmSettings): string[] {
 }
 
 export const PHASE_KO = { season: '정규시즌', postseason: '포스트시즌', offseason: '비시즌' } as const
+
+/** 오늘 일정이 아직 없거나 이어 붙여야 하면 true. 하루 화면이 버튼 없이 바로 연다. */
+export function needsOpenDay(world: World): boolean {
+  if (world.me.retired) return false
+  if (world.phase === 'offseason') return world.intl?.stage === 'play' && !world.agenda
+  const a = world.agenda
+  // 계약 화면 등에서 아침의 선택에 이미 답했으면 나머지 일정을 이어 붙인다
+  return !a || (a.stage === 'morning' && !a.planned && !currentItem(world))
+}
 
 /** 하루 화면 제목. 저녁에는 날짜가 이미 넘어갔을 수 있으니 일정의 날짜를 보여 준다.
  *  비시즌의 dayIndex는 시즌 마지막 날에 멈춰 있어 붙이지 않는다(3월 WBC 뒤에 10월로 돌아가 보인다). */
