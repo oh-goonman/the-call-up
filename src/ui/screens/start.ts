@@ -1,7 +1,7 @@
 import { fromJson, hasSave, loadWorld, SAVE_KEY, SAVE_MESSAGES } from '../../save'
 import type { Ctx } from '../app'
 import { h } from '../dom'
-import { emblem } from '../emblem'
+import { emblem, nationEmblem } from '../emblem'
 import { saveSummary } from '../format'
 
 /** 저장은 압축돼 있어 읽는 데 시간이 걸린다. 빈 칸을 먼저 놓고 채운다. */
@@ -18,7 +18,7 @@ function savedInfo(ctx: Ctx): HTMLElement {
     const s = saveSummary(r.world)
     const cell = (label: string, ...body: (Node | string)[]) => h('div', {}, h('dt', {}, label), h('dd', {}, ...body))
     box.append(h('h3', {}, '저장된 게임'), h('dl', { className: 'summary' },
-      cell('선수', s.player), cell('소속', ...(r.world.me.retired || r.world.me.freeAgent ? [] : [emblem(s.teamId)]), s.team), cell('시점', s.when)), remove())
+      cell('선수', s.player), cell('소속', ...(s.nation ? [nationEmblem(s.nation)] : r.world.me.retired || r.world.me.freeAgent ? [] : [emblem(s.teamId)]), s.team), cell('시점', s.when)), remove())
   })
   return box
 }

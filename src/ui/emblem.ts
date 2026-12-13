@@ -1,3 +1,4 @@
+import type { Nationality } from '../data/teams'
 import { h } from './dom'
 
 /** 자체 제작 엠블럼(구단 색 + 약자). 실제 구단 로고는 상표라 쓰지 않는다. 흰 글자가 읽히는 진한 색만. */
@@ -8,6 +9,22 @@ export const TEAM_COLOR: Record<string, string> = {
   ATL: '#ce1141', MIA: '#0077a8', NYM: '#002d72', PHI: '#c8102e', WSH: '#ab0003',
   CHC: '#0e3386', CIN: '#a50f1e', MIL: '#12284b', PIT: '#5c4400', STL: '#9e1b32',
   ARI: '#8c1d2e', COL: '#33006f', LAD: '#005a9c', SD: '#4a2f1d', SF: '#b4400c',
+}
+
+const NATION_COLOR: Record<Nationality, string> = {
+  USA: '#0a3161', DOM: '#002d62', VEN: '#7a1530', CUB: '#002a8f', MEX: '#006341', PUR: '#b91c1c',
+  CAN: '#c8102e', PAN: '#005293', COL: '#5c4400', KOR: '#0047a0', JPN: '#9e1b32',
+}
+const FLAG_CODE: Record<Nationality, string> = {
+  USA: 'us', DOM: 'do', VEN: 've', CUB: 'cu', MEX: 'mx', PUR: 'pr', CAN: 'ca', PAN: 'pa', COL: 'co', KOR: 'kr', JPN: 'jp',
+}
+export const flagUrl = (nation: Nationality): string => `https://flagcdn.com/${FLAG_CODE[nation]}.svg`
+
+/** 대표팀은 국기를 쓴다. 구단 로고처럼 받아 오고, 못 받으면 나라 색 약자 엠블럼으로 바꾼다. */
+export function nationEmblem(nation: Nationality): HTMLElement {
+  const fallback = () => h('span', { className: 'emblem', style: `background: ${NATION_COLOR[nation]}`, 'aria-hidden': 'true' }, nation)
+  const img = h('img', { className: 'logo flag', src: flagUrl(nation), alt: '', referrerPolicy: 'no-referrer', onerror: () => img.replaceWith(fallback()) })
+  return img
 }
 
 /** MLB가 쓰는 구단 번호. 로고는 저장소에 넣지 않고 공식 이미지 서버에서 불러온다(개인용). */

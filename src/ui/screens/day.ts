@@ -15,8 +15,8 @@ import { npcOf, ROLE_KO } from '../../npc/state'
 import type { FieldPosition } from '../../sim/types'
 import type { Ctx } from '../app'
 import { h } from '../dom'
-import { emblem } from '../emblem'
-import { ACTION_KO, agendaLabel, AXIS_KO, choiceView, dayAction, fieldingOptions, formatBatLine, formatDate, formatPitchLine, intlHeader, NATIONALITY_KO, PHASE_KO, routineKinds, serviceLabel, contractLine } from '../format'
+import { emblem, nationEmblem } from '../emblem'
+import { ACTION_KO, agendaLabel, AXIS_KO, choiceView, dayAction, fieldingOptions, formatBatLine, formatDate, formatPitchLine, intlHeader, NATIONALITY_KO, nationalTeam, nationalTeamName, PHASE_KO, routineKinds, serviceLabel, contractLine } from '../format'
 
 const KINDS = Object.keys(ACTION_KO) as MyAction['kind'][]
 const FIELD: FieldPosition[] = ['C', '1B', '2B', '3B', 'SS', 'LF', 'CF', 'RF']
@@ -162,9 +162,10 @@ export function renderDay(ctx: Ctx): HTMLElement {
   // 상대 이름은 구단 이름으로 시작한다(마이너는 '… 산하 AA')
   const opponent = TEAMS.find(t => b.game?.opponent.startsWith(t.nameKo))
   const cell = (label: string, ...body: (Node | string)[]) => h('div', {}, h('dt', {}, label), h('dd', {}, ...body))
+  const nation = nationalTeam(w)
   const status = [
     h('dl', { className: 'summary' },
-      cell('소속', emblem(b.teamId), `${me.name} (${me.position === 'P' ? '투수' : POSITION_KO[me.position]}, ${me.age}세) — ${teamDisplayName(b.teamId, b.level)}`),
+      cell('소속', nation ? nationEmblem(nation) : emblem(b.teamId), `${me.name} (${me.position === 'P' ? '투수' : POSITION_KO[me.position]}, ${me.age}세) — ${nation ? nationalTeamName(nation) : teamDisplayName(b.teamId, b.level)}`),
       cell('피로', `${Math.round(b.fatigue)}/100`, b.injury ? ` · 부상: ${b.injury} (${w.status[me.id].injury!.daysLeft}일 남음)` : ''),
       cell('계약', serviceLabel(w.status[me.id]), ' · ', isFreeAgent(w) ? 'FA' : contractLine(w, me.id), il ? ` · 부상자 명단(${Math.max(1, w.dayIndex - il.sinceDay)}일째)` : ''),
       offseason || evening ? null : cell('오늘 경기', ...(opponent ? [emblem(opponent.id)] : []), b.game ? `${b.game.opponent} (${b.game.home ? '홈' : '원정'})${b.game.weather ? `, ${b.game.weather.indoor ? '실내' : `${b.game.weather.tempC}°C${b.game.weather.rain ? ' 비' : ''}`}` : ''}` : '경기가 없습니다')),

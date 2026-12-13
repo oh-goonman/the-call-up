@@ -142,14 +142,21 @@ export function settingsErrors(s: LlmSettings): string[] {
 
 export const PHASE_KO = { season: '정규시즌', postseason: '포스트시즌', offseason: '비시즌' } as const
 
+/** 대회에 참가 중이면 그 나라. 이때 소속 표시는 구단 대신 대표팀이다 */
+export const nationalTeam = (world: World): Nationality | null =>
+  world.intl?.stage === 'play' ? world.players[world.me.playerId].nationality : null
+export const nationalTeamName = (nation: Nationality): string => `${NATIONALITY_KO[nation]} 대표팀`
+
 /** 첫 화면의 '이어하기' 옆에 보이는 저장 요약 */
-export function saveSummary(world: World): { teamId: string; player: string; team: string; when: string } {
+export function saveSummary(world: World): { teamId: string; nation: Nationality | null; player: string; team: string; when: string } {
   const me = world.players[world.me.playerId]
   const day = world.agenda?.stage === 'evening' ? world.agenda.dayIndex : world.dayIndex
+  const nation = nationalTeam(world)
   return {
     teamId: world.me.teamId,
+    nation,
     player: `${me.name} (${me.position === 'P' ? '투수' : POSITION_KO[me.position]}, ${me.age}세)`,
-    team: world.me.retired ? '은퇴' : world.me.freeAgent ? 'FA' : teamDisplayName(world.me.teamId, world.me.level),
+    team: world.me.retired ? '은퇴' : nation ? nationalTeamName(nation) : world.me.freeAgent ? 'FA' : teamDisplayName(world.me.teamId, world.me.level),
     when: world.phase === 'offseason' ? `${world.year}년 · 비시즌 ${world.offseasonWeek + 1}/6주` : `${world.year}년 ${formatDate(day)} · ${PHASE_KO[world.phase]}`,
   }
 }
