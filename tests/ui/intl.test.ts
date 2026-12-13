@@ -3,7 +3,7 @@ import { NATIONALITY_WEIGHTS, type Nationality } from '../../src/data/teams'
 import { flagUrl } from '../../src/ui/emblem'
 import { createTournament } from '../../src/career/intl/tournament'
 import { emptyStat } from '../../src/career/world'
-import { intlHeader, saveSummary } from '../../src/ui/format'
+import { dayHeader, formatDate, intlHeader, saveSummary } from '../../src/ui/format'
 import { recordTables } from '../../src/ui/records'
 import { newWorld } from '../career/fixtures'
 
@@ -21,6 +21,20 @@ test('대회 제목과 국제전 기록 줄', () => {
   expect(intlHeader(w, 0)).toBe('11월 10일 · 프리미어12 · 1일차')
   w.intl!.kind = 'wbc'
   expect(intlHeader(w)).toBe('3월 10일 · WBC · 3일차')
+})
+
+test('비시즌 제목에는 멈춰 있는 시즌 날짜를 붙이지 않는다', () => {
+  const w = newWorld(1)
+  w.dayIndex = 200
+  expect(dayHeader(w)).toBe(`${formatDate(200)} · 정규시즌 · ${w.year}년`)
+  w.phase = 'offseason'
+  expect(dayHeader(w)).toBe(`비시즌 · ${w.year}년`)
+  w.agenda = { dayIndex: 199, stage: 'evening', items: [], planned: true, report: null } as unknown as typeof w.agenda
+  expect(dayHeader(w)).toBe(`${formatDate(199)} · 비시즌 · ${w.year}년`) // 마지막 날 저녁은 그날 날짜
+  w.agenda = undefined
+  w.offseasonWeek = 1
+  createTournament(w, 'premier12'); w.intl!.stage = 'play'
+  expect(dayHeader(w)).toBe('11월 10일 · 프리미어12 · 1일차')
 })
 
 test('대회 중 저장 정보의 소속은 대표팀이다', () => {

@@ -28,7 +28,7 @@ export type Agenda = {
 const TITLE: Record<AgendaKind, string> = {
   meeting: '팀 미팅', training: '훈련', game: '경기', notice: '', position: '기용', consent: '통보', trade: '이적', choice: '계약', talk: '계약', chat: '대화',
 }
-const ROLE_TITLE: Record<NpcRole, string> = { manager: '기용', coach: '코칭', medical: '부상', media: '인터뷰', front: '통보', agent: '계약' }
+const ROLE_TITLE: Record<NpcRole, string> = { manager: '기용', coach: '코칭', medical: '부상', media: '기사', front: '통보', agent: '계약' }
 const CHOICE_TEXT: Record<Choice['kind'], string> = {
   option: '계약 옵션을 행사할지 정해야 합니다', optout: '옵트아웃할지 정해야 합니다',
   outright: '아웃라이트를 거부하고 FA가 될 수 있습니다', minorOptout: '마이너 계약을 옵트아웃하고 FA가 될 수 있습니다',

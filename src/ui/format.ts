@@ -142,6 +142,15 @@ export function settingsErrors(s: LlmSettings): string[] {
 
 export const PHASE_KO = { season: '정규시즌', postseason: '포스트시즌', offseason: '비시즌' } as const
 
+/** 하루 화면 제목. 저녁에는 날짜가 이미 넘어갔을 수 있으니 일정의 날짜를 보여 준다.
+ *  비시즌의 dayIndex는 시즌 마지막 날에 멈춰 있어 붙이지 않는다(3월 WBC 뒤에 10월로 돌아가 보인다). */
+export function dayHeader(world: World): string {
+  const evening = world.agenda?.stage === 'evening' ? world.agenda : null
+  if (world.intl?.stage === 'play') return intlHeader(world, evening?.intl)!
+  const phase = `${PHASE_KO[world.phase]} · ${world.year}년`
+  return world.phase === 'offseason' && !evening ? phase : `${formatDate(evening?.dayIndex ?? world.dayIndex)} · ${phase}`
+}
+
 /** 대회에 참가 중이면 그 나라. 이때 소속 표시는 구단 대신 대표팀이다 */
 export const nationalTeam = (world: World): Nationality | null =>
   world.intl?.stage === 'play' ? world.players[world.me.playerId].nationality : null

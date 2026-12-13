@@ -16,7 +16,7 @@ import type { FieldPosition } from '../../sim/types'
 import type { Ctx } from '../app'
 import { h } from '../dom'
 import { emblem, nationEmblem } from '../emblem'
-import { ACTION_KO, agendaLabel, AXIS_KO, choiceView, dayAction, fieldingOptions, formatBatLine, formatDate, formatPitchLine, intlHeader, NATIONALITY_KO, nationalTeam, nationalTeamName, PHASE_KO, routineKinds, serviceLabel, contractLine } from '../format'
+import { ACTION_KO, agendaLabel, AXIS_KO, choiceView, dayAction, dayHeader, fieldingOptions, formatBatLine, formatDate, formatPitchLine, intlHeader, NATIONALITY_KO, nationalTeam, nationalTeamName, routineKinds, serviceLabel, contractLine } from '../format'
 
 const KINDS = Object.keys(ACTION_KO) as MyAction['kind'][]
 const FIELD: FieldPosition[] = ['C', '1B', '2B', '3B', 'SS', 'LF', 'CF', 'RF']
@@ -155,9 +155,6 @@ export function renderDay(ctx: Ctx): HTMLElement {
   const routine = (slot: 'gameDay' | 'offDay', label: string) => h('label', { className: 'field' }, h('span', {}, label),
     h('select', { value: w.me.routine[slot].kind, onchange: (e: Event) => { w.me.routine[slot] = dayAction((e.target as HTMLSelectElement).value as MyAction['kind']); ctx.refresh() } },
       ...routineKinds(w, slot).map(k => h('option', { value: k }, ACTION_KO[k]))))
-  // 저녁에는 날짜가 이미 넘어갔을 수 있으니 일정의 날짜를 보여 준다
-  const day = evening ? evening.dayIndex : w.dayIndex
-
   const il = w.status[me.id].il
   // 상대 이름은 구단 이름으로 시작한다(마이너는 '… 산하 AA')
   const opponent = TEAMS.find(t => b.game?.opponent.startsWith(t.nameKo))
@@ -190,7 +187,7 @@ export function renderDay(ctx: Ctx): HTMLElement {
   ] : []
 
   return h('main', {},
-    h('h2', {}, playing ? intlHeader(w, evening?.intl) : `${formatDate(day)} · ${PHASE_KO[w.phase]} · ${w.year}년`),
+    h('h2', {}, dayHeader(w)),
     ...status, ...offers,
     playing ? h('div', { className: 'row' }, h('button', { id: 'finish-intl', disabled: ctx.ui.busy || unfinished, onclick: () => ctx.finishIntl() }, '대회 끝까지')) : null,
     invited && !evening ? h('section', { className: 'offer' },
