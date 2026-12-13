@@ -158,10 +158,15 @@ export function playDay(world: World, o: { call?: ManagerCall; mySide?: SideSnap
     }
   }
 
-  // 장거리 이동: 그날 경기 전에 MLB 선수 피로가 오른다
-  for (const g of entry?.games ?? []) if (g.level === 'MLB') for (const t of [g.home, g.away]) {
-    if (travelHours(world.schedule, day, t) < TRAVEL_MIN_HOURS) continue
-    for (const id of world.clubs[clubKey(t, 'MLB')]) { const st = world.status[id]; st.fatigue = clamp(st.fatigue + TRAVEL_FATIGUE, 0, 100) }
+  // 장거리 이동: 그날 경기 전에 MLB 선수 피로가 오른다. 비로 밀렸거나 순연해 치르는 곳도 거친 경기장이다
+  if (day === 0) world.parks = {} // 새 시즌은 이동 없이 시작한다
+  const parks = (world.parks ??= {}), tired = new Set<string>()
+  for (const g of [...(world.makeups[day] ?? []), ...(entry?.games ?? [])]) if (g.level === 'MLB') for (const t of [g.home, g.away]) {
+    if (parks[t] && !tired.has(t) && travelHours(parks[t], g.home) >= TRAVEL_MIN_HOURS) {
+      tired.add(t)
+      for (const id of world.clubs[clubKey(t, 'MLB')]) { const st = world.status[id]; st.fatigue = clamp(st.fatigue + TRAVEL_FATIGUE, 0, 100) }
+    }
+    parks[t] = g.home
   }
 
   const makeups = world.makeups[day] ?? []

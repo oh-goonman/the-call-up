@@ -4,7 +4,7 @@ import { ruleDecisions } from '../../src/career/decisions'
 import { SEPTEMBER } from '../../src/career/rules'
 import { expandRosters, rosterProblems, shrinkRosters } from '../../src/career/roster'
 import { clubKey, type World } from '../../src/career/world'
-import { TEAMS } from '../../src/data/teams'
+import { LEVELS, TEAMS } from '../../src/data/teams'
 import { newWorld } from './fixtures'
 
 const active = (w: World, t: string) => w.clubs[clubKey(t, 'MLB')].filter(id => w.status[id].il === null)
@@ -80,4 +80,30 @@ test('9월 첫날에 콜업 소식이 남고, 저장을 다시 읽어도 시즌 
   expect(rosterProblems(saved)).toEqual([])
   await stepDay(saved, { kind: 'rest' }, ruleDecisions, { fast: true })
   expect(saved.expanded).toBeUndefined()
+})
+
+test('콜업 때문에 40인에서 밀린 선수는 확장이 끝나면 돌아온다', () => {
+  const w = newWorld(1)
+  // 올라갈 AAA 선수는 40인 밖, 40인은 꽉 참
+  const aaa = w.clubs[clubKey('NYY', 'AAA')]
+  w.forty.NYY = w.forty.NYY.filter(x => !aaa.includes(x))
+  for (const x of [...w.clubs[clubKey('NYY', 'AA')], ...w.clubs[clubKey('NYY', 'A+')]]) { if (w.forty.NYY.length >= 40) break; if (!w.forty.NYY.includes(x)) w.forty.NYY.push(x) }
+  const before = [...w.forty.NYY].sort()
+  expandRosters(w)
+  expect([...w.forty.NYY].sort()).not.toEqual(before)
+  shrinkRosters(w)
+  expect([...w.forty.NYY].sort()).toEqual(before)
+  expect(w.expandedOut).toBeUndefined()
+  expect(rosterProblems(w)).toEqual([])
+})
+
+test('올릴 투수가 없는 구단은 야수만 올렸다가 야수만 내린다', () => {
+  const w = newWorld(1)
+  const spec = { name: 'x', severity: 'minor' as const, minDays: 5, maxDays: 10 }
+  for (const lv of LEVELS) if (lv !== 'MLB') for (const id of w.clubs[clubKey('NYY', lv)]) if (w.players[id].position === 'P') w.status[id].injury = { name: 'x', daysLeft: 99, spec }
+  expandRosters(w)
+  expect(active(w, 'NYY')).toHaveLength(27)
+  shrinkRosters(w)
+  expect(active(w, 'NYY')).toHaveLength(26)
+  expect(active(w, 'NYY').filter(id => w.players[id].position === 'P')).toHaveLength(13)
 })

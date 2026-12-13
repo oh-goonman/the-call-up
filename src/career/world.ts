@@ -145,6 +145,8 @@ export type World = {
   lastAwards: AwardResult[] | null         // 지난 시즌 시상 결과
   extraPicks: { teamId: string; kind: 'ppi' | 'comp' }[]   // 다음 드래프트의 추가 지명권
   cbtPenalty: string[]                     // 사치세 기준을 크게 넘긴 팀(1라운드 순번 하락)
+  expandedOut?: Record<string, string>     // 확장 콜업 선수 → 그 때문에 40인에서 밀린 선수
+  parks?: Record<string, string>           // 구단별 마지막 MLB 경기장(이동 피로)
   expanded?: string[]                      // 9월 확장 로스터로 올린 선수(포스트시즌 전에 지운다)
   qoK: number                              // 이번 비시즌 퀄리파잉 오퍼 금액, 정산 전에는 0
   news: NewsItem[]                         // 최대 200개, 오래된 것부터 버린다
@@ -267,7 +269,7 @@ export function createWorld(input: { seed: number; me: MyPlayerInput }): World {
   const world: World = {
     version: SAVE_VERSION, seed: input.seed, rngState: 0, scheduleSeed,
     year: 2027, dayIndex: 0, phase: 'season', offseasonWeek: 0,
-    players, status, forty, clubs, standings, stats: {}, makeups: {},
+    players, status, forty, clubs, standings, stats: {}, makeups: {}, parks: {},
     me: {
       playerId: me.id, teamId: team.id, level, popularity: 20, teamSince: 2027, pendingTrade: null, seasons: [], awards: [],
       routine: { gameDay: isP ? { kind: 'pitching' } : { kind: 'batting' }, offDay: { kind: 'rest' } },

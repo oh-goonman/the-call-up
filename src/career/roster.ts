@@ -1,6 +1,6 @@
 import { LEVELS, TEAMS } from '../data/teams'
 import { overall } from './overall'
-import { ACTIVE_SIZE, ARB_MIN_SERVICE, CONSENT_SERVICE_YEARS, IL_LONG_DAYS, IL_MIN_DAYS, OPTION_MINOR_DAYS, OPTION_YEARS, ROSTER_FORTY, SERVICE_DAYS_PER_YEAR, SUPER_TWO_SHARE } from './rules'
+import { ACTIVE_SIZE, ARB_MIN_SERVICE, CONSENT_SERVICE_YEARS, IL_LONG_DAYS, IL_MIN_DAYS, OPTION_MINOR_DAYS, OPTION_YEARS, PITCHER_COUNT, ROSTER_FORTY, SERVICE_DAYS_PER_YEAR, SUPER_TWO_SHARE } from './rules'
 import { clubKey, clubOf, type PlayerStatus, type World } from './world'
 
 export const serviceYears = (st: PlayerStatus): number => Math.floor(st.mlbDays / SERVICE_DAYS_PER_YEAR)
@@ -169,7 +169,8 @@ export function expandRosters(world: World): string[] {
     const best = bestMinor(world, t.id, pitcher, undefined, false, true)
     if (!best) continue
     best.club.splice(best.club.indexOf(best.id), 1); world.clubs[clubKey(t.id, 'MLB')].push(best.id)
-    addToForty(world, t.id, best.id)
+    const out = addToForty(world, t.id, best.id)
+    if (out) (world.expandedOut ??= {})[best.id] = out
     if (best.id === world.me.playerId) world.me.level = 'MLB'
     called.push(best.id)
   }
@@ -177,19 +178,27 @@ export function expandRosters(world: World): string[] {
   return called
 }
 
-/** 포스트시즌 전: 구단마다 투수·야수 1명씩 AAA로. 올린 선수가 아직 현역이면 그 선수, 아니면 최저(내 선수·룰5 제외). */
+/** 포스트시즌 전: 구단마다 정원을 넘긴 종류(투수·야수)에서 1명씩 AAA로. 올린 선수가 아직 현역이면 그 선수, 아니면 최저(내 선수·룰5 제외). */
 export function shrinkRosters(world: World): void {
   const up = world.expanded
   if (!up) return
   for (const t of TEAMS) for (const pitcher of [true, false]) {
     const mlb = world.clubs[clubKey(t.id, 'MLB')]
     const same = mlb.filter(id => world.status[id].il === null && isP(world, id) === pitcher)
-    if (mlb.filter(id => world.status[id].il === null).length <= ACTIVE_SIZE) break
+    if (same.length <= (pitcher ? PITCHER_COUNT : ACTIVE_SIZE - PITCHER_COUNT)) continue // 올릴 선수가 없던 종류
     const rest = same.filter(id => id !== world.me.playerId && !world.status[id].rule5)
     const down = same.find(id => up.includes(id)) ?? rest.reduce((a, b) => (overall(world.players[b]) < overall(world.players[a]) ? b : a))
     mlb.splice(mlb.indexOf(down), 1); world.clubs[clubKey(t.id, 'AAA')].push(down)
     if (down === world.me.playerId) { world.me.level = 'AAA'; world.me.pendingConsent = null }
   }
+  // 콜업에 40인 자리를 내준 선수는, 콜업 선수가 마이너로 돌아갔으면 자리를 돌려받는다(내 선수의 40인 자리는 그대로)
+  for (const [id, out] of Object.entries(world.expandedOut ?? {})) {
+    const t = TEAMS.find(t => world.forty[t.id].includes(id))?.id
+    if (!t || id === world.me.playerId) continue
+    const minors = LEVELS.slice(0, -1).flatMap(lv => world.clubs[clubKey(t, lv)])
+    if (minors.includes(id) && minors.includes(out) && !world.forty[t].includes(out)) world.forty[t].splice(world.forty[t].indexOf(id), 1, out)
+  }
+  delete world.expandedOut
   delete world.expanded
 }
 
