@@ -1,7 +1,8 @@
 import { npcOf } from '../npc/state'
+import { clubLog } from './form'
 import { LEVELS } from '../data/teams'
-import { LEVEL_STAT_DISCOUNT, TRUST_BONUS_MAX } from './rules'
-import type { StatLine, World } from './world'
+import { LEVEL_STAT_DISCOUNT, TRUST_BONUS_MAX, LINEUP_RECENT_PA } from './rules'
+import { emptyStat, type StatLine, type World } from './world'
 
 const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x))
 
@@ -24,6 +25,16 @@ export const springScore = (isP: boolean, s: StatLine): number => (sample(isP, s
 export function perfBonus(world: World, id: string): number {
   const isP = world.players[id].position === 'P', s = world.stats[id]
   return s && sample(isP, s) >= minSample(isP) ? rawBonus(isP, s) : 0
+}
+
+/** 지금 클럽의 최근 타석으로 만든 내 타자 성적 보정(−4~4). 타석이 적으면 그만큼 줄인다. */
+export function recentBonus(world: World): number {
+  const stat = emptyStat()
+  for (const e of [...clubLog(world)].reverse()) {
+    if (stat.bat.pa >= LINEUP_RECENT_PA) break
+    if (e.bat) for (const k of Object.keys(stat.bat) as (keyof typeof stat.bat)[]) stat.bat[k] += e.bat[k] ?? 0
+  }
+  return stat.bat.pa ? rawBonus(false, stat) * Math.min(1, stat.bat.pa / LINEUP_RECENT_PA) : 0
 }
 
 /** 승강 점수에 들어가는 감독·프런트 신뢰 보정 */

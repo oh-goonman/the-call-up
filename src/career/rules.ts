@@ -131,6 +131,10 @@ export const DECLINED_BENCH_EVERY = 3        // 막힌 자리 권유를 거절�
 export const TRUST_BONUS_MAX = 3
 /** 지금 클럽의 최근 games경기 중 most경기 이하만 뛰면 점수와 상관없이 내려보낸다 */
 export const IDLE_DEMOTE = { hitter: { games: 10, most: 1 }, pitcher: { games: 15, most: 1 } }
+/** 선발을 고를 때 내 선수는 지금 클럽의 최근 이 타석 수까지의 성적을 본다(적으면 그 비율만큼만) */
+export const LINEUP_RECENT_PA = 60
+/** 선발 선택에서는 성적 보정(±4)을 이 비율만 반영한다. 크게 두면 잠깐의 부진으로 주전이 밀려난다 */
+export const LINEUP_FORM_WEIGHT = 0.5
 export const MOVE_MIN_GAMES = { hitter: 20, pitcher: 5 }   // 지금 레벨에서 이만큼 뛰어야 승격·강등한다
 /** 승격하려면 지금 레벨에서 뛰어야 하는 경기 수(지난 해 포함). 강등은 MOVE_MIN_GAMES */
 export const PROMOTE_MIN_GAMES: Record<'hitter' | 'pitcher', Record<Level, number>> = {

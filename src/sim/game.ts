@@ -64,7 +64,11 @@ const CHANCE_WEIGHTS: Record<BattedBallType, Partial<Record<FieldPosition, numbe
   PU: { '1B': 1, '2B': 1, '3B': 1, SS: 1, C: 1 },
 }
 
+/** 하위 타선의 약한 타자는 이만큼 모자란 벤치 타자도 대신 친다(한 경기 한 번) */
+const PINCH_MARGIN = 5
+
 type Side = {
+  benchPh?: boolean
   plan: GamePlan
   order: Player[]
   positions: Exclude<Position, 'P'>[]
@@ -198,7 +202,13 @@ export function simulateGame(input: GameInput, rng: Rng): GameResult {
       // 대타
       if (pinchOk) {
         const cur = b.order[idx]
-        const ph = b.plan.pinch.hitterIds.map(id => b.bench.find(p => p.id === id)).find(p => p && avgBat(p) >= avgBat(cur) + 8 && canPlayAt(p, b.positions[idx]))
+        const hitters = b.plan.pinch.hitterIds.map(id => b.bench.find(p => p.id === id)).filter((p): p is Player => !!p && canPlayAt(p, b.positions[idx]))
+        let ph = hitters.find(p => avgBat(p) >= avgBat(cur) + 8)
+        // 벤치에도 타석이 돌아가게, 6~9번 가운데 가장 약한 타자 때는 비슷한 선수 중 하나를 돌아가며 낸다
+        if (!ph && !b.benchPh && idx >= 5 && avgBat(cur) <= Math.min(...b.order.slice(5).map(avgBat))) {
+          const near = hitters.filter(p => avgBat(p) >= avgBat(cur) - PINCH_MARGIN)
+          if (near.length) { ph = pick(rng, near); b.benchPh = true }
+        }
         if (ph) { b.order[idx] = ph; bl(ph).ph++; b.bench = b.bench.filter(p => p !== ph) }
         // 대주자
         for (const bi of [1, 2]) {

@@ -3,8 +3,9 @@ import { canPlayAt, effectiveFielding, type LineupSpot, type TeamGameSide } from
 import { defaultPlan, validatePlan, type GamePlan, type PlanRoster } from '../sim/plan'
 import type { FieldPosition, Player } from '../sim/types'
 import { absDay } from './form'
+import { perfBonus, recentBonus } from './perf'
 import { hitterValue, pitcherValue } from './overall'
-import { DECLINED_BENCH_EVERY, ROTATION_SIZE } from './rules'
+import { DECLINED_BENCH_EVERY, ROTATION_SIZE, TRUST_BONUS_MAX, LINEUP_FORM_WEIGHT } from './rules'
 import { clubKey, type UsageMod, type World } from './world'
 
 export const REST_FATIGUE = 90
@@ -77,6 +78,10 @@ export function buildSideFrom(world: World, ids: string[], teamId: string, day: 
   if (pool.length < 9) pool = [...pool, ...sortBy(healthy.filter(p => !pool.includes(p)), p => -st(p).fatigue)]
   if (pool.length < 9) pool = [...pool, ...sortBy(hit.filter(injured), p => -st(p).injury!.daysLeft)]
   if (pool.length < 9) throw new Error(`야수가 9명 미만입니다: ${teamId}`)
+  // 감독은 능력치에 성적을 더해 고른다. 내 선수는 최근 타석과 감독의 신뢰를 본다
+  const bonus = new Map(hit.map(p => [p.id, LINEUP_FORM_WEIGHT * (p.id !== myId ? perfBonus(world, p.id) : recentBonus(world))
+    + (p.id !== myId ? 0 : teamId === world.me.teamId ? ((world.npcs[`${teamId}:manager`]?.trust ?? 50) - 50) / 50 * TRUST_BONUS_MAX : 0)])) // npcOf는 없는 감독을 만들어 버려 읽기만 한다
+  const value = (p: Player) => hitterValue(p) + bonus.get(p.id)!
   const must = use.start ? healthy.find(p => p.id === myId) : undefined
   if (must && !pool.includes(must)) pool = [...pool, must]
 
@@ -90,12 +95,12 @@ export function buildSideFrom(world: World, ids: string[], teamId: string, day: 
     // 내 주 포지션 차례가 남았으면 다른 자리에는 먼저 세우지 않는다(옮긴 자리에서 뛰게)
     const saved = (p: Player) => p.id === myId && p.position !== pos && FILL_ORDER.indexOf(p.position as FieldPosition) > FILL_ORDER.indexOf(pos)
     const able = left.filter(p => (practiceDay && st(p).practice.includes(pos)) || (!saved(p) && (canPlayAt(p, pos) || learning(p))))
-    const p = able.length ? maxBy(able, x => hitterValue(x) + 0.3 * effectiveFielding(x, pos)) : maxBy(left, x => x.posSkill?.[pos] ?? 0) // 비상 배치
+    const p = able.length ? maxBy(able, x => value(x) + 0.3 * effectiveFielding(x, pos)) : maxBy(left, x => x.posSkill?.[pos] ?? 0) // 비상 배치
     taken(p); placed.push({ player: p, position: pos })
   }
-  const dh = maxBy(left, hitterValue); taken(dh); placed.push({ player: dh, position: 'DH' })
+  const dh = maxBy(left, value); taken(dh); placed.push({ player: dh, position: 'DH' })
   if (must && !placed.some(s => s.player === must)) {
-    const out = maxBy(placed.filter(s => canPlayAt(must, s.position)), s => -hitterValue(s.player))
+    const out = maxBy(placed.filter(s => canPlayAt(must, s.position)), s => -value(s.player))
     out.player = must
   }
 

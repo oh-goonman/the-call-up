@@ -154,3 +154,22 @@ test('타석 없이 나온 대주자·대수비도 타자 기록이 남는다', 
   }
   expect([...idle].sort()).toEqual([fast.id, sub.id].sort())
 })
+
+/** 타선은 50, 7번만 40. 벤치 첫 선수만 대타 후보 */
+function benchBat(v: number) {
+  const r = createRng(12)
+  const side = makeSide(r, 'LAD')
+  const set = (p: Player, x: number): Player => ({ ...p, bat: { ...p.bat, contact: x, power: x } })
+  side.lineup = side.lineup.map((s, i) => ({ ...s, player: set(s.player, i === 6 ? 40 : 50) }))
+  const anywhere = Object.fromEntries(['C', '1B', '2B', '3B', 'SS', 'LF', 'CF', 'RF'].map(k => [k, 100])) as Player['posSkill']
+  const sub: Player = { ...set(side.bench[0], v), posSkill: anywhere }
+  side.bench = [sub]
+  side.plan = { ...side.plan, pinch: { ...side.plan.pinch, fromInning: 7, maxRunDiff: 99, hitterIds: [sub.id], runnerIds: [], defenseSubs: [] } }
+  let games = 0
+  for (let i = 0; i < 100; i++) if ((simulateGame({ home: side, away: makeSide(r, 'SF'), weather: indoor, postseason: false }, r).batting[sub.id]?.ph ?? 0) > 0) games++
+  return games
+}
+test('조금 모자란 벤치 타자도 하위 타선의 가장 약한 타자 대신 대타로 나간다', () => {
+  expect(benchBat(36)).toBeGreaterThan(50) // 40보다 4 낮다
+  expect(benchBat(30)).toBe(0)             // 10 낮으면 안 나간다
+})
