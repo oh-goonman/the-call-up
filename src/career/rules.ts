@@ -37,8 +37,9 @@ export const POSITION_OFFER_GAP = 45 // 시즌 중 감독의 포지션 권유 �
 export const CONVERT_SKILL = 40      // 포지션을 바꿨을 때의 시작 숙련도
 export const ABANDONED_SKILL = 60    // 포지션을 바꿔 버린 자리는 이 값까지 낮아진다(훈련·선발에서 빠짐)
 export const EXPAND_START_CAP = 60   // 확대는 가까운 자리라도 이 값부터 익힌다
-/** 덜 익은 자리에서 감독이 보장하는 선발: 이 경기 수마다 한 번 */
-export const REPS_EVERY = { primary: 2, practice: 5 }
+/** 감독이 보장하는 선발: 이 경기 수마다 한 번. primary·practice는 덜 익은 자리, backup은 주전과 근소한 차이일 때 */
+export const REPS_EVERY = { primary: 2, practice: 5, backup: 3 }
+export const BACKUP_GAP = 3          // 화면의 오버롤 차이가 이 안이면 backup 보장
 export const GAME_SKILL_GAIN = 0.5   // 선발 한 경기에 오르는 숙련도(화면에는 정수만 보인다)
 export const TRAIN_SKILL_GAIN = 1.5  // 수비 훈련 한 번에 오르는 숙련도
 export const GAME_SKILL_CAP = 80     // 선발 출전만으로 오르는 숙련도 상한
