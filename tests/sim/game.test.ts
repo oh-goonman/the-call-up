@@ -63,3 +63,11 @@ test('같은 시드 같은 경기', () => {
   const mk = () => { const r = createRng(5); return simulateGame({ home: makeSide(r, 'LAD'), away: makeSide(r, 'SF'), weather: indoor, postseason: false }, r) }
   expect(mk()).toEqual(mk())
 })
+test('홈런을 맞은 투수는 그만큼은 실점한다(타자가 앞서 다른 투수에게 출루했어도)', () => {
+  const r = createRng(5), bad: string[] = []
+  for (let i = 0; i < 1000; i++) {
+    const g = simulateGame({ home: makeSide(r, 'LAD'), away: makeSide(r, 'SF'), weather: indoor, postseason: false }, r)
+    for (const [id, l] of Object.entries(g.pitching)) if (l.r < l.hr) bad.push(`${i}:${id} ${l.hr}피홈런 ${l.r}실점`)
+  }
+  expect(bad.slice(0, 3)).toEqual([])
+})

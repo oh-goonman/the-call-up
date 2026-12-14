@@ -342,6 +342,7 @@ export function simulateGame(input: GameInput, rng: Rng): GameResult {
           homerPlay = true
           for (const r of bases) if (r) score(r, batter)
           bases.fill(null)
+          charged.set(batter.id, f.pitcher) // 앞 타석의 출루 기록이 남아 있으면 이전 투수에게 실점이 간다
           score(batter, batter)
           homerPlay = false
           break
