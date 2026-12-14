@@ -10,7 +10,7 @@ export type TeamGameSide = {
   teamId: string; lineup: LineupSpot[]; bench: Player[]; startingPitcher: Player; bullpen: Player[]; plan: GamePlan
 }
 export type GameInput = {
-  home: TeamGameSide; away: TeamGameSide; weather: Weather; postseason: boolean; condition?: Record<string, number>
+  home: TeamGameSide; away: TeamGameSide; weather: Weather; postseason: boolean; condition?: Record<string, number>; streak?: Record<string, number>
   innings?: number    // 정규 이닝(기본 9, 마이너 더블헤더 7)
   stopAfter?: number  // 이 이닝을 마치고 비로 멈춘다
   resume?: { inning: number; home: number; away: number; winner: string | null; loser: string | null } // 멈춘 곳부터 이어서
@@ -84,12 +84,16 @@ type Side = {
   used: { p: Player; lead: number; runners: number; leftAhead: boolean }[]
 }
 
-function withCondition(p: Player, cond: Record<string, number> | undefined): Player {
-  const d = cond?.[p.id]
-  if (!d) return p
-  const adj = <K extends string>(r: Record<K, number>) =>
-    Object.fromEntries(Object.entries(r).map(([k, v]) => [k, clamp((v as number) + d, 1, 99)])) as Record<K, number>
-  return { ...p, bat: adj(p.bat), pitch: p.pitch && adj(p.pitch) }
+const BAT_FORM = ['contact', 'power', 'eye'], PITCH_FORM = ['velocity', 'stuff', 'movement', 'control']
+
+/** 그날 컨디션은 모든 능력치에, 타격감·투구감(streak)은 타자의 타격 또는 투수의 투구에만 더한다. */
+export function withForm(p: Player, cond: Record<string, number> | undefined, streak?: Record<string, number>): Player {
+  const d = cond?.[p.id] ?? 0, s = streak?.[p.id] ?? 0
+  if (!d && !s) return p
+  const adj = <K extends string>(r: Record<K, number>, keys: string[]) =>
+    Object.fromEntries(Object.entries(r).map(([k, v]) => [k, clamp((v as number) + d + (keys.includes(k) ? s : 0), 1, 99)])) as Record<K, number>
+  const pitcher = p.position === 'P'
+  return { ...p, bat: adj(p.bat, pitcher ? [] : BAT_FORM), pitch: p.pitch && adj(p.pitch, pitcher ? PITCH_FORM : []) }
 }
 
 export function simulateGame(input: GameInput, rng: Rng): GameResult {
@@ -101,7 +105,7 @@ export function simulateGame(input: GameInput, rng: Rng): GameResult {
   const pl = (p: Player) => (pitching[p.id] ??= { outs: 0, h: 0, r: 0, bb: 0, k: 0, hr: 0, hbp: 0, pitches: 0, bf: 0, w: 0, l: 0, sv: 0, hld: 0, cg: 0, sho: 0 })
 
   const makeSide = (s: TeamGameSide): Side => {
-    const c = (p: Player) => withCondition(p, input.condition)
+    const c = (p: Player) => withForm(p, input.condition, input.streak)
     const starter = c(s.startingPitcher)
     pl(starter)
     return {

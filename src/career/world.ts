@@ -32,6 +32,7 @@ export type PlayerStatus = {
   lastStartDay: number                     // 선발 등판일, 없으면 -99
   practice: FieldPosition[]                // 연습 포지션
   adaptDays: number                        // 스타일 변경 적응 남은 일수
+  streak?: { d: number; left: number; total: number }   // 타격감·투구감. d는 호조(+)·부진(-)의 폭
   mlbSeasons: number
   proSeasons: number                       // 끝난 프로 시즌 수
   rule5?: { from: string }                 // 룰5로 온 선수(그 시즌 동안)

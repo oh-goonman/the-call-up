@@ -1,4 +1,4 @@
-import { formatEntry, ratingRows } from '../format'
+import { formatEntry, formLine, ratingRows } from '../format'
 import { recordTables } from '../records'
 import type { Ctx } from '../app'
 import { h, table } from '../dom'
@@ -25,5 +25,5 @@ export function renderRecords(ctx: Ctx): HTMLElement {
     h('div', { className: 'cols' }, h('div', {},
     h('h3', {}, '수상'), w.me.awards.length ? h('ul', {}, ...w.me.awards.map(a => h('li', {}, a))) : h('p', {}, '아직 수상 기록이 없습니다.')
     ), h('div', {},
-    h('h3', {}, '능력치'), table(['능력치', '값', '지난 시즌 대비', '입단 대비', '다음 1점'], ratingRows(w)))))
+    h('h3', {}, '능력치'), h('p', {}, formLine(w)), table(['능력치', '값', '지난 시즌 대비', '입단 대비', '다음 1점'], ratingRows(w)))))
 }

@@ -14,6 +14,7 @@ import { MINOR_DOUBLEHEADER_INNINGS, SEPTEMBER, TRAVEL_FATIGUE, TRAVEL_MIN_HOURS
 import { findMakeupDay, stopInning, travelHours, weatherFor, type ScheduledGame } from './schedule'
 import { overall } from './overall'
 import { accrueDay } from './roster'
+import { streakOf } from './streak'
 import { conditionDelta, midpointDays, pitcherRest, rollInjury } from './status'
 import { addBatting, addNews, addPitching, clubKey, emptyStat, statOf, worldRng, type ClubKey, type World, type SeasonLine } from './world'
 
@@ -92,14 +93,15 @@ export function playScheduledGame(world: World, g: ScheduledGame, day: number, o
   const home = side(g.home), away = side(g.away)
   const myStatus = world.status[world.me.playerId] // 경기 전에 본다: 경기 중에 다칠 수 있다
   const unavailable = myStatus.injury !== null || myStatus.il !== null
-  const condition: Record<string, number> = {}
+  const condition: Record<string, number> = {}, streak: Record<string, number> = {}
   for (const p of [...sidePlayers(home), ...sidePlayers(away)]) {
     const st = world.status[p.id]
     condition[p.id] = conditionDelta(rng, st.fatigue, st.adaptDays)
+    streak[p.id] = streakOf(st)
   }
   const weather = weatherFor(world.seed, world.year, day, g, o.makeup, world.calendar)
   const before = g.resume && new Set(g.resume.appeared) // 이어하기: 앞부분에 이미 나온 선수는 경기 수를 다시 세지 않는다
-  const result = simulateGame({ home, away, weather, postseason: o.postseason, condition, innings: g.resume?.innings ?? o.innings, stopAfter: o.stopAfter, resume: g.resume }, rng)
+  const result = simulateGame({ home, away, weather, postseason: o.postseason, condition, streak, innings: g.resume?.innings ?? o.innings, stopAfter: o.stopAfter, resume: g.resume }, rng)
 
   const starters = new Set([...home.lineup, ...away.lineup].map(s => s.player.id).concat(home.startingPitcher.id, away.startingPitcher.id))
   const starterPitchers = new Set([home.startingPitcher.id, away.startingPitcher.id])

@@ -1,4 +1,5 @@
 import { trainablePositions } from '../career/training'
+import { streakOf } from '../career/streak'
 import { AGENT_EVAL_SPREAD, AGENT_TIERS, FA_OFFERS_MAX } from '../career/rules'
 import { opinionOf } from '../career/opinion'
 import { LEVELS, teamDisplayName, TEAMS, NATIONALITY_KO, type Level, type Nationality } from '../data/teams'
@@ -405,4 +406,11 @@ export function agentLines(tier: 0 | 1 | 2): [string, string][] {
 export function nextAgentLine(tier: 0 | 1 | 2): string {
   const next = AGENT_TIERS[tier + 1]
   return next ? `시장 가치가 ${formatSalary(next.minValueK)} 이상이면 다음 비시즌에 ${next.title} 에이전트가 맡습니다.` : '가장 높은 단계입니다.'
+}
+
+/** 타격감·투구감. 폭과 남은 기간은 보여 주지 않는다. */
+export function formLine(world: World): string {
+  const id = world.me.playerId, d = streakOf(world.status[id])
+  const level = d >= 4 ? '최상' : d > 0 ? '좋음' : d === 0 ? '보통' : d > -4 ? '부진' : '깊은 부진'
+  return `${world.players[id].position === 'P' ? '투구감' : '타격감'}: ${level}`
 }

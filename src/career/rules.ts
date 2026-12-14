@@ -228,3 +228,9 @@ export const AGENT_TIERS = [
   { title: '거물', minValueK: FA_STAR_VALUE_K, skill: 0.95, cap: 0.15, breakMult: 0.6, faOffers: 2, clauseOff: 0.8, trustOff: 0.6 },
 ] as const
 export const AGENT_FEE_PCT = 5
+/** 타격감·투구감. p는 평소에 하루마다 흐름이 시작될 확률, days는 지속일, power는 능력치 폭. */
+export const STREAK = {
+  bat: { p: 0.03, days: [7, 21], power: [2, 5] },
+  sp: { p: 0.012, days: [21, 35], power: [2, 4] },
+  rp: { p: 0.05, days: [7, 14], power: [3, 6] },
+} as const
