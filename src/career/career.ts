@@ -1,4 +1,4 @@
-import { LEVELS, TEAMS, teamDisplayName, type Level } from '../data/teams'
+import { LEVEL_NAME_KO, LEVELS, TEAMS, teamDisplayName, type Level } from '../data/teams'
 import { canPlayAt } from '../sim/game'
 import type { TeamGameSide } from '../sim/game'
 import type { Player, Position } from '../sim/types'
@@ -7,7 +7,7 @@ import { defaultChoice, offerMinorOptout } from './choices'
 import { computeAwards, playAllStarGame, selectAllStars } from './awards'
 import { adjustTrust, noteFront, remember } from '../npc/state'
 import type { Decisions } from './decisions'
-import { playDay, type DayReport } from './day'
+import { finishMinorPost, playDay, type DayReport } from './day'
 import { inningsText, recordGame } from './form'
 import { applyManagerCall, buildSide, buildSideFrom, managerOptions, type ManagerCall, type SideSnapshot } from './lineup'
 import { hitterValue } from './overall'
@@ -27,6 +27,7 @@ import { settleWaivers } from './waivers'
 import { absDay } from './form'
 import { POSITION_OFFER_GAP } from './rules'
 import { positionCandidates } from './positions'
+import { inMinorPost, minorGames, minorOutcome, seedMinorPost } from './minor-post'
 import { playPostseasonDay, postseasonTeams, seedPostseason, seriesGame } from './postseason'
 import { canTradeMe, runTrades } from './trade'
 import { bodyTalks, onInjury, onRecovery } from './medical'
@@ -65,6 +66,7 @@ export function todaysGames(w: World): { g: ScheduledGame; makeup: boolean }[] {
   if (w.phase === 'season') return [
     ...(w.makeups[w.dayIndex] ?? []).filter(mine(w)).map(g => ({ g, makeup: true })),
     ...(w.schedule[w.dayIndex]?.games ?? []).filter(mine(w)).map(g => ({ g, makeup: false })),
+    ...(inMinorPost(w) ? minorGames(w).filter(x => mine(w)(x.g)).map(x => ({ g: x.g, makeup: false })) : []),
   ]
   if (w.phase === 'postseason' && w.me.level === 'MLB' && w.postseason && w.postseason.round !== 'done') {
     const s = w.postseason.series.find(x => x.round === w.postseason!.round && x.winner === null && (x.high === w.me.teamId || x.low === w.me.teamId))
@@ -225,6 +227,12 @@ export async function stepDay(world: World, action: MyAction, decisions: Decisio
     recordGame(world, report)
     for (const m of milestones(world, report)) note('news', m, 'media') // 기사는 마일스톤만 쓴다
     offerMinorOptout(world, note)
+    const outcome = minorOutcome(world)
+    if (outcome) {
+      const { level } = world.minorPost!
+      note('news', `${LEVEL_NAME_KO[level as Exclude<Level, 'MLB'>]} 포스트시즌 ${outcome === 'champion' ? '우승!' : '탈락'}`)
+      if (outcome === 'champion') { (me.minorTitles ??= []).push({ year: world.year, teamId: me.teamId, level }); world.news.at(-1)!.turning = true }
+    }
   } else {
     playPostseasonDay(world, { call, mySide })
   }
@@ -269,7 +277,10 @@ export async function stepDay(world: World, action: MyAction, decisions: Decisio
     }
   }
 
+  if (world.phase === 'season' && seedMinorPost(world)) note('postseason', `팀이 ${LEVEL_NAME_KO[me.level as Exclude<Level, 'MLB'>]} 포스트시즌에 진출했습니다`)
+
   if (world.phase === 'season' && world.dayIndex >= world.schedule.length) {
+    finishMinorPost(world)
     world.phase = 'postseason'
     if (me.choice?.kind === 'minorOptout') defaultChoice(world) // 옵트아웃은 정규시즌까지
     const up = me.level === 'MLB'

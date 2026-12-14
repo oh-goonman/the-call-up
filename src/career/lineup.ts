@@ -1,4 +1,5 @@
 import { LEVELS, type Level } from '../data/teams'
+import { inMinorPost } from './minor-post'
 import { canPlayAt, effectiveFielding, type LineupSpot, type TeamGameSide } from '../sim/game'
 import { defaultPlan, validatePlan, type GamePlan, type PlanRoster } from '../sim/plan'
 import { type FieldPosition, type Player } from '../sim/types'
@@ -66,7 +67,7 @@ function moveTo(lineup: LineupSpot[], id: string, to: number): LineupSpot[] {
 
 export function nextGameDay(world: World): number {
   const { me } = world
-  if (world.phase === 'postseason') return world.dayIndex // 시리즈는 일정표 밖이고 경기는 오늘이다
+  if (world.phase === 'postseason' || inMinorPost(world)) return world.dayIndex // 시리즈는 일정표 밖이고 경기는 오늘이다
   for (let d = world.dayIndex; d < world.schedule.length; d++) {
     const games = [...world.schedule[d].games, ...(world.makeups[d] ?? [])]
     if (games.some(g => g.level === me.level && (g.home === me.teamId || g.away === me.teamId))) return d

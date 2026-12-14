@@ -5,7 +5,7 @@ import { h, table } from '../dom'
 
 export function renderRecords(ctx: Ctx): HTMLElement {
   const w = ctx.world!, me = w.players[w.me.playerId]
-  const { head: names, tips, season, career, post, intl, afl } = recordTables(w)
+  const { head: names, tips, season, career, post, titles, intl, afl } = recordTables(w)
   // 표마다 새 노드가 필요하다
   const head = () => names.map(n => h('abbr', { 'data-tip': tips[n], tabIndex: 0 }, n))
   return h('main', {},
@@ -13,8 +13,9 @@ export function renderRecords(ctx: Ctx): HTMLElement {
     h('p', {}, `입단: ${formatEntry(w.me.entry)}`),
     h('h3', {}, '시즌 기록'),
     season.length ? table(['연도', '소속', '레벨', ...head()], season) : h('p', {}, '아직 출전 기록이 없습니다.'),
-    post.length ? h('h3', {}, '포스트시즌 기록') : null,
-    post.length ? table(['연도', '소속', ...head()], post) : null,
+    post.length || titles.length ? h('h3', {}, '포스트시즌 기록') : null,
+    titles.length ? h('p', {}, titles.join(' · ')) : null,
+    post.length ? table(['연도', '소속', '레벨', ...head()], post) : null,
     afl.length ? h('h3', {}, '애리조나 가을 리그') : null,
     afl.length ? table(['연도', '팀', '성적', ...head()], afl) : null,
     intl.length ? h('h3', {}, '국제전') : null,

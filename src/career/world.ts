@@ -10,6 +10,7 @@ import { entryFor, initialDraftOrder } from './draft'
 import { markPpi } from './ppi'
 import type { AwardResult } from './awards'
 import type { Chat, TopicId } from './chat'
+import type { MinorPost } from './minor-post'
 import type { PostseasonState } from './postseason'
 import type { PositionCandidate } from './positions'
 import type { NpcState } from '../npc/state'
@@ -105,6 +106,7 @@ export type MyState = {
   spring?: StatLine                        // 올 스프링캠프 시범경기 내 기록
   intl?: IntlRecord[]                      // 참가한 국제전 성적(시즌·통산 기록에 넣지 않는다)
   postSplits?: SeasonLine[]                // 포스트시즌 내 기록(정규시즌 기록과 섞지 않는다)
+  minorTitles?: { year: number; teamId: string; level: Level }[]
   startRatings?: Partial<Record<Rating, number>> // 입단 때 능력치(예전 저장에는 없음)
   routine: { gameDay: MyAction; offDay: MyAction }
   coachBonus: Rating | null
@@ -162,6 +164,8 @@ export type World = {
   waivers: Waiver[]                        // DFA 뒤 웨이버 대기 중인 선수
   npcs: Record<string, NpcState>           // `${teamId}:${role}` → NPC. 처음 만날 때 만든다
   postseason: PostseasonState | null       // 포스트시즌 진행 상태(없으면 null)
+  half?: Record<ClubKey, Standing>         // 마이너 전반기가 끝났을 때의 순위
+  minorPost?: MinorPost                    // 내 레벨의 마이너 포스트시즌
   allStars: { AL: string[]; NL: string[] } | null
   lastAwards: AwardResult[] | null         // 지난 시즌 시상 결과
   extraPicks: { teamId: string; kind: 'ppi' | 'comp' }[]   // 다음 드래프트의 추가 지명권

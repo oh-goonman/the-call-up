@@ -65,7 +65,7 @@ function lines(world: World): Line[] {
   })
 }
 
-export function recordTables(world: World): { head: string[]; tips: Record<string, string>; season: Row[]; career: Row[]; post: Row[]; intl: Row[]; afl: Row[] } {
+export function recordTables(world: World): { head: string[]; tips: Record<string, string>; season: Row[]; career: Row[]; post: Row[]; titles: string[]; intl: Row[]; afl: Row[] } {
   const isP = world.players[world.me.playerId].position === 'P'
   const cols = isP ? PITCHER : HITTER
   const cells = (s: StatLine, partial: boolean) => cols.map(([name, get]) => (partial && DECISIONS.includes(name) ? '-' : get(s)))
@@ -84,7 +84,8 @@ export function recordTables(world: World): { head: string[]; tips: Record<strin
     tips: isP ? PITCHER_TIPS : HITTER_TIPS,
     afl: (world.me.afl ?? []).map(l => [l.year, AFL_TEAMS[l.team], [l.champion ? '우승' : '', l.star ? '올스타' : ''].filter(Boolean).join(' · ') || '-', ...cells(l.stat, false)]),
     intl: (world.me.intl ?? []).map(l => [l.year, TOURNAMENT_KO[l.kind], NATIONALITY_KO[l.nation], INTL_RESULT_KO[l.result], ...cells(l.stat, false)]),
-    post: (world.me.postSplits ?? []).map(l => [l.year, team(l.teamId), ...cells(l.stat, false)]),
+    post: (world.me.postSplits ?? []).map(l => [l.year, team(l.teamId), label(l.level), ...cells(l.stat, false)]),
+    titles: (world.me.minorTitles ?? []).map(t => `${t.year}년 ${label(t.level)} 우승`),
     season: all.map(l => [l.year, team(l.teamId), label(l.level), ...cells(l.stat, l.partial)]),
     career,
   }

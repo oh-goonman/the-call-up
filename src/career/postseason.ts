@@ -13,7 +13,7 @@ export type Series = {
 export type PostseasonState = { seeds: Record<League, string[]>; round: Round | 'done'; series: Series[]; champion: string | null; eliminated: string[] }
 
 const NEED: Record<Round, number> = { WC: 2, DS: 3, CS: 4, WS: 4 }
-const HOME_PATTERN: Record<number, string> = { 3: 'HHH', 5: 'HHLLH', 7: 'HHLLLHH' } // H = 높은 시드 홈
+const HOME_PATTERN: Record<number, string> = { 1: 'H', 3: 'HHH', 5: 'HHLLH', 7: 'HHLLLHH' } // H = 높은 시드 홈
 
 const standing = (w: World, id: string) => w.standings[clubKey(id, 'MLB')]
 /** 승률 → 득실차 → 팀 id 순. 앞설수록 작은 값. */
@@ -40,7 +40,7 @@ export function seedPostseason(world: World): PostseasonState {
 }
 
 /** 이 시리즈의 다음 경기 홈·원정. */
-export function seriesGame(s: Series): { home: string; away: string } {
+export function seriesGame(s: Pick<Series, 'high' | 'low' | 'need' | 'games'>): { home: string; away: string } {
   const homeIsHigh = HOME_PATTERN[2 * s.need - 1][s.games] === 'H'
   return homeIsHigh ? { home: s.high, away: s.low! } : { home: s.low!, away: s.high }
 }

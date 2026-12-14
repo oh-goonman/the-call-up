@@ -237,6 +237,7 @@ function startNextSeason(world: World): void {
   world.schedule = buildSchedule(createRng(world.scheduleSeed), 2, world.year)
   for (const k of Object.keys(world.standings)) world.standings[k] = { w: 0, l: 0, rs: 0, ra: 0 }
   world.stats = {}; world.makeups = {}; world.madeUp = {}; world.postseason = null; world.allStars = null
+  delete world.half; delete world.minorPost
   const { s1, s2, s3, s5 } = world.me.styleChanged, changed = s1 || s2 || s3 || s5 // 4축은 타석 폼이 아니라 적응 기간이 없다
   for (const [id, st] of Object.entries(world.status)) {
     st.fatigue = 0; st.availableFromDay = -99; st.lastStartDay = -99 // 부상 일수는 그대로 이어진다

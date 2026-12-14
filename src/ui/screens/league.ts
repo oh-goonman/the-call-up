@@ -16,7 +16,7 @@ export function renderLeague(ctx: Ctx): HTMLElement {
   const sel = (name: string, opts: [string, string][], v: string, on: (x: string) => void) =>
     dropdown(name, opts.map(([value, label]) => ({ value, label })), v, on)
   const name = (id: string) => TEAMS.find(t => t.id === id)!.nameKo
-  const ps = w.postseason
+  const ps = w.postseason, mp = w.minorPost
   const lv = level ?? w.me.level, lg = league ?? TEAMS.find(t => t.id === w.me.teamId)!.league
   const rows = standingsRows(w, lv, lg)
   const standings = table(['팀', '승', '패', '승률'], rows.map(r => [withEmblem(r.teamId, r.team), r.w, r.l, r.pct]))
@@ -30,5 +30,8 @@ export function renderLeague(ctx: Ctx): HTMLElement {
     ), h('div', {},
     ps ? h('section', {}, h('h3', {}, `포스트시즌 — ${ROUND_KO[ps.round]}`),
       table(['라운드', '대진', '결과'], ps.series.map(s => [ROUND_KO[s.round], h('span', {}, withEmblem(s.high, name(s.high)), ' vs ', withEmblem(s.low!, name(s.low!))), `${s.wins.high}-${s.wins.low}${s.winner ? ` · ${name(s.winner)} 승` : ''}`])),
-      ps.champion ? h('p', {}, `${w.year}년 우승: ${name(ps.champion)}`) : null) : null)))
+      ps.champion ? h('p', {}, `${w.year}년 우승: ${name(ps.champion)}`) : null)
+      : mp && mp.level === lv ? h('section', {}, h('h3', {}, `${lv} 포스트시즌`),
+        table(['라운드', '대진', '결과'], mp.series.map(s => [s.round === 'SF' ? '준결승' : '결승', h('span', {}, withEmblem(s.high, name(s.high)), ' vs ', withEmblem(s.low, name(s.low))), `${s.wins.high}-${s.wins.low}${s.winner ? ` · ${name(s.winner)} 승` : ''}`])),
+        mp.champion ? h('p', {}, `${w.year}년 우승: ${name(mp.champion)}`) : null) : null)))
 }

@@ -1,8 +1,9 @@
 import { trainablePositions } from '../career/training'
+import { inMinorPost } from '../career/minor-post'
 import { streakOf } from '../career/streak'
 import { AGENT_EVAL_SPREAD, AGENT_TIERS, FA_OFFERS_MAX } from '../career/rules'
 import { opinionOf } from '../career/opinion'
-import { LEVELS, teamDisplayName, TEAMS, NATIONALITY_KO, type Level, type Nationality } from '../data/teams'
+import { LEVEL_NAME_KO, LEVELS, teamDisplayName, TEAMS, NATIONALITY_KO, type Level, type Nationality } from '../data/teams'
 import { TOURNAMENT_KO } from '../career/intl/offseason'
 import { aflDate } from '../career/afl'
 import { inEvent, invitePending } from '../career/event-day'
@@ -200,7 +201,8 @@ export function needsOpenDay(world: World): boolean {
 export function dayHeader(world: World): string {
   const evening = world.agenda?.stage === 'evening' ? world.agenda : null
   if (inEvent(world)) return intlHeader(world, evening?.intl)!
-  const phase = `${PHASE_KO[world.phase]} · ${world.year}년`
+  const stage = world.phase === 'season' && inMinorPost(world) ? `${LEVEL_NAME_KO[world.me.level as Exclude<Level, 'MLB'>]} 포스트시즌` : PHASE_KO[world.phase]
+  const phase = `${stage} · ${world.year}년`
   return world.phase === 'offseason' && (!evening || evening.week !== undefined) ? phase : `${formatDate(evening?.dayIndex ?? world.dayIndex)} · ${phase}`
 }
 

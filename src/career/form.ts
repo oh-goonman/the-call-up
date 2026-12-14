@@ -27,7 +27,7 @@ export const fireP = (sev: number): number => TALK.fire.base + TALK.fire.span * 
 
 export function recordGame(world: World, report: DayReport): void {
   for (const g of [report.myGame, report.myGame2]) {
-    if (!g || g.postponed || (g.unavailable && !g.played)) continue // 부상·IL 결장은 벤치 기용이 아니다
+    if (!g || g.post || g.postponed || (g.unavailable && !g.played)) continue // 부상·IL 결장은 벤치 기용이 아니다
     const club = clubKey(world.me.teamId, g.level)
     // 조정은 뒤에 지워지므로 그 경기에 걸렸는지를 기록에 남긴다
     const use = usageOn(world, world.clubs[club], world.me.teamId, report.dayIndex)

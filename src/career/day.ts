@@ -11,6 +11,7 @@ import { injuryRisk } from './medical'
 import { PITCHER_STYLES } from '../sim/styles'
 import { fatigueDelta } from './style'
 import { MINOR_DOUBLEHEADER_INNINGS, SEPTEMBER, TRAVEL_FATIGUE, TRAVEL_MIN_HOURS } from './rules'
+import { minorGames, recordMinor, snapshotHalf, type MinorSeries } from './minor-post'
 import { findMakeupDay, stopInning, travelHours, weatherFor, type ScheduledGame } from './schedule'
 import { overall } from './overall'
 import { accrueDay } from './roster'
@@ -19,6 +20,7 @@ import { conditionDelta, midpointDays, pitcherRest, rollInjury } from './status'
 import { addBatting, addNews, addPitching, clubKey, emptyStat, statOf, worldRng, type ClubKey, type World, type SeasonLine } from './world'
 
 export type MyGameReport = {
+  post?: true            // 마이너 포스트시즌 경기: 정규시즌 기록에 넣지 않는다
   level: Level; home: string; away: string; homeRuns: number; awayRuns: number; innings: number
   weather: Weather; postponed: boolean; played: boolean   // played: 내 선수가 출전
   scheduled?: number; halted?: GameResult['halted']       // 정규 이닝, 비로 멈췄는지
@@ -105,7 +107,7 @@ export function playScheduledGame(world: World, g: ScheduledGame, day: number, o
 
   const starters = new Set([...home.lineup, ...away.lineup].map(s => s.player.id).concat(home.startingPitcher.id, away.startingPitcher.id))
   const starterPitchers = new Set([home.startingPitcher.id, away.startingPitcher.id])
-  if (o.postseason) addSplit(world, (world.me.postSplits ??= []), 'MLB', result, starters)
+  if (o.postseason) addSplit(world, (world.me.postSplits ??= []), g.level, result, starters)
   if (!o.postseason) {
     for (const id of appeared(result)) if (!before?.has(id)) { const s = statOf(world, id); s.g++; if (starters.has(id) && !g.resume) s.gs++ }
     for (const [id, l] of Object.entries(result.batting)) addBatting(statOf(world, id).bat, l)
@@ -127,6 +129,14 @@ export function playScheduledGame(world: World, g: ScheduledGame, day: number, o
   // 선발로 선 자리는 뛰면서 익는다. 이어하기 경기는 이미 센 것이라 뺀다
   if (mine.pos && mine.pos !== 'DH' && !g.resume && (world.players[world.me.playerId].posSkill?.[mine.pos] ?? GAME_SKILL_CAP) < GAME_SKILL_CAP) gainPosSkill(world, mine.pos, GAME_SKILL_GAIN)
   return { result, weather, mine }
+}
+
+/** 시즌이 끝날 때까지 남은 마이너 시리즈(비로 밀린 경우)를 마저 치른다. 비는 따지지 않는다 */
+export function finishMinorPost(world: World): void {
+  for (let i = 0; i < 10; i++) for (const { s, g } of minorGames(world)) {
+    const out = playScheduledGame(world, g, world.dayIndex, { makeup: false, postseason: true })
+    if (out) recordMinor(world, s, out.result.homeRuns > out.result.awayRuns)
+  }
 }
 
 /** 하루를 마무리한다: 쉰 선수 피로 회복, 부상 일수 감소, 적응 일수 감소. 내 선수가 부상에서 회복했는지 돌려준다. */
@@ -206,16 +216,17 @@ export function playDay(world: World, o: { call?: ManagerCall; mySide?: SideSnap
   let mySide = o.mySide // 내 팀의 첫 경기에만 쓴다
   const pair = (g: ScheduledGame) => `${g.level}:${[g.home, g.away].sort().join()}`
   const twice: Record<string, number> = {}
-  const run = (g: ScheduledGame, makeup: boolean) => {
+  const run = (g: ScheduledGame, makeup: boolean, series?: MinorSeries) => {
     const innings = g.level !== 'MLB' && twice[pair(g)] > 1 ? MINOR_DOUBLEHEADER_INNINGS : undefined
     // 경기 중 비는 처음 치르는 날에만. 이어서 치를 날이 있어야 멈춘다
-    const stop = world.calendar && !makeup ? stopInning(world.seed, world.year, day, g) : null
+    const stop = world.calendar && !makeup && !series ? stopInning(world.seed, world.year, day, g) : null
     const to = stop === null ? null : makeupDayFor(world, day, g)
-    const out = playScheduledGame(world, g, day, { makeup, postseason: false, call: mine(g) ? o.call : undefined, mySide: mine(g) ? mySide : undefined, innings, stopAfter: to === null ? undefined : stop! })
+    const out = playScheduledGame(world, g, day, { makeup, postseason: !!series, call: mine(g) ? o.call : undefined, mySide: mine(g) ? mySide : undefined, innings, stopAfter: to === null ? undefined : stop! })
     if (mine(g)) mySide = undefined
     if (!out) return
     report.games++
     for (const id of appeared(out.result)) played.add(id)
+    if (series) recordMinor(world, series, out.result.homeRuns > out.result.awayRuns)
     if (out.result.halted === 'suspended') {
       const r = out.result
       ;(world.makeups[to!] ??= []).push({ ...g, from: day, resume: { inning: r.innings, home: r.homeRuns, away: r.awayRuns, winner: r.winnerId, loser: r.loserId, innings: innings ?? 9, appeared: [...appeared(r)] } })
@@ -226,7 +237,7 @@ export function playDay(world: World, o: { call?: ManagerCall; mySide?: SideSnap
         level: g.level, home: g.home, away: g.away, homeRuns: r.homeRuns, awayRuns: r.awayRuns, innings: r.innings, weather: out.weather,
         postponed: false, played: me.playerId in r.batting || me.playerId in r.pitching,
         bat: r.batting[me.playerId] ?? null, pitch: r.pitching[me.playerId] ?? null, ...out.mine,
-        scheduled: g.resume?.innings ?? innings ?? 9, ...(r.halted && { halted: r.halted }),
+        scheduled: g.resume?.innings ?? innings ?? 9, ...(r.halted && { halted: r.halted }), ...(series && { post: true as const }),
       }
       if (!report.myGame) report.myGame = game
       else report.myGame2 = game // 순연 경기가 겹친 날
@@ -244,6 +255,7 @@ export function playDay(world: World, o: { call?: ManagerCall; mySide?: SideSnap
     parks[t] = g.home
   }
 
+  snapshotHalf(world, day)
   const makeups = world.makeups[day] ?? []
   delete world.makeups[day]
   if (makeups.length) (world.madeUp ??= {})[day] = makeups
@@ -260,6 +272,8 @@ export function playDay(world: World, o: { call?: ManagerCall; mySide?: SideSnap
     if (mine(g) && !report.myGame)
       report.myGame = { level: g.level, home: g.home, away: g.away, homeRuns: 0, awayRuns: 0, innings: 0, weather, postponed: true, played: false, bat: null, pitch: null, started: false, slot: null, role: null, unavailable: false }
   }
+
+  for (const { s, g } of minorGames(world)) if (!weatherFor(world.seed, world.year, day, g, false, world.calendar).rain) run(g, false, s)
 
   report.myRecovered = endOfDay(world, played).myRecovered
   accrueDay(world)
