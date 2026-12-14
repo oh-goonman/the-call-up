@@ -1,12 +1,12 @@
-import type { BattingLine, PitchingLine } from '../sim/game'
+import { earnedRuns, type BattingLine, type PitchingLine } from '../sim/game'
 import { LEVELS, TEAMS, type Level } from '../data/teams'
 import { clubKey, type StatLine, type World } from './world'
 
 /** 성적에서 계산하는 지표와 평가 점수(−4~4). 레벨 평균과 견준다. */
-export type Baseline = { woba: number; era: number; fipc: number }
-export const DEFAULT_BASE: Baseline = { woba: 0.318, era: 4.3, fipc: 3.15 }
+export type Baseline = { woba: number; era: number; fipc: number; err?: number }   // err: 수비 기회당 실책(예전 저장에는 없다)
+export const DEFAULT_BASE = { woba: 0.318, era: 4.3, fipc: 3.15, err: 0.03 }
 /** 이만큼 쌓이기 전에는 기본값과 섞는다(타석, 아웃) */
-const FULL_PA = 20000, FULL_OUTS = 15000
+const FULL_PA = 20000, FULL_OUTS = 15000, FULL_CHANCES = 10000
 
 const n = (x: number | undefined): number => x ?? 0
 const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x))
@@ -18,16 +18,17 @@ const obpDen = (b: BattingLine) => b.ab + b.bb + b.hbp + b.sf
 export const woba = (b: BattingLine): number => div(0.69 * b.bb + 0.72 * b.hbp + 0.89 * singles(b) + 1.27 * b.d + 1.62 * b.t + 2.1 * b.hr, obpDen(b))
 const fipCore = (p: PitchingLine) => div(13 * p.hr + 3 * (p.bb + n(p.hbp)) - 2 * p.k, p.outs / 3)
 export const fip = (p: PitchingLine, base: Baseline): number => fipCore(p) + base.fipc
-export const era = (p: PitchingLine): number => div(p.r * 27, p.outs)
+export const era = (p: PitchingLine): number => div(earnedRuns(p) * 27, p.outs)
 export const isStarter = (s: StatLine): boolean => s.gs * 2 >= s.g && s.gs > 0
 
-/** 타격(wOBA)이 중심이고 주루와 득점권을 조금 더한다 */
-export function hitterScore(b: BattingLine, base: Baseline): number {
+/** 타격(wOBA)이 중심이고 주루·득점권·수비(field는 수비 기회)를 조금 더한다 */
+export function hitterScore(b: BattingLine, base: Baseline, field = 0): number {
   const bat = (woba(b) - base.woba) * 48
   const run = clamp(div(0.2 * n(b.sb) - 0.4 * n(b.cs), b.pa) * 60, -0.5, 0.5)
   const rab = n(b.rab)
   const clutch = rab ? clamp((n(b.rh) / rab - div(b.h, b.ab)) * 4, -0.4, 0.4) * Math.min(1, rab / 100) : 0
-  return clamp(bat + run + clutch, -4, 4)
+  const glove = field ? clamp(((base.err ?? DEFAULT_BASE.err) - n(b.e) / field) * 15, -0.4, 0.4) * Math.min(1, field / 100) : 0
+  return clamp(bat + run + clutch + glove, -4, 4)
 }
 
 /** 선발은 FIP와 실점을 반반에 이닝 소화, 불펜은 FIP 중심에 물려받은 주자 처리를 더한다 */
@@ -41,25 +42,27 @@ export function pitcherScore(s: StatLine, base: Baseline): number {
   return clamp(0.7 * byFip + 0.3 * byRuns + stranded, -4, 4)
 }
 
-export const statScore = (s: StatLine, pitcher: boolean, base: Baseline): number => (pitcher ? pitcherScore(s, base) : hitterScore(s.bat, base))
+export const statScore = (s: StatLine, pitcher: boolean, base: Baseline): number => (pitcher ? pitcherScore(s, base) : hitterScore(s.bat, base, s.field))
 
 /** 지금 시즌 기록으로 잡은 레벨별 평균. 표본이 적을수록 기본값에 가깝다 */
 export function levelBaselines(world: World): Record<Level, Baseline> {
   const out = {} as Record<Level, Baseline>
   for (const level of LEVELS) {
-    let num = 0, den = 0, outs = 0, runs = 0, core = 0
+    let num = 0, den = 0, outs = 0, runs = 0, core = 0, errors = 0, chances = 0
     for (const t of TEAMS) for (const id of world.clubs[clubKey(t.id, level)]) {
       const s = world.stats[id]
       if (!s) continue
       const b = s.bat, p = s.pitch
       num += 0.69 * b.bb + 0.72 * b.hbp + 0.89 * singles(b) + 1.27 * b.d + 1.62 * b.t + 2.1 * b.hr
       den += obpDen(b)
-      outs += p.outs; runs += p.r; core += 13 * p.hr + 3 * (p.bb + p.hbp) - 2 * p.k
+      errors += n(b.e); chances += s.field
+      outs += p.outs; runs += earnedRuns(p); core += 13 * p.hr + 3 * (p.bb + p.hbp) - 2 * p.k
     }
     const wb = Math.min(1, den / FULL_PA), wp = Math.min(1, outs / FULL_OUTS)
     const mix = (value: number, fallback: number, w: number) => (w ? value * w + fallback * (1 - w) : fallback)
     const lgEra = div(runs * 27, outs)
-    out[level] = { woba: mix(div(num, den), DEFAULT_BASE.woba, wb), era: mix(lgEra, DEFAULT_BASE.era, wp), fipc: mix(lgEra - div(core, outs / 3), DEFAULT_BASE.fipc, wp) }
+    out[level] = { woba: mix(div(num, den), DEFAULT_BASE.woba, wb), era: mix(lgEra, DEFAULT_BASE.era, wp), fipc: mix(lgEra - div(core, outs / 3), DEFAULT_BASE.fipc, wp),
+      err: mix(div(errors, chances), DEFAULT_BASE.err, Math.min(1, chances / FULL_CHANCES)) }
   }
   return out
 }
@@ -94,7 +97,7 @@ export function metricSheet(s: StatLine, pitcher: boolean, base: Baseline, pos =
     ['ISO', rate(totalBases(b) - b.h, b.ab)], ['BABIP', rate(b.h - b.hr, b.ab - b.k - b.hr + b.sf)], ['BB%', pct(b.bb, b.pa)], ['K%', pct(b.k, b.pa)], ['BB/K', per(b.bb, b.k)],
     ['SB%', pct(b.sb, b.sb + b.cs)], ['wOBA', obpDen(b) ? f3(w) : '-'], ['wRC+', b.pa ? Math.round(Math.max(0, ((w - base.woba) / 1.25 + 0.115) / 0.115 * 100)) : '-'],
     ['Hard%', pct(n(b.hard), types)], ['GB%', pct(n(b.gb), types)], ['LD%', pct(n(b.ld), types)],
-    ['RISP', rate(n(b.rh), n(b.rab))], ['vsL', rate(n(b.lh), n(b.lab))], ['vsR', rate(b.h - n(b.lh), n(b.lab) ? b.ab - n(b.lab) : 0)], ['GIDP', n(b.gidp)],
+    ['RISP', rate(n(b.rh), n(b.rab))], ['vsL', rate(n(b.lh), n(b.lab))], ['vsR', rate(b.h - n(b.lh), n(b.lab) ? b.ab - n(b.lab) : 0)], ['GIDP', n(b.gidp)], ['E', n(b.e)], ['FPCT', rate(s.field - n(b.e), s.field)],
     ['WAR', war(s, false, base, pos).toFixed(1)],
   ]
 }

@@ -1,3 +1,4 @@
+import { earnedRuns } from '../sim/game'
 import { npcOf, type NpcRole } from '../npc/state'
 import { createRng, hashSeed } from '../sim/rng'
 import type { DayReport } from './day'
@@ -65,10 +66,10 @@ export function hitWindow(world: World, games: number, log = clubLog(world)): { 
   return sum
 }
 
-export function startsWindow(world: World, starts: number, log = clubLog(world)): { n: number; outs: number; r: number; bb: number; hr: number; recent: { outs: number; r: number }[] } {
+export function startsWindow(world: World, starts: number, log = clubLog(world)): { n: number; outs: number; r: number; er: number; bb: number; hr: number; recent: { outs: number; r: number }[] } {
   const lines = log.flatMap(e => (e.role === 'SP' && e.pitch ? [e.pitch] : [])).slice(-starts)
-  const sum = { n: lines.length, outs: 0, r: 0, bb: 0, hr: 0, recent: lines.map(p => ({ outs: p.outs, r: p.r })) }
-  for (const p of lines) { sum.outs += p.outs; sum.r += p.r; sum.bb += p.bb; sum.hr += p.hr }
+  const sum = { n: lines.length, outs: 0, r: 0, er: 0, bb: 0, hr: 0, recent: lines.map(p => ({ outs: p.outs, r: p.r })) }
+  for (const p of lines) { sum.outs += p.outs; sum.r += p.r; sum.er += earnedRuns(p); sum.bb += p.bb; sum.hr += p.hr }
   return sum
 }
 

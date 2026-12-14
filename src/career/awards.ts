@@ -1,5 +1,5 @@
 import { TEAMS } from '../data/teams'
-import { simulateGame, type BattingLine, type PitchingLine } from '../sim/game'
+import { earnedRuns, simulateGame, type BattingLine, type PitchingLine } from '../sim/game'
 import { INDOOR } from '../sim/weather'
 import type { FieldPosition } from '../sim/types'
 import { eligiblePositions, isUtility } from './generate'
@@ -29,10 +29,10 @@ export function batValue(l: BattingLine): number {
   return ((obp + slg - 0.65) * l.pa) / 10
 }
 
-/** (4.6 − 평균자책) × 이닝 / 9. 아웃이 없으면 0. 실점은 모두 자책으로 본다. */
+/** (4.6 − 평균자책) × 이닝 / 9. 아웃이 없으면 0. */
 export function pitchValue(l: PitchingLine): number {
   if (l.outs === 0) return 0
-  return ((4.6 - (l.r * 27) / l.outs) * (l.outs / 3)) / 9
+  return ((4.6 - (earnedRuns(l) * 27) / l.outs) * (l.outs / 3)) / 9
 }
 
 const statOf = (w: World, id: string): StatLine => w.stats[id] ?? emptyStat()

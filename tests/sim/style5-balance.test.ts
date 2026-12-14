@@ -47,7 +47,7 @@ test('AI가 5축을 받아도 리그 타율과 득점은 ±2% 안', () => {
     const gen = createRng(7), sides = Array.from({ length: 10 }, (_, i) => makeSide(gen, `t${i}`, { mean: 50 }))
     const used = strip ? sides.map(s => map(s, {})) : sides
     let h = 0, ab = 0, runs = 0
-    for (let i = 0; i < 6000; i++) {
+    for (let i = 0; i < 20000; i++) {
       const home = used[i % 10], away = used[(i + 1 + (i % 9)) % 10]
       const r = simulateGame({ home, away: away === home ? used[(i + 1) % 10] : away, weather: indoor, postseason: false }, createRng(i))
       runs += r.homeRuns + r.awayRuns

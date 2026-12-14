@@ -55,7 +55,7 @@ export function formTalk(world: World, longOnly = false, log = clubLog(world)): 
     const long = (): Pending | null => {
       const w = startsWindow(world, TALK.longPitch.starts, log)
       if (w.outs < TALK.longPitch.outs) return null
-      const era = w.r * 27 / w.outs, slump = TALK.longPitch.slumpEra + wait * TALK.wait.era
+      const era = w.er * 27 / w.outs, slump = TALK.longPitch.slumpEra + wait * TALK.wait.era
       const line = era >= slump ? slump : era <= TALK.longPitch.hotEra ? TALK.longPitch.hotEra : null
       if (line === null) return null
       return { topic: line === slump ? 'form.longCold' : 'form.longHot', facts: `최근 선발 ${w.n}경기 평균자책 ${era.toFixed(2)}`, sev: Math.abs(era - line) / TALK.fire.eraDiff }

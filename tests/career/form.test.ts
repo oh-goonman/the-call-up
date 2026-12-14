@@ -105,7 +105,7 @@ test('startsWindow: 보직 SP인 경기만 센다', () => {
     entry(w, { role: null, started: false, played: false }),
     entry(w, { role: 'SP', pitch: pit(9, 5) }),
   ]
-  expect(startsWindow(w, 2)).toEqual({ n: 2, outs: 27, r: 7, bb: 2, hr: 2, recent: [{ outs: 18, r: 2 }, { outs: 9, r: 5 }] })
+  expect(startsWindow(w, 2)).toEqual({ n: 2, outs: 27, r: 7, er: 7, bb: 2, hr: 2, recent: [{ outs: 18, r: 2 }, { outs: 9, r: 5 }] })
   expect(startsWindow(w, 8).n).toBe(3)
 })
 test('benchStreak, startedRecently 경계값', () => {

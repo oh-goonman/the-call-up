@@ -51,7 +51,7 @@ export function recentBonus(world: World): number {
     if (stat.bat.pa >= LINEUP_RECENT_PA) break
     if (e.bat) addBatting(stat.bat, e.bat)
   }
-  return stat.bat.pa ? hitterScore(stat.bat, baseOf(world, world.me.level)) * Math.min(1, stat.bat.pa / LINEUP_RECENT_PA) : 0
+  return stat.bat.pa ? hitterScore(stat.bat, baseOf(world, world.me.level), stat.field) * Math.min(1, stat.bat.pa / LINEUP_RECENT_PA) : 0
 }
 
 /** 승강 점수에 들어가는 감독·프런트 신뢰 보정 */

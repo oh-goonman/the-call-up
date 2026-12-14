@@ -25,7 +25,7 @@ import { clubKey, myRatings, type Clauses, type Entry, type Incentive, type MyAc
 
 export function formatBatLine(l: BattingLine): string {
   const parts = [`${l.ab}타수`, `${l.h}안타`]
-  for (const [n, label] of [[l.hr, '홈런'], [l.rbi, '타점'], [l.bb, '볼넷'], [l.k, '삼진'], [l.sb, '도루']] as const) if (n > 0) parts.push(`${n}${label}`)
+  for (const [n, label] of [[l.hr, '홈런'], [l.rbi, '타점'], [l.bb, '볼넷'], [l.k, '삼진'], [l.sb, '도루'], [l.e ?? 0, '실책']] as const) if (n > 0) parts.push(`${n}${label}`)
   if (l.ph > 0) parts.push(`대타 ${l.ph}`)
   return parts.join(' ')
 }

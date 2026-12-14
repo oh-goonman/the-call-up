@@ -1,6 +1,7 @@
 import { LEVEL_NAME_KO, LEVELS, NATIONALITY_KO, TEAMS, type Level } from '../data/teams'
 import { AFL_TEAMS } from '../career/afl'
 import { TOURNAMENT_KO } from '../career/intl/offseason'
+import { earnedRuns } from '../sim/game'
 import type { IntlResult } from '../career/intl/tournament'
 import { DEFAULT_BASE, metricSheet } from '../career/metrics'
 import { addBatting, addPitching, emptyBat, emptyPitch, emptyStat, statOf, type SeasonLine, type StatLine, type World } from '../career/world'
@@ -38,7 +39,7 @@ const PITCHER_TIPS: Record<string, string> = {
 const METRIC_TIPS: Record<string, string> = {
   ISO: '순장타율 (장타율 − 타율)', BABIP: '인플레이 타구의 안타 비율', 'BB%': '볼넷 비율', 'K%': '삼진 비율', 'BB/K': '볼넷 ÷ 삼진', 'SB%': '도루 성공률',
   wOBA: '가중 출루율', 'wRC+': '레벨 평균을 100으로 본 공격 생산력', 'Hard%': '강한 타구 비율', 'GB%': '땅볼 비율', 'LD%': '직선타 비율',
-  RISP: '득점권 타율(투수는 피안타율)', vsL: '좌투수 상대 타율(투수는 좌타자 상대 피안타율)', vsR: '우투수 상대 타율', GIDP: '병살타',
+  RISP: '득점권 타율(투수는 피안타율)', vsL: '좌투수 상대 타율(투수는 좌타자 상대 피안타율)', vsR: '우투수 상대 타율', GIDP: '병살타', E: '수비 실책', FPCT: '수비율 (실책 없이 처리한 비율)',
   WAR: '대체 선수보다 더한 승수(약식)', FIP: '수비를 뺀 평균자책점', 'ERA+': '레벨 평균을 100으로 본 평균자책점(높을수록 좋음)', 'K/BB': '삼진 ÷ 볼넷',
   'BB/9': '9이닝당 볼넷', 'HR/9': '9이닝당 피홈런', BAA: '피안타율', 'P/IP': '이닝당 투구 수', QS: '퀄리티스타트 (6이닝 3실점 이하 선발)', 'IRS%': '물려받은 주자 중 홈에 들여보낸 비율',
 }
@@ -47,9 +48,9 @@ const POSITION_RUNS: Record<string, number> = { C: 12.5, SS: 7.5, '2B': 2.5, '3B
 
 const DECISIONS = ['W', 'L', 'CG', 'SHO', 'SV', 'HLD']
 const PITCHER: [string, (s: StatLine) => string | number][] = [
-  ['W', s => s.pitch.w], ['L', s => s.pitch.l], ['ERA', s => per(s.pitch.r * 27, s.pitch.outs)], ['G', s => s.g], ['GS', s => s.gs],
+  ['W', s => s.pitch.w], ['L', s => s.pitch.l], ['ERA', s => per(earnedRuns(s.pitch) * 27, s.pitch.outs)], ['G', s => s.g], ['GS', s => s.gs],
   ['CG', s => s.pitch.cg], ['SHO', s => s.pitch.sho], ['SV', s => s.pitch.sv], ['HLD', s => s.pitch.hld],
-  ['IP', s => `${Math.floor(s.pitch.outs / 3)}.${s.pitch.outs % 3}`], ['H', s => s.pitch.h], ['R', s => s.pitch.r], ['ER', s => s.pitch.r], // 실책이 없어 ER = R
+  ['IP', s => `${Math.floor(s.pitch.outs / 3)}.${s.pitch.outs % 3}`], ['H', s => s.pitch.h], ['R', s => s.pitch.r], ['ER', s => earnedRuns(s.pitch)],
   ['HR', s => s.pitch.hr], ['BB', s => s.pitch.bb], ['HBP', s => s.pitch.hbp], ['SO', s => s.pitch.k],
   ['WHIP', s => per((s.pitch.h + s.pitch.bb) * 3, s.pitch.outs)], ['K/9', s => per(s.pitch.k * 27, s.pitch.outs)],
 ]
@@ -59,6 +60,7 @@ function remainder(total: StatLine, parts: SeasonLine[]): StatLine {
   const rest = emptyStat()
   rest.g = total.g - parts.reduce((a, p) => a + p.stat.g, 0)
   rest.gs = total.gs - parts.reduce((a, p) => a + p.stat.gs, 0)
+  rest.field = total.field - parts.reduce((a, p) => a + p.stat.field, 0)
   for (const k of Object.keys(emptyBat()) as (keyof StatLine['bat'])[]) rest.bat[k] = (total.bat[k] ?? 0) - parts.reduce((a, p) => a + (p.stat.bat[k] ?? 0), 0)
   for (const k of Object.keys(emptyPitch()) as (keyof StatLine['pitch'])[]) rest.pitch[k] = (total.pitch[k] ?? 0) - parts.reduce((a, p) => a + (p.stat.pitch[k] ?? 0), 0)
   return rest
@@ -86,7 +88,7 @@ export function recordTables(world: World): { head: string[]; tips: Record<strin
     const group = all.filter(l => l.level === level)
     if (!group.length) return []
     const sum = emptyStat()
-    for (const { stat } of group) { sum.g += stat.g; sum.gs += stat.gs; addBatting(sum.bat, stat.bat); addPitching(sum.pitch, stat.pitch) }
+    for (const { stat } of group) { sum.g += stat.g; sum.gs += stat.gs; sum.field += stat.field; addBatting(sum.bat, stat.bat); addPitching(sum.pitch, stat.pitch) }
     return [[level === null ? '구분 전' : label(level), ...cells(sum, level === null)]]
   })
   const team = (id: string) => TEAMS.find(t => t.id === id)?.nameKo ?? id

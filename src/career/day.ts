@@ -50,6 +50,7 @@ function addSplit(world: World, splits: SeasonLine[], level: Level, result: Game
   if (!counted) { s.stat.g++; if (starters.has(id)) s.stat.gs++ }
   if (result.batting[id]) addBatting(s.stat.bat, result.batting[id])
   if (result.pitching[id]) addPitching(s.stat.pitch, result.pitching[id])
+  s.stat.field += result.fieldingChances[id] ?? 0
 }
 
 /** 경기에 나온 선수의 피로·등판 가능일·부상을 반영한다. */

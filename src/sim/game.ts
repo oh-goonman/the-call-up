@@ -20,10 +20,12 @@ export type BattingLine = {
   bb: number; hbp: number; k: number; sb: number; cs: number; sh: number; sf: number; ph: number
   // 세부 지표용(예전 저장에는 없다): 득점권 타수·안타, 좌투 상대 타수·안타, 타구 종류, 강한 타구, 병살
   rab?: number; rh?: number; lab?: number; lh?: number; gb?: number; ld?: number; fb?: number; hard?: number; gidp?: number
+  e?: number   // 내 수비 실책
 }
 export type PitchingLine = { outs: number; h: number; r: number; bb: number; k: number; hr: number; hbp: number; pitches: number; bf: number; w: number; l: number; sv: number; hld: number; cg: number; sho: number
   // lab·lh는 좌타자 상대, ir·irs는 물려받은 주자와 그중 홈인
-  rab?: number; rh?: number; lab?: number; lh?: number; gb?: number; ld?: number; fb?: number; hard?: number; qs?: number; ir?: number; irs?: number }
+  rab?: number; rh?: number; lab?: number; lh?: number; gb?: number; ld?: number; fb?: number; hard?: number; qs?: number; ir?: number; irs?: number
+  ur?: number }   // 비자책 실점(자책점 = r − ur)
 export type GameResult = {
   homeRuns: number; awayRuns: number; innings: number
   batting: Record<string, BattingLine>; pitching: Record<string, PitchingLine>; fieldingChances: Record<string, number>
@@ -62,6 +64,10 @@ export function effectiveFielding(p: Player, pos: Exclude<Position, 'P'>): numbe
 }
 
 const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x))
+
+export const earnedRuns = (p: PitchingLine): number => p.r - (p.ur ?? 0)
+/** 처리할 수 있던 타구를 놓칠 확률. fielding은 포지션 숙련도를 곱한 값 */
+export const errorChance = (fielding: number): number => clamp(0.028 * (1 + (50 - fielding) / 30), 0.006, 0.1)
 const avgBat = (p: Player) => (p.bat.contact + p.bat.power) / 2
 
 const CHANCE_WEIGHTS: Record<BattedBallType, Partial<Record<FieldPosition, number>>> = {
@@ -173,6 +179,9 @@ export function simulateGame(input: GameInput, rng: Rng): GameResult {
     let outs = 0
     const bases: (Player | null)[] = [null, null, null]
     let onMound = f.pitcher // 주자를 두고 올라온 투수를 가려낸다
+    // 비자책 판정: 실책으로 나간 주자, 실책 때의 득점, 실책이 없었으면 끝났을 뒤의 득점
+    const onError = new Set<string>()
+    let errs = 0, errorPlay = false
     const diff = () => b.runs - f.runs
     const walkOff = () => isBottom && inning >= reg && home.runs > away.runs
 
@@ -197,6 +206,7 @@ export function simulateGame(input: GameInput, rng: Rng): GameResult {
       bl(runner).r++
       if (batter) bl(batter).rbi++
       pl(resp).r++
+      if (errorPlay || onError.has(runner.id) || outs + errs >= 3) bump(pl(resp), 'ur')
       if (diff() === 0) winner = loser = null
       else if (diff() === 1) { winner = b.pitcher.id; loser = resp.id } // 이 점수로 앞섰다
       if (walkOff() && !gameOver) { gameOver = true; walkOffKind = homerPlay ? 'HR' : 'other' }
@@ -243,6 +253,7 @@ export function simulateGame(input: GameInput, rng: Rng): GameResult {
           if (!pr) continue
           bases[bi] = pr
           charged.set(pr.id, chargedPitcher(charged, runner, f.pitcher))
+          if (onError.has(runner.id)) onError.add(pr.id); else onError.delete(pr.id)
           const slot = b.order.indexOf(runner)
           if (slot >= 0) b.order[slot] = pr
           b.bench = b.bench.filter(p => p !== pr)
@@ -259,6 +270,7 @@ export function simulateGame(input: GameInput, rng: Rng): GameResult {
       }
 
       const batter = b.order[idx]
+      onError.delete(batter.id)
       if (f.pitcher !== onMound) { bump(pl(f.pitcher), 'ir', bases.filter(Boolean).length); onMound = f.pitcher }
       const lateClose = inning >= reg - 2 && Math.abs(diff()) <= 2
 
@@ -319,16 +331,26 @@ export function simulateGame(input: GameInput, rng: Rng): GameResult {
       const p3 = clutch ? PITCHER_STYLES.s3[f.pitcher.pitchStyles!.s3].clutch : undefined
 
       // 도박형·안정형 야수에게 간 타구는 결과가 바뀔 수 있다. 그런 야수가 없으면 난수를 더 뽑지 않는다
-      let outcome = res.outcome, ballAt: FieldPosition | undefined
+      let outcome: typeof res.outcome | 'E' = res.outcome, ballAt: FieldPosition | undefined, robbed = false
       if (res.bbType && outcome !== 'HR' && f.order.some((p, i) => f.positions[i] !== 'DH' && defenseRun(p))) {
         ballAt = pickWeighted(res.bbType)
         const i = f.positions.indexOf(ballAt), man = f.order[i], style = man && defenseRun(man)
         if (style && outcome !== 'OUT') {
           const reach = style.catch && Math.max(0, style.catch + (effectiveFielding(man, ballAt) - 50) * style.catchPerFielding)
-          if (reach && rng.next() < reach) { outcome = 'OUT'; great.push(man.id) }
+          if (reach && rng.next() < reach) { outcome = 'OUT'; robbed = true; great.push(man.id) }
           else if (style.stretch && outcome !== '3B' && rng.next() < style.stretch) outcome = outcome === '1B' ? '2B' : '3B'
           else if (style.cut && outcome !== '1B' && rng.next() < style.cut) outcome = outcome === '3B' ? '2B' : '1B'
-        } else if (style?.drop && rng.next() < style.drop) outcome = '1B'
+        } else if (style?.drop && rng.next() < style.drop) outcome = 'E'
+      }
+
+      let fielder: Player | undefined
+      if (outcome === 'OUT' || outcome === 'E') {
+        ballAt ??= pickWeighted(res.bbType!)
+        fielder = f.order[f.positions.indexOf(ballAt)]
+        if (fielder) {
+          fieldingChances[fielder.id] = (fieldingChances[fielder.id] ?? 0) + 1
+          if (outcome === 'OUT' && !robbed && rng.next() < errorChance(effectiveFielding(fielder, ballAt as Exclude<Position, 'P'>))) outcome = 'E'
+        }
       }
 
       switch (outcome) {
@@ -398,12 +420,18 @@ export function simulateGame(input: GameInput, rng: Rng): GameResult {
           charged.set(batter.id, f.pitcher)
           break
         }
+        case 'E': { // 타자는 1루, 주자는 한 베이스씩. 안타도 타점도 아니다
+          line.ab++; errs++; errorPlay = true
+          if (fielder) bump(bl(fielder), 'e')
+          const [r1, r2, r3] = bases
+          if (r3) score(r3, null)
+          bases.splice(0, 3, batter, r1, r2)
+          charged.set(batter.id, f.pitcher); onError.add(batter.id)
+          errorPlay = false
+          break
+        }
         case 'OUT': {
           const before = outs
-          const pos = ballAt ?? pickWeighted(res.bbType!)
-          const fielder = f.order[f.positions.indexOf(pos)]
-          if (fielder) fieldingChances[fielder.id] = (fieldingChances[fielder.id] ?? 0) + 1
-
           if (res.bbType === 'FB' && bases[2] && before < 2 &&
             rng.next() < clamp((0.7 + (bases[2].bat.speed - 50) * 0.004) * (b3?.sacFly ?? 1), 0, 0.98)) {
             line.sf++; recordOut()
@@ -451,7 +479,7 @@ export function simulateGame(input: GameInput, rng: Rng): GameResult {
   /** MLB 기록 규칙의 승·패·세이브·홀드·완투·완봉. 블론세이브는 적지 않는다 */
   function decide(s: Side, other: Side) {
     const starter = s.used[0].p, last = s.used.at(-1)!
-    if (pl(starter).outs >= 18 && pl(starter).r <= 3) pl(starter).qs = 1
+    if (pl(starter).outs >= 18 && earnedRuns(pl(starter)) <= 3) pl(starter).qs = 1
     if (s.used.length === 1 && !input.resume) { pl(starter).cg = 1; if (other.runs === 0) pl(starter).sho = 1 }
     if (s.runs < other.runs) { credit(loser!, 'l'); return }
     // 선발은 5이닝(7이닝 경기는 4이닝)을 채워야 승리. 못 채우면 가장 오래 던진 구원 투수
