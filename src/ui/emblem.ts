@@ -38,6 +38,13 @@ export const logoUrl = (teamId: string): string => `https://www.mlbstatic.com/te
 const badge = (teamId: string): HTMLElement =>
   h('span', { className: 'emblem', style: `background: ${TEAM_COLOR[teamId]}`, 'aria-hidden': 'true' }, teamId)
 
+/** 리그 전체 소식의 프로필. 구단 로고처럼 받아 오고, 못 받으면 글자로 바꾼다. */
+export function leagueAvatar(): HTMLElement {
+  const fallback = () => h('span', { className: 'avatar', 'aria-hidden': 'true' }, 'MLB')
+  const img = h('img', { className: 'avatar league', src: 'https://www.mlbstatic.com/team-logos/league-on-light/1.svg', alt: '', referrerPolicy: 'no-referrer', onerror: () => img.replaceWith(fallback()) })
+  return img
+}
+
 /** 옆에 팀 이름이 있으므로 화면 읽기에서는 건너뛴다. 오프라인처럼 로고를 못 받으면 약자 엠블럼으로 바꾼다. */
 export function emblem(teamId: string): HTMLElement {
   const img = h('img', { className: 'logo', src: logoUrl(teamId), alt: '', referrerPolicy: 'no-referrer', onerror: () => img.replaceWith(badge(teamId)) })

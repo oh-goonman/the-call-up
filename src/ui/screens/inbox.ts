@@ -4,15 +4,15 @@ import { h } from '../dom'
 import { formatDate, formatNpcRows, inboxItems, tweetOf } from '../format'
 
 /** 게시글 카드 하나 */
-export function post(name: string, handle: string, when: string, ...body: (HTMLElement | null)[]): HTMLElement {
+export function post(name: string, handle: string, when: string, avatar: HTMLElement | null, ...body: (HTMLElement | null)[]): HTMLElement {
   return h('li', { className: 'tweet' },
-    h('span', { className: 'avatar', 'aria-hidden': 'true' }, [...name][0]),
+    avatar ?? h('span', { className: 'avatar', 'aria-hidden': 'true' }, [...name][0]),
     h('div', {}, h('div', { className: 'by' }, h('b', {}, name), h('span', {}, `${handle} · ${when}`)), ...body))
 }
 
 function tweet(w: World, n: NewsItem): HTMLElement {
   const t = tweetOf(w, n)
-  return post(t.name, t.handle, `${n.year}년 ${formatDate(n.dayIndex)}`,
+  return post(t.name, t.handle, `${n.year}년 ${formatDate(n.dayIndex)}`, null,
     h('p', {}, t.body),
     t.popularity ? h('span', { className: 'pop' }, `인기도 ${t.popularity}`) : null)
 }

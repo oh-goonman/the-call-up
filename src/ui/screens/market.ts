@@ -2,7 +2,7 @@ import { weekDate } from '../../career/agenda'
 import { TEAMS } from '../../data/teams'
 import type { Ctx } from '../app'
 import { h, table } from '../dom'
-import { withEmblem } from '../emblem'
+import { leagueAvatar, withEmblem } from '../emblem'
 import { faRows, formatDate, formatSalary, marketPosts, payrollRows, type MarketPost } from '../format'
 import { post } from './inbox'
 
@@ -22,7 +22,7 @@ export function renderMarket(ctx: Ctx): HTMLElement {
   const team = (id: string | null, none: string) => (id ? withEmblem(id, name(id)) : none)
   const news = () => {
     const posts = marketPosts(w)
-    return posts.length ? h('div', { className: 'scroll' }, h('ul', { className: 'news' }, ...posts.map(n => post('이적 속보', '@transfer_wire', when(n),
+    return posts.length ? h('div', { className: 'scroll' }, h('ul', { className: 'news' }, ...posts.map(n => post('이적 속보', '@transfer_wire', when(n), leagueAvatar(),
       h('p', {}, n.body),
       n.lines.length ? h('details', {}, h('summary', {}, '보기'), h('ul', {}, ...n.lines.map(t => h('li', {}, t)))) : null)))) : h('p', {}, '이적 소식이 없습니다.')
   }
