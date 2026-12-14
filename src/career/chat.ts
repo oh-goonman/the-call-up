@@ -4,6 +4,7 @@ import { CHAT_LINES } from './chat-lines'
 import type { CareerEvent } from './events'
 import { absDay, roll, trustHigh } from './form'
 import { addUsage, nextGameDay } from './lineup'
+import { PLAN_NAME, type Plan } from './role'
 import { addRisk } from './medical'
 import { openTalk } from './negotiation'
 import { addPopularity } from './style'
@@ -19,7 +20,7 @@ export type TopicId =
   | 'media.interview' | 'media.controversy'
   | 'medical.injury' | 'medical.rehab' | 'medical.fatigue' | 'medical.checkup'
   | 'front.notice' | 'front.review' | 'front.trade'
-  | 'debut.number' | 'debut.hello' | 'debut.strength' | 'debut.goal' | 'meet.role' | 'meet.plan'
+  | 'debut.number' | 'debut.hello' | 'debut.strength' | 'debut.goal' | 'meet.team'
 export type Chat = { id: string; topic: TopicId; role: NpcRole; title: string; facts: string; line: string | null; ctx: Record<string, number | string>; club?: ClubKey }
 export type ChatOption = { id: string; label: string; auto?: true }
 type Topic = {
@@ -51,6 +52,17 @@ const hurt = (w: World) => {
   return injury && care ? { injury, care } : null
 }
 
+/** 육성 계획의 효과. 실전 투입은 라인업이 출전을 늘려 주니 여기서는 할 일이 없다 */
+function startPlan(w: World, plan: Plan, ctx: Chat['ctx']): void {
+  const every = (n: number, days: number) => Array.from({ length: Math.ceil(days / n) }, (_, i) => until(w, i * n))
+  if (plan === 'develop') { addUsage(w, { sit: every(D.sitEvery, D.planDays) }); boost(w, 'all', D.planDays) }
+  else if (plan === 'rebuild') { addUsage(w, { sit: every(D.rebuildEvery, D.days) }); boost(w, ctx.weak as Rating, D.planDays) }
+  else if (plan === 'convert') {
+    if (isPitcher(w)) { boost(w, 'stamina', D.planDays); mine(w).exp.stamina = (mine(w).exp.stamina ?? 0) + D.stamina }
+    else if (ctx.pos && !mine(w).practice.includes(ctx.pos as FieldPosition)) mine(w).practice.push(ctx.pos as FieldPosition)
+  }
+}
+
 /** 기자회견의 세 태도. 인기와 신뢰 가운데 무엇을 얻을지 고른다 */
 const press = (humble: string, confident: string, team: string, effect: Record<'humble' | 'confident' | 'team', Partial<Record<'pop' | 'manager' | 'front' | 'media', number>>>): Topic => ({
   role: 'media', title: '기자회견', light: false, cool: null,
@@ -74,32 +86,16 @@ export const TOPICS: Record<TopicId, Topic> = {
     { humble: { manager: 2 }, confident: { pop: 2, media: 2 }, team: { front: 1, media: 1 } }),
   'debut.goal': press('한 단계씩 올라가는 것이 목표입니다.', '올해 안에 빅리그 무대를 밟겠습니다.', '팀이 우승하는 데 보탬이 되겠습니다.',
     { humble: { manager: 1, front: 1 }, confident: { pop: 3, front: 1, manager: -1 }, team: { pop: 1, manager: 1, front: 1 } }),
-  'meet.role': {
+  'meet.team': {
     role: 'manager', title: '면담', light: false, cool: null,
-    options: (w, { ctx }) => [
-      ...opts(['follow', '방침에 따르겠습니다. 맡겨 주신 자리에서 시작하겠습니다.', true])(),
-      ...(ctx.stance === 'regular' ? [] : opts(['start', isPitcher(w) ? '선발로 던지고 싶습니다. 기회를 주시면 증명하겠습니다.' : '선발로 뛰고 싶습니다. 기회를 주시면 증명하겠습니다.'])()),
-      ...opts(['slow', '천천히 배우고 싶습니다. 당분간은 훈련에 더 힘을 쓰겠습니다.'])(),
-    ],
+    options: (_, { ctx }) => opts(['follow', '따르겠습니다', true],
+      ...(Object.keys(PLAN_NAME) as Plan[]).filter(x => x !== ctx.plan).map(x => [x, `${PLAN_NAME[x]} 계획을 원합니다`] as [string, string]))(),
     apply(w, { ctx }, id) {
+      let plan = ctx.plan as Plan
       if (id === 'follow') adjustTrust(w, 'manager', N.accept)
-      else if (id === 'start') {
-        if (ctx.stance === 'platoon') addUsage(w, { start: until(w, D.days) })
-        else adjustTrust(w, 'manager', N.refused)
-      } else {
-        const sit = Array.from({ length: Math.ceil(D.days / D.sitEvery) }, (_, i) => until(w, i * D.sitEvery))
-        addUsage(w, { sit })
-        boost(w, 'all', D.days)
-      }
-    },
-  },
-  'meet.plan': {
-    role: 'manager', title: '면담', light: false, cool: null,
-    options: (w) => opts(['weak', '약점부터 메우겠습니다.', true], ['strong', '강점을 확실한 무기로 만들겠습니다.'], ['widen', isPitcher(w) ? '체력을 키워 긴 이닝을 준비하겠습니다.' : '다른 수비 위치도 익혀 보겠습니다.'])(),
-    apply(w, { ctx }, id) {
-      if (id !== 'widen') return boost(w, ctx[id] as Rating, D.planDays)
-      if (isPitcher(w)) { boost(w, 'stamina', D.planDays); mine(w).exp.stamina = (mine(w).exp.stamina ?? 0) + D.stamina }
-      else if (ctx.pos && !mine(w).practice.includes(ctx.pos as FieldPosition)) mine(w).practice.push(ctx.pos as FieldPosition)
+      else if (trustHigh(w, 'manager')) { plan = id as Plan; if (w.me.role) w.me.role.plan = plan }
+      else adjustTrust(w, 'manager', N.refused)
+      startPlan(w, plan, ctx)
     },
   },
   'usage.bench': {

@@ -1,4 +1,4 @@
-import { TEAMS, teamDisplayName } from '../data/teams'
+import { LEVELS, TEAMS, teamDisplayName } from '../data/teams'
 import { NAMES } from '../data/names'
 import { npcOf } from '../npc/state'
 import { createRng, hashSeed, pick, randInt } from '../sim/rng'
@@ -7,35 +7,77 @@ import { RATING_KO } from './decisions'
 import { ADJACENT_SKILL, LEVEL_MEAN } from './generate'
 import { buildSideFrom, rotationOf } from './lineup'
 import { overall } from './overall'
+import { levelPerfBonus, perfBonus } from './perf'
+import type { Plan, Role } from './role'
 import { BACKUP_GAP, POSITION_KO } from './rules'
 import { weakestRatings } from './training'
 import { clubKey, type World } from './world'
 
-export type Stance = 'regular' | 'platoon' | 'backup'
+export type Reason = 'debut' | 'season' | 'moved' | 'promoted' | 'demoted' | 'waiver' | 'injury' | 'slump'
+type Verdict = { role: Role; plan: Plan }
+const v = (role: Role, plan: Plan): Verdict => ({ role, plan })
 
-const YOUNG = 23
-const STANCE_LINE: Record<'hit' | 'pitch', Record<Stance, string>> = {
-  hit: { regular: '주전으로 시작합니다. 믿고 내보낼 테니 자리를 지켜 주세요.', platoon: '당분간은 번갈아 내보내겠습니다. 기회는 분명히 갑니다.', backup: '처음에는 벤치와 대타로 시작합니다. 준비해 두고 있으세요.' },
-  pitch: { regular: '선발 로테이션에 넣겠습니다. 한 자리를 맡아 주세요.', platoon: '불펜에서 시작하면서 선발을 준비합시다.', backup: '우선 불펜에서 던지겠습니다. 짧은 이닝부터 확실히 막아 주세요.' },
+const YOUNG = 23, VETERAN = 33, OLD = 36
+const GREAT = 6            // 레벨 평균 + 성적 보정이 이만큼이고 그 자리 1위면 전력 핵심
+const PERF_POINTS = 1.5    // 성적 점수(−4~4) 1점이 능력치 몇 점인가. 표본이 적으면 점수가 0에 가깝다
+const SLUMP = -2, DOMINANT = 2
+const TOP_ROUND = 3, BIG_BONUS_K = 1000
+
+const mates = (world: World) => world.clubs[clubKey(world.me.teamId, world.me.level)]
+  .filter(id => id !== world.me.playerId && world.status[id].il === null).map(id => world.players[id])
+  .filter(x => x.position === world.players[world.me.playerId].position).sort((a, b) => overall(b) - overall(a))
+
+/** 첫 입단은 보여 준 것이 없으니 입단 방식·나이·능력치로만 본다. 전력 핵심은 없다 */
+function judgeDebut(world: World): Verdict {
+  const { entry, playerId, level } = world.me, p = world.players[playerId], good = overall(p) >= LEVEL_MEAN[level]
+  if (entry.kind === 'draft') {
+    const top = entry.round <= TOP_ROUND
+    if (p.age <= 20) return top ? v('prospect', 'develop') : good ? v('prospect', 'play') : v('specialist', 'develop')
+    return good ? v('ready', 'play') : top ? v('prospect', 'develop') : v('specialist', 'convert')
+  }
+  if (entry.kind === 'intl') {
+    if (p.age <= 18) return entry.bonusK >= BIG_BONUS_K ? v('prospect', 'develop') : good ? v('prospect', 'play') : v('specialist', 'develop')
+    if (good) return v('ready', 'play')
+    return p.age <= 22 ? v('prospect', 'develop') : v('specialist', 'convert')
+  }
+  return good ? v('ready', 'play') : p.age < 30 ? v('specialist', 'convert') : v('specialist', 'play')
 }
 
-/** 팀 사정과 잠재력. 방침은 실제 라인업이 짜이는 방식과 맞춘다 */
-function situation(world: World): { stance: Stance; facts: string } {
-  const { me } = world, p = world.players[me.playerId], ids = world.clubs[clubKey(me.teamId, me.level)]
-  const mine = Math.round(overall(p))
-  const potential = mine >= LEVEL_MEAN[me.level] + 2 ? '당장 쓸 선수' : p.age <= YOUNG ? '키울 선수' : '시간이 필요한 선수'
-  if (p.position === 'P') {
-    const rotation = rotationOf(world, ids), inIt = rotation.some(x => x.id === p.id)
-    const stance: Stance = inIt ? 'regular' : p.age <= YOUNG ? 'platoon' : 'backup'
-    const others = rotation.filter(x => x.id !== p.id).map(x => x.name).join(', ')
-    return { stance, facts: `선발 로테이션 동료: ${others}\n내 체력 ${p.pitch!.stamina}, 감독의 평가: ${potential}` }
+/** 겪은 일이 먼저, 그다음 노쇠·자리, 마지막이 나이와 실력(성적 포함) */
+export function judge(world: World, reason: Reason): Verdict {
+  if (reason === 'debut') return judgeDebut(world)
+  const { me } = world, p = world.players[me.playerId], st = world.status[me.playerId], prev = me.role?.role
+  const score = levelPerfBonus(world, p.id), strength = overall(p) - LEVEL_MEAN[me.level] + PERF_POINTS * score
+  const rival = mates(world)[0], good = strength >= 0, young = p.age <= YOUNG
+  const great = strength >= GREAT && (!rival || overall(p) >= overall(rival))
+  const blocked = p.position !== 'P' && !!rival && overall(rival) - overall(p) > BACKUP_GAP
+
+  if (reason === 'injury') return v(p.age >= OLD ? 'specialist' : prev ?? (good ? 'ready' : young ? 'prospect' : 'specialist'), 'rebuild')
+  if (reason === 'waiver') return v(st.outrighted && me.role?.teamId === me.teamId ? 'specialist' : good ? 'ready' : young ? 'prospect' : 'specialist', 'rebuild')
+  if (reason === 'demoted') return v(prev === 'core' ? 'ready' : prev === 'ready' ? (young ? 'prospect' : 'specialist') : prev ?? 'specialist', 'rebuild')
+  if (reason === 'slump') {
+    if (prev === 'specialist') return v('specialist', 'convert')
+    return v(prev === 'core' ? 'ready' : prev === 'prospect' || young ? 'prospect' : 'specialist', 'rebuild')
   }
-  const rival = ids.map(id => world.players[id]).filter(x => x.id !== p.id && x.position === p.position).sort((a, b) => overall(b) - overall(a))[0]
-  const behind = rival ? Math.round(overall(rival)) - mine : -99
-  const inLineup = buildSideFrom(world, ids, me.teamId, world.dayIndex).lineup.some(s => s.player.id === p.id)
-  const stance: Stance = behind >= 1 && behind <= BACKUP_GAP ? 'platoon' : inLineup ? 'regular' : 'backup'
-  const versus = rival ? `${POSITION_KO[p.position]} 경쟁자 ${rival.name}(종합 ${Math.round(overall(rival))}), 나(종합 ${mine})` : `${POSITION_KO[p.position]} 자리에는 경쟁자가 없습니다`
-  return { stance, facts: `${versus}\n감독의 평가: ${potential}` }
+  if (st.rule5) return v('specialist', 'play')
+  if (p.age >= VETERAN) return great ? v('core', 'play') : good ? v('ready', 'convert') : v('specialist', 'play')
+  if (great) return v('core', 'play')
+  if (reason === 'promoted' && me.level === 'MLB' && st.mlbDays < 10) return v(young ? 'prospect' : 'specialist', 'play')
+  if (reason === 'promoted' && me.level !== 'MLB' && score >= DOMINANT) return v('ready', 'play')
+  if (good) return blocked ? v('ready', 'convert') : v('ready', 'play')
+  return young ? v('prospect', 'develop') : p.age < 30 ? v('specialist', 'convert') : v('specialist', 'play')
+}
+
+/** 면담을 다시 할 까닭. 없으면 null */
+export function reviewReason(world: World): Reason | null {
+  const { me } = world, role = me.role
+  if (world.status[me.playerId].injury) return null // 돌아온 뒤에 한다
+  if (!role) return me.review ? 'season' : null
+  if (me.setback) return me.setback
+  if (role.year !== world.year) return 'season'
+  const step = LEVELS.indexOf(me.level) - LEVELS.indexOf(role.level)
+  if (step) return step > 0 ? 'promoted' : 'demoted'
+  return role.slump !== world.year && perfBonus(world, me.playerId) <= SLUMP ? 'slump' : null
 }
 
 /** 구단이 어떻게 왔는지에 맞춘 감독의 첫마디. 내 소식의 문구로 가른다 */
@@ -46,18 +88,24 @@ function greeting(world: World): string {
   return '여기서 다시 시작합시다.'
 }
 
-/** 감독 면담: 기용 방침과 육성 계획. hello를 주면 그 말로 시작한다 */
-export function queueMeeting(world: World, hello = greeting(world)): Chat[] {
-  const p = world.players[world.me.playerId], isP = p.position === 'P'
-  const { stance, facts } = situation(world)
-  const role = queueChat(world, 'meet.role', `감독 면담: 기용 방침\n${facts}`, { stance })
-  role.line = `${hello} ${STANCE_LINE[isP ? 'pitch' : 'hit'][stance]}`
+/** 감독 면담: 방침과 계획을 정해 알려 준다. hello를 주면 그 말로 시작한다 */
+export function queueMeeting(world: World, reason: Reason, hello = greeting(world)): Chat[] {
+  const { me } = world, p = world.players[me.playerId], isP = p.position === 'P'
+  const verdict = judge(world, reason), slump = reason === 'slump' || perfBonus(world, p.id) <= SLUMP ? world.year : me.role?.slump
+  me.role = { ...verdict, teamId: me.teamId, level: me.level, year: world.year, ...(slump && { slump }) }
+  delete me.setback; delete me.review
+
+  const score = (x: typeof p) => `${x.name}(종합 ${Math.round(overall(x))})`, mine = `나(종합 ${Math.round(overall(p))})`
+  const rival = isP ? undefined : mates(world)[0]
+  const spot = POSITION_KO[p.position as keyof typeof POSITION_KO]
+  const versus = isP ? `선발 투수진: ${rotationOf(world, world.clubs[clubKey(me.teamId, me.level)], p.id).map(score).join(', ')}\n${mine}`
+    : rival ? `${spot} 경쟁자 ${score(rival)}, ${mine}` : `${spot} 자리에는 경쟁자가 없습니다`
   const order = weakestRatings(p), weak = order[0], strong = order.at(-1)!
   const primary = p.position === 'DH' || p.position === 'P' ? '1B' : p.position
   const pos = Object.entries(ADJACENT_SKILL[primary]).sort((a, b) => b[1] - a[1])[0][0]
-  const plan = queueChat(world, 'meet.plan', `감독 면담: 육성 계획\n강점은 ${RATING_KO[strong]}, 약점은 ${RATING_KO[weak]}\n역할을 넓힌다면: ${isP ? '체력(선발 준비)' : `${POSITION_KO[pos as keyof typeof POSITION_KO]} 연습`}`, { weak, strong, pos, pitcher: isP ? 1 : 0 })
-  plan.line = `${RATING_KO[strong]} 쪽은 좋게 봤습니다. 처음 두 달은 어디에 힘을 쓸까요?`
-  return [role, plan]
+  const chat = queueChat(world, 'meet.team', `${versus}\n강점은 ${RATING_KO[strong]}, 약점은 ${RATING_KO[weak]}`, { ...verdict, weak, pos })
+  chat.line = hello
+  return [chat]
 }
 
 /** 구단 수뇌부의 한마디: 영입 배경과 당부 */
@@ -98,7 +146,7 @@ function queueCeremony(world: World): Chat[] {
 export type Welcome = { notice?: string; chats: Chat[] }
 
 /**
- * 아침 일정 앞에 끼울 것. 새 게임의 첫날은 입단식과 면담, 구단이 바뀐 뒤 첫 아침은 면담. 없으면 null.
+ * 아침 일정 앞에 끼울 것. 새 게임의 첫날은 입단식과 면담, 구단이 바뀌거나 처지가 달라진 뒤 첫 아침은 면담. 없으면 null.
  * 바뀐 것이 없으면 월드를 건드리지 않는다(화면을 열기만 해도 결과가 달라지면 안 된다).
  */
 export function welcomeOf(world: World): Welcome | null {
@@ -106,9 +154,11 @@ export function welcomeOf(world: World): Welcome | null {
   if (me.debut) {
     delete me.debut; me.metTeam = me.teamId
     const notice = welcome(world)
-    return { notice, chats: [...queueCeremony(world), ...queueMeeting(world, '반갑습니다.')] }
+    return { notice, chats: [...queueCeremony(world), ...queueMeeting(world, 'debut', '반갑습니다.')] }
   }
-  if (me.metTeam === undefined || me.metTeam === me.teamId) return null
+  if (me.metTeam === undefined) return null
+  const reason = me.metTeam !== me.teamId ? (me.setback === 'waiver' ? 'waiver' : 'moved') : reviewReason(world)
+  if (!reason) return null
   me.metTeam = me.teamId
-  return { chats: queueMeeting(world) }
+  return { chats: queueMeeting(world, reason, reason === 'moved' || reason === 'waiver' ? greeting(world) : '잠깐 얘기 좀 합시다.') }
 }

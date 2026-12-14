@@ -1,12 +1,10 @@
 import { canPlay, currentItem, fastAgenda, openDay, resolveItem } from '../../src/career/agenda'
-import { answerChat, chatLine, TOPICS } from '../../src/career/chat'
-import { queueMeeting } from '../../src/career/debut'
+import { chatLine, TOPICS } from '../../src/career/chat'
 import { ruleDecisions } from '../../src/career/decisions'
-import { absDay } from '../../src/career/form'
 import { swapPlayers } from '../../src/career/roster'
 import { rosterRows } from '../../src/ui/format'
 import { npcOf } from '../../src/npc/state'
-import { newWorld, pitcherInput } from './fixtures'
+import { newWorld } from './fixtures'
 
 type W = ReturnType<typeof newWorld>
 const topics = (w: W) => w.agenda!.items.map(i => i.ref === 'debut' ? 'debut' : i.ref?.split(':')[1] ?? i.kind)
@@ -20,10 +18,10 @@ async function finish(w: W): Promise<void> {
   await openDay(w, ruleDecisions)
 }
 
-test('첫날은 입단식, 착용식, 기자회견 셋, 면담 둘을 끝내야 나머지 일정이 붙는다', async () => {
+test('첫날은 입단식, 착용식, 기자회견 셋, 면담을 끝내야 나머지 일정이 붙는다', async () => {
   const w = debutant()
   await openDay(w, ruleDecisions)
-  expect(topics(w)).toEqual(['debut', 'debut.number', 'debut.hello', 'debut.strength', 'debut.goal', 'meet.role', 'meet.plan'])
+  expect(topics(w)).toEqual(['debut', 'debut.number', 'debut.hello', 'debut.strength', 'debut.goal', 'meet.team'])
   expect(w.agenda!.planned).toBe(false); expect(canPlay(w)).toBe(false)
   const text = w.agenda!.items[0].text
   expect(text).toContain('단장'); expect(text).toContain('스카우트'); expect(text).toContain('잘 부탁'); expect(text).toContain(npcOf(w, 'manager').name)
@@ -42,48 +40,15 @@ test('끝내기 전에는 빠른 진행을 할 수 없다', async () => {
 test('새 게임 표시가 없는 저장은 입단식이 없고, 구단이 바뀌면 다음 아침에 면담만 한다', async () => {
   const w = newWorld(1)
   await openDay(w, ruleDecisions)
-  expect(topics(w)).not.toContain('meet.role')
+  expect(topics(w)).not.toContain('meet.team')
   const me = w.players[w.me.playerId]
   const other = Object.keys(w.clubs).find(k => k.endsWith(`:${w.me.level}`) && !k.startsWith(`${w.me.teamId}:`))!
   swapPlayers(w, w.me.playerId, w.clubs[other].find(id => w.players[id].position === me.position)!)
   delete w.agenda
   await openDay(w, ruleDecisions)
-  expect(topics(w)).toEqual(['meet.role', 'meet.plan'])
+  expect(topics(w)).toEqual(['meet.team'])
   await finish(w)
   delete w.agenda
   await openDay(w, ruleDecisions)
-  expect(topics(w)).not.toContain('meet.role')
-})
-test('선발 요청은 차이가 작으면 4주 선발, 크면 거절. 천천히는 출전을 줄이고 훈련 효과가 오른다', () => {
-  const ask = (stance: string, id: string) => {
-    const w = newWorld(1)
-    queueMeeting(w)
-    const chat = w.me.chats!.find(c => c.topic === 'meet.role')!
-    chat.ctx.stance = stance
-    const before = npcOf(w, 'manager').trust
-    answerChat(w, chat.id, id)
-    return { w, trust: npcOf(w, 'manager').trust - before }
-  }
-  const yes = ask('platoon', 'start')
-  expect(yes.w.me.usage!.start).toBe(absDay(yes.w) + 28)
-  const no = ask('backup', 'start')
-  expect(no.w.me.usage).toBeUndefined(); expect(no.trust).toBeLessThan(0)
-  const slow = ask('regular', 'slow')
-  expect(slow.w.me.usage!.sit!.length).toBeGreaterThan(5)
-  expect(slow.w.me.boosts![0]).toMatchObject({ rating: 'all', until: absDay(slow.w) + 28 })
-  expect(ask('backup', 'follow').trust).toBeGreaterThan(0)
-  const w = newWorld(1); queueMeeting(w)
-  const opts = (stance: string) => { const c = w.me.chats!.find(x => x.topic === 'meet.role')!; c.ctx.stance = stance; return TOPICS['meet.role'].options(w, c).map(o => o.id) }
-  expect(opts('regular')).toEqual(['follow', 'slow']); expect(opts('platoon')).toEqual(['follow', 'start', 'slow'])
-})
-test('육성 계획은 8주 동안 고른 능력의 훈련 효과를 올린다', () => {
-  for (const input of [undefined, pitcherInput]) for (const id of ['weak', 'strong', 'widen']) {
-    const w = newWorld(1, input)
-    queueMeeting(w)
-    const chat = w.me.chats!.find(c => c.topic === 'meet.plan')!
-    answerChat(w, chat.id, id)
-    if (id !== 'widen') expect(w.me.boosts![0]).toMatchObject({ rating: chat.ctx[id], until: absDay(w) + 56 })
-    else if (input) expect(w.me.boosts![0].rating).toBe('stamina')
-    else expect(w.status[w.me.playerId].practice).toHaveLength(1)
-  }
+  expect(topics(w)).not.toContain('meet.team')
 })

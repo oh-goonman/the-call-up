@@ -88,7 +88,7 @@ export function mountApp(root: HTMLElement, store: KeyValueStore): void {
   const endQuiet = async () => { const events = await finishQuietDay(world!, decide()); if (events) take(events) }
   const ctxOf = (): Ctx => ({
     world, store, ui, settings, router, setSettings: s => { settings = sanitizeSettings(s); saveSettings(store, settings) }, go, refresh: render, say: m => { ui.message = m; render() },
-    setWorld: w => { world = w; take(); ui.fieldingPos = undefined },
+    setWorld: w => { world = w; if (w && !w.me.role && !w.me.debut) w.me.review = true; take(); ui.fieldingPos = undefined },
     run,
     // 화면이 자동으로 부른다. 직전 진행의 요약·이벤트는 남긴다
     openDay: () => run(open),

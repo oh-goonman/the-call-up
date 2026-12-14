@@ -46,6 +46,7 @@ export function fromJson(text: string): LoadResult {
   if (!Object.values(clubs).every(ids => Array.isArray(ids) && ids.every(id => typeof id === 'string' && id in players))) return { ok: false, reason: 'invalid' }
   const world = raw as unknown as World
   if (world.offseasonWeeks !== OFFSEASON.weeks) toWeekly(world)
+  if (world.me.chats) world.me.chats = world.me.chats.filter(c => !['meet.role', 'meet.plan'].includes(c.topic as string)) // 둘로 나뉘어 있던 옛 면담
   world.me.metTeam ??= world.me.teamId // 예전 저장은 지금 감독을 이미 만난 것으로 본다
   world.me.agent = { ...myAgent(0, world.me.agent.tier ?? 0), name: world.me.agent.name } // 에이전트를 고르던 저장도 지금 조건으로
   world.schedule = buildSchedule(createRng(world.scheduleSeed), world.calendar, world.year)

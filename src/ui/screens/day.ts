@@ -22,7 +22,9 @@ import { h } from '../dom'
 import { choiceBody, talkBody } from '../talk-panel'
 import { dropdown } from '../dropdown'
 import { aflEmblem, emblem, nationEmblem } from '../emblem'
-import { ACTION_KO, AXIS5_KO, AXIS_KO, choiceView, contractItems, dayRows, dayAction, dayHeader, fieldingOptions, formatBatLine, formatDate, formatPitchLine, intlHeader, NATIONALITY_KO, nationalTeam, nationalTeamName, needsOpenDay, routineKinds, serviceLabel, contractLine, dayNotices } from '../format'
+import { ACTION_KO, AXIS5_KO, AXIS_KO, choiceView, contractItems, dayRows, dayAction, dayHeader, fieldingOptions, formatBatLine, formatDate, formatPitchLine, intlHeader, NATIONALITY_KO, nationalTeam, nationalTeamName, needsOpenDay, routineKinds, serviceLabel, contractLine, dayNotices, roleChips } from '../format'
+import { activeRole } from '../../career/role'
+import { chipRow } from '../chips'
 
 const KINDS = Object.keys(ACTION_KO) as MyAction['kind'][]
 const TRAIN: MyAction['kind'][] = ['batting', 'fielding', 'conditioning', 'pitching', 'rest']
@@ -126,6 +128,7 @@ function itemPanel(ctx: Ctx, a: Agenda, item: AgendaItem): HTMLElement {
     // 그날 경기 결과와 내 성적은 경기 일정에서만 보여 준다
     item.kind === 'game' ? lastResult(a.report, a.intl === undefined ? undefined : intlHeader(w, a.intl)?.split(' · ')[0], a.items.filter(i => i.kind === 'game').indexOf(item), [w.me.teamId, `intl-${w.players[w.me.playerId].nationality}`, ...(w.afl ? [aflTeamId(w.afl.mine)] : [])]) : null,
     chat ? h('p', {}, `“${chatLine(chat)}”`) : null,
+    chat?.topic === 'meet.team' ? chipRow(roleChips(chat.ctx)) : null,
     item.roster ? rosterTable(item.roster) : null,
     item.kind === 'training' && !current && a.action ? h('p', { className: 'note' }, `선택: ${ACTION_KO[a.action.kind]}`) : null,
     current && item.kind === 'training' ? trainingPicker(ctx, a) : null,
@@ -287,6 +290,7 @@ export function renderDay(ctx: Ctx): HTMLElement {
 
   return h('main', {},
     h('h2', {}, dayHeader(w), h('small', { className: 'who' }, `${me.name} · ${me.position === 'P' ? '투수' : POSITION_KO[me.position]} · ${me.age}세`)),
+    chipRow(roleChips(activeRole(w) ?? {})),
     ...status,
     playing ? h('div', { className: 'row' }, h('button', { id: 'finish-intl', disabled: ctx.ui.busy || unfinished, onclick: () => ctx.finishIntl() }, w.afl ? 'AFL 끝까지' : '대회 끝까지')) : null,
     agenda ? agendaView(ctx, agenda, mustSign, notices) : idle(),

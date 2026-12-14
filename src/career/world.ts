@@ -1,3 +1,4 @@
+import type { RoleState } from './role'
 import type { AflRecord, AflState } from './afl'
 import { createRng, hashSeed, pick, rngFromState, type Rng } from '../sim/rng'
 import { LEVELS, TEAMS, teamDisplayName, type Level } from '../data/teams'
@@ -126,6 +127,9 @@ export type MyState = {
   earningsK: number
   debut?: true                              // 새 게임의 첫 아침: 입단식과 면담을 한다
   metTeam?: string                          // 감독 면담을 한 구단
+  role?: RoleState                          // 감독이 정한 기용 방침·육성 계획
+  setback?: 'injury' | 'waiver'             // 다음 면담에서 먼저 보는 일
+  review?: true                             // 방침이 없는 예전 저장: 다음 아침에 면담한다
   number?: number                           // 등번호
   entry: Entry
   payments: { year: number; amountK: number }[]   // 앞으로 받을 계약금·유예분(수수료 떼기 전)

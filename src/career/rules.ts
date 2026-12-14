@@ -178,7 +178,7 @@ export const TALK = {
   effectDays: 14,
   trainingMult: 1.5,
   cool: { usage: 14, short: 14, long: 60, tech: 30, position: 21, interview: 5, controversy: 45, trade: 90 },  // 같은 주제 재발 방지(일). 훈련 방향은 주기가 따로
-  debut: { days: 28, sitEvery: 3, planDays: 56, stamina: 300 },   // 입단·이적 면담
+  debut: { days: 28, sitEvery: 3, rebuildEvery: 4, planDays: 56, stamina: 300 },   // 입단·이적 면담
 
   answer: {                                                       // 대답의 효과. 음수는 줄어든다
     accept: 2, refused: -3, lower: 3, ownForm: -4, boast: -2, honest: -3, cover: 3, popularity: 3, ownUpPop: -2, deflect: -3, deflectPop: 2,

@@ -62,6 +62,7 @@ export function resolveWaivers(world: World, o: { all?: boolean } = {}): { claim
 export function settleWaivers(world: World, note: (kind: CareerEvent['kind'], text: string, from?: CareerEvent['from']) => void, o: { all?: boolean } = {}): void {
   const st = world.status[world.me.playerId], again = st.outrighted
   const wv = resolveWaivers(world, o)
+  if (wv.claimed.some(c => c.id === world.me.playerId) || wv.outrighted.includes(world.me.playerId)) world.me.setback = 'waiver'
   if (wv.claimed.some(c => c.id === world.me.playerId)) note('trade', '웨이버 청구로 다른 구단으로 옮겼습니다', 'front')
   if (!wv.outrighted.includes(world.me.playerId)) return
   note('demotion', '아웃라이트로 40인 명단에서 제외됐습니다', 'front')

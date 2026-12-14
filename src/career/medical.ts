@@ -33,6 +33,7 @@ export function onRecovery(world: World): void {
   if (care.rushed) addRisk(world, rush.risk, rush.days)
   const st = world.status[world.me.playerId]
   if (care.total >= longDays) st.adaptDays = Math.max(st.adaptDays, care.slow ? rust.slow : rust.normal)
+  if (care.total >= longDays) world.me.setback = 'injury'
   delete world.me.health!.injury
 }
 
