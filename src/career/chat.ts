@@ -269,9 +269,12 @@ export const isCool = (world: World, topic: TopicId, day: number, days = TOPICS[
   return last !== undefined && absDay(world, day) - last < days
 }
 
+/** 타순은 번호 크기가 아니라 옮겨 간 자리의 역할로 나눈다: 1·2번, 중심 3~5번, 그 밖 */
+const slotKey = (from: number, to: number) => to <= 2 ? 'slot.table' : to <= 5 ? 'slot.core' : to > from ? 'slot.down' : 'slot.up'
+
 /** 같은 주제라도 상황이 다르면 다른 틀을 쓴다 */
 function lineKey({ topic, ctx }: Chat): string {
-  if (topic === 'usage.slot') return ctx.newRole ? (ctx.newRole === 'SP' ? 'slot.start' : 'slot.pen') : Number(ctx.newSlot) > Number(ctx.oldSlot) ? 'slot.down' : 'slot.up'
+  if (topic === 'usage.slot') return ctx.newRole ? (ctx.newRole === 'SP' ? 'slot.start' : 'slot.pen') : slotKey(Number(ctx.oldSlot), Number(ctx.newSlot))
   if (topic === 'coach.tech') return ctx.rating ? `tech.${ctx.rating}` : topic
   if (topic === 'media.interview') return ctx.good === 0 ? 'interview.bad' : 'interview.good'
   if (topic === 'front.review') return ctx.good ? 'review.good' : 'review.bad'

@@ -232,6 +232,9 @@ test('모든 대화는 틀에서 대사를 고르고 날마다 달라진다', ()
 test('상황이 다르면 다른 틀을 쓴다', () => {
   const apart = (topic: TopicId, a: Chat['ctx'], b: Chat['ctx']) => { const x = spread(topic, a); expect([...spread(topic, b)].filter(l => x.has(l)), topic).toEqual([]) }
   apart('usage.slot', { oldSlot: 8, newSlot: 3 }, { oldSlot: 3, newSlot: 8 })
+  // 1번→4번은 숫자가 커져도 중심 타선행이지 하위 타선행이 아니다
+  apart('usage.slot', { oldSlot: 1, newSlot: 4 }, { oldSlot: 3, newSlot: 8 })
+  apart('usage.slot', { oldSlot: 4, newSlot: 1 }, { oldSlot: 1, newSlot: 4 })
   apart('usage.slot', { oldRole: 'RP', newRole: 'SP' }, { oldRole: 'SP', newRole: 'RP' })
   apart('media.interview', { good: 1 }, { good: 0 })
   apart('front.review', { good: 1 }, { good: 0 })
