@@ -1,5 +1,5 @@
 import { formatEntry, formLevel, ratingRows, roleChips } from '../format'
-import { activeRole } from '../../career/role'
+import { shownRole } from '../../career/role'
 import { chipRow } from '../chips'
 import { recordTables } from '../records'
 import type { Ctx } from '../app'
@@ -31,5 +31,5 @@ export function renderRecords(ctx: Ctx): HTMLElement {
     h('div', { className: 'cols' }, h('div', {},
     h('h3', {}, '수상'), w.me.awards.length ? h('ul', {}, ...w.me.awards.map(a => h('li', {}, a))) : h('p', {}, '아직 수상 기록이 없습니다.')
     ), h('div', {},
-    h('h3', {}, '능력치'), h('p', {}, '경기력', h('span', { className: `form-chip ${form.tone}` }, form.label)), chipRow(roleChips(activeRole(w) ?? {})), table(['능력치', '값', '지난 시즌 대비', '입단 대비', '다음 1점'], ratingRows(w)))))
+    h('h3', {}, '능력치'), h('p', {}, '경기력', h('span', { className: `form-chip ${form.tone}` }, form.label)), chipRow(roleChips(shownRole(w) ?? {})), table(['능력치', '값', '지난 시즌 대비', '입단 대비', '다음 1점'], ratingRows(w)))))
 }

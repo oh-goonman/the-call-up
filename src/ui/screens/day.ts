@@ -6,7 +6,7 @@ import { rosterTable } from '../tournament'
 import { BATTER_STYLES, PITCHER_STYLES } from '../../sim/styles'
 import { CAREER_STYLES } from '../../career/style'
 import { canNextDay, canPlay, chatOf, currentItem, isDone, liveText, offTraining, type Agenda, type AgendaItem } from '../../career/agenda'
-import { chatLine, TOPICS } from '../../career/chat'
+import { chatLine, TOPICS, type Chat } from '../../career/chat'
 import { changeStyle, dayBrief, requestRetire, type FastMode } from '../../career/career'
 import { faOffers, isFreeAgent, mustDecide } from '../../career/my-contract'
 import { requestPosition } from '../../career/positions'
@@ -23,7 +23,7 @@ import { choiceBody, talkBody } from '../talk-panel'
 import { dropdown } from '../dropdown'
 import { aflEmblem, emblem, nationEmblem } from '../emblem'
 import { ACTION_KO, AXIS5_KO, AXIS_KO, choiceView, contractItems, dayRows, dayAction, dayHeader, fieldingOptions, formatBatLine, formatDate, formatPitchLine, intlHeader, NATIONALITY_KO, nationalTeam, nationalTeamName, needsOpenDay, routineKinds, serviceLabel, contractLine, dayNotices, roleChips } from '../format'
-import { activeRole } from '../../career/role'
+import { shownRole } from '../../career/role'
 import { chipRow } from '../chips'
 
 const KINDS = Object.keys(ACTION_KO) as MyAction['kind'][]
@@ -124,7 +124,7 @@ function itemPanel(ctx: Ctx, a: Agenda, item: AgendaItem): HTMLElement {
   return h('section', { className: 'offer' },
     h('h4', {}, item.from ? `${npcOf(w, item.from).name} ${ROLE_KO[item.from]}` : item.title),
     choice ? h('p', {}, h('strong', {}, choice.title)) : null,
-    h('p', { className: 'agenda-text' }, choice ? choice.text : liveText(w, item)),
+    chat?.ctx.me ? versus(chat) : h('p', { className: 'agenda-text' }, choice ? choice.text : liveText(w, item)),
     // 그날 경기 결과와 내 성적은 경기 일정에서만 보여 준다
     item.kind === 'game' ? lastResult(a.report, a.intl === undefined ? undefined : intlHeader(w, a.intl)?.split(' · ')[0], a.items.filter(i => i.kind === 'game').indexOf(item), [w.me.teamId, `intl-${w.players[w.me.playerId].nationality}`, ...(w.afl ? [aflTeamId(w.afl.mine)] : [])]) : null,
     chat ? h('p', {}, `“${chatLine(chat)}”`) : null,
@@ -134,6 +134,14 @@ function itemPanel(ctx: Ctx, a: Agenda, item: AgendaItem): HTMLElement {
     current && item.kind === 'training' ? trainingPicker(ctx, a) : null,
     current && item.kind === 'week' ? weekControls(ctx) : null,
     current ? h('div', { className: item.kind === 'chat' ? 'row list' : 'row' }, ...buttons()) : null)
+}
+
+/** 입단·재면담: 경쟁자와 나를 좌우 상자로. 마지막 줄은 내 강점·약점 */
+function versus({ ctx, facts }: Chat): HTMLElement {
+  const box = (title: string, lines: string) => h('div', {}, h('h5', {}, title), ...lines.split('\n').map(line => h('p', {}, line)))
+  return h('div', {},
+    h('div', { className: 'versus' }, box(String(ctx.head), String(ctx.rivals) || '경쟁자가 없습니다'), box('나', String(ctx.me))),
+    h('p', {}, facts.split('\n').at(-1)!))
 }
 
 function trainingPicker(ctx: Ctx, a: Agenda): HTMLElement {
@@ -290,7 +298,7 @@ export function renderDay(ctx: Ctx): HTMLElement {
 
   return h('main', {},
     h('h2', {}, dayHeader(w), h('small', { className: 'who' }, `${me.name} · ${me.position === 'P' ? '투수' : POSITION_KO[me.position]} · ${me.age}세`)),
-    chipRow(roleChips(activeRole(w) ?? {})),
+    chipRow(roleChips(shownRole(w) ?? {})),
     ...status,
     playing ? h('div', { className: 'row' }, h('button', { id: 'finish-intl', disabled: ctx.ui.busy || unfinished, onclick: () => ctx.finishIntl() }, w.afl ? 'AFL 끝까지' : '대회 끝까지')) : null,
     agenda ? agendaView(ctx, agenda, mustSign, notices) : idle(),

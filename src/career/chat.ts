@@ -4,7 +4,7 @@ import { CHAT_LINES } from './chat-lines'
 import type { CareerEvent } from './events'
 import { absDay, roll, trustHigh } from './form'
 import { addUsage, nextGameDay } from './lineup'
-import { PLAN_NAME, type Plan } from './role'
+import type { Plan } from './role'
 import { addRisk } from './medical'
 import { openTalk } from './negotiation'
 import { addPopularity } from './style'
@@ -88,14 +88,10 @@ export const TOPICS: Record<TopicId, Topic> = {
     { humble: { manager: 1, front: 1 }, confident: { pop: 3, front: 1, manager: -1 }, team: { pop: 1, manager: 1, front: 1 } }),
   'meet.team': {
     role: 'manager', title: '면담', light: false, cool: null,
-    options: (_, { ctx }) => opts(['follow', '따르겠습니다', true],
-      ...(Object.keys(PLAN_NAME) as Plan[]).filter(x => x !== ctx.plan).map(x => [x, `${PLAN_NAME[x]} 계획을 원합니다`] as [string, string]))(),
-    apply(w, { ctx }, id) {
-      let plan = ctx.plan as Plan
-      if (id === 'follow') adjustTrust(w, 'manager', N.accept)
-      else if (trustHigh(w, 'manager')) { plan = id as Plan; if (w.me.role) w.me.role.plan = plan }
-      else adjustTrust(w, 'manager', N.refused)
-      startPlan(w, plan, ctx)
+    options: opts(['follow', '확인', true]),
+    apply(w, { ctx }) {
+      adjustTrust(w, 'manager', N.accept)
+      startPlan(w, ctx.plan as Plan, ctx)
     },
   },
   'usage.bench': {

@@ -97,13 +97,19 @@ export function queueMeeting(world: World, reason: Reason, hello = greeting(worl
 
   const score = (x: typeof p) => `${x.name}(종합 ${Math.round(overall(x))})`, mine = `나(종합 ${Math.round(overall(p))})`
   const rival = isP ? undefined : mates(world)[0]
+  const rivals = isP ? rotationOf(world, world.clubs[clubKey(me.teamId, me.level)], p.id) : rival ? [rival] : []
   const spot = POSITION_KO[p.position as keyof typeof POSITION_KO]
-  const versus = isP ? `선발 투수진: ${rotationOf(world, world.clubs[clubKey(me.teamId, me.level)], p.id).map(score).join(', ')}\n${mine}`
+  const versus = isP ? `선발 투수진: ${rivals.map(score).join(', ')}\n${mine}`
     : rival ? `${spot} 경쟁자 ${score(rival)}, ${mine}` : `${spot} 자리에는 경쟁자가 없습니다`
   const order = weakestRatings(p), weak = order[0], strong = order.at(-1)!
   const primary = p.position === 'DH' || p.position === 'P' ? '1B' : p.position
   const pos = Object.entries(ADJACENT_SKILL[primary]).sort((a, b) => b[1] - a[1])[0][0]
-  const chat = queueChat(world, 'meet.team', `${versus}\n강점은 ${RATING_KO[strong]}, 약점은 ${RATING_KO[weak]}`, { ...verdict, weak, pos })
+  const chat = queueChat(world, 'meet.team', `${versus}\n강점은 ${RATING_KO[strong]}, 약점은 ${RATING_KO[weak]}`, {
+    ...verdict, weak, pos,
+    // 화면의 좌우 상자
+    head: isP ? '선발 투수진' : `${spot} 경쟁자`, rivals: rivals.map(x => `${x.name} · 종합 ${Math.round(overall(x))}`).join('\n'),
+    me: `${p.name} · 종합 ${Math.round(overall(p))}`,
+  })
   chat.line = hello
   return [chat]
 }

@@ -14,3 +14,6 @@ export function activeRole(world: World): RoleState | null {
   const { me } = world
   return me.role && me.role.teamId === me.teamId && me.role.level === me.level ? me.role : null
 }
+
+/** 화면에 보이는 방침. 면담을 확인하기 전에는 감추지만 기용에는 이미 적용한다 */
+export const shownRole = (world: World): RoleState | null => (world.me.chats?.some(c => c.topic === 'meet.team') ? null : activeRole(world))

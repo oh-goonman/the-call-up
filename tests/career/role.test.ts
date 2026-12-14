@@ -7,9 +7,8 @@ import { absDay } from '../../src/career/form'
 import { LEVEL_MEAN } from '../../src/career/generate'
 import { buildSide, rotationOf } from '../../src/career/lineup'
 import { onInjury, onRecovery } from '../../src/career/medical'
-import { activeRole, type Plan, type Role } from '../../src/career/role'
+import { activeRole, shownRole, type Plan, type Role } from '../../src/career/role'
 import { clubKey } from '../../src/career/world'
-import { npcOf } from '../../src/npc/state'
 import { newWorld, pitcherInput } from './fixtures'
 
 type W = ReturnType<typeof newWorld>
@@ -72,24 +71,21 @@ test('면담은 하나이고, 대답 전에는 그날 일정이 없다. 새 시�
   expect(canPlay(w)).toBe(false)
   const chat = w.me.chats!.at(-1)!
   expect(chat.facts).toMatch(/경쟁자|선발 투수진/); expect(chat.facts).toContain('종합'); expect(chat.facts).toContain('강점은')
+  expect(chat.ctx.me).toContain('종합'); expect(chat.ctx.rivals).toContain('종합') // 화면의 좌우 상자
   expect(chat.ctx.role).toBe(w.me.role!.role); expect(chat.ctx.plan).toBe(w.me.role!.plan)
   expect(w.me.role!.year).toBe(w.year)
 })
 
-test('다른 계획은 신뢰가 높으면 받아 주고 낮으면 거절된다', () => {
-  const ask = (trust: number) => {
-    const w = set(newWorld(1), 20, -8)
-    npcOf(w, 'manager').trust = trust
-    queueMeeting(w, 'season')
-    const chat = w.me.chats!.at(-1)!
-    expect(TOPICS['meet.team'].options(w, chat).map(o => o.id)).toEqual(['follow', 'play', 'convert', 'rebuild'])
-    answerChat(w, chat.id, 'convert')
-    return { w, moved: npcOf(w, 'manager').trust - trust }
-  }
-  const yes = ask(90), no = ask(10)
-  expect(yes.w.me.role!.plan).toBe('convert'); expect(yes.w.status[yes.w.me.playerId].practice).toHaveLength(1)
-  expect(no.w.me.role!.plan).toBe('develop'); expect(no.moved).toBeLessThan(0)
-  expect(no.w.me.boosts![0]).toMatchObject({ rating: 'all', until: absDay(no.w) + 56 })
+test('대답은 확인뿐이고, 확인하면 육성 계획의 효과가 시작된다', () => {
+  const w = set(newWorld(1), 20, -8)
+  queueMeeting(w, 'season')
+  const chat = w.me.chats!.at(-1)!
+  expect(TOPICS['meet.team'].options(w, chat).map(o => o.label)).toEqual(['확인'])
+  expect(shownRole(w)).toBeNull() // 면담을 확인하기 전에는 화면에 보이지 않는다
+  answerChat(w, chat.id, 'follow')
+  expect(shownRole(w)?.plan).toBe('develop')
+  expect(w.me.role!.plan).toBe('develop')
+  expect(w.me.boosts![0]).toMatchObject({ rating: 'all', until: absDay(w) + 56 })
 })
 
 test('전력 핵심 타자는 선발 보장, 스페셜리스트는 벤치에서 시작한다', () => {
