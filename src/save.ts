@@ -1,4 +1,5 @@
 import { SAVE_VERSION, type World } from './career/world'
+import { myAgent } from './career/agents'
 import { OFFSEASON } from './career/rules'
 import { buildSchedule } from './career/schedule'
 import { createRng } from './sim/rng'
@@ -45,6 +46,7 @@ export function fromJson(text: string): LoadResult {
   if (!Object.values(clubs).every(ids => Array.isArray(ids) && ids.every(id => typeof id === 'string' && id in players))) return { ok: false, reason: 'invalid' }
   const world = raw as unknown as World
   if (world.offseasonWeeks !== OFFSEASON.weeks) toWeekly(world)
+  world.me.agent = { ...myAgent(0, world.me.agent.tier ?? 0), name: world.me.agent.name } // 에이전트를 고르던 저장도 지금 조건으로
   world.schedule = buildSchedule(createRng(world.scheduleSeed), world.calendar, world.year)
   return { ok: true, world }
 }

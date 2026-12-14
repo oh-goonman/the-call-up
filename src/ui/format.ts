@@ -1,7 +1,7 @@
 import { trainablePositions } from '../career/training'
+import { AGENT_EVAL_SPREAD, AGENT_TIERS, FA_OFFERS_MAX } from '../career/rules'
 import { opinionOf } from '../career/opinion'
 import { LEVELS, teamDisplayName, TEAMS, NATIONALITY_KO, type Level, type Nationality } from '../data/teams'
-import { agentCandidates } from '../career/agents'
 import { TOURNAMENT_KO } from '../career/intl/offseason'
 import { aflDate } from '../career/afl'
 import { inEvent, invitePending } from '../career/event-day'
@@ -388,9 +388,21 @@ export function dayRows(world: World, items: AgendaItem[]): DayRow[] {
 
 export const STRATEGY_KO: Record<'' | 'extend' | 'market', string> = { '': '상황에 맞게', extend: '연장 계약 노리기', market: 'FA까지 가기' }
 
-export function agentRows(world: World): { index: 0 | 1 | 2; name: string; skill: number; feePct: number; current: boolean }[] {
-  return agentCandidates(world.seed).map((a, i) => ({
-    index: i as 0 | 1 | 2, name: a.name, skill: Math.round(a.skill * 100), feePct: a.feePct,
-    current: a.name === world.me.agent.name && a.feePct === world.me.agent.feePct,
-  }))
+/** 에이전트 화면: 지금 단계가 주는 것. */
+export function agentLines(tier: 0 | 1 | 2): [string, string][] {
+  const t = AGENT_TIERS[tier], pct = (x: number) => Math.round(x * 100)
+  return [
+    ['구단 최대 금액', t.cap ? `+${pct(t.cap)}%` : '기본'],
+    ['협상 결렬 위험', t.breakMult === 1 ? '기본' : `${pct(1 - t.breakMult)}% 낮음`],
+    ['FA 제안 구단', `최대 ${FA_OFFERS_MAX + t.faOffers}곳`],
+    ['내 가치 추정 오차', `최대 ±${pct((1 - t.skill) * AGENT_EVAL_SPREAD + 0.02)}%`],
+    ['조항으로 깎이는 연봉', t.clauseOff ? `${pct(t.clauseOff)}% 덜` : '기본'],
+    ['협상 중 신뢰 하락', t.trustOff ? `${pct(t.trustOff)}% 덜` : '기본'],
+  ]
+}
+
+/** 다음 단계 조건. */
+export function nextAgentLine(tier: 0 | 1 | 2): string {
+  const next = AGENT_TIERS[tier + 1]
+  return next ? `시장 가치가 ${formatSalary(next.minValueK)} 이상이면 다음 비시즌에 ${next.title} 에이전트가 맡습니다.` : '가장 높은 단계입니다.'
 }

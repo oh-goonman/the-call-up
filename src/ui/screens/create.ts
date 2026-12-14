@@ -1,5 +1,4 @@
 import { createRng } from '../../sim/rng'
-import { agentCandidates } from '../../career/agents'
 import { BATTER_STYLES, PITCHER_STYLES, type StyleEffect } from '../../sim/styles'
 import { entryFor } from '../../career/draft'
 import { CAREER_STYLES } from '../../career/style'
@@ -88,7 +87,6 @@ export function renderCreate(ctx: Ctx): HTMLElement {
         table(['능력치', '값'], (isP ? Object.entries(p.pitch!) : Object.entries(p.bat)).map(([k, v]) => [ratingLabel(k as never), v]))]
     }
     return [
-      select('에이전트', agentCandidates(d.seed).map((a, n) => [String(n), `${a.name} · 수수료 ${a.feePct}% · 평가 정확도 ${['하', '중', '상'][n]}`]), String(i.agentIndex ?? 1), v => set({ agentIndex: Number(v) as 0 | 1 | 2 })),
       h('h3', {}, '내 선수'),
       h('p', {}, `${i.name.trim()} · ${NATIONALITY_KO[i.nationality]} · ${i.age}세 · ${positionKo}`),
       ...entryLines(),

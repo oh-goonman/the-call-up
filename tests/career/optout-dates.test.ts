@@ -4,7 +4,7 @@ import { respondChoice } from '../../src/career/choices'
 import { ruleDecisions } from '../../src/career/decisions'
 import { sign } from '../../src/career/negotiation'
 import { openFreeAgency, signWith } from '../../src/career/my-contract'
-import { changeAgent, moveMe } from '../../src/career/offseason'
+import { moveMe } from '../../src/career/offseason'
 import { removeFromForty, rosterProblems } from '../../src/career/roster'
 import { MINOR_SALARY_K, SERVICE_DAYS_PER_YEAR } from '../../src/career/rules'
 import { clubKey, type Contract, type World } from '../../src/career/world'
@@ -80,23 +80,6 @@ describe('마이너 계약 옵트아웃', () => {
     await stepDay(b.w, { kind: 'rest' }, ruleDecisions, { fast: true })
     expect(b.w.phase).toBe('postseason')
     expect(b.w.me.choice).toBeNull()
-  })
-})
-
-describe('에이전트 교체', () => {
-  it('시즌 중·은퇴 뒤·열린 협상 거부, 비시즌 교체', () => {
-    const w = newWorld(), before = w.me.agent
-    expect(changeAgent(w, 2).ok).toBe(false)
-    expect(w.me.agent).toEqual(before)
-    w.phase = 'offseason'
-    expect(changeAgent(w, 2)).toEqual({ ok: true })
-    expect(w.me.agent.feePct).toBe(6)
-    w.me.talks = [{ kind: 'extension', teamId: w.me.teamId, round: 0, state: 'open', terms: { years: 1, salaryK: 1000 }, history: [], deadlineWeek: 5 }]
-    expect(changeAgent(w, 0).ok).toBe(false)
-    w.me.talks[0].state = 'agreed'
-    expect(changeAgent(w, 0).ok).toBe(true)
-    w.me.retired = true
-    expect(changeAgent(w, 1).ok).toBe(false)
   })
 })
 

@@ -1,9 +1,9 @@
-import { changeAgent } from '../../career/career'
+import { agentPerks } from '../../career/agents'
 import type { MyState } from '../../career/world'
 import type { Ctx } from '../app'
 import { h, table } from '../dom'
 import { dropdown } from '../dropdown'
-import { agentRows, STRATEGY_KO, talkRows } from '../format'
+import { agentLines, nextAgentLine, STRATEGY_KO, talkRows } from '../format'
 import { historyList } from '../talk-panel'
 
 function strategyPanel(ctx: Ctx): HTMLElement {
@@ -27,23 +27,17 @@ function delegatedPanel(ctx: Ctx): HTMLElement {
   return h('div', {}, h('h3', {}, '협상 위임 현황'), ...(list.length ? list : [h('p', {}, '맡긴 협상이 없습니다')]))
 }
 
-function changePanel(ctx: Ctx): HTMLElement {
-  const w = ctx.world!
-  const open = !w.me.retired && w.phase === 'offseason'
-  const change = async (n: 0 | 1 | 2) => {
-    let msg = ''
-    await ctx.run(async () => { const r = changeAgent(w, n); msg = r.ok ? '에이전트를 바꿨습니다.' : r.reason! })
-    if (msg) ctx.say(msg)
-  }
+function perksPanel(ctx: Ctx): HTMLElement {
+  const w = ctx.world!, a = w.me.agent
   return h('div', {},
-    h('h3', {}, '에이전트 교체'),
-    table(['이름', '실력', '수수료', ''], agentRows(w).map(a => [a.name, a.skill, `${a.feePct}%`,
-      a.current ? '현재' : h('button', { disabled: ctx.ui.busy || !open, 'aria-label': `${a.name} 에이전트로 바꾸기`, onclick: () => change(a.index) }, '바꾸기')])),
-    open ? null : h('p', { className: 'note' }, '비시즌에만 바꿀 수 있습니다'))
+    h('h3', {}, '담당 에이전트'),
+    h('p', {}, `${a.name} · ${agentPerks(w).title} · 수수료 ${a.feePct}%`),
+    table(['받는 효과', ''], agentLines(a.tier)),
+    h('p', { className: 'note' }, nextAgentLine(a.tier)))
 }
 
 export function renderAgent(ctx: Ctx): HTMLElement {
   return h('main', {},
     h('h2', {}, '에이전트'),
-    h('div', { className: 'cols three' }, strategyPanel(ctx), delegatedPanel(ctx), changePanel(ctx)))
+    h('div', { className: 'cols three' }, strategyPanel(ctx), delegatedPanel(ctx), perksPanel(ctx)))
 }

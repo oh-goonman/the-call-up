@@ -1,6 +1,7 @@
 import { createRng, hashSeed } from '../sim/rng'
 import { teamDisplayName } from '../data/teams'
 import { adjustTrust, npcOf } from '../npc/state'
+import { agentPerks } from './agents'
 import { clauseError, clausesOf, salaryFor } from './clauses'
 import type { Decisions } from './decisions'
 import { replaceable } from './freeagents'
@@ -10,7 +11,7 @@ import { overall } from './overall'
 import { serviceYears } from './roster'
 import { styleMods } from './style'
 import {
-  AGENT_CAP_BONUS, ARB_CAP_RATIO, ARB_FACTOR, ARB_FILING, ARB_MAX_K, ARB_MIN_SERVICE, CONTRACT_MAX_YEARS, FA_SIGN_MARGIN, FA_STAR_VALUE_K, MAX_AGE_FOR_YEARS,
+  ARB_CAP_RATIO, ARB_FACTOR, ARB_FILING, ARB_MAX_K, ARB_MIN_SERVICE, CONTRACT_MAX_YEARS, FA_SIGN_MARGIN, FA_STAR_VALUE_K, MAX_AGE_FOR_YEARS,
   MIN_SALARY_K, NEG_AFFORD_FLOOR, NEG_BREAK_MAX, NEG_BREAK_ROUND, NEG_BREAK_SLOPE, NEG_COUNTER, NEG_NEED_BONUS, NEG_PUSH_RATIO,
   NEG_ROUNDS, NEG_TRUST_BREAK, NEG_TRUST_DIVISOR, NEG_TRUST_PUSH,
 } from './rules'
@@ -29,7 +30,7 @@ export function teamCap(world: World, teamId: string, kind: Talk['kind']): Terms
   const need = gap !== null && gap >= FA_SIGN_MARGIN ? NEG_NEED_BONUS : 0
   const trust = npcOf(world, 'front', teamId).trust
   const mv = marketValue(world, id)
-  const ask = Math.round(mv * (1 + need + (trust - 50) / NEG_TRUST_DIVISOR + AGENT_CAP_BONUS * world.me.agent.skill) * styleMods(world).offer)
+  const ask = Math.round(mv * (1 + need + (trust - 50) / NEG_TRUST_DIVISOR + agentPerks(world).cap) * styleMods(world).offer)
   // 계약하면 비는 연봉: 조정·연장이거나 내가 이미 그 팀 40인이면 내 연봉, 아니면 밀려날 선수의 연봉
   const out = kind !== 'fa' || world.forty[teamId].includes(id) ? id : w
   let affordable = Math.floor(payrollRoom(world, teamId) + (out === null ? 0 : salaryOf(world, out)))
@@ -107,7 +108,7 @@ export async function offerTerms(world: World, teamId: string, demand: Terms, de
     return 'agreed'
   }
   const fail = (): 'agreed' | 'broken' => {
-    adjustTrust(world, 'front', NEG_TRUST_BREAK, teamId)
+    adjustTrust(world, 'front', NEG_TRUST_BREAK * (1 - agentPerks(world).trustOff), teamId)
     reply(talk.terms, '협상은 여기까지입니다.')
     if (talk.kind !== 'arbitration') { talk.state = 'failed'; return 'broken' }
     sign(world, talk, hearing(world, talk, mine), '연봉 조정 청문회')
@@ -123,14 +124,14 @@ export async function offerTerms(world: World, teamId: string, demand: Terms, de
 
   const pushed = salaryK > capS * NEG_PUSH_RATIO
   const keep = <T extends 'agreed' | 'counter'>(r: T): T => {
-    if (pushed) adjustTrust(world, 'front', NEG_TRUST_PUSH, teamId)
+    if (pushed) adjustTrust(world, 'front', NEG_TRUST_PUSH * (1 - agentPerks(world).trustOff), teamId)
     return r
   }
   const within = !refused && salaryK <= capS && years <= cap.years
   const floor = counterAt(capped, round)
   if (!refused && salaryK <= floor.salaryK && years <= floor.years) return keep(agree())
   if (!within) {
-    const p = clamp((salaryK / capS - 1) * NEG_BREAK_SLOPE + NEG_BREAK_ROUND * (round - 1), 0, NEG_BREAK_MAX)
+    const p = clamp(((salaryK / capS - 1) * NEG_BREAK_SLOPE + NEG_BREAK_ROUND * (round - 1)) * agentPerks(world).breakMult, 0, NEG_BREAK_MAX)
     if (createRng(hashSeed(world.seed, 'talk', world.year, teamId, talk.kind, round)).next() < p) return fail()
   }
   if (round >= NEG_ROUNDS) return within ? keep(agree()) : fail()

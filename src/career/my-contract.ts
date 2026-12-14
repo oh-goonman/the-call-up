@@ -1,6 +1,6 @@
 import { createRng, hashSeed } from '../sim/rng'
 import { TEAMS } from '../data/teams'
-import { marketEstimate } from './agents'
+import { agentPerks, marketEstimate } from './agents'
 import { absDay } from './form'
 import type { Decisions } from './decisions'
 import type { CareerEvent } from './events'
@@ -121,14 +121,14 @@ function minorOffers(world: World, deadline: (teamId: string) => number | null):
   return talks
 }
 
-/** 관심 있는 구단 중 한도가 높은 FA_OFFERS_MAX곳이 제안하고, MLB 제안이 없으면 마이너 제안. 비시즌 밖에서는 마감이 없고, 비시즌은 마감을 안 주면 OFFSEASON.faDue 중 하나(적어도 2주 뒤). */
+/** 관심 있는 구단 중 한도가 높은 FA_OFFERS_MAX곳(에이전트 단계만큼 더)이 제안하고, MLB 제안이 없으면 마이너 제안. 비시즌 밖에서는 마감이 없고, 비시즌은 마감을 안 주면 OFFSEASON.faDue 중 하나(적어도 2주 뒤). */
 export function openFreeAgency(world: World, deadline?: number): Talk[] {
   const due = (teamId: string) => world.phase !== 'offseason' ? null
     : deadline ?? Math.min(OFFSEASON.weeks - 1, Math.max(world.offseasonWeek + 2, OFFSEASON.faDue[createRng(hashSeed(world.seed, 'faDeadline', world.year, teamId)).next() < 0.5 ? 0 : 1]))
   const mlb = TEAMS.map(t => ({ id: t.id, cap: teamCap(world, t.id, 'fa') }))
     .filter(x => x.cap !== null)
     .sort((a, b) => b.cap!.salaryK - a.cap!.salaryK || (a.id < b.id ? -1 : 1))
-    .slice(0, FA_OFFERS_MAX)
+    .slice(0, FA_OFFERS_MAX + agentPerks(world).faOffers)
     .flatMap(x => openTalk(world, 'fa', x.id, due(x.id)) ?? [])
   const opened = faOffers(world).some(t => !t.terms.minor) ? mlb : minorOffers(world, due)
   if (world.phase !== 'offseason') for (const t of opened) t.deadlineDay = absDay(world) + FA_REPLY_DAYS

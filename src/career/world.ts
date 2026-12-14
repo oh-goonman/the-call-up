@@ -5,7 +5,7 @@ import type { BatRating, FieldPosition, PitchRating, Player } from '../sim/types
 import type { BattingLine, PitchingLine } from '../sim/game'
 import { createMyPlayer, generatePlayer, type MyPlayerInput } from './generate'
 import { overall } from './overall'
-import { agentCandidates } from './agents'
+import { myAgent } from './agents'
 import { entryFor, initialDraftOrder } from './draft'
 import { markPpi } from './ppi'
 import type { AwardResult } from './awards'
@@ -55,7 +55,7 @@ export type MyAction =
   | { kind: 'batting' } | { kind: 'fielding'; position?: FieldPosition } | { kind: 'conditioning' }
   | { kind: 'pitching' } | { kind: 'rest' } | { kind: 'coach' }
 export type SeasonLine = { year: number; teamId: string; level: Level; stat: StatLine; ratings?: Partial<Record<Rating, number>> }
-export type Agent = { name: string; skill: number; feePct: number }
+export type Agent = { name: string; feePct: number; tier: 0 | 1 | 2 }
 export type Incentive = { kind: 'pa' | 'ip' | 'g' | 'allstar' | 'award'; target: number; bonusK: number }
 export type Clauses = {
   bonusK?: number; deferPct?: number; incentive?: Incentive
@@ -247,7 +247,7 @@ export function createWorld(input: { seed: number; me: MyPlayerInput }): World {
   const draftOrder = initialDraftOrder(input.seed)
   const team = entry.kind === 'draft' ? TEAMS.find(t => t.id === draftOrder[(entry.pick - 1) % TEAMS.length])! : randomTeam
   const key = clubKey(team.id, level)
-  const agent = agentCandidates(input.seed)[input.me.agentIndex ?? 1]
+  const agent = myAgent(input.seed)
   const isP = me.position === 'P'
   const ids = clubs[key]
   const out = ids.filter(id => (players[id].position === 'P') === isP).reduce((a, b) => (overall(players[b]) < overall(players[a]) ? b : a))

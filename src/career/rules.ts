@@ -84,7 +84,6 @@ export const NEG_BREAK_SLOPE = 1.5
 export const NEG_BREAK_ROUND = 0.1
 export const NEG_PUSH_RATIO = 1.2
 export const NEG_NEED_BONUS = 0.1
-export const AGENT_CAP_BONUS = 0.05
 export const MAX_AGE_FOR_YEARS = 38
 export const ARB_FILING = 0.85
 export const ARB_CAP_RATIO = 1.1             // 조정 협상 한도 = 청문회 기준액의 이 배
@@ -222,3 +221,10 @@ export const INTL = {
   blockAge: 35, clubBlock: 0.6,                                                      // 이 나이부터(또는 최근 긴 부상) 구단이 이 확률로 WBC 차출을 거부
   wbcFatigue: 30, premierHeal: 120,                                                  // WBC 뒤 시즌 시작 피로, 프리미어12 부상에서 빼는 일수
 }
+/** 시장 가치(minValueK 이상)에 따라 붙는 에이전트. skill은 가치 추정 정확도, 나머지는 신인 담당 대비 이득. 내려가지 않는다. */
+export const AGENT_TIERS = [
+  { title: '신인 담당', minValueK: 0, skill: 0.4, cap: 0, breakMult: 1, faOffers: 0, clauseOff: 0, trustOff: 0 },
+  { title: '중견', minValueK: 3_000, skill: 0.7, cap: 0.06, breakMult: 0.8, faOffers: 1, clauseOff: 0.4, trustOff: 0.3 },
+  { title: '거물', minValueK: FA_STAR_VALUE_K, skill: 0.95, cap: 0.15, breakMult: 0.6, faOffers: 2, clauseOff: 0.8, trustOff: 0.6 },
+] as const
+export const AGENT_FEE_PCT = 5

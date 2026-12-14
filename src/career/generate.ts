@@ -37,7 +37,6 @@ const AGE_RANGE: Record<Level, [number, number]> = {
 export type MyPlayerInput = {
   name: string; position: Position; nationality: Nationality; age: number; heightCm: number; weightKg: number
   bats: 'L' | 'R' | 'S'; throws: 'L' | 'R'; batStyles: BatterStyles; pitchStyles: PitcherStyles | null
-  agentIndex?: 0 | 1 | 2
   careerStyle?: CareerStyle
 }
 

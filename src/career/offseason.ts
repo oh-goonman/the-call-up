@@ -1,5 +1,5 @@
 import { createRng } from '../sim/rng'
-import { agentCandidates } from './agents'
+import { agentPerks, promoteAgent } from './agents'
 import { defaultChoice, offerMinorOptout } from './choices'
 import { moveBonus, perfBonus } from './perf'
 import { LEVELS, teamDisplayName, TEAMS, type Level } from '../data/teams'
@@ -162,15 +162,6 @@ export function respondPosition(world: World, accept: boolean): void {
   else { declineCandidate(world); adjustTrust(world, 'manager', -3); remember(world, 'manager', '포지션 권유를 거절함') }
 }
 
-/** 비시즌에 에이전트를 바꾼다. 답을 기다리는 협상이 있으면 못 바꾼다. */
-export function changeAgent(world: World, index: 0 | 1 | 2): { ok: boolean; reason?: string } {
-  const no = (reason: string) => ({ ok: false, reason })
-  if (world.me.retired || world.phase !== 'offseason') return no('에이전트는 비시즌에만 바꿀 수 있습니다')
-  if (world.me.talks.some(t => t.state === 'open' || t.state === 'final')) return no('진행 중인 협상이 있어 바꿀 수 없습니다')
-  world.me.agent = agentCandidates(world.seed)[index]
-  return { ok: true }
-}
-
 export function requestRetire(world: World): void {
   world.me.retired = true; world.me.freeAgent = false; world.me.talks = []; world.me.choice = null; world.me.pendingTrade = null
   payOutstanding(world)
@@ -327,7 +318,10 @@ export async function advanceWeek(world: World, decisions: Decisions): Promise<C
     withdrawOffers(world, runFreeAgency(world).signed)
   }
 
-  if (week === 0) note('news', `${world.year}년 시상식이 끝났습니다`)
+  if (week === 0) {
+    note('news', `${world.year}년 시상식이 끝났습니다`)
+    if (!world.me.retired && promoteAgent(world)) note('news', `처음 뵙겠습니다, ${world.me.agent.name}입니다. 이제부터 제가 ${agentPerks(world).title} 에이전트로 계약을 맡겠습니다.`, 'agent')
+  }
   else if (week === 1) {
     growWorld(world)
     if (forceRetire(me(world))) { world.me.retired = true; world.me.talks = []; world.me.choice = null; payOutstanding(world); note('retired', '더 이상 선수 생활을 이어가기 어렵습니다. 은퇴합니다') }

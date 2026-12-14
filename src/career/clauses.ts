@@ -1,3 +1,4 @@
+import { agentPerks } from './agents'
 import { CLAUSE_PREMIUM, DEFER_MAX_PCT, DEFER_PAY_YEARS, DEFER_RATE, INCENTIVE_P, MIN_SALARY_K } from './rules'
 import type { Clauses, Incentive, Terms, World } from './world'
 
@@ -27,10 +28,12 @@ export function deferDiscount(years: number): number {
 /** 구단이 보는 연 가치. */
 export function valueK(world: World, t: Terms): number {
   let m = 1 - (t.deferPct ?? 0) * (1 - deferDiscount(t.years))
-  if (t.option) m += CLAUSE_PREMIUM[`${t.option.by}Option`]
-  if (t.optOutAfter) m += CLAUSE_PREMIUM.optOut
-  if (t.noTrade) m += CLAUSE_PREMIUM.noTrade
-  if (t.noDemotion) m += CLAUSE_PREMIUM.noDemotion
+  // 내게 유리해 연봉이 깎이는 조항은 에이전트가 덜어 준다
+  const add = (p: number) => { m += p > 0 ? p * (1 - agentPerks(world).clauseOff) : p }
+  if (t.option) add(CLAUSE_PREMIUM[`${t.option.by}Option`])
+  if (t.optOutAfter) add(CLAUSE_PREMIUM.optOut)
+  if (t.noTrade) add(CLAUSE_PREMIUM.noTrade)
+  if (t.noDemotion) add(CLAUSE_PREMIUM.noDemotion)
   const a = (t.bonusK ?? 0) / t.years + (t.incentive ? t.incentive.bonusK * chance(world, t.incentive) : 0)
   return t.salaryK * m + a
 }
