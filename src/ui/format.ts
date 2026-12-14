@@ -92,6 +92,32 @@ export function ratingRows(world: World): [label: string, now: number, vsLast: s
 /** 이적·계약 소식(이적시장 화면), 최신이 위. */
 export const transferItems = (world: World) => world.news.filter(n => n.kind === 'transfer').reverse()
 
+/** 이 연봉(만 달러) 이상의 계약은 큰 소식 */
+const BIG_SALARY = 1000
+
+function isBig(world: World, n: NewsItem): boolean {
+  if (n.turning || n.text.includes(teamDisplayName(world.me.teamId, 'MLB'))) return true
+  if (/↔|트레이드|계약 제안|계약 정산|이적 보상|^룰5 지명 (영입|이탈)|^국제 계약/.test(n.text)) return true
+  return Number(n.text.match(/연봉 (\d+)만 달러/)?.[1] ?? 0) >= BIG_SALARY
+}
+
+export type MarketPost = { year: number; dayIndex: number; week?: number; body: string; lines: string[] }
+
+/** 이적시장 게시글: 큰 소식은 하나씩, 나머지는 같은 날(비시즌은 같은 주) 것을 하나로 묶는다. */
+export function marketPosts(world: World): MarketPost[] {
+  const days = new Map<string, NewsItem[]>()
+  for (const n of transferItems(world)) {
+    const key = `${n.year}|${n.dayIndex}|${n.week}`
+    days.set(key, [...(days.get(key) ?? []), n])
+  }
+  return [...days.values()].flatMap(items => {
+    const { year, dayIndex, week } = items[0]
+    const post = (body: string, lines: string[] = []): MarketPost => ({ year, dayIndex, ...(week !== undefined && { week }), body, lines })
+    const rest = items.filter(n => !isBig(world, n)).map(n => n.text)
+    return [...items.filter(n => isBig(world, n)).map(n => post(n.text)), ...(rest.length ? [post(`그 밖의 이적 소식 ${rest.length}건`, rest)] : [])]
+  })
+}
+
 /** 아직 안 본 소식 화면별. */
 const fresh = (world: World, screen: 'inbox' | 'market') =>
   (screen === 'inbox' ? inboxItems(world) : transferItems(world)).filter(n => !n.read)
@@ -242,11 +268,12 @@ export function payrollRows(world: World): { teamId: string; payroll: number; bu
     .sort((a, b) => b.payroll - a.payroll || (a.teamId < b.teamId ? -1 : 1))
 }
 
-/** FA 시장: 적정 연봉 높은 순 상위 limit명. */
-export function faRows(world: World, limit: number): { id: string; name: string; position: string; age: number; ovr: number; ask: number }[] {
-  return world.freeAgents.map(id => ({ id, ask: marketValue(world, id) }))
+/** FA 시장: 미계약 선수와 이번에 계약한 선수를 적정 연봉 높은 순으로 상위 limit명. from·to는 팀 id. */
+export function faRows(world: World, limit: number): { id: string; name: string; position: string; age: number; ovr: number; ask: number; from: string | null; to: string | null }[] {
+  const signed = Object.keys(world.status).filter(id => world.status[id].faTo)
+  return [...new Set([...world.freeAgents, ...signed])].map(id => ({ id, ask: marketValue(world, id) }))
     .sort((a, b) => b.ask - a.ask || (a.id < b.id ? -1 : 1)).slice(0, limit)
-    .map(({ id, ask }) => { const p = world.players[id]; return { id, name: p.name, position: p.position === 'P' ? '투수' : POSITION_KO[p.position], age: p.age, ovr: Math.round(overall(p)), ask } })
+    .map(({ id, ask }) => { const p = world.players[id]; return { id, name: p.name, position: p.position === 'P' ? '투수' : POSITION_KO[p.position], age: p.age, ovr: Math.round(overall(p)), ask, from: world.status[id].faFrom ?? null, to: world.status[id].faTo ?? null } })
 }
 
 export const OPTION_KO = { club: '구단 옵션', player: '선수 옵션', mutual: '상호 옵션' } as const

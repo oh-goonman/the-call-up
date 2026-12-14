@@ -1,3 +1,5 @@
+import { releaseToPool, signFreeAgent } from '../../src/career/freeagents'
+import { settleContracts } from '../../src/career/contracts'
 import { agendaLabel, choiceView, ratingRows, STOP_KO, dayAction, fieldingOptions, formatBatLine, formatDate, formatPitchLine, levelLabel, ratingLabel, contractLine, faRows, formatEntry, formatSalary, payrollRows, rosterRows, serviceLabel, standingsRows } from '../../src/ui/format'
 import { emptyStat } from '../../src/career/world'
 import { TEAMS } from '../../src/data/teams'
@@ -260,4 +262,16 @@ test('agentRows: 3명, 현재 에이전트만 current, 실력은 0~100', () => {
   expect(rows.map(r => [r.index, r.skill, r.feePct, r.current])).toEqual([[0, 30, 4, false], [1, 60, 5, true], [2, 90, 6, false]])
   expect(rows[1].name).toBe(newWorld(1).me.agent.name)
   expect(Object.values(STRATEGY_KO)).toEqual(['상황에 맞게', '연장 계약 노리기', 'FA까지 가기'])
+})
+
+test('faRows: 원 소속팀을 적고, 계약한 선수도 계약한 팀과 함께 남긴다', () => {
+  const w = newWorld(1)
+  const id = w.clubs['NYY:MLB'].find(x => w.players[x].position !== 'P')!
+  releaseToPool(w, 'NYY', id)
+  const row = () => faRows(w, 999).find(r => r.id === id)!
+  expect([row().from, row().to]).toEqual(['NYY', null])
+  signFreeAgent(w, 'LAD', id, { salaryK: 5000, yearsLeft: 2 }, 'MLB')
+  expect([row().from, row().to]).toEqual(['NYY', 'LAD'])
+  settleContracts(w) // 새 시장이 열리면 지난 계약은 내린다
+  expect(faRows(w, 999).filter(r => r.to === 'LAD' && r.id === id)).toEqual([])
 })

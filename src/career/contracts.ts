@@ -14,6 +14,7 @@ export interface ContractResult { renewed: string[]; arbitrated: string[]; nonTe
 /** 40인 선수의 계약을 한 해 줄이고, 만료되면 서비스 연차에 따라 갱신·조정·논텐더·FA로 처리한다(내 선수는 방출 없음). */
 export function settleContracts(world: World): ContractResult {
   world.qoK = qoAmount(world) // 계약을 바꾸기 전의 연봉으로 정한다
+  for (const st of Object.values(world.status)) delete st.faTo // 새 FA 시장: 지난 계약은 표에서 내린다
   const r: ContractResult = { renewed: [], arbitrated: [], nonTendered: [], freeAgents: [] }
   const out: { id: string; salary: number; text: string }[] = []
   const done = new Set<string>()

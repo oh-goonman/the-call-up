@@ -36,6 +36,8 @@ export type PlayerStatus = {
   ppi?: string                             // 개막 때 유망주 승격 보상 대상이면 그 팀 id
   qoUsed?: boolean                         // 퀄리파잉 오퍼는 평생 한 번
   qoFrom?: string                          // 오퍼를 거절하고 나온 팀 id(계약하거나 새 시즌까지)
+  faFrom?: string                          // FA 시장에 나오기 전의 팀 id
+  faTo?: string                            // 이번 시장에서 계약한 팀 id
   mlbDays: number                          // 통산 MLB 서비스 일수(등록 일수, IL 포함)
   seasonMlbDays: number                    // 이번 시즌 누적(최대 SERVICE_DAYS_PER_YEAR)
   minorDays: number                        // 이번 시즌 40인 소속 마이너 일수
@@ -46,7 +48,7 @@ export type PlayerStatus = {
 }
 export type StatLine = { g: number; gs: number; bat: BattingLine; pitch: PitchingLine; field: number }
 export type Standing = { w: number; l: number; rs: number; ra: number }
-export type NewsItem = { year: number; dayIndex: number; text: string; kind?: 'transfer' | 'media'; read?: true; turning?: true; by?: { name: string; team: string } }   // transfer는 이적시장, media(기사)는 소식함에 나온다
+export type NewsItem = { year: number; dayIndex: number; week?: number; text: string; kind?: 'transfer' | 'media'; read?: true; turning?: true; by?: { name: string; team: string } }   // transfer는 이적시장, media(기사)는 소식함에 나온다
 export type MyAction =
   | { kind: 'batting' } | { kind: 'fielding'; position?: FieldPosition } | { kind: 'conditioning' }
   | { kind: 'pitching' } | { kind: 'rest' } | { kind: 'coach' }
@@ -197,7 +199,7 @@ export function statOf(world: World, id: string): StatLine {
 
 /** turning: 커리어의 전환점. 소식함에는 이것만 나온다 */
 export function addNews(world: World, text: string, kind?: NewsItem['kind'], turning?: boolean): void {
-  world.news.push({ year: world.year, dayIndex: world.dayIndex, text, ...(kind && { kind }), ...(turning && { turning }) })
+  world.news.push({ year: world.year, dayIndex: world.dayIndex, ...(world.phase === 'offseason' && { week: world.offseasonWeek }), text, ...(kind && { kind }), ...(turning && { turning }) })
   while (world.news.length > NEWS_LIMIT) world.news.splice(Math.max(0, world.news.findIndex(n => !n.turning)), 1)
 }
 

@@ -31,6 +31,7 @@ export function releaseToPool(world: World, teamId: string, id: string): void {
   removeFromForty(world, teamId, id)
   world.waivers = world.waivers.filter(w => w.id !== id)
   st.il = null; st.contract = null; delete st.rule5
+  st.faFrom = teamId; delete st.faTo
   world.freeAgents.push(id)
   if (wasIl) return // IL 자리는 현역 26명에 영향이 없다
   const rng = worldRng(world)
@@ -70,6 +71,7 @@ export function signFreeAgent(world: World, teamId: string, faId: string, contra
   world.freeAgents.splice(world.freeAgents.indexOf(faId), 1); world.freeAgents.push(out)
   const so = world.status[out], sf = world.status[faId]
   so.contract = null; sf.contract = contract; sf.outrighted = false
+  so.faFrom = teamId; delete so.faTo; sf.faTo = teamId
   if (contract) { // 마이너 흡수는 소식도 보상도 없다
     addNews(world, `FA 계약: ${teamDisplayName(teamId, 'MLB')} — ${world.players[faId].name} (${contract.yearsLeft}년, 연봉 ${Math.round(contract.salaryK / 10)}만 달러)`, 'transfer')
     settleQo(world, faId, teamId)
