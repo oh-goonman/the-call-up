@@ -1,6 +1,7 @@
 import { isCool } from './chat'
 import { absDay, benchStreak, roll } from './form'
 import { LEVEL_MEAN } from './generate'
+import { headline } from './perf'
 import { applyFront } from './offseason'
 import { overall } from './overall'
 import { perfBonus } from './perf'
@@ -32,7 +33,8 @@ export function reviewTalk(world: World, when: 'mid' | 'end'): Pending | null {
   // last는 absDay라 올해 것인지는 올해 0일과 견준다
   if (when === 'mid' && (world.dayIndex < TALK.review.day || (last !== undefined && last >= absDay(world, 0)))) return null
   const good = overall(world.players[me.playerId]) + perfBonus(world, me.playerId) >= LEVEL_MEAN[me.level]
-  return { topic: 'front.review', facts: `시즌 ${when === 'mid' ? '중간' : '종료'} 평가: ${good ? '기대 이상' : '기대 이하'}`, ctx: { good: good ? 1 : 0 }, p: 1 }
+  const basis = headline(world, me.playerId)
+  return { topic: 'front.review', facts: `시즌 ${when === 'mid' ? '중간' : '종료'} 평가: ${good ? '기대 이상' : '기대 이하'}${basis ? ` (${basis})` : ''}`, ctx: { good: good ? 1 : 0 }, p: 1 }
 }
 
 /** 요청이 살아 있으면 트레이드를 알아본다. 받겠다는 팀이 없으면 아무 소식도 남기지 않는다 */

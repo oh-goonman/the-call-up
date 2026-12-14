@@ -10,6 +10,7 @@ import { entryFor, initialDraftOrder } from './draft'
 import { markPpi } from './ppi'
 import type { AwardResult } from './awards'
 import type { Chat, TopicId } from './chat'
+import type { Baseline } from './metrics'
 import type { MinorPost } from './minor-post'
 import type { PostseasonState } from './postseason'
 import type { PositionCandidate } from './positions'
@@ -166,6 +167,9 @@ export type World = {
   postseason: PostseasonState | null       // 포스트시즌 진행 상태(없으면 null)
   half?: Record<ClubKey, Standing>         // 마이너 전반기가 끝났을 때의 순위
   minorPost?: MinorPost                    // 내 레벨의 마이너 포스트시즌
+  lg?: Partial<Record<Level, Baseline>>    // 올 시즌 레벨별 평균(하루가 끝날 때 갱신)
+  lgPast?: Record<number, Partial<Record<Level, Baseline>>>
+  prev?: Record<string, number>            // 지난 시즌 성적 점수
   allStars: { AL: string[]; NL: string[] } | null
   lastAwards: AwardResult[] | null         // 지난 시즌 시상 결과
   extraPicks: { teamId: string; kind: 'ppi' | 'comp' }[]   // 다음 드래프트의 추가 지명권
@@ -185,8 +189,8 @@ export type World = {
 
 const NEWS_LIMIT = 400
 
-export const emptyBat = (): BattingLine => ({ pa: 0, ab: 0, h: 0, d: 0, t: 0, hr: 0, r: 0, rbi: 0, bb: 0, hbp: 0, k: 0, sb: 0, cs: 0, sh: 0, sf: 0, ph: 0 })
-export const emptyPitch = (): PitchingLine => ({ outs: 0, h: 0, r: 0, bb: 0, k: 0, hr: 0, hbp: 0, pitches: 0, bf: 0, w: 0, l: 0, sv: 0, hld: 0, cg: 0, sho: 0 })
+export const emptyBat = (): BattingLine => ({ pa: 0, ab: 0, h: 0, d: 0, t: 0, hr: 0, r: 0, rbi: 0, bb: 0, hbp: 0, k: 0, sb: 0, cs: 0, sh: 0, sf: 0, ph: 0, rab: 0, rh: 0, lab: 0, lh: 0, gb: 0, ld: 0, fb: 0, hard: 0, gidp: 0 })
+export const emptyPitch = (): PitchingLine => ({ outs: 0, h: 0, r: 0, bb: 0, k: 0, hr: 0, hbp: 0, pitches: 0, bf: 0, w: 0, l: 0, sv: 0, hld: 0, cg: 0, sho: 0, rab: 0, rh: 0, lab: 0, lh: 0, gb: 0, ld: 0, fb: 0, hard: 0, qs: 0, ir: 0, irs: 0 })
 export const emptyStat = (): StatLine => ({ g: 0, gs: 0, bat: emptyBat(), pitch: emptyPitch(), field: 0 })
 export const freshStatus = (): PlayerStatus => ({
   fatigue: 0, injury: null, exp: {}, availableFromDay: -99, lastStartDay: -99, practice: [], adaptDays: 0, mlbSeasons: 0, proSeasons: 0,
@@ -298,7 +302,7 @@ export function createWorld(input: { seed: number; me: MyPlayerInput }): World {
   const world: World = {
     version: SAVE_VERSION, seed: input.seed, rngState: 0, scheduleSeed,
     year: 2027, dayIndex: 0, phase: 'season', offseasonWeek: 0, offseasonWeeks: OFFSEASON.weeks,
-    players, status, forty, clubs, standings, stats: {}, makeups: {}, madeUp: {}, parks: {},
+    players, status, forty, clubs, standings, stats: {}, lg: {}, makeups: {}, madeUp: {}, parks: {}, // lg는 저장 순서가 같도록 처음부터 둔다
     me: {
       playerId: me.id, teamId: team.id, level, careerStyle: input.me.careerStyle, popularity: 20, teamSince: 2027, pendingTrade: null, seasons: [], awards: [],
       routine: { gameDay: isP ? { kind: 'pitching' } : { kind: 'batting' }, offDay: { kind: 'rest' } },

@@ -18,6 +18,7 @@ import { isTurning, notMine, type CareerEvent } from './events'
 import { runIntlSigning } from './draft'
 import { jitterDist } from './generate'
 import { forceRetire, growWeek, growWorld } from './growth'
+import { seasonScore } from './perf'
 import { hitterValue, overall, pitcherValue } from './overall'
 import { acceptCandidate, declineCandidate, positionCandidates } from './positions'
 import { clubLog, stintLog } from './form'
@@ -236,6 +237,12 @@ function startNextSeason(world: World): void {
   world.calendar = 2
   world.schedule = buildSchedule(createRng(world.scheduleSeed), 2, world.year)
   for (const k of Object.keys(world.standings)) world.standings[k] = { w: 0, l: 0, rs: 0, ra: 0 }
+  // 지난 시즌 점수는 다음 시즌 평가에 30% 섞는다
+  const scores: Record<string, number> = {}
+  for (const id of Object.keys(world.stats)) { const v = world.players[id] && seasonScore(world, id); if (v) scores[id] = Math.round(v * 100) / 100 }
+  world.prev = scores
+  if (Object.keys(world.lg ?? {}).length) (world.lgPast ??= {})[world.year - 1] = world.lg!
+  world.lg = {}
   world.stats = {}; world.makeups = {}; world.madeUp = {}; world.postseason = null; world.allStars = null
   delete world.half; delete world.minorPost
   const { s1, s2, s3, s5 } = world.me.styleChanged, changed = s1 || s2 || s3 || s5 // 4축은 타석 폼이 아니라 적응 기간이 없다

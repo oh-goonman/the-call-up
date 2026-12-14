@@ -164,7 +164,7 @@ test('같은 선택이면 같은 결과(결정성)', async () => {
 test('perfBonus: 표본이 작으면 0, 좋은 타자는 +, 나쁜 투수는 −', () => {
   const w = newWorld(1, pitcherInput)
   expect(perfBonus(w, w.me.playerId)).toBe(0)
-  w.stats[w.me.playerId] = { ...emptyStat(), pitch: { ...emptyStat().pitch, outs: 90, r: 30 } }
+  w.stats[w.me.playerId] = { ...emptyStat(), pitch: { ...emptyStat().pitch, outs: 90, r: 30, h: 45, bb: 22, k: 8, hr: 9 } }
   expect(perfBonus(w, w.me.playerId)).toBe(-4)
   const h = newWorld(1)
   h.stats[h.me.playerId] = { ...emptyStat(), bat: { ...emptyStat().bat, pa: 100, ab: 90, h: 40, d: 10, hr: 8, bb: 10 } }

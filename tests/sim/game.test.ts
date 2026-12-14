@@ -71,3 +71,20 @@ test('홈런을 맞은 투수는 그만큼은 실점한다(타자가 앞서 다�
   }
   expect(bad.slice(0, 3)).toEqual([])
 })
+test('세부 기록의 합이 타자와 투수 쪽에서 같다', () => {
+  const r = createRng(7)
+  const bat: Record<string, number> = {}, pit: Record<string, number> = {}
+  let qs = 0, ir = 0, irs = 0
+  for (let i = 0; i < 300; i++) {
+    const g = simulateGame({ home: makeSide(r, 'LAD'), away: makeSide(r, 'SF'), weather: indoor, postseason: false }, r)
+    for (const l of Object.values(g.batting)) for (const [k, v] of Object.entries(l)) bat[k] = (bat[k] ?? 0) + v
+    for (const l of Object.values(g.pitching)) {
+      for (const [k, v] of Object.entries(l)) pit[k] = (pit[k] ?? 0) + v
+      qs += l.qs ?? 0; ir += l.ir ?? 0; irs += l.irs ?? 0
+      expect(l.irs ?? 0).toBeLessThanOrEqual(l.ir ?? 0)
+    }
+  }
+  for (const k of ['rab', 'rh', 'gb', 'ld', 'fb', 'hard']) { expect(bat[k]).toBeGreaterThan(0); expect(bat[k]).toBe(pit[k]) }
+  expect(bat.lab).toBeGreaterThan(0); expect(pit.lab).toBeGreaterThan(0); expect(bat.gidp).toBeGreaterThan(0)
+  expect(qs).toBeGreaterThan(0); expect(irs).toBeGreaterThan(0); expect(irs).toBeLessThan(ir)
+})

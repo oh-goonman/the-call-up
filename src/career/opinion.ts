@@ -1,6 +1,6 @@
 import { npcOf, type NpcRole } from '../npc/state'
 import { absDay, benchStreak, clubLog } from './form'
-import { levelPerfBonus } from './perf'
+import { headline, levelPerfBonus } from './perf'
 import { RATING_KO } from './decisions'
 import { POSITION_KO, TALK } from './rules'
 import { optionsLeft } from './roster'
@@ -79,6 +79,7 @@ function training(world: World): string {
 
 /** 프런트: FA, 이적 요청, 협상, 계약, 옵션, 올 시즌 성적(−4~4, 표본이 작으면 0), 인기 순 */
 function outlook(world: World): string {
+  const basis = headline(world, world.me.playerId), cite = (line: string) => (basis ? `${line} (${basis})` : line)
   const { me } = world, st = world.status[me.playerId]
   if (me.freeAgent) return '계약이 끝난 선수라 지금은 드릴 말씀이 없습니다.'
   if (me.tradeRequest && me.tradeRequest.until >= absDay(world)) return '이적 요청은 알고 있습니다. 조건이 맞는 곳을 살펴보겠습니다.'
@@ -86,10 +87,10 @@ function outlook(world: World): string {
   if (st.contract && !st.contract.minor && st.contract.yearsLeft === 1) return '계약 마지막 해입니다. 올해를 지켜보고 판단하겠습니다.'
   if (world.forty[me.teamId].includes(me.playerId) && optionsLeft(st) <= 1) return '옵션이 얼마 남지 않아 곧 자리를 정해야 합니다.'
   const score = levelPerfBonus(world, me.playerId)
-  if (score >= 2) return me.level === 'MLB' ? '성적은 몸값 이상을 해 주고 있습니다.' : '성적만 보면 위 레벨에서도 통할 수 있다고 봅니다.'
-  if (score >= 1) return '올 시즌 성적은 기대 이상입니다.'
-  if (score <= -2) return '지금 성적이 이어지면 자리를 장담하기 어렵습니다.'
-  if (score <= -1) return '성적이 기대에는 조금 못 미칩니다.'
+  if (score >= 2) return cite(me.level === 'MLB' ? '성적은 몸값 이상을 해 주고 있습니다.' : '성적만 보면 위 레벨에서도 통할 수 있다고 봅니다.')
+  if (score >= 1) return cite('올 시즌 성적은 기대 이상입니다.')
+  if (score <= -2) return cite('지금 성적이 이어지면 자리를 장담하기 어렵습니다.')
+  if (score <= -1) return cite('성적이 기대에는 조금 못 미칩니다.')
   if (me.popularity >= POPULAR) return '팬들의 관심이 큰 선수라 구단도 신경 쓰고 있습니다.'
   return '성적은 지금 레벨에서 더 지켜보려 합니다.'
 }

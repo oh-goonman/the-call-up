@@ -5,7 +5,7 @@ import { h, table } from '../dom'
 
 export function renderRecords(ctx: Ctx): HTMLElement {
   const w = ctx.world!, me = w.players[w.me.playerId]
-  const { head: names, tips, season, career, post, titles, intl, afl } = recordTables(w)
+  const { head: names, tips, season, career, post, titles, intl, afl, advanced } = recordTables(w)
   const form = formLevel(w)
   // 표마다 새 노드가 필요하다
   const head = () => names.map(n => h('abbr', { 'data-tip': tips[n], tabIndex: 0 }, n))
@@ -14,6 +14,8 @@ export function renderRecords(ctx: Ctx): HTMLElement {
     h('p', {}, `입단: ${formatEntry(w.me.entry)}`),
     h('h3', {}, '시즌 기록'),
     season.length ? table(['연도', '소속', '레벨', ...head()], season) : h('p', {}, '아직 출전 기록이 없습니다.'),
+    advanced.rows.length ? h('h3', {}, '세부 지표') : null,
+    advanced.rows.length ? table(['연도', '소속', '레벨', ...advanced.head.map(n => h('abbr', { 'data-tip': advanced.tips[n], tabIndex: 0 }, n))], advanced.rows) : null,
     post.length || titles.length ? h('h3', {}, '포스트시즌 기록') : null,
     titles.length ? h('p', {}, titles.join(' · ')) : null,
     post.length ? table(['연도', '소속', '레벨', ...head()], post) : null,

@@ -11,6 +11,7 @@ import { injuryRisk } from './medical'
 import { PITCHER_STYLES } from '../sim/styles'
 import { fatigueDelta } from './style'
 import { MINOR_DOUBLEHEADER_INNINGS, SEPTEMBER, TRAVEL_FATIGUE, TRAVEL_MIN_HOURS } from './rules'
+import { levelBaselines } from './metrics'
 import { minorGames, recordMinor, snapshotHalf, type MinorSeries } from './minor-post'
 import { findMakeupDay, stopInning, travelHours, weatherFor, type ScheduledGame } from './schedule'
 import { overall } from './overall'
@@ -275,6 +276,7 @@ export function playDay(world: World, o: { call?: ManagerCall; mySide?: SideSnap
 
   for (const { s, g } of minorGames(world)) if (!weatherFor(world.seed, world.year, day, g, false, world.calendar).rain) run(g, false, s)
 
+  world.lg = levelBaselines(world)
   report.myRecovered = endOfDay(world, played).myRecovered
   accrueDay(world)
   sendBack() // 서비스 타임을 센 뒤에 돌려보낸다

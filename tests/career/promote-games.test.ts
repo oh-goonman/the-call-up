@@ -93,9 +93,9 @@ test('성적 보정: 아래 레벨의 좋은 성적은 한 단계마다 절반, 
 test('성적 보정: 시즌의 레벨별 기록을 타석 수로 섞고, 기록이 적으면 0', () => {
   const w = newWorld(1, { age: 23 })
   split(w, 'A+', { pa: 100, h: 46 }) // 4 → 2
-  split(w, 'AA', { pa: 300, h: 108 }) // 0
+  split(w, 'AA', { pa: 300, h: 108 }) // 타율 .360 단타만이면 약 0.115
   split(w, 'AA', { pa: 500, h: 46, year: w.year - 1 }) // 지난 해는 보지 않는다
-  expect(levelPerfBonus(w, w.me.playerId)).toBeCloseTo(0.5, 6)
+  expect(levelPerfBonus(w, w.me.playerId)).toBeCloseTo(0.5864, 4)
   const few = newWorld(1, { age: 23 })
   split(few, 'AA', { pa: 59, h: 40 })
   expect(levelPerfBonus(few, few.me.playerId)).toBe(0)

@@ -4,7 +4,7 @@ import { canPlayAt, effectiveFielding, type LineupSpot, type TeamGameSide } from
 import { defaultPlan, validatePlan, type GamePlan, type PlanRoster } from '../sim/plan'
 import { type FieldPosition, type Player } from '../sim/types'
 import { absDay, clubLog } from './form'
-import { perfBonus, recentBonus } from './perf'
+import { levelOf, perfBonus, recentBonus } from './perf'
 import { hitterValue, overall, pitcherValue } from './overall'
 import { BACKUP_GAP, DECLINED_BENCH_EVERY, GAME_SKILL_CAP, REPS_EVERY, ROTATION_SIZE, TRUST_BONUS_MAX, LINEUP_FORM_WEIGHT } from './rules'
 import { clubKey, type UsageMod, type World } from './world'
@@ -100,7 +100,8 @@ export function buildSideFrom(world: World, ids: string[], teamId: string, day: 
   if (pool.length < 9) pool = [...pool, ...sortBy(hit.filter(injured), p => -st(p).injury!.daysLeft)]
   if (pool.length < 9) throw new Error(`야수가 9명 미만입니다: ${teamId}`)
   // 감독은 능력치에 성적을 더해 고른다. 내 선수는 최근 타석과 감독의 신뢰를 본다
-  const bonus = new Map(hit.map(p => [p.id, LINEUP_FORM_WEIGHT * (p.id !== myId ? perfBonus(world, p.id) : recentBonus(world))
+  const level = hit.length ? levelOf(world, hit[0].id) : undefined // 한 편은 같은 레벨이라 한 번만 찾는다
+  const bonus = new Map(hit.map(p => [p.id, LINEUP_FORM_WEIGHT * (p.id !== myId ? perfBonus(world, p.id, level) : recentBonus(world))
     + (p.id !== myId ? 0 : teamId === world.me.teamId ? ((world.npcs[`${teamId}:manager`]?.trust ?? 50) - 50) / 50 * TRUST_BONUS_MAX : 0)])) // npcOf는 없는 감독을 만들어 버려 읽기만 한다
   const value = (p: Player) => hitterValue(p) + bonus.get(p.id)!
   // 감독은 다 익힌 내 주 포지션을 숙련도로 깎아 보지 않는다(AI 선수는 100에서 시작한다)

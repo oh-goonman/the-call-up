@@ -18,8 +18,12 @@ export type GameInput = {
 export type BattingLine = {
   pa: number; ab: number; h: number; d: number; t: number; hr: number; r: number; rbi: number
   bb: number; hbp: number; k: number; sb: number; cs: number; sh: number; sf: number; ph: number
+  // 세부 지표용(예전 저장에는 없다): 득점권 타수·안타, 좌투 상대 타수·안타, 타구 종류, 강한 타구, 병살
+  rab?: number; rh?: number; lab?: number; lh?: number; gb?: number; ld?: number; fb?: number; hard?: number; gidp?: number
 }
-export type PitchingLine = { outs: number; h: number; r: number; bb: number; k: number; hr: number; hbp: number; pitches: number; bf: number; w: number; l: number; sv: number; hld: number; cg: number; sho: number }
+export type PitchingLine = { outs: number; h: number; r: number; bb: number; k: number; hr: number; hbp: number; pitches: number; bf: number; w: number; l: number; sv: number; hld: number; cg: number; sho: number
+  // lab·lh는 좌타자 상대, ir·irs는 물려받은 주자와 그중 홈인
+  rab?: number; rh?: number; lab?: number; lh?: number; gb?: number; ld?: number; fb?: number; hard?: number; qs?: number; ir?: number; irs?: number }
 export type GameResult = {
   homeRuns: number; awayRuns: number; innings: number
   batting: Record<string, BattingLine>; pitching: Record<string, PitchingLine>; fieldingChances: Record<string, number>
@@ -42,6 +46,8 @@ export function advanceOnGroundOut(bases: (Player | null)[], rng: Rng, prob: (ru
 }
 
 /** 주자를 내보낸 투수(없으면 현재 투수). 득점의 실점은 이 투수 몫이다. */
+const bump = <T extends object>(line: T, key: keyof T, n = 1): void => { (line as Record<keyof T, number>)[key] = ((line as Record<keyof T, number>)[key] ?? 0) + n }
+
 export function chargedPitcher(charged: Map<string, Player>, runner: Player, current: Player): Player {
   return charged.get(runner.id) ?? current
 }
@@ -166,6 +172,7 @@ export function simulateGame(input: GameInput, rng: Rng): GameResult {
   function playHalf(b: Side, f: Side, isBottom: boolean) {
     let outs = 0
     const bases: (Player | null)[] = [null, null, null]
+    let onMound = f.pitcher // 주자를 두고 올라온 투수를 가려낸다
     const diff = () => b.runs - f.runs
     const walkOff = () => isBottom && inning >= reg && home.runs > away.runs
 
@@ -186,6 +193,7 @@ export function simulateGame(input: GameInput, rng: Rng): GameResult {
       b.runs++
       const resp = chargedPitcher(charged, runner, f.pitcher)
       if (resp.id === f.pitcher.id) f.pitcherRuns++
+      else bump(pl(f.pitcher), 'irs')
       bl(runner).r++
       if (batter) bl(batter).rbi++
       pl(resp).r++
@@ -251,6 +259,7 @@ export function simulateGame(input: GameInput, rng: Rng): GameResult {
       }
 
       const batter = b.order[idx]
+      if (f.pitcher !== onMound) { bump(pl(f.pitcher), 'ir', bases.filter(Boolean).length); onMound = f.pitcher }
       const lateClose = inning >= reg - 2 && Math.abs(diff()) <= 2
 
       // 도루
@@ -301,6 +310,10 @@ export function simulateGame(input: GameInput, rng: Rng): GameResult {
       }, rng)
 
       const line = bl(batter), pline = pl(f.pitcher)
+      const risp = !!(bases[1] || bases[2]), ab0 = line.ab, h0 = line.h
+      const leftArm = f.pitcher.throws === 'L', leftBat = batter.bats === 'L' || (batter.bats === 'S' && !leftArm)
+      if (res.bbType && res.bbType !== 'PU') for (const l of [line, pline]) bump(l, res.bbType === 'GB' ? 'gb' : res.bbType === 'LD' ? 'ld' : 'fb')
+      if (res.quality === 'hard' || res.quality === 'barrel') for (const l of [line, pline]) bump(l, 'hard')
       line.pa++; pline.bf++; pline.pitches += res.pitches; f.pitcherPitches += res.pitches
       const b3 = clutch ? BATTER_STYLES.s3[batter.batStyles.s3].clutch : undefined
       const p3 = clutch ? PITCHER_STYLES.s3[f.pitcher.pitchStyles!.s3].clutch : undefined
@@ -402,7 +415,7 @@ export function simulateGame(input: GameInput, rng: Rng): GameResult {
           if (res.bbType === 'GB' && bases[0] && before < 2 && !hitAndRun) {
             const dpP = 0.35 * s2Mod(batter, 'dp') * (b3?.dp ?? 1) * (p3?.dp ?? 1) * (1 - (batter.bat.speed - 50) * 0.006)
             if (rng.next() < dpP) {
-              bases[0] = null; recordOut(2)
+              bases[0] = null; recordOut(2); bump(line, 'gidp')
               if (outs < 3) {
                 if (bases[2]) { const r3 = bases[2]; bases[2] = null; score(r3, null) }
                 if (bases[1]) { bases[2] = bases[1]; bases[1] = null }
@@ -426,6 +439,11 @@ export function simulateGame(input: GameInput, rng: Rng): GameResult {
           break
         }
       }
+      for (const [l, lefty] of [[line, leftArm], [pline, leftBat]] as const) {
+        const ab = line.ab - ab0, h = line.h - h0
+        if (risp) { bump(l, 'rab', ab); bump(l, 'rh', h) }
+        if (lefty) { bump(l, 'lab', ab); bump(l, 'lh', h) }
+      }
       batIdx.set(b, (idx + 1) % 9)
     }
   }
@@ -433,6 +451,7 @@ export function simulateGame(input: GameInput, rng: Rng): GameResult {
   /** MLB 기록 규칙의 승·패·세이브·홀드·완투·완봉. 블론세이브는 적지 않는다 */
   function decide(s: Side, other: Side) {
     const starter = s.used[0].p, last = s.used.at(-1)!
+    if (pl(starter).outs >= 18 && pl(starter).r <= 3) pl(starter).qs = 1
     if (s.used.length === 1 && !input.resume) { pl(starter).cg = 1; if (other.runs === 0) pl(starter).sho = 1 }
     if (s.runs < other.runs) { credit(loser!, 'l'); return }
     // 선발은 5이닝(7이닝 경기는 4이닝)을 채워야 승리. 못 채우면 가장 오래 던진 구원 투수

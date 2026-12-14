@@ -127,7 +127,7 @@ export function techTalk(world: World): Pending | null {
   }
   const { games, pa, kRate } = TALK.contact
   const c = hitWindow(world, games, log)
-  if (c.pa >= pa && c.k / c.pa >= kRate) return found('contact', `최근 ${c.n}경기 ${c.pa}타석 삼진 ${c.k}개`, (c.k / c.pa - kRate) / kRate)
+  if (c.pa >= pa && c.k / c.pa >= kRate) return found('contact', `최근 ${c.n}경기 ${c.pa}타석 삼진 ${c.k}개(삼진% ${Math.round(c.k / c.pa * 100)})`, (c.k / c.pa - kRate) / kRate)
   const w = hitWindow(world, TALK.power.games, log)
   return w.ab >= TALK.power.ab && w.xbh === 0 ? found('power', `최근 ${w.n}경기 ${w.ab}타수 장타 없음`, (w.ab - TALK.power.ab) / TALK.power.ab) : null
 }
