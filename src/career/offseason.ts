@@ -22,7 +22,7 @@ import { hitterValue, overall, pitcherValue } from './overall'
 import { acceptCandidate, declineCandidate, positionCandidates } from './positions'
 import { clubLog, stintLog } from './form'
 import { buildSideFrom, rotationOf } from './lineup'
-import { HITTER_SLOTS, MIN_SALARY_K, MOVE_MIN_GAMES, IDLE_DEMOTE, PITCHER_COUNT, PROMOTE_MIN_GAMES, MLB_PROMOTE_MARGIN, AFL, INTL, OFFSEASON, TRADES_PER_CHECK } from './rules'
+import { HITTER_SLOTS, MIN_SALARY_K, MOVE_MIN_GAMES, IDLE_DEMOTE, PITCHER_COUNT, PROMOTE_MIN_GAMES, MLB_PROMOTE_MARGIN, AFL, INTL, OFFSEASON, TRADES_PER_CHECK, UNPLAYED_TRADE_P } from './rules'
 import { buildSchedule } from './schedule'
 import { majorRival, openCamp, openingRoster, springWeek } from './spring'
 import { runFreeAgency } from './gm-ai'
@@ -97,6 +97,12 @@ function idle(world: World): boolean {
   const { games, most } = IDLE_DEMOTE[world.players[world.me.playerId].position === 'P' ? 'pitcher' : 'hitter']
   const recent = stintLog(world).filter(e => !e.sat).slice(-games)
   return recent.length >= games && recent.filter(e => e.played).length <= most
+}
+
+/** 시즌 중 구단이 먼저 하는 트레이드. 지금 클럽에서 뛴 경기가 모자라면 드물게만 한다(없는 일은 아니다). */
+export function frontTradeAllowed(world: World): boolean {
+  const kind = world.players[world.me.playerId].position === 'P' ? 'pitcher' : 'hitter'
+  return clubLog(world).filter(e => e.played).length >= MOVE_MIN_GAMES[kind] || worldRng(world).next() < UNPLAYED_TRADE_P
 }
 
 /** 프런트 결정을 내 선수에게 적용한다. 강등이 막히면 동의 요청이나 소식으로 돌린다. */

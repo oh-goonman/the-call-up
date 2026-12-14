@@ -232,6 +232,12 @@ export const AXIS5_KO = { bat: '5축 · 수비·주루', pitch: '5축 · 결정�
 /** 하루 화면 알림 상자에 보일 것. 기사와 남의 일은 뺀다. */
 export const dayNotices = (events: CareerEvent[]): CareerEvent[] => events.filter(e => !e.other && !(e.kind === 'news' && e.from === 'media'))
 
+/** 빠르게 넘긴 뒤의 알림: 그동안 생긴 큰 일(소식함에 남는 것) 5건과 마지막 날 이벤트. 면담 대답·리그 소식은 뺀다. */
+export const fastNotices = (world: World, before: ReadonlySet<NewsItem>, events: CareerEvent[]): CareerEvent[] => {
+  const news: CareerEvent[] = world.news.filter(n => n.turning && n.kind !== 'media' && !before.has(n)).slice(-5).map(n => ({ kind: 'news', text: n.text }))
+  return [...news, ...events.filter(e => !news.some(n => n.text === e.text))]
+}
+
 export const STOP_KO: Record<CareerEvent['kind'] | 'done', string> = {
   injury: '부상', recovered: '부상 회복', promotion: '승격', demotion: '강등', dfa: '40인에서 제외(DFA)', trade: '이적', allstar: '올스타 선정', postseason: '포스트시즌 진출',
   phase: '시즌 단계 변경', award: '수상', positionOffer: '포지션 제안', consent: '동의 요청', retired: '은퇴', news: '소식', npc: 'NPC 대사', offer: '계약 제안', usage: '기용', chat: '대화', done: '요청한 만큼 진행했습니다',

@@ -10,7 +10,7 @@ import { loadSettings, sanitizeSettings, saveSettings, type LlmSettings } from '
 import type { MyAction, World } from '../career/world'
 import { saveWorld, type KeyValueStore } from '../save'
 import { h } from './dom'
-import { markRead, STOP_KO, unread } from './format'
+import { fastNotices, markRead, STOP_KO, unread } from './format'
 import { progressDone, progressStart } from './progress'
 import { renderAgent } from './screens/agent'
 import { renderCreate } from './screens/create'
@@ -114,10 +114,9 @@ export function mountApp(root: HTMLElement, store: KeyValueStore): void {
       if ((world!.phase !== 'offseason' || inEvent(world!)) && !world!.me.retired) { await autosave(); await openDay(world!, decide()) }
     }),
     fast: mode => run(async () => {
+      const before = new Set(world!.news)
       const r = await fastAgenda(world!, mode, decide(true))
-      const news: CareerEvent[] = world!.news.filter(n => n.kind !== 'media').slice(-5).map(n => ({ kind: 'news', text: n.text }))
-      // 올스타·수상처럼 소식에 없는 마지막 날 이벤트도 보여 준다
-      take([...news, ...r.events.filter(e => !news.some(n => n.text === e.text))], `${r.days}일 진행 · ${STOP_KO[r.stoppedFor]}`)
+      take(fastNotices(world!, before, r.events), `${r.days}일 진행 · ${STOP_KO[r.stoppedFor]}`)
     }),
     intl: join => run(async () => {
       take(joinEvent(world!, join))

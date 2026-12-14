@@ -16,7 +16,7 @@ import { nextDraftOrder, runAmateurDraft } from './draft'
 import { faOffers, isFreeAgent, mustDecide, openFreeAgency, requestExtension } from './my-contract'
 import { cbtPayroll, cbtTax } from './market'
 import { moveBonus } from './perf'
-import { applyFront, perfBonus, retireUnsigned } from './offseason'
+import { applyFront, frontTradeAllowed, perfBonus, retireUnsigned } from './offseason'
 import { settleSeasonMoney } from './money'
 import { awardPpi } from './ppi'
 import { clearIL, expandRosters, processIL, settleSeason, shrinkRosters } from './roster'
@@ -251,7 +251,7 @@ export async function stepDay(world: World, action: MyAction, decisions: Decisio
   if (world.phase === 'season' && !free && world.dayIndex > 0 && world.dayIndex % 14 === 0 && !status().il && !world.waivers.some(w => w.id === me.playerId)) {
     const p = player()
     const r = await decisions.front({ player: p, level: me.level, perfBonus: moveBonus(world), age: p.age, canTrade: canTradeMe(world), day: world.year + world.dayIndex })
-    applyFront(world, r.move, r.line, (kind, text, from, veto) => {
+    applyFront(world, r.move === 'trade' && !frontTradeAllowed(world) ? 'hold' : r.move, r.line, (kind, text, from, veto) => {
       note(kind, text, from, veto)
       if (from !== 'front' || (kind !== 'promotion' && kind !== 'demotion' && kind !== 'dfa')) return
       // 옮긴 뒤에 불려서 대화의 club은 새 클럽이다. 대사는 따로 보여 주니 facts에서 뺀다
