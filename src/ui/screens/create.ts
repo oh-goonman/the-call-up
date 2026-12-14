@@ -100,7 +100,7 @@ export function renderCreate(ctx: Ctx): HTMLElement {
     go(d.step + 1)
   }
   const start = () => {
-    try { ctx.setWorld(createWorld({ seed: d.seed, me: { ...i, name: i.name.trim() } })); draft = null; ctx.go('day') }
+    try { const w = createWorld({ seed: d.seed, me: { ...i, name: i.name.trim() } }); w.me.debut = true; ctx.setWorld(w); draft = null; ctx.go('day') }
     catch (e) { ctx.say(e instanceof Error ? e.message : '선수를 만들 수 없습니다') }
   }
 

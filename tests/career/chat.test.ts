@@ -159,7 +159,7 @@ test('답하면 me.chats에서 빠지고 기억과 소식에 남는다', () => {
   expect(() => answerChat(w, chat.id, 'accept')).toThrow()
 })
 const AUTO: Record<TopicId, string> = {
-  'usage.bench': 'accept', 'usage.slot': 'accept',
+  'usage.bench': 'accept', 'usage.slot': 'accept', 'debut.number': 'n0', 'debut.hello': 'humble', 'debut.strength': 'humble', 'debut.goal': 'humble', 'meet.role': 'follow', 'meet.plan': 'weak',
   'form.shortCold': 'more', 'form.shortHot': 'team', 'form.longCold': 'stay', 'form.longHot': 'same',
   'coach.direction': 'weak', 'coach.tech': 'follow', 'coach.position': 'continue',
   'media.interview': 'quiet', 'media.controversy': 'quiet',
@@ -225,7 +225,8 @@ const at = (topic: TopicId, day: number, ctx: Chat['ctx'] = {}): Chat => ({ id: 
 const spread = (topic: TopicId, ctx?: Chat['ctx']) => new Set(Array.from({ length: 24 }, (_, day) => chatLine(at(topic, day, ctx))))
 
 test('모든 대화는 틀에서 대사를 고르고 날마다 달라진다', () => {
-  for (const topic of Object.keys(TOPICS) as TopicId[]) expect(spread(topic).size, topic).toBeGreaterThanOrEqual(10)
+  // 입단·면담 대화는 상황을 넣어 만든 대사(line)를 쓴다
+  for (const topic of (Object.keys(TOPICS) as TopicId[]).filter(t => !/^(debut|meet)\./.test(t))) expect(spread(topic).size, topic).toBeGreaterThanOrEqual(10)
   for (const [key, list] of Object.entries(CHAT_LINES)) expect(new Set(list).size, key).toBe(list.length)
   expect(chatLine(at('usage.bench', 3))).toBe(chatLine(at('usage.bench', 3)))
 })

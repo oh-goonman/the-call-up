@@ -1,5 +1,5 @@
 import { absDay } from '../../src/career/form'
-import { canNextDay, canPlay, chatOf, chooseTraining, currentItem, isDone, itemsFromEvents, fastAgenda, liveText, nextDay, openDay, resolveItem, runDay } from '../../src/career/agenda'
+import { canNextDay, canPlay, chatOf, chooseTraining, currentItem, isDone, isWelcome, itemsFromEvents, fastAgenda, liveText, nextDay, openDay, resolveItem, runDay } from '../../src/career/agenda'
 import { queueChat, TOPICS, type TopicId } from '../../src/career/chat'
 import { dayBrief, respondConsent, respondPosition, stepDay, todaysGame } from '../../src/career/career'
 import { ruleDecisions, type Decisions } from '../../src/career/decisions'
@@ -22,6 +22,12 @@ async function toDay(w: World, want: (b: ReturnType<typeof dayBrief>) => boolean
     await stepDay(w, REST, D, { fast: true })
   }
   throw new Error('원하는 날을 찾지 못했습니다')
+}
+/** 구단을 옮긴 아침의 감독 면담을 끝내고 그날 일정을 연다 */
+async function meet(w: World, d: Decisions = D): Promise<void> {
+  await openDay(w, d)
+  for (let i = currentItem(w); i && isWelcome(i); i = currentItem(w)) resolveItem(w, i.id, TOPICS[chatOf(w, i)!.topic].options(w, chatOf(w, i)!)[0].id)
+  await openDay(w, d)
 }
 const gameDay = (w: World) => toDay(w, b => !!b.game && !b.game.weather?.rain && !b.injury)
 /** 지금 항목들을 'game' 앞까지(저녁이면 끝까지) 처리한다 */
@@ -140,7 +146,7 @@ test('FA: 서명 전에는 runDay 불가', async () => {
   await expect(runDay(w, D)).rejects.toThrow()
   signWith(w, offers[0].teamId)
   const day = w.dayIndex
-  await openDay(w, D) // 새 팀 기준 일정
+  await meet(w) // 새 감독 면담 뒤 새 팀 기준 일정
   for (let i = currentItem(w); i && !canPlay(w); i = currentItem(w)) {
     if (i.kind === 'training') await chooseTraining(w, REST, D)
     else resolveItem(w, i.id, i.kind === 'position' ? 'no' : i.kind === 'chat' ? TOPICS[chatOf(w, i)!.topic].options(w, chatOf(w, i)!)[0].id : 'ok')
@@ -248,7 +254,7 @@ test('트레이드를 받으면 새 팀으로 팀 미팅을 만들고 감독은 
   expect(n).toBe(0)
   resolveItem(w, currentItem(w)!.id, 'yes')
   expect(w.me.teamId).toBe(to)
-  await openDay(w, d); await openDay(w, d)
+  await meet(w, d); await openDay(w, d)
   expect(n).toBe(1)
   const b = dayBrief(w)
   expect(b.game && !b.game.weather?.rain).toBe(true)

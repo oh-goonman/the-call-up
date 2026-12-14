@@ -242,7 +242,7 @@ export function rosterRows(world: World, teamId: string): RosterRow[] {
   return world.forty[teamId].map(id => {
     const p = world.players[id], st = world.status[id], lv = levelOf(id)
     const status: RosterRow['status'] = st.il ? 'IL' : lv === 'MLB' ? '현역' : '40인(마이너)'
-    return { id, o: overall(p), row: { name: p.name, position: p.position === 'P' ? '투수' : POSITION_KO[p.position], age: p.age, level: lv ? teamDisplayName(teamId, lv) : '-', status, serviceYears: serviceYears(st), optionsLeft: optionsLeft(st) } }
+    return { id, o: overall(p), row: { name: id === world.me.playerId && world.me.number ? `${p.name} #${world.me.number}` : p.name, position: p.position === 'P' ? '투수' : POSITION_KO[p.position], age: p.age, level: lv ? teamDisplayName(teamId, lv) : '-', status, serviceYears: serviceYears(st), optionsLeft: optionsLeft(st) } }
   }).sort((a, b) => rank[a.row.status] - rank[b.row.status] || b.o - a.o || (a.id < b.id ? -1 : 1)).map(x => x.row)
 }
 

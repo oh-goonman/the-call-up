@@ -19,6 +19,7 @@ export type TopicId =
   | 'media.interview' | 'media.controversy'
   | 'medical.injury' | 'medical.rehab' | 'medical.fatigue' | 'medical.checkup'
   | 'front.notice' | 'front.review' | 'front.trade'
+  | 'debut.number' | 'debut.hello' | 'debut.strength' | 'debut.goal' | 'meet.role' | 'meet.plan'
 export type Chat = { id: string; topic: TopicId; role: NpcRole; title: string; facts: string; line: string | null; ctx: Record<string, number | string>; club?: ClubKey }
 export type ChatOption = { id: string; label: string; auto?: true }
 type Topic = {
@@ -30,6 +31,7 @@ type Topic = {
 }
 
 const N = TALK.answer
+const D = TALK.debut
 const M = TALK.medical
 const opts = (...list: [id: string, label: string, auto?: true][]) => (): ChatOption[] =>
   list.map(([id, label, auto]) => ({ id, label, ...(auto && { auto }) }))
@@ -49,7 +51,57 @@ const hurt = (w: World) => {
   return injury && care ? { injury, care } : null
 }
 
+/** 기자회견의 세 태도. 인기와 신뢰 가운데 무엇을 얻을지 고른다 */
+const press = (humble: string, confident: string, team: string, effect: Record<'humble' | 'confident' | 'team', Partial<Record<'pop' | 'manager' | 'front' | 'media', number>>>): Topic => ({
+  role: 'media', title: '기자회견', light: false, cool: null,
+  options: opts(['humble', humble, true], ['confident', confident], ['team', team]),
+  apply(w, _, id) {
+    const { pop, ...trust } = effect[id as keyof typeof effect]
+    if (pop) addPopularity(w, pop)
+    for (const [role, d] of Object.entries(trust)) adjustTrust(w, role as NpcRole, d)
+  },
+})
+
 export const TOPICS: Record<TopicId, Topic> = {
+  'debut.number': {
+    role: 'front', title: '착용식', light: false, cool: null,
+    options: (_, { ctx }) => opts(['n0', `${ctx.n0}번`, true], ['n1', `${ctx.n1}번`], ['n2', `${ctx.n2}번`])(),
+    apply(w, { ctx }, id) { w.me.number = Number(ctx[id] ?? 1) },
+  },
+  'debut.hello': press('아직 모든 것이 새롭습니다. 하나씩 배우겠습니다.', '준비는 끝났습니다. 빨리 보여 드리고 싶습니다.', '좋은 동료들과 함께하게 돼 기쁩니다.',
+    { humble: { pop: 1, manager: 1 }, confident: { pop: 3, manager: -1 }, team: { manager: 1, front: 1 } }),
+  'debut.strength': press('내세우기보다 훈련으로 증명하겠습니다.', '제 장점은 누구에게도 뒤지지 않는다고 생각합니다.', '팀이 필요로 하는 일을 할 줄 안다는 점입니다.',
+    { humble: { manager: 2 }, confident: { pop: 2, media: 2 }, team: { front: 1, media: 1 } }),
+  'debut.goal': press('한 단계씩 올라가는 것이 목표입니다.', '올해 안에 빅리그 무대를 밟겠습니다.', '팀이 우승하는 데 보탬이 되겠습니다.',
+    { humble: { manager: 1, front: 1 }, confident: { pop: 3, front: 1, manager: -1 }, team: { pop: 1, manager: 1, front: 1 } }),
+  'meet.role': {
+    role: 'manager', title: '면담', light: false, cool: null,
+    options: (w, { ctx }) => [
+      ...opts(['follow', '방침에 따르겠습니다. 맡겨 주신 자리에서 시작하겠습니다.', true])(),
+      ...(ctx.stance === 'regular' ? [] : opts(['start', isPitcher(w) ? '선발로 던지고 싶습니다. 기회를 주시면 증명하겠습니다.' : '선발로 뛰고 싶습니다. 기회를 주시면 증명하겠습니다.'])()),
+      ...opts(['slow', '천천히 배우고 싶습니다. 당분간은 훈련에 더 힘을 쓰겠습니다.'])(),
+    ],
+    apply(w, { ctx }, id) {
+      if (id === 'follow') adjustTrust(w, 'manager', N.accept)
+      else if (id === 'start') {
+        if (ctx.stance === 'platoon') addUsage(w, { start: until(w, D.days) })
+        else adjustTrust(w, 'manager', N.refused)
+      } else {
+        const sit = Array.from({ length: Math.ceil(D.days / D.sitEvery) }, (_, i) => until(w, i * D.sitEvery))
+        addUsage(w, { sit })
+        boost(w, 'all', D.days)
+      }
+    },
+  },
+  'meet.plan': {
+    role: 'manager', title: '면담', light: false, cool: null,
+    options: (w) => opts(['weak', '약점부터 메우겠습니다.', true], ['strong', '강점을 확실한 무기로 만들겠습니다.'], ['widen', isPitcher(w) ? '체력을 키워 긴 이닝을 준비하겠습니다.' : '다른 수비 위치도 익혀 보겠습니다.'])(),
+    apply(w, { ctx }, id) {
+      if (id !== 'widen') return boost(w, ctx[id] as Rating, D.planDays)
+      if (isPitcher(w)) { boost(w, 'stamina', D.planDays); mine(w).exp.stamina = (mine(w).exp.stamina ?? 0) + D.stamina }
+      else if (ctx.pos && !mine(w).practice.includes(ctx.pos as FieldPosition)) mine(w).practice.push(ctx.pos as FieldPosition)
+    },
+  },
   'usage.bench': {
     role: 'manager', title: '기용', light: false, cool: TALK.cool.usage,
     options: opts(['accept', '알겠습니다. 기회가 오면 바로 뛸 수 있게 준비하고 있겠습니다.', true], ['ask', '한 번만 더 기회를 주십시오. 경기에 나가서 증명해 보이겠습니다.']),

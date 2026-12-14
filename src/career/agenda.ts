@@ -1,4 +1,5 @@
 import { teamDisplayName } from '../data/teams'
+import { welcomeOf } from './debut'
 import type { NpcRole } from '../npc/state'
 import { answerChat, chatGone, TOPICS, type Chat } from './chat'
 import { askLineup, coachSession, dayBrief, fastForward, stepDay, type FastMode } from './career'
@@ -115,6 +116,8 @@ function pendingText(world: World, kind: 'position' | 'consent' | 'trade' | 'cho
 
 const choiceKey = (w: World) => `${w.year}:${w.me.choice!.kind}`
 const BLOCKING: AgendaKind[] = ['trade', 'consent', 'choice']
+/** 입단식·착용식·기자회견·감독 면담. 끝내야 그날 라인업을 짠다 */
+export const isWelcome = (i: AgendaItem): boolean => i.ref === 'debut' || /:(debut|meet)\./.test(i.ref ?? '')
 
 /**
  * 오늘 아침 일정. 이적·통보·계약 선택이 남아 있으면 그것(과 협상)만 담고 planned가 false다.
@@ -135,7 +138,7 @@ export async function openDay(world: World, decisions: Decisions): Promise<Agend
     return (world.agenda = startWeek(world))
   }
   const a = old && (old.stage === 'evening' || (old.year === world.year && old.dayIndex === world.dayIndex)) ? old : startDay(world)
-  if (a.stage === 'morning' && !a.planned && a.items.every(i => !BLOCKING.includes(i.kind) || isDone(world, i))) await planDay(world, a, decisions)
+  if (a.stage === 'morning' && !a.planned && a.items.every(i => !(BLOCKING.includes(i.kind) || isWelcome(i)) || isDone(world, i))) await planDay(world, a, decisions)
   return (world.agenda = a)
 }
 
@@ -214,6 +217,12 @@ async function planDay(world: World, a: Agenda, decisions: Decisions): Promise<v
     }
     a.planned = true
     return
+  }
+  const hello = welcomeOf(world)
+  if (hello) {
+    if (hello.notice) add(items, 'notice', hello.notice, { title: '입단식', ref: 'debut' })
+    for (const c of hello.chats) add(items, 'chat', c.facts, { from: c.role, title: c.title, ref: c.id })
+    return // planned가 아니다. 끝낸 뒤 다시 부르면 그날 일정을 짠다
   }
   const { games, injury } = dayBrief(world)
   const playing = injury ? [] : games.filter(g => !g.weather?.rain) // 더블헤더면 둘
@@ -367,6 +376,7 @@ export async function advanceEmptyDay(world: World, decisions: Decisions): Promi
 export async function fastAgenda(world: World, mode: FastMode, decisions: Decisions): Promise<{ days: number; stoppedFor: CareerEvent['kind'] | 'done'; events: CareerEvent[] }> {
   if (world.agenda?.stage === 'evening' && currentItem(world)) throw new Error('저녁 일정을 먼저 끝내야 합니다')
   const morning = world.agenda
+  if (world.me.debut || morning?.items.some(i => isWelcome(i) && !isDone(world, i))) throw new Error('입단식과 감독 면담을 먼저 끝내야 합니다')
   delete world.agenda
   let r
   try { r = await fastForward(world, mode, decisions) } catch (e) { if (morning) world.agenda = morning; throw e } // 고른 코치 찾아가기를 다시 부르지 않게

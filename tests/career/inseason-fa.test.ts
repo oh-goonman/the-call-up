@@ -1,3 +1,4 @@
+import { TOPICS } from '../../src/career/chat'
 import { describe, expect, it } from 'vitest'
 import { chooseTraining, openDay, resolveItem, runDay } from '../../src/career/agenda'
 import { fastForward, stepDay, todaysGame } from '../../src/career/career'
@@ -134,8 +135,10 @@ describe('답변 기한 2일', () => {
     await openDay(w, ruleDecisions)
     signWith(w, faTalks(w)[0].teamId)
     expect(w.agenda).toBeUndefined()
-    const a = await openDay(w, ruleDecisions)
-    expect(a.items.some(i => i.kind === 'game')).toBe(true)
+    // 새 구단이라 감독 면담이 먼저다
+    for (let a = await openDay(w, ruleDecisions); !a.planned; a = await openDay(w, ruleDecisions))
+      for (const i of a.items.filter(x => !x.done)) { const c = w.me.chats!.find(x => x.id === i.ref)!; resolveItem(w, i.id, TOPICS[c.topic].options(w, c)[0].id) }
+    expect(w.agenda!.items.some(i => i.kind === 'game')).toBe(true)
   })
   it('기한이 없는 옛 저장의 제안은 바로 답해야 한다', () => {
     const { w } = refused()

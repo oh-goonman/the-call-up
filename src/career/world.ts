@@ -121,6 +121,9 @@ export type MyState = {
   strategy?: 'extend' | 'market'           // 계약 방침, 없으면 상황에 맞게
   talks: Talk[]
   earningsK: number
+  debut?: true                              // 새 게임의 첫 아침: 입단식과 면담을 한다
+  metTeam?: string                          // 감독 면담을 한 구단
+  number?: number                           // 등번호
   entry: Entry
   payments: { year: number; amountK: number }[]   // 앞으로 받을 계약금·유예분(수수료 떼기 전)
   seasonContract: Contract | null          // 시즌 중 연장했을 때 올해 적용되는 옛 계약
@@ -296,7 +299,7 @@ export function createWorld(input: { seed: number; me: MyPlayerInput }): World {
       playerId: me.id, teamId: team.id, level, careerStyle: input.me.careerStyle, popularity: 20, teamSince: 2027, pendingTrade: null, seasons: [], awards: [],
       routine: { gameDay: isP ? { kind: 'pitching' } : { kind: 'batting' }, offDay: { kind: 'rest' } },
       coachBonus: null, pendingOffer: null, pendingConsent: null, declined: 0, retired: false, styleChanged: { s1: false, s2: false, s3: false },
-      agent, talks: [], entry, earningsK: Math.round(entry.bonusK * (1 - agent.feePct / 100)), payments: [], seasonContract: null, extensionAsked: 0, freeAgent: false, choice: null,
+      metTeam: team.id, agent, talks: [], entry, earningsK: Math.round(entry.bonusK * (1 - agent.feePct / 100)), payments: [], seasonContract: null, extensionAsked: 0, freeAgent: false, choice: null,
     },
     draftOrder, freeAgents: [], waivers: [], npcs: {}, postseason: null, allStars: null, lastAwards: null, extraPicks: [], cbtPenalty: [], qoK: 0, news: [],
     calendar: 2, schedule: buildSchedule(createRng(scheduleSeed), 2, 2027),
