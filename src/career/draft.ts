@@ -3,7 +3,7 @@ import type { Player } from '../sim/types'
 import { createRng, hashSeed, pickWeighted, randInt, type Rng } from '../sim/rng'
 import { generatePlayer, LEVEL_MEAN } from './generate'
 import { overall } from './overall'
-import { CBT_PICK_DROP, DRAFT_AGE, DRAFT_LAST_BONUS, DRAFT_ROUNDS, DRAFT_SCORE_SD, DRAFT_SLOT_POINTS, DRAFT_TOP_BONUS, INTL_AGE, INTL_AGE_NEW, INTL_BONUS_MAX_K, INTL_BONUS_MIN_K, INTL_MEAN_BONUS } from './rules'
+import { CBT_PICK_DROP, DRAFT_AGE, DRAFT_LAST_BONUS, DRAFT_ROUNDS, DRAFT_SCORE_SD, DRAFT_SLOT_POINTS, DRAFT_TOP_BONUS, INTAKE_AGE_WEIGHT, INTL_AGE, INTL_AGE_NEW, INTL_BONUS_MAX_K, INTL_BONUS_MIN_K, INTL_MEAN_BONUS } from './rules'
 import { clubKey, freshStatus, type Entry, type World } from './world'
 
 export function slotBonusK(pick: number): number {
@@ -43,12 +43,13 @@ export function nextDraftOrder(world: World): string[] {
 
 export type Prospect = { nationality: Nationality; age: number; mean: number }
 
-/** 신인을 구단 ROK의 최저 overall 선수 자리에 같은 포지션으로 넣고 추가된 id를 돌려준다. 자리보다 많은 신인은 버린다. */
+/** 신인을 구단 ROK의 최저 overall(나이 많으면 더 낮게 친다) 선수 자리에 같은 포지션으로 넣고 추가된 id를 돌려준다. 자리보다 많은 신인은 버린다. */
 export function intake(world: World, rng: Rng, teamId: string, prospects: Prospect[], usedNames: Set<string>): string[] {
   const club = world.clubs[clubKey(teamId, 'ROK')]
   const keep = new Set([world.me.playerId, world.me.pendingTrade?.swapped, ...world.forty[teamId], ...world.waivers.map(w => w.id)])
+  const worth = (id: string) => overall(world.players[id]) - INTAKE_AGE_WEIGHT * (world.players[id].age - 21)
   const targets = club.filter(id => !keep.has(id) && !world.status[id].il)
-    .sort((a, b) => overall(world.players[a]) - overall(world.players[b]) || (a < b ? -1 : 1))
+    .sort((a, b) => worth(a) - worth(b) || (a < b ? -1 : 1))
   return prospects.slice(0, targets.length).map((p, k) => {
     const out = targets[k]
     const rookie = generatePlayer(rng, { level: 'ROK', position: world.players[out].position, mean: p.mean, nationality: p.nationality, usedNames })

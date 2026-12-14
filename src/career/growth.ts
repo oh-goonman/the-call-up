@@ -3,7 +3,7 @@ import type { Player, Position } from '../sim/types'
 import { clampRating, generatePlayer } from './generate'
 import { overall } from './overall'
 import { removeFromForty } from './roster'
-import { GROWTH_WEEKS } from './rules'
+import { GROWTH_WEEKS, MINOR_AGE_CAP } from './rules'
 import { clubKey, freshStatus, worldRng, type Rating, type World } from './world'
 
 export const TRAIN_EXP_PER_POINT = 300
@@ -57,6 +57,23 @@ export function addRookie(world: World, rng: Rng, teamId: string, position: Posi
   world.players[rid] = { ...rookie, id: rid }; world.status[rid] = freshStatus()
   world.clubs[clubKey(teamId, 'ROK')].push(rid)
   return rid
+}
+
+/** 레벨별 나이 상한을 넘긴 마이너 선수를 방출하고 같은 포지션의 ROK 신인으로 채운다. 월드 RNG를 쓰지 않는다. */
+export function releaseAged(world: World): void {
+  const rng = createRng(hashSeed(world.seed, 'aged', world.year))
+  const keep = new Set([world.me.playerId, world.me.pendingTrade?.swapped, ...world.waivers.map(w => w.id), ...Object.values(world.forty).flat()])
+  for (const [key, ids] of Object.entries(world.clubs)) {
+    const [teamId, level] = key.split(':')
+    if (level === 'MLB') continue
+    for (const id of [...ids]) {
+      const p = world.players[id]
+      if (keep.has(id) || p.age <= MINOR_AGE_CAP[level as keyof typeof MINOR_AGE_CAP]) continue
+      ids.splice(ids.indexOf(id), 1)
+      delete world.players[id]; delete world.status[id]; delete world.stats[id]
+      addRookie(world, rng, teamId, p.position)
+    }
+  }
 }
 
 /** 해가 바뀔 때: 모든 선수 나이 +1, AI 은퇴, 은퇴자 수만큼 같은 종류의 ROK 신인을 구단 풀에 넣는다. */

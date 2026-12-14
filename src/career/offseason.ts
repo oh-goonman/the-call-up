@@ -18,7 +18,7 @@ import { createTournament, intlSideIds } from './intl/tournament'
 import { isTurning, notMine, type CareerEvent } from './events'
 import { runIntlSigning } from './draft'
 import { extraPlayers, jitterDist } from './generate'
-import { forceRetire, growWeek, growWorld } from './growth'
+import { forceRetire, growWeek, growWorld, releaseAged } from './growth'
 import { seasonScore } from './perf'
 import { hitterValue, overall, pitcherValue } from './overall'
 import { acceptCandidate, declineCandidate, positionCandidates } from './positions'
@@ -384,6 +384,7 @@ export async function advanceWeek(world: World, decisions: Decisions): Promise<C
     if (isFreeAgent(world)) { note('news', 'FA 자격을 얻었습니다'); tagTransfer(world); world.news.at(-1)!.turning = true }
     if (!world.me.retired) { note('news', `계약 정산: 재계약 ${c.renewed.length}명, 연봉 조정 ${c.arbitrated.length}명, 논텐더 ${c.nonTendered.length}명, FA ${c.freeAgents.length}명`); tagTransfer(world); notMine(events) }
   } else if (week === 2) {
+    releaseAged(world)
     for (const t of TEAMS) rebalanceOrg(world, t.id)
     const p = me(world)
     if (isFreeAgent(world)) {
