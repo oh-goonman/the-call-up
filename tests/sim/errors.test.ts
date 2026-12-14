@@ -34,6 +34,12 @@ test('실책은 팀당 경기에 0.3~0.8개이고, 실책 관련 실점은 비�
   expect(unearned).toBeGreaterThan(0)
 })
 
+test('연장 자동 주자의 득점은 실책이 없어도 비자책이다', () => {
+  const clean = play(50, 2000).filter(g => g.innings > 9 && !errors([g]))
+  expect(clean.length).toBeGreaterThan(0)
+  expect(clean.flatMap(g => Object.values(g.pitching)).reduce((a, l) => a + l.r - earnedRuns(l), 0)).toBeGreaterThan(0)
+})
+
 test('수비 능력치가 낮은 팀이 실책을 더 한다', () => {
   expect(errors(play(20, 200))).toBeGreaterThan(errors(play(80, 200)))
 })

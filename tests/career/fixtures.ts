@@ -2,6 +2,7 @@ import { EXTRA_SLOTS, HITTER_SLOTS, PITCHER_COUNT } from '../../src/career/rules
 import type { Decisions } from '../../src/career/decisions'
 import type { CareerEvent } from '../../src/career/events'
 import { advanceWeek } from '../../src/career/offseason'
+import { respondAfl } from '../../src/career/afl'
 import { respondIntl } from '../../src/career/intl/offseason'
 import { clubKey, createWorld, type GameEntry, type World } from '../../src/career/world'
 import type { MyPlayerInput } from '../../src/career/generate'
@@ -38,11 +39,12 @@ export function strongMe(w: World): World {
   return w
 }
 
-/** 비시즌 한 주. 국가대표 발탁이 오면 거절하고 그 주를 마저 진행한다. */
+/** 비시즌 한 주. 국가대표 발탁이나 가을 리그 초청이 오면 거절하고 그 주를 마저 진행한다. */
 export async function nextWeek(w: World, d: Decisions): Promise<CareerEvent[]> {
   const events = await advanceWeek(w, d)
-  if (!w.intl) return events
-  respondIntl(w, false)
+  if (w.afl) respondAfl(w, false)
+  else if (w.intl) respondIntl(w, false)
+  else return events
   return advanceWeek(w, d)
 }
 

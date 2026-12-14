@@ -15,7 +15,7 @@ import { optionsLeft, serviceYears } from '../career/roster'
 import { validateAction } from '../career/training'
 import type { CareerEvent } from '../career/events'
 import { currentItem, type AgendaItem } from '../career/agenda'
-import type { BattingLine, PitchingLine } from '../sim/game'
+import { earnedRuns, type BattingLine, type PitchingLine } from '../sim/game'
 import type { FieldPosition, Player } from '../sim/types'
 import { RATING_KO } from '../career/decisions'
 import { dateOfDay } from '../career/schedule'
@@ -32,8 +32,9 @@ export function formatBatLine(l: BattingLine): string {
 }
 
 export function formatPitchLine(l: PitchingLine): string {
-  const parts = [inningsText(l.outs), `${l.h}피안타`, `${l.r}실점`, `${l.k}삼진`]
+  const parts = [inningsText(l.outs), `${l.h}피안타`, `${l.r}실점(${earnedRuns(l)}자책)`, `${l.k}삼진`]
   if (l.bb > 0) parts.push(`${l.bb}볼넷`)
+  if (l.hbp > 0) parts.push(`${l.hbp}사구`)
   if (l.hr > 0) parts.push(`${l.hr}피홈런`)
   return parts.join(' ')
 }

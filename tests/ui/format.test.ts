@@ -16,11 +16,12 @@ test('0인 항목은 생략하고 타수·안타는 항상 표시', () => {
   expect(formatBatLine(bat({}))).toBe('0타수 0안타')
   expect(formatBatLine(bat({ ab: 3, h: 0 }))).toBe('3타수 0안타')
 })
-test('투수 한 줄: 6이닝 3피안타 1실점 7삼진, 6 1/3이닝 표기', () => {
-  expect(formatPitchLine(pit({ outs: 18, h: 3, r: 1, k: 7 }))).toBe('6이닝 3피안타 1실점 7삼진')
-  expect(formatPitchLine(pit({ outs: 19, h: 3, r: 1, k: 7 }))).toBe('6 1/3이닝 3피안타 1실점 7삼진')
-  expect(formatPitchLine(pit({ outs: 20, h: 3, r: 1, k: 7, bb: 2, hr: 1 }))).toBe('6 2/3이닝 3피안타 1실점 7삼진 2볼넷 1피홈런')
-  expect(formatPitchLine(pit({ outs: 1, h: 0, r: 0, k: 1 }))).toBe('1/3이닝 0피안타 0실점 1삼진')
+test('투수 한 줄: 6이닝 3피안타 1실점(1자책) 7삼진, 6 1/3이닝 표기', () => {
+  expect(formatPitchLine(pit({ outs: 5, h: 2, r: 3, ur: 1, k: 1, bb: 1, hbp: 1 }))).toBe('1 2/3이닝 2피안타 3실점(2자책) 1삼진 1볼넷 1사구')
+  expect(formatPitchLine(pit({ outs: 18, h: 3, r: 1, k: 7 }))).toBe('6이닝 3피안타 1실점(1자책) 7삼진')
+  expect(formatPitchLine(pit({ outs: 19, h: 3, r: 1, k: 7 }))).toBe('6 1/3이닝 3피안타 1실점(1자책) 7삼진')
+  expect(formatPitchLine(pit({ outs: 20, h: 3, r: 1, k: 7, bb: 2, hr: 1 }))).toBe('6 2/3이닝 3피안타 1실점(1자책) 7삼진 2볼넷 1피홈런')
+  expect(formatPitchLine(pit({ outs: 1, h: 0, r: 0, k: 1 }))).toBe('1/3이닝 0피안타 0실점(0자책) 1삼진')
 })
 test('formatDate: dayIndex 0 → 3월 27일, 5 → 4월 1일', () => {
   expect(formatDate(0)).toBe('3월 27일'); expect(formatDate(3)).toBe('3월 30일'); expect(formatDate(5)).toBe('4월 1일')

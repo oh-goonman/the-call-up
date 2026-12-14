@@ -195,6 +195,7 @@ export function simulateGame(input: GameInput, rng: Rng): GameResult {
       const prev = (batIdx.get(b)! + 8) % 9
       bases[1] = b.order[prev] // 연장 자동 주자: 직전 타순 타자
       charged.set(bases[1].id, f.pitcher)
+      onError.add(bases[1].id) // 자동 주자의 득점은 실점이지만 자책점이 아니다
     }
 
     const score = (runner: Player, batter: Player | null) => {
