@@ -143,8 +143,8 @@ function trainingPicker(ctx: Ctx, a: Agenda): HTMLElement {
     h('div', { className: 'row' }, ...KINDS.map(k => h('button', { className: chosen.kind === k ? 'on' : '', disabled: !usable(k) || busy, 'data-action': k, 'aria-pressed': String(chosen.kind === k),
       onclick: () => { ctx.ui.selected = act(k); ctx.refresh() } }, ACTION_KO[k]))),
     chosen.kind === 'fielding' ? h('div', { className: 'field' }, h('span', {}, '훈련 포지션'),
-      dropdown('훈련 포지션', fieldingOptions(w.players[w.me.playerId], w.status[w.me.playerId].practice).map(([value, label]) => ({ value, label })), ctx.ui.fieldingPos ?? '',
-        v => { ctx.ui.fieldingPos = (v || undefined) as FieldPosition | undefined; ctx.ui.selected = act('fielding'); ctx.refresh() }, busy)) : null,
+      dropdown('훈련 포지션', fieldingOptions(w.players[w.me.playerId], w.status[w.me.playerId].practice).map(([value, label]) => ({ value, label })), ctx.ui.fieldingPos ?? w.players[w.me.playerId].position,
+        v => { ctx.ui.fieldingPos = v as FieldPosition; ctx.ui.selected = act('fielding'); ctx.refresh() }, busy)) : null,
     h('button', { id: 'decide', className: 'primary', disabled: busy, onclick: () => ctx.chooseTraining(chosen) }, '결정'))
 }
 

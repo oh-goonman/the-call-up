@@ -120,3 +120,10 @@ test('수비 훈련 포지션은 주 포지션과 변경·확대가 확정된 �
   st(w).practice = []; me(w).posSkill!['2B'] = 70 // 연습을 마친 포지션은 계속 연다
   expect(validateAction(w, a)).toBeNull()
 })
+
+test('수비 훈련에서 포지션을 고르지 않으면 주 포지션 숙련도가 오른다', () => {
+  const w = newWorld(1), p = w.players[w.me.playerId]
+  p.posSkill!.SS = 60
+  applyAction(w, { kind: 'fielding' })
+  expect(p.posSkill!.SS).toBeGreaterThan(60)
+})

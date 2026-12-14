@@ -93,7 +93,8 @@ export function applyAction(world: World, a: MyAction): void {
 
   if (a.kind === 'fielding' && p.posSkill) {
     const targets = new Set<FieldPosition>(st.practice)
-    if (a.position) targets.add(a.position)
+    const chosen = a.position ?? FIELD_POSITIONS.find(x => x === p.position) // 고르지 않으면 주 포지션
+    if (chosen) targets.add(chosen)
     for (const pos of targets) gainPosSkill(world, pos, TRAIN_SKILL_GAIN * growth)
   }
 }

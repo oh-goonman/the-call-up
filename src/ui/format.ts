@@ -80,7 +80,7 @@ export const agendaLabel = (item: AgendaItem): string => item.from ? `${ROLE_KO[
 
 /** 수비 훈련 포지션 선택지. 투수처럼 수비 숙련도가 없으면 빈 목록. */
 export const fieldingOptions = (p: Player, practice: FieldPosition[]): [string, string][] =>
-  p.posSkill ? [['', '지정 안 함'], ...trainablePositions(p, practice).map((x): [string, string] => [x, `${POSITION_KO[x]} (숙련 ${Math.floor(p.posSkill![x])})`])] : []
+  p.posSkill ? trainablePositions(p, practice).map((x): [string, string] => [x, `${POSITION_KO[x]} (숙련 ${Math.floor(p.posSkill![x])})`]) : []
 
 export const ratingLabel = (r: Rating): string => RATING_KO[r]
 export const levelLabel = teamDisplayName
