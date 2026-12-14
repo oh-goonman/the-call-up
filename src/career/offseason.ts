@@ -4,6 +4,8 @@ import { defaultChoice, offerMinorOptout } from './choices'
 import { moveBonus, perfBonus } from './perf'
 import { LEVELS, teamDisplayName, TEAMS, type Level } from '../data/teams'
 import { BASE_DIST, BATTER_STYLES, PITCHER_STYLES } from '../sim/styles'
+import { CAREER_STYLES } from './style'
+import type { CareerStyle } from './world'
 import type { BatterStyles, PitcherStyles, Player } from '../sim/types'
 import { noteFront, adjustTrust, remember } from '../npc/state'
 import type { Decisions } from './decisions'
@@ -204,9 +206,16 @@ export function rebalanceOrg(world: World, teamId: string): void {
   syncForty(world, teamId)
 }
 
-export function changeStyle(world: World, axis: 's1' | 's2' | 's3', value: string): { ok: boolean; reason?: string } {
+export function changeStyle(world: World, axis: 's1' | 's2' | 's3' | 's4', value: string): { ok: boolean; reason?: string } {
   if (world.phase !== 'offseason' || world.offseasonWeek >= OFFSEASON.camp) return { ok: false, reason: '플레이스타일은 스프링캠프 시작 전까지만 바꿀 수 있습니다' }
   if (world.me.styleChanged[axis]) return { ok: false, reason: '이번 비시즌에 이미 이 축을 바꿨습니다' }
+  if (axis === 's4') {
+    if (!Object.prototype.hasOwnProperty.call(CAREER_STYLES, value)) return { ok: false, reason: '올바른 스타일이 아닙니다' }
+    if (world.me.careerStyle === value) return { ok: false, reason: '이미 그 스타일입니다' }
+    world.me.careerStyle = value as CareerStyle
+    world.me.styleChanged.s4 = true
+    return { ok: true }
+  }
   const p = me(world)
   const pitcher = p.position === 'P'
   const table = pitcher ? PITCHER_STYLES[axis] : BATTER_STYLES[axis]
@@ -229,7 +238,7 @@ function startNextSeason(world: World): void {
   world.schedule = buildSchedule(createRng(world.scheduleSeed), 2, world.year)
   for (const k of Object.keys(world.standings)) world.standings[k] = { w: 0, l: 0, rs: 0, ra: 0 }
   world.stats = {}; world.makeups = {}; world.madeUp = {}; world.postseason = null; world.allStars = null
-  const changed = Object.values(world.me.styleChanged).some(Boolean)
+  const { s1, s2, s3 } = world.me.styleChanged, changed = s1 || s2 || s3 // 4축은 타석 폼이 아니라 적응 기간이 없다
   for (const [id, st] of Object.entries(world.status)) {
     st.fatigue = 0; st.availableFromDay = -99; st.lastStartDay = -99 // 부상 일수는 그대로 이어진다
     delete st.qoFrom

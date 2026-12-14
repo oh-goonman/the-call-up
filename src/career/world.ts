@@ -88,7 +88,9 @@ export type UsageMod = {                          // 날짜는 모두 absDay
   pen?: number                                     // 이 날까지 불펜(로테이션 제외)
 }
 export type Boost = { rating: Rating | 'all'; mult: number; until: number; uses?: number }
+export type CareerStyle = 'grinder' | 'care' | 'star' | 'leader'
 export type MyState = {
+  careerStyle?: CareerStyle                // 4축. 없으면 보정 없음(예전 저장)
   playerId: string; teamId: string; level: Level; popularity: number      // 0~100
   teamSince: number                        // 지금 구단에 온 해(10-5 거부권)
   pendingTrade: { to: string; swapped: string } | null   // 거부권 때문에 동의를 기다리는 트레이드
@@ -107,7 +109,7 @@ export type MyState = {
   declined: number                          // 거절한 포지션 권유 수(계획 3에서 신뢰도에 반영)
   bench?: { year: number; club: ClubKey }   // 막힌 자리 권유를 거절한 해와 클럽(출장 감소)
   retired: boolean
-  styleChanged: { s1: boolean; s2: boolean; s3: boolean }   // 이번 비시즌에 바꿨는지
+  styleChanged: { s1: boolean; s2: boolean; s3: boolean; s4?: boolean }   // 이번 비시즌에 바꿨는지
   agent: Agent
   strategy?: 'extend' | 'market'           // 계약 방침, 없으면 상황에 맞게
   talks: Talk[]
@@ -283,7 +285,7 @@ export function createWorld(input: { seed: number; me: MyPlayerInput }): World {
     year: 2027, dayIndex: 0, phase: 'season', offseasonWeek: 0, offseasonWeeks: OFFSEASON.weeks,
     players, status, forty, clubs, standings, stats: {}, makeups: {}, madeUp: {}, parks: {},
     me: {
-      playerId: me.id, teamId: team.id, level, popularity: 20, teamSince: 2027, pendingTrade: null, seasons: [], awards: [],
+      playerId: me.id, teamId: team.id, level, careerStyle: input.me.careerStyle, popularity: 20, teamSince: 2027, pendingTrade: null, seasons: [], awards: [],
       routine: { gameDay: isP ? { kind: 'pitching' } : { kind: 'batting' }, offDay: { kind: 'rest' } },
       coachBonus: null, pendingOffer: null, pendingConsent: null, declined: 0, retired: false, styleChanged: { s1: false, s2: false, s3: false },
       agent, talks: [], entry, earningsK: Math.round(entry.bonusK * (1 - agent.feePct / 100)), payments: [], seasonContract: null, extensionAsked: 0, freeAgent: false, choice: null,

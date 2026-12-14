@@ -34,6 +34,7 @@ import { intlGameDay, intlSideIds, intlTeamId, myNation, todaysIntlGame } from '
 import { coachTalks, longSlump, managerTalks, mediaTalks, openTalks } from './talks'
 import { AGENT_EXTEND_DAY, CBT_HARD_OVER_K, CBT_THRESHOLD_K, GM_INTERVAL_DAYS, IL_LONG_DAYS, POSITION_KO, SEPTEMBER } from './rules'
 import { dateOfDay, weatherFor, type ScheduledGame } from './schedule'
+import { addPopularity } from './style'
 import { applyAction, pruneEffects, validateAction, weakestRatings } from './training'
 import { npcOf } from '../npc/state'
 import { milestones } from './milestones'
@@ -231,7 +232,7 @@ export async function stepDay(world: World, action: MyAction, decisions: Decisio
   const t = tone(report)
   if (t) {
     const m = await decisions.media({ tone: t, summary: summarize(report!), name: world.players[me.playerId].name, day: report!.dayIndex })
-    me.popularity = clamp(me.popularity + m.popularityDelta, 0, 100)
+    addPopularity(world, m.popularityDelta)
     const d = dateOfDay(report!.dayIndex), memo = `${d.month}월 ${d.dom}일 ${summarize(report!)}`
     adjustTrust(world, 'manager', t === 'great' ? 2 : -1); remember(world, 'manager', memo); remember(world, 'media', memo)
   }

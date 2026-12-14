@@ -6,6 +6,7 @@ import { absDay, roll, trustHigh } from './form'
 import { addUsage, nextGameDay } from './lineup'
 import { addRisk } from './medical'
 import { openTalk } from './negotiation'
+import { addPopularity } from './style'
 import { serviceYears } from './roster'
 import { ARB_MIN_SERVICE, TALK } from './rules'
 import { addBoost } from './training'
@@ -38,7 +39,6 @@ const mine = (w: World) => w.status[w.me.playerId]
 const until = (w: World, days = TALK.effectDays) => absDay(w) + days
 const nextGame = (w: World) => absDay(w, nextGameDay(w))
 const tire = (w: World, d: number) => { mine(w).fatigue = Math.min(100, Math.max(0, mine(w).fatigue + d)) }
-const popular = (w: World, d: number) => { w.me.popularity = Math.min(100, Math.max(0, w.me.popularity + d)) }
 const move = (w: World, delta: number) => addUsage(w, { order: { delta, until: until(w) } })
 const boost = (w: World, rating: Rating | 'all', days?: number) => addBoost(w, { rating, mult: TALK.trainingMult, until: until(w, days) })
 /** 타자는 타순을 내리고 투수는 불펜으로 */
@@ -141,16 +141,16 @@ export const TOPICS: Record<TopicId, Topic> = {
       // 국제전 인터뷰는 구단 감독의 신뢰를 바꾸지 않는다
       const manager = (d: number) => { if (!ctx.intl) adjustTrust(w, 'manager', d) }
       if (id === 'team') manager(N.accept)
-      else if (id === 'self') { popular(w, N.popularity); manager(N.boast) }
-      else if (id === 'own') { popular(w, N.ownUpPop); manager(N.accept) }
-      else if (id === 'deflect') { popular(w, N.deflectPop); manager(N.deflect) }
+      else if (id === 'self') { addPopularity(w, N.popularity); manager(N.boast) }
+      else if (id === 'own') { addPopularity(w, N.ownUpPop); manager(N.accept) }
+      else if (id === 'deflect') { addPopularity(w, N.deflectPop); manager(N.deflect) }
     },
   },
   'media.controversy': {
     role: 'media', title: '논란', light: true, cool: TALK.cool.controversy,
     options: opts(['honest', '숨길 생각은 없습니다. 있었던 일을 그대로 말씀드리겠습니다.'], ['cover', '팀 안의 일입니다. 우리끼리 충분히 풀 수 있습니다.'], ['quiet', '지금은 말을 아끼겠습니다. 정리되면 말씀드리겠습니다.', true]),
     apply(w, _, id) {
-      if (id === 'honest') { popular(w, N.popularity); adjustTrust(w, 'manager', N.honest); adjustTrust(w, 'coach', N.honest) }
+      if (id === 'honest') { addPopularity(w, N.popularity); adjustTrust(w, 'manager', N.honest); adjustTrust(w, 'coach', N.honest) }
       else if (id === 'cover') adjustTrust(w, 'manager', N.cover)
     },
   },

@@ -1,6 +1,7 @@
 import { teamDisplayName, TEAMS, type Nationality } from '../../data/teams'
 import { TOURNAMENT_KO } from '../../career/intl/offseason'
 import { BATTER_STYLES, PITCHER_STYLES } from '../../sim/styles'
+import { CAREER_STYLES } from '../../career/style'
 import { canNextDay, canPlay, chatOf, currentItem, isDone, liveText, offTraining, type Agenda, type AgendaItem } from '../../career/agenda'
 import { chatLine, TOPICS } from '../../career/chat'
 import { changeStyle, dayBrief, requestRetire, type FastMode } from '../../career/career'
@@ -52,9 +53,11 @@ function weekControls(ctx: Ctx): HTMLElement {
   const doIt = actOf(ctx)
   const w = ctx.world!, me = w.players[w.me.playerId]
   const isP = me.position === 'P'
-  const table = (isP ? PITCHER_STYLES : BATTER_STYLES) as Record<'s1' | 's2' | 's3', Record<string, { nameKo: string }>>
-  const cur = (isP ? me.pitchStyles! : me.batStyles) as Record<'s1' | 's2' | 's3', string>
-  let axis: 's1' | 's2' | 's3' = 's1', value = cur.s1, kind: 'change' | 'expand' = 'expand', pos: FieldPosition = 'C'
+  type Axis = keyof typeof AXIS_KO
+  const table = { ...(isP ? PITCHER_STYLES : BATTER_STYLES), s4: CAREER_STYLES } as unknown as Record<Axis, Record<string, { nameKo: string }>>
+  // 성향이 없는 옛 저장은 4축의 첫 항목을 고른 상태로 보인다
+  const cur = { ...(isP ? me.pitchStyles! : me.batStyles), s4: w.me.careerStyle ?? Object.keys(CAREER_STYLES)[0] } as Record<Axis, string>
+  let axis: Axis = 's1', value = cur.s1, kind: 'change' | 'expand' = 'expand', pos: FieldPosition = 'C'
   const sel = (opts: [string, string][], v: string, on: (x: string) => void) =>
     h('select', { value: v, onchange: (e: Event) => on((e.target as HTMLSelectElement).value) }, ...opts.map(([k, t]) => h('option', { value: k }, t)))
   const valueSel = h('select', { value: cur.s1 }, ...Object.entries(table.s1).map(([k, v]) => h('option', { value: k }, v.nameKo)))
@@ -65,8 +68,8 @@ function weekControls(ctx: Ctx): HTMLElement {
     h('div', { className: 'row' }, '이번 주 훈련: ', ...TRAIN.map(k => h('button', { className: train.kind === k ? 'on' : '', disabled: ctx.ui.busy, 'data-action': k, 'aria-pressed': String(train.kind === k),
       onclick: () => { w.me.offTraining = dayAction(k); ctx.refresh() } }, ACTION_KO[k]))),
     w.offseasonWeek < OFFSEASON.camp ? h('div', { className: 'row' }, '플레이스타일 변경: ',
-      sel(Object.keys(AXIS_KO).map(k => [k, AXIS_KO[k as 's1']]), axis, v => { axis = v as typeof axis; fillValues() }), valueSel,
-      h('button', { onclick: () => doIt(() => { const r = changeStyle(w, axis, value); return r.ok ? '스타일을 바꿨습니다. 다음 시즌 초반 30일은 적응 기간입니다.' : r.reason ?? '바꿀 수 없습니다' }) }, '바꾸기')) : null,
+      sel(Object.keys(AXIS_KO).map(k => [k, AXIS_KO[k as Axis]]), axis, v => { axis = v as typeof axis; fillValues() }), valueSel,
+      h('button', { onclick: () => doIt(() => { const r = changeStyle(w, axis, value); return r.ok ? axis === 's4' ? '커리어 성향을 바꿨습니다.' : '스타일을 바꿨습니다. 다음 시즌 초반 30일은 적응 기간입니다.' : r.reason ?? '바꿀 수 없습니다' }) }, '바꾸기')) : null,
     !isP ? h('div', { className: 'row' }, '포지션 요청: ',
       sel([['expand', '확대(연습)'], ['change', '변경']], kind, v => { kind = v as typeof kind }),
       sel(FIELD.map(p => [p, POSITION_KO[p]]), pos, v => { pos = v as FieldPosition }),

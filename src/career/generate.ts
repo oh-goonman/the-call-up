@@ -1,3 +1,4 @@
+import type { CareerStyle } from './world'
 import { normal, pick, pickWeighted, randInt, type Rng } from '../sim/rng'
 import { NATIONALITY_WEIGHTS, type Level, type Nationality } from '../data/teams'
 import { NAMES } from '../data/names'
@@ -37,6 +38,7 @@ export type MyPlayerInput = {
   name: string; position: Position; nationality: Nationality; age: number; heightCm: number; weightKg: number
   bats: 'L' | 'R' | 'S'; throws: 'L' | 'R'; batStyles: BatterStyles; pitchStyles: PitcherStyles | null
   agentIndex?: 0 | 1 | 2
+  careerStyle?: CareerStyle
 }
 
 export const clampRating = (x: number): number => Math.min(99, Math.max(1, Math.round(x)))

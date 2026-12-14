@@ -1,6 +1,7 @@
 import { NAMES } from '../data/names'
 import type { Nationality } from '../data/teams'
 import { createRng, hashSeed, pick } from '../sim/rng'
+import { styleMods } from '../career/style'
 import type { World } from '../career/world'
 
 export type NpcRole = 'manager' | 'coach' | 'medical' | 'front' | 'media' | 'agent'
@@ -26,7 +27,9 @@ export function npcOf(world: World, role: NpcRole, teamId = world.me.teamId): Np
 
 export function adjustTrust(world: World, role: NpcRole, delta: number, teamId = world.me.teamId): void {
   const n = npcOf(world, role, teamId)
-  n.trust = Math.min(100, Math.max(0, n.trust + delta))
+  const m = delta > 0 && teamId === world.me.teamId ? styleMods(world) : null // 오르는 값에만 성향을 곱한다
+  const up = (role === 'manager' ? m?.managerUp : role === 'coach' ? m?.coachUp : 1) ?? 1
+  n.trust = Math.min(100, Math.max(0, n.trust + delta * up))
 }
 
 export function remember(world: World, role: NpcRole, text: string, teamId = world.me.teamId): void {

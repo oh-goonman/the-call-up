@@ -1,4 +1,5 @@
 import { absDay } from './form'
+import { fatigueDelta, styleMods } from './style'
 import { FIELD_POSITIONS } from './generate'
 import { ELIGIBLE_SKILL, type FieldPosition, type Player } from '../sim/types'
 import { POSITION_KO, TRAIN_SKILL_GAIN } from './rules'
@@ -77,22 +78,22 @@ export function applyAction(world: World, a: MyAction): void {
   if (why) throw new Error(why)
   const p = me(world), st = world.status[p.id]
   const { exp, fatigue } = effect(p.position === 'P', a)
-  const today = absDay(world), used = new Set<Boost>()
+  const today = absDay(world), used = new Set<Boost>(), growth = styleMods(world).exp
   for (const [k, v] of Object.entries(exp) as [Rating, number][]) {
     const hits = (world.me.boosts ?? []).filter(b => b.until >= today && b.uses !== 0 && (b.rating === k || b.rating === 'all'))
     for (const b of hits) used.add(b)
     const mults = hits.map(b => b.mult) // 늘리는 효과는 가장 큰 것 하나, 줄이는 효과는 가장 작은 것을 곱한다
-    st.exp[k] = (st.exp[k] ?? 0) + v * Math.max(world.me.coachBonus === k ? 1.5 : 1, ...mults.filter(m => m >= 1)) * Math.min(1, ...mults)
+    st.exp[k] = (st.exp[k] ?? 0) + v * growth * Math.max(world.me.coachBonus === k ? 1.5 : 1, ...mults.filter(m => m >= 1)) * Math.min(1, ...mults)
   }
   for (const b of used) if (b.uses !== undefined) b.uses--
   if (world.me.boosts) world.me.boosts = world.me.boosts.filter(b => b.uses !== 0)
   if (world.me.coachBonus && world.me.coachBonus in exp) world.me.coachBonus = null
-  st.fatigue = clamp(st.fatigue + fatigue, 0, 100)
+  st.fatigue = clamp(st.fatigue + fatigueDelta(world, fatigue), 0, 100)
 
   if (a.kind === 'fielding' && p.posSkill) {
     const targets = new Set<FieldPosition>(st.practice)
     if (a.position) targets.add(a.position)
-    for (const pos of targets) gainPosSkill(world, pos, TRAIN_SKILL_GAIN)
+    for (const pos of targets) gainPosSkill(world, pos, TRAIN_SKILL_GAIN * growth)
   }
 }
 

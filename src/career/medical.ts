@@ -2,6 +2,7 @@ import { isCool } from './chat'
 import type { DayReport } from './day'
 import { absDay, roll } from './form'
 import { TALK } from './rules'
+import { styleMods } from './style'
 import type { Pending } from './talks'
 import type { World } from './world'
 
@@ -14,7 +15,7 @@ export function addRisk(world: World, mult: number, days: number): void {
 /** 그날(dayIndex) 유효한 부상 확률 배수의 곱. 없으면 1. */
 export function injuryRisk(world: World, day = world.dayIndex): number {
   const today = absDay(world, day)
-  return (world.me.health?.risk ?? []).reduce((m, r) => r.until >= today ? m * r.mult : m, 1)
+  return (world.me.health?.risk ?? []).reduce((m, r) => r.until >= today ? m * r.mult : m, styleMods(world).injury)
 }
 
 /** 새 부상. 지난 부상의 재활·복귀 선택은 버린다 */
