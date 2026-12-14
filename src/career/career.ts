@@ -11,7 +11,7 @@ import { playDay, type DayReport } from './day'
 import { inningsText, recordGame } from './form'
 import { applyManagerCall, buildSide, buildSideFrom, managerOptions, type ManagerCall, type SideSnapshot } from './lineup'
 import { hitterValue } from './overall'
-import { isTurning, stopEvent, type CareerEvent } from './events'
+import { isTurning, notMine, stopEvent, type CareerEvent } from './events'
 import { nextDraftOrder, runAmateurDraft } from './draft'
 import { faOffers, isFreeAgent, mustDecide, openFreeAgency, requestExtension } from './my-contract'
 import { cbtPayroll, cbtTax } from './market'
@@ -203,7 +203,7 @@ export async function stepDay(world: World, action: MyAction, decisions: Decisio
       if ([...world.allStars.AL, ...world.allStars.NL].includes(me.playerId)) events.push({ kind: 'allstar', text: '올스타에 선정됐습니다' })
       // 지명 id는 저장하지 않는다. 국제 계약이 하위 라운드 신인을 지울 수 있다
       const picks = runAmateurDraft(world)
-      const told = (label: string, p: (typeof picks)[number] | undefined) => { if (p) note('news', `${label}: ${teamDisplayName(p.teamId, 'MLB')}, ${world.players[p.id].name} 지명`) }
+      const told = (label: string, p: (typeof picks)[number] | undefined) => { if (p) { note('news', `${label}: ${teamDisplayName(p.teamId, 'MLB')}, ${world.players[p.id].name} 지명`); notMine(events) } }
       told('드래프트 전체 1순위', picks[0])
       told(`드래프트 ${teamDisplayName(me.teamId, 'MLB')} 1라운드`, picks.find(p => p.teamId === me.teamId))
     }
@@ -281,7 +281,7 @@ export async function stepDay(world: World, action: MyAction, decisions: Decisio
     events.push(...openTalks(world, [reviewTalk(world, 'end')].flatMap(p => p ?? []), { fast: !!o.fast, day: world.dayIndex }))
   } else if (world.phase === 'postseason' && world.postseason!.round === 'done') {
     const before = me.awards.length
-    if (awardPpi(world, computeAwards(world)).includes(me.teamId)) note('news', '유망주 승격 보상: 드래프트 지명권을 받았습니다')
+    if (awardPpi(world, computeAwards(world)).includes(me.teamId)) { note('news', '유망주 승격 보상: 드래프트 지명권을 받았습니다'); notMine(events) }
     me.seasons.push({ year: world.year, teamId: me.teamId, level: me.level, stat: structuredClone(statOf(world, me.playerId)), ratings: myRatings(world) })
     for (const t of TEAMS) for (const id of world.clubs[clubKey(t.id, 'MLB')]) if ((world.stats[id]?.g ?? 0) > 0) world.status[id].mlbSeasons++
     for (const s of Object.values(world.status)) s.proSeasons++
@@ -292,7 +292,7 @@ export async function stepDay(world: World, action: MyAction, decisions: Decisio
     for (const s of Object.values(world.status)) delete s.streak // 타격감·투구감은 시즌 안에서만
     world.cbtPenalty = TEAMS.filter(t => cbtPayroll(world, t.id) > CBT_THRESHOLD_K + CBT_HARD_OVER_K).map(t => t.id)
     const tax = cbtTax(world, me.teamId)
-    if (tax > 0) note('news', `사치세: ${Math.round(tax / 10)}만 달러`)
+    if (tax > 0) { note('news', `사치세: ${Math.round(tax / 10)}만 달러`); notMine(events) }
     settleSeason(world)
     world.draftOrder = nextDraftOrder(world)
     for (const a of me.awards.slice(before)) events.push({ kind: 'award', text: a })

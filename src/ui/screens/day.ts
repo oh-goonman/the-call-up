@@ -22,7 +22,7 @@ import { h } from '../dom'
 import { choiceBody, talkBody } from '../talk-panel'
 import { dropdown } from '../dropdown'
 import { aflEmblem, emblem, nationEmblem, TEAM_COLOR } from '../emblem'
-import { ACTION_KO, AXIS5_KO, AXIS_KO, choiceView, contractItems, dayRows, dayAction, dayHeader, fieldingOptions, formatBatLine, formatDate, formatPitchLine, intlHeader, NATIONALITY_KO, nationalTeam, nationalTeamName, needsOpenDay, routineKinds, serviceLabel, contractLine } from '../format'
+import { ACTION_KO, AXIS5_KO, AXIS_KO, choiceView, contractItems, dayRows, dayAction, dayHeader, fieldingOptions, formatBatLine, formatDate, formatPitchLine, intlHeader, NATIONALITY_KO, nationalTeam, nationalTeamName, needsOpenDay, routineKinds, serviceLabel, contractLine, dayNotices } from '../format'
 
 const KINDS = Object.keys(ACTION_KO) as MyAction['kind'][]
 const TRAIN: MyAction['kind'][] = ['batting', 'fielding', 'conditioning', 'pitching', 'rest']
@@ -278,7 +278,7 @@ export function renderDay(ctx: Ctx): HTMLElement {
   ]
   const notices = [
     ctx.ui.stopNote ? h('p', { className: 'note' }, ctx.ui.stopNote) : null,
-    ...ctx.ui.lastEvents.filter(e => !(e.kind === 'news' && e.from === 'media')).map(e => h('p', { className: `event ${e.kind}` }, e.text)),
+    ...dayNotices(ctx.ui.lastEvents).map(e => h('p', { className: `event ${e.kind}` }, e.text)),
   ].flatMap(x => x ?? [])
   // 답을 기다리는 일 안내. 상자가 밀리지 않게 아래에 둔다
   const reminders = [

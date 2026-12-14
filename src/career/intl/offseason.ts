@@ -34,7 +34,7 @@ export function concludeIntl(world: World): CareerEvent[] {
   const joined = s.stage === 'play' && intlSideIds(world).includes(world.me.playerId)
   const result = intlResult(s, nation)
   let event: CareerEvent
-  if (!joined) event = tell(world, `${name} 우승: ${NATIONALITY_KO[s.champion!]}`)
+  if (!joined) event = { ...tell(world, `${name} 우승: ${NATIONALITY_KO[s.champion!]}`), other: true }
   else if (result === 'champion') { addPopularity(world, INTL.popChampion); event = tell(world, `${name} 우승!`, true) }
   else if (result === 'runnerUp') { addPopularity(world, INTL.popRunnerUp); event = tell(world, `${name} 준우승`, true) }
   else event = tell(world, `${name} ${result === 'semi' ? '4강' : '조별 리그'} 탈락`)

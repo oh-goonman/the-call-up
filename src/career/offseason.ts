@@ -14,7 +14,7 @@ import { rosterLines } from './roster-lines'
 import { concludeIntl, TOURNAMENT_KO } from './intl/offseason'
 import { clubRefusal, dueTournament } from './intl/roster'
 import { createTournament, intlSideIds } from './intl/tournament'
-import { isTurning, type CareerEvent } from './events'
+import { isTurning, notMine, type CareerEvent } from './events'
 import { runIntlSigning } from './draft'
 import { jitterDist } from './generate'
 import { forceRetire, growWeek, growWorld } from './growth'
@@ -262,13 +262,13 @@ function settleFreeAgent(world: World, note: (kind: CareerEvent['kind'], text: s
   events.push({ kind: 'news', text: world.news[world.news.length - 1].text })
 }
 
-function noteRule5(world: World, note: (kind: CareerEvent['kind'], text: string) => void): void {
+function noteRule5(world: World, note: (kind: CareerEvent['kind'], text: string) => void, events: CareerEvent[]): void {
   const mine = world.me.teamId
   for (const { id, from, to } of runRule5(world)) {
     const name = world.players[id].name
     if (id === world.me.playerId) note('trade', `룰5 지명: ${teamDisplayName(to, 'MLB')}로 옮깁니다`)
-    else if (to === mine) { note('news', `룰5 지명 영입: ${name}`); tagTransfer(world) }
-    else if (from === mine) { note('news', `룰5 지명 이탈: ${name} (${teamDisplayName(to, 'MLB')})`); tagTransfer(world) }
+    else if (to === mine) { note('news', `룰5 지명 영입: ${name}`); tagTransfer(world); notMine(events) }
+    else if (from === mine) { note('news', `룰5 지명 이탈: ${name} (${teamDisplayName(to, 'MLB')})`); tagTransfer(world); notMine(events) }
   }
 }
 
@@ -319,7 +319,7 @@ export async function advanceWeek(world: World, decisions: Decisions): Promise<C
   }
 
   if (week === 0) {
-    note('news', `${world.year}년 시상식이 끝났습니다`)
+    note('news', `${world.year}년 시상식이 끝났습니다`); notMine(events)
     if (!world.me.retired && promoteAgent(world)) note('news', `처음 뵙겠습니다, ${world.me.agent.name}입니다. 이제부터 제가 ${agentPerks(world).title} 에이전트로 계약을 맡겠습니다.`, 'agent')
   }
   else if (week === 1) {
@@ -331,7 +331,7 @@ export async function advanceWeek(world: World, decisions: Decisions): Promise<C
     if (world.me.choice?.kind === 'qo') note('offer', '구단이 퀄리파잉 오퍼를 제시했습니다. 다음 주까지 답하지 않으면 거절합니다')
     if (world.me.talks.some(t => t.kind === 'arbitration' && t.state === 'open')) note('offer', '구단이 연봉 조정 금액을 제출했습니다')
     if (isFreeAgent(world)) { note('news', 'FA 자격을 얻었습니다'); tagTransfer(world); world.news.at(-1)!.turning = true }
-    if (!world.me.retired) { note('news', `계약 정산: 재계약 ${c.renewed.length}명, 연봉 조정 ${c.arbitrated.length}명, 논텐더 ${c.nonTendered.length}명, FA ${c.freeAgents.length}명`); tagTransfer(world) }
+    if (!world.me.retired) { note('news', `계약 정산: 재계약 ${c.renewed.length}명, 연봉 조정 ${c.arbitrated.length}명, 논텐더 ${c.nonTendered.length}명, FA ${c.freeAgents.length}명`); tagTransfer(world); notMine(events) }
   } else if (week === 2) {
     for (const t of TEAMS) rebalanceOrg(world, t.id)
     const p = me(world)
@@ -345,12 +345,12 @@ export async function advanceWeek(world: World, decisions: Decisions): Promise<C
   } else if (week === OFFSEASON.meetings) {
     protectProspects(world)
     const { moved } = runMinorFa(world)
-    note('news', `마이너 FA: ${moved}명이 팀을 옮겼습니다`); tagTransfer(world)
+    note('news', `마이너 FA: ${moved}명이 팀을 옮겼습니다`); tagTransfer(world); notMine(events)
     if (!world.me.freeAgent && !world.me.retired && !world.me.choice && minorFaEligible(world, world.me.playerId)) {
       world.me.choice = { kind: 'minorFA' }
       note('consent', '마이너 FA 자격이 생겼습니다. 답하지 않으면 팀에 남습니다')
     }
-    noteRule5(world, note) // 3주차 조직 재편 뒤라야 룰5 선수가 MLB에 남는다
+    noteRule5(world, note, events) // 3주차 조직 재편 뒤라야 룰5 선수가 MLB에 남는다
     market()
   } else if (week === OFFSEASON.winter) {
     const p = me(world)
@@ -361,7 +361,7 @@ export async function advanceWeek(world: World, decisions: Decisions): Promise<C
     }
     market()
     const signed = runIntlSigning(world).filter(x => x.teamId === world.me.teamId).length
-    note('news', `국제 계약: ${teamDisplayName(world.me.teamId, 'MLB')}가 신인 ${signed}명과 계약했습니다`); tagTransfer(world) // 구단 이름은 모두 모음으로 끝난다
+    note('news', `국제 계약: ${teamDisplayName(world.me.teamId, 'MLB')}가 신인 ${signed}명과 계약했습니다`); tagTransfer(world); notMine(events) // 구단 이름은 모두 모음으로 끝난다
     if (offerExtension(world)) note('offer', '구단이 연장 계약을 제안했습니다')
     if (isFreeAgent(world)) {
       openFreeAgency(world, last)
