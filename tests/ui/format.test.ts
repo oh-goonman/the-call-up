@@ -233,10 +233,10 @@ test('fieldingOptions: 주 포지션과 확정된 포지션만, 투수는 없음
 
 test('ratingRows: 입단·지난 시즌 대비 차이, 기준이 없으면 -', () => {
   const w = newWorld(1), me = w.players[w.me.playerId]
-  expect(ratingRows(w)[0].slice(2)).toEqual(['-', '0'])
+  expect(ratingRows(w)[0].slice(2, 4)).toEqual(['-', '0'])
   me.bat.contact += 3
   w.me.seasons = [{ year: 2027, teamId: w.me.teamId, level: 'A', stat: emptyStat(), ratings: { contact: me.bat.contact + 2 } }]
-  expect(ratingRows(w)[0]).toEqual(['컨택', me.bat.contact, '-2', '+3'])
+  expect(ratingRows(w)[0]).toEqual(['컨택', me.bat.contact, '-2', '+3', '-'])
   delete w.me.startRatings
   expect(ratingRows(w)[0][3]).toBe('-')
 })

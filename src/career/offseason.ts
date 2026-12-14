@@ -17,7 +17,7 @@ import { createTournament, intlSideIds } from './intl/tournament'
 import { isTurning, type CareerEvent } from './events'
 import { runIntlSigning } from './draft'
 import { jitterDist } from './generate'
-import { forceRetire, growWorld } from './growth'
+import { forceRetire, growWeek, growWorld } from './growth'
 import { hitterValue, overall, pitcherValue } from './overall'
 import { acceptCandidate, declineCandidate, positionCandidates } from './positions'
 import { clubLog, stintLog } from './form'
@@ -309,6 +309,7 @@ export async function advanceWeek(world: World, decisions: Decisions): Promise<C
     events.push(...concludeIntl(world))
   }
   const week = world.offseasonWeek, last = OFFSEASON.weeks - 1
+  growWeek(world)
   events.push(...closeTalks(world, week))
   // 답이 없는 선택은 3주차(FA 제안을 열기 전)와 마지막 주에 확정한다. 웨이버 정산 앞이라야 이번 주에 생긴 outright 선택이 남는다
   if (week === 2 || week === last) {

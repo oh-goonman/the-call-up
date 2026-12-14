@@ -21,6 +21,7 @@ import { settleSeasonMoney } from './money'
 import { awardPpi } from './ppi'
 import { clearIL, expandRosters, processIL, settleSeason, shrinkRosters } from './roster'
 import { runGmCheck } from './gm-ai'
+import { growWeek } from './growth'
 import { settleWaivers } from './waivers'
 import { absDay } from './form'
 import { POSITION_OFFER_GAP } from './rules'
@@ -225,6 +226,7 @@ export async function stepDay(world: World, action: MyAction, decisions: Decisio
   } else {
     playPostseasonDay(world, { call, mySide })
   }
+  if (world.dayIndex % 7 === 0) growWeek(world)
 
   await bodyCheck(world, decisions, hadInjury, note, events)
   const il = processIL(world) // 포스트시즌에도 다 나은 선수가 복귀하도록 비시즌 전까지 매일

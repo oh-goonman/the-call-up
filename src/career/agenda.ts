@@ -33,7 +33,7 @@ const TITLE: Record<AgendaKind, string> = {
   meeting: '팀 미팅', training: '훈련', game: '경기', notice: '', position: '기용', consent: '통보', trade: '이적', choice: '계약', talk: '계약', chat: '대화', week: '비시즌', announce: '명단 발표',
 }
 const WEEK_TEXT: Record<number, string> = {
-  0: '시상식을 마무리합니다', 1: '능력치가 성장하고 계약을 정산합니다', 2: '구단이 선수단을 다시 짭니다',
+  0: '시상식을 마무리합니다', 1: '선수들이 한 살을 먹고 계약을 정산합니다', 2: '구단이 선수단을 다시 짭니다',
   [OFFSEASON.meetings]: '윈터미팅이 열립니다. 룰5 지명과 마이너 FA가 있습니다', [OFFSEASON.winter]: '국제 계약과 연장 계약, 포지션 논의를 합니다',
   [OFFSEASON.weeks - 1]: 'FA를 마무리하고 다음 시즌을 시작합니다',
 }

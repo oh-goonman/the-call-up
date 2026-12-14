@@ -46,6 +46,7 @@ export const GAME_SKILL_CAP = 80     // 선발 출전만으로 오르는 숙련�
 export const DFA_DAYS = 7
 export const TRADE_DEADLINE = { month: 7, day: 31 }
 export const GM_INTERVAL_DAYS = 14
+export const GROWTH_WEEKS = 49                // 한 해에 성장이 도는 주 수(정규시즌+포스트시즌+비시즌 20주)
 export const GM_SWAP_MARGIN = 3
 export const GM_DFA_MARGIN = 6
 export const CLAIM_MARGIN = 2

@@ -1,8 +1,9 @@
-import { normal, type Rng } from '../sim/rng'
+import { createRng, hashSeed, normal, type Rng } from '../sim/rng'
 import type { Player, Position } from '../sim/types'
 import { clampRating, generatePlayer } from './generate'
 import { overall } from './overall'
 import { removeFromForty } from './roster'
+import { GROWTH_WEEKS } from './rules'
 import { clubKey, freshStatus, worldRng, type Rating, type World } from './world'
 
 export const TRAIN_EXP_PER_POINT = 300
@@ -16,17 +17,28 @@ export function ageDrift(age: number, r: Rating): number {
   return age >= 30 && (r === 'speed' || r === 'stamina' || r === 'velocity') ? base * 1.5 : base
 }
 
-/** 훈련 경험치와 나이 효과, 무작위를 합쳐 능력치를 바꾸고 경험치를 비운다. 내 선수도 같은 규칙. */
-export function growPlayer(rng: Rng, world: World, id: string): void {
-  const p = world.players[id], st = world.status[id]
+/** 훈련 경험치와 나이 효과, 무작위를 쌓고 1점이 찰 때마다 능력치를 바꾼다. share는 이번에 지나간 한 해의 몫. 내 선수도 같은 규칙. */
+export function growPlayer(rng: Rng, world: World, id: string, share = 1): void {
+  const p = world.players[id], st = world.status[id], prog = st.prog ??= {}
   const apply = <K extends string>(r: Record<K, number>): Record<K, number> =>
     Object.fromEntries((Object.keys(r) as K[]).map(k => {
-      const delta = Math.round((st.exp[k as Rating] ?? 0) / TRAIN_EXP_PER_POINT * trainScale(p.age) + ageDrift(p.age, k as Rating) + normal(rng, 0, 1.0))
-      return [k, clampRating(r[k] + delta)]
+      const key = k as Rating
+      const total = (prog[key] ?? 0) + (st.exp[key] ?? 0) / TRAIN_EXP_PER_POINT * trainScale(p.age) + ageDrift(p.age, key) * share + normal(rng, 0, Math.sqrt(share))
+      const step = Math.trunc(total), next = clampRating(r[k] + step)
+      // 상·하한에 닿은 방향으로는 더 쌓지 않는다. 세 자리로 줄이는 것은 저장 크기 때문
+      const rest = (next >= 99 && total > step) || (next <= 1 && total < step) ? 0 : Math.round((total - step) * 1000) / 1000
+      if (rest) prog[key] = rest; else delete prog[key]
+      return [k, next]
     })) as Record<K, number>
   p.bat = apply(p.bat)
   if (p.pitch) p.pitch = apply(p.pitch)
   st.exp = {}
+}
+
+/** 한 주치 성장. 월드 RNG를 쓰지 않아 다른 결과의 순서를 흔들지 않는다. */
+export function growWeek(world: World): void {
+  const rng = createRng(hashSeed(world.seed, 'growth', world.year, world.phase, world.dayIndex, world.offseasonWeek))
+  for (const id of Object.keys(world.players)) growPlayer(rng, world, id, 1 / GROWTH_WEEKS)
 }
 
 export const forceRetire = (p: Player): boolean => p.age >= 42 || (p.age >= 34 && overall(p) < 28)
@@ -47,11 +59,11 @@ export function addRookie(world: World, rng: Rng, teamId: string, position: Posi
   return rid
 }
 
-/** 시즌 끝 성장: 모든 선수 성장·나이 +1, AI 은퇴, 은퇴자 수만큼 같은 종류의 ROK 신인을 구단 풀에 넣는다. */
+/** 해가 바뀔 때: 모든 선수 나이 +1, AI 은퇴, 은퇴자 수만큼 같은 종류의 ROK 신인을 구단 풀에 넣는다. */
 export function growWorld(world: World): { retired: string[] } {
   const rng = worldRng(world)
   const myId = world.me.playerId
-  for (const id of Object.keys(world.players)) { growPlayer(rng, world, id); world.players[id].age++ }
+  for (const p of Object.values(world.players)) p.age++
 
   const retired: string[] = []
   for (const [key, ids] of Object.entries(world.clubs)) {

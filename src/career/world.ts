@@ -27,6 +27,7 @@ export type PlayerStatus = {
   fatigue: number                          // 0~100
   injury: { name: string; daysLeft: number; spec: InjurySpec } | null
   exp: Partial<Record<Rating, number>>
+  prog?: Partial<Record<Rating, number>>   // 다음 1점까지 쌓인 값(-1~1). 음수는 내려가는 중
   availableFromDay: number                 // 투수: 이 날 이전 등판 불가
   lastStartDay: number                     // 선발 등판일, 없으면 -99
   practice: FieldPosition[]                // 연습 포지션

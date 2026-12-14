@@ -86,10 +86,12 @@ export const ratingLabel = (r: Rating): string => RATING_KO[r]
 export const levelLabel = teamDisplayName
 
 /** 기록 화면의 능력치 표: 지금 값과 지난 시즌 끝·입단 때 대비 차이(기준이 없으면 -). */
-export function ratingRows(world: World): [label: string, now: number, vsLast: string, vsStart: string][] {
+export function ratingRows(world: World): [label: string, now: number, vsLast: string, vsStart: string, next: string][] {
   const diff = (now: number, base?: number) => base === undefined ? '-' : now > base ? `+${now - base}` : String(now - base)
   const last = world.me.seasons.at(-1)?.ratings, start = world.me.startRatings
-  return (Object.entries(myRatings(world)) as [Rating, number][]).map(([k, v]) => [ratingLabel(k), v, diff(v, last?.[k]), diff(v, start?.[k])])
+  const prog = world.status[world.me.playerId].prog ?? {}
+  const next = (x = 0) => (Math.abs(x) < 0.01 ? '-' : `${x > 0 ? '▲' : '▼'} ${Math.floor(Math.abs(x) * 100)}%`)
+  return (Object.entries(myRatings(world)) as [Rating, number][]).map(([k, v]) => [ratingLabel(k), v, diff(v, last?.[k]), diff(v, start?.[k]), next(prog[k])])
 }
 
 /** 이적·계약 소식(이적시장 화면), 최신이 위. */
