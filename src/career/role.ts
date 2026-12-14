@@ -9,7 +9,7 @@ export type RoleState = { role: Role; plan: Plan; teamId: string; level: Level; 
 /** 시즌 중 재평가를 한 까닭 */
 export type Why = 'half' | 'hot' | 'cold' | 'calm' | 'open' | 'crowded'
 
-export const ROLE_NAME: Record<Role, string> = { core: '전력 핵심', ready: '즉시전력감', prospect: '유망주', specialist: '스페셜리스트' }
+export const ROLE_NAME: Record<Role, string> = { core: '전력 핵심', ready: '즉시전력감', prospect: '유망주', specialist: '백업 요원' }
 export const PLAN_NAME: Record<Plan, string> = { play: '실전 투입', develop: '장기 육성', convert: '진로 재설계', rebuild: '재정비' }
 
 /** 지금 팀·레벨에서 받은 방침만 유효하다 */

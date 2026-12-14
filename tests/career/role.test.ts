@@ -88,7 +88,7 @@ test('대답은 확인뿐이고, 확인하면 육성 계획의 효과가 시작�
   expect(w.me.boosts![0]).toMatchObject({ rating: 'all', until: absDay(w) + 56 })
 })
 
-test('전력 핵심 타자는 선발 보장, 스페셜리스트는 벤치에서 시작한다', () => {
+test('전력 핵심 타자는 선발 보장, 백업 요원는 벤치에서 시작한다', () => {
   const starts = (role: Role | null) => {
     const w = set(newWorld(1), 27, -8)
     if (role) give(w, role)
@@ -112,7 +112,7 @@ test('유망주 투수는 약해도 불펜 정원에서 밀리지 않는다', ()
   expect(buildSide(w, w.me.teamId, w.me.level, 0).bullpen.map(p => p.id)).not.toContain(w.me.playerId)
 })
 
-test('전력 핵심 투수는 로테이션에 들고 스페셜리스트 투수는 빠진다', () => {
+test('전력 핵심 투수는 로테이션에 들고 백업 요원 투수는 빠진다', () => {
   const inRotation = (role: Role) => {
     const w = give(set(newWorld(1, pitcherInput), 27, -8), role)
     return rotationOf(w, w.clubs[clubKey(w.me.teamId, w.me.level)]).some(p => p.id === w.me.playerId)

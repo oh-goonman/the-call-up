@@ -24,7 +24,7 @@ const released = (world: World, id: string) => id === world.me.playerId && world
 const myRole = (world: World, ids: string[]) => (ids === world.clubs[clubKey(world.me.teamId, world.me.level)] ? activeRole(world) : null)
 const SPECIALIST_PENALTY = 4, READY_BONUS = 2
 
-/** 전력 핵심 투수는 로테이션에 넣고, 스페셜리스트는 빼서 불펜에 둔다 */
+/** 전력 핵심 투수는 로테이션에 넣고, 백업 요원은 빼서 불펜에 둔다 */
 export function rotationOf(world: World, ids: string[], skip?: string): Player[] {
   const myId = world.me.playerId, role: Role | undefined = myRole(world, ids)?.role
   const able = ids.filter(id => id !== skip && !released(world, id) && world.status[id].il === null && !world.status[id].injury)
@@ -53,7 +53,7 @@ function repsSpot(world: World, ids: string[], teamId: string): FieldPosition | 
     const rivals = ids.map(id => world.players[id]).filter(x => x.id !== p.id && x.position === primary && world.status[x.id].il === null && !world.status[x.id].injury)
     const behind = Math.max(...rivals.map(x => Math.round(overall(x)))) - Math.round(overall(p)) // 내가 더 나으면 감독 판단에 맡긴다
     const base = p.posSkill[primary] < GAME_SKILL_CAP ? REPS_EVERY.primary : behind >= 0 && behind <= BACKUP_GAP ? REPS_EVERY.backup : 0
-    // 방침: 유망주는 성적이 나빠도, 스페셜리스트는 휴식일 대체로 정기 선발. 실전 투입 계획은 더 자주
+    // 방침: 유망주는 성적이 나빠도, 백업 요원은 휴식일 대체로 정기 선발. 실전 투입 계획은 더 자주
     const byRole = state?.role === 'specialist' ? REPS_EVERY.practice : state?.plan === 'play' ? REPS_EVERY.primary : state?.role === 'prospect' ? REPS_EVERY.backup : 0
     const every = Math.min(base || Infinity, byRole || Infinity)
     if (every < Infinity && due(primary, every)) return primary
