@@ -45,6 +45,8 @@
       :focus-visible { outline: 2px solid var(--blue-500); outline-offset: 2px }
 
       .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0 }
+      .row.list { flex-direction: column; align-items: stretch }
+      .row.list > button { text-align: left; margin: 0 }
       .row.pair { flex-wrap: nowrap; align-items: stretch; margin: 12px 0 0 }
       .row.pair > button.primary { flex: 1; margin: 0 }
       .field { display: grid; grid-template-columns: 8rem minmax(0, 1fr); gap: 8px; align-items: center; margin: 8px 0 }

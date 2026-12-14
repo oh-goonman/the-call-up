@@ -191,7 +191,7 @@ test('빠르게 넘기기는 부상에서 멈추고 대답이 일정에 남는�
   if (!r.ok) throw new Error(r.reason)
   expect(r.world.me.health).toEqual(w.me.health)
   const chat = r.world.me.chats!.find(c => c.topic === 'medical.injury')!
-  expect(TOPICS[chat.topic].options(r.world, chat).map(o => o.label)).toEqual(['완전히 낫고 돌아오겠습니다', '빨리 복귀하겠습니다'])
+  expect(TOPICS[chat.topic].options(r.world, chat).map(o => o.label)).toEqual(['완전히 낫고 돌아오겠습니다. 서두르다가 다시 다치고 싶지는 않습니다.', '빨리 복귀하겠습니다. 조금 이르더라도 팀에 힘이 되고 싶습니다.'])
 })
 
 /** 그날 내 클럽 경기가 있었던 것으로 친다 */

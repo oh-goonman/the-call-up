@@ -52,7 +52,7 @@ const hurt = (w: World) => {
 export const TOPICS: Record<TopicId, Topic> = {
   'usage.bench': {
     role: 'manager', title: '기용', light: false, cool: TALK.cool.usage,
-    options: opts(['accept', '알겠습니다', true], ['ask', '뛰게 해 주세요']),
+    options: opts(['accept', '알겠습니다. 기회가 오면 바로 뛸 수 있게 준비하고 있겠습니다.', true], ['ask', '한 번만 더 기회를 주십시오. 경기에 나가서 증명해 보이겠습니다.']),
     apply(w, _, id) {
       if (id === 'accept') adjustTrust(w, 'manager', N.accept)
       else if (trustHigh(w, 'manager')) addUsage(w, { start: nextGame(w) })
@@ -61,7 +61,7 @@ export const TOPICS: Record<TopicId, Topic> = {
   },
   'usage.slot': {
     role: 'manager', title: '기용', light: false, cool: TALK.cool.usage,
-    options: opts(['accept', '맡겨 주세요', true], ['old', '전 자리가 좋습니다']),
+    options: opts(['accept', '맡겨 주세요. 어느 자리에서든 제 몫을 해내겠습니다.', true], ['old', '전 자리가 저한테 더 맞는 것 같습니다. 다시 생각해 주시면 좋겠습니다.']),
     apply(w, { ctx }, id) {
       if (id === 'accept') adjustTrust(w, 'manager', N.accept)
       else if (!trustHigh(w, 'manager')) adjustTrust(w, 'manager', N.refused)
@@ -71,7 +71,7 @@ export const TOPICS: Record<TopicId, Topic> = {
   },
   'form.shortCold': {
     role: 'manager', title: '성적', light: true, cool: TALK.cool.short,
-    options: opts(['more', '더 해 보겠습니다', true], ['rest', '하루 쉬고 싶습니다']),
+    options: opts(['more', '아닙니다, 더 해 보겠습니다. 훈련을 늘려서 감을 되찾겠습니다.', true], ['rest', '하루만 쉬고 싶습니다. 머리를 비우고 다시 시작하겠습니다.']),
     apply(w, _, id) {
       if (id === 'more') addBoost(w, { rating: 'all', mult: TALK.trainingMult, until: until(w), uses: 1 })
       else { addUsage(w, { sit: [nextGame(w)] }); tire(w, N.restFatigue) }
@@ -79,7 +79,7 @@ export const TOPICS: Record<TopicId, Topic> = {
   },
   'form.shortHot': {
     role: 'manager', title: '성적', light: true, cool: TALK.cool.short,
-    options: opts(['team', '팀 덕분입니다', true], ['keep', '계속 내보내 주세요']),
+    options: opts(['team', '팀 덕분입니다. 동료들이 도와준 덕에 좋은 흐름을 탔습니다.', true], ['keep', '감이 좋을 때 계속 내보내 주세요. 지치더라도 이어 가고 싶습니다.']),
     apply(w, _, id) {
       if (id === 'team') adjustTrust(w, 'manager', N.accept)
       else { addUsage(w, { start: until(w, N.keepDays) }); tire(w, N.keepFatigue) }
@@ -88,7 +88,7 @@ export const TOPICS: Record<TopicId, Topic> = {
   'form.longCold': {
     role: 'manager', title: '성적', light: true, cool: TALK.cool.long,
     // 신뢰가 낮으면 버티는 쪽이 더 나빠서 자동 대답은 낮춘다
-    options: w => { const high = trustHigh(w, 'manager') || undefined; return opts(['stay', '자리에서 버티겠습니다', high], ['lower', '역할을 낮춰 다시 시작하겠습니다', high ? undefined : true])() },
+    options: w => { const high = trustHigh(w, 'manager') || undefined; return opts(['stay', '지금 자리에서 버티겠습니다. 결과로 이겨 내 보이겠습니다.', high], ['lower', '역할을 낮춰 다시 시작하겠습니다. 부담을 덜고 처음부터 다시 만들겠습니다.', high ? undefined : true])() },
     apply(w, _, id) {
       if (id === 'lower') { adjustTrust(w, 'manager', N.lower); demote(w); boost(w, 'all') }
       else if (!trustHigh(w, 'manager')) {
@@ -99,7 +99,7 @@ export const TOPICS: Record<TopicId, Topic> = {
   },
   'form.longHot': {
     role: 'manager', title: '성적', light: true, cool: TALK.cool.long,
-    options: opts(['same', '지금처럼 하겠습니다', true], ['ask', '중심 타순(선발 자리)을 맡겨 주세요']),
+    options: opts(['same', '지금처럼 하겠습니다. 자리는 감독님 판단에 맡기겠습니다.', true], ['ask', '중심 타순(선발 자리)을 맡겨 주세요. 지금이라면 책임질 자신이 있습니다.']),
     apply(w, _, id) {
       if (id === 'same') adjustTrust(w, 'manager', N.accept)
       else if (!trustHigh(w, 'manager')) adjustTrust(w, 'manager', N.refused)
@@ -109,12 +109,12 @@ export const TOPICS: Record<TopicId, Topic> = {
   },
   'coach.direction': {
     role: 'coach', title: '코칭', light: true, cool: null,
-    options: opts(['weak', '약점을 채우겠습니다', true], ['strong', '강점을 살리겠습니다']),
+    options: opts(['weak', '약점을 채우겠습니다. 모자란 부분부터 하나씩 메워 가겠습니다.', true], ['strong', '강점을 살리겠습니다. 가장 자신 있는 것을 확실한 무기로 만들겠습니다.']),
     apply(w, { ctx }, id) { boost(w, ctx[id] as Rating, Number(ctx.days)) },
   },
   'coach.tech': {
     role: 'coach', title: '코칭', light: true, cool: TALK.cool.tech,
-    options: opts(['follow', '처방대로 해 보겠습니다', true], ['own', '제 폼을 지키겠습니다']),
+    options: opts(['follow', '처방대로 해 보겠습니다. 당장 어색해도 몸에 익을 때까지 해 보겠습니다.', true], ['own', '제 폼을 지키겠습니다. 지금까지 해 온 방식에 아직 확신이 있습니다.']),
     apply(w, { ctx }, id) {
       if (id === 'own') return adjustTrust(w, 'coach', N.ownForm)
       boost(w, ctx.rating as Rating)
@@ -123,7 +123,7 @@ export const TOPICS: Record<TopicId, Topic> = {
   },
   'coach.position': {
     role: 'coach', title: '코칭', light: true, cool: TALK.cool.position,
-    options: opts(['continue', '계속 연습하겠습니다', true], ['focus', '본 포지션에 집중하겠습니다']),
+    options: opts(['continue', '계속 연습하겠습니다. 나갈 수 있는 자리를 하나라도 더 늘리고 싶습니다.', true], ['focus', '본 포지션에 집중하겠습니다. 한 자리를 확실히 제 것으로 만들고 싶습니다.']),
     apply(w, { ctx }, id) {
       const pos = ctx.pos as FieldPosition, st = mine(w)
       if (id === 'continue') boost(w, 'fielding')
@@ -156,7 +156,7 @@ export const TOPICS: Record<TopicId, Topic> = {
   },
   'medical.injury': {
     role: 'medical', title: '부상', light: false, cool: null,
-    options: opts(['full', '완전히 낫고 돌아오겠습니다', true], ['rush', '빨리 복귀하겠습니다']),
+    options: opts(['full', '완전히 낫고 돌아오겠습니다. 서두르다가 다시 다치고 싶지는 않습니다.', true], ['rush', '빨리 복귀하겠습니다. 조금 이르더라도 팀에 힘이 되고 싶습니다.']),
     apply(w, _, id) {
       const h = hurt(w)
       if (!h || id !== 'rush') return
@@ -169,7 +169,7 @@ export const TOPICS: Record<TopicId, Topic> = {
   },
   'medical.rehab': {
     role: 'medical', title: '부상', light: false, cool: null, stop: 'injury',
-    options: opts(['slow', '천천히 하겠습니다', true], ['hard', '강하게 하겠습니다']),
+    options: opts(['slow', '천천히 하겠습니다. 재발하지 않게 순서대로 밟겠습니다.', true], ['hard', '강하게 하겠습니다. 힘들어도 하루라도 앞당기고 싶습니다.']),
     apply(w, _, id) {
       const h = hurt(w)
       if (!h) return
@@ -183,7 +183,7 @@ export const TOPICS: Record<TopicId, Topic> = {
   },
   'medical.fatigue': {
     role: 'medical', title: '몸 관리', light: true, cool: M.fatigue.cool, skipFast: true,
-    options: opts(['rest', '쉬겠습니다'], ['fine', '괜찮습니다', true]),
+    options: opts(['rest', '쉬겠습니다. 무리하다가 다치면 더 오래 빠지게 되니까요.'], ['fine', '괜찮습니다. 아직 충분히 뛸 수 있는 상태입니다.', true]),
     apply(w, _, id) {
       if (id === 'fine') addRisk(w, M.fatigue.risk, M.fatigue.days)
       else { addUsage(w, { sit: [nextGame(w)] }); tire(w, N.restFatigue) }
@@ -191,7 +191,7 @@ export const TOPICS: Record<TopicId, Topic> = {
   },
   'medical.checkup': {
     role: 'medical', title: '몸 관리', light: true, cool: null,
-    options: opts(['same', '지금처럼 하겠습니다', true], ['program', '관리 프로그램을 받겠습니다']),
+    options: opts(['same', '지금처럼 하겠습니다. 제 몸은 제가 잘 알고 있습니다.', true], ['program', '관리 프로그램을 받겠습니다. 오래 뛰려면 지금부터 챙겨야죠.']),
     apply(w, _, id) {
       if (id !== 'program') return
       const { train, risk, days } = M.checkup
@@ -201,12 +201,12 @@ export const TOPICS: Record<TopicId, Topic> = {
   },
   'front.notice': {
     role: 'front', title: '통보', light: false, cool: null,
-    options: opts(['ready', '각오를 다지겠습니다', true], ['complain', '납득하기 어렵습니다']),
+    options: opts(['ready', '각오를 다지겠습니다. 결정을 받아들이고 실력으로 다시 보여 드리겠습니다.', true], ['complain', '납득하기 어렵습니다. 왜 이런 결정이 나왔는지 설명해 주십시오.']),
     apply(w, _, id) { adjustTrust(w, 'front', id === 'ready' ? N.accept : N.refused) },
   },
   'front.review': {
     role: 'front', title: '평가', light: true, cool: null,
-    options: opts(['meet', '기대에 부응하겠습니다', true], ['better', '더 좋은 대우를 원합니다']),
+    options: opts(['meet', '기대에 부응하겠습니다. 믿어 주신 만큼 성적으로 갚겠습니다.', true], ['better', '더 좋은 대우를 원합니다. 제가 한 만큼은 인정해 주셨으면 합니다.']),
     apply(w, { ctx }, id) {
       if (id === 'meet') return adjustTrust(w, 'front', TALK.review.meet)
       if (!ctx.good) return adjustTrust(w, 'front', TALK.review.better)
@@ -219,7 +219,7 @@ export const TOPICS: Record<TopicId, Topic> = {
   },
   'front.trade': {
     role: 'front', title: '이적', light: true, cool: TALK.cool.trade,
-    options: opts(['request', '트레이드를 요청합니다'], ['stay', '남겠습니다', true]),
+    options: opts(['request', '트레이드를 요청합니다. 다른 팀에서 새로 시작하고 싶습니다.'], ['stay', '남겠습니다. 이 팀에서 끝까지 승부를 보고 싶습니다.', true]),
     apply(w, _, id) {
       if (id === 'stay') return adjustTrust(w, 'front', TALK.trade.stay)
       w.me.tradeRequest = { club: clubKey(w.me.teamId, w.me.level), until: until(w, TALK.trade.days) }

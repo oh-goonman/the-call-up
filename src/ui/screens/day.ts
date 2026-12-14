@@ -104,7 +104,7 @@ function itemPanel(ctx: Ctx, a: Agenda, item: AgendaItem): HTMLElement {
     item.kind === 'training' && !current && a.action ? h('p', { className: 'note' }, `선택: ${ACTION_KO[a.action.kind]}`) : null,
     current && item.kind === 'training' ? trainingPicker(ctx, a) : null,
     current && item.kind === 'week' ? weekControls(ctx) : null,
-    current ? h('div', { className: 'row' }, ...buttons()) : null)
+    current ? h('div', { className: item.kind === 'chat' ? 'row list' : 'row' }, ...buttons()) : null)
 }
 
 function trainingPicker(ctx: Ctx, a: Agenda): HTMLElement {

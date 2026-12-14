@@ -154,8 +154,8 @@ test('답하면 me.chats에서 빠지고 기억과 소식에 남는다', () => {
   expect(w.me.chats).toEqual([chat])
   answerChat(w, chat.id, 'accept')
   expect(w.me.chats).toEqual([])
-  expect(npcOf(w, 'manager').memory.at(-1)).toBe('기용: 알겠습니다')
-  expect(w.news.at(-1)!.text).toBe('감독 기용: 알겠습니다')
+  expect(npcOf(w, 'manager').memory.at(-1)).toBe('기용: 알겠습니다. 기회가 오면 바로 뛸 수 있게 준비하고 있겠습니다.')
+  expect(w.news.at(-1)!.text).toBe('감독 기용: 알겠습니다. 기회가 오면 바로 뛸 수 있게 준비하고 있겠습니다.')
   expect(() => answerChat(w, chat.id, 'accept')).toThrow()
 })
 const AUTO: Record<TopicId, string> = {
