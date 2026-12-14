@@ -5,7 +5,7 @@ import { STREAK } from '../../src/career/rules'
 import { streakOf, tickStreaks } from '../../src/career/streak'
 import { applyAction } from '../../src/career/training'
 import { withForm } from '../../src/sim/game'
-import { formLine } from '../../src/ui/format'
+import { formLevel } from '../../src/ui/format'
 import { newWorld, pitcherInput } from './fixtures'
 
 test('흐름 속에서 보내는 비율: 타자 약 30%, 선발은 더 적게, 불펜은 더 많이. 호조와 부진은 반반', () => {
@@ -62,7 +62,7 @@ test('하루를 진행하면 돌아간다', async () => {
 })
 test('화면에는 다섯 단계로만 보여 준다', () => {
   const w = newWorld(3), st = w.status[w.me.playerId]
-  const label = (d: number) => { st.streak = d ? { d, left: 10, total: 10 } : undefined; return formLine(w) }
-  expect([5, 2, 0, -2, -5].map(label)).toEqual(['타격감: 최상', '타격감: 좋음', '타격감: 보통', '타격감: 부진', '타격감: 깊은 부진'])
-  expect(formLine(newWorld(3, pitcherInput))).toBe('투구감: 보통')
+  const label = (d: number) => { st.streak = d ? { d, left: 10, total: 10 } : undefined; return formLevel(w).label }
+  expect([5, 2, 0, -2, -5].map(label)).toEqual(['최상', '좋음', '보통', '부진', '깊은 부진'])
+  expect(formLevel(newWorld(3, pitcherInput))).toEqual({ label: '보통', tone: 'normal' })
 })

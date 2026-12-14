@@ -419,9 +419,9 @@ export function nextAgentLine(tier: 0 | 1 | 2): string {
   return next ? `시장 가치가 ${formatSalary(next.minValueK)} 이상이면 다음 비시즌에 ${next.title} 에이전트가 맡습니다.` : '가장 높은 단계입니다.'
 }
 
-/** 타격감·투구감. 폭과 남은 기간은 보여 주지 않는다. */
-export function formLine(world: World): string {
-  const id = world.me.playerId, d = streakOf(world.status[id])
-  const level = d >= 4 ? '최상' : d > 0 ? '좋음' : d === 0 ? '보통' : d > -4 ? '부진' : '깊은 부진'
-  return `${world.players[id].position === 'P' ? '투구감' : '타격감'}: ${level}`
+/** 경기력 다섯 단계와 칩 색. 폭과 남은 기간은 보여 주지 않는다. */
+export function formLevel(world: World): { label: string; tone: 'best' | 'good' | 'normal' | 'bad' | 'worst' } {
+  const d = streakOf(world.status[world.me.playerId])
+  return d >= 4 ? { label: '최상', tone: 'best' } : d > 0 ? { label: '좋음', tone: 'good' } : d === 0 ? { label: '보통', tone: 'normal' }
+    : d > -4 ? { label: '부진', tone: 'bad' } : { label: '깊은 부진', tone: 'worst' }
 }
