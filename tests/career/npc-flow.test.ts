@@ -191,7 +191,7 @@ test('prepared의 사본을 쓸 수 없으면 감독 결정이 적용된다', as
   const w = newWorld(1)
   const { id, snap: mySide } = otherStarter(w)
   let starterId = ''
-  await stepDay(w, REST, spy({ lineup: async c => { starterId = c.starters.find(p => p.id !== c.starterId)!.id; return call({ starterId }) } }).d)
+  await stepDay(w, REST, spy({ lineup: async c => { starterId = c.starters.find(p => p.id !== c.starterId && p.id !== id)!.id; return call({ starterId }) } }).d)
   const w2 = newWorld(1)
   await stepDay(w2, REST, ruleDecisions, { prepared: { call: call({ starterId }), mySide: { ...mySide, benchIds: ['nobody'] }, coached: false } })
   expect(w2.stats[starterId].gs).toBe(1)

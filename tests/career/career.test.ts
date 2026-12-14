@@ -2,7 +2,7 @@ import { changeStyle, fastForward, perfBonus, rebalanceOrg, requestRetire, respo
 import { ruleDecisions, type Decisions } from '../../src/career/decisions'
 import { clubKey, emptyStat, type World } from '../../src/career/world'
 import { pitcherValue } from '../../src/career/overall'
-import { newWorld, pitcherInput, playedLog, nextWeek, strongMe } from './fixtures'
+import { newWorld, pitcherInput, playedLog, nextWeek, strongMe, clubPitchers, clubSize } from './fixtures'
 import { vi } from 'vitest'
 import { seedPostseason } from '../../src/career/postseason'
 
@@ -78,7 +78,7 @@ test('(RF3) 한 시즌 전체: 정규시즌 → 포스트시즌 → 비시즌 20
   expect(w.phase).toBe('season'); expect(w.year).toBe(startYear + 1); expect(w.dayIndex).toBe(0); expect(w.offseasonWeek).toBe(0)
   expect(w.standings[clubKey('LAD', 'MLB')]).toEqual({ w: 0, l: 0, rs: 0, ra: 0 }); expect(w.stats).toEqual({}); expect(w.makeups).toEqual({})
   expect(w.postseason).toBeNull(); expect(w.allStars).toBeNull()
-  for (const [k, ids] of Object.entries(w.clubs)) { expect(ids).toHaveLength(26); expect(ids.filter(id => w.players[id].position === 'P'), k).toHaveLength(13) }
+  for (const [k, ids] of Object.entries(w.clubs)) { const level = k.split(':')[1] as 'ROK'; expect(ids).toHaveLength(clubSize(level)); expect(ids.filter(id => w.players[id].position === 'P'), k).toHaveLength(clubPitchers(level)) }
   const all = [...Object.values(w.clubs).flat(), ...w.freeAgents]
   expect(new Set(all).size).toBe(all.length); expect(all.sort()).toEqual(Object.keys(w.players).sort())
   for (const p of Object.values(w.players)) for (const v of [...Object.values(p.bat), ...Object.values(p.pitch ?? {})]) { expect(v).toBeGreaterThanOrEqual(1); expect(v).toBeLessThanOrEqual(99) }
@@ -112,7 +112,8 @@ test('rebalanceOrg: 모든 클럽 26명, 투수 13명, 중복·누락 없음, �
   const i = a.findIndex(id => w.players[id].position === 'P'), j = b.findIndex(id => w.players[id].position === 'P')
   ;[a[i], b[j]] = [b[j], a[i]]
   rebalanceOrg(w, team)
-  for (const k of keys) { expect(w.clubs[k]).toHaveLength(26); expect(w.clubs[k].filter(id => w.players[id].position === 'P')).toHaveLength(13) }
+  expect(keys.map(k => w.clubs[k].length)).toEqual([26, 28, 28, 30, 30, 35])
+  expect(keys.map(k => w.clubs[k].filter(id => w.players[id].position === 'P').length)).toEqual([13, 14, 14, 15, 15, 18])
   expect(keys.flatMap(k => w.clubs[k]).sort()).toEqual(before)
   expect(w.clubs[clubKey(team, w.me.level)]).toContain(w.me.playerId)
   const mlbP = w.clubs[keys[0]].filter(id => w.players[id].position === 'P').map(id => pitcherValue(w.players[id]))
@@ -143,7 +144,7 @@ test('승격: 가짜 front가 promote를 주면 레벨이 한 단계 오르고 �
   for (let i = 0; i < 14; i++) events.push(...(await stepDay(w, rest, d)).events)
   expect(events.some(e => e.kind === 'promotion')).toBe(true)
   expect(w.me.level).toBe('A+')
-  for (const l of ['A', 'A+'] as const) expect(w.clubs[clubKey(w.me.teamId, l)]).toHaveLength(26)
+  for (const l of ['A', 'A+'] as const) expect(w.clubs[clubKey(w.me.teamId, l)]).toHaveLength(clubSize(l))
   expect(w.clubs[clubKey(w.me.teamId, 'A+')]).toContain(w.me.playerId); expect(w.clubs[clubKey(w.me.teamId, 'A')]).not.toContain(w.me.playerId)
 })
 test('포지션 제안: 가짜 positionAdvice가 pick을 주면 pendingOffer가 생기고 수락·거절이 처리된다', async () => {

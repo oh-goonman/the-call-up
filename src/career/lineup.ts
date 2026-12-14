@@ -173,8 +173,9 @@ export function buildSideFrom(world: World, ids: string[], teamId: string, day: 
     : pit.reduce((a, b) => (st(b).injury!.daysLeft < st(a).injury!.daysLeft ? b : a))
   const relief = sortBy(fit.filter(p => !rotation.includes(p) && p !== starter && st(p).availableFromDay <= day), pitcherValue)
   const bullpen = relief.slice(0, BULLPEN_MAX)
-  const myPen = use.pen ? relief.find(p => p.id === myId) : undefined
-  if (myPen && !bullpen.includes(myPen)) bullpen[BULLPEN_MAX - 1] = myPen // 불펜으로 보냈으면 정원에서 밀리지 않는다
+  const state = myRole(world, ids)
+  const myPen = use.pen || state?.role === 'prospect' || state?.plan === 'play' ? relief.find(p => p.id === myId) : undefined
+  if (myPen && !bullpen.includes(myPen)) bullpen[BULLPEN_MAX - 1] = myPen // 불펜으로 보냈거나 기회를 주기로 했으면 정원에서 밀리지 않는다
 
   const plan = defaultPlan({ lineupIds: lineup.map(s => s.player.id), benchIds: bench.map(p => p.id), availableRelieverIds: bullpen.map(p => p.id) }, players)
   return { teamId, lineup, bench, startingPitcher: starter, bullpen, plan }

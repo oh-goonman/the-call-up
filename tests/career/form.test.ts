@@ -4,7 +4,7 @@ import { ruleDecisions } from '../../src/career/decisions'
 import { absDay, baselineAvg, benchStreak, fireP, hitWindow, persona, recordGame, roll, startedRecently, startsWindow, trustHigh } from '../../src/career/form'
 import { clubKey, emptyBat, emptyPitch, emptyStat, type GameEntry, type World } from '../../src/career/world'
 import { npcOf } from '../../src/npc/state'
-import { newWorld, pitcherInput } from './fixtures'
+import { newWorld, pitcherInput, strongMe } from './fixtures'
 
 const rest = { kind: 'rest' } as const
 const entry = (w: World, patch: Partial<GameEntry> = {}): GameEntry => ({
@@ -14,7 +14,7 @@ const bat = (ab: number, h: number, more = {}) => ({ ...emptyBat(), pa: ab, ab, 
 const pit = (outs: number, r: number) => ({ ...emptyPitch(), outs, r, bb: 1, hr: 1 })
 
 test('경기를 하면 log에 선발 여부와 타순이 남는다', async () => {
-  const w = newWorld(1)
+  const w = strongMe(newWorld(1))
   for (let i = 0; i < 10; i++) await stepDay(w, rest, ruleDecisions)
   const log = w.me.log!
   expect(log.length).toBeGreaterThan(3)

@@ -4,7 +4,7 @@ import { createRng, hashSeed, pick, rngFromState, type Rng } from '../sim/rng'
 import { LEVELS, TEAMS, teamDisplayName, type Level } from '../data/teams'
 import type { BatRating, FieldPosition, PitchRating, Player } from '../sim/types'
 import type { BattingLine, PitchingLine } from '../sim/game'
-import { createMyPlayer, generatePlayer, type MyPlayerInput } from './generate'
+import { createMyPlayer, extraPlayers, generatePlayer, type MyPlayerInput } from './generate'
 import { overall } from './overall'
 import { myAgent } from './agents'
 import { entryFor, initialDraftOrder } from './draft'
@@ -17,7 +17,7 @@ import type { PostseasonState } from './postseason'
 import type { PositionCandidate } from './positions'
 import type { NpcState } from '../npc/state'
 import type { Agenda } from './agenda'
-import { ARB_MIN_SERVICE, CONTRACT_MAX_YEARS, FA_SERVICE_YEARS, HITTER_SLOTS, MIN_SALARY_K, OPTION_YEARS, PITCHER_COUNT, ROSTER_FORTY, SERVICE_DAYS_PER_YEAR, OFFSEASON } from './rules'
+import { ARB_MIN_SERVICE, CONTRACT_MAX_YEARS, CORE_SLOTS, EXTRA_SLOTS, INFIELD, OUTFIELD, FA_SERVICE_YEARS, HITTER_SLOTS, MIN_SALARY_K, OPTION_YEARS, PITCHER_COUNT, ROSTER_FORTY, SERVICE_DAYS_PER_YEAR, OFFSEASON } from './rules'
 import type { IntlRecord, IntlState } from './intl/tournament'
 import { buildSchedule, type ScheduleDay, type ScheduledGame } from './schedule'
 
@@ -233,6 +233,18 @@ export function clubOf(world: World, id: string): ClubKey {
   throw new Error(`클럽을 찾을 수 없는 선수: ${id}`)
 }
 
+/**
+ * 입단하는 내가 대신할 수 있는 선수. 투수는 투수, 포수는 포수. 야수는 같은 내야(외야·지명타자)에서 2명 이상인 포지션의 선수라
+ * 필수 자리와 내·외야 인원이 그대로고 내 자리에 경쟁자가 남는다
+ */
+function replacedBy(me: Player, club: Player[]): Player[] {
+  if (me.position === 'P' || me.position === 'C') return club.filter(p => p.position === me.position)
+  const group = INFIELD.includes(me.position) ? INFIELD : OUTFIELD
+  const doubled = club.filter(p => group.includes(p.position) && club.filter(x => x.position === p.position).length > 1)
+  const others = doubled.filter(p => p.position !== me.position)
+  return others.length ? others : doubled
+}
+
 export function createWorld(input: { seed: number; me: MyPlayerInput }): World {
   const rng = createRng(input.seed)
   const usedNames = new Set([input.me.name.trim()]) // 내 이름과 같은 AI 선수가 나오지 않게
@@ -252,9 +264,15 @@ export function createWorld(input: { seed: number; me: MyPlayerInput }): World {
   for (const team of TEAMS) for (const level of LEVELS) {
     const key = clubKey(team.id, level)
     clubs[key] = []; standings[key] = { w: 0, l: 0, rs: 0, ra: 0 }
-    for (const position of HITTER_SLOTS) add(key, generatePlayer(rng, { level, position, usedNames }))
+    const slotRng = createRng(hashSeed(input.seed, 'slots', team.id, level))
+    const free = [...INFIELD, ...OUTFIELD]
+    const flex = [pick(slotRng, INFIELD), pick(slotRng, OUTFIELD), ...Array.from({ length: HITTER_SLOTS.length - CORE_SLOTS.length - 2 }, () => pick(slotRng, free))]
+    for (const position of [...CORE_SLOTS, ...flex]) add(key, generatePlayer(rng, { level, position, usedNames }))
     for (let i = 0; i < PITCHER_COUNT; i++) add(key, generatePlayer(rng, { level, position: 'P', usedNames }))
   }
+  // 늘어난 자리는 따로 뽑는다(앞의 선수·이름이 그대로 나오게)
+  for (const team of TEAMS) for (const level of LEVELS)
+    for (const p of extraPlayers(createRng(hashSeed(input.seed, 'extra', team.id, level)), level, EXTRA_SLOTS[level], usedNames)) add(clubKey(team.id, level), p)
 
   const level = startLevel(input.me.age)
   const randomTeam = pick(rng, TEAMS) // 드래프트여도 뽑아 난수 흐름을 유지한다
@@ -266,7 +284,7 @@ export function createWorld(input: { seed: number; me: MyPlayerInput }): World {
   const agent = myAgent(input.seed)
   const isP = me.position === 'P'
   const ids = clubs[key]
-  const out = ids.filter(id => (players[id].position === 'P') === isP).reduce((a, b) => (overall(players[b]) < overall(players[a]) ? b : a))
+  const out = replacedBy(me, ids.map(id => players[id])).reduce((x, y) => (overall(y) < overall(x) ? y : x)).id
   ids[ids.indexOf(out)] = me.id
   delete players[out]; delete status[out]
   players[me.id] = me; status[me.id] = freshStatus()

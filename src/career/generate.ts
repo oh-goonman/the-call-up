@@ -143,6 +143,14 @@ function randomName(rng: Rng, nat: Nationality, used?: Set<string>): string {
   return name
 }
 
+/** 정원의 늘어난 자리를 채울 선수. 야수 포지션은 무작위 */
+export function extraPlayers(rng: Rng, level: Level, need: { hit: number; pit: number }, usedNames?: Set<string>): Player[] {
+  // 내야와 외야를 번갈아 채운다. 포수는 클럽에 2명이면 된다
+  const start = Math.floor(rng.next() * 2), groups = [INFIELD, OUTFIELD]
+  const positions = [...Array.from({ length: need.hit }, (_, i) => pick(rng, groups[(start + i) % 2])), ...Array.from({ length: need.pit }, () => 'P' as const)]
+  return positions.map(position => generatePlayer(rng, { level, position, usedNames }))
+}
+
 export function generatePlayer(rng: Rng, opts: { level: Level; position: Position; mean?: number; usedNames?: Set<string>; nationality?: Nationality }): Player {
   const isP = opts.position === 'P'
   const nationality = opts.nationality ?? pickWeighted(rng, NATIONALITY_WEIGHTS)

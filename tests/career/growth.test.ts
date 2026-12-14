@@ -1,8 +1,9 @@
+import { LEVELS } from '../../src/data/teams'
 import { addRookie, ageDrift, aiRetires, forceRetire, growPlayer, growWorld, TRAIN_EXP_PER_POINT } from '../../src/career/growth'
 import { createRng, type Rng } from '../../src/sim/rng'
 import { generatePlayer } from '../../src/career/generate'
 import { clubKey, worldRng } from '../../src/career/world'
-import { newWorld, pitcherInput } from './fixtures'
+import { newWorld, pitcherInput, clubPitchers } from './fixtures'
 
 const fixed = (x: number): Rng => ({ next: () => x, getState: () => 0 })
 
@@ -72,7 +73,7 @@ test('growWorld: 나이 +1, 은퇴자 수만큼 신인 보충, 내 선수는 제
   // 투수 13명·야수 13명 구성이 구단 단위로 유지된다(ROK 클럽이 임시로 커질 수 있다)
   for (const team of new Set(Object.keys(w.clubs).map(k => k.split(':')[0]))) {
     const club = Object.keys(w.clubs).filter(k => k.startsWith(team + ':')).flatMap(k => w.clubs[k])
-    expect(club.filter(id => w.players[id].position === 'P')).toHaveLength(13 * 6)
+    expect(club.filter(id => w.players[id].position === 'P')).toHaveLength(LEVELS.reduce((n, l) => n + clubPitchers(l), 0))
   }
   expect(w.clubs[clubKey(w.me.teamId, w.me.level)]).toContain(me.id)
 })

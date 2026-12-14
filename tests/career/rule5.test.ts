@@ -4,7 +4,7 @@ import { protectProspects, rule5Eligible, runRule5 } from '../../src/career/rule
 import { RULE5_MARGIN, ROSTER_FORTY } from '../../src/career/rules'
 import { clubKey, clubOf, type World } from '../../src/career/world'
 import { LEVELS, TEAMS } from '../../src/data/teams'
-import { newWorld } from './fixtures'
+import { newWorld, clubSize } from './fixtures'
 
 const ov = (w: World, id: string) => overall(w.players[id])
 const teamOf = (w: World, id: string) => clubOf(w, id).split(':')[0]
@@ -106,5 +106,5 @@ test('같은 world 복제 두 번 → 같은 결과, rngState 불변', () => {
   expect(runRule5(a)).toEqual(runRule5(b))
   expect(a).toEqual(b)
   expect(a.rngState).toBe(rng)
-  for (const t of TEAMS) for (const lv of LEVELS) expect(a.clubs[clubKey(t.id, lv)]).toHaveLength(26)
+  for (const t of TEAMS) for (const lv of LEVELS) expect(a.clubs[clubKey(t.id, lv)]).toHaveLength(clubSize(lv))
 })

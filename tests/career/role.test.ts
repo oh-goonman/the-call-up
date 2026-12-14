@@ -99,12 +99,21 @@ test('전력 핵심 타자는 선발 보장, 스페셜리스트는 벤치에서 
     return buildSide(w, w.me.teamId, w.me.level, 0).lineup.some(s => s.player.id === w.me.playerId)
   }
   expect(starts('core')).toBe(true)
-  const w = set(newWorld(1), 27, 0)
+  const w = set(newWorld(1), 27, -5) // 벤치 유격수보다 조금 낫다
+  const starting = () => buildSide(w, w.me.teamId, w.me.level, 1).lineup.some(s => s.player.id === w.me.playerId)
   w.me.log = Array.from({ length: 4 }, (_, d) => ({ y: w.year, d, club: clubKey(w.me.teamId, w.me.level), played: true, started: true, slot: 1, role: null, pos: w.players[w.me.playerId].position as 'SS', bat: null, pitch: null }))
+  expect(starting()).toBe(true)
   give(w, 'specialist')
-  expect(buildSide(w, w.me.teamId, w.me.level, 1).lineup.some(s => s.player.id === w.me.playerId)).toBe(false)
+  expect(starting()).toBe(false)
   expect(activeRole(w)).not.toBeNull()
   w.me.role!.teamId = 'other'; expect(activeRole(w)).toBeNull()
+})
+
+test('유망주 투수는 약해도 불펜 정원에서 밀리지 않는다', () => {
+  const w = give(set(newWorld(1, pitcherInput), 19, -25), 'prospect', 'develop')
+  expect(buildSide(w, w.me.teamId, w.me.level, 0).bullpen.map(p => p.id)).toContain(w.me.playerId)
+  give(w, 'specialist', 'convert')
+  expect(buildSide(w, w.me.teamId, w.me.level, 0).bullpen.map(p => p.id)).not.toContain(w.me.playerId)
 })
 
 test('전력 핵심 투수는 로테이션에 들고 스페셜리스트 투수는 빠진다', () => {

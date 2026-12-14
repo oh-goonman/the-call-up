@@ -28,6 +28,12 @@ export const OPTION_MINOR_DAYS = 20           // 한 해 이 일수 이상 마�
 export const CONSENT_SERVICE_YEARS = 5        // 서비스 연차가 이 이상이면 마이너 강등에 본인 동의 필요
 export const HITTER_SLOTS: Position[] = ['C', 'C', '1B', '2B', '3B', 'SS', 'LF', 'CF', 'RF', 'DH', 'SS', 'CF', '3B']
 export const PITCHER_COUNT = 13
+export const INFIELD: Position[] = ['1B', '2B', '3B', 'SS']
+export const OUTFIELD: Position[] = ['LF', 'CF', 'RF', 'DH']
+/** 클럽마다 반드시 두는 야수 자리. 여기에 내야 1, 외야·지명타자 1을 더하고 남는 자리는 포수가 아닌 아무 자리(대표팀은 HITTER_SLOTS 그대로) */
+export const CORE_SLOTS: Position[] = ['C', 'C', '1B', '2B', '3B', 'SS', 'LF', 'CF', 'RF', 'DH']
+/** 레벨별로 26명(HITTER_SLOTS + 투수 13명) 위에 더 두는 인원. 야수 포지션은 팀마다 다르다 */
+export const EXTRA_SLOTS = { MLB: { hit: 0, pit: 0 }, AAA: { hit: 1, pit: 1 }, AA: { hit: 1, pit: 1 }, 'A+': { hit: 2, pit: 2 }, A: { hit: 2, pit: 2 }, ROK: { hit: 4, pit: 5 } }
 export const ROTATION_SIZE = 5
 
 export const POSITION_KO: Record<Exclude<Position, 'P'>, string> = {

@@ -1,4 +1,5 @@
-import { createRng } from '../sim/rng'
+import type { Position } from '../sim/types'
+import { createRng, hashSeed } from '../sim/rng'
 import { agentPerks, promoteAgent } from './agents'
 import { defaultChoice, offerMinorOptout } from './choices'
 import { moveBonus, perfBonus } from './perf'
@@ -16,14 +17,14 @@ import { clubRefusal, dueTournament } from './intl/roster'
 import { createTournament, intlSideIds } from './intl/tournament'
 import { isTurning, notMine, type CareerEvent } from './events'
 import { runIntlSigning } from './draft'
-import { jitterDist } from './generate'
+import { extraPlayers, jitterDist } from './generate'
 import { forceRetire, growWeek, growWorld } from './growth'
 import { seasonScore } from './perf'
 import { hitterValue, overall, pitcherValue } from './overall'
 import { acceptCandidate, declineCandidate, positionCandidates } from './positions'
 import { clubLog, stintLog } from './form'
 import { buildSideFrom, rotationOf } from './lineup'
-import { HITTER_SLOTS, MIN_SALARY_K, MOVE_MIN_GAMES, IDLE_DEMOTE, PITCHER_COUNT, PROMOTE_MIN_GAMES, MLB_PROMOTE_MARGIN, AFL, INTL, OFFSEASON, TRADES_PER_CHECK, UNPLAYED_TRADE_P } from './rules'
+import { CORE_SLOTS, EXTRA_SLOTS, HITTER_SLOTS, INFIELD, OUTFIELD, MIN_SALARY_K, MOVE_MIN_GAMES, IDLE_DEMOTE, PITCHER_COUNT, PROMOTE_MIN_GAMES, MLB_PROMOTE_MARGIN, AFL, INTL, OFFSEASON, TRADES_PER_CHECK, UNPLAYED_TRADE_P } from './rules'
 import { buildSchedule } from './schedule'
 import { majorRival, openCamp, openingRoster, springWeek } from './spring'
 import { runFreeAgency } from './gm-ai'
@@ -36,7 +37,7 @@ import { minorFaEligible, runMinorFa } from './minorfa'
 import { protectProspects, returnRule5, runRule5 } from './rule5'
 import { dfa, settleWaivers } from './waivers'
 import { addToForty, canSendDown, optionsLeft, syncForty } from './roster'
-import { addNews, clubKey, statOf, worldRng, type World } from './world'
+import { addNews, clubKey, freshStatus, statOf, worldRng, type World } from './world'
 
 const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x))
 export { perfBonus }
@@ -175,8 +176,30 @@ export function requestRetire(world: World): void {
   addNews(world, '은퇴를 선언했습니다', undefined, true)
 }
 
+/** 정원을 늘리기 전의 저장은 모자란 만큼 새 선수를 채운다. 자리는 rebalanceOrg가 정한다 */
+function fillOrg(world: World, teamId: string): void {
+  const all = () => LEVELS.flatMap(l => world.clubs[clubKey(teamId, l)])
+  const size = (pitcher: boolean) => all().filter(id => (world.players[id].position === 'P') === pitcher).length
+  const want = (pitcher: boolean) => LEVELS.reduce((n, l) => n + (pitcher ? PITCHER_COUNT + EXTRA_SLOTS[l].pit : HITTER_SLOTS.length + EXTRA_SLOTS[l].hit), 0)
+  const need = { hit: want(false) - size(false), pit: want(true) - size(true) }
+  if (need.hit <= 0 && need.pit <= 0) return
+  const rng = createRng(hashSeed(world.seed, 'fill', teamId, world.year))
+  const names = new Set(Object.values(world.players).map(p => p.name))
+  for (const level of [...LEVELS]) {
+    const take = { hit: Math.max(0, Math.min(need.hit, EXTRA_SLOTS[level].hit)), pit: Math.max(0, Math.min(need.pit, EXTRA_SLOTS[level].pit)) }
+    need.hit -= take.hit; need.pit -= take.pit
+    for (const p of extraPlayers(rng, level, take, names)) {
+      let id = p.id, n = 1
+      while (world.players[id]) id = `${p.id}-${n++}`
+      world.players[id] = { ...p, id }; world.status[id] = { ...freshStatus(), proSeasons: Math.max(0, p.age - 19) }
+      world.clubs[clubKey(teamId, level)].push(id)
+    }
+  }
+}
+
 /** 구단의 6개 클럽 선수를 다시 나눈다: 투수는 가치순으로 위 레벨부터, 야수는 포지션 슬롯별 최고. 내 선수는 자기 클럽에 그대로 있다. */
 export function rebalanceOrg(world: World, teamId: string): void {
+  fillOrg(world, teamId)
   const myId = world.me.playerId
   const levels = [...LEVELS].reverse() // MLB → ROK
   const all = levels.flatMap(l => world.clubs[clubKey(teamId, l)])
@@ -185,17 +208,31 @@ export function rebalanceOrg(world: World, teamId: string): void {
   const hit = pool.filter(p => p.position !== 'P')
   const mineHere = all.includes(myId)
   const myIsP = mineHere && world.players[myId].position === 'P'
-  const slotsP = (l: Level) => PITCHER_COUNT - (mineHere && myIsP && l === world.me.level ? 1 : 0)
-  const slotsH = (l: Level) => HITTER_SLOTS.slice(0, HITTER_SLOTS.length - (mineHere && !myIsP && l === world.me.level ? 1 : 0))
+  const slotsP = (l: Level) => PITCHER_COUNT + EXTRA_SLOTS[l].pit - (mineHere && myIsP && l === world.me.level ? 1 : 0)
+  // 필수 자리, 내야 1, 외야·지명타자 1, 나머지(null). 남는 자리는 구단이 가진 선수에 따라 팀마다 달라진다
+  const myPos = mineHere ? world.players[myId].position : null
+  const slotsH = (l: Level): (Position | Position[] | null)[] => {
+    const list = [...CORE_SLOTS, INFIELD, OUTFIELD, ...Array<null>(HITTER_SLOTS.length + EXTRA_SLOTS[l].hit - CORE_SLOTS.length - 2).fill(null)]
+    // 내 자리는 비운다. 포수면 포수 자리, 아니면 마지막 남는 자리
+    if (mineHere && !myIsP && l === world.me.level) list.splice(myPos === 'C' ? list.indexOf('C') : list.length - 1, 1)
+    return list
+  }
   const need = levels.reduce((n, l) => n + slotsP(l), 0)
   if (pit.length !== need || hit.length !== levels.reduce((n, l) => n + slotsH(l).length, 0)) throw new Error(`구단 선수 구성이 맞지 않습니다: ${teamId}`)
 
   const next: Record<string, string[]> = {}
-  for (const l of levels) {
+  for (const [i, l] of levels.entries()) {
     const ids = pit.splice(0, slotsP(l)).map(p => p.id)
+    /** 아래 레벨의 필수 자리와 내야·외야 최소 인원(5명)에 남겨 둘 선수는 남는 자리에 쓰지 않는다 */
+    const below = levels.length - 1 - i
+    const spare = (p: Player) => {
+      const group = INFIELD.includes(p.position) ? INFIELD : OUTFIELD
+      return p.position !== 'C' && hit.filter(x => x.position === p.position).length > CORE_SLOTS.filter(x => x === p.position).length * below
+        && hit.filter(x => group.includes(x.position)).length > 5 * below
+    }
     for (const slot of slotsH(l)) {
-      const same = hit.filter(p => p.position === slot)
-      const from = same.length ? same : hit
+      const open = hit.filter(p => (slot === null ? spare(p) : Array.isArray(slot) ? slot.includes(p.position) && spare(p) : p.position === slot))
+      const from = open.length ? open : hit
       const best = from.reduce((a, b) => (hitterValue(b) > hitterValue(a) ? b : a))
       hit.splice(hit.indexOf(best), 1); ids.push(best.id)
     }

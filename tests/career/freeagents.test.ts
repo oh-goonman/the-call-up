@@ -37,7 +37,7 @@ describe('releaseToPool', () => {
   })
   it('IL 선수 방출', () => {
     const w = newWorld(), id = pick(w, 'NYY', true)
-    const up = w.clubs[clubKey('NYY', 'AAA')].find(x => w.players[x].position === 'P' && x !== w.me.playerId)!
+    const up = w.clubs[clubKey('NYY', 'AAA')].find(x => w.players[x].position === 'P' && x !== w.me.playerId && !w.forty.NYY.includes(x))!
     w.clubs[clubKey('NYY', 'AAA')].splice(w.clubs[clubKey('NYY', 'AAA')].indexOf(up), 1); mlb(w, 'NYY').push(up); w.forty.NYY.push(up)
     w.forty.NYY.splice(w.forty.NYY.indexOf(w.forty.NYY.find(x => !mlb(w, 'NYY').includes(x) && x !== w.me.playerId)!), 1)
     w.status[id].il = { sinceDay: 0, minDays: 10, long: false }

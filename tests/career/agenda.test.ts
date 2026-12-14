@@ -11,7 +11,7 @@ import { clubKey, type World } from '../../src/career/world'
 import { teamDisplayName, TEAMS } from '../../src/data/teams'
 import { npcOf } from '../../src/npc/state'
 import { fromJson, toJson } from '../../src/save'
-import { newWorld } from './fixtures'
+import { newWorld, strongMe } from './fixtures'
 
 const D = ruleDecisions
 const REST = { kind: 'rest' } as const
@@ -185,7 +185,7 @@ test('부상 중과 경기 없는 날에도 다음 날로 간다', async () => {
   expect(o.dayIndex).toBe(d0 + 1)
 })
 test('우천이면 팀 미팅과 경기 항목이 없다', async () => {
-  const w = newWorld(2)
+  const w = newWorld(1)
   await toDay(w, b => !!b.game?.weather?.rain)
   await openDay(w, D)
   expect(kinds(w)).not.toContain('meeting'); expect(kinds(w)).not.toContain('game')
@@ -291,7 +291,7 @@ test('부상으로 멈추면 부상 항목이 있는 저녁 일정이 생긴다'
   // 부상은 드물어서 나올 때까지 시드를 바꿔 가며 넘긴다
   let w = newWorld(1), stoppedFor = ''
   for (let seed = 1; seed <= 20 && stoppedFor !== 'injury'; seed++) {
-    w = newWorld(seed)
+    w = strongMe(newWorld(seed)) // 벤치에만 있으면 다칠 일이 없다
     while (stoppedFor !== 'injury' && w.phase === 'season') {
       delete w.agenda
       const r = await fastAgenda(w, 'seasonEnd', D)

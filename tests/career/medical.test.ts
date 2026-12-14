@@ -12,7 +12,7 @@ import { rollInjury } from '../../src/career/status'
 import type { DayReport } from '../../src/career/day'
 import { addBoost, applyAction, pruneEffects } from '../../src/career/training'
 import { createRng } from '../../src/sim/rng'
-import { newWorld } from './fixtures'
+import { newWorld, strongMe } from './fixtures'
 
 test('injuryRisk는 유효한 배수를 곱한다', () => {
   const w = newWorld(1)
@@ -90,7 +90,7 @@ async function injured(w: World) {
 }
 
 test('부상이 나면 메디컬 대화가 붙은 injury 이벤트', async () => {
-  const w = newWorld(1), e = await injured(w)
+  const w = strongMe(newWorld(1)), e = await injured(w)
   expect(e).toMatchObject({ kind: 'injury', from: 'medical', text: '진단입니다' })
   const chat = w.me.chats!.find(c => c.id === e.chat)!, inj = st(w).injury!
   expect(chat).toMatchObject({ topic: 'medical.injury', role: 'medical', title: '부상', line: '진단입니다', facts: `${inj.name}: 약 ${inj.daysLeft}일` })

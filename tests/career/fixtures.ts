@@ -1,3 +1,4 @@
+import { EXTRA_SLOTS, HITTER_SLOTS, PITCHER_COUNT } from '../../src/career/rules'
 import type { Decisions } from '../../src/career/decisions'
 import type { CareerEvent } from '../../src/career/events'
 import { advanceWeek } from '../../src/career/offseason'
@@ -45,3 +46,6 @@ export async function nextWeek(w: World, d: Decisions): Promise<CareerEvent[]> {
   return advanceWeek(w, d)
 }
 
+/** 레벨별 클럽 정원과 그중 투수 */
+export const clubSize = (level: keyof typeof EXTRA_SLOTS): number => HITTER_SLOTS.length + PITCHER_COUNT + EXTRA_SLOTS[level].hit + EXTRA_SLOTS[level].pit
+export const clubPitchers = (level: keyof typeof EXTRA_SLOTS): number => PITCHER_COUNT + EXTRA_SLOTS[level].pit
