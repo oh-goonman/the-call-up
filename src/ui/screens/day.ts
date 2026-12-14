@@ -21,7 +21,7 @@ import { ask } from '../ask'
 import { h } from '../dom'
 import { choiceBody, talkBody } from '../talk-panel'
 import { dropdown } from '../dropdown'
-import { aflEmblem, emblem, nationEmblem, TEAM_COLOR } from '../emblem'
+import { aflEmblem, emblem, nationEmblem } from '../emblem'
 import { ACTION_KO, AXIS5_KO, AXIS_KO, choiceView, contractItems, dayRows, dayAction, dayHeader, fieldingOptions, formatBatLine, formatDate, formatPitchLine, intlHeader, NATIONALITY_KO, nationalTeam, nationalTeamName, needsOpenDay, routineKinds, serviceLabel, contractLine, dayNotices } from '../format'
 
 const KINDS = Object.keys(ACTION_KO) as MyAction['kind'][]
@@ -126,21 +126,11 @@ function itemPanel(ctx: Ctx, a: Agenda, item: AgendaItem): HTMLElement {
     // 그날 경기 결과와 내 성적은 경기 일정에서만 보여 준다
     item.kind === 'game' ? lastResult(a.report, a.intl === undefined ? undefined : intlHeader(w, a.intl)?.split(' · ')[0], a.items.filter(i => i.kind === 'game').indexOf(item), [w.me.teamId, `intl-${w.players[w.me.playerId].nationality}`, ...(w.afl ? [aflTeamId(w.afl.mine)] : [])]) : null,
     chat ? h('p', {}, `“${chatLine(chat)}”`) : null,
-    item.ref?.endsWith(':debut.number') ? uniform(w) : null,
     item.roster ? rosterTable(item.roster) : null,
     item.kind === 'training' && !current && a.action ? h('p', { className: 'note' }, `선택: ${ACTION_KO[a.action.kind]}`) : null,
     current && item.kind === 'training' ? trainingPicker(ctx, a) : null,
     current && item.kind === 'week' ? weekControls(ctx) : null,
     current ? h('div', { className: item.kind === 'chat' ? 'row list' : 'row' }, ...buttons()) : null)
-}
-
-/** 착용식: 구단 색의 모자와 유니폼. 번호는 고른 뒤에 찍힌다 */
-function uniform(w: World): HTMLElement {
-  const { teamId, number, playerId } = w.me, color = `background: ${TEAM_COLOR[teamId]}`
-  return h('div', { className: 'uniform' },
-    h('div', { className: 'cap', style: color }, teamId),
-    h('div', { className: 'jersey', style: color }, h('span', {}, w.players[playerId].name), h('strong', {}, number ? String(number) : '?')),
-    emblem(teamId))
 }
 
 function trainingPicker(ctx: Ctx, a: Agenda): HTMLElement {
