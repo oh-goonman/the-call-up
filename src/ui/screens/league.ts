@@ -1,6 +1,7 @@
 import { LEVELS, TEAMS, type Level } from '../../data/teams'
 import type { Ctx } from '../app'
 import { h, table } from '../dom'
+import { dropdown } from '../dropdown'
 import { withEmblem } from '../emblem'
 import { standingsRows } from '../format'
 
@@ -9,13 +10,13 @@ const ROUND_KO = { WC: '와일드카드', DS: '디비전시리즈', CS: '챔피�
 
 export function renderLeague(ctx: Ctx): HTMLElement {
   const w = ctx.world!
-  const sel = (opts: [string, string][], v: string, on: (x: string) => void) =>
-    h('select', { value: v, onchange: (e: Event) => on((e.target as HTMLSelectElement).value) }, ...opts.map(([k, t]) => h('option', { value: k }, t)))
+  const sel = (name: string, opts: [string, string][], v: string, on: (x: string) => void) =>
+    dropdown(name, opts.map(([value, label]) => ({ value, label })), v, on)
   const name = (id: string) => TEAMS.find(t => t.id === id)!.nameKo
   const ps = w.postseason
   return h('main', {},
     h('h2', {}, '팀 순위'),
-    h('div', { className: 'row' }, sel(LEVELS.map(l => [l, l]), level, v => { level = v as Level; ctx.refresh() }), sel([['AL', '아메리칸리그'], ['NL', '내셔널리그']], league, v => { league = v as typeof league; ctx.refresh() })),
+    h('div', { className: 'row' }, sel('레벨', LEVELS.map(l => [l, l]), level, v => { level = v as Level; ctx.refresh() }), sel('리그', [['AL', '아메리칸리그'], ['NL', '내셔널리그']], league, v => { league = v as typeof league; ctx.refresh() })),
     h('div', { className: 'cols' }, h('div', {},
     table(['팀', '승', '패', '승률'], standingsRows(w, level, league).map(r => [withEmblem(r.teamId, r.team), r.w, r.l, r.pct])),
     ), h('div', {},

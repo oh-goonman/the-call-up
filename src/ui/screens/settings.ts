@@ -1,6 +1,7 @@
 import { fromJson, saveWorld, SAVE_MESSAGES, toJson } from '../../save'
 import type { Ctx } from '../app'
 import { h } from '../dom'
+import { dropdown } from '../dropdown'
 import { TASKS } from '../../llm/settings'
 import type { Provider, TaskKind } from '../../llm/route'
 import { settingsErrors } from '../format'
@@ -18,9 +19,8 @@ function llmPanel(ctx: Ctx): HTMLElement {
   const ping = (p: Provider) => async () => { status.textContent = '확인 중…'; status.textContent = (await ctx.router.ping(p)) ?? `${WHO_KO[p]}: 연결됐습니다` }
   return h('section', {}, h('h3', {}, 'LLM'),
     h('label', {}, h('input', { type: 'checkbox', checked: d.enabled, onchange: (e: Event) => { d.enabled = (e.target as HTMLInputElement).checked } }), ' LLM 사용(끄면 모든 결정이 규칙으로 처리됩니다)'),
-    ...TASKS.map(t => h('label', { className: 'field' }, h('span', {}, `${TASK_KO[t]} 담당`),
-      h('select', { value: d.assign[t], onchange: (e: Event) => { d.assign[t] = (e.target as HTMLSelectElement).value as Provider | 'rules' } },
-        ...(Object.keys(WHO_KO) as (Provider | 'rules')[]).map(k => h('option', { value: k }, WHO_KO[k]))))),
+    ...TASKS.map(t => h('div', { className: 'field' }, h('span', {}, `${TASK_KO[t]} 담당`),
+      dropdown(`${TASK_KO[t]} 담당`, (Object.keys(WHO_KO) as (Provider | 'rules')[]).map(k => ({ value: k, label: WHO_KO[k] })), d.assign[t], v => { d.assign[t] = v as Provider | 'rules' }))),
     text('Gemini API 키', () => d.geminiKey, v => { d.geminiKey = v }, 'password'),
     text('Gemini 모델', () => d.geminiModel, v => { d.geminiModel = v }),
     text('Gemini 호출 간격(ms)', () => String(d.geminiMinIntervalMs), v => { d.geminiMinIntervalMs = v.trim() === '' ? Number.NaN : Number(v) }),

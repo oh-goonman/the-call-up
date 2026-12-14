@@ -1,5 +1,6 @@
 import { fromJson, hasSave, loadWorld, SAVE_KEY, SAVE_MESSAGES } from '../../save'
 import type { Ctx } from '../app'
+import { ask } from '../ask'
 import { h } from '../dom'
 import { emblem, nationEmblem } from '../emblem'
 import { saveSummary } from '../format'
@@ -8,8 +9,8 @@ import { saveSummary } from '../format'
 function savedInfo(ctx: Ctx): HTMLElement {
   const box = h('section', {})
   // 깨진 저장도 지울 수 있어야 한다. 메모리의 게임도 버려야 자동 저장이 되살리지 않는다
-  const remove = () => h('div', { className: 'row' }, h('button', { className: 'danger', onclick: () => {
-    if (!confirm('저장된 게임을 삭제할까요? 되돌릴 수 없습니다.')) return
+  const remove = () => h('div', { className: 'row' }, h('button', { className: 'danger', onclick: async () => {
+    if (!await ask('저장된 게임을 삭제할까요? 되돌릴 수 없습니다.', '삭제')) return
     ctx.store.removeItem(SAVE_KEY); ctx.setWorld(null); ctx.refresh()
   } }, '저장 삭제'))
   void loadWorld(ctx.store).then(r => {

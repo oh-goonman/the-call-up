@@ -1,6 +1,7 @@
 import { TEAMS } from '../../data/teams'
 import type { Ctx } from '../app'
 import { h, table } from '../dom'
+import { dropdown } from '../dropdown'
 import { withEmblem } from '../emblem'
 import { currentMonth, scheduleMonths, scheduleRows, type ScheduleRow } from '../schedule'
 
@@ -30,8 +31,7 @@ export function renderSchedule(ctx: Ctx): HTMLElement {
   }
   return h('main', {},
     h('h2', {}, '일정'),
-    h('div', { className: 'row' }, h('select', { value: String(shown), onchange: (e: Event) => { month = Number((e.target as HTMLSelectElement).value); ctx.refresh() } },
-      ...months.map(m => h('option', { value: String(m) }, `${m}월`)))),
+    h('div', { className: 'row' }, dropdown('월', months.map(m => ({ value: String(m), label: `${m}월` })), String(shown), v => { month = Number(v); ctx.refresh() })),
     w.phase === 'season' ? null : h('p', { className: 'note' }, w.phase === 'postseason' ? '정규시즌 일정입니다. 포스트시즌 대진은 팀 순위에서 볼 수 있습니다.' : '지난 시즌 일정입니다. 새 일정은 다음 시즌에 나옵니다.'),
     box)
 }

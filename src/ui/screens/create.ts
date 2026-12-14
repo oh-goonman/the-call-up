@@ -11,6 +11,7 @@ import type { Position } from '../../sim/types'
 import type { Ctx } from '../app'
 import { h, table } from '../dom'
 import { dropdown } from '../dropdown'
+import { stepper } from '../stepper'
 import { AXIS5_KO, AXIS_KO, formatEntry, NATIONALITY_KO, ratingLabel } from '../format'
 
 const seed = () => crypto.getRandomValues(new Uint32Array(1))[0]
@@ -40,24 +41,24 @@ export function renderCreate(ctx: Ctx): HTMLElement {
   const i = d.input
   const isP = i.position === 'P'
   const set = (patch: Partial<MyPlayerInput>) => { Object.assign(i, patch); ctx.refresh() }
-  const field = (label: string, control: HTMLElement) => h('label', { className: 'field' }, h('span', {}, label), control)
+  // label로 감싸면 글자만 눌러도 목록의 첫 버튼이 눌린다. 이름은 각 칸의 aria-label이 준다
+  const field = (label: string, control: HTMLElement) => h('div', { className: 'field' }, h('span', {}, label), control)
   // 입력 칸을 벗어날 때 화면 전체를 다시 그리면 그 순간 누른 버튼이 사라져 클릭이 무시된다: 값만 담는다
-  const num = (key: 'age' | 'heightCm' | 'weightKg', min: number, max: number) =>
-    h('input', { type: 'number', min, max, value: i[key], onchange: (e: Event) => { i[key] = Number((e.target as HTMLInputElement).value) } })
-  const select = (opts: [string, string][], value: string, on: (v: string) => void) =>
-    h('select', { value, onchange: (e: Event) => on((e.target as HTMLSelectElement).value) }, ...opts.map(([v, t]) => h('option', { value: v }, t)))
+  const num = (key: 'age' | 'heightCm' | 'weightKg', label: string, min: number, max: number) =>
+    field(label, stepper(label, i[key], { min, max }, v => { i[key] = Number(v) }))
+  const select = (label: string, opts: [string, string][], value: string, on: (v: string) => void) =>
+    field(label, dropdown(label, opts.map(([v, t]) => ({ value: v, label: t })), value, on))
 
   const styleTable = (isP ? PITCHER_STYLES : BATTER_STYLES) as Record<'s1' | 's2' | 's3' | 's5', Record<string, StyleEffect>>
   const cur = (isP ? i.pitchStyles! : i.batStyles) as Record<'s1' | 's2' | 's3' | 's5', string>
-  const axisField = (axis: 's1' | 's2' | 's3' | 's5', label: string) => h('div', { className: 'field' },
-    h('span', {}, label),
+  const axisField = (axis: 's1' | 's2' | 's3' | 's5', label: string) => field(label,
     dropdown(label, Object.entries(styleTable[axis]).map(([k, v]) => ({ value: k, label: v.nameKo, desc: v.descKo })), cur[axis], v => {
       if (isP) i.pitchStyles = { ...i.pitchStyles!, [axis]: v } as never
       else i.batStyles = { ...i.batStyles, [axis]: v } as never
       ctx.refresh()
     }))
   const styles = (['s1', 's2', 's3'] as const).map(axis => axisField(axis, AXIS_KO[axis]))
-  styles.push(h('div', { className: 'field' }, h('span', {}, AXIS_KO.s4),
+  styles.push(field(AXIS_KO.s4,
     dropdown(AXIS_KO.s4, Object.entries(CAREER_STYLES).map(([k, v]) => ({ value: k, label: v.nameKo, desc: v.descKo })), i.careerStyle!, v => set({ careerStyle: v as CareerStyle }))))
   styles.push(axisField('s5', AXIS5_KO[isP ? 'pitch' : 'bat']))
 
@@ -71,24 +72,23 @@ export function renderCreate(ctx: Ctx): HTMLElement {
 
   const body = (): (Node | null)[] => {
     if (d.step === 0) return [
-      field('이름', h('input', { type: 'text', maxLength: 30, value: i.name, placeholder: '예: Jake Smith', oninput: (e: Event) => { i.name = (e.target as HTMLInputElement).value } })),
-      field('국적', select((Object.keys(NATIONALITY_WEIGHTS) as Nationality[]).map(n => [n, NATIONALITY_KO[n]]), i.nationality, v => set({ nationality: v as Nationality }))),
-      field('나이', num('age', 16, 40)), field('키(cm)', num('heightCm', 150, 220)), field('몸무게(kg)', num('weightKg', 45, 170)),
+      field('이름', h('input', { type: 'text', maxLength: 30, 'aria-label': '이름', value: i.name, placeholder: '예: Jake Smith', oninput: (e: Event) => { i.name = (e.target as HTMLInputElement).value } })),
+      select('국적', (Object.keys(NATIONALITY_WEIGHTS) as Nationality[]).map(n => [n, NATIONALITY_KO[n]]), i.nationality, v => set({ nationality: v as Nationality })),
+      num('age', '나이', 16, 40), num('heightCm', '키(cm)', 150, 220), num('weightKg', '몸무게(kg)', 45, 170),
     ]
     if (d.step === 1) return [
-      field('포지션', select(POSITIONS.map(p => [p, p === 'P' ? '투수' : POSITION_KO[p]]), i.position, v => set({ position: v as Position }))),
-      field('타석', select([['R', '우타'], ['L', '좌타'], ['S', '양타']], i.bats, v => set({ bats: v as 'L' | 'R' | 'S' }))),
-      field('투구', select([['R', '우투'], ['L', '좌투']], i.throws, v => set({ throws: v as 'L' | 'R' }))),
+      select('포지션', POSITIONS.map(p => [p, p === 'P' ? '투수' : POSITION_KO[p]]), i.position, v => set({ position: v as Position })),
+      select('타석', [['R', '우타'], ['L', '좌타'], ['S', '양타']], i.bats, v => set({ bats: v as 'L' | 'R' | 'S' })),
+      select('투구', [['R', '우투'], ['L', '좌투']], i.throws, v => set({ throws: v as 'L' | 'R' })),
       h('h3', {}, isP ? '투구 스타일' : '타격 스타일'), ...styles,
     ]
     if (d.step === 2) {
       const p = player()
       return [...entryLines(),
-        table(['능력치', '값'], (isP ? Object.entries(p.pitch!) : Object.entries(p.bat)).map(([k, v]) => [ratingLabel(k as never), v])),
-        h('div', { className: 'row' }, h('button', { className: 'secondary', onclick: () => { d.seed = seed(); ctx.refresh() } }, '능력치 다시 뽑기'))]
+        table(['능력치', '값'], (isP ? Object.entries(p.pitch!) : Object.entries(p.bat)).map(([k, v]) => [ratingLabel(k as never), v]))]
     }
     return [
-      field('에이전트', select(agentCandidates(d.seed).map((a, n) => [String(n), `${a.name} · 수수료 ${a.feePct}% · 평가 정확도 ${['하', '중', '상'][n]}`]), String(i.agentIndex ?? 1), v => set({ agentIndex: Number(v) as 0 | 1 | 2 }))),
+      select('에이전트', agentCandidates(d.seed).map((a, n) => [String(n), `${a.name} · 수수료 ${a.feePct}% · 평가 정확도 ${['하', '중', '상'][n]}`]), String(i.agentIndex ?? 1), v => set({ agentIndex: Number(v) as 0 | 1 | 2 })),
       h('h3', {}, '내 선수'),
       h('p', {}, `${i.name.trim()} · ${NATIONALITY_KO[i.nationality]} · ${i.age}세 · ${positionKo}`),
       ...entryLines(),

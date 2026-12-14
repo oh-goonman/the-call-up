@@ -8,6 +8,8 @@ import type { Talk, World } from '../../career/world'
 import { createNpcDecisions } from '../../npc/decisions'
 import type { Ctx } from '../app'
 import { h } from '../dom'
+import { dropdown } from '../dropdown'
+import { stepper } from '../stepper'
 import { emblem } from '../emblem'
 import { choiceView, clauseDraft, contractLine, draftTerms, formatSalary, hasTarget, INCENTIVE_KO, OPTION_KO, talkRows, termsLine, type ClauseDraft } from '../format'
 
@@ -45,24 +47,23 @@ async function act(ctx: Ctx, fn: () => string | Promise<string>): Promise<void> 
 /** 조항 입력. 값은 d에 바로 담아 다시 그려도 남는다. */
 function clauseInputs(d: { open: boolean; clauses: ClauseDraft }): HTMLElement {
   const c = d.clauses
-  const value = (e: Event) => (e.target as HTMLInputElement).value
-  const num = (key: 'bonus' | 'defer' | 'incTarget' | 'incBonus', label: string, step: string, props: Record<string, unknown> = {}) =>
-    h('input', { type: 'number', min: '0', step, value: c[key], 'aria-label': label, oninput: (e: Event) => { c[key] = value(e) }, ...props })
+  const num = (key: 'bonus' | 'defer' | 'incTarget' | 'incBonus', label: string, step: number, max?: number, disabled?: boolean) =>
+    stepper(label, c[key], { min: 0, step, max, disabled }, v => { c[key] = v })
   const sel = (key: 'option' | 'optOut' | 'incKind', label: string, opts: [string, string][], on: (v: string) => void = () => {}) =>
-    h('select', { value: c[key], 'aria-label': label, onchange: (e: Event) => { c[key] = value(e); on(c[key]) } }, ...opts.map(([k, t]) => h('option', { value: k }, t)))
+    dropdown(label, opts.map(([value, label]) => ({ value, label })), c[key], v => { c[key] = v; on(v) })
   const check = (key: 'noTrade' | 'noDemotion', label: string) =>
     h('label', {}, h('input', { type: 'checkbox', checked: c[key], 'aria-label': label, onchange: (e: Event) => { c[key] = (e.target as HTMLInputElement).checked } }), ` ${label}`)
-  const target = num('incTarget', '인센티브 목표', '1', { disabled: !hasTarget(c.incKind) })
+  const target = num('incTarget', '인센티브 목표', 1, undefined, !hasTarget(c.incKind))
   const row = (...children: (Node | string)[]) => h('div', { className: 'row' }, ...children)
   return h('details', { open: d.open, ontoggle: (e: Event) => { d.open = (e.target as HTMLDetailsElement).open } },
     h('summary', {}, '조항'),
-    row('계약금 ', num('bonus', '계약금(M$)', '0.1'), ' M$'),
-    row('유예 ', num('defer', '연봉 유예(%)', '1', { max: String(DEFER_MAX_PCT * 100) }), ' %'),
+    row('계약금 ', num('bonus', '계약금(M$)', 0.1), ' M$'),
+    row('유예 ', num('defer', '연봉 유예(%)', 1, DEFER_MAX_PCT * 100), ' %'),
     row('옵션 ', sel('option', '옵션 종류', [['', '없음'], ...Object.entries(OPTION_KO)]), ' (옵션 연도 연봉은 요청 연봉)'),
     row('옵트아웃 ', sel('optOut', '옵트아웃 연차', [['0', '없음'], ...Array.from({ length: CONTRACT_MAX_YEARS - 1 }, (_, n): [string, string] => [String(n + 1), `${n + 1}년 뒤`])])),
     row(check('noTrade', '트레이드 거부권'), check('noDemotion', '강등 거부')),
-    row('인센티브 ', sel('incKind', '인센티브 종류', [['', '없음'], ...Object.entries(INCENTIVE_KO)], v => { (target as HTMLInputElement).disabled = !hasTarget(v) }),
-      ' 목표 ', target, ' 금액 ', num('incBonus', '인센티브 금액(M$)', '0.1'), ' M$'))
+    row('인센티브 ', sel('incKind', '인센티브 종류', [['', '없음'], ...Object.entries(INCENTIVE_KO)], v => { target.disabled = !hasTarget(v) }),
+      ' 목표 ', target, ' 금액 ', num('incBonus', '인센티브 금액(M$)', 0.1), ' M$'))
 }
 
 function choicePanel(ctx: Ctx): HTMLElement | null {
@@ -87,9 +88,8 @@ function talkPanel(ctx: Ctx, talk: Talk, row: ReturnType<typeof talkRows>[number
 
   const d = (drafts[`${w.seed}:${w.year}:${id}:${talk.kind}:${talk.round}:${talk.terms.salaryK}:${talk.terms.years}`] ??= { years: String(talk.terms.years), salary: (talk.terms.salaryK / 1000).toFixed(2), open: false, clauses: clauseDraft(talk.terms) })
   const maxYears = talk.kind === 'arbitration' ? 1 : CONTRACT_MAX_YEARS
-  const years = h('select', { value: d.years, 'aria-label': '계약 연수', onchange: (e: Event) => { d.years = (e.target as HTMLSelectElement).value } },
-    ...Array.from({ length: maxYears }, (_, n) => h('option', { value: String(n + 1) }, `${n + 1}년`)))
-  const salary = h('input', { type: 'number', step: '0.1', min: '0', value: d.salary, 'aria-label': '요구 연봉(M$)', oninput: (e: Event) => { d.salary = (e.target as HTMLInputElement).value } })
+  const years = dropdown('계약 연수', Array.from({ length: maxYears }, (_, n) => ({ value: String(n + 1), label: `${n + 1}년` })), d.years, v => { d.years = v })
+  const salary = stepper('요구 연봉(M$)', d.salary, { min: 0, step: 0.1 }, v => { d.salary = v })
   const request = () => {
     const salaryK = Math.round(Number(d.salary) * 1000)
     if (!d.salary.trim() || !Number.isFinite(salaryK)) return ctx.say('연봉을 숫자(M$)로 입력하세요')

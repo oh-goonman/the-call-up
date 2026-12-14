@@ -38,10 +38,23 @@
       button[data-action].on, main.market button[aria-pressed="true"] { background: var(--blue-50); border-color: var(--blue-500); color: var(--blue-700) }
       button[data-action]:disabled { background: var(--gray-100); border-color: transparent; color: var(--gray-400) }
 
-      select, input:not([type=checkbox]) { font: inherit; color: var(--gray-800); min-height: 44px; max-width: 100%; padding: 8px 12px; border: 1px solid transparent; border-radius: 14px; background: var(--gray-100) }
-      input[type=number] { width: 7rem }
-      input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--blue-600); vertical-align: -3px }
-      select:focus, input:focus { border-color: var(--blue-200); outline: none }
+      input:not([type=checkbox]) { font: inherit; color: var(--gray-800); min-height: 44px; max-width: 100%; padding: 8px 12px; border: 1px solid transparent; border-radius: 14px; background: var(--gray-100) }
+      input[type=checkbox] { appearance: none; width: 20px; height: 20px; margin: 0; vertical-align: -4px; border: 2px solid var(--gray-400); border-radius: 6px; background: #fff center / 14px no-repeat; cursor: pointer }
+      input[type=checkbox]:checked { border-color: var(--blue-600); background-color: var(--blue-600); background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 8.5l3.2 3L13 4.5'/%3E%3C/svg%3E") }
+      input:focus { border-color: var(--blue-200); outline: none }
+      fieldset.stepper { display: inline-flex; align-items: stretch; margin: 0; padding: 0; border: 0; min-width: 0; border-radius: 14px; background: var(--gray-100) }
+      fieldset.stepper input { width: 3.5rem; text-align: center; padding-left: 2px; padding-right: 2px; font-variant-numeric: tabular-nums }
+      fieldset.stepper button { min-width: 36px; padding: 0; font-size: 20px; color: var(--gray-600) }
+      fieldset.stepper:disabled input { color: var(--gray-400) }
+      dialog.ask { width: min(22rem, calc(100vw - 32px)); padding: 20px; border: 1px solid var(--gray-200); border-radius: 16px; color: var(--gray-800); box-shadow: 0 16px 48px rgb(20 26 36 / .24) }
+      dialog.ask::backdrop { background: rgb(20 26 36 / .45) }
+      dialog.ask p { margin: 0 0 16px }
+      dialog.ask .row { justify-content: flex-end; margin: 0 }
+      /* 스크롤 막대. 표준 속성을 함께 쓰면 Chrome이 아래 모양을 무시해서 Firefox에만 준다 */
+      ::-webkit-scrollbar { width: 10px; height: 10px }
+      ::-webkit-scrollbar-thumb { background: var(--gray-400); background-clip: content-box; border: 2px solid transparent; border-radius: 9999px }
+      ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent }
+      @supports not selector(::-webkit-scrollbar) { * { scrollbar-width: thin; scrollbar-color: var(--gray-400) transparent } }
       :focus-visible { outline: 2px solid var(--blue-500); outline-offset: 2px }
 
       .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0 }
@@ -58,21 +71,29 @@
       ol.steps li[aria-current] { background: var(--blue-600); color: #fff; font-weight: 700 }
       section.offer { border: 1px solid var(--gray-200); border-radius: 16px; padding: 14px 16px; margin: 12px 0 }
       details { border: 1px solid var(--gray-200); border-radius: 12px; padding: 10px 12px; margin: 8px 0 }
-      summary { cursor: pointer; font-weight: 600 }
+      summary { cursor: pointer; font-weight: 600; list-style: none }
+      summary::-webkit-details-marker { display: none }
+      details:not(.dd) > summary::before { content: ""; display: inline-block; width: 6px; height: 6px; margin: 0 10px 2px 2px; border: solid currentColor; border-width: 2px 2px 0 0; transform: rotate(45deg); transition: transform .15s }
+      details:not(.dd)[open] > summary::before { transform: rotate(135deg) }
       details.dd { position: relative; border: 0; padding: 0; margin: 0 }
-      details.dd > summary { list-style: none; min-height: 44px; box-sizing: border-box; padding: 10px 34px 10px 12px; border-radius: 14px; background: var(--gray-100); font-weight: 400; position: relative }
-      details.dd > summary::after { content: "▾"; position: absolute; right: 12px; color: var(--gray-600) }
+      details.dd > summary { display: grid; min-height: 44px; box-sizing: border-box; padding: 9px 28px 9px 10px; border-radius: 14px; background: var(--gray-100); font-weight: 400; position: relative }
+      details.dd > summary > span { grid-area: 1 / 1; visibility: hidden }
+      details.dd > summary > span.on { visibility: visible }
+      details.dd > summary::after { content: ""; position: absolute; right: 11px; top: calc(50% - 5px); width: 6px; height: 6px; border: solid var(--gray-600); border-width: 0 2px 2px 0; transform: rotate(45deg) }
+      details.dd[open] > summary::after { top: calc(50% - 1px); transform: rotate(225deg) }
+      details.dd.off > summary { color: var(--gray-400); cursor: default; pointer-events: none }
       details.dd[open] > summary { background: var(--blue-50) }
-      details.dd .menu { position: absolute; z-index: 10; top: calc(100% + 4px); left: 0; width: min(24rem, 80vw); max-height: 20rem; overflow-y: auto; box-sizing: border-box; padding: 6px; background: #fff; border: 1px solid var(--gray-200); border-radius: 14px; box-shadow: 0 8px 24px rgba(0,0,0,.12) }
+      details.dd .menu { position: absolute; z-index: 10; top: calc(100% + 4px); left: 0; width: max-content; min-width: 100%; max-width: min(24rem, 80vw); max-height: 20rem; overflow-y: auto; box-sizing: border-box; padding: 6px; background: #fff; border: 1px solid var(--gray-200); border-radius: 14px; box-shadow: 0 8px 24px rgba(0,0,0,.12) }
       details.dd .menu button { display: block; width: 100%; margin: 0; padding: 8px 10px; text-align: left; background: #fff; border-color: transparent }
       details.dd .menu button:hover { background: var(--gray-50) }
       details.dd .menu button[aria-pressed="true"] { background: var(--blue-50); color: var(--blue-700) }
       details.dd .menu strong { display: block }
+      details.dd .menu strong:only-child { font-weight: 400 }
       details.dd .menu small { display: block; font-size: 13px; font-weight: 400; color: var(--gray-600); white-space: normal }
       /* 비시즌 변경 줄은 화면 오른쪽에 있어 목록을 줄 너비에 맞춘다 */
-      .row.styles { position: relative }
+      .row.styles { position: relative; column-gap: 4px }
       .row.styles details.dd { position: static }
-      .row.styles details.dd .menu { width: 100% }
+      .row.styles details.dd .menu { width: 100%; max-width: none }
       ul { padding-left: 1.2rem }
       ul.news { list-style: none; padding: 0 }
       ul.news li { padding: 10px 0; border-bottom: 1px solid var(--gray-100) }
@@ -102,7 +123,7 @@
       ul.people p { margin: 6px 0 0 }
       .cols > div > section.offer:first-child { margin-top: 0 }
 
-      .scroll { overflow: auto; max-height: min(420px, 70vh); margin: 8px 0; scrollbar-width: thin }
+      .scroll { overflow: auto; max-height: min(420px, 70vh); margin: 8px 0 }
       /* 탭 하나만 보이니 목록을 길게 둔다 */
       main.market .scroll { max-height: 70vh }
       table { width: 100%; white-space: nowrap; border-collapse: collapse; font-size: 16px; font-variant-numeric: tabular-nums }
@@ -174,7 +195,9 @@
         .cols.day section.offer > .foot { margin-top: auto }
         .cols.day ul.agenda { border: 1px solid var(--gray-200); border-radius: 16px; padding: 10px }
         .cols > div > button.primary:first-child { margin-top: 0 }
-        select, input:not([type=checkbox]) { min-height: 38px; padding: 4px 10px; border-radius: 8px }
+        input:not([type=checkbox]) { min-height: 38px; padding: 4px 10px; border-radius: 8px }
+        details.dd > summary { min-height: 38px; padding-top: 6px; padding-bottom: 6px; border-radius: 8px }
+        fieldset.stepper { border-radius: 8px }
         th, td { padding-top: 8px; padding-bottom: 8px }
       }
     </style>

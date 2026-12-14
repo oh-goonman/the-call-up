@@ -14,6 +14,7 @@ import type { MyAction } from '../../career/world'
 import { npcOf, ROLE_KO } from '../../npc/state'
 import type { FieldPosition } from '../../sim/types'
 import type { Ctx } from '../app'
+import { ask } from '../ask'
 import { h } from '../dom'
 import { dropdown } from '../dropdown'
 import { emblem, nationEmblem } from '../emblem'
@@ -60,8 +61,8 @@ function weekControls(ctx: Ctx): HTMLElement {
   // 옛 저장에서 고른 적 없는 4축과 투수 5축은 빈 값: '선택하세요'로 보인다(야수 5축의 빈 값은 밸런스형)
   const cur = { ...(isP ? me.pitchStyles! : me.batStyles), s4: w.me.careerStyle ?? '', s5: isP ? me.pitchStyles!.s5 ?? '' : me.batStyles.s5 ?? 'balanced' } as Record<Axis, string>
   let axis: Axis = 's1', value = cur.s1, kind: 'change' | 'expand' = 'expand', pos: FieldPosition = 'C'
-  const sel = (opts: [string, string][], v: string, on: (x: string) => void) =>
-    h('select', { value: v, onchange: (e: Event) => on((e.target as HTMLSelectElement).value) }, ...opts.map(([k, t]) => h('option', { value: k }, t)))
+  const sel = (name: string, opts: [string, string][], v: string, on: (x: string) => void) =>
+    dropdown(name, opts.map(([value, label]) => ({ value, label })), v, on)
   // 축을 바꾸면 값 목록만 갈아 끼운다
   const valueList = (): HTMLElement => dropdown('바꿀 스타일', Object.entries(table[axis]).map(([k, v]) => ({ value: k, label: v.nameKo, desc: v.descKo })), value = cur[axis], v => { value = v })
   let valueSel = valueList()
@@ -76,10 +77,10 @@ function weekControls(ctx: Ctx): HTMLElement {
     w.offseasonWeek < OFFSEASON.camp ? h('div', { className: 'row styles' }, '플레이스타일 변경: ', axisSel, valueSel,
       h('button', { onclick: () => doIt(() => { const r = changeStyle(w, axis, value); return r.ok ? axis === 's4' ? '커리어 성향을 바꿨습니다.' : '스타일을 바꿨습니다. 다음 시즌 초반 30일은 적응 기간입니다.' : r.reason ?? '바꿀 수 없습니다' }) }, '바꾸기')) : null,
     !isP ? h('div', { className: 'row' }, '포지션 요청: ',
-      sel([['expand', '확대(연습)'], ['change', '변경']], kind, v => { kind = v as typeof kind }),
-      sel(FIELD.map(p => [p, POSITION_KO[p]]), pos, v => { pos = v as FieldPosition }),
+      sel('포지션 요청 종류', [['expand', '확대(연습)'], ['change', '변경']], kind, v => { kind = v as typeof kind }),
+      sel('요청 포지션', FIELD.map(p => [p, POSITION_KO[p]]), pos, v => { pos = v as FieldPosition }),
       h('button', { onclick: () => doIt(() => { const r = requestPosition(w, w.me.playerId, kind, pos); return r.ok ? '요청이 받아들여졌습니다.' : r.reason ?? '요청할 수 없습니다' }) }, '요청')) : null,
-    h('button', { className: 'danger', onclick: () => { if (confirm('정말 은퇴할까요? 되돌릴 수 없습니다.')) doIt(() => { requestRetire(w); return '' }) } }, '은퇴'))
+    h('button', { className: 'danger', onclick: async () => { if (await ask('정말 은퇴할까요? 되돌릴 수 없습니다.', '은퇴')) doIt(() => { requestRetire(w); return '' }) } }, '은퇴'))
 }
 
 /** 지금 항목(또는 다시 읽는 끝난 항목)의 말하는 사람·내용·버튼 */
@@ -125,9 +126,9 @@ function trainingPicker(ctx: Ctx, a: Agenda): HTMLElement {
   return h('div', {},
     h('div', { className: 'row' }, ...KINDS.map(k => h('button', { className: chosen.kind === k ? 'on' : '', disabled: !usable(k) || busy, 'data-action': k, 'aria-pressed': String(chosen.kind === k),
       onclick: () => { ctx.ui.selected = act(k); ctx.refresh() } }, ACTION_KO[k]))),
-    chosen.kind === 'fielding' ? h('label', { className: 'field' }, h('span', {}, '훈련 포지션'),
-      h('select', { value: ctx.ui.fieldingPos ?? '', disabled: busy, onchange: (e: Event) => { ctx.ui.fieldingPos = ((e.target as HTMLSelectElement).value || undefined) as FieldPosition | undefined; ctx.ui.selected = act('fielding'); ctx.refresh() } },
-        ...fieldingOptions(w.players[w.me.playerId], w.status[w.me.playerId].practice).map(([k, t]) => h('option', { value: k }, t)))) : null,
+    chosen.kind === 'fielding' ? h('div', { className: 'field' }, h('span', {}, '훈련 포지션'),
+      dropdown('훈련 포지션', fieldingOptions(w.players[w.me.playerId], w.status[w.me.playerId].practice).map(([value, label]) => ({ value, label })), ctx.ui.fieldingPos ?? '',
+        v => { ctx.ui.fieldingPos = (v || undefined) as FieldPosition | undefined; ctx.ui.selected = act('fielding'); ctx.refresh() }, busy)) : null,
     h('button', { id: 'decide', className: 'primary', disabled: busy, onclick: () => ctx.chooseTraining(chosen) }, '결정'))
 }
 
@@ -187,9 +188,8 @@ export function renderDay(ctx: Ctx): HTMLElement {
   const unfinished = !!evening && currentItem(w) !== null
   // 실패하면 메시지가 남아 다시 열지 않는다(아래 '다시 시도')
   if (needsOpenDay(w) && !ctx.ui.busy && !ctx.ui.message) queueMicrotask(() => ctx.openDay())
-  const routine = (slot: 'gameDay' | 'offDay', label: string) => h('label', { className: 'field' }, h('span', {}, label),
-    h('select', { value: w.me.routine[slot].kind, onchange: (e: Event) => { w.me.routine[slot] = dayAction((e.target as HTMLSelectElement).value as MyAction['kind']); ctx.refresh() } },
-      ...routineKinds(w, slot).map(k => h('option', { value: k }, ACTION_KO[k]))))
+  const routine = (slot: 'gameDay' | 'offDay', label: string) => h('div', { className: 'field' }, h('span', {}, label),
+    dropdown(label, routineKinds(w, slot).map(k => ({ value: k, label: ACTION_KO[k] })), w.me.routine[slot].kind, v => { w.me.routine[slot] = dayAction(v as MyAction['kind']); ctx.refresh() }))
   const il = w.status[me.id].il
   // 상대 이름은 구단 이름으로 시작한다(마이너는 '… 산하 AA')
   const opponent = TEAMS.find(t => b.game?.opponent.startsWith(t.nameKo))

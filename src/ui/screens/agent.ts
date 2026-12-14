@@ -2,6 +2,7 @@ import { changeAgent } from '../../career/career'
 import type { MyState } from '../../career/world'
 import type { Ctx } from '../app'
 import { h, table } from '../dom'
+import { dropdown } from '../dropdown'
 import { agentRows, STRATEGY_KO, talkRows } from '../format'
 import { historyList } from './contract'
 
@@ -9,10 +10,10 @@ function strategyPanel(ctx: Ctx): HTMLElement {
   const me = ctx.world!.me
   return h('div', {},
     h('h3', {}, '계약 방침'),
-    h('select', { value: me.strategy ?? '', disabled: ctx.ui.busy || me.retired, 'aria-label': '계약 방침', onchange: (e: Event) => {
-      const v = (e.target as HTMLSelectElement).value as NonNullable<MyState['strategy']> | ''
+    dropdown('계약 방침', Object.entries(STRATEGY_KO).map(([value, label]) => ({ value, label })), me.strategy ?? '', s => {
+      const v = s as NonNullable<MyState['strategy']> | ''
       void ctx.run(async () => { if (v) me.strategy = v; else delete me.strategy })
-    } }, ...Object.entries(STRATEGY_KO).map(([k, t]) => h('option', { value: k }, t))),
+    }, ctx.ui.busy || me.retired),
     h('p', { className: 'note' }, '연장 계약 노리기: 자격이 되면 정규시즌 중에 에이전트가 연장을 요청합니다. FA까지 가기: 비시즌의 구단 연장 제안을 받지 않습니다.'))
 }
 
