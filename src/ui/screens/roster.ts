@@ -6,12 +6,15 @@ import type { Ctx } from '../app'
 import { h, table } from '../dom'
 import { emblem } from '../emblem'
 import { rosterRows } from '../format'
+import { intlTabs, renderIntlRoster, showNation } from '../tournament'
 
 export function renderRoster(ctx: Ctx): HTMLElement {
   const w = ctx.world!
+  if (showNation(ctx)) return renderIntlRoster(ctx)
   const club = w.clubs[clubKey(w.me.teamId, w.me.level)].map(id => w.players[id])
   return h('main', {},
     h('h2', {}, '선수단'),
+    intlTabs(ctx),
     h('div', { className: 'cols' }, h('div', {},
     h('h3', {}, emblem(w.me.teamId), `내 클럽 명단 — ${teamDisplayName(w.me.teamId, w.me.level)}`),
     table(['이름', '포지션', '나이', '종합', '상태'], club.map(p => [p.id === w.me.playerId ? `★ ${p.name}` : p.name, p.position === 'P' ? '투수' : POSITION_KO[p.position], p.age, Math.round(overall(p)), w.status[p.id].injury ? '부상' : ''])),

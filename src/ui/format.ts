@@ -3,7 +3,7 @@ import { opinionOf } from '../career/opinion'
 import { LEVELS, teamDisplayName, TEAMS, NATIONALITY_KO, type Level, type Nationality } from '../data/teams'
 import { agentCandidates } from '../career/agents'
 import { TOURNAMENT_KO } from '../career/intl/offseason'
-import { inningsText } from '../career/form'
+import { absDay, inningsText } from '../career/form'
 import { overall } from '../career/overall'
 import { MIN_SALARY_K, POSITION_KO, SERVICE_DAYS_PER_YEAR, OFFSEASON } from '../career/rules'
 import { optionsLeft, serviceYears } from '../career/roster'
@@ -62,7 +62,7 @@ const CHOICE_TEXT = {
   qo: '수락하면 1년 계약으로 남습니다. 거절하면 FA로 남고, 다른 팀과 계약하면 원소속팀이 보상 지명권을 받습니다.',
 }
 
-/** 답을 기다리는 계약 선택의 제목·결과 설명·수락 버튼 이름. 계약 화면과 하루 일정이 같이 쓴다. */
+/** 답을 기다리는 계약 선택의 제목·결과 설명·수락 버튼 이름. 하루의 일정 항목과 계약 목록이 같이 쓴다. */
 export function choiceView(world: World): { title: string; text: string; yes: string } | null {
   const choice = world.me.choice
   if (!choice) return null
@@ -122,11 +122,11 @@ export function marketPosts(world: World): MarketPost[] {
 const fresh = (world: World, screen: 'inbox' | 'market') =>
   (screen === 'inbox' ? inboxItems(world) : transferItems(world)).filter(n => !n.read)
 
-/** 사이드바 뱃지 수. 계약은 소식이 아니라 답해야 하는 제안·선택을 센다. */
+/** 사이드바 뱃지 수. 하루는 소식이 아니라 답해야 하는 제안·선택을 센다. */
 export const unread = (world: World) => ({
   inbox: fresh(world, 'inbox').length,
   market: fresh(world, 'market').length,
-  contract: world.me.retired ? 0 : world.me.talks.filter(t => t.state === 'open' || t.state === 'final').length + (world.me.choice ? 1 : 0),
+  day: world.me.retired ? 0 : world.me.talks.filter(t => t.state === 'open' || t.state === 'final').length + (world.me.choice ? 1 : 0),
 })
 
 /** 그 화면의 소식을 읽음으로 바꾼다. 바뀐 게 있으면 true. */
@@ -184,7 +184,7 @@ export function needsOpenDay(world: World): boolean {
     if (world.intl) return world.intl.stage === 'play' && !a
     return !a || (a.stage === 'morning' && a.week !== world.offseasonWeek)
   }
-  // 계약 화면 등에서 아침의 선택에 이미 답했으면 나머지 일정을 이어 붙인다
+  // 계약 목록 등에서 아침의 선택에 이미 답했으면 나머지 일정을 이어 붙인다
   return !a || (a.stage === 'morning' && !a.planned && !currentItem(world))
 }
 
@@ -243,11 +243,11 @@ export function serviceLabel(st: PlayerStatus): string {
   return `서비스 ${serviceYears(st)}년 ${st.mlbDays % SERVICE_DAYS_PER_YEAR}일 · 옵션 ${optionsLeft(st)}년 남음`
 }
 
-export const formatSalary = (k: number): string => `${(k / 1000).toFixed(1)}M$`
+export const formatSalary = (k: number): string => `${+(k / 10).toFixed(1)}만 달러`
 
 export function formatEntry(e: Entry): string {
   if (e.kind === 'free') return '마이너 계약 입단'
-  const bonus = `계약금 ${e.bonusK < 1000 ? `${e.bonusK}K$` : formatSalary(e.bonusK)}`
+  const bonus = `계약금 ${formatSalary(e.bonusK)}`
   return `${e.kind === 'draft' ? `드래프트 ${e.round}라운드(전체 ${e.pick}순위)` : '국제 계약'} · ${bonus}`
 }
 
@@ -300,7 +300,7 @@ export function termsLine(t: Terms): string {
   return [`${years}년`, `연 ${formatSalary(salaryK)}`, ...clauseParts(clauses), ...(minor ? ['마이너 계약'] : [])].join(' · ')
 }
 
-/** 조항 입력값(문자열). 금액은 M$, 유예는 %. */
+/** 조항 입력값(문자열). 금액은 만 달러, 유예는 %. */
 export type ClauseDraft = {
   bonus: string; defer: string; option: string; optOut: string; noTrade: boolean; noDemotion: boolean
   incKind: string; incTarget: string; incBonus: string
@@ -308,8 +308,8 @@ export type ClauseDraft = {
 
 /** 입력 초깃값. 역제안의 금액이 한도를 넘으면(clauseError) 한도로 내려 채운다. */
 export function clauseDraft(t: Terms): ClauseDraft {
-  const salaryK = Math.round(t.salaryK / 10) * 10 // 연봉 입력칸에 보이는 값(0.01M$ 단위)
-  const money = (k: number, max: number) => String(Math.floor(Math.min(k, max) / 10) / 100)
+  const salaryK = Math.round(t.salaryK / 10) * 10 // 연봉 입력칸에 보이는 값(만 달러 단위)
+  const money = (k: number, max: number) => String(Math.floor(Math.min(k, max) / 10))
   const i = t.incentive
   return {
     bonus: t.bonusK ? money(t.bonusK, salaryK * t.years) : '', defer: t.deferPct ? String(Math.round(t.deferPct * 100)) : '',
@@ -320,7 +320,7 @@ export function clauseDraft(t: Terms): ClauseDraft {
 
 /** 입력값 → 요구 조건. 검증은 clauseError. 옵션 연도 연봉은 요청 연봉. */
 export function draftTerms(d: ClauseDraft, salaryK: number, years: number): Terms {
-  const k = (s: string) => Math.round(Number(s) * 1000)
+  const k = (s: string) => Math.round(Number(s) * 10)
   const bonusK = k(d.bonus), deferPct = Number(d.defer) / 100, kind = d.incKind as Incentive['kind'] | ''
   return {
     years, salaryK,
@@ -337,12 +337,47 @@ export function draftTerms(d: ClauseDraft, salaryK: number, years: number): Term
 const TALK_KIND_KO: Record<Talk['kind'], string> = { arbitration: '연봉 조정', extension: '연장 계약', fa: 'FA 계약' }
 const TALK_STATE_KO: Record<Talk['state'], string> = { open: '협상 중', final: '합의 (수락해야 계약)', agreed: '계약 완료', failed: '결렬' }
 
+/** 시즌 중 FA 제안의 남은 답변 기한 */
+function replyLeft(world: World, t: Talk): string {
+  const left = (t.deadlineDay ?? 0) - absDay(world)
+  return left > 0 ? `답변 기한 ${left}일 남음` : '오늘 답해야 합니다'
+}
+
 export function talkRows(world: World): { teamId: string; team: string; kind: string; terms: string; deadline: string; state: string }[] {
   return world.me.talks.map(t => ({
     teamId: t.teamId, team: teamDisplayName(t.teamId, 'MLB'), kind: TALK_KIND_KO[t.kind], terms: termsLine(t.terms),
     // 마감 없는 시즌 중 요청은 closeTalks가 1주(0부터)로 본다. 화면 주차는 1부터
-    deadline: t.kind === 'fa' && t.deadlineWeek === null ? '서명해야 진행됩니다' : `비시즌 ${(t.deadlineWeek ?? 1) + 1}주차까지`, state: TALK_STATE_KO[t.state],
+    deadline: t.kind === 'fa' && t.deadlineWeek === null ? (world.phase === 'offseason' ? '서명해야 진행됩니다' : replyLeft(world, t)) : `비시즌 ${(t.deadlineWeek ?? 1) + 1}주차까지`, state: TALK_STATE_KO[t.state],
   }))
+}
+
+/** 하루 일정 아래의 계약 목록. 지금 처리 중인 일정 항목과 같은 것은 뺀다(내용 상자에 이미 있다).
+ *  대기 중인 항목은 누를 수 없으니 여기에 남겨야 다른 제안과 비교할 수 있다. */
+export function contractItems(world: World): { key: string; tag: string; label: string }[] {
+  if (world.me.retired) return []
+  const now = currentItem(world)
+  const talks = world.me.talks.filter(t => (t.state === 'open' || t.state === 'final') && !(now?.kind === 'talk' && now.ref!.startsWith(`${world.year}:${t.teamId}:${t.kind}:`)))
+    .map(t => ({ key: `talk:${t.teamId}`, tag: t.state === 'final' ? '합의' : '협상', label: `${teamDisplayName(t.teamId, 'MLB')} ${TALK_KIND_KO[t.kind]}` }))
+  const choice = now?.kind === 'choice' ? null : choiceView(world)
+  return [...talks, ...(choice ? [{ key: 'choice', tag: '선택', label: choice.title }] : [])]
+}
+
+export type DayRow = { item: AgendaItem; label: string } | { key: string; tag: string; label: string }
+
+/** 하루의 일정 목록 한 줄씩. 답할 수 있는 계약은 지금 처리 중인 것만 일정 항목으로, 나머지는 계약 줄로 한 번만 보인다. */
+export function dayRows(world: World, items: AgendaItem[]): DayRow[] {
+  const now = currentItem(world), choice = choiceView(world)
+  const live = (i: AgendaItem): string | null => {
+    if (i.kind === 'choice') return choice?.title ?? null
+    if (i.kind !== 'talk') return null
+    const t = world.me.talks.find(t => (t.state === 'open' || t.state === 'final') && i.ref!.startsWith(`${world.year}:${t.teamId}:${t.kind}:`))
+    return t ? `${teamDisplayName(t.teamId, 'MLB')} ${TALK_KIND_KO[t.kind]}` : null
+  }
+  const own = items.filter(i => i === now || !live(i)).map(item => ({ item, label: live(item) ?? agendaLabel(item) }))
+  // 계약 줄은 일정 맨 앞의 계약 항목들 뒤에 붙는다
+  let lead = 0
+  while (lead < own.length && (own[lead].item.kind === 'talk' || own[lead].item.kind === 'choice')) lead++
+  return [...own.slice(0, lead), ...contractItems(world), ...own.slice(lead)]
 }
 
 export const STRATEGY_KO: Record<'' | 'extend' | 'market', string> = { '': '상황에 맞게', extend: '연장 계약 노리기', market: 'FA까지 가기' }

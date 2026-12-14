@@ -3,6 +3,8 @@ import { playDay } from '../../src/career/day'
 import { recordGame } from '../../src/career/form'
 import { weatherFor, type ScheduledGame } from '../../src/career/schedule'
 import { clubKey } from '../../src/career/world'
+import { stepDay } from '../../src/career/career'
+import { ruleDecisions } from '../../src/career/decisions'
 import { scheduleMonths, scheduleRows } from '../../src/ui/schedule'
 import { newWorld } from '../career/fixtures'
 
@@ -80,4 +82,18 @@ test('비로 멈춘 경기는 원래 날에 서스펜디드, 치른 날에 이�
   const [a, b] = scheduleRows(w, 3)
   expect(a.opponents).toMatchObject([{ suspended: true, resume: false }])
   expect(b.opponents.map(o => o.resume)).toContain(true)
+})
+
+test('결과: 내 팀 점수가 앞, 점수를 남기지 않은 옛 기록은 비운다', () => {
+  const w = world()
+  w.dayIndex = 3
+  const e = { y: w.year, club: clubKey(w.me.teamId, 'MLB'), played: false, started: false, slot: null, role: null, bat: null, pitch: null }
+  w.me.log = [{ ...e, d: 0, score: [4, 2] }, { ...e, d: 1, score: [1, 3] }, { ...e, d: 2 }]
+  expect(scheduleRows(w, 3).slice(0, 3).map(r => r.result)).toEqual(['승 4:2', '패 1:3', ''])
+})
+test('치른 경기는 점수를 내 팀 기준으로 남긴다', async () => {
+  const w = world()
+  for (let i = 0; i < 5 && !w.me.log?.length; i++) await stepDay(w, { kind: 'rest' }, ruleDecisions, { fast: true })
+  const [mine, theirs] = w.me.log![0].score!
+  expect(mine).not.toBe(theirs)
 })

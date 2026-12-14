@@ -168,7 +168,7 @@ export function expandRosters(world: World): string[] {
   const called: string[] = []
   for (const t of TEAMS) for (const pitcher of [true, false]) {
     const best = bestMinor(world, t.id, pitcher, undefined, false, true)
-    if (!best) continue
+    if (!best || (best.id === world.me.playerId && world.me.freeAgent)) continue
     best.club.splice(best.club.indexOf(best.id), 1); world.clubs[clubKey(t.id, 'MLB')].push(best.id)
     const out = addToForty(world, t.id, best.id)
     if (out) (world.expandedOut ??= {})[best.id] = out

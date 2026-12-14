@@ -9,10 +9,12 @@ export type ScheduleRow = {
   day: number; date: string; past: boolean; today: boolean
   opponents: { teamId: string; home: boolean; makeup: boolean; rain: boolean; suspended: boolean; resume: boolean }[]
   note: string                // 상대가 없는 날의 설명
-  appearance: string; record: string
+  appearance: string; record: string; result: string
 }
 
 const WEEKDAY = '일월화수목금토'
+
+const result = ([mine, theirs]: [number, number]): string => `${mine > theirs ? '승' : mine < theirs ? '패' : '무'} ${mine}:${theirs}`
 
 export const scheduleMonths = (world: World): number[] => [...new Set(world.schedule.map(d => d.month))]
 
@@ -21,7 +23,7 @@ export const currentMonth = (world: World): number => Math.min(dateOfDay(world.d
 
 const appearance = (e: GameEntry): string => e.started ? (e.slot ? `선발 ${e.slot}번` : '선발') + (e.pos ? ` · ${POSITION_KO[e.pos]}` : '') : e.played ? (e.role ? '구원 등판' : '교체 출전') : e.sat ? '휴식' : '벤치'
 
-/** 그 달의 날짜별 내 팀 일정. 지난 날은 그때 뛰던 팀으로 보여 준다(경기 점수는 저장하지 않는다). */
+/** 그 달의 날짜별 내 팀 일정. 지난 날은 그때 뛰던 팀으로 보여 준다(점수는 내 경기 기록에 있는 것만). */
 export function scheduleRows(world: World, month: number): ScheduleRow[] {
   const before = world.phase === 'season' ? world.dayIndex : world.schedule.length
   const cache: Partial<Record<Level, ReturnType<typeof pastRainouts>>> = {}
@@ -45,6 +47,7 @@ export function scheduleRows(world: World, month: number): ScheduleRow[] {
       opponents: games.map(({ g, makeup, rain, suspended }) => ({ teamId: g.home === teamId ? g.away : g.home, home: g.home === teamId, makeup, rain, suspended, resume: !!g.resume })),
       note: games.length ? '' : d.kind === 'allstar' ? '올스타 휴식' : world.calendar && level !== 'MLB' ? '휴식일' : d.kind === 'off' ? '이동일' : '경기 없음',
       appearance: log.map(appearance).join(' / '),
+      result: log.flatMap(e => e.score ? [result(e.score)] : []).join(' / '),
       record: log.map(e => e.bat && e.played ? formatBatLine(e.bat) : e.pitch ? formatPitchLine(e.pitch) : '').filter(Boolean).join(' / '),
     }]
   })

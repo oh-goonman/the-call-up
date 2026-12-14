@@ -1,0 +1,107 @@
+import { respondChoice } from '../career/choices'
+import { clauseError, clausesOf } from '../career/clauses'
+import { acceptTalk, offerTerms } from '../career/negotiation'
+import { delegate, rejectTalk, signWith } from '../career/my-contract'
+import { CONTRACT_MAX_YEARS, DEFER_MAX_PCT, MIN_SALARY_K } from '../career/rules'
+import type { Talk, World } from '../career/world'
+import { createNpcDecisions } from '../npc/decisions'
+import type { Ctx } from './app'
+import { h } from './dom'
+import { dropdown } from './dropdown'
+import { emblem } from './emblem'
+import { choiceView, clauseDraft, draftTerms, formatSalary, hasTarget, INCENTIVE_KO, OPTION_KO, talkRows, termsLine, type ClauseDraft } from './format'
+import { stepper } from './stepper'
+
+/** 요청 입력값: 안내 문구로 다시 그려도 남게 한다. */
+const drafts: Record<string, { years: string; salary: string; open: boolean; clauses: ClauseDraft }> = {}
+
+/** 상태를 바꾸는 동작: 자동 저장까지 하고(ctx.run) 결과 문구를 보여 준다. */
+export async function act(ctx: Ctx, fn: () => string | Promise<string>): Promise<void> {
+  let msg = ''
+  await ctx.run(async () => { msg = await fn() })
+  if (msg) ctx.say(msg)
+}
+
+const resultText = (w: World, teamId: string): string => {
+  const talk = w.me.talks.find(t => t.teamId === teamId), state = talk?.state
+  // 청문회도 상태는 agreed라서, 방금 sign이 남긴 소식으로 구분한다
+  if (state === 'agreed' && talk?.kind === 'arbitration' && w.news.at(-1)?.text.includes('청문회')) return '청문회에서 연봉이 정해졌습니다.'
+  return state === 'agreed' ? '계약이 확정됐습니다.' : state === 'final' ? '합의했습니다. 수락해야 계약이 확정됩니다.' : state === 'failed' ? '협상이 결렬됐습니다.' : '구단이 역제안했습니다.'
+}
+
+/** 조항 입력. 값은 d에 바로 담아 다시 그려도 남는다. */
+function clauseInputs(d: { open: boolean; clauses: ClauseDraft }): HTMLElement {
+  const c = d.clauses
+  const num = (key: 'bonus' | 'defer' | 'incTarget' | 'incBonus', label: string, step: number, max?: number, disabled?: boolean) =>
+    stepper(label, c[key], { min: 0, step, max, disabled }, v => { c[key] = v })
+  const sel = (key: 'option' | 'optOut' | 'incKind', label: string, opts: [string, string][], on: (v: string) => void = () => {}) =>
+    dropdown(label, opts.map(([value, label]) => ({ value, label })), c[key], v => { c[key] = v; on(v) })
+  const check = (key: 'noTrade' | 'noDemotion', label: string) =>
+    h('label', {}, h('input', { type: 'checkbox', checked: c[key], 'aria-label': label, onchange: (e: Event) => { c[key] = (e.target as HTMLInputElement).checked } }), ` ${label}`)
+  const target = num('incTarget', '인센티브 목표', 1, undefined, !hasTarget(c.incKind))
+  const row = (...children: (Node | string)[]) => h('div', { className: 'row' }, ...children)
+  return h('details', { open: d.open, ontoggle: (e: Event) => { d.open = (e.target as HTMLDetailsElement).open } },
+    h('summary', {}, '조항 추가·수정'),
+    row('계약금 ', num('bonus', '계약금(만 달러)', 10), ' 만 달러'),
+    row('유예 ', num('defer', '연봉 유예(%)', 1, DEFER_MAX_PCT * 100), ' %'),
+    row('옵션 ', sel('option', '옵션 종류', [['', '없음'], ...Object.entries(OPTION_KO)]), ' (옵션 연도 연봉은 요청 연봉)'),
+    row('옵트아웃 ', sel('optOut', '옵트아웃 연차', [['0', '없음'], ...Array.from({ length: CONTRACT_MAX_YEARS - 1 }, (_, n): [string, string] => [String(n + 1), `${n + 1}년 뒤`])])),
+    row(check('noTrade', '트레이드 거부권'), check('noDemotion', '강등 거부')),
+    row('인센티브 ', sel('incKind', '인센티브 종류', [['', '없음'], ...Object.entries(INCENTIVE_KO)], v => { target.disabled = !hasTarget(v) }),
+      ' 목표 ', target, ' 금액 ', num('incBonus', '인센티브 금액(만 달러)', 10), ' 만 달러'))
+}
+
+/** 답을 기다리는 계약 선택의 내용 */
+export function choiceBody(ctx: Ctx): (Node | null)[] {
+  const w = ctx.world!, view = choiceView(w)
+  if (!view) return []
+  const answer = (yes: boolean) => act(ctx, () => { respondChoice(w, yes); return w.news.at(-1)!.text })
+  return [
+    h('h4', {}, view.title), h('p', {}, view.text),
+    h('div', { className: 'row' },
+      h('button', { className: 'secondary', disabled: ctx.ui.busy, onclick: () => answer(true) }, view.yes),
+      h('button', { disabled: ctx.ui.busy, onclick: () => answer(false) }, '거절'))]
+}
+
+/** 주고받은 제안. 에이전트 화면도 같이 쓴다. */
+export const historyList = (talk: Talk): HTMLElement | null =>
+  talk.history.length ? h('ul', {}, ...talk.history.map(x => h('li', {}, `${x.by === 'me' ? '나' : '구단'}: ${termsLine(x.terms)}${x.line ? ` "${x.line}"` : ''}`))) : null
+
+/** 협상 하나의 내용: 구단 제시, 주고받은 기록, 조항, 버튼 */
+export function talkBody(ctx: Ctx, talk: Talk): (Node | null)[] {
+  const row = talkRows(ctx.world!)[ctx.world!.me.talks.indexOf(talk)]
+  const w = ctx.world!, id = talk.teamId, busy = ctx.ui.busy
+  const button = (label: string, onclick: () => void, className?: string) => h('button', { className, disabled: busy, onclick }, label)
+  const accept = () => act(ctx, () => { if (talk.kind === 'fa') signWith(w, id); else acceptTalk(w, id); return '계약이 확정됐습니다.' })
+  const reject = () => act(ctx, () => { rejectTalk(w, id); return talk.kind === 'arbitration' ? '청문회에서 연봉이 정해졌습니다.' : '제안을 거절했습니다.' })
+
+  const d = (drafts[`${w.seed}:${w.year}:${id}:${talk.kind}:${talk.round}:${talk.terms.salaryK}:${talk.terms.years}`] ??= { years: String(talk.terms.years), salary: String(Math.round(talk.terms.salaryK / 10)), open: Object.keys(clausesOf(talk.terms)).length > 0, clauses: clauseDraft(talk.terms) })
+  const maxYears = talk.kind === 'arbitration' ? 1 : CONTRACT_MAX_YEARS
+  const years = dropdown('계약 연수', Array.from({ length: maxYears }, (_, n) => ({ value: String(n + 1), label: `${n + 1}년` })), d.years, v => { d.years = v })
+  const salary = stepper('요구 연봉(만 달러)', d.salary, { min: 0, step: 10 }, v => { d.salary = v })
+  const request = () => {
+    const salaryK = Math.round(Number(d.salary) * 10)
+    if (!d.salary.trim() || !Number.isFinite(salaryK)) return ctx.say('연봉을 숫자(만 달러)로 입력하세요')
+    if (salaryK < MIN_SALARY_K) return ctx.say(`연봉은 ${formatSalary(MIN_SALARY_K)} 이상이어야 합니다`)
+    if (!(Number(d.years) >= 1 && Number(d.years) <= maxYears)) return ctx.say(`계약 연수는 1~${maxYears}년이어야 합니다`)
+    const demand = talk.kind === 'arbitration' ? { salaryK, years: Number(d.years) } : draftTerms(d.clauses, salaryK, Number(d.years))
+    const bad = clauseError(demand)
+    if (bad) return ctx.say(bad)
+    void act(ctx, async () => { await offerTerms(w, id, demand, createNpcDecisions(w, ctx.router)); return resultText(w, id) })
+  }
+
+  return [
+    h('h4', {}, emblem(id), `${row.team} · ${row.kind}`),
+    h('p', {}, `구단 제시: ${row.terms} · ${row.state}`, talk.state === 'open' || talk.state === 'final' ? ` · ${row.deadline}` : ''),
+    historyList(talk),
+    talk.state === 'open' && talk.kind !== 'arbitration' ? clauseInputs(d) : null,
+    talk.state === 'open' ? h('div', {},
+      h('div', { className: 'row' }, years, ' 연 ', salary, ' 만 달러 ', button('이 조건으로 제안', request)),
+      h('p', { className: 'note' }, talk.kind === 'fa' ? '구단이 받아들여도 수락해야 계약됩니다.' : '구단이 받아들이면 바로 계약이 확정됩니다.')) : null,
+    talk.state === 'open' || talk.state === 'final' ? h('div', { className: 'row' },
+      button(talk.state === 'open' ? '구단 제시 수락' : '합의한 조건으로 계약', accept, 'secondary'),
+      talk.state === 'open' ? button('에이전트에게 맡기기', () => act(ctx, async () => { await delegate(w, id, createNpcDecisions(w, ctx.router)); return resultText(w, id) })) : null,
+      button(talk.kind === 'arbitration' ? '거절하고 청문회로' : '거절', reject)) : null,
+    talk.state === 'open' ? h('p', { className: 'note' }, '맡기면 위에 입력한 조건은 쓰지 않고 에이전트가 알아서 협상합니다. 합의해도 수락해야 계약됩니다.') : null,
+    talk.state === 'open' || talk.state === 'final' ? h('p', { className: 'note' }, talk.kind === 'arbitration' ? '마감이 지나면 청문회에서 정해집니다.' : talk.kind === 'fa' ? (ctx.world!.phase === 'offseason' ? '마지막 주의 FA 제안은 서명하지 않고 넘기면 연봉이 가장 높은 곳과 계약합니다.' : '답변 기한 마지막 날에는 서명하거나 거절해야 넘어갈 수 있습니다.') : '마감이 지나면 서명하지 않은 제안은 합의한 것까지 사라집니다.') : null]
+}

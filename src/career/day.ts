@@ -199,7 +199,7 @@ export function playDay(world: World, o: { call?: ManagerCall; mySide?: SideSnap
   const hadInjury = world.status[me.playerId]?.injury != null
   const report: DayReport = { dayIndex: day, games: 0, postponed: 0, myGame: null, myInjury: null, myRecovered: false }
   const played = new Set<string>()
-  const mine = (g: ScheduledGame) => g.level === me.level && (g.home === me.teamId || g.away === me.teamId)
+  const mine = (g: ScheduledGame) => !me.freeAgent && g.level === me.level && (g.home === me.teamId || g.away === me.teamId)
 
   let mySide = o.mySide // 내 팀의 첫 경기에만 쓴다
   const pair = (g: ScheduledGame) => `${g.level}:${[g.home, g.away].sort().join()}`

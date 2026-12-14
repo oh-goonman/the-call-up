@@ -4,7 +4,7 @@ import type { Ctx } from '../app'
 import { h, table } from '../dom'
 import { dropdown } from '../dropdown'
 import { agentRows, STRATEGY_KO, talkRows } from '../format'
-import { historyList } from './contract'
+import { historyList } from '../talk-panel'
 
 function strategyPanel(ctx: Ctx): HTMLElement {
   const me = ctx.world!.me
@@ -23,7 +23,7 @@ function delegatedPanel(ctx: Ctx): HTMLElement {
     h('h4', {}, `${rows[n].team} · ${rows[n].kind}`),
     h('p', {}, `구단 제시: ${rows[n].terms} · ${rows[n].state}`, talk.state === 'open' || talk.state === 'final' ? ` · ${rows[n].deadline}` : ''),
     historyList(talk),
-    h('button', { className: 'secondary', disabled: ctx.ui.busy, onclick: () => ctx.go('contract') }, '계약 화면으로'))] : [])
+    talk.state === 'open' || talk.state === 'final' ? h('button', { className: 'secondary', disabled: ctx.ui.busy, onclick: () => { ctx.ui.contract = `talk:${talk.teamId}`; ctx.go('day') } }, '하루 화면에서 보기') : null)] : [])
   return h('div', {}, h('h3', {}, '협상 위임 현황'), ...(list.length ? list : [h('p', {}, '맡긴 협상이 없습니다')]))
 }
 
@@ -38,7 +38,7 @@ function changePanel(ctx: Ctx): HTMLElement {
   return h('div', {},
     h('h3', {}, '에이전트 교체'),
     table(['이름', '실력', '수수료', ''], agentRows(w).map(a => [a.name, a.skill, `${a.feePct}%`,
-      a.current ? '현재' : h('button', { disabled: ctx.ui.busy || !open, 'aria-label': `${a.name}(으)로 바꾸기`, onclick: () => change(a.index) }, '바꾸기')])),
+      a.current ? '현재' : h('button', { disabled: ctx.ui.busy || !open, 'aria-label': `${a.name} 에이전트로 바꾸기`, onclick: () => change(a.index) }, '바꾸기')])),
     open ? null : h('p', { className: 'note' }, '비시즌에만 바꿀 수 있습니다'))
 }
 

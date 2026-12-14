@@ -35,7 +35,7 @@
       button.primary:not(:disabled) { background: var(--blue-600); color: #fff }
       button.danger:not(:disabled) { background: var(--red-50); color: var(--red-ink) }
       button[data-action] { border-radius: 9999px; background: #fff; border-color: var(--gray-200); color: var(--gray-600) }
-      button[data-action].on, main.market button[aria-pressed="true"] { background: var(--blue-50); border-color: var(--blue-500); color: var(--blue-700) }
+      button[data-action].on, main.market button[aria-pressed="true"], .tabs button[aria-pressed="true"] { background: var(--blue-50); border-color: var(--blue-500); color: var(--blue-700) }
       button[data-action]:disabled { background: var(--gray-100); border-color: transparent; color: var(--gray-400) }
 
       input:not([type=checkbox]) { font: inherit; color: var(--gray-800); min-height: 44px; max-width: 100%; padding: 8px 12px; border: 1px solid transparent; border-radius: 14px; background: var(--gray-100) }
@@ -138,6 +138,17 @@
       th, td { text-align: left; padding: 10px 10px 10px 0; border-bottom: 1px solid var(--gray-100) }
       th:last-child, td:last-child { padding-right: 0 }
       th abbr { cursor: help; text-decoration: underline dotted; text-underline-offset: 3px }
+      h2 small.who { float: right; font-size: 15px; font-weight: 400; color: var(--gray-600) }
+      .event.result p { margin: 2px 0 }
+      .event.result .side { display: flex; justify-content: space-between; align-items: center; gap: 12px }
+      .event.result .side strong { font-size: 24px; color: var(--gray-1000); font-variant-numeric: tabular-nums }
+      .event.result .note b { display: inline-block; margin-right: 8px; padding: 0 8px; border-radius: 6px; font-size: 14px }
+      .event.result b.win { background: var(--blue-600); color: #fff }
+      .event.result b.loss { background: var(--gray-200) }
+      /* 순위표는 15팀이 한눈에 들어오게 */
+      main.league .scroll { max-height: none }
+      tr.mine td { background: var(--blue-50); font-weight: 600 }
+      main.create table { width: auto; min-width: 18rem }
       .tip { position: fixed; z-index: 20; max-width: min(260px, calc(100vw - 16px)); padding: 6px 10px; border-radius: 8px; background: var(--gray-1000); color: #fff; font-size: 14px; line-height: 20px; box-shadow: 0 6px 20px rgb(20 26 36 / .24); pointer-events: none }
       .tip[hidden] { display: none }
       tr.today td { background: var(--gray-100); font-weight: 600 }
@@ -148,7 +159,7 @@
       .logo { width: 28px; height: 28px; margin-right: 8px; object-fit: contain; vertical-align: middle; flex: none }
       .emblem { display: inline-grid; place-items: center; width: 28px; height: 28px; margin-right: 8px; border-radius: 50%; color: #fff; font-size: 10px; font-weight: 700; line-height: 1; vertical-align: middle; flex: none }
       .flag { height: auto; border: 1px solid #d1d5db; }
-      .progress { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 10; display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; background: #fff; border: 1px solid var(--gray-200); box-shadow: 0 6px 20px rgb(20 26 36 / .18); color: var(--blue-600); transition: color .25s }
+      .progress { position: fixed; right: 24px; bottom: 24px; pointer-events: none; z-index: 10; display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; background: #fff; border: 1px solid var(--gray-200); box-shadow: 0 6px 20px rgb(20 26 36 / .18); color: var(--blue-600); transition: color .25s }
       .progress[hidden] { display: none }
       .progress svg { width: 32px; height: 32px; fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round }
       .progress circle { stroke-dasharray: 28 72; transition: stroke-dasharray .3s ease-out }
@@ -192,6 +203,10 @@
         .cols.day ul.agenda, .cols.day section.offer { box-sizing: border-box; min-height: 440px; margin: 0 }
         /* 진행 버튼은 상자 바닥에 붙여 자리가 움직이지 않게 한다 */
         .cols.day section.offer { display: flex; flex-direction: column }
+        /* 협상 상자가 길어지면 일정 상자도 같이 늘인다 */
+        .cols.day { align-items: stretch }
+        .cols.day > div { display: flex; flex-direction: column }
+        .cols.day ul.agenda, .cols.day section.offer { flex: 1 0 auto }
         .cols.day section.offer > .foot { margin-top: auto }
         .cols.day ul.agenda { border: 1px solid var(--gray-200); border-radius: 16px; padding: 10px }
         .cols > div > button.primary:first-child { margin-top: 0 }

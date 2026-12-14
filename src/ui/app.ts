@@ -13,7 +13,6 @@ import { h } from './dom'
 import { markRead, STOP_KO, unread } from './format'
 import { progressDone, progressStart } from './progress'
 import { renderAgent } from './screens/agent'
-import { renderContract } from './screens/contract'
 import { renderCreate } from './screens/create'
 import { renderDay } from './screens/day'
 import { renderInbox } from './screens/inbox'
@@ -26,8 +25,8 @@ import { renderSettings } from './screens/settings'
 import { renderStart } from './screens/start'
 import { hideTip, installTips } from './tooltip'
 
-export type Screen = 'start' | 'create' | 'day' | 'schedule' | 'records' | 'league' | 'roster' | 'market' | 'contract' | 'agent' | 'inbox' | 'settings'
-export type UiState = { screen: Screen; message: string; busy: boolean; lastEvents: CareerEvent[]; stopNote: string; selected: MyAction | null; viewing?: string; unseen?: string; marketTab?: 'news' | 'fa' | 'payroll'; fieldingPos?: FieldPosition }
+export type Screen = 'start' | 'create' | 'day' | 'schedule' | 'records' | 'league' | 'roster' | 'market' | 'agent' | 'inbox' | 'settings'
+export type UiState = { screen: Screen; message: string; busy: boolean; lastEvents: CareerEvent[]; stopNote: string; selected: MyAction | null; viewing?: string; unseen?: string; marketTab?: 'mine' | 'news' | 'fa' | 'payroll'; contract?: string; clubView?: boolean; fieldingPos?: FieldPosition }
 export type Ctx = {
   world: World | null; store: KeyValueStore; ui: UiState
   go(screen: Screen): void; refresh(): void; say(message: string): void; setWorld(w: World | null): void
@@ -39,7 +38,7 @@ export type Ctx = {
   intl(join: boolean): Promise<void>; finishIntl(): Promise<void>
 }
 
-const TABS: [Screen, string][] = [['day', '하루'], ['schedule', '일정'], ['records', '기록'], ['league', '팀 순위'], ['roster', '선수단'], ['market', '이적시장'], ['contract', '계약'], ['agent', '에이전트'], ['inbox', '소식함'], ['settings', '설정']]
+const TABS: [Screen, string][] = [['day', '하루'], ['schedule', '일정'], ['records', '기록'], ['league', '팀 순위'], ['roster', '선수단'], ['market', '이적시장'], ['agent', '에이전트'], ['inbox', '소식함'], ['settings', '설정']]
 
 export function mountApp(root: HTMLElement, store: KeyValueStore): void {
   installTips()
@@ -62,7 +61,7 @@ export function mountApp(root: HTMLElement, store: KeyValueStore): void {
         root.append(h('nav', {}, ...TABS.map(([s, label]) => h('button', { className: s === ui.screen ? 'tab on' : 'tab', disabled: ui.busy, onclick: () => go(s) }, label,
           count[s] ? h('span', { className: 'badge', 'aria-label': `새 알림 ${count[s]}건` }, count[s]! > 99 ? '99+' : String(count[s])) : null))))
       }
-      const body = { day: renderDay, schedule: renderSchedule, records: renderRecords, league: renderLeague, roster: renderRoster, market: renderMarket, contract: renderContract, agent: renderAgent, inbox: renderInbox, settings: renderSettings }[ui.screen]
+      const body = { day: renderDay, schedule: renderSchedule, records: renderRecords, league: renderLeague, roster: renderRoster, market: renderMarket, agent: renderAgent, inbox: renderInbox, settings: renderSettings }[ui.screen]
       root.append(body(ctx))
     }
     if (ui.message) root.append(h('p', { className: 'msg', role: 'status' }, ui.message))
@@ -83,7 +82,7 @@ export function mountApp(root: HTMLElement, store: KeyValueStore): void {
     ui.busy = false; render()
   }
   const take = (events: CareerEvent[] = [], note = '') => {
-    ui.lastEvents = events; ui.stopNote = note; ui.selected = null; ui.viewing = undefined; ui.unseen = undefined
+    ui.lastEvents = events; ui.stopNote = note; ui.selected = null; ui.viewing = undefined; ui.unseen = undefined; ui.contract = undefined; ui.clubView = false
   }
   const open = async () => { await openDay(world!, decide()) }
   const endQuiet = async () => { const events = await finishQuietDay(world!, decide()); if (events) take(events) }
@@ -93,10 +92,10 @@ export function mountApp(root: HTMLElement, store: KeyValueStore): void {
     run,
     // 화면이 자동으로 부른다. 직전 진행의 요약·이벤트는 남긴다
     openDay: () => run(open),
-    chooseTraining: action => run(async () => { await chooseTraining(world!, action, decide()); ui.selected = null; ui.viewing = undefined; await endQuiet() }),
+    chooseTraining: action => run(async () => { await chooseTraining(world!, action, decide()); ui.selected = null; ui.viewing = undefined; ui.contract = undefined; await endQuiet() }),
     resolve: (id, answer) => run(async () => {
       const trade = world!.agenda?.items.find(i => i.id === id)?.kind === 'trade'
-      resolveItem(world!, id, answer); ui.viewing = undefined
+      resolveItem(world!, id, answer); ui.viewing = undefined; ui.contract = undefined
       if (trade) ui.message = world!.news.at(-1)!.text
       // 이적·통보·계약 선택에 답한 아침은 openDay를 다시 불러야 나머지 일정이 붙는다. 실패해도 대답은 남게 먼저 저장한다
       if (world!.agenda?.stage === 'morning') { await autosave(); await open(); await endQuiet() }

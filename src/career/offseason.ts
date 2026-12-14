@@ -9,8 +9,8 @@ import type { CareerStyle } from './world'
 import type { BatterStyles, PitcherStyles, Player } from '../sim/types'
 import { noteFront, adjustTrust, remember } from '../npc/state'
 import type { Decisions } from './decisions'
-import { concludeIntl } from './intl/offseason'
-import { dueTournament } from './intl/roster'
+import { concludeIntl, TOURNAMENT_KO } from './intl/offseason'
+import { clubRefusal, dueTournament } from './intl/roster'
 import { createTournament, intlSideIds } from './intl/tournament'
 import { isTurning, type CareerEvent } from './events'
 import { runIntlSigning } from './draft'
@@ -122,20 +122,20 @@ export function applyFront(world: World, move: 'promote' | 'demote' | 'hold' | '
   }
   const i = LEVELS.indexOf(world.me.level)
   const shown = () => teamDisplayName(world.me.teamId, world.me.level)
-  if (move === 'promote' && i < LEVELS.length - 1) { moveMe(world, LEVELS[i + 1]); noteFront(world, 'promote'); note('promotion', `${shown()}(으)로 승격했습니다. ${line}`, 'front') }
+  if (move === 'promote' && i < LEVELS.length - 1) { moveMe(world, LEVELS[i + 1]); noteFront(world, 'promote'); note('promotion', `${shown()}로 승격했습니다. ${line}`, 'front') }
   else if (move === 'demote' && i > 0) {
     const c = canSendDown(world, world.me.playerId)
-    if (c.ok) { moveMe(world, LEVELS[i - 1]); noteFront(world, 'demote'); note('demotion', `${shown()}(으)로 내려갑니다. ${line}`, 'front') }
+    if (c.ok) { moveMe(world, LEVELS[i - 1]); noteFront(world, 'demote'); note('demotion', `${shown()}로 내려갑니다. ${line}`, 'front') }
     else if (c.reason === 'rule5') {
       const from = world.status[world.me.playerId].rule5!.from
-      if (returnRule5(world, world.me.playerId)) note('demotion', `룰5 의무를 채우지 못해 ${teamDisplayName(from, 'MLB')}(으)로 돌아갑니다`, 'front')
+      if (returnRule5(world, world.me.playerId)) note('demotion', `룰5 의무를 채우지 못해 ${teamDisplayName(from, 'MLB')}로 돌아갑니다`, 'front')
     }
     else if (c.reason === 'option') { dfa(world, world.me.teamId, world.me.playerId); note('dfa', `옵션이 남지 않아 40인에서 제외(DFA)됐습니다. ${line}`, 'front') }
     else if (!world.me.pendingConsent) { world.me.pendingConsent = { to: LEVELS[i - 1], reason: c.reason }; note('consent', '프런트가 마이너행을 요청합니다. 동의가 필요합니다', 'front') }
   } else if (move === 'trade' && !world.me.pendingTrade) {
     const t = tradeMe(world)
     if (t?.pending) note('consent', `${teamDisplayName(t.to, world.me.level)} 트레이드를 추진합니다. 거부권이 있어 동의가 필요합니다`, 'front', true)
-    else if (t) note('trade', `${teamDisplayName(t.to, world.me.level)}(으)로 트레이드됐습니다. ${line}`, 'front')
+    else if (t) note('trade', `${teamDisplayName(t.to, world.me.level)}로 트레이드됐습니다. ${line}`, 'front')
     else note('news', '받겠다는 팀이 없습니다')
   }
 }
@@ -150,7 +150,7 @@ export function respondConsent(world: World, accept: boolean): void {
   const st = world.status[world.me.playerId]
   if (world.forty[world.me.teamId].includes(world.me.playerId) && optionsLeft(st) === 0) { addNews(world, '옵션이 남지 않아 강등할 수 없습니다'); return }
   moveMe(world, c.to, true); noteFront(world, 'demote')
-  addNews(world, `${teamDisplayName(world.me.teamId, world.me.level)}(으)로 내려갑니다. 동의했습니다`, undefined, true)
+  addNews(world, `${teamDisplayName(world.me.teamId, world.me.level)}로 내려갑니다. 동의했습니다`, undefined, true)
 }
 
 export function respondPosition(world: World, accept: boolean): void {
@@ -272,7 +272,7 @@ function noteRule5(world: World, note: (kind: CareerEvent['kind'], text: string)
   const mine = world.me.teamId
   for (const { id, from, to } of runRule5(world)) {
     const name = world.players[id].name
-    if (id === world.me.playerId) note('trade', `룰5 지명: ${teamDisplayName(to, 'MLB')}(으)로 옮깁니다`)
+    if (id === world.me.playerId) note('trade', `룰5 지명: ${teamDisplayName(to, 'MLB')}로 옮깁니다`)
     else if (to === mine) { note('news', `룰5 지명 영입: ${name}`); tagTransfer(world) }
     else if (from === mine) { note('news', `룰5 지명 이탈: ${name} (${teamDisplayName(to, 'MLB')})`); tagTransfer(world) }
   }
@@ -287,6 +287,12 @@ export async function advanceWeek(world: World, decisions: Decisions): Promise<C
   const due = dueTournament(world)
   if (due) {
     createTournament(world, due)
+    const why = clubRefusal(world, due)
+    if (why) {
+      const ids = intlSideIds(world), at = ids.indexOf(world.me.playerId)
+      if (at >= 0) ids.splice(at, 1)
+      note('news', `구단이 ${TOURNAMENT_KO[due]} 대표팀 차출을 거부했습니다: ${why}`, 'front')
+    }
     if (intlSideIds(world).includes(world.me.playerId)) return [{ kind: 'news', text: '대표팀에 발탁됐습니다' }]
     events.push(...concludeIntl(world))
   }

@@ -1,6 +1,7 @@
+import { absDay } from '../../src/career/form'
 import { canNextDay, canPlay, chatOf, chooseTraining, currentItem, isDone, itemsFromEvents, fastAgenda, liveText, nextDay, openDay, resolveItem, runDay } from '../../src/career/agenda'
 import { queueChat, TOPICS, type TopicId } from '../../src/career/chat'
-import { dayBrief, respondConsent, respondPosition, stepDay } from '../../src/career/career'
+import { dayBrief, respondConsent, respondPosition, stepDay, todaysGame } from '../../src/career/career'
 import { ruleDecisions, type Decisions } from '../../src/career/decisions'
 import { openFreeAgency, signWith } from '../../src/career/my-contract'
 import { openTalk } from '../../src/career/negotiation'
@@ -131,6 +132,7 @@ test('FA: 서명 전에는 runDay 불가', async () => {
   w.me.freeAgent = true
   const offers = openFreeAgency(w)
   expect(offers.length).toBeGreaterThan(0)
+  for (const t of offers) t.deadlineDay = absDay(w) // 답변 기한 마지막 날
   await openDay(w, D)
   expect(kinds(w)).toEqual(offers.map(() => 'talk'))
   expect(() => resolveItem(w, currentItem(w)!.id, 'later')).toThrow()
@@ -138,6 +140,11 @@ test('FA: 서명 전에는 runDay 불가', async () => {
   await expect(runDay(w, D)).rejects.toThrow()
   signWith(w, offers[0].teamId)
   const day = w.dayIndex
+  await openDay(w, D) // 새 팀 기준 일정
+  for (let i = currentItem(w); i && !canPlay(w); i = currentItem(w)) {
+    if (i.kind === 'training') await chooseTraining(w, REST, D)
+    else resolveItem(w, i.id, i.kind === 'position' ? 'no' : i.kind === 'chat' ? TOPICS[chatOf(w, i)!.topic].options(w, chatOf(w, i)!)[0].id : 'ok')
+  }
   await runDay(w, D)
   expect(w.dayIndex).toBe(day + 1)
 })
@@ -151,7 +158,7 @@ test('선택으로 FA가 되면 남은 아침 일정이 FA 제안으로 바뀐�
   expect(canPlay(w)).toBe(false)
   await openDay(w, D)
   expect(kinds(w).length).toBeGreaterThan(1)
-  expect(kinds(w).slice(1).every(k => k === 'talk')).toBe(true)
+  expect(kinds(w).slice(1)).toEqual([...Array(kinds(w).length - 2).fill('talk'), 'training']) // 기한 전이라 훈련도 한다
 })
 test('부상 중과 경기 없는 날에도 다음 날로 간다', async () => {
   const w = newWorld(1)
@@ -482,3 +489,16 @@ test('fastAgenda: 기용에서 멈추면 chat 항목이 있는 저녁 일정, �
   expect(w.me.chats!.map(c => c.id)).toEqual(items.map(i => i.ref))
   expect(w.me.chats!.every(c => !TOPICS[c.topic].light)).toBe(true)
 }, 60_000)
+
+test('더블헤더: 경기 항목이 두 개이고 두 경기 모두 치른다', async () => {
+  const w = newWorld(1); await gameDay(w)
+  const { g } = todaysGame(w)!
+  ;(w.makeups[w.dayIndex] ??= []).push({ ...g, from: 0 })
+  await openDay(w, D)
+  const games = () => w.agenda!.items.filter(i => i.kind === 'game')
+  expect(games().map(i => i.title)).toEqual(['경기 1', '경기 2'])
+  await clear(w); await runDay(w, D)
+  expect(games().every(i => i.done)).toBe(true)
+  expect(w.agenda!.report!.myGame).not.toBeNull()
+  expect(w.agenda!.report!.myGame2).toBeDefined()
+})

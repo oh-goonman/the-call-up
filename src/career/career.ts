@@ -13,7 +13,7 @@ import { applyManagerCall, buildSide, buildSideFrom, managerOptions, type Manage
 import { hitterValue } from './overall'
 import { isTurning, stopEvent, type CareerEvent } from './events'
 import { nextDraftOrder, runAmateurDraft } from './draft'
-import { faOffers, isFreeAgent, openFreeAgency, requestExtension } from './my-contract'
+import { faOffers, isFreeAgent, mustDecide, openFreeAgency, requestExtension } from './my-contract'
 import { cbtPayroll, cbtTax } from './market'
 import { moveBonus } from './perf'
 import { applyFront, perfBonus, retireUnsigned } from './offseason'
@@ -47,41 +47,42 @@ export type StepResult = { report: DayReport | null; events: CareerEvent[] }
 /** 아침에 이미 정한 값: 다시 묻지 않는다 */
 export type Prepared = { call: ManagerCall | null; mySide: SideSnapshot | null; coached: boolean }
 export type FastMode = 'nextGame' | 'week' | 'nextEvent' | 'seasonEnd'
+type DayGame = { opponent: string; home: boolean; weather: Weather | null }
 export type DayBrief = {
   dayIndex: number; month: number; dom: number; phase: Phase; teamId: string; level: Level; fatigue: number; injury: string | null
-  game: { opponent: string; home: boolean; weather: Weather | null } | null; actions: MyAction['kind'][]
+  game: DayGame | null; games: DayGame[]; actions: MyAction['kind'][]
 }
 
 const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x))
 const ACTIONS: MyAction['kind'][] = ['batting', 'fielding', 'conditioning', 'pitching', 'rest', 'coach']
 const mine = (w: World) => (g: ScheduledGame) => g.level === w.me.level && (g.home === w.me.teamId || g.away === w.me.teamId)
 
-/** 그날 내 클럽 경기(재편성이 먼저). 포스트시즌이면 진행 중인 내 시리즈의 다음 경기. */
-export function todaysGame(w: World): { g: ScheduledGame; makeup: boolean } | null {
-  if (w.phase === 'season') {
-    const m = (w.makeups[w.dayIndex] ?? []).find(mine(w))
-    if (m) return { g: m, makeup: true }
-    const g = (w.schedule[w.dayIndex]?.games ?? []).find(mine(w))
-    return g ? { g, makeup: false } : null
-  }
+/** 그날 내 클럽 경기 전부(재편성이 먼저, 치르는 순서). 포스트시즌이면 진행 중인 내 시리즈의 다음 경기. */
+export function todaysGames(w: World): { g: ScheduledGame; makeup: boolean }[] {
+  if (w.me.freeAgent && w.phase !== 'offseason') return []
+  if (w.phase === 'season') return [
+    ...(w.makeups[w.dayIndex] ?? []).filter(mine(w)).map(g => ({ g, makeup: true })),
+    ...(w.schedule[w.dayIndex]?.games ?? []).filter(mine(w)).map(g => ({ g, makeup: false })),
+  ]
   if (w.phase === 'postseason' && w.me.level === 'MLB' && w.postseason && w.postseason.round !== 'done') {
     const s = w.postseason.series.find(x => x.round === w.postseason!.round && x.winner === null && (x.high === w.me.teamId || x.low === w.me.teamId))
-    return s ? { g: { level: 'MLB', ...seriesGame(s) }, makeup: false } : null
+    return s ? [{ g: { level: 'MLB', ...seriesGame(s) }, makeup: false }] : []
   }
-  return null
+  return []
 }
+
+export const todaysGame = (w: World): { g: ScheduledGame; makeup: boolean } | null => todaysGames(w)[0] ?? null
 
 export function dayBrief(world: World): DayBrief {
   const me = world.me, st = world.status[me.playerId]
-  const tg = todaysGame(world)
-  const game = tg ? {
+  const games = todaysGames(world).map(tg => ({
     opponent: teamDisplayName(tg.g.home === me.teamId ? tg.g.away : tg.g.home, tg.g.level),
     home: tg.g.home === me.teamId,
     weather: weatherFor(world.seed, world.year, world.dayIndex, tg.g, tg.makeup, world.calendar),
-  } : null
+  }))
   return {
     dayIndex: world.dayIndex, ...dateOfDay(world.dayIndex), phase: world.phase, teamId: me.teamId, level: me.level,
-    fatigue: st.fatigue, injury: st.injury?.name ?? null, game,
+    fatigue: st.fatigue, injury: st.injury?.name ?? null, game: games[0] ?? null, games,
     actions: ACTIONS.filter(k => validateAction(world, k === 'fielding' ? { kind: 'fielding' } : { kind: k }) === null),
   }
 }
@@ -130,7 +131,7 @@ export async function askLineup(world: World, decisions: Decisions): Promise<{ c
   const final = applyManagerCall(world, side, day, r, ids)
   const slot = final.lineup.findIndex(s => s.player.id === me.playerId)
   const starting = final.startingPitcher.id === me.playerId
-  const template = slot >= 0 ? `오늘은 ${slot + 1}번 ${POSITION_KO[final.lineup[slot].position]}(으)로 나갑니다.`
+  const template = slot >= 0 ? `오늘은 ${slot + 1}번 ${POSITION_KO[final.lineup[slot].position]}로 나갑니다.`
     : starting ? '오늘 선발로 나갑니다.' : '오늘은 벤치에서 대기합니다.'
   return { call: r, side: final, event: { kind: 'npc', text: template } }
 }
@@ -167,12 +168,15 @@ export async function stepDay(world: World, action: MyAction, decisions: Decisio
   if (me.retired) return { report: null, events }
   if (world.phase === 'offseason') throw new Error('비시즌에는 advanceWeek를 써야 합니다')
   const note = (kind: CareerEvent['kind'], text: string, from?: CareerEvent['from'], veto?: true) => { addNews(world, text, kind === 'trade' || kind === 'dfa' || veto ? 'transfer' : from === 'media' ? 'media' : undefined, !veto && isTurning(kind)); if (from === 'media') world.news.at(-1)!.by = { name: npcOf(world, 'media').name, team: world.me.teamId }; events.push({ kind, text, from, ...(veto && { veto }) }) }
-  if (isFreeAgent(world)) {
-    if (faOffers(world).length) throw new Error('FA 상태입니다. 계약 화면에서 제안에 서명해야 진행할 수 있습니다')
+  const free = isFreeAgent(world) // 답변 기한 안이면 소속팀 없이 하루가 흐른다
+  if (free) {
+    if (mustDecide(world)) throw new Error('FA 상태입니다. 하루 화면에서 제안에 서명해야 진행할 수 있습니다')
     // 제안을 모두 거절·결렬했으면 다시 받고, 부르는 팀이 정말 없으면 은퇴
-    if (openFreeAgency(world).length) note('offer', '새 FA 제안이 도착했습니다')
-    else retireUnsigned(world, note)
-    return { report: null, events }
+    if (!faOffers(world).length) {
+      if (openFreeAgency(world).length) note('offer', '새 FA 제안이 도착했습니다')
+      else retireUnsigned(world, note)
+      return { report: null, events }
+    }
   }
   const why = validateAction(world, action)
   if (why) throw new Error(why)
@@ -180,7 +184,8 @@ export async function stepDay(world: World, action: MyAction, decisions: Decisio
   const startClub = clubKey(me.teamId, me.level)
 
   // 코치 신뢰도: 훈련하면 조금 오르고, 멀쩡한데 쉬면 조금 내린다
-  if (action.kind === 'coach') adjustTrust(world, 'coach', 1)
+  if (free) { /* 소속팀 코치가 없다 */ }
+  else if (action.kind === 'coach') adjustTrust(world, 'coach', 1)
   else if (action.kind === 'rest') { if (!status().injury) adjustTrust(world, 'coach', -0.2) }
   else adjustTrust(world, 'coach', 0.2)
   if (action.kind === 'coach' && !o.prepared?.coached) events.push(await coachSession(world, decisions))
@@ -238,8 +243,8 @@ export async function stepDay(world: World, action: MyAction, decisions: Decisio
   }
 
   if (world.phase === 'season' && world.dayIndex > 0 && world.dayIndex % GM_INTERVAL_DAYS === 0) runTrades(world)
-  if (world.phase === 'season') pursueTrade(world, note)
-  if (world.phase === 'season' && world.dayIndex > 0 && world.dayIndex % 14 === 0 && !status().il && !world.waivers.some(w => w.id === me.playerId)) {
+  if (world.phase === 'season' && !free) pursueTrade(world, note)
+  if (world.phase === 'season' && !free && world.dayIndex > 0 && world.dayIndex % 14 === 0 && !status().il && !world.waivers.some(w => w.id === me.playerId)) {
     const p = player()
     const r = await decisions.front({ player: p, level: me.level, perfBonus: moveBonus(world), age: p.age, canTrade: canTradeMe(world), day: world.year + world.dayIndex })
     applyFront(world, r.move, r.line, (kind, text, from, veto) => {
@@ -290,7 +295,7 @@ export async function stepDay(world: World, action: MyAction, decisions: Decisio
   }
   pruneEffects(world)
   // 팀·레벨 이동까지 끝난 뒤에 연다. 기록은 옮기기 전 클럽의 것이라 옮긴 날은 판정하지 않는다
-  if (report && world.phase === 'season' && clubKey(me.teamId, me.level) === startClub)
+  if (report && !free && world.phase === 'season' && clubKey(me.teamId, me.level) === startClub)
     events.push(...openTalks(world, [...managerTalks(world, report), ...coachTalks(world, report), ...mediaTalks(world, report, t, longSlump(world)), ...bodyTalks(world, report), ...[report.myGame ? reviewTalk(world, 'mid') : null, tradeTalk(world)].flatMap(p => p ?? [])], { fast: !!o.fast, day: report.dayIndex }))
   return { report, events }
 }

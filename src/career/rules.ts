@@ -74,6 +74,7 @@ export const FA_ASK_SPREAD = 0.1
 export const FA_POOL_MAX = 60
 export const AGENT_EVAL_SPREAD = 0.2
 export const FA_OFFERS_MAX = 5
+export const FA_REPLY_DAYS = 2               // 시즌 중 FA 제안을 생각할 수 있는 날 수
 export const NEG_ROUNDS = 3
 export const AGENT_ASK = [1.15, 1.05, 0.97]   // 위임 협상의 라운드별 요구 = 에이전트 추정 중앙값 x 이 값
 export const AGENT_EXTEND_DAY = 60            // 방침이 연장이면 정규시즌 이날부터 에이전트가 요청한다
@@ -209,5 +210,6 @@ export const INTL = {
   nations: ['USA', 'DOM', 'VEN', 'JPN', 'KOR', 'MEX', 'PUR', 'CUB'] as Nationality[], // 내 국적이 없으면 마지막(CUB) 자리에
   premier12From: 2027, wbcFrom: 2029, every: 4, premier12Week: 1, wbcWeek: 17,       // world.year 기준. 그 주를 진행하기 직전에 열린다
   popJoin: 3, popDecline: -2, popRunnerUp: 4, popChampion: 8,
+  blockAge: 35, clubBlock: 0.6,                                                      // 이 나이부터(또는 최근 긴 부상) 구단이 이 확률로 WBC 차출을 거부
   wbcFatigue: 30, premierHeal: 120,                                                  // WBC 뒤 시즌 시작 피로, 프리미어12 부상에서 빼는 일수
 }

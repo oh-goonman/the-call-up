@@ -106,7 +106,7 @@ export function renderCreate(ctx: Ctx): HTMLElement {
     catch (e) { ctx.say(e instanceof Error ? e.message : '선수를 만들 수 없습니다') }
   }
 
-  return h('main', {},
+  return h('main', { className: 'create' },
     h('h2', {}, '선수 만들기'),
     h('ol', { className: 'steps' }, ...STEPS.map((label, n) => h('li', { 'aria-current': n === d.step ? 'step' : undefined }, `${n + 1}. ${label}`))),
     ...body(),

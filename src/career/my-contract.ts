@@ -1,6 +1,7 @@
 import { createRng, hashSeed } from '../sim/rng'
 import { TEAMS } from '../data/teams'
 import { marketEstimate } from './agents'
+import { absDay } from './form'
 import type { Decisions } from './decisions'
 import type { CareerEvent } from './events'
 import { LEVEL_MEAN } from './generate'
@@ -11,7 +12,7 @@ import { settleQo } from './qo'
 import { arbFair, arbFiling, counterAt, hearing, offerTerms, openTalk, sign, teamCap } from './negotiation'
 import { moveMe } from './offseason'
 import { addToForty, removeFromForty, serviceYears, swapPlayers } from './roster'
-import { AGENT_ASK, ARB_MIN_SERVICE, FA_OFFERS_MAX, FA_RETIRE_AGE, MIN_SALARY_K, MINOR_OFFER_MARGIN, MINOR_OFFERS, MINOR_SALARY_K, OFFSEASON } from './rules'
+import { AGENT_ASK, ARB_MIN_SERVICE, FA_OFFERS_MAX, FA_REPLY_DAYS, FA_RETIRE_AGE, MIN_SALARY_K, MINOR_OFFER_MARGIN, MINOR_OFFERS, MINOR_SALARY_K, OFFSEASON } from './rules'
 import { addNews, clubKey, type Talk, type World } from './world'
 
 /** 서비스 3~5년 만료: 구단 제출액을 첫 제시로 하는 연봉 조정. */
@@ -129,8 +130,14 @@ export function openFreeAgency(world: World, deadline?: number): Talk[] {
     .sort((a, b) => b.cap!.salaryK - a.cap!.salaryK || (a.id < b.id ? -1 : 1))
     .slice(0, FA_OFFERS_MAX)
     .flatMap(x => openTalk(world, 'fa', x.id, due(x.id)) ?? [])
-  return faOffers(world).some(t => !t.terms.minor) ? mlb : minorOffers(world, due)
+  const opened = faOffers(world).some(t => !t.terms.minor) ? mlb : minorOffers(world, due)
+  if (world.phase !== 'offseason') for (const t of opened) t.deadlineDay = absDay(world) + FA_REPLY_DAYS
+  return opened
 }
+
+/** 시즌 중 FA가 오늘 안에 답해야 하는지. 아니면 소속팀 없이 하루를 넘길 수 있다. */
+export const mustDecide = (world: World): boolean => isFreeAgent(world) && world.phase !== 'offseason'
+  && faOffers(world).some(t => t.deadlineDay === undefined || t.deadlineDay <= absDay(world))
 
 /** 내 포지션이 없는 클럽에서 내보낼 야수: 같은 포지션에 동료가 있는 선수를 먼저, 그중 overall 최저(동률 id). */
 function weakestHitter(world: World, club: string, skip: Set<string>): string | undefined {
@@ -167,6 +174,8 @@ export function signWith(world: World, teamId: string): void {
   me.talks = me.talks.filter(t => t.kind !== 'fa' || t === talk)
   sign(world, talk, talk.terms, 'FA 계약')
   if (minor) world.status[id].contract!.minor = true // sign은 조항만 옮긴다
+  // 소속팀 없이 만든 아침 일정은 버리고 새 팀 기준으로 다시 만든다
+  if (world.phase !== 'offseason' && world.agenda?.stage === 'morning') delete world.agenda
 }
 
 /** 내 포지션 선수를 영입한 팀은 열어 둔 제안을 거둔다. */

@@ -72,6 +72,7 @@ export type Talk = {
   terms: Terms                                                              // 팀의 현재 제시
   history: { by: 'me' | 'team'; terms: Terms; line: string }[]
   deadlineWeek: number | null
+  deadlineDay?: number                                                      // 시즌 중 FA의 답변 기한(absDay)
   delegated?: true                                                          // 에이전트에게 맡긴 협상
 }
 export type Entry = { kind: 'draft' | 'intl' | 'free'; round: number; pick: number; bonusK: number }   // draft가 아니면 round·pick 0
@@ -79,6 +80,7 @@ export type GameEntry = {
   sat?: true; moved?: true; forced?: true // 내 선택으로 쉰 날, 출전 조정(타순·보직)이 걸린 경기, 선발 보장이 걸린 채 선발로 뛴 타자
   y: number; d: number; club: ClubKey; played: boolean; started: boolean; slot: number | null; role: 'SP' | 'RP' | null
   pos?: FieldPosition | 'DH'               // 선발 타자의 수비 위치(예전 기록에는 없음)
+  score?: [number, number]                 // 내 팀, 상대 점수(예전 기록·일시정지 경기에는 없음)
   bat: BattingLine | null; pitch: PitchingLine | null
 }
 export type UsageMod = {                          // 날짜는 모두 absDay
@@ -109,6 +111,7 @@ export type MyState = {
   declined: number                          // 거절한 포지션 권유 수(계획 3에서 신뢰도에 반영)
   bench?: { year: number; club: ClubKey }   // 막힌 자리 권유를 거절한 해와 클럽(출장 감소)
   retired: boolean
+  longInjury?: number                      // 마지막으로 긴 부상(IL_LONG_DAYS 이상)을 당한 해
   styleChanged: { s1: boolean; s2: boolean; s3: boolean; s4?: boolean; s5?: boolean }   // 이번 비시즌에 바꿨는지
   agent: Agent
   strategy?: 'extend' | 'market'           // 계약 방침, 없으면 상황에 맞게

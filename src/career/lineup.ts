@@ -15,8 +15,11 @@ const BULLPEN_MAX = 9
 const maxBy = <T>(xs: T[], f: (x: T) => number): T => xs.reduce((a, b) => (f(b) > f(a) ? b : a))
 const sortBy = <T>(xs: T[], f: (x: T) => number): T[] => [...xs].sort((a, b) => f(b) - f(a))
 
+/** 시즌 중 FA인 내 선수는 옛 구단 명단에 남아 있어도 뛰지 않는다. 비시즌(국제전)은 상관없다 */
+const released = (world: World, id: string) => id === world.me.playerId && world.me.freeAgent && world.phase !== 'offseason'
+
 export const rotationOf = (world: World, ids: string[], skip?: string): Player[] =>
-  sortBy(ids.filter(id => id !== skip && world.status[id].il === null && !world.status[id].injury).map(id => world.players[id]).filter(p => p.position === 'P'), p => p.pitch!.stamina).slice(0, ROTATION_SIZE)
+  sortBy(ids.filter(id => id !== skip && !released(world, id) && world.status[id].il === null && !world.status[id].injury).map(id => world.players[id]).filter(p => p.position === 'P'), p => p.pitch!.stamina).slice(0, ROTATION_SIZE)
 
 /** 막힌 자리 권유를 거절해 오늘 내 선수가 선발에서 빠지는 날인지 */
 export function sitsToday(world: World, teamId: string, day: number): boolean {
@@ -84,7 +87,7 @@ export function buildSideFrom(world: World, ids: string[], teamId: string, day: 
   const players = new Map(ids.map(id => [id, world.players[id]]))
   const st = (p: Player) => world.status[p.id]
   const injured = (p: Player) => st(p).injury !== null
-  const all = ids.filter(id => world.status[id].il === null).map(id => world.players[id]) // IL 선수는 비상 배치에도 쓰지 않는다
+  const all = ids.filter(id => world.status[id].il === null && !released(world, id)).map(id => world.players[id]) // IL 선수는 비상 배치에도 쓰지 않는다
 
   // ---- 야수: 쉰 선수 → 피로한 선수 → 부상자 순으로 9명 이상 후보를 모은다
   const hit = all.filter(p => p.position !== 'P')

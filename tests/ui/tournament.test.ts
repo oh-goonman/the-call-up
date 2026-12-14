@@ -1,0 +1,35 @@
+import { expect, test } from 'vitest'
+import { createTournament, playIntlDay } from '../../src/career/intl/tournament'
+import { intlGroups, intlRosterRows, intlScheduleRows } from '../../src/ui/tournament'
+import { newWorld } from '../career/fixtures'
+
+const start = () => { const w = newWorld(1); Object.assign(w, { phase: 'offseason', year: 2029, offseasonWeek: 17 }); createTournament(w, 'wbc'); w.intl!.stage = 'play'; return w }
+
+test('대표팀 선수단: 내 나라 명단', () => {
+  const w = start()
+  const rows = intlRosterRows(w)
+  expect(rows).toHaveLength(w.intl!.rosters.KOR!.length)
+  expect(rows.every(r => r.name && r.position && r.team)).toBe(true)
+})
+
+test('대표팀 일정: 다섯 줄, 치른 경기는 결과가 있고 앞 경기는 미정', () => {
+  const w = start()
+  let rows = intlScheduleRows(w)
+  expect(rows.map(r => r.round)).toEqual(['조별 리그', '조별 리그', '조별 리그', '4강', '결승'])
+  expect(rows[0]).toMatchObject({ date: '3월 8일', today: true, result: '' })
+  expect(rows[3].opponent).toBeNull()
+  playIntlDay(w)
+  rows = intlScheduleRows(w)
+  expect(rows[0].result).toMatch(/^[승패] \d+:\d+$/)
+  expect(rows[1].today).toBe(true)
+})
+
+test('대표팀 순위: 조 두 개, 승패를 센다', () => {
+  const w = start()
+  playIntlDay(w)
+  const groups = intlGroups(w)
+  expect(groups).toHaveLength(2)
+  expect(groups.map(g => g.length)).toEqual([4, 4])
+  expect(groups.flat().reduce((n, r) => n + r.w, 0)).toBe(4)
+  expect(groups.flat().reduce((n, r) => n + r.l, 0)).toBe(4)
+})

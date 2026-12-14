@@ -10,7 +10,7 @@ import { snapshotSide, type ManagerCall, type SideSnapshot } from './lineup'
 import { stepIntlDay } from './intl/day'
 import { concludeIntl } from './intl/offseason'
 import { myNation, todaysIntlGame } from './intl/tournament'
-import { faOffers, isFreeAgent } from './my-contract'
+import { faOffers, isFreeAgent, mustDecide } from './my-contract'
 import { advanceWeek, respondConsent, respondPosition } from './offseason'
 import { OFFSEASON, POSITION_KO } from './rules'
 import { campOf } from './spring'
@@ -97,7 +97,7 @@ function addTalks(world: World, items: AgendaItem[], talks: Talk[]): void {
   for (const t of talks) add(items, 'talk', talkText(t), { from: 'front', ref: talkRef(world, t) })
 }
 
-/** 항목에 보여 줄 글. 협상 항목은 계약 화면에서 역제안이 오갔을 수 있으니 지금 조건으로 다시 만든다. */
+/** 항목에 보여 줄 글. 협상 항목은 협상 패널에서 역제안이 오갔을 수 있으니 지금 조건으로 다시 만든다. */
 export const liveText = (world: World, item: AgendaItem): string => {
   const t = item.kind === 'talk' ? liveTalk(world, item) : undefined
   return t ? talkText(t) : item.text
@@ -188,19 +188,29 @@ async function planDay(world: World, a: Agenda, decisions: Decisions): Promise<v
   // 다른 곳에서 답한 선택이 나중에 되살아나지 않게
   for (const i of items) if (BLOCKING.includes(i.kind)) i.done = true
   if (isFreeAgent(world)) {
-    addTalks(world, items, faOffers(world).filter(t => !items.some(i => i.ref === talkRef(world, t))))
+    // 기한 전에는 처음 보는 제안만 일정에 올리고(본 것은 계약 줄에 있다) 훈련을 할 수 있다. 마지막 날에는 모두 답해야 한다
+    const wait = !mustDecide(world)
+    addTalks(world, items, faOffers(world).filter(t => !items.some(i => i.ref === talkRef(world, t)) && !(wait && me.seenTalks?.includes(talkRef(world, t)))))
+    if (wait) {
+      const injury = world.status[me.playerId].injury
+      if (injury) {
+        a.action = { kind: 'rest' }
+        add(items, 'notice', `${injury.name}: ${injury.daysLeft}일 남았습니다`, { from: 'medical', title: ROLE_TITLE.medical })
+      } else add(items, 'training', '오늘 할 훈련을 고릅니다')
+    }
     a.planned = true
     return
   }
-  const { game, injury } = dayBrief(world)
-  const playing = !injury && game && !game.weather?.rain ? game : null
+  const { games, injury } = dayBrief(world)
+  const playing = injury ? [] : games.filter(g => !g.weather?.rain) // 더블헤더면 둘
   // 부상 중에도 감독을 불러야 plain stepDay와 같은 라인업이 된다. 미팅·경기 항목만 뺀다
   const l = await askLineup(world, decisions)
   if (l) {
     a.call = l.call; a.side = snapshotSide(l.side)
-    if (playing) {
-      const w = playing.weather!
-      add(items, 'meeting', `${l.event.text}\n${playing.opponent} · ${playing.home ? '홈' : '원정'} · ${w.indoor ? '실내' : `${w.tempC}℃`}`)
+    const first = playing[0]
+    if (first) {
+      const w = first.weather!
+      add(items, 'meeting', `${l.event.text}\n${first.opponent} · ${first.home ? '홈' : '원정'} · ${w.indoor ? '실내' : `${w.tempC}℃`}`)
     }
   }
   if (me.pendingOffer) pend(world, items, 'position', 'manager')
@@ -208,7 +218,7 @@ async function planDay(world: World, a: Agenda, decisions: Decisions): Promise<v
     a.action = { kind: 'rest' }
     add(items, 'notice', `${injury}: ${world.status[me.playerId].injury!.daysLeft}일 남았습니다`, { from: 'medical', title: ROLE_TITLE.medical })
   } else add(items, 'training', '오늘 할 훈련을 고릅니다')
-  if (playing) add(items, 'game', `${playing.opponent} · ${playing.home ? '홈' : '원정'}`)
+  playing.forEach((g, n) => add(items, 'game', `${g.opponent} · ${g.home ? '홈' : '원정'}`, playing.length > 1 ? { title: `경기 ${n + 1}` } : {}))
   a.planned = true
 }
 
@@ -268,7 +278,7 @@ export function resolveItem(world: World, id: string, answer: string): void {
   }
   const allowed = kind === 'position' || kind === 'consent' || kind === 'trade' ? ['yes', 'no']
     : kind === 'choice' ? ['yes', 'no', 'later']
-    : kind === 'talk' ? (isFreeAgent(world) && world.phase !== 'offseason' ? [] : ['ok', 'later']) // 비시즌 FA는 서명을 미룰 수 있다
+    : kind === 'talk' ? (mustDecide(world) ? [] : ['ok', 'later']) // 시즌 중 FA의 기한 마지막 날에는 미룰 수 없다
     : kind === 'training' || kind === 'game' || kind === 'week' ? [] : ['ok']
   if (!allowed.includes(answer)) throw new Error(`할 수 없는 대답입니다: ${answer}`)
   const yes = answer === 'yes'
@@ -277,7 +287,7 @@ export function resolveItem(world: World, id: string, answer: string): void {
   else if (kind === 'trade') respondTrade(world, yes)
   else if (kind === 'choice') { if (answer === 'later') world.me.seenChoice = choiceKey(world); else respondChoice(world, yes) }
   else if (kind === 'talk') {
-    // 계약 화면에서 역제안했으면 round가 올랐으니 지금 협상의 키를 남긴다
+    // 협상 패널에서 역제안했으면 round가 올랐으니 지금 협상의 키를 남긴다
     const t = liveTalk(world, item)!
     ;(world.me.seenTalks ??= []).push(talkRef(world, t))
   }

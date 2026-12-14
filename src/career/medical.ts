@@ -1,7 +1,7 @@
 import { isCool } from './chat'
 import type { DayReport } from './day'
 import { absDay, roll } from './form'
-import { TALK } from './rules'
+import { IL_LONG_DAYS, TALK } from './rules'
 import { styleMods } from './style'
 import type { Pending } from './talks'
 import type { World } from './world'
@@ -22,6 +22,7 @@ export function injuryRisk(world: World, day = world.dayIndex): number {
 export function onInjury(world: World): void {
   const total = world.status[world.me.playerId].injury!.daysLeft
   ;(world.me.health ??= {}).injury = { total }
+  if (total >= IL_LONG_DAYS) world.me.longInjury = world.year
 }
 
 /** 복귀: 앞당겼으면 한동안 위험이 오르고, 긴 부상이었으면 적응 기간이 붙는다. 두 번 불러도 한 번만 */

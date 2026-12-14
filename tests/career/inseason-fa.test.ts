@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import { fastForward, stepDay } from '../../src/career/career'
+import { chooseTraining, openDay, resolveItem, runDay } from '../../src/career/agenda'
+import { fastForward, stepDay, todaysGame } from '../../src/career/career'
 import { respondChoice } from '../../src/career/choices'
 import { settleContracts } from '../../src/career/contracts'
 import { ruleDecisions } from '../../src/career/decisions'
-import { openFreeAgency, rejectTalk, requestExtension, signWith } from '../../src/career/my-contract'
+import { absDay } from '../../src/career/form'
+import { mustDecide, openFreeAgency, rejectTalk, requestExtension, signWith } from '../../src/career/my-contract'
 import { moveMe } from '../../src/career/offseason'
 import { addToForty, removeFromForty, rosterProblems, swapPlayers } from '../../src/career/roster'
 import { MINOR_OFFERS, MINOR_SALARY_K, MIN_SALARY_K, SERVICE_DAYS_PER_YEAR } from '../../src/career/rules'
+import { validateAction } from '../../src/career/training'
 import { settleWaivers } from '../../src/career/waivers'
 import { clubKey, clubOf, type Contract, type World } from '../../src/career/world'
 import { newWorld, nextWeek } from './fixtures'
@@ -56,13 +59,12 @@ describe('outright 거부', () => {
     expect(b.w.me.choice).toBeNull(); expect(b.kinds).not.toContain('consent')
     expect(outright(2, true).w.me.choice).toEqual({ kind: 'outright' })
   })
-  it('거부하면 FA, stepDay는 Error, fastForward는 offer로 멈춤', async () => {
+  it('거부하면 FA, fastForward는 offer로 멈춤', async () => {
     const { w, c } = refused()
     expect(w.me.freeAgent).toBe(true)
     expect(c()).toEqual({ salaryK: 2000, yearsLeft: 1 })
     expect(faTalks(w).length).toBeGreaterThan(0)
     expect(faTalks(w).every(t => t.deadlineWeek === null && !t.terms.minor)).toBe(true)
-    await expect(stepDay(w, { kind: 'rest' }, ruleDecisions)).rejects.toThrow('FA')
     expect(await fastForward(w, 'seasonEnd', ruleDecisions)).toEqual({ days: 0, stoppedFor: 'offer', events: [] })
     expect(w.dayIndex).toBe(0)
     expect(requestExtension(w).ok).toBe(false)
@@ -85,6 +87,60 @@ describe('outright 거부', () => {
     expect(r.events.map(e => e.kind)).toEqual(['offer'])
     expect(faTalks(w).length).toBeGreaterThan(0)
     expect(w.me.retired).toBe(false); expect(w.dayIndex).toBe(0)
+  })
+})
+
+describe('답변 기한 2일', () => {
+  it('이틀은 소속팀 없이 하루가 흐르고, 셋째 날에는 답해야 한다', async () => {
+    const { w, id } = refused()
+    expect(faTalks(w).every(t => t.deadlineDay === absDay(w) + 2)).toBe(true)
+    expect(todaysGame(w)).toBeNull()
+    expect(validateAction(w, { kind: 'coach' })).not.toBeNull()
+    const games = () => w.stats[id]?.g ?? 0, before = games()
+    for (const day of [1, 2]) {
+      expect(mustDecide(w)).toBe(false)
+      const r = await stepDay(w, { kind: 'rest' }, ruleDecisions)
+      expect(w.dayIndex).toBe(day)
+      expect(r.report!.games).toBeGreaterThan(0)
+      expect(r.report!.myGame).toBeNull()
+    }
+    expect(games()).toBe(before)
+    expect(w.me.log ?? []).toEqual([])
+    expect(w.me.freeAgent).toBe(true)
+    expect(mustDecide(w)).toBe(true)
+    await expect(stepDay(w, { kind: 'rest' }, ruleDecisions)).rejects.toThrow('FA')
+  })
+  it('일정: 기한 전에는 나중에와 훈련이 있고, 마지막 날에는 제안만', async () => {
+    const { w } = refused()
+    let a = await openDay(w, ruleDecisions)
+    const n = faTalks(w).length
+    expect(a.items.map(i => i.kind)).toEqual([...Array(n).fill('talk'), 'training'])
+    for (const i of a.items.slice(0, n)) resolveItem(w, i.id, 'later')
+    await chooseTraining(w, { kind: 'rest' }, ruleDecisions)
+    await runDay(w, ruleDecisions)
+    expect(w.dayIndex).toBe(1)
+    delete w.agenda
+    a = await openDay(w, ruleDecisions)
+    expect(a.items.map(i => i.kind)).toEqual(['training']) // 이미 본 제안은 계약 줄에만
+    await chooseTraining(w, { kind: 'rest' }, ruleDecisions)
+    await runDay(w, ruleDecisions)
+    delete w.agenda
+    a = await openDay(w, ruleDecisions)
+    expect(a.items.map(i => i.kind)).toEqual(Array(n).fill('talk'))
+    expect(() => resolveItem(w, a.items[0].id, 'later')).toThrow()
+  })
+  it('기한 안에 서명하면 그날 일정을 새 팀 기준으로 다시 만든다', async () => {
+    const { w } = refused()
+    await openDay(w, ruleDecisions)
+    signWith(w, faTalks(w)[0].teamId)
+    expect(w.agenda).toBeUndefined()
+    const a = await openDay(w, ruleDecisions)
+    expect(a.items.some(i => i.kind === 'game')).toBe(true)
+  })
+  it('기한이 없는 옛 저장의 제안은 바로 답해야 한다', () => {
+    const { w } = refused()
+    for (const t of faTalks(w)) delete t.deadlineDay
+    expect(mustDecide(w)).toBe(true)
   })
 })
 

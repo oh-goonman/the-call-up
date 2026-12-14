@@ -68,7 +68,7 @@ test('강등 불가 사유는 rule5, 프런트 강등은 원소속 반환', () =
   const notes: [string, string][] = []
   playedLog(w, 20)
   applyFront(w, 'demote', 'x', (k, t) => notes.push([k, t]))
-  expect(notes).toEqual([['demotion', `룰5 의무를 채우지 못해 ${teamDisplayName(from, 'MLB')}(으)로 돌아갑니다`]])
+  expect(notes).toEqual([['demotion', `룰5 의무를 채우지 못해 ${teamDisplayName(from, 'MLB')}로 돌아갑니다`]])
   expect(w.me).toMatchObject({ teamId: from, level: 'AAA', teamSince: w.year, pendingConsent: null, pendingTrade: null })
   expect(club(w, from, 'AAA')).toContain(id)
   expect(rosterProblems(w)).toEqual([])

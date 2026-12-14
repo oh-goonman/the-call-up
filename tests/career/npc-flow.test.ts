@@ -30,7 +30,7 @@ test('경기 있는 날 감독에게 타순을 묻고 npc 이벤트가 나온다
   const { events } = await stepDay(w, REST, d)
   expect(calls).toHaveLength(1); expect(calls[0]).toHaveLength(9)
   const e = events.find(x => x.kind === 'npc')!
-  expect(e.text).toMatch(/번 .+\(으\)로 나갑니다|벤치에서 대기/)
+  expect(e.text).toMatch(/번 .+로 나갑니다|벤치에서 대기/)
   expect(w.news.slice(news).some(n => n.text === e.text)).toBe(false)
   expect(stopEvent([e])).toBeNull()
 })
@@ -38,7 +38,7 @@ test('LLM이 대사를 줘도 팀 미팅에는 출전 정보만 나온다', asyn
   const w = newWorld(1); await toGameDay(w)
   const { d } = spy({ lineup: async () => call({ line: '오늘도 잘 부탁합니다' }) })
   const { events } = await stepDay(w, REST, d)
-  expect(events.find(x => x.kind === 'npc')!.text).toMatch(/^(오늘은 \d번 .+\(으\)로 나갑니다\.|오늘 선발로 나갑니다\.|오늘은 벤치에서 대기합니다\.)$/)
+  expect(events.find(x => x.kind === 'npc')!.text).toMatch(/^(오늘은 \d번 .+로 나갑니다\.|오늘 선발로 나갑니다\.|오늘은 벤치에서 대기합니다\.)$/)
 })
 test('유효한 order는 경기에 반영되고, 순열이 아닌 order는 무시된다(규칙 타순과 결과가 같다)', async () => {
   const mk = async () => { const w = newWorld(1); await toGameDay(w); return w }
@@ -160,7 +160,7 @@ test('감독 결정이 그대로 적용되지 않아도 실제 라인업 기준�
   for (const bad of [{ swaps: [{ outId: 'nobody', inId: 'nobody' }] }, { order: ['x'] }, { starterId: 'nobody' }]) {
     const w = newWorld(1); setBatAll(w, w.me.playerId, 99); await toGameDay(w)
     const { events } = await stepDay(w, REST, spy({ lineup: async () => call({ ...bad, line: '오늘은 쉬어' }) }).d)
-    expect(events.find(e => e.kind === 'npc')!.text).toMatch(/번 .+\(으\)로 나갑니다/)
+    expect(events.find(e => e.kind === 'npc')!.text).toMatch(/번 .+로 나갑니다/)
   }
 })
 

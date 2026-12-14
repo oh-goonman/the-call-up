@@ -37,6 +37,7 @@ export function recordGame(world: World, report: DayReport): void {
     const entry: GameEntry = {
       ...(sat && { sat: true }), ...(forced && { forced: true }), ...(moved && { moved: true }),
       y: world.year, d: report.dayIndex, club,
+      ...(g.halted !== 'suspended' && { score: g.home === world.me.teamId ? [g.homeRuns, g.awayRuns] : [g.awayRuns, g.homeRuns] }),
       played: g.played, started: g.started, slot: g.slot, role: g.role, ...(g.pos && { pos: g.pos }), bat: g.bat, pitch: g.pitch,
     }
     world.me.log = [...(world.me.log ?? []).filter(e => e.y === world.year), entry].slice(-TALK.logLimit)
