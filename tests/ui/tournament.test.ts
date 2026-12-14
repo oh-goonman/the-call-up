@@ -33,3 +33,15 @@ test('대표팀 순위: 조 두 개, 승패를 센다', () => {
   expect(groups.flat().reduce((n, r) => n + r.w, 0)).toBe(4)
   expect(groups.flat().reduce((n, r) => n + r.l, 0)).toBe(4)
 })
+
+test('대표팀 선수단: 구단 밖 선수는 리그나 무소속으로 적는다', () => {
+  const w = start()
+  const [temp, fa] = w.intl!.rosters.KOR!.filter(id => id !== w.me.playerId)
+  w.intl!.temps.push(temp)
+  for (const ids of Object.values(w.clubs)) for (const id of [temp, fa]) { const i = ids.indexOf(id); if (i >= 0) ids.splice(i, 1) }
+  const rows = intlRosterRows(w)
+  const team = (id: string) => rows.find(r => r.name === w.players[id].name)!.team
+  expect(team(temp)).toBe('KBO')
+  w.intl!.temps.splice(w.intl!.temps.indexOf(temp), 1)
+  expect(intlRosterRows(w).find(r => r.name === w.players[fa].name)!.team).toBe('무소속')
+})

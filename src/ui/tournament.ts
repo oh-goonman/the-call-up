@@ -9,13 +9,15 @@ import { h, table } from './dom'
 import { nationEmblem } from './emblem'
 import { intlHeader, NATIONALITY_KO, nationalTeam, nationalTeamName } from './format'
 
+// 게임에는 다른 리그가 없어, 빈자리를 채운 임시 선수를 자국 리그 선수로 적는다
+const HOME_LEAGUE: Partial<Record<Nationality, string>> = { KOR: 'KBO', JPN: 'NPB' }
+
 const ROUND_KO = ['조별 리그', '조별 리그', '조별 리그', '4강', '결승']
 
 export function intlRosterRows(world: World): { name: string; position: string; age: number; ovr: number; team: string; status: string }[] {
   return intlSideIds(world).map(id => {
     const p = world.players[id], mine = id === world.me.playerId
-    // 임시 선수는 어느 구단에도 없다
-    let team = '-'
+    let team = world.intl!.temps.includes(id) ? HOME_LEAGUE[p.nationality] ?? '해외 리그' : '무소속'
     if (!(mine && world.me.freeAgent)) for (const t of TEAMS) for (const l of LEVELS) if (world.clubs[clubKey(t.id, l)]?.includes(id)) team = teamDisplayName(t.id, l)
     return { name: mine ? `★ ${p.name}` : p.name, position: p.position === 'P' ? '투수' : POSITION_KO[p.position], age: p.age, ovr: Math.round(overall(p)), team, status: world.status[id].injury ? '부상' : '' }
   })
@@ -68,7 +70,7 @@ export function renderIntlRoster(ctx: Ctx): HTMLElement {
   const w = ctx.world!
   return h('main', {}, h('h2', {}, '선수단'), intlTabs(ctx),
     h('h3', {}, nationEmblem(myNation(w)), title(w)),
-    table(['이름', '포지션', '나이', '종합', '소속 구단', '상태'], intlRosterRows(w).map(r => [r.name, r.position, r.age, r.ovr, r.team, r.status])))
+    table(['이름', '포지션', '나이', '종합', '소속', '상태'], intlRosterRows(w).map(r => [r.name, r.position, r.age, r.ovr, r.team, r.status])))
 }
 
 export function renderIntlSchedule(ctx: Ctx): HTMLElement {
