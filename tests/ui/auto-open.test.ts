@@ -14,12 +14,15 @@ test('시즌 중 일정이 없으면 화면이 바로 연다', async () => {
   expect(needsOpenDay(w)).toBe(false)
 })
 
-test('비시즌은 주간 일정을 열고, 대회는 참가를 정한 뒤에 연다', () => {
+test('비시즌은 주간 일정을 열고, 대회는 명단 발표 일정부터 연다', async () => {
   const w = newWorld(1)
   w.phase = 'offseason'; w.offseasonWeek = 1
   expect(needsOpenDay(w)).toBe(true)
   createTournament(w, 'premier12')
+  expect(needsOpenDay(w)).toBe(true) // 명단 발표
+  await openDay(w, ruleDecisions)
   expect(needsOpenDay(w)).toBe(false) // 참가를 정하기 전
+  delete w.agenda
   w.intl!.stage = 'play'
   expect(needsOpenDay(w)).toBe(true)
 })

@@ -1,5 +1,7 @@
 import { teamDisplayName, TEAMS, type Nationality } from '../../data/teams'
-import { TOURNAMENT_KO } from '../../career/intl/offseason'
+import { aflTeamId, AFL_TEAMS } from '../../career/afl'
+import { eventGame, inEvent, invitePending } from '../../career/event-day'
+import { rosterTable } from '../tournament'
 import { BATTER_STYLES, PITCHER_STYLES } from '../../sim/styles'
 import { CAREER_STYLES } from '../../career/style'
 import { canNextDay, canPlay, chatOf, currentItem, isDone, liveText, offTraining, type Agenda, type AgendaItem } from '../../career/agenda'
@@ -18,7 +20,7 @@ import { ask } from '../ask'
 import { h } from '../dom'
 import { choiceBody, talkBody } from '../talk-panel'
 import { dropdown } from '../dropdown'
-import { emblem, nationEmblem } from '../emblem'
+import { aflEmblem, emblem, nationEmblem } from '../emblem'
 import { ACTION_KO, AXIS5_KO, AXIS_KO, choiceView, contractItems, dayRows, dayAction, dayHeader, fieldingOptions, formatBatLine, formatDate, formatPitchLine, intlHeader, NATIONALITY_KO, nationalTeam, nationalTeamName, needsOpenDay, routineKinds, serviceLabel, contractLine } from '../format'
 
 const KINDS = Object.keys(ACTION_KO) as MyAction['kind'][]
@@ -38,7 +40,7 @@ function gameNote(g: MyGameReport): string {
 function lastResult(r: DayReport | null | undefined, date: string | undefined, n: number, mine: string[]): HTMLElement | null {
   const g = n ? r?.myGame2 : r?.myGame
   if (!r || !g) return null
-  const name = (id: string) => (id.startsWith('intl-') ? NATIONALITY_KO[id.slice(5) as Nationality] : teamDisplayName(id, g.level))
+  const name = (id: string) => (id.startsWith('intl-') ? NATIONALITY_KO[id.slice(5) as Nationality] : id.startsWith('afl-') ? AFL_TEAMS[+id.slice(4)] : teamDisplayName(id, g.level))
   date ??= formatDate(r.dayIndex)
   if (g.postponed) return h('p', { className: 'event' }, `${date}: 우천으로 경기가 연기됐습니다.`)
   const home = mine.includes(g.home), diff = (g.homeRuns - g.awayRuns) * (home ? 1 : -1)
@@ -103,6 +105,8 @@ function itemPanel(ctx: Ctx, a: Agenda, item: AgendaItem): HTMLElement {
   const buttons = (): (HTMLElement | null)[] => {
     switch (item.kind) {
       case 'training': case 'game': case 'week': return []
+      case 'announce': if (item.ref === 'invite') return [button('참가', () => ctx.intl(true), 'secondary'), button('거절', () => ctx.intl(false))]
+        return [answer('확인', 'ok', 'secondary')]
       case 'chat': return TOPICS[chat!.topic].options(w, chat!).map(o => h('button', { className: 'opt', 'data-opt': o.id, disabled: busy, onclick: () => ctx.resolve(item.id, o.id) }, o.label))
       case 'position': case 'consent': case 'trade': return [answer('수락', 'yes', 'secondary'), answer('거절', 'no')]
       case 'choice': return [answer(choice!.yes, 'yes', 'secondary'), answer('거절', 'no'), answer('나중에', 'later')]
@@ -119,8 +123,9 @@ function itemPanel(ctx: Ctx, a: Agenda, item: AgendaItem): HTMLElement {
     choice ? h('p', {}, h('strong', {}, choice.title)) : null,
     h('p', { className: 'agenda-text' }, choice ? choice.text : liveText(w, item)),
     // 그날 경기 결과와 내 성적은 경기 일정에서만 보여 준다
-    item.kind === 'game' ? lastResult(a.report, a.intl === undefined ? undefined : intlHeader(w, a.intl)?.split(' · ')[0], a.items.filter(i => i.kind === 'game').indexOf(item), [w.me.teamId, `intl-${w.players[w.me.playerId].nationality}`]) : null,
+    item.kind === 'game' ? lastResult(a.report, a.intl === undefined ? undefined : intlHeader(w, a.intl)?.split(' · ')[0], a.items.filter(i => i.kind === 'game').indexOf(item), [w.me.teamId, `intl-${w.players[w.me.playerId].nationality}`, ...(w.afl ? [aflTeamId(w.afl.mine)] : [])]) : null,
     chat ? h('p', {}, `“${chatLine(chat)}”`) : null,
+    item.roster ? rosterTable(item.roster) : null,
     item.kind === 'training' && !current && a.action ? h('p', { className: 'note' }, `선택: ${ACTION_KO[a.action.kind]}`) : null,
     current && item.kind === 'training' ? trainingPicker(ctx, a) : null,
     current && item.kind === 'week' ? weekControls(ctx) : null,
@@ -211,9 +216,9 @@ export function renderDay(ctx: Ctx): HTMLElement {
   const offseason = w.phase === 'offseason'
   // 시즌 마지막 저녁 일정은 비시즌까지 남는다. 끝내고 '다음 날'로 지워야 첫 주 일정이 열린다
   const evening = w.agenda?.stage === 'evening' ? w.agenda : null
-  // 국제전은 비시즌 안에서 하루 일정을 그대로 쓴다
-  const playing = w.intl?.stage === 'play', invited = w.intl?.stage === 'invite'
-  const agenda = invited ? evening : w.agenda
+  // 대표팀 대회와 AFL은 비시즌 안에서 하루 일정을 그대로 쓴다
+  const playing = inEvent(w)
+  const agenda = w.agenda
   // FA 제안이 있으면 서명해야 진행된다. 제안이 없으면 다음 날에 새 제안이 오거나 은퇴하므로 막지 않는다
   const mustSign = mustDecide(w)
   // 시즌 중 FA 제안이 남아 있으면 빠르게 넘기기는 멈춘다
@@ -228,9 +233,14 @@ export function renderDay(ctx: Ctx): HTMLElement {
   const opponent = TEAMS.find(t => b.game?.opponent.startsWith(t.nameKo))
   const cell = (label: string, ...body: (Node | string)[]) => h('div', {}, h('dt', {}, label), h('dd', {}, ...body))
   const nation = nationalTeam(w)
+  const afl = w.afl?.stage === 'play' ? AFL_TEAMS[w.afl.mine] : null
   // 칸은 항상 둔다. 저녁에는 날짜가 넘어가 b.game이 다음 날 경기라서 그날 결과의 상대를 쓴다
   const todayGame = (): (Node | string)[] => {
-    if (offseason) return ['경기가 없습니다']
+    if (offseason && !playing) return ['경기가 없습니다']
+    if (!evening && playing) {
+      const g = eventGame(w)
+      return g ? [...(w.afl ? [aflEmblem(AFL_TEAMS.indexOf(g.opponent))] : []), `${g.opponent} (${g.home ? '홈' : '원정'})`] : ['경기가 없습니다']
+    }
     if (!evening) {
       const g = b.game
       if (!g) return ['경기가 없습니다']
@@ -238,6 +248,11 @@ export function renderDay(ctx: Ctx): HTMLElement {
       return [...(opponent ? [emblem(opponent.id)] : []), `${g.opponent} (${g.home ? '홈' : '원정'})${sky}`]
     }
     const g = evening.report?.myGame
+    if (g?.home.startsWith('afl-') && w.afl) {
+      const home = g.home === aflTeamId(w.afl.mine)
+      const other = +(home ? g.away : g.home).slice(4)
+      return [aflEmblem(other), `${AFL_TEAMS[other]} (${home ? '홈' : '원정'})`]
+    }
     if (!g) return [evening.report ? '경기가 없습니다' : '-'] // 빠르게 넘기다 멈춘 저녁에는 그날 기록이 없다
     const home = g.home === b.teamId || (!!nation && g.home === `intl-${me.nationality}`), id = home ? g.away : g.home
     const intl = id.startsWith('intl-') ? NATIONALITY_KO[id.slice(5) as Nationality] : null
@@ -245,7 +260,7 @@ export function renderDay(ctx: Ctx): HTMLElement {
   }
   const status = [
     h('dl', { className: 'summary day' },
-      isFreeAgent(w) && !nation && !offseason ? cell('소속', '없음 (FA)') : cell('소속', nation ? nationEmblem(nation) : emblem(b.teamId), nation ? nationalTeamName(nation) : teamDisplayName(b.teamId, b.level)),
+      isFreeAgent(w) && !nation && !offseason ? cell('소속', '없음 (FA)') : cell('소속', ...(afl ? [aflEmblem(w.afl!.mine), afl] : [nation ? nationEmblem(nation) : emblem(b.teamId), nation ? nationalTeamName(nation) : teamDisplayName(b.teamId, b.level)])),
       cell('피로', `${Math.round(b.fatigue)}/100`, b.injury ? ` · 부상: ${b.injury} (${w.status[me.id].injury!.daysLeft}일 남음)` : ''),
       cell('계약', serviceLabel(w.status[me.id]), ' · ', isFreeAgent(w) ? 'FA' : contractLine(w, me.id), il ? ` · 부상자 명단(${Math.max(1, w.dayIndex - il.sinceDay)}일째)` : ''),
       cell('오늘 경기', ...todayGame())),
@@ -272,12 +287,9 @@ export function renderDay(ctx: Ctx): HTMLElement {
   return h('main', {},
     h('h2', {}, dayHeader(w), h('small', { className: 'who' }, `${me.name} · ${me.position === 'P' ? '투수' : POSITION_KO[me.position]} · ${me.age}세`)),
     ...status,
-    playing ? h('div', { className: 'row' }, h('button', { id: 'finish-intl', disabled: ctx.ui.busy || unfinished, onclick: () => ctx.finishIntl() }, '대회 끝까지')) : null,
-    invited && !evening ? h('section', { className: 'offer' },
-      h('p', {}, `${NATIONALITY_KO[me.nationality]} 대표팀에 발탁됐습니다. ${TOURNAMENT_KO[w.intl!.kind]}에 참가할까요? 참가하면 인기도가 오르고, 거절하면 내려갑니다.`),
-      h('button', { className: 'secondary', disabled: ctx.ui.busy, onclick: () => ctx.intl(true) }, '참가'), h('button', { disabled: ctx.ui.busy, onclick: () => ctx.intl(false) }, '거절')) : null,
+    playing ? h('div', { className: 'row' }, h('button', { id: 'finish-intl', disabled: ctx.ui.busy || unfinished, onclick: () => ctx.finishIntl() }, w.afl ? 'AFL 끝까지' : '대회 끝까지')) : null,
     agenda ? agendaView(ctx, agenda, mustSign, notices) : idle(),
-    !agenda && !invited && ctx.ui.message ? retryOpen(ctx) : null,
+    !agenda && !invitePending(w) && ctx.ui.message ? retryOpen(ctx) : null,
     ...reminders,
     offseason ? null : h('section', {},
       h('h3', {}, '빠르게 넘기기'),

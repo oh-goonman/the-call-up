@@ -3,6 +3,8 @@ import { opinionOf } from '../career/opinion'
 import { LEVELS, teamDisplayName, TEAMS, NATIONALITY_KO, type Level, type Nationality } from '../data/teams'
 import { agentCandidates } from '../career/agents'
 import { TOURNAMENT_KO } from '../career/intl/offseason'
+import { aflDate } from '../career/afl'
+import { inEvent, invitePending } from '../career/event-day'
 import { absDay, inningsText } from '../career/form'
 import { overall } from '../career/overall'
 import { MIN_SALARY_K, POSITION_KO, SERVICE_DAYS_PER_YEAR, OFFSEASON } from '../career/rules'
@@ -39,7 +41,8 @@ export function formatDate(dayIndex: number): string {
 }
 
 /** 대회 중 제목. day는 보여 줄 대회 날짜(0부터, 기본은 오늘) */
-export function intlHeader(world: World, day = world.intl?.day ?? 0): string | null {
+export function intlHeader(world: World, day = world.afl?.day ?? world.intl?.day ?? 0): string | null {
+  if (world.afl) return `${aflDate(day)} · AFL · ${day + 1}일차`
   const s = world.intl
   if (!s) return null
   const [month, first] = s.kind === 'premier12' ? [11, 10] : [3, 8]
@@ -181,7 +184,8 @@ export function needsOpenDay(world: World): boolean {
   if (world.me.retired) return false
   const a = world.agenda
   if (world.phase === 'offseason') {
-    if (world.intl) return world.intl.stage === 'play' && !a
+    if (invitePending(world)) return !a || (a.stage === 'morning' && !a.items.some(i => i.ref === 'invite'))
+    if (inEvent(world)) return !a
     return !a || (a.stage === 'morning' && a.week !== world.offseasonWeek)
   }
   // 계약 목록 등에서 아침의 선택에 이미 답했으면 나머지 일정을 이어 붙인다
@@ -192,7 +196,7 @@ export function needsOpenDay(world: World): boolean {
  *  비시즌의 dayIndex는 시즌 마지막 날에 멈춰 있어 붙이지 않는다(3월 WBC 뒤에 10월로 돌아가 보인다). */
 export function dayHeader(world: World): string {
   const evening = world.agenda?.stage === 'evening' ? world.agenda : null
-  if (world.intl?.stage === 'play') return intlHeader(world, evening?.intl)!
+  if (inEvent(world)) return intlHeader(world, evening?.intl)!
   const phase = `${PHASE_KO[world.phase]} · ${world.year}년`
   return world.phase === 'offseason' && (!evening || evening.week !== undefined) ? phase : `${formatDate(evening?.dayIndex ?? world.dayIndex)} · ${phase}`
 }

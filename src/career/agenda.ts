@@ -1,4 +1,4 @@
-import { NATIONALITY_KO, teamDisplayName } from '../data/teams'
+import { teamDisplayName } from '../data/teams'
 import type { NpcRole } from '../npc/state'
 import { answerChat, chatGone, TOPICS, type Chat } from './chat'
 import { askLineup, coachSession, dayBrief, fastForward, stepDay, type FastMode } from './career'
@@ -8,8 +8,10 @@ import type { Decisions } from './decisions'
 import { stopEvent, type CareerEvent } from './events'
 import { snapshotSide, type ManagerCall, type SideSnapshot } from './lineup'
 import { stepIntlDay } from './intl/day'
-import { concludeIntl } from './intl/offseason'
-import { myNation, todaysIntlGame } from './intl/tournament'
+import { concludeEvent, eventDay, eventGame, eventOver, inEvent, invitePending } from './event-day'
+import { rosterLines, type RosterLine } from './roster-lines'
+import { eventSide } from './event-day'
+import { TOURNAMENT_KO } from './intl/offseason'
 import { faOffers, isFreeAgent, mustDecide } from './my-contract'
 import { advanceWeek, respondConsent, respondPosition } from './offseason'
 import { OFFSEASON, POSITION_KO } from './rules'
@@ -18,17 +20,17 @@ import { respondTrade } from './trade'
 import { applyAction, validateAction } from './training'
 import type { Choice, MyAction, Talk, World } from './world'
 
-export type AgendaKind = 'meeting' | 'training' | 'game' | 'notice' | 'position' | 'consent' | 'trade' | 'choice' | 'talk' | 'chat' | 'week'
-export type AgendaItem = { id: string; kind: AgendaKind; from?: NpcRole; title: string; text: string; done: boolean; ref?: string }
+export type AgendaKind = 'meeting' | 'training' | 'game' | 'notice' | 'position' | 'consent' | 'trade' | 'choice' | 'talk' | 'chat' | 'week' | 'announce'
+export type AgendaItem = { id: string; kind: AgendaKind; from?: NpcRole; title: string; text: string; done: boolean; ref?: string; roster?: RosterLine[] }
 export type Agenda = {
   year: number; dayIndex: number; stage: 'morning' | 'evening'; planned: boolean; items: AgendaItem[]
   action: MyAction | null; call: ManagerCall | null; side: SideSnapshot | null; coached: boolean; report: DayReport | null
-  intl?: number // 국제전 일정이면 대회 며칠째(0부터)
+  intl?: number // 대표팀 대회·AFL 일정이면 며칠째(0부터)
   week?: number // 비시즌 일정이면 몇 주째(0부터)
 }
 
 const TITLE: Record<AgendaKind, string> = {
-  meeting: '팀 미팅', training: '훈련', game: '경기', notice: '', position: '기용', consent: '통보', trade: '이적', choice: '계약', talk: '계약', chat: '대화', week: '비시즌',
+  meeting: '팀 미팅', training: '훈련', game: '경기', notice: '', position: '기용', consent: '통보', trade: '이적', choice: '계약', talk: '계약', chat: '대화', week: '비시즌', announce: '명단 발표',
 }
 const WEEK_TEXT: Record<number, string> = {
   0: '시상식을 마무리합니다', 1: '능력치가 성장하고 계약을 정산합니다', 2: '구단이 선수단을 다시 짭니다',
@@ -70,7 +72,7 @@ export async function skipWeeks(world: World, decisions: Decisions): Promise<Car
   const events: CareerEvent[] = []
   for (;;) {
     events.push(...await runDay(world, decisions))
-    if (world.agenda || world.intl || world.phase !== 'offseason' || world.me.retired || events.some(e => e.kind === 'offer')) return events
+    if (world.agenda || world.intl || world.afl || world.phase !== 'offseason' || world.me.retired || events.some(e => e.kind === 'offer')) return events
     await openDay(world, decisions)
     if (world.offseasonWeek >= OFFSEASON.camp || world.agenda!.items.length > 1 || !canPlay(world)) return events
   }
@@ -82,7 +84,7 @@ const CHOICE_TEXT: Record<Choice['kind'], string> = {
   minorFA: '마이너 FA를 선언할 수 있습니다', qo: '퀄리파잉 오퍼를 수락할지 정해야 합니다',
 }
 
-type Extra = { from?: NpcRole; ref?: string; title?: string }
+type Extra = { from?: NpcRole; ref?: string; title?: string; roster?: RosterLine[] }
 function add(items: AgendaItem[], kind: AgendaKind, text: string, o: Extra = {}): void {
   items.push({ id: `${kind}:${items.length}`, kind, title: TITLE[kind], text, done: false, ...o })
 }
@@ -120,11 +122,15 @@ const BLOCKING: AgendaKind[] = ['trade', 'consent', 'choice']
  */
 export async function openDay(world: World, decisions: Decisions): Promise<Agenda> {
   const old = world.agenda
-  if (world.intl?.stage === 'play') {
-    if (old?.intl !== undefined && (old.stage === 'evening' || old.intl === world.intl.day)) return old
-    return (world.agenda = await startIntlDay(world, decisions))
+  if (invitePending(world)) {
+    if (old && (old.stage === 'evening' || old.items.some(i => i.ref === 'invite'))) return old
+    return (world.agenda = startInvite(world))
   }
-  if (world.phase === 'offseason' && !world.intl) {
+  if (inEvent(world)) {
+    if (old?.intl !== undefined && (old.stage === 'evening' || old.intl === eventDay(world))) return old
+    return (world.agenda = await startEventDay(world, decisions))
+  }
+  if (world.phase === 'offseason') {
     if (old && (old.stage === 'evening' || (old.year === world.year && old.week === world.offseasonWeek))) return old
     return (world.agenda = startWeek(world))
   }
@@ -133,11 +139,19 @@ export async function openDay(world: World, decisions: Decisions): Promise<Agend
   return (world.agenda = a)
 }
 
-async function startIntlDay(world: World, decisions: Decisions): Promise<Agenda> {
-  const items: AgendaItem[] = [], nation = myNation(world)
-  const g = todaysIntlGame(world), injury = world.status[world.me.playerId].injury
-  const a: Agenda = { year: world.year, dayIndex: world.dayIndex, stage: 'morning', planned: true, items, action: null, call: null, side: null, coached: false, report: null, intl: world.intl!.day }
-  const opponent = g ? `${NATIONALITY_KO[g.home === nation ? g.away : g.home]} · ${g.home === nation ? '홈' : '원정'}` : ''
+/** 대회·AFL 발탁: 내 팀 명단을 보여 주고 참가할지 묻는다 */
+function startInvite(world: World): Agenda {
+  const items: AgendaItem[] = [], name = world.afl ? 'AFL' : TOURNAMENT_KO[world.intl!.kind]
+  const ask = world.afl ? '애리조나 가을 리그에 참가할까요? 거절하면 프런트의 신뢰가 조금 내려갑니다.' : `대표팀에 발탁됐습니다. ${name}에 참가할까요? 참가하면 인기도가 오르고, 거절하면 내려갑니다.`
+  add(items, 'announce', ask, { from: 'front', title: `${name} 명단 발표`, ref: 'invite', roster: rosterLines(world, eventSide(world).ids) })
+  return { year: world.year, dayIndex: world.dayIndex, stage: 'morning', planned: true, items, action: null, call: null, side: null, coached: false, report: null }
+}
+
+async function startEventDay(world: World, decisions: Decisions): Promise<Agenda> {
+  const items: AgendaItem[] = []
+  const g = eventGame(world), injury = world.status[world.me.playerId].injury
+  const a: Agenda = { year: world.year, dayIndex: world.dayIndex, stage: 'morning', planned: true, items, action: null, call: null, side: null, coached: false, report: null, intl: eventDay(world) }
+  const opponent = g ? `${g.opponent} · ${g.home ? '홈' : '원정'}` : ''
   const l = await askLineup(world, decisions)
   if (l) {
     a.call = l.call; a.side = snapshotSide(l.side)
@@ -230,6 +244,7 @@ export function isDone(world: World, item: AgendaItem): boolean {
   if (item.done) return true
   const me = world.me
   switch (item.kind) {
+    case 'announce': return item.ref === 'invite' && !invitePending(world)
     case 'position': return !me.pendingOffer
     case 'consent': return !me.pendingConsent
     case 'trade': return !me.pendingTrade
@@ -279,7 +294,7 @@ export function resolveItem(world: World, id: string, answer: string): void {
   const allowed = kind === 'position' || kind === 'consent' || kind === 'trade' ? ['yes', 'no']
     : kind === 'choice' ? ['yes', 'no', 'later']
     : kind === 'talk' ? (mustDecide(world) ? [] : ['ok', 'later']) // 시즌 중 FA의 기한 마지막 날에는 미룰 수 없다
-    : kind === 'training' || kind === 'game' || kind === 'week' ? [] : ['ok']
+    : kind === 'training' || kind === 'game' || kind === 'week' || item.ref === 'invite' ? [] : ['ok']
   if (!allowed.includes(answer)) throw new Error(`할 수 없는 대답입니다: ${answer}`)
   const yes = answer === 'yes'
   if (kind === 'position') respondPosition(world, yes)
@@ -330,7 +345,7 @@ export function nextDay(world: World): CareerEvent[] {
   if (!canNextDay(world)) throw new Error('저녁 일정을 먼저 끝내야 합니다')
   const intl = world.agenda!.intl !== undefined
   delete world.agenda
-  return intl && world.intl && (world.intl.champion || !todaysIntlGame(world)) ? concludeIntl(world) : []
+  return intl && inEvent(world) && eventOver(world) ? concludeEvent(world) : []
 }
 
 /** 경기 없는 날은 마지막 항목을 끝내면 바로 하루를 마치고 '다음 날'을 기다린다. 해당 없으면 null */
@@ -379,6 +394,7 @@ export function itemsFromEvents(world: World, events: CareerEvent[]): AgendaItem
     const from = e.from ?? (e.kind === 'positionOffer' ? 'manager' : 'front')
     const chat = e.chat ? me.chats?.find(c => c.id === e.chat) : undefined
     if (chat) { add(items, 'chat', chat.facts, { from: chat.role, title: chat.title, ref: chat.id }); continue }
+    if (e.roster) { add(items, 'announce', e.text, { from, title: e.title, roster: e.roster }); continue }
     add(items, kind, kind === 'trade' || kind === 'consent' ? pendingText(world, kind) : e.text, { from, title: kind === 'notice' ? ROLE_TITLE[from] : TITLE[kind] })
   }
   return items.slice(start)

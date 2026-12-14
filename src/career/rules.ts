@@ -206,6 +206,14 @@ export const OFFSEASON = {
 }
 
 // ---- 국제전 ----
+/** 애리조나 가을 리그. 시즌이 끝나고 비시즌 첫 주 앞에 열린다 */
+export const AFL = {
+  pitchers: 4, hitters: 3, maxAge: 25, games: 30,                        // 구단마다 보내는 인원과 정규 경기 수
+  fewGames: 40, fewBonus: 3, rule5Bonus: 2,                              // 올해 덜 뛴 선수·곧 룰5 대상인 선수의 가산점
+  declineTrust: -1, popStar: 3, popChampion: 3, campBonus: 3, fatigue: 15, exp: 1,
+  starAb: 40, starAvg: 0.3, starHr: 4, starOuts: 36, starRa9: 3,         // 올스타(Fall Stars) 기준
+}
+
 export const INTL = {
   nations: ['USA', 'DOM', 'VEN', 'JPN', 'KOR', 'MEX', 'PUR', 'CUB'] as Nationality[], // 내 국적이 없으면 마지막(CUB) 자리에
   premier12From: 2027, wbcFrom: 2029, every: 4, premier12Week: 1, wbcWeek: 17,       // world.year 기준. 그 주를 진행하기 직전에 열린다

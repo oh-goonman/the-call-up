@@ -6,11 +6,11 @@ import type { Ctx } from '../app'
 import { h, table } from '../dom'
 import { emblem } from '../emblem'
 import { rosterRows } from '../format'
-import { intlTabs, renderIntlRoster, showNation } from '../tournament'
+import { intlTabs, renderIntlRoster, showEvent } from '../tournament'
 
 export function renderRoster(ctx: Ctx): HTMLElement {
   const w = ctx.world!
-  if (showNation(ctx)) return renderIntlRoster(ctx)
+  if (showEvent(ctx)) return renderIntlRoster(ctx)
   const club = w.clubs[clubKey(w.me.teamId, w.me.level)].map(id => w.players[id])
   return h('main', {},
     h('h2', {}, '선수단'),

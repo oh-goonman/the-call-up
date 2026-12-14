@@ -3,7 +3,7 @@ import type { Ctx } from '../app'
 import { h, table } from '../dom'
 import { dropdown } from '../dropdown'
 import { withEmblem } from '../emblem'
-import { intlTabs, renderIntlSchedule, showNation } from '../tournament'
+import { intlTabs, renderIntlSchedule, showEvent } from '../tournament'
 import { currentMonth, scheduleMonths, scheduleRows, type ScheduleRow } from '../schedule'
 
 let month: number | null = null // 고르지 않았으면 이번 달
@@ -12,7 +12,7 @@ const name = (id: string) => TEAMS.find(t => t.id === id)!.nameKo
 
 export function renderSchedule(ctx: Ctx): HTMLElement {
   const w = ctx.world!
-  if (showNation(ctx)) return renderIntlSchedule(ctx)
+  if (showEvent(ctx)) return renderIntlSchedule(ctx)
   if (w.me.retired || w.me.freeAgent) return h('main', {}, h('h2', {}, '일정'), intlTabs(ctx), h('p', {}, w.me.retired ? '은퇴해 남은 일정이 없습니다.' : '소속 팀이 없어 일정이 없습니다.'))
   const months = scheduleMonths(w)
   const shown = month !== null && months.includes(month) ? month : currentMonth(w)

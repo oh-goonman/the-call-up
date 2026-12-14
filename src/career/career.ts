@@ -30,7 +30,7 @@ import { canTradeMe, runTrades } from './trade'
 import { bodyTalks, onInjury, onRecovery } from './medical'
 import { pursueTrade, reviewTalk, tradeTalk } from './front-talks'
 import { queueChat } from './chat'
-import { intlGameDay, intlSideIds, intlTeamId, myNation, todaysIntlGame } from './intl/tournament'
+import { eventGame, eventSide, inEvent } from './event-day'
 import { coachTalks, longSlump, managerTalks, mediaTalks, openTalks } from './talks'
 import { AGENT_EXTEND_DAY, CBT_HARD_OVER_K, CBT_THRESHOLD_K, GM_INTERVAL_DAYS, IL_LONG_DAYS, POSITION_KO, SEPTEMBER } from './rules'
 import { dateOfDay, weatherFor, type ScheduledGame } from './schedule'
@@ -104,11 +104,11 @@ export function summarize(report: DayReport): string {
 export async function askLineup(world: World, decisions: Decisions): Promise<{ call: ManagerCall; side: TeamGameSide; event: CareerEvent } | null> {
   const me = world.me
   // 대표팀은 world.clubs에 없다: 선수 목록(ids)과 NPC 팀(npcTeam)을 따로 넘긴다
-  const intl = world.intl?.stage === 'play'
+  const event = inEvent(world)
   let side, ids: string[] | undefined, npcTeam: string | undefined, day = world.dayIndex
-  if (intl) {
-    if (!todaysIntlGame(world)) return null
-    ids = intlSideIds(world); npcTeam = intlTeamId(myNation(world)); day = intlGameDay(world)
+  if (event) {
+    if (!eventGame(world)) return null
+    ;({ ids, teamId: npcTeam, day } = eventSide(world))
   } else {
     const tg = todaysGame(world)
     if (!tg || weatherFor(world.seed, world.year, world.dayIndex, tg.g, tg.makeup, world.calendar).rain) return null

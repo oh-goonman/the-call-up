@@ -1,3 +1,4 @@
+import { aflBonus } from './afl'
 import { TEAMS, type Level } from '../data/teams'
 import { simulateGame, type TeamGameSide } from '../sim/game'
 import { defaultPlan } from '../sim/plan'
@@ -28,7 +29,7 @@ export function campOf(world: World): Level | null {
   if (level === 'MLB' || world.forty[world.me.teamId].includes(id)) return 'MLB'
   if (level !== 'AAA' && level !== 'AA') return level
   const rival = majorRival(world)
-  return !rival || overall(me(world)) >= overall(rival) - OFFSEASON.inviteGap ? 'MLB' : level
+  return !rival || overall(me(world)) + aflBonus(world) >= overall(rival) - OFFSEASON.inviteGap ? 'MLB' : level
 }
 
 /** 캠프 첫 주: 지난 시즌의 피로와 등판 간격, 지난 캠프 기록을 지운다 */

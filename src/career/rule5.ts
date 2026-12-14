@@ -1,3 +1,4 @@
+import { aflBonus } from './afl'
 import { LEVELS, TEAMS, teamDisplayName } from '../data/teams'
 import { retarget } from './my-contract'
 import { overall } from './overall'
@@ -25,7 +26,7 @@ export function protectProspects(world: World): void {
     const mlb = new Set(world.clubs[clubKey(t.id, 'MLB')])
     for (const id of candidates(world, LEVELS.flatMap(lv => world.clubs[clubKey(t.id, lv)]))) {
       const others = world.forty[t.id].filter(x => !mlb.has(x) && x !== world.me.playerId)
-      if (others.length && overall(world.players[id]) > Math.min(...others.map(x => overall(world.players[x])))) addToForty(world, t.id, id)
+      if (others.length && overall(world.players[id]) + (id === world.me.playerId ? aflBonus(world) : 0) > Math.min(...others.map(x => overall(world.players[x])))) addToForty(world, t.id, id)
     }
   }
 }

@@ -45,6 +45,17 @@ export function leagueAvatar(): HTMLElement {
   return img
 }
 
+/** AFL 팀도 같은 이미지 서버의 번호를 쓴다. 순서는 AFL_TEAMS와 같다. */
+const AFL_LOGO: [number, string, string][] = [
+  [454, 'GDD', '#b45309'], [555, 'MSS', '#9e1b32'], [490, 'PEJ', '#3f3f46'], [527, 'SRR', '#005c5c'], [544, 'SCO', '#ab0003'], [542, 'SUR', '#166534'],
+]
+export function aflEmblem(team: number): HTMLElement {
+  const [id, abbr, color] = AFL_LOGO[team]
+  const fallback = () => h('span', { className: 'emblem', style: `background: ${color}`, 'aria-hidden': 'true' }, abbr)
+  const img = h('img', { className: 'logo', src: `https://www.mlbstatic.com/team-logos/${id}.svg`, alt: '', referrerPolicy: 'no-referrer', onerror: () => img.replaceWith(fallback()) })
+  return img
+}
+
 /** 옆에 팀 이름이 있으므로 화면 읽기에서는 건너뛴다. 오프라인처럼 로고를 못 받으면 약자 엠블럼으로 바꾼다. */
 export function emblem(teamId: string): HTMLElement {
   const img = h('img', { className: 'logo', src: logoUrl(teamId), alt: '', referrerPolicy: 'no-referrer', onerror: () => img.replaceWith(badge(teamId)) })

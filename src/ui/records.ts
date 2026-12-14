@@ -1,4 +1,5 @@
 import { LEVEL_NAME_KO, LEVELS, NATIONALITY_KO, TEAMS, type Level } from '../data/teams'
+import { AFL_TEAMS } from '../career/afl'
 import { TOURNAMENT_KO } from '../career/intl/offseason'
 import type { IntlResult } from '../career/intl/tournament'
 import { addBatting, addPitching, emptyBat, emptyPitch, emptyStat, statOf, type SeasonLine, type StatLine, type World } from '../career/world'
@@ -64,7 +65,7 @@ function lines(world: World): Line[] {
   })
 }
 
-export function recordTables(world: World): { head: string[]; tips: Record<string, string>; season: Row[]; career: Row[]; post: Row[]; intl: Row[] } {
+export function recordTables(world: World): { head: string[]; tips: Record<string, string>; season: Row[]; career: Row[]; post: Row[]; intl: Row[]; afl: Row[] } {
   const isP = world.players[world.me.playerId].position === 'P'
   const cols = isP ? PITCHER : HITTER
   const cells = (s: StatLine, partial: boolean) => cols.map(([name, get]) => (partial && DECISIONS.includes(name) ? '-' : get(s)))
@@ -81,6 +82,7 @@ export function recordTables(world: World): { head: string[]; tips: Record<strin
   return {
     head: cols.map(c => c[0]),
     tips: isP ? PITCHER_TIPS : HITTER_TIPS,
+    afl: (world.me.afl ?? []).map(l => [l.year, AFL_TEAMS[l.team], [l.champion ? '우승' : '', l.star ? '올스타' : ''].filter(Boolean).join(' · ') || '-', ...cells(l.stat, false)]),
     intl: (world.me.intl ?? []).map(l => [l.year, TOURNAMENT_KO[l.kind], NATIONALITY_KO[l.nation], INTL_RESULT_KO[l.result], ...cells(l.stat, false)]),
     post: (world.me.postSplits ?? []).map(l => [l.year, team(l.teamId), ...cells(l.stat, false)]),
     season: all.map(l => [l.year, team(l.teamId), label(l.level), ...cells(l.stat, l.partial)]),

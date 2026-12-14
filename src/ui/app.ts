@@ -4,7 +4,7 @@ import { type FastMode } from '../career/career'
 import type { CareerEvent } from '../career/events'
 import { createNpcDecisions } from '../npc/decisions'
 import { finishIntl } from '../career/intl/day'
-import { respondIntl } from '../career/intl/offseason'
+import { inEvent, joinEvent } from '../career/event-day'
 import { createRouter, type Router } from '../llm/route'
 import { loadSettings, sanitizeSettings, saveSettings, type LlmSettings } from '../llm/settings'
 import type { MyAction, World } from '../career/world'
@@ -106,12 +106,12 @@ export function mountApp(root: HTMLElement, store: KeyValueStore): void {
       take(await (empty ? advanceEmptyDay : runDay)(world!, decide()))
       // 방금 치른 경기는 결과를 확인해야 다음 일정으로 넘어간다
       if (world!.agenda?.report?.myGame) ui.unseen = world!.agenda.items.find(i => i.kind === 'game')?.id
-      if (empty && !world!.agenda && (world!.phase !== 'offseason' || world!.intl?.stage === 'play') && !world!.me.retired) { await autosave(); await open() }
+      if (empty && !world!.agenda && (world!.phase !== 'offseason' || inEvent(world!)) && !world!.me.retired) { await autosave(); await open() }
     }),
     skipWeeks: () => run(async () => { take(await skipWeeks(world!, decide())) }),
     nextDay: () => run(async () => {
       take(nextDay(world!))
-      if ((world!.phase !== 'offseason' || world!.intl?.stage === 'play') && !world!.me.retired) { await autosave(); await openDay(world!, decide()) }
+      if ((world!.phase !== 'offseason' || inEvent(world!)) && !world!.me.retired) { await autosave(); await openDay(world!, decide()) }
     }),
     fast: mode => run(async () => {
       const r = await fastAgenda(world!, mode, decide(true))
@@ -120,8 +120,9 @@ export function mountApp(root: HTMLElement, store: KeyValueStore): void {
       take([...news, ...r.events.filter(e => !news.some(n => n.text === e.text))], `${r.days}일 진행 · ${STOP_KO[r.stoppedFor]}`)
     }),
     intl: join => run(async () => {
-      take(respondIntl(world!, join))
-      if (world!.intl?.stage === 'play') { await autosave(); await openDay(world!, decide()) }
+      take(joinEvent(world!, join))
+      delete world!.agenda // 발표 항목만 있던 일정
+      if (inEvent(world!)) { await autosave(); await openDay(world!, decide()) }
     }),
     finishIntl: () => run(async () => { take(await finishIntl(world!, decide(true))) }),
   })

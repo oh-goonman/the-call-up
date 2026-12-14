@@ -4,7 +4,7 @@ import { h, table } from '../dom'
 import { dropdown } from '../dropdown'
 import { withEmblem } from '../emblem'
 import { standingsRows } from '../format'
-import { intlTabs, renderIntlStandings, showNation } from '../tournament'
+import { intlTabs, renderIntlStandings, showEvent } from '../tournament'
 
 // 고르기 전에는 내 레벨·리그를 따라간다
 let level: Level | null = null, league: 'AL' | 'NL' | null = null
@@ -12,7 +12,7 @@ const ROUND_KO = { WC: '와일드카드', DS: '디비전시리즈', CS: '챔피�
 
 export function renderLeague(ctx: Ctx): HTMLElement {
   const w = ctx.world!
-  if (showNation(ctx)) return renderIntlStandings(ctx)
+  if (showEvent(ctx)) return renderIntlStandings(ctx)
   const sel = (name: string, opts: [string, string][], v: string, on: (x: string) => void) =>
     dropdown(name, opts.map(([value, label]) => ({ value, label })), v, on)
   const name = (id: string) => TEAMS.find(t => t.id === id)!.nameKo

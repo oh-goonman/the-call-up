@@ -9,6 +9,8 @@ import type { CareerStyle } from './world'
 import type { BatterStyles, PitcherStyles, Player } from '../sim/types'
 import { noteFront, adjustTrust, remember } from '../npc/state'
 import type { Decisions } from './decisions'
+import { aflBonus, createAfl, selectAfl } from './afl'
+import { rosterLines } from './roster-lines'
 import { concludeIntl, TOURNAMENT_KO } from './intl/offseason'
 import { clubRefusal, dueTournament } from './intl/roster'
 import { createTournament, intlSideIds } from './intl/tournament'
@@ -20,7 +22,7 @@ import { hitterValue, overall, pitcherValue } from './overall'
 import { acceptCandidate, declineCandidate, positionCandidates } from './positions'
 import { clubLog, stintLog } from './form'
 import { buildSideFrom, rotationOf } from './lineup'
-import { HITTER_SLOTS, MIN_SALARY_K, MOVE_MIN_GAMES, IDLE_DEMOTE, PITCHER_COUNT, PROMOTE_MIN_GAMES, MLB_PROMOTE_MARGIN, INTL, OFFSEASON, TRADES_PER_CHECK } from './rules'
+import { HITTER_SLOTS, MIN_SALARY_K, MOVE_MIN_GAMES, IDLE_DEMOTE, PITCHER_COUNT, PROMOTE_MIN_GAMES, MLB_PROMOTE_MARGIN, AFL, INTL, OFFSEASON, TRADES_PER_CHECK } from './rules'
 import { buildSchedule } from './schedule'
 import { majorRival, openCamp, openingRoster, springWeek } from './spring'
 import { runFreeAgency } from './gm-ai'
@@ -244,6 +246,7 @@ function startNextSeason(world: World): void {
     delete st.qoFrom
     if (id === world.me.playerId && changed) st.adaptDays = 30
   }
+  if (world.aflTired) { world.status[world.me.playerId].fatigue = AFL.fatigue; delete world.aflTired }
   if (world.intlTired) { world.status[world.me.playerId].fatigue = INTL.wbcFatigue; delete world.intlTired }
   world.me.styleChanged = { s1: false, s2: false, s3: false }
   world.me.coachBonus = null
@@ -281,9 +284,16 @@ function noteRule5(world: World, note: (kind: CareerEvent['kind'], text: string)
 /** 비시즌 한 주(0~19). 협상 마감·웨이버·시장은 매주, 정해진 일은 그 주에 돈다. */
 export async function advanceWeek(world: World, decisions: Decisions): Promise<CareerEvent[]> {
   if (world.me.retired || world.phase !== 'offseason') return []
-  if (world.intl) return [] // 대회가 끝나기 전에는 주를 넘기지 않는다
+  if (world.intl || world.afl) return [] // 대회·AFL이 끝나기 전에는 주를 넘기지 않는다
   const events: CareerEvent[] = []
   const note = (kind: CareerEvent['kind'], text: string, from?: CareerEvent['from'], veto?: true) => { addNews(world, text, kind === 'trade' || kind === 'dfa' || veto ? 'transfer' : undefined, !veto && isTurning(kind)); events.push({ kind, text, from, ...(veto && { veto }) }) }
+  // 시즌이 끝나면 첫 주 앞에 애리조나 가을 리그 명단이 나온다
+  if (world.offseasonWeek === 0 && world.aflDone !== world.year) {
+    const picks = selectAfl(world), mine = picks[world.me.teamId]
+    if (!world.me.freeAgent && mine.includes(world.me.playerId)) { createAfl(world, picks); return [{ kind: 'news', text: 'AFL 명단에 뽑혔습니다' }] }
+    world.aflDone = world.year
+    events.push({ kind: 'news', text: 'AFL에 보낼 유망주를 발표했습니다', from: 'front', title: 'AFL 명단 발표', roster: rosterLines(world, mine) })
+  }
   const due = dueTournament(world)
   if (due) {
     createTournament(world, due)
@@ -293,7 +303,9 @@ export async function advanceWeek(world: World, decisions: Decisions): Promise<C
       if (at >= 0) ids.splice(at, 1)
       note('news', `구단이 ${TOURNAMENT_KO[due]} 대표팀 차출을 거부했습니다: ${why}`, 'front')
     }
-    if (intlSideIds(world).includes(world.me.playerId)) return [{ kind: 'news', text: '대표팀에 발탁됐습니다' }]
+    if (intlSideIds(world).includes(world.me.playerId)) return [...events, { kind: 'news', text: '대표팀에 발탁됐습니다' }]
+    // 뽑히지 않았어도 명단은 보여 준다(대회를 끝내면 임시 선수가 지워지니 먼저 적는다)
+    events.push({ kind: 'news', text: `${TOURNAMENT_KO[due]} 대표팀 명단이 발표됐습니다`, from: 'front', title: `${TOURNAMENT_KO[due]} 명단 발표`, roster: rosterLines(world, intlSideIds(world)) })
     events.push(...concludeIntl(world))
   }
   const week = world.offseasonWeek, last = OFFSEASON.weeks - 1

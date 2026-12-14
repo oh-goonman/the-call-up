@@ -1,3 +1,4 @@
+import type { AflRecord, AflState } from './afl'
 import { createRng, hashSeed, pick, rngFromState, type Rng } from '../sim/rng'
 import { LEVELS, TEAMS, teamDisplayName, type Level } from '../data/teams'
 import type { BatRating, FieldPosition, PitchRating, Player } from '../sim/types'
@@ -111,6 +112,7 @@ export type MyState = {
   declined: number                          // 거절한 포지션 권유 수(계획 3에서 신뢰도에 반영)
   bench?: { year: number; club: ClubKey }   // 막힌 자리 권유를 거절한 해와 클럽(출장 감소)
   retired: boolean
+  afl?: AflRecord[]
   longInjury?: number                      // 마지막으로 긴 부상(IL_LONG_DAYS 이상)을 당한 해
   styleChanged: { s1: boolean; s2: boolean; s3: boolean; s4?: boolean; s5?: boolean }   // 이번 비시즌에 바꿨는지
   agent: Agent
@@ -169,6 +171,7 @@ export type World = {
   intl?: IntlState                         // 진행 중인 국제전(phase는 offseason 그대로)
   intlDone?: string                        // 마지막으로 연 대회("연도:종류")
   intlTired?: true                         // WBC에 참가해 다음 시즌을 피로가 쌓인 채 시작한다
+  afl?: AflState; aflDone?: number; aflTired?: boolean // 애리조나 가을 리그
 }
 
 const NEWS_LIMIT = 400
