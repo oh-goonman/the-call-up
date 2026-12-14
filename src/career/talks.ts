@@ -47,7 +47,7 @@ const playedToday = (world: World, day: number): boolean => {
 }
 
 /** 감독의 성적 대화 조건. 장기 조건이 맞으면 단기는 보지 않는다 */
-function formTalk(world: World, longOnly = false, log = clubLog(world)): Pending | null {
+export function formTalk(world: World, longOnly = false, log = clubLog(world)): Pending | null {
   const trait = persona(world, 'manager')
   const wait = (trait.patience - 0.5) * TALK.wait.patience + (npcOf(world, 'manager').trust - 50) / 50 * TALK.wait.trust
 
@@ -113,7 +113,7 @@ function directionTalk(world: World): Pending | null {
   return { topic: 'coach.direction', facts: `가장 약한 능력은 ${RATING_KO[weak]}, 가장 강한 능력은 ${RATING_KO[strong]}입니다.`, ctx: { weak, strong, days: directionGap(world, world.dayIndex) }, p: TALK.direction.p }
 }
 
-function techTalk(world: World): Pending | null {
+export function techTalk(world: World): Pending | null {
   const log = stintLog(world)
   if (log.length < TALK.minLog) return null
   const found = (rating: Rating, facts: string, sev: number): Pending => ({ topic: 'coach.tech', facts, ctx: { rating }, sev })
