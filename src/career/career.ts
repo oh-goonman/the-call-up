@@ -1,4 +1,5 @@
 import { LEVEL_NAME_KO, LEVELS, TEAMS, teamDisplayName, type Level } from '../data/teams'
+import { midReview } from './debut'
 import { canPlayAt } from '../sim/game'
 import type { TeamGameSide } from '../sim/game'
 import type { Player, Position } from '../sim/types'
@@ -196,7 +197,7 @@ export async function stepDay(world: World, action: MyAction, decisions: Decisio
   applyAction(world, action)
   const hadInjury = status().injury !== null
 
-  let report: DayReport | null = null
+  let report: DayReport | null = null, halfTime = false
   if (world.phase === 'season') {
     if (me.strategy === 'extend' && world.dayIndex >= AGENT_EXTEND_DAY && requestExtension(world).ok) note('offer', '에이전트가 구단에 연장 계약을 요청했습니다')
     const kind = world.schedule[world.dayIndex]?.kind
@@ -209,7 +210,7 @@ export async function stepDay(world: World, action: MyAction, decisions: Decisio
       told('드래프트 전체 1순위', picks[0])
       told(`드래프트 ${teamDisplayName(me.teamId, 'MLB')} 1라운드`, picks.find(p => p.teamId === me.teamId))
     }
-    if (kind === 'allstar') playAllStarGame(world)
+    if (kind === 'allstar') { playAllStarGame(world); halfTime = true }
   }
 
   let call = o.prepared?.call ?? undefined
@@ -276,6 +277,8 @@ export async function stepDay(world: World, action: MyAction, decisions: Decisio
       if (a.pick) { me.pendingOffer = a.pick; me.posOfferedAt = absDay(world); remember(world, 'manager', '포지션 변경·확대를 권함'); note('positionOffer', a.line || '감독이 포지션 변경을 권합니다', 'manager') }
     }
   }
+
+  if (world.phase === 'season' && !free) await midReview(world, decisions, halfTime)
 
   if (world.phase === 'season' && seedMinorPost(world)) note('postseason', `팀이 ${LEVEL_NAME_KO[me.level as Exclude<Level, 'MLB'>]} 포스트시즌에 진출했습니다`)
 

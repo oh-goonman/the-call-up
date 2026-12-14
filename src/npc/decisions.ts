@@ -5,7 +5,8 @@ import type { World } from '../career/world'
 import type { Router } from '../llm/route'
 import { statSheet } from '../career/perf'
 import { buildRequest, playerBrief } from './prompts'
-import { coachSchema, frontSchema, lineupSchema, mediaSchema, medicalSchema, negotiationSchema, parseCoach, parseFront, parseLineup, parseMedia, parseMedical, parseNegotiation, parsePosition, positionSchema } from './schemas'
+import { coachSchema, frontSchema, lineupSchema, mediaSchema, medicalSchema, negotiationSchema, parseCoach, parseFront, parseLineup, parseMedia, parseMedical, parseNegotiation, parsePosition, positionSchema, parseReview, reviewSchema } from './schemas'
+import { PLAN_NAME, ROLE_NAME } from '../career/role'
 
 /** LLM 결정을 시도하고, 못 쓰면(담당 없음·실패·검증 탈락) 규칙 결정을 쓴다. 정보를 전하는 대사는 LLM이 고른 값으로 틀을 채우고, 타순 대사만 LLM에게 받는다. */
 /** 선발을 정하는 AI에게는 선수마다 핵심 지표만 붙인다(전부 보내면 너무 길다) */
@@ -59,6 +60,13 @@ export function createNpcDecisions(world: World, router: Router, o: { fast?: boo
       const cands = ctx.candidates.map((c, i) => ({ index: i, ...c }))
       const r = await router.ask('manager', buildRequest(world, 'manager', { player: playerBrief(ctx.player), candidates: cands }, '후보 중 하나를 권하거나(index) 권하지 않으면 -1을 고르세요.', positionSchema(cands.length)), parsePosition(ctx.candidates), { fast })
       return r ? { ...r, line: r.pick ? lines.position(r.pick) : '' } : rule
+    },
+    async review(ctx) {
+      const rule = await ruleDecisions.review(ctx)
+      const named = (v: typeof ctx.now) => ({ role: ROLE_NAME[v.role], plan: PLAN_NAME[v.plan] })
+      const r = await router.ask('manager', buildRequest(world, 'manager', { player: playerBrief(ctx.player), stats: statSheet(world, ctx.player.id), now: named(ctx.now), proposed: named(ctx.next), why: rule.line },
+        '시즌 중 면담입니다. 선수의 기용 방침·육성 계획을 제안(proposed)대로 바꿀지(change) 정하고, 바꾼다면 선수에게 할 말을 한두 문장(line)으로 쓰세요.', reviewSchema), parseReview, { fast })
+      return withLine(r, rule, rule)
     },
     async lineup(ctx) {
       const rule = await ruleDecisions.lineup(ctx)

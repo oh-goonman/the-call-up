@@ -3,24 +3,25 @@ import { NAMES } from '../data/names'
 import { npcOf } from '../npc/state'
 import { createRng, hashSeed, pick, randInt } from '../sim/rng'
 import { queueChat, type Chat } from './chat'
-import { RATING_KO } from './decisions'
+import { RATING_KO, type Decisions } from './decisions'
+import { absDay } from './form'
 import { ADJACENT_SKILL, LEVEL_MEAN } from './generate'
 import { buildSideFrom, rotationOf } from './lineup'
 import { overall } from './overall'
-import { levelPerfBonus, perfBonus } from './perf'
-import type { Plan, Role } from './role'
-import { BACKUP_GAP, POSITION_KO } from './rules'
+import { levelPerfBonus } from './perf'
+import { activeRole, type Plan, type Role, type RoleState, type Why } from './role'
+import { BACKUP_GAP, MID_REVIEW, POSITION_KO } from './rules'
 import { weakestRatings } from './training'
 import { clubKey, type World } from './world'
 
-export type Reason = 'debut' | 'season' | 'moved' | 'promoted' | 'demoted' | 'waiver' | 'injury' | 'slump'
+export type Reason = 'debut' | 'season' | 'moved' | 'promoted' | 'demoted' | 'waiver' | 'injury' | 'slump' | 'review'
 type Verdict = { role: Role; plan: Plan }
 const v = (role: Role, plan: Plan): Verdict => ({ role, plan })
 
 const YOUNG = 23, VETERAN = 33, OLD = 36
 const GREAT = 6            // 레벨 평균 + 성적 보정이 이만큼이고 그 자리 1위면 전력 핵심
 const PERF_POINTS = 1.5    // 성적 점수(−4~4) 1점이 능력치 몇 점인가. 표본이 적으면 점수가 0에 가깝다
-const SLUMP = -2, DOMINANT = 2
+const DOMINANT = 2
 const TOP_ROUND = 3, BIG_BONUS_K = 1000
 
 const mates = (world: World) => world.clubs[clubKey(world.me.teamId, world.me.level)]
@@ -68,6 +69,50 @@ export function judge(world: World, reason: Reason): Verdict {
   return young ? v('prospect', 'develop') : p.age < 30 ? v('specialist', 'convert') : v('specialist', 'play')
 }
 
+/** 성적 흐름: 호조 1, 부진 −1, 그 사이 0 */
+function trendOf(world: World): number {
+  const score = levelPerfBonus(world, world.me.playerId)
+  return score >= MID_REVIEW.hot ? 1 : score <= MID_REVIEW.cold ? -1 : 0
+}
+/** 내 자리: 나보다 나은 경쟁자(투수는 선발 다섯 자리를 채울 만큼)가 있으면 1 */
+function standingOf(world: World): number {
+  const p = world.players[world.me.playerId], better = mates(world).filter(x => overall(x) > overall(p)).length
+  return Number(better >= (p.position === 'P' ? 5 : 1))
+}
+
+/** 시즌 중 평가. 진로를 바꾸는 얘기는 비시즌·이적 면담에서만 꺼낸다 */
+function judgeMid(world: World, why: Why, prev: RoleState): Verdict {
+  const cold = trendOf(world) < 0
+  let { role, plan } = judge(world, why === 'cold' ? 'slump' : 'season')
+  if (why === 'open' && role !== 'core') plan = 'play'
+  if (plan === 'convert') plan = cold ? 'rebuild' : prev.plan
+  return { role, plan }
+}
+
+/**
+ * 정규시즌의 하루가 끝날 때 부른다. 전반기 결산(half)이거나 흐름·자리가 한동안 달라져 있고, 새 평가가 지금과 다르면
+ * 감독(AI)에게 물어 다음 아침의 면담(me.due)을 잡는다.
+ */
+export async function midReview(world: World, decisions: Decisions, half: boolean): Promise<void> {
+  const { me } = world, role = activeRole(world)
+  if (!role || me.due || me.metTeam !== me.teamId || world.status[me.playerId].injury || me.chats?.some(c => c.topic === 'meet.team')) return
+  const today = absDay(world), trend = trendOf(world), standing = standingOf(world)
+  const club = clubKey(me.teamId, me.level), old = me.drift?.club === club ? me.drift : undefined
+  me.drift = { club, trend, trendDay: old?.trend === trend ? old.trendDay : today, standing, standingDay: old?.standing === standing ? old.standingDay : today }
+  // 방침만 있는 예전 저장은 지금을 기준으로 삼는다
+  role.day ??= today; role.trend ??= trend; role.standing ??= standing
+  const why: Why | null = half ? 'half'
+    : trend !== role.trend && today - me.drift.trendDay >= MID_REVIEW.formDays ? (trend > 0 ? 'hot' : trend < 0 ? 'cold' : 'calm')
+    : standing !== role.standing && today - me.drift.standingDay >= MID_REVIEW.standingDays ? (standing ? 'crowded' : 'open')
+    : null
+  if (!why || today - role.day < MID_REVIEW.holdDays || (role.mid ?? 0) >= MID_REVIEW.max) return
+  role.trend = trend; role.standing = standing
+  const next = judgeMid(world, why, role)
+  if (next.role === role.role && next.plan === role.plan) return
+  const answer = await decisions.review({ player: world.players[me.playerId], now: { role: role.role, plan: role.plan }, next, why, day: today })
+  if (answer.change) me.due = { ...next, why, line: answer.line }
+}
+
 /** 면담을 다시 할 까닭. 없으면 null */
 export function reviewReason(world: World): Reason | null {
   const { me } = world, role = me.role
@@ -77,7 +122,7 @@ export function reviewReason(world: World): Reason | null {
   if (role.year !== world.year) return 'season'
   const step = LEVELS.indexOf(me.level) - LEVELS.indexOf(role.level)
   if (step) return step > 0 ? 'promoted' : 'demoted'
-  return role.slump !== world.year && perfBonus(world, me.playerId) <= SLUMP ? 'slump' : null
+  return me.due ? 'review' : null
 }
 
 /** 구단이 어떻게 왔는지에 맞춘 감독의 첫마디. 내 소식의 문구로 가른다 */
@@ -91,9 +136,11 @@ function greeting(world: World): string {
 /** 감독 면담: 방침과 계획을 정해 알려 준다. hello를 주면 그 말로 시작한다 */
 export function queueMeeting(world: World, reason: Reason, hello = greeting(world)): Chat[] {
   const { me } = world, p = world.players[me.playerId], isP = p.position === 'P'
-  const verdict = judge(world, reason), slump = reason === 'slump' || perfBonus(world, p.id) <= SLUMP ? world.year : me.role?.slump
-  me.role = { ...verdict, teamId: me.teamId, level: me.level, year: world.year, ...(slump && { slump }) }
-  delete me.setback; delete me.review
+  const due = reason === 'review' ? me.due : undefined, old = me.role
+  const verdict: Verdict = due ? { role: due.role, plan: due.plan } : judge(world, reason)
+  const mid = (old?.year === world.year ? old.mid ?? 0 : 0) + Number(!!due)
+  me.role = { ...verdict, teamId: me.teamId, level: me.level, year: world.year, day: absDay(world), trend: trendOf(world), standing: standingOf(world), ...(mid && { mid }) }
+  delete me.setback; delete me.review; delete me.due
 
   const score = (x: typeof p) => `${x.name}(종합 ${Math.round(overall(x))})`, mine = `나(종합 ${Math.round(overall(p))})`
   const rival = isP ? undefined : mates(world)[0]
@@ -105,12 +152,12 @@ export function queueMeeting(world: World, reason: Reason, hello = greeting(worl
   const primary = p.position === 'DH' || p.position === 'P' ? '1B' : p.position
   const pos = Object.entries(ADJACENT_SKILL[primary]).sort((a, b) => b[1] - a[1])[0][0]
   const chat = queueChat(world, 'meet.team', `${versus}\n강점은 ${RATING_KO[strong]}, 약점은 ${RATING_KO[weak]}`, {
-    ...verdict, weak, pos,
+    ...verdict, weak, pos, ...(due && old?.plan === verdict.plan && { keep: 1 }), // 같은 계획의 효과는 다시 걸지 않는다
     // 화면의 좌우 상자
     head: isP ? '선발 투수진' : `${spot} 경쟁자`, rivals: rivals.map(x => `${x.name} · 종합 ${Math.round(overall(x))}`).join('\n'),
     me: `${p.name} · 종합 ${Math.round(overall(p))}`,
   })
-  chat.line = hello
+  chat.line = due?.line ?? hello
   return [chat]
 }
 

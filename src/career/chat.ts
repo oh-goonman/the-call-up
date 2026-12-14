@@ -9,7 +9,7 @@ import { addRisk } from './medical'
 import { openTalk } from './negotiation'
 import { addPopularity } from './style'
 import { serviceYears } from './roster'
-import { ARB_MIN_SERVICE, TALK } from './rules'
+import { ARB_MIN_SERVICE, MID_REVIEW, TALK } from './rules'
 import { addBoost } from './training'
 import { addNews, clubKey, type ClubKey, type Rating, type World } from './world'
 
@@ -88,10 +88,17 @@ export const TOPICS: Record<TopicId, Topic> = {
     { humble: { manager: 1, front: 1 }, confident: { pop: 3, front: 1, manager: -1 }, team: { pop: 1, manager: 1, front: 1 } }),
   'meet.team': {
     role: 'manager', title: '면담', light: false, cool: null,
-    options: opts(['follow', '확인', true]),
-    apply(w, { ctx }) {
+    // 진로를 바꾸는 일만 거절할 수 있다
+    options: (w, chat) => chat.ctx.plan === 'convert' && !chat.ctx.keep ? opts(['accept', '해 보겠습니다', true], ['stay', '지금 자리를 지키겠습니다'])() : opts(['follow', '확인', true])(),
+    apply(w, { ctx }, id) {
+      if (id === 'stay') { // 제 자리를 지키는 대신 눈 밖에 난다
+        adjustTrust(w, 'manager', N.refused)
+        if (w.me.role) w.me.role.plan = 'play'
+        addUsage(w, { sit: Array.from({ length: Math.ceil(MID_REVIEW.stayDays / D.sitEvery) }, (_, i) => until(w, i * D.sitEvery)) })
+        return
+      }
       adjustTrust(w, 'manager', N.accept)
-      startPlan(w, ctx.plan as Plan, ctx)
+      if (!ctx.keep) startPlan(w, ctx.plan as Plan, ctx)
     },
   },
   'usage.bench': {

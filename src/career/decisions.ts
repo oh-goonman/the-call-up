@@ -1,4 +1,5 @@
 import { LEVELS, type Level } from '../data/teams'
+import type { Plan, Role, Why } from './role'
 import type { Player, Position } from '../sim/types'
 import { LEVEL_MEAN } from './generate'
 import type { ManagerCall } from './lineup'
@@ -30,6 +31,8 @@ export type Decisions = {
   coachAdvice(ctx: { player: Player; weakest: Rating[] }): Promise<{ rating: Rating; line: string }>
   front(ctx: FrontContext): Promise<{ move: 'promote' | 'demote' | 'hold' | 'trade'; line: string }>
   positionAdvice(ctx: { player: Player; candidates: PositionCandidate[] }): Promise<{ pick: PositionCandidate | null; line: string }>
+  /** 시즌 중 재평가: 규칙이 낸 변경안(next)을 받아들일지와 감독이 할 말 */
+  review(ctx: { player: Player; now: { role: Role; plan: Plan }; next: { role: Role; plan: Plan }; why: Why; day: number }): Promise<{ change: boolean; line: string }>
   lineup(ctx: LineupCtx): Promise<ManagerCall & { line: string }>
   media(ctx: { tone: 'great' | 'bad'; summary: string; name: string; day: number }): Promise<{ popularityDelta: number }>
   negotiate(ctx: NegotiateCtx): Promise<{ action: 'accept' | 'counter'; salaryK: number; years: number; line: string }>
@@ -97,6 +100,11 @@ export const lines = {
   coach: (rating: Rating) => `${RATING_KO[rating]}부터 보강합시다. 다음 ${RATING_KO[rating]} 훈련 효과가 1.5배입니다.`,
   front: (move: keyof typeof FRONT, seed = 0) => turn(seed, FRONT[move]),
   position: (c: PositionCandidate) => `감독이 ${POSITION_KO[c.position]} ${c.kind === 'change' ? '포지션 변경' : '연습'}을 권합니다`,
+  review: (why: Why) => ({
+    half: '전반기를 돌아보고 앞으로의 계획을 다시 잡아 봤습니다.', hot: '한 달 넘게 좋은 모습이라 생각을 바꿨습니다.',
+    cold: '한 달 넘게 힘든 흐름이라 방향을 다시 잡아야겠습니다.', calm: '흐름이 돌아왔으니 계획을 다시 잡아 봅시다.',
+    open: '자리 사정이 달라졌습니다. 기회를 잡아 보세요.', crowded: '자리 경쟁이 치열해졌습니다. 이렇게 가겠습니다.',
+  })[why],
   negotiate: (action: 'accept' | 'counter', t: { salaryK: number; years: number }) =>
     action === 'accept' ? '좋습니다. 그 조건으로 합시다.' : `저희는 ${t.years}년, 연 ${Math.round(t.salaryK / 10)}만 달러를 제안합니다.`,
 }
@@ -119,6 +127,9 @@ export const ruleDecisions: Decisions = {
   async positionAdvice({ candidates }) {
     const pick = candidates[0] ?? null
     return { pick, line: pick ? lines.position(pick) : '' }
+  },
+  async review({ why }) {
+    return { change: true, line: lines.review(why) }
   },
   async lineup() {
     return { swaps: [], order: null, starterId: null, plan: null, line: '' } // 대체 규칙: 규칙 라인업·계획 그대로

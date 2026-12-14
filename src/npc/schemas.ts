@@ -52,6 +52,12 @@ export const parsePosition = (candidates: PositionCandidate[]) => (raw: unknown)
   return { pick: raw.pickIndex === -1 ? null : candidates[raw.pickIndex], line: lineOf(raw) }
 }
 
+export const reviewSchema: JsonSchema = {
+  type: 'object', properties: { change: { type: 'boolean' }, line: { type: 'string' } }, required: ['change'],
+}
+export const parseReview = (raw: unknown): { change: boolean; line: string } | null =>
+  isObj(raw) && typeof raw.change === 'boolean' ? { change: raw.change, line: lineOf(raw) } : null
+
 export const mediaSchema = (tone: 'great' | 'bad'): JsonSchema => ({
   type: 'object', properties: { popularityDelta: { type: 'integer', minimum: tone === 'bad' ? -5 : 0, maximum: tone === 'bad' ? 0 : 5 } }, required: ['popularityDelta'],
 })
