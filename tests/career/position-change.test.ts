@@ -1,0 +1,69 @@
+import { expect, test } from 'vitest'
+import { buildSide } from '../../src/career/lineup'
+import { acceptCandidate, requestPosition } from '../../src/career/positions'
+import { trainablePositions } from '../../src/career/training'
+import { clubKey, type World } from '../../src/career/world'
+import type { FieldPosition } from '../../src/sim/types'
+import { newWorld, playedLog } from './fixtures'
+
+const shortstop = () => newWorld(1, { position: 'SS', age: 23 })
+const me = (w: World) => w.players[w.me.playerId]
+const move = (w: World, kind: 'change' | 'expand', position: FieldPosition) => acceptCandidate(w, w.me.playerId, { kind, position, reason: 'opportunity' })
+const can = (w: World) => trainablePositions(me(w), w.status[w.me.playerId].practice)
+
+test('변경하면 버린 포지션은 60이 되어 훈련에서 빠지고, 돌아갈 때는 60에서 시작한다', () => {
+  const w = shortstop()
+  move(w, 'change', '2B')
+  expect([me(w).position, me(w).posSkill!.SS, me(w).posSkill!['2B']]).toEqual(['2B', 60, 80]) // 가까운 자리는 높게 시작
+  expect(can(w)).toEqual(['2B'])
+  me(w).posSkill!['2B'] = 100
+  move(w, 'change', 'SS')
+  expect([me(w).position, me(w).posSkill!.SS, me(w).posSkill!['2B']]).toEqual(['SS', 60, 60])
+  expect(can(w)).toEqual(['SS'])
+})
+
+test('먼 자리로 바꾸면 40, 확대는 가까워도 60부터', () => {
+  const far = shortstop(); move(far, 'change', 'CF')
+  expect(me(far).posSkill!.CF).toBe(40)
+  const w = shortstop(); move(w, 'expand', '2B')
+  expect([me(w).position, me(w).posSkill!.SS, me(w).posSkill!['2B']]).toEqual(['SS', 80, 60])
+  expect(can(w)).toEqual(['2B', 'SS'])
+})
+
+test('확대로 익힌 자리는 변경해도 남고, 그 자리로 변경 요청도 할 수 있다', () => {
+  const w = shortstop(); w.phase = 'offseason'
+  move(w, 'expand', '3B'); me(w).posSkill!['3B'] = 75; w.status[w.me.playerId].practice = []
+  expect(requestPosition(w, w.me.playerId, 'change', '3B')).toEqual({ ok: true })
+  expect([me(w).position, me(w).posSkill!['3B'], me(w).posSkill!.SS]).toEqual(['3B', 75, 60])
+})
+
+/** 나보다 훨씬 나은 선수들 사이 */
+function weak(w: World) {
+  for (const id of w.clubs[clubKey(w.me.teamId, w.me.level)]) if (w.players[id].position !== 'P' && id !== w.me.playerId)
+    for (const k of Object.keys(w.players[id].bat)) (w.players[id].bat as unknown as Record<string, number>)[k] = 70
+}
+const spot = (w: World) => buildSide(w, w.me.teamId, w.me.level, 1).lineup.find(s => s.player.id === w.me.playerId)?.position ?? null
+const gamesAgo = (w: World, pos: FieldPosition, others: number) => {
+  playedLog(w, others + 1, { started: false, played: false })
+  Object.assign(w.me.log![0], { started: true, played: true, pos })
+}
+
+test('변경한 자리가 덜 익었으면 두 경기에 한 번은 선발', () => {
+  const w = shortstop(); weak(w); move(w, 'change', 'CF')
+  expect(spot(w)).toBe('CF')
+  gamesAgo(w, 'CF', 0); expect(spot(w)).toBeNull()
+  gamesAgo(w, 'CF', 1); expect(spot(w)).toBe('CF')
+  w.status[w.me.playerId].fatigue = 90; expect(spot(w)).toBeNull() // 지치면 보장하지 않는다
+})
+
+test('확대 연습 자리는 다섯 경기에 한 번 선발', () => {
+  const w = shortstop(); weak(w); move(w, 'expand', '2B')
+  gamesAgo(w, '2B', 3); expect(spot(w)).toBeNull()
+  gamesAgo(w, '2B', 4); expect(spot(w)).toBe('2B')
+})
+
+test('70을 넘어도 80까지는 선발 보장이 이어진다', () => {
+  const w = shortstop(); weak(w); move(w, 'change', 'CF')
+  me(w).posSkill!.CF = 75; w.status[w.me.playerId].practice = []
+  expect(spot(w)).toBe('CF')
+})

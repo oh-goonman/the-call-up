@@ -1,11 +1,11 @@
 import { LEVELS, type Level } from '../data/teams'
 import { canPlayAt, effectiveFielding, type LineupSpot, type TeamGameSide } from '../sim/game'
 import { defaultPlan, validatePlan, type GamePlan, type PlanRoster } from '../sim/plan'
-import type { FieldPosition, Player } from '../sim/types'
-import { absDay } from './form'
+import { type FieldPosition, type Player } from '../sim/types'
+import { absDay, clubLog } from './form'
 import { perfBonus, recentBonus } from './perf'
 import { hitterValue, pitcherValue } from './overall'
-import { DECLINED_BENCH_EVERY, ROTATION_SIZE, TRUST_BONUS_MAX, LINEUP_FORM_WEIGHT } from './rules'
+import { DECLINED_BENCH_EVERY, GAME_SKILL_CAP, REPS_EVERY, ROTATION_SIZE, TRUST_BONUS_MAX, LINEUP_FORM_WEIGHT } from './rules'
 import { clubKey, type UsageMod, type World } from './world'
 
 export const REST_FATIGUE = 90
@@ -22,6 +22,18 @@ export const rotationOf = (world: World, ids: string[], skip?: string): Player[]
 export function sitsToday(world: World, teamId: string, day: number): boolean {
   const { me } = world
   return me.bench?.year === world.year && me.bench.club === clubKey(me.teamId, me.level) && teamId === me.teamId && day % DECLINED_BENCH_EVERY === 0
+}
+
+/** 덜 익은 자리에서 뛸 기회: 감독이 오늘 내 선수를 선발로 세워야 하는 자리. 내 클럽 경기가 아니면 null */
+function repsSpot(world: World, ids: string[], teamId: string): FieldPosition | null {
+  const { me } = world, p = world.players[me.playerId]
+  // 승격 판단처럼 다른 명단으로 짜 보는 라인업에는 적용하지 않는다
+  if (!p.posSkill || teamId !== me.teamId || ids !== world.clubs[clubKey(me.teamId, me.level)]) return null
+  const log = clubLog(world).filter(e => !e.sat)
+  const due = (pos: FieldPosition, every: number) => !log.slice(1 - every).some(e => e.started && e.pos === pos)
+  const primary = FILL_ORDER.find(x => x === p.position)
+  if (primary && p.posSkill[primary] < GAME_SKILL_CAP && due(primary, REPS_EVERY.primary)) return primary
+  return world.status[p.id].practice.find(x => x !== p.position && due(x, REPS_EVERY.practice)) ?? null
 }
 
 /** 내 클럽 라인업에 그날 적용되는 출전 조정. 다른 클럽이나 올스타면 모두 꺼진 값 */
@@ -85,6 +97,8 @@ export function buildSideFrom(world: World, ids: string[], teamId: string, day: 
   const must = use.start ? healthy.find(p => p.id === myId) : undefined
   if (must && !pool.includes(must)) pool = [...pool, must]
 
+  const mine = pool.find(p => p.id === myId && st(p).fatigue < REST_FATIGUE && !injured(p))
+  const reps = mine && !sitsMe ? repsSpot(world, ids, teamId) : null
   const left = [...pool]
   const taken = (p: Player) => left.splice(left.indexOf(p), 1)
   const placed: { player: Player; position: LineupSpot['position'] }[] = []
@@ -93,9 +107,9 @@ export function buildSideFrom(world: World, ids: string[], teamId: string, day: 
     // 포지션을 바꾼 내 선수는 익히는 중인 새 주 포지션에도 선다
     const learning = (p: Player) => p.id === myId && p.position === pos && (p.posSkill?.[pos as FieldPosition] ?? 0) > 0
     // 내 주 포지션 차례가 남았으면 다른 자리에는 먼저 세우지 않는다(옮긴 자리에서 뛰게)
-    const saved = (p: Player) => p.id === myId && p.position !== pos && FILL_ORDER.indexOf(p.position as FieldPosition) > FILL_ORDER.indexOf(pos)
+    const saved = (p: Player) => p.id === myId && (reps ? pos !== reps : p.position !== pos && FILL_ORDER.indexOf(p.position as FieldPosition) > FILL_ORDER.indexOf(pos))
     const able = left.filter(p => (practiceDay && st(p).practice.includes(pos)) || (!saved(p) && (canPlayAt(p, pos) || learning(p))))
-    const p = able.length ? maxBy(able, x => value(x) + 0.3 * effectiveFielding(x, pos)) : maxBy(left, x => x.posSkill?.[pos] ?? 0) // 비상 배치
+    const p = pos === reps ? mine! : able.length ? maxBy(able, x => value(x) + 0.3 * effectiveFielding(x, pos)) : maxBy(left, x => x.posSkill?.[pos] ?? 0) // 비상 배치
     taken(p); placed.push({ player: p, position: pos })
   }
   const dh = maxBy(left, value); taken(dh); placed.push({ player: dh, position: 'DH' })
@@ -224,7 +238,7 @@ export function applyManagerCall(world: World, side: TeamGameSide, day: number, 
   const sub = (id: string) => side.bench.find(p => p.id === id)!
   const { swaps } = call // 하나라도 어긋나면 교체 전체를 버린다
   const ok = new Set(swaps.map(s => s.outId)).size === swaps.length && new Set(swaps.map(s => s.inId)).size === swaps.length
-    && !(use.start && swaps.some(s => s.outId === myId))
+    && !((use.start || repsSpot(world, clubIds(world, side, ids), side.teamId) !== null) && swaps.some(s => s.outId === myId))
     && swaps.every(s => benchIds.includes(s.inId) && spot(s.outId) !== undefined && canPlayAt(sub(s.inId), spot(s.outId)!.position))
   if (ok) {
     lineup = lineup.map(x => { const s = swaps.find(w => w.outId === x.player.id); return s ? { ...x, player: sub(s.inId) } : x })

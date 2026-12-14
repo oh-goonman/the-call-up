@@ -1,7 +1,7 @@
 import { ELIGIBLE_SKILL, type FieldPosition, type Player } from '../sim/types'
 import { ADJACENT_SKILL } from './generate'
 import { hitterValue } from './overall'
-import { CONVERT_SKILL, POSITION_KO } from './rules'
+import { ABANDONED_SKILL, CONVERT_SKILL, EXPAND_START_CAP, POSITION_KO } from './rules'
 import { addNews, clubKey, clubOf, type World } from './world'
 
 export type PositionCandidate = { kind: 'change' | 'expand'; position: FieldPosition; reason: 'blocked' | 'misfit' | 'opportunity' }
@@ -51,14 +51,28 @@ export function positionCandidates(world: World, playerId: string): PositionCand
   return out.filter(c => { const k = `${c.kind}:${c.position}`; if (seen.has(k)) return false; seen.add(k); return true }).slice(0, 3)
 }
 
+/** 새 자리의 시작 숙련도: 해 본 자리는 남은 값, 처음이면 지금 주 포지션에서 가까운 만큼 */
+function startSkill(p: Player, to: FieldPosition): number {
+  const cur = p.posSkill![to]
+  if (cur >= CONVERT_SKILL) return cur
+  const near = p.position === 'DH' || p.position === 'P' ? undefined : ADJACENT_SKILL[p.position][to]
+  return Math.max(cur, near ?? CONVERT_SKILL)
+}
+
 export function acceptCandidate(world: World, playerId: string, c: PositionCandidate): void {
   const p = world.players[playerId], st = world.status[playerId]
   if (c.kind === 'change') {
+    const old = p.position
+    p.posSkill![c.position] = startSkill(p, c.position)
     p.position = c.position
-    p.posSkill![c.position] = Math.max(p.posSkill![c.position], CONVERT_SKILL) // 낮게 시작해 경기와 훈련으로 는다
-    st.practice = st.practice.filter(x => x !== c.position)
+    // 버린 자리는 잊어 간다
+    if (old !== 'DH' && old !== 'P') p.posSkill![old] = Math.min(p.posSkill![old], ABANDONED_SKILL)
+    st.practice = st.practice.filter(x => x !== c.position && x !== old)
     if (p.posSkill![c.position] < ELIGIBLE_SKILL) st.practice.push(c.position)
-  } else if (!st.practice.includes(c.position)) st.practice.push(c.position)
+  } else {
+    p.posSkill![c.position] = Math.max(p.posSkill![c.position], Math.min(startSkill(p, c.position), EXPAND_START_CAP))
+    if (!st.practice.includes(c.position)) st.practice.push(c.position)
+  }
   if (playerId === world.me.playerId) {
     world.me.pendingOffer = null
     addNews(world, c.kind === 'change' ? `${POSITION_KO[c.position]}로 포지션을 바꿨습니다` : `${POSITION_KO[c.position]} 연습을 시작합니다`, undefined, c.kind === 'change')
@@ -71,7 +85,7 @@ export function requestPosition(world: World, playerId: string, kind: 'change' |
   if (world.phase !== 'offseason') return { ok: false, reason: '포지션 요청은 비시즌에만 할 수 있습니다' }
   if (p.position === 'P' || !p.posSkill) return { ok: false, reason: '투수는 포지션을 바꿀 수 없습니다' }
   if (p.position === position) return { ok: false, reason: '이미 그 포지션입니다' }
-  if (p.posSkill[position] >= ELIGIBLE_SKILL) return { ok: false, reason: '이미 소화할 수 있는 포지션입니다' }
+  if (kind === 'expand' && p.posSkill[position] >= ELIGIBLE_SKILL) return { ok: false, reason: '이미 소화할 수 있는 포지션입니다' }
   if (p.posSkill[position] < MIN_REQUEST && !(p.position !== 'DH' && position in ADJACENT_SKILL[p.position])) return { ok: false, reason: '그 포지션에는 아직 기본기가 부족합니다' }
   acceptCandidate(world, playerId, { kind, position, reason: 'opportunity' })
   return { ok: true }

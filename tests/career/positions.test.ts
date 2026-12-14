@@ -64,11 +64,11 @@ test('주전이면(가치 1위) 확대 후보가 없다', () => {
   me.posSkill!.LF = 60
   expect(positionCandidates(w, me.id).some(x => x.kind === 'expand')).toBe(false)
 })
-test('변경 수락: 주 포지션이 바뀌고 더 높은 숙련도는 그대로, 이전 포지션 숙련도는 유지', () => {
+test('변경 수락: 주 포지션이 바뀌고 더 높은 숙련도는 그대로, 버린 포지션은 60이 된다', () => {
   const { w, me } = flat()
   me.posSkill!.LF = 55; w.status[me.id].practice = ['LF']; w.me.pendingOffer = { kind: 'change', position: 'LF', reason: 'blocked' }
   acceptCandidate(w, me.id, { kind: 'change', position: 'LF', reason: 'blocked' })
-  expect(me.position).toBe('LF'); expect(me.posSkill!.LF).toBe(55); expect(me.posSkill!.SS).toBe(100)
+  expect(me.position).toBe('LF'); expect(me.posSkill!.LF).toBe(55); expect(me.posSkill!.SS).toBe(60)
   expect(w.status[me.id].practice).toEqual(['LF']); expect(w.me.pendingOffer).toBeNull()
 })
 test('확대 수락 + 수비 훈련 → 숙련도 70 이상이면 가능 포지션이 되고 연습 목록에서 빠진다', () => {

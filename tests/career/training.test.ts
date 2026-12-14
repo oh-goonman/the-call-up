@@ -62,12 +62,12 @@ test('수비 훈련은 연습 포지션 숙련도를 올리고 70이 되면 연�
   me(w).posSkill!['2B'] = 69.5; st(w).practice = ['2B']
   applyAction(w, { kind: 'fielding' })
   expect(st(w).exp).toEqual({ fielding: 4, arm: 2 }); expect(st(w).fatigue).toBe(8)
-  expect(me(w).posSkill!['2B']).toBe(70); expect(st(w).practice).toEqual([])
+  expect(me(w).posSkill!['2B']).toBe(71); expect(st(w).practice).toEqual([])
   expect(w.news.at(-1)!.text).toContain('2루수 포지션 가능')
   st(w).practice = ['LF']
   const before = me(w).posSkill!['LF']
   applyAction(w, { kind: 'fielding', position: 'LF' })
-  expect(me(w).posSkill!.LF).toBe(before + 0.5)
+  expect(me(w).posSkill!.LF).toBe(before + 1.5)
 })
 test('weakestRatings: 낮은 순, 투수는 투구 능력치', () => {
   const w = newWorld(1, pitcherInput)

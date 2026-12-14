@@ -26,31 +26,31 @@ test('숙련도가 0이어도 인접 포지션은 권유·요청할 수 있다',
 
 const convert = () => {
   const w = newWorld(1, { position: 'SS', age: 23 }), me = w.players[w.me.playerId]
-  acceptCandidate(w, me.id, { kind: 'change', position: '2B', reason: 'blocked' })
+  acceptCandidate(w, me.id, { kind: 'change', position: 'CF', reason: 'blocked' }) // 유격수에게 먼 자리라 40에서 시작한다
   return { w, me }
 }
 
 test('포지션을 바꾸면 낮은 숙련도 40에서 시작해 연습 대상이 된다', () => {
   const { w, me } = convert()
-  expect(me.posSkill!['2B']).toBe(40)
-  expect(w.status[me.id].practice).toEqual(['2B'])
+  expect(me.posSkill!.CF).toBe(40)
+  expect(w.status[me.id].practice).toEqual(['CF'])
 })
 
 test('익히는 중인 새 주 포지션에도 감독은 나를 선발로 세울 수 있다', () => {
   const { w, me } = convert()
   me.bat = { contact: 99, power: 99, eye: 99, speed: 99, fielding: 99, arm: 99 }
   const side = buildSide(w, w.me.teamId, w.me.level, 1)
-  expect(side.lineup.find(s => s.player.id === me.id)?.position).toBe('2B')
+  expect(side.lineup.find(s => s.player.id === me.id)?.position).toBe('CF')
 })
 
-test('새 포지션은 선발로 뛸 때마다 0.25, 수비 훈련마다 0.5씩 늘고 80까지만 경기로 는다', () => {
+test('새 포지션은 선발로 뛸 때마다 0.5, 수비 훈련마다 1.5씩 늘고 80까지만 경기로 는다', () => {
   const { w, me } = convert()
   applyAction(w, { kind: 'fielding' })
-  expect(me.posSkill!['2B']).toBe(40.5)
-  gainPosSkill(w, '2B', 0.25)
-  expect(me.posSkill!['2B']).toBe(40.75)
-  for (let i = 0; i < 117; i++) gainPosSkill(w, '2B', 0.25)
-  expect([me.posSkill!['2B'], w.status[me.id].practice]).toEqual([70, []])
+  expect(me.posSkill!.CF).toBe(41.5)
+  gainPosSkill(w, 'CF', 0.5)
+  expect(me.posSkill!.CF).toBe(42)
+  for (let i = 0; i < 56; i++) gainPosSkill(w, 'CF', 0.5)
+  expect([me.posSkill!.CF, w.status[me.id].practice]).toEqual([70, []])
 })
 
 test('선발로 나간 경기에서 그 자리의 숙련도가 오른다', async () => {
@@ -59,10 +59,10 @@ test('선발로 나간 경기에서 그 자리의 숙련도가 오른다', async
   let starts = 0
   for (let i = 0; i < 20; i++) {
     const r = await stepDay(w, { kind: 'rest' }, ruleDecisions, { fast: true })
-    for (const g of [r.report?.myGame, r.report?.myGame2]) if (g?.started && g.pos === '2B') starts++
+    for (const g of [r.report?.myGame, r.report?.myGame2]) if (g?.started && g.pos === 'CF') starts++
   }
   expect(starts).toBeGreaterThan(0)
-  expect(me.posSkill!['2B']).toBe(40 + starts * 0.25)
+  expect(me.posSkill!.CF).toBe(40 + starts * 0.5)
 })
 
 test('AI 없이도 감독이 권유하고, 45일 안에는 다시 권하지 않는다', async () => {
