@@ -9,62 +9,87 @@ export type PaMods = Partial<{
 export type StyleEffect = {
   nameKo: string
   originalKo: string
+  descKo: string   // 선택 목록에 보여 주는 설명
   ratings?: Partial<Record<BatRating | PitchRating, number>>
   dist?: Partial<BattedBallDist>
   pa?: PaMods
   clutch?: PaMods
+  injury?: number   // 부상 확률 배수
 }
 
 export const BASE_DIST: BattedBallDist = { GB: 0.43, LD: 0.21, FB: 0.27, PU: 0.09, pull: 0.4 }
 
-type Table<S> = { [K in keyof S]: Record<S[K] & string, StyleEffect> }
+type Table<S> = { [K in keyof S]-?: Record<NonNullable<S[K]> & string, StyleEffect> }
 
 export const BATTER_STYLES: Table<BatterStyles> = {
   s1: {
-    power: { nameKo: '장타형', originalKo: '장타·배럴 생산형', ratings: { power: 8, contact: -8 },
+    power: { nameKo: '장타형', descKo: '큰 스윙으로 담장을 노리는 타자', originalKo: '장타·배럴 생산형', ratings: { power: 8, contact: -8 },
       dist: { GB: 0.37, LD: 0.2, FB: 0.33, PU: 0.1, pull: 0.48 } },
-    contact: { nameKo: '컨택형', originalKo: '컨택·스프레이 히터형', ratings: { contact: 8, power: -8 },
+    contact: { nameKo: '컨택형', descKo: '공을 정확히 맞혀 사방으로 보내는 타자', originalKo: '컨택·스프레이 히터형', ratings: { contact: 8, power: -8 },
       dist: { GB: 0.45, LD: 0.24, FB: 0.24, PU: 0.07, pull: 0.32 } },
-    eye: { nameKo: '선구안형', originalKo: '선구안·커트 특화형', ratings: { eye: 8, power: -4, speed: -4 },
+    eye: { nameKo: '선구안형', descKo: '공을 끝까지 보고 고르는 타자', originalKo: '선구안·커트 특화형', ratings: { eye: 8, power: -4, speed: -4 },
       pa: { bb: 1.15, k: 0.95, pitches: 1.1 } },
-    gap: { nameKo: '갭히터', originalKo: '라인드라이브·갭 히터형', ratings: { eye: -8, power: -8, contact: 8, speed: 8 },
+    gap: { nameKo: '갭히터', descKo: '낮고 빠른 타구로 외야 사이를 가르는 타자', originalKo: '라인드라이브·갭 히터형', ratings: { eye: -8, power: -8, contact: 8, speed: 8 },
       dist: { GB: 0.41, LD: 0.25, FB: 0.27, PU: 0.07, pull: 0.38 }, pa: { hr: 0.95 } },
   },
   s2: {
-    firstPitch: { nameKo: '초구공략', originalKo: '적극적 초구 공략형', pa: { bb: 0.9, k: 0.9, pitches: 0.9 } },
-    grind: { nameKo: '끈질김', originalKo: '투수 괴롭히기·투구수 유도형', pa: { pitches: 1.15, k: 1.05, bb: 1.1 } },
-    speed: { nameKo: '기동력', originalKo: '기동력·작전 연계형', pa: { steal: 1.15, tactic: 1.1, advance: 1.1, dp: 0.9, hard: 0.95 } },
-    guess: { nameKo: '노림수', originalKo: '노림수·존 설정형' },
+    firstPitch: { nameKo: '초구공략', descKo: '초구부터 과감하게 휘두릅니다', originalKo: '적극적 초구 공략형', pa: { bb: 0.9, k: 0.9, pitches: 0.9 } },
+    grind: { nameKo: '끈질김', descKo: '파울로 버티며 투수를 괴롭힙니다', originalKo: '투수 괴롭히기·투구수 유도형', pa: { pitches: 1.15, k: 1.05, bb: 1.1 } },
+    speed: { nameKo: '작전수행', descKo: '벤치의 작전을 잘 해냅니다', originalKo: '작전 연계형', pa: { tactic: 1.1, dp: 0.9, hard: 0.95 } },
+    guess: { nameKo: '노림수', descKo: '원하는 공을 정해 두고 기다립니다', originalKo: '노림수·존 설정형' },
   },
   s3: {
-    clutch: { nameKo: '해결사', originalKo: '한 방 해결사형', clutch: { hr: 1.1, hard: 1.1, k: 1.1 } },
-    teamBatting: { nameKo: '팀배팅', originalKo: '팀 배팅·진루타형', clutch: { advance: 1.1, sacFly: 1.1, dp: 0.9, hr: 0.9 } },
-    oppo: { nameKo: '밀어치기', originalKo: '밀어치기·컨택 집중형', clutch: { k: 0.9, hit: 1.05, hr: 0.9 } },
-    calm: { nameKo: '침착형', originalKo: '침착한 볼넷 유도형', clutch: { bb: 1.1, k: 0.9, hard: 0.95 } },
+    clutch: { nameKo: '해결사', descKo: '승부처에서 한 방을 노립니다', originalKo: '한 방 해결사형', clutch: { hr: 1.1, hard: 1.1, k: 1.1 } },
+    teamBatting: { nameKo: '팀배팅', descKo: '승부처에서 팀에 필요한 타격을 합니다', originalKo: '팀 배팅·진루타형', clutch: { advance: 1.1, sacFly: 1.1, dp: 0.9, hr: 0.9 } },
+    oppo: { nameKo: '밀어치기', descKo: '승부처에서 욕심 없이 맞히는 데 집중합니다', originalKo: '밀어치기·컨택 집중형', clutch: { k: 0.9, hit: 1.05, hr: 0.9 } },
+    calm: { nameKo: '침착형', descKo: '승부처에서도 서두르지 않습니다', originalKo: '침착한 볼넷 유도형', clutch: { bb: 1.1, k: 0.9, hard: 0.95 } },
+  },
+  s5: {
+    gamble: { nameKo: '도박형', descKo: '몸을 던지는 수비와 과감한 주루를 즐깁니다', originalKo: '호수비와 과감한 주루 · 실패하면 크게 잃음', pa: { steal: 1.3 } },
+    steady: { nameKo: '안정형', descKo: '무리하지 않고 확실하게 처리합니다', originalKo: '장타를 덜 내주고 확실할 때만 뜀', pa: { steal: 0.7 } },
+    balanced: { nameKo: '밸런스형', descKo: '상황에 맞춰 수비하고 뜁니다', originalKo: '보정 없음' },
   },
 }
 
 export const PITCHER_STYLES: Table<PitcherStyles> = {
   s1: {
-    power: { nameKo: '파워피처', originalKo: '강속구 압도형', ratings: { velocity: 8, stuff: 4, control: -8, movement: -4 },
+    power: { nameKo: '파워피처', descKo: '강속구로 타자를 힘으로 누릅니다', originalKo: '강속구 압도형', ratings: { velocity: 8, stuff: 4, control: -8, movement: -4 },
       dist: { GB: 0.37, LD: 0.21, FB: 0.32, PU: 0.1, pull: 0.4 } },
-    command: { nameKo: '제구파', originalKo: '무브먼트·제구형', ratings: { control: 8, movement: 8, velocity: -8, stamina: -8 } },
-    funky: { nameKo: '변칙파', originalKo: '변칙·타이밍 뺏기형', ratings: { movement: 4, velocity: -4 }, pa: { weak: 1.2 } },
-    groundball: { nameKo: '땅볼형', originalKo: '땅볼 유도형', ratings: { movement: 8, stuff: -4, velocity: -4 },
+    command: { nameKo: '제구파', descKo: '원하는 곳에 던지는 투수', originalKo: '무브먼트·제구형', ratings: { control: 8, movement: 8, velocity: -8, stamina: -8 } },
+    funky: { nameKo: '변칙파', descKo: '낯선 폼과 타이밍으로 타자를 흔듭니다', originalKo: '변칙·타이밍 뺏기형', ratings: { movement: 4, velocity: -4 }, pa: { weak: 1.2 } },
+    groundball: { nameKo: '땅볼형', descKo: '낮게 던져 땅볼을 끌어냅니다', originalKo: '땅볼 유도형', ratings: { movement: 8, stuff: -4, velocity: -4 },
       dist: { GB: 0.51, LD: 0.2, FB: 0.22, PU: 0.07, pull: 0.4 }, pa: { hr: 0.9, weak: 1.1 } },
-    flyball: { nameKo: '뜬공형', originalKo: '뜬공 유도형', ratings: {},
+    flyball: { nameKo: '뜬공형', descKo: '높은 공으로 뜬공을 끌어냅니다', originalKo: '뜬공 유도형', ratings: {},
       dist: { GB: 0.35, LD: 0.2, FB: 0.33, PU: 0.12, pull: 0.4 }, pa: { hit: 0.95, hr: 1.1 } },
   },
   s2: {
-    aggressive: { nameKo: '공격형', originalKo: '공격적 초구 스트라이크형', pa: { bb: 0.9, pitches: 0.9, hit: 1.05 } },
-    cat: { nameKo: '수싸움', originalKo: '유인구·수싸움형', pa: { k: 1.1, bb: 1.1, pitches: 1.1 } },
-    contact: { nameKo: '맞춰잡기', originalKo: '맞춰잡기·투구수 절약형', pa: { k: 0.9, pitches: 0.9 } },
-    maxEffort: { nameKo: '전력투구', originalKo: '전력투구·단기전형', pa: { ratingDelta: 3, pitches: 1.15 } },
+    aggressive: { nameKo: '공격형', descKo: '초구부터 스트라이크를 던집니다', originalKo: '공격적 초구 스트라이크형', pa: { bb: 0.9, pitches: 0.9, hit: 1.05 } },
+    cat: { nameKo: '수싸움', descKo: '유인구와 볼 배합으로 타자와 겨룹니다', originalKo: '유인구·수싸움형', pa: { k: 1.1, bb: 1.1, pitches: 1.1 } },
+    contact: { nameKo: '맞춰잡기', descKo: '치게 해서 빨리 잡아냅니다', originalKo: '맞춰잡기·투구수 절약형', pa: { k: 0.9, pitches: 0.9 } },
+    maxEffort: { nameKo: '전력투구', descKo: '공 하나하나에 힘을 다합니다', originalKo: '전력투구·단기전형', pa: { ratingDelta: 3, pitches: 1.15 } },
   },
   s3: {
-    strikeout: { nameKo: '정면승부', originalKo: '탈삼진 정면승부형', clutch: { k: 1.1, hr: 1.1 } },
-    doublePlay: { nameKo: '병살유도', originalKo: '병살 유도·땅볼 집중형', clutch: { dp: 1.15, k: 0.95 } },
-    mind: { nameKo: '심리전', originalKo: '템포 조절·심리전형', clutch: { ratingDelta: -4, pitches: 1.1 } },
-    calculated: { nameKo: '계산형', originalKo: '최소 실점·계산적 승부형', clutch: { bb: 1.1, hr: 0.9, hard: 0.95 } },
+    strikeout: { nameKo: '정면승부', descKo: '위기에서도 피하지 않고 삼진을 노립니다', originalKo: '탈삼진 정면승부형', clutch: { k: 1.1, hr: 1.1 } },
+    doublePlay: { nameKo: '병살유도', descKo: '위기에서 땅볼로 병살을 노립니다', originalKo: '병살 유도·땅볼 집중형', clutch: { dp: 1.15, k: 0.95 } },
+    mind: { nameKo: '심리전', descKo: '템포를 바꿔 가며 타자의 마음을 흔듭니다', originalKo: '템포 조절·심리전형', clutch: { ratingDelta: -4, pitches: 1.1 } },
+    calculated: { nameKo: '계산형', descKo: '실점을 줄이는 길을 따져 가며 던집니다', originalKo: '최소 실점·계산적 승부형', clutch: { bb: 1.1, hr: 0.9, hard: 0.95 } },
   },
+  s5: {
+    fastball: { nameKo: '패스트볼 계열', descKo: '직구와 그 변형을 주무기로 삼습니다', originalKo: '삼진↑ · 피홈런↑', pa: { k: 1.07, hr: 1.1 } },
+    breaking: { nameKo: '브레이킹볼 계열', descKo: '슬라이더·커브 같은 휘는 공을 주무기로 삼습니다', originalKo: '승부처 삼진↑ · 볼넷과 부상↑', pa: { bb: 1.11 }, clutch: { k: 1.12 }, injury: 1.15 },
+    offspeed: { nameKo: '오프스피드 계열', descKo: '체인지업 같은 느린 공을 주무기로 삼습니다', originalKo: '빗맞은 타구↑ 타순이 돌아도 강함 · 삼진↓', pa: { weak: 1.12, k: 0.93 } },
+  },
+}
+
+/** 5축 타자의 수비·주루 수치. balanced는 여기 없다(보정 없음) */
+export const DEFENSE_RUN: Partial<Record<NonNullable<BatterStyles['s5']>, {
+  catch: number; catchPerFielding: number   // 안타를 아웃으로
+  stretch: number                           // 못 잡은 1·2루타가 한 베이스 더
+  cut: number                               // 2·3루타를 한 베이스 덜
+  drop: number                              // 아웃이 1루타로
+  extraBase: number                         // 추가 진루 확률 가감
+  thrownOut: number; outPerSpeed: number; minOut: number   // 주루사
+}>> = {
+  gamble: { catch: 0.03, catchPerFielding: 0.0005, stretch: 0.1, cut: 0, drop: 0, extraBase: 0.1, thrownOut: 0.037, outPerSpeed: 0.0016, minOut: 0.005 },
+  steady: { catch: 0, catchPerFielding: 0, stretch: 0, cut: 0.2, drop: 0.002, extraBase: -0.03, thrownOut: 0, outPerSpeed: 0, minOut: 0 },
 }

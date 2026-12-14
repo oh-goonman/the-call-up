@@ -1,5 +1,5 @@
 import type { CareerStyle } from './world'
-import { normal, pick, pickWeighted, randInt, type Rng } from '../sim/rng'
+import { createRng, hashSeed, normal, pick, pickWeighted, randInt, type Rng } from '../sim/rng'
 import { NATIONALITY_WEIGHTS, type Level, type Nationality } from '../data/teams'
 import { NAMES } from '../data/names'
 import { BASE_DIST, BATTER_STYLES, PITCHER_STYLES } from '../sim/styles'
@@ -160,6 +160,10 @@ export function generatePlayer(rng: Rng, opts: { level: Level; position: Positio
     batStyles: randomBatStyles(rng),
     pitchStyles: isP ? randomPitchStyles(rng) : null,
   })
+  // 5축은 선수 id에서 정해 생성 난수 흐름(이름·능력치·일정)을 건드리지 않는다
+  const own = createRng(hashSeed(0, 's5', p.id))
+  p.batStyles = { ...p.batStyles, s5: pick(own, Object.keys(BATTER_STYLES.s5) as NonNullable<BatterStyles['s5']>[]) }
+  if (p.pitchStyles) p.pitchStyles = { ...p.pitchStyles, s5: pick(own, Object.keys(PITCHER_STYLES.s5) as NonNullable<PitcherStyles['s5']>[]) }
   // 생성 야수의 10%는 다른 포지션 1~2개를 익힌 유틸리티 후보
   if (p.posSkill && rng.next() < 0.1) {
     const primary = p.position === 'DH' ? '1B' : (p.position as FieldPosition)

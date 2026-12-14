@@ -221,6 +221,7 @@ export const ACTION_KO: Record<MyAction['kind'], string> = {
   batting: '타격 훈련', fielding: '수비 훈련', conditioning: '컨디셔닝', pitching: '투구 훈련', rest: '휴식', coach: '코치 찾아가기',
 }
 export const AXIS_KO = { s1: '1축 · 유형', s2: '2축 · 경기 스타일', s3: '3축 · 승부 성향', s4: '4축 · 커리어 성향' } as const
+export const AXIS5_KO = { bat: '5축 · 수비·주루', pitch: '5축 · 결정구' } as const
 export const STOP_KO: Record<CareerEvent['kind'] | 'done', string> = {
   injury: '부상', recovered: '부상 회복', promotion: '승격', demotion: '강등', dfa: '40인에서 제외(DFA)', trade: '이적', allstar: '올스타 선정', postseason: '포스트시즌 진출',
   phase: '시즌 단계 변경', award: '수상', positionOffer: '포지션 제안', consent: '동의 요청', retired: '은퇴', news: '소식', npc: 'NPC 대사', offer: '계약 제안', usage: '기용', chat: '대화', done: '요청한 만큼 진행했습니다',

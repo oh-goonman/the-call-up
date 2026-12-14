@@ -1,6 +1,6 @@
 import { pick, type Rng } from './rng'
 import { ELIGIBLE_SKILL, type BattedBallType, type FieldPosition, type PitcherStyles, type Player, type Position } from './types'
-import { BATTER_STYLES, PITCHER_STYLES } from './styles'
+import { BATTER_STYLES, DEFENSE_RUN, PITCHER_STYLES } from './styles'
 import type { GamePlan } from './plan'
 import { resolvePa } from './pa'
 import type { Weather } from './weather'
@@ -24,6 +24,7 @@ export type GameResult = {
   homeRuns: number; awayRuns: number; innings: number
   batting: Record<string, BattingLine>; pitching: Record<string, PitchingLine>; fieldingChances: Record<string, number>
   walkOff: 'HR' | 'other' | null
+  great: string[]   // 도박형의 호수비를 한 선수(한 번마다 하나)
   halted?: 'called' | 'suspended'  // 비: called는 그대로 끝, suspended는 나중에 이어서
   winnerId: string | null; loserId: string | null
 }
@@ -95,6 +96,7 @@ export function simulateGame(input: GameInput, rng: Rng): GameResult {
   const batting: Record<string, BattingLine> = {}
   const pitching: Record<string, PitchingLine> = {}
   const fieldingChances: Record<string, number> = {}
+  const great: string[] = []
   const bl = (p: Player) => (batting[p.id] ??= { pa: 0, ab: 0, h: 0, d: 0, t: 0, hr: 0, r: 0, rbi: 0, bb: 0, hbp: 0, k: 0, sb: 0, cs: 0, sh: 0, sf: 0, ph: 0 })
   const pl = (p: Player) => (pitching[p.id] ??= { outs: 0, h: 0, r: 0, bb: 0, k: 0, hr: 0, hbp: 0, pitches: 0, bf: 0, w: 0, l: 0, sv: 0, hld: 0, cg: 0, sho: 0 })
 
@@ -189,6 +191,17 @@ export function simulateGame(input: GameInput, rng: Rng): GameResult {
     }
     const s2Mod = (p: Player, key: 'steal' | 'tactic' | 'advance' | 'dp') => BATTER_STYLES.s2[p.batStyles.s2].pa?.[key] ?? 1
     const adv = (base: number, runner: Player, extra = 1) => clamp((base + (runner.bat.speed - 50) * 0.004) * s2Mod(runner, 'advance') * extra, 0, 0.98)
+    const defenseRun = (p: Player) => DEFENSE_RUN[p.batStyles.s5 ?? 'balanced']
+    /** 안타 때의 추가 진루. 도박형만 잡혀 죽을 수 있다 */
+    const extra = (base: number, runner: Player): 'go' | 'stay' | 'out' => {
+      const style = defenseRun(runner)
+      const p = clamp(adv(base, runner) + (style?.extraBase ?? 0), 0, 0.98)
+      const u = rng.next()
+      if (u < p) return 'go'
+      if (!style?.thrownOut || gameOver) return 'stay'
+      const out = Math.max(style.minOut, style.thrownOut - (runner.bat.speed - 50) * style.outPerSpeed)
+      return u >= 1 - Math.min(1 - p, out) ? 'out' : 'stay'
+    }
     const catcherArm = () => { const i = f.positions.indexOf('C'); return i >= 0 ? f.order[i].bat.arm : 50 }
     const stealSuccess = (runner: Player) => rng.next() < clamp(0.78 + (runner.bat.speed - catcherArm()) * 0.006, 0.5, 0.95)
     const recordOut = (n = 1) => { outs += n; pl(f.pitcher).outs += n }
@@ -239,7 +252,7 @@ export function simulateGame(input: GameInput, rng: Rng): GameResult {
       // 도루
       if (bases[0] && !bases[1]) {
         const runner = bases[0]
-        const attempt = (0.04 + (b.plan.stealAggression / 100) * 0.1 + ((runner.bat.speed - 50) / 50) * 0.05) * s2Mod(runner, 'steal')
+        const attempt = (0.04 + (b.plan.stealAggression / 100) * 0.1 + ((runner.bat.speed - 50) / 50) * 0.05) * s2Mod(runner, 'steal') * (BATTER_STYLES.s5[runner.batStyles.s5 ?? 'balanced'].pa?.steal ?? 1)
         if (rng.next() < attempt) {
           bases[0] = null
           if (stealSuccess(runner)) { bases[1] = runner; bl(runner).sb++ } else { bl(runner).cs++; recordOut() }
@@ -288,7 +301,20 @@ export function simulateGame(input: GameInput, rng: Rng): GameResult {
       const b3 = clutch ? BATTER_STYLES.s3[batter.batStyles.s3].clutch : undefined
       const p3 = clutch ? PITCHER_STYLES.s3[f.pitcher.pitchStyles!.s3].clutch : undefined
 
-      switch (res.outcome) {
+      // 도박형·안정형 야수에게 간 타구는 결과가 바뀔 수 있다. 그런 야수가 없으면 난수를 더 뽑지 않는다
+      let outcome = res.outcome, ballAt: FieldPosition | undefined
+      if (res.bbType && outcome !== 'HR' && f.order.some((p, i) => f.positions[i] !== 'DH' && defenseRun(p))) {
+        ballAt = pickWeighted(res.bbType)
+        const i = f.positions.indexOf(ballAt), man = f.order[i], style = man && defenseRun(man)
+        if (style && outcome !== 'OUT') {
+          const reach = style.catch && Math.max(0, style.catch + (effectiveFielding(man, ballAt) - 50) * style.catchPerFielding)
+          if (reach && rng.next() < reach) { outcome = 'OUT'; great.push(man.id) }
+          else if (style.stretch && outcome !== '3B' && rng.next() < style.stretch) outcome = outcome === '1B' ? '2B' : '3B'
+          else if (style.cut && outcome !== '1B' && rng.next() < style.cut) outcome = outcome === '3B' ? '2B' : '1B'
+        } else if (style?.drop && rng.next() < style.drop) outcome = '1B'
+      }
+
+      switch (outcome) {
         case 'K': {
           line.ab++; line.k++; pline.k++; recordOut()
           if (hitAndRun && outs < 3 && bases[0]) {
@@ -329,7 +355,10 @@ export function simulateGame(input: GameInput, rng: Rng): GameResult {
           bases.fill(null)
           if (r3) score(r3, batter)
           if (r2) score(r2, batter)
-          if (r1) { if (hitAndRun || rng.next() < adv(0.45, r1)) score(r1, batter); else bases[2] = r1 }
+          if (r1) {
+            const go = hitAndRun ? 'go' : extra(0.45, r1)
+            if (go === 'go') score(r1, batter); else if (go === 'stay') bases[2] = r1; else recordOut()
+          }
           bases[1] = batter
           charged.set(batter.id, f.pitcher)
           break
@@ -339,15 +368,21 @@ export function simulateGame(input: GameInput, rng: Rng): GameResult {
           const [r1, r2, r3] = bases
           bases.fill(null)
           if (r3) score(r3, batter)
-          if (r2) { if (rng.next() < adv(0.62, r2)) score(r2, batter); else bases[2] = r2 }
-          if (r1) { if (!bases[2] && (hitAndRun || rng.next() < adv(0.3, r1))) bases[2] = r1; else bases[1] = r1 }
+          if (r2) {
+            const go = extra(0.62, r2)
+            if (go === 'go') score(r2, batter); else if (go === 'stay') bases[2] = r2; else recordOut()
+          }
+          if (r1 && outs < 3) { // 앞 주자가 세 번째 아웃이면 끝
+            const go = bases[2] ? 'stay' : hitAndRun ? 'go' : extra(0.3, r1)
+            if (go === 'go') bases[2] = r1; else if (go === 'stay') bases[1] = r1; else recordOut()
+          }
           bases[0] = batter
           charged.set(batter.id, f.pitcher)
           break
         }
         case 'OUT': {
           const before = outs
-          const pos = pickWeighted(res.bbType!)
+          const pos = ballAt ?? pickWeighted(res.bbType!)
           const fielder = f.order[f.positions.indexOf(pos)]
           if (fielder) fieldingChances[fielder.id] = (fieldingChances[fielder.id] ?? 0) + 1
 
@@ -377,7 +412,12 @@ export function simulateGame(input: GameInput, rng: Rng): GameResult {
             for (const r of moved.scored) score(r, batter)
           }
           // 뜬공 태그업: 2루 주자 3루 진루
-          if (outs < 3 && res.bbType === 'FB' && bases[1] && !bases[2] && rng.next() < adv(0.3, bases[1])) { bases[2] = bases[1]; bases[1] = null }
+          if (outs < 3 && res.bbType === 'FB' && bases[1] && !bases[2]) {
+            const go = extra(0.3, bases[1])
+            if (go === 'go') bases[2] = bases[1]
+            if (go !== 'stay') bases[1] = null
+            if (go === 'out') recordOut()
+          }
           break
         }
       }
@@ -421,5 +461,5 @@ export function simulateGame(input: GameInput, rng: Rng): GameResult {
   }
 
   if (halted !== 'suspended') { decide(home, away); decide(away, home) }
-  return { homeRuns: home.runs, awayRuns: away.runs, innings: inning, batting, pitching, fieldingChances, walkOff: walkOffKind, ...(halted && { halted }), winnerId: winner, loserId: loser }
+  return { homeRuns: home.runs, awayRuns: away.runs, innings: inning, batting, pitching, fieldingChances, great, walkOff: walkOffKind, ...(halted && { halted }), winnerId: winner, loserId: loser }
 }

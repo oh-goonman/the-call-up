@@ -36,11 +36,14 @@ function styleMods(ctx: PaContext) {
   const list: PaMods[] = [
     BATTER_STYLES.s1[b.s1].pa, BATTER_STYLES.s2[b.s2].pa,
     PITCHER_STYLES.s1[p.s1].pa, PITCHER_STYLES.s2[p.s2].pa,
+    p.s5 && PITCHER_STYLES.s5[p.s5].pa,
   ].filter((m): m is PaMods => !!m)
   const bClutch = ctx.clutch ? BATTER_STYLES.s3[b.s3].clutch : undefined
   const pClutch = ctx.clutch ? PITCHER_STYLES.s3[p.s3].clutch : undefined
   if (bClutch) list.push(bClutch)
   if (pClutch) list.push(pClutch)
+  const finisher = ctx.clutch && p.s5 ? PITCHER_STYLES.s5[p.s5].clutch : undefined
+  if (finisher) list.push(finisher)
 
   const mult = (key: Exclude<keyof PaMods, 'ratingDelta'>) => list.reduce((m, x) => m * (x[key] ?? 1), 1)
   const batterDelta = (BATTER_STYLES.s2[b.s2].pa?.ratingDelta ?? 0) + (bClutch?.ratingDelta ?? 0) + (pClutch?.ratingDelta ?? 0) // 심리전은 타자에게
@@ -76,6 +79,7 @@ export function resolvePa(ctx: PaContext, rng: Rng): PaResult {
   if (ctx.pitcher.pitchStyles!.s1 === 'funky' && ctx.timesFaced >= 3) weakMult = (weakMult / 1.2) * 1.05
   let hardMult = mult('hard')
   if (ctx.batter.batStyles.s2 === 'guess' && ctx.guessTarget) hardMult *= ctx.guessTarget === ctx.pitcher.pitchStyles!.s1 ? 1.25 : 0.92
+  if (ctx.pitcher.pitchStyles!.s5 === 'offspeed' && ctx.timesFaced >= 3) hardMult *= 0.92
   const q = LEAGUE.quality
   const quality = draw(rng, {
     weak: (q.weak / edge) * weakMult, medium: q.medium, hard: q.hard * edge * hardMult, barrel: q.barrel * edge * hardMult,

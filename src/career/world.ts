@@ -109,7 +109,7 @@ export type MyState = {
   declined: number                          // 거절한 포지션 권유 수(계획 3에서 신뢰도에 반영)
   bench?: { year: number; club: ClubKey }   // 막힌 자리 권유를 거절한 해와 클럽(출장 감소)
   retired: boolean
-  styleChanged: { s1: boolean; s2: boolean; s3: boolean; s4?: boolean }   // 이번 비시즌에 바꿨는지
+  styleChanged: { s1: boolean; s2: boolean; s3: boolean; s4?: boolean; s5?: boolean }   // 이번 비시즌에 바꿨는지
   agent: Agent
   strategy?: 'extend' | 'market'           // 계약 방침, 없으면 상황에 맞게
   talks: Talk[]

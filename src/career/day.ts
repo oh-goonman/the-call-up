@@ -8,13 +8,14 @@ import type { Weather } from '../sim/weather'
 import type { Rng } from '../sim/rng'
 import { applyManagerCall, buildSide, restoreSide, type ManagerCall, type SideSnapshot } from './lineup'
 import { injuryRisk } from './medical'
+import { PITCHER_STYLES } from '../sim/styles'
 import { fatigueDelta } from './style'
 import { MINOR_DOUBLEHEADER_INNINGS, SEPTEMBER, TRAVEL_FATIGUE, TRAVEL_MIN_HOURS } from './rules'
 import { findMakeupDay, stopInning, travelHours, weatherFor, type ScheduledGame } from './schedule'
 import { overall } from './overall'
 import { accrueDay } from './roster'
 import { conditionDelta, midpointDays, pitcherRest, rollInjury } from './status'
-import { addBatting, addPitching, clubKey, emptyStat, statOf, worldRng, type ClubKey, type World, type SeasonLine } from './world'
+import { addBatting, addNews, addPitching, clubKey, emptyStat, statOf, worldRng, type ClubKey, type World, type SeasonLine } from './world'
 
 export type MyGameReport = {
   level: Level; home: string; away: string; homeRuns: number; awayRuns: number; innings: number
@@ -59,7 +60,7 @@ export function afterGame(world: World, result: GameResult, starterPitchers: Set
       if (starterPitchers.has(id)) st.lastStartDay = day
     }
     if (!st.injury) {
-      const spec = rollInjury(rng, { pitcher: pl.position === 'P', pitches, fatigue: st.fatigue, risk: id === world.me.playerId ? injuryRisk(world, day) : undefined })
+      const spec = rollInjury(rng, { pitcher: pl.position === 'P', pitches, fatigue: st.fatigue, risk: (id === world.me.playerId ? injuryRisk(world, day) : 1) * ((pitcher && pl.pitchStyles?.s5 && PITCHER_STYLES.s5[pl.pitchStyles.s5].injury) || 1) })
       if (spec) st.injury = { name: spec.name, daysLeft: midpointDays(spec), spec }
     }
   }
@@ -119,6 +120,7 @@ export function playScheduledGame(world: World, g: ScheduledGame, day: number, o
   if (!o.postseason && g.resume && result.halted !== 'suspended')
     for (const [id, k] of [[result.winnerId, 'w'], [result.loserId, 'l']] as const) if (id && !(id in result.pitching) && world.players[id]) statOf(world, id).pitch[k]++
   afterGame(world, result, starterPitchers, day, rng)
+  if (result.great.includes(world.me.playerId)) addNews(world, '호수비를 펼쳤습니다')
   const mine = mySpot(world, g.home === world.me.teamId ? home : away, result, unavailable)
   // 선발로 선 자리는 뛰면서 익는다. 이어하기 경기는 이미 센 것이라 뺀다
   if (mine.pos && mine.pos !== 'DH' && !g.resume && (world.players[world.me.playerId].posSkill?.[mine.pos] ?? GAME_SKILL_CAP) < GAME_SKILL_CAP) gainPosSkill(world, mine.pos, GAME_SKILL_GAIN)

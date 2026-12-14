@@ -1,6 +1,6 @@
 import { createRng } from '../../sim/rng'
 import { agentCandidates } from '../../career/agents'
-import { BATTER_STYLES, PITCHER_STYLES } from '../../sim/styles'
+import { BATTER_STYLES, PITCHER_STYLES, type StyleEffect } from '../../sim/styles'
 import { entryFor } from '../../career/draft'
 import { CAREER_STYLES } from '../../career/style'
 import { createMyPlayer, type MyPlayerInput } from '../../career/generate'
@@ -10,7 +10,8 @@ import { LEVEL_NAME_KO, NATIONALITY_WEIGHTS, type Nationality } from '../../data
 import type { Position } from '../../sim/types'
 import type { Ctx } from '../app'
 import { h, table } from '../dom'
-import { AXIS_KO, formatEntry, NATIONALITY_KO, ratingLabel } from '../format'
+import { dropdown } from '../dropdown'
+import { AXIS5_KO, AXIS_KO, formatEntry, NATIONALITY_KO, ratingLabel } from '../format'
 
 const seed = () => crypto.getRandomValues(new Uint32Array(1))[0]
 type Draft = { seed: number; step: number; input: MyPlayerInput }
@@ -30,7 +31,7 @@ const POSITIONS: Position[] = ['P', 'C', '1B', '2B', '3B', 'SS', 'LF', 'CF', 'RF
 function fresh(): Draft {
   return { seed: seed(), step: 0, input: {
     name: '', position: 'SS', nationality: 'KOR', age: 19, heightCm: 180, weightKg: 80, bats: 'R', throws: 'R',
-    batStyles: { s1: 'contact', s2: 'speed', s3: 'calm' }, pitchStyles: { s1: 'power', s2: 'aggressive', s3: 'strikeout' }, careerStyle: 'grinder',
+    batStyles: { s1: 'contact', s2: 'speed', s3: 'calm', s5: 'balanced' }, pitchStyles: { s1: 'power', s2: 'aggressive', s3: 'strikeout', s5: 'fastball' }, careerStyle: 'grinder',
   } }
 }
 
@@ -46,17 +47,19 @@ export function renderCreate(ctx: Ctx): HTMLElement {
   const select = (opts: [string, string][], value: string, on: (v: string) => void) =>
     h('select', { value, onchange: (e: Event) => on((e.target as HTMLSelectElement).value) }, ...opts.map(([v, t]) => h('option', { value: v }, t)))
 
-  const styleTable = (isP ? PITCHER_STYLES : BATTER_STYLES) as Record<'s1' | 's2' | 's3', Record<string, { nameKo: string; originalKo: string }>>
-  const cur = (isP ? i.pitchStyles! : i.batStyles) as Record<'s1' | 's2' | 's3', string>
-  const styles = (['s1', 's2', 's3'] as const).map(axis => h('div', { className: 'field' },
-    h('span', {}, AXIS_KO[axis]),
-    select(Object.entries(styleTable[axis]).map(([k, v]) => [k, `${v.nameKo} (${v.originalKo})`]), cur[axis], v => {
+  const styleTable = (isP ? PITCHER_STYLES : BATTER_STYLES) as Record<'s1' | 's2' | 's3' | 's5', Record<string, StyleEffect>>
+  const cur = (isP ? i.pitchStyles! : i.batStyles) as Record<'s1' | 's2' | 's3' | 's5', string>
+  const axisField = (axis: 's1' | 's2' | 's3' | 's5', label: string) => h('div', { className: 'field' },
+    h('span', {}, label),
+    dropdown(label, Object.entries(styleTable[axis]).map(([k, v]) => ({ value: k, label: v.nameKo, desc: v.descKo })), cur[axis], v => {
       if (isP) i.pitchStyles = { ...i.pitchStyles!, [axis]: v } as never
       else i.batStyles = { ...i.batStyles, [axis]: v } as never
       ctx.refresh()
-    })))
+    }))
+  const styles = (['s1', 's2', 's3'] as const).map(axis => axisField(axis, AXIS_KO[axis]))
   styles.push(h('div', { className: 'field' }, h('span', {}, AXIS_KO.s4),
-    select(Object.entries(CAREER_STYLES).map(([k, v]) => [k, `${v.nameKo} (${v.originalKo})`]), i.careerStyle!, v => set({ careerStyle: v as CareerStyle }))))
+    dropdown(AXIS_KO.s4, Object.entries(CAREER_STYLES).map(([k, v]) => ({ value: k, label: v.nameKo, desc: v.descKo })), i.careerStyle!, v => set({ careerStyle: v as CareerStyle }))))
+  styles.push(axisField('s5', AXIS5_KO[isP ? 'pitch' : 'bat']))
 
   const level = startLevel(i.age)
   const player = () => createMyPlayer(myRng(d.seed), { ...i, name: i.name.trim() || '이름' }, level)

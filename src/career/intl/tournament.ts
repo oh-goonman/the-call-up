@@ -6,7 +6,7 @@ import { applyManagerCall, buildSideFrom, restoreSide, type ManagerCall, type Si
 import { onRecovery } from '../medical'
 import { INTL } from '../rules'
 import { conditionDelta } from '../status'
-import { addBatting, addPitching, emptyStat, worldRng, type StatLine, type World } from '../world'
+import { addBatting, addNews, addPitching, emptyStat, worldRng, type StatLine, type World } from '../world'
 import { nationsFor, selectRosters, type Tournament } from './roster'
 
 export type IntlGame = { home: Nationality; away: Nationality; runs?: [home: number, away: number] }
@@ -89,6 +89,7 @@ export function playIntlDay(world: World, o: { call?: ManagerCall; mySide?: Side
     for (const x of appeared(result)) played.add(x)
     if (g.home !== nation && g.away !== nation) continue
     const mine = g.home === nation ? home : away, ran = appeared(result).has(id)
+    if (result.great.includes(id)) addNews(world, '호수비를 펼쳤습니다')
     if (ran) {
       s.stat.g++
       if (mine.lineup.some(x => x.player.id === id) || mine.startingPitcher.id === id) s.stat.gs++
