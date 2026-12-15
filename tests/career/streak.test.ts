@@ -1,42 +1,64 @@
 import { stepDay } from '../../src/career/career'
 import { ruleDecisions } from '../../src/career/decisions'
-import { rotationOf } from '../../src/career/lineup'
-import { STREAK } from '../../src/career/rules'
-import { streakOf, tickStreaks } from '../../src/career/streak'
+import { FORM } from '../../src/career/rules'
+import { streakOf, tickForm, updateForm } from '../../src/career/streak'
 import { applyAction } from '../../src/career/training'
-import { withForm } from '../../src/sim/game'
+import { emptyStat } from '../../src/career/world'
+import { withForm, type BattingLine, type PitchingLine } from '../../src/sim/game'
 import { formLevel } from '../../src/ui/format'
 import { newWorld, pitcherInput } from './fixtures'
 
-test('흐름 속에서 보내는 비율: 타자 약 30%, 선발은 더 적게, 불펜은 더 많이. 호조와 부진은 반반', () => {
-  const w = newWorld(1)
-  const groups = { bat: [] as string[], sp: [] as string[], rp: [] as string[] }
-  for (const ids of Object.values(w.clubs)) {
-    const sp = new Set(rotationOf(w, ids).map(p => p.id))
-    for (const id of ids) groups[w.players[id].position !== 'P' ? 'bat' : sp.has(id) ? 'sp' : 'rp'].push(id)
-  }
-  const n = { bat: 0, sp: 0, rp: 0 }; let hot = 0, cold = 0
-  for (let d = 0; d < 400; d++) {
-    w.dayIndex = d
-    tickStreaks(w)
-    if (d < 100) continue
-    for (const k of ['bat', 'sp', 'rp'] as const) for (const id of groups[k]) {
-      const s = w.status[id].streak
-      if (!s) continue
-      n[k]++; if (s.d > 0) hot++; else cold++
-      const r = STREAK[k]
-      expect(s.total >= r.days[0] && s.total <= r.days[1] && Math.abs(s.d) >= r.power[0] && Math.abs(s.d) <= r.power[1]).toBe(true)
-    }
-  }
-  const share = (k: 'bat' | 'sp' | 'rp') => n[k] / (groups[k].length * 300)
-  expect(share('bat')).toBeGreaterThan(0.26); expect(share('bat')).toBeLessThan(0.34)
-  expect(share('sp')).toBeLessThan(share('bat')); expect(share('rp')).toBeGreaterThan(share('bat'))
-  expect(hot / (hot + cold)).toBeGreaterThan(0.47); expect(hot / (hot + cold)).toBeLessThan(0.53)
+type W = ReturnType<typeof newWorld>
+const bat = (pa: number, h: number, hr = 0): BattingLine => ({ ...emptyStat().bat, pa, ab: pa, h, hr })
+const pit = (bf: number, h: number, hr = 0): PitchingLine => ({ ...emptyStat().pitch, bf, outs: bf - h, h, hr })
+/** 내 선수가 시즌 200타석(상대 타자)에서 안타 hits개를 친(맞은) 뒤의 월드 */
+function season(hits: number, patch = {}): W {
+  const w = newWorld(1, patch), st = (w.stats[w.me.playerId] = emptyStat())
+  if (w.players[w.me.playerId].position === 'P') st.pitch = pit(200, hits)
+  else st.bat = bat(200, hits)
+  return w
+}
+/** 경기 하나를 치른 뒤의 흐름 값 */
+function after(w: W, line: BattingLine | PitchingLine, form = 0): number {
+  const id = w.me.playerId, st = w.status[id], isP = w.players[id].position === 'P'
+  if (form) st.form = form
+  updateForm(w, { batting: isP ? {} : { [id]: line as BattingLine }, pitching: isP ? { [id]: line as PitchingLine } : {} }, new Set())
+  return st.form ?? 0
+}
+
+test('잘 치면 오르고 못 치면 내린다. 기준은 리그가 아니라 자기 평소 성적이다', () => {
+  expect(after(season(50), bat(4, 2))).toBeGreaterThan(0)
+  expect(after(season(50), bat(4, 0))).toBeLessThan(0)
+  // 같은 4타수 1안타라도 평소 .150 타자에게는 호조, .400 타자에게는 부진
+  expect(after(season(30), bat(4, 1))).toBeGreaterThan(0)
+  expect(after(season(80), bat(4, 1))).toBeLessThan(0)
 })
-test('세기는 끝 무렵 3분의 1 동안 줄어든다', () => {
-  const at = (left: number) => streakOf({ streak: { d: -6, left, total: 12 } })
-  expect([12, 4, 3, 2, 1].map(at)).toEqual([-6, -6, -5, -3, -2])
-  expect(streakOf({})).toBe(0)
+test('투수는 덜 맞으면 오르고 많이 맞으면 내린다', () => {
+  expect(after(season(50, pitcherInput), pit(20, 1))).toBeGreaterThan(0)
+  expect(after(season(50, pitcherInput), pit(20, 10, 2))).toBeLessThan(0)
+})
+test('평소 실력을 알 만큼 뛰기 전에는 움직이지 않는다', () => {
+  const w = season(50)
+  w.stats[w.me.playerId].bat = bat(FORM.minSample - 1, 10)
+  expect(after(w, bat(4, 4, 2))).toBe(0)
+})
+test('피곤하면 감이 덜 올라오지만, 내려가는 폭은 그대로다', () => {
+  const at = (fatigue: number, line: BattingLine) => { const w = season(50); w.status[w.me.playerId].fatigue = fatigue; return after(w, line) }
+  expect(at(FORM.tired, bat(4, 3))).toBeCloseTo(at(0, bat(4, 3)) / 2)
+  expect(at(FORM.tired, bat(4, 0))).toBeCloseTo(at(0, bat(4, 0)))
+})
+test('흐름은 ±5를 넘지 않고, 화면에 반영하는 값은 소수점을 버린다', () => {
+  expect(after(season(50), bat(6, 6, 6), 4.9)).toBe(5)
+  expect(after(season(50), bat(6, 0), -4.9)).toBe(-5)
+  expect([4.9, 2.5, 1.9, 0, -1.9, -4.9].map(form => streakOf({ form }) + 0)).toEqual([4, 2, 0, 0, 0, -4])
+})
+test('경기가 없으면 0으로 식고, 거의 0이면 값을 지운다', () => {
+  const w = newWorld(1), st = w.status[w.me.playerId]
+  st.form = 5
+  for (let d = 0; d < 200; d++) { w.dayIndex = d; tickForm(w); if (d === 10) expect(st.form ?? 0).toBeLessThan(5) }
+  expect(Math.abs(st.form ?? 0)).toBeLessThan(5)
+  const quiet = Object.values(w.status).filter(s => streakOf(s) === 0).length
+  expect(quiet / Object.keys(w.status).length).toBeGreaterThan(0.8) // 운만으로는 대부분 평범하다
 })
 test('타자는 컨택·파워·선구만, 투수는 구속·구위·무브먼트·제구만 오르내린다', () => {
   const w = newWorld(1, pitcherInput), pitcher = w.players[w.me.playerId]
@@ -49,20 +71,19 @@ test('타자는 컨택·파워·선구만, 투수는 구속·구위·무브먼�
   // 컨디션은 전부에, 흐름은 그 위에
   expect(withForm(hitter, { [hitter.id]: 1 }, { [hitter.id]: 4 }).bat.speed).toBe(Math.min(99, hitter.bat.speed + 1))
 })
-test('부진 중에 쉬면 하루 더 줄고, 호조는 그대로다', () => {
+test('부진 중에 쉬면 더 빨리 돌아오고, 호조는 그대로다', () => {
   const w = newWorld(1), st = w.status[w.me.playerId]
-  st.streak = { d: -3, left: 5, total: 10 }; applyAction(w, { kind: 'rest' }); expect(st.streak!.left).toBe(4)
-  st.streak = { d: 3, left: 5, total: 10 }; applyAction(w, { kind: 'rest' }); expect(st.streak!.left).toBe(5)
-  st.streak = { d: -3, left: 1, total: 10 }; applyAction(w, { kind: 'rest' }); expect(st.streak).toBeUndefined()
+  st.form = -4; applyAction(w, { kind: 'rest' }); expect(st.form).toBe(-4 * FORM.rest)
+  st.form = 4; applyAction(w, { kind: 'rest' }); expect(st.form).toBe(4)
 })
-test('하루를 진행하면 돌아간다', async () => {
+test('하루를 진행하면 경기 결과로 흐름이 생긴다', async () => {
   const w = newWorld(2)
-  for (let i = 0; i < 10; i++) await stepDay(w, { kind: 'rest' }, ruleDecisions, { fast: true })
-  expect(Object.values(w.status).filter(s => s.streak).length).toBeGreaterThan(100)
-})
+  for (let i = 0; i < 25; i++) await stepDay(w, { kind: 'rest' }, ruleDecisions, { fast: true })
+  expect(Object.values(w.status).filter(s => streakOf(s) !== 0).length).toBeGreaterThan(100)
+}, 60000)
 test('화면에는 다섯 단계로만 보여 준다', () => {
   const w = newWorld(3), st = w.status[w.me.playerId]
-  const label = (d: number) => { st.streak = d ? { d, left: 10, total: 10 } : undefined; return formLevel(w).label }
+  const label = (d: number) => { st.form = d; return formLevel(w).label }
   expect([5, 2, 0, -2, -5].map(label)).toEqual(['최상', '좋음', '보통', '부진', '깊은 부진'])
   expect(formLevel(newWorld(3, pitcherInput))).toEqual({ label: '보통', tone: 'normal' })
 })

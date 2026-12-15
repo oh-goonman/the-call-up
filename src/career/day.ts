@@ -16,7 +16,7 @@ import { minorGames, recordMinor, snapshotHalf, type MinorSeries } from './minor
 import { findMakeupDay, stopInning, travelHours, weatherFor, type ScheduledGame } from './schedule'
 import { overall } from './overall'
 import { accrueDay } from './roster'
-import { streakOf } from './streak'
+import { streakOf, updateForm } from './streak'
 import { conditionDelta, midpointDays, pitcherRest, rollInjury } from './status'
 import { addBatting, addNews, addPitching, clubKey, emptyStat, statOf, worldRng, type ClubKey, type World, type SeasonLine } from './world'
 
@@ -110,6 +110,7 @@ export function playScheduledGame(world: World, g: ScheduledGame, day: number, o
 
   const starters = new Set([...home.lineup, ...away.lineup].map(s => s.player.id).concat(home.startingPitcher.id, away.startingPitcher.id))
   const starterPitchers = new Set([home.startingPitcher.id, away.startingPitcher.id])
+  updateForm(world, result, starterPitchers) // 평소 성적과 견주므로 시즌 기록에 더하기 전에
   if (o.postseason) addSplit(world, (world.me.postSplits ??= []), g.level, result, starters)
   if (!o.postseason) {
     for (const id of appeared(result)) if (!before?.has(id)) { const s = statOf(world, id); s.g++; if (starters.has(id) && !g.resume) s.gs++ }

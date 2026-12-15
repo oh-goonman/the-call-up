@@ -1,6 +1,6 @@
 import { absDay } from './form'
 import { fillPractice } from './positions'
-import { shortenStreak } from './streak'
+import { easeSlump } from './streak'
 import { fatigueDelta, styleMods } from './style'
 import { FIELD_POSITIONS } from './generate'
 import { ELIGIBLE_SKILL, type FieldPosition, type Player } from '../sim/types'
@@ -90,7 +90,7 @@ export function applyAction(world: World, a: MyAction): void {
     st.exp[k] = (st.exp[k] ?? 0) + v * growth * Math.max(world.me.coachBonus === k ? 1.5 : 1, ...mults.filter(m => m >= 1)) * Math.min(1, ...mults)
   }
   for (const b of used) if (b.uses !== undefined) b.uses--
-  if (a.kind === 'rest' && st.streak && st.streak.d < 0) shortenStreak(st) // 부진 중의 휴식은 하루 더 당긴다
+  if (a.kind === 'rest') easeSlump(st) // 부진 중의 휴식은 감을 더 빨리 돌려놓는다
   if (world.me.boosts) world.me.boosts = world.me.boosts.filter(b => b.uses !== 0)
   if (world.me.coachBonus && world.me.coachBonus in exp) world.me.coachBonus = null
   st.fatigue = clamp(st.fatigue + fatigueDelta(world, fatigue), 0, 100)

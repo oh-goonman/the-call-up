@@ -244,9 +244,13 @@ export const AGENT_TIERS = [
   { title: '거물', minValueK: FA_STAR_VALUE_K, skill: 0.95, cap: 0.15, breakMult: 0.6, faOffers: 2, clauseOff: 0.8, trustOff: 0.6 },
 ] as const
 export const AGENT_FEE_PCT = 5
-/** 타격감·투구감. p는 평소에 하루마다 흐름이 시작될 확률, days는 지속일, power는 능력치 폭. */
-export const STREAK = {
-  bat: { p: 0.03, days: [7, 21], power: [2, 5] },
-  sp: { p: 0.012, days: [21, 35], power: [2, 4] },
-  rp: { p: 0.05, days: [7, 14], power: [3, 6] },
+/** 타격감·투구감. 경기 결과가 평소보다 좋으면 오르고 나쁘면 내린다. keep은 하루마다 남는 비율, gain은 기대보다 더 낸(덜 맞은) 1루타당 오르는 값 */
+export const FORM = {
+  max: 5, minSample: 40,              // 평소 성적을 알 만큼의 타석·상대 타자
+  show: 2,                            // 이만큼은 쌓여야 흐름으로 본다(작은 오르내림은 보통)
+  keep: { bat: 0.88, sp: 0.92, rp: 0.9 },
+  gain: { bat: 0.75, sp: 0.55, rp: 0.99 },
+  tired: 50,                          // 이 피로부터는 감이 절반만 올라온다
+  rest: 0.75,                         // 부진 중 휴식 한 번에 남는 비율
+  luck: { p: 0.02, size: 3 },         // 까닭 없이 오거나 빠지는 감
 } as const

@@ -23,7 +23,7 @@ import { awardPpi } from './ppi'
 import { clearIL, expandRosters, processIL, settleSeason, shrinkRosters } from './roster'
 import { runGmCheck } from './gm-ai'
 import { growWeek } from './growth'
-import { tickStreaks } from './streak'
+import { tickForm } from './streak'
 import { settleWaivers } from './waivers'
 import { absDay } from './form'
 import { POSITION_OFFER_GAP } from './rules'
@@ -230,7 +230,7 @@ export async function stepDay(world: World, action: MyAction, decisions: Decisio
     }
   }
 
-  tickStreaks(world)
+  tickForm(world)
   if (world.phase === 'season') {
     report = playDay(world, { call, mySide, mySide2 })
     recordGame(world, report)
@@ -311,7 +311,7 @@ export async function stepDay(world: World, action: MyAction, decisions: Decisio
     settleSeasonMoney(world, me.awards.length - before)
     clearIL(world)
     for (const s of Object.values(world.status)) delete s.rule5 // IL 해제 뒤: 룰5 의무는 시즌까지
-    for (const s of Object.values(world.status)) delete s.streak // 타격감·투구감은 시즌 안에서만
+    for (const s of Object.values(world.status)) delete s.form // 타격감·투구감은 시즌 안에서만
     world.cbtPenalty = TEAMS.filter(t => cbtPayroll(world, t.id) > CBT_THRESHOLD_K + CBT_HARD_OVER_K).map(t => t.id)
     const tax = cbtTax(world, me.teamId)
     if (tax > 0) { note('news', `사치세: ${Math.round(tax / 10)}만 달러`); notMine(events) }
