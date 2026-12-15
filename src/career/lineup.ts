@@ -3,14 +3,14 @@ import { inMinorPost } from './minor-post'
 import { createRng, hashSeed } from '../sim/rng'
 import { canPlayAt, effectiveFielding, type LineupSpot, type TeamGameSide } from '../sim/game'
 import { defaultPlan, validatePlan, type GamePlan, type PlanRoster } from '../sim/plan'
-import { ELIGIBLE_SKILL, type FieldPosition, type Player } from '../sim/types'
+import { ELIGIBLE_SKILL, type FieldPosition, type Player, type Position } from '../sim/types'
 import { GOAL_POS } from './goal'
 import { absDay, clubLog } from './form'
 import { levelOf, perfBonus, recentBonus } from './perf'
 import { activeRole, type Role } from './role'
 import { hitterValue, overall, pitcherValue } from './overall'
-import { BACKUP_GAP, DECLINED_BENCH_EVERY, GAME_SKILL_CAP, REPS_EVERY, ROTATION_SIZE, TRUST_BONUS_MAX, LINEUP_FORM_WEIGHT, REST } from './rules'
-import { clubKey, type UsageMod, type World } from './world'
+import { BACKUP_GAP, DECLINED_BENCH_EVERY, GAME_SKILL_CAP, REPS_EVERY, ROTATION_SIZE, TRUST_BONUS_MAX, LINEUP_FORM_WEIGHT, REST, REST_PLAN } from './rules'
+import { clubKey, type ClubKey, type UsageMod, type World } from './world'
 
 export const REST_FATIGUE = 90
 const FILL_ORDER: FieldPosition[] = ['C', 'SS', 'CF', '2B', '3B', 'RF', 'LF', '1B']
@@ -71,12 +71,34 @@ function repsSpot(world: World, ids: string[], teamId: string): FieldPosition | 
   return others.reduce((a, b) => (last(b) < last(a) ? b : a))
 }
 
-/** 피로 때문에 감독이 그날 이 야수를 쉬게 하는지. 90까지 확률이 오르고, 같은 날에는 늘 같은 답이다 */
-export function resting(world: World, ids: string[], p: Player, day: number): boolean {
+const clubKeyOf = new WeakMap<string[], string | undefined>()
+
+/** 정기 휴식일인지: 그 팀이 치른 경기 수와 선수마다 다른 주기·시작 위치로 정해 상태를 저장하지 않는다.
+ *  정규시즌의 클럽 경기에서만, 대신 나갈 건강한 선수가 있을 때만 쉰다 */
+function planned(world: World, ids: string[], p: Player): boolean {
+  if (world.phase !== 'season') return false
+  if (!clubKeyOf.has(ids)) clubKeyOf.set(ids, Object.entries(world.clubs).find(([, v]) => v === ids)?.[0])
+  const standing = world.standings[clubKeyOf.get(ids) as ClubKey]
+  if (!standing) return false
+  const isMe = p.id === world.me.playerId
+  if (isMe && myRole(world, ids)?.role !== 'core') return false
+  const [lo, hi] = p.position === 'C' ? REST_PLAN.catcher : REST_PLAN.period
+  const u = createRng(hashSeed(world.seed, 'restcycle', p.id)).next()
+  const period = Math.max(2, Math.round((lo + Math.floor(u * (hi - lo + 1))) * (p.age >= REST_PLAN.oldAge ? REST_PLAN.older : 1) * (isMe ? REST_PLAN.core : 1)))
+  const offset = Math.floor(createRng(hashSeed(world.seed, 'restoffset', p.id)).next() * period)
+  if ((standing.w + standing.l + offset) % period !== 0) return false
+  return ids.some(id => id !== p.id && world.players[id].position !== 'P' && !world.status[id].injury && world.status[id].il === null
+    && world.status[id].fatigue < REST_FATIGUE && canPlayAt(world.players[id], p.position as Exclude<Position, 'P'>))
+}
+
+/** 감독이 그날 이 야수를 쉬게 하는 이유. 지쳤으면 'tired'(90까지 확률이 오르고 같은 날에는 늘 같은 답), 정기 휴식이면 'plan' */
+export function restReason(world: World, ids: string[], p: Player, day: number): 'tired' | 'plan' | null {
   const f = world.status[p.id].fatigue
   const from = p.id === world.me.playerId && myRole(world, ids)?.role === 'core' ? REST.core : p.position === 'C' ? REST.catcher : REST.from
-  return f >= REST_FATIGUE || (f > from && createRng(hashSeed(world.seed, 'rest', p.id, world.year, day)).next() < (f - from) / (REST_FATIGUE - from))
+  if (f >= REST_FATIGUE || (f > from && createRng(hashSeed(world.seed, 'rest', p.id, world.year, day)).next() < (f - from) / (REST_FATIGUE - from))) return 'tired'
+  return planned(world, ids, p) ? 'plan' : null
 }
+export const resting = (world: World, ids: string[], p: Player, day: number): boolean => restReason(world, ids, p, day) !== null
 
 /** 전력 핵심 야수는 지친 날과 극심한 부진이 아니면 선발이다 */
 const guaranteed = (world: World, ids: string[], day: number): boolean => myRole(world, ids)?.role === 'core'

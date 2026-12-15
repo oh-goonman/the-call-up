@@ -20,6 +20,8 @@ export const TRAVEL_MIN_HOURS = 2 // MLB 경기장이 이만큼 이상 시차가
 export const TRAVEL_FATIGUE = 5
 /** 감독은 from부터 확률적으로 야수를 쉬게 한다(lineup의 REST_FATIGUE면 반드시). core는 전력 핵심인 내 선수 */
 export const REST = { from: 60, catcher: 45, core: 75 }
+/** 정기 휴식: N경기에 한 번 쉰다. N은 선수마다 범위 안에서 정해진다. 나이 든 선수는 더 자주, 내 핵심 선수는 덜 쉰다 */
+export const REST_PLAN = { period: [8, 20], catcher: [5, 10], oldAge: 33, older: 0.8, core: 1.3 }
 export const AUTO_REST_FATIGUE = 70 // 빠르게 넘길 때 이 피로부터는 훈련 대신 쉰다
 export const SEPTEMBER = 9 // 9월부터 정규시즌 끝까지 투수·야수 1명씩 확장
 export const PITCHER_ACTIVE_MAX = 13
@@ -249,6 +251,7 @@ export const AGENT_TIERS = [
 export const AGENT_FEE_PCT = 5
 /** 마이너에서는 메이저보다 많이 뛴다: 그 레벨 평균 주력을 보통으로 치고 도루 시도에 곱한다 */
 export const MINOR_RUNNING = 1.6
+export const MINOR_STARTER = 0.8  // 마이너 선발의 투구 수 상한 배수: 실제 트리플A 선발은 한 경기 평균 4.3이닝, 메이저는 5.25이닝(2024)
 /** 타격감·투구감. 경기 결과가 평소보다 좋으면 오르고 나쁘면 내린다. keep은 하루마다 남는 비율, gain은 기대보다 더 낸(덜 맞은) 1루타당 오르는 값 */
 export const FORM = {
   max: 5, minSample: 40,              // 평소 성적을 알 만큼의 타석·상대 타자

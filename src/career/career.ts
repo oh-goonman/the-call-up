@@ -10,7 +10,7 @@ import { adjustTrust, noteFront, remember } from '../npc/state'
 import type { Decisions } from './decisions'
 import { finishMinorPost, playDay, type DayReport } from './day'
 import { inningsText, recordGame } from './form'
-import { applyManagerCall, buildSide, buildSideFrom, managerOptions, resting, secondSide, snapshotSide, type ManagerCall, type SideSnapshot } from './lineup'
+import { applyManagerCall, buildSide, buildSideFrom, managerOptions, restReason, secondSide, snapshotSide, type ManagerCall, type SideSnapshot } from './lineup'
 import { hitterValue } from './overall'
 import { isTurning, notMine, stopEvent, type CareerEvent } from './events'
 import { nextDraftOrder, runAmateurDraft } from './draft'
@@ -143,8 +143,8 @@ export async function askLineup(world: World, decisions: Decisions): Promise<{ c
   const second = two ? secondSide(world, final, r, day) : undefined
   const mine = spot(final)
   const myself = world.players[me.playerId]
-  const benched = myself.position !== 'P' && !world.status[me.playerId].injury && resting(world, ids ?? world.clubs[clubKey(me.teamId, me.level)], myself, day)
-    ? '피로가 쌓여 벤치에서 쉽니다.' : '벤치에서 대기합니다.'
+  const why = myself.position !== 'P' && !world.status[me.playerId].injury ? restReason(world, ids ?? world.clubs[clubKey(me.teamId, me.level)], myself, day) : null
+  const benched = why === 'tired' ? '피로가 쌓여 벤치에서 쉽니다.' : why === 'plan' ? '정기 휴식일이라 벤치에서 쉽니다.' : '벤치에서 대기합니다.'
   const template = second ? `1차전: ${mine ?? benched}\n2차전: ${spot(second) ?? benched}`
     : mine ? (mine === '선발로 나갑니다.' ? '오늘 ' : '오늘은 ') + mine : `오늘은 ${benched}`
   return { call: r, side: final, ...(second && { second }), event: { kind: 'npc', text: template } }
