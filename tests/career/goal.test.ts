@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { answerChat } from '../../src/career/chat'
+import { answerChat, TOPICS, type Chat } from '../../src/career/chat'
 import { queueMeeting } from '../../src/career/debut'
 import { LEVEL_MEAN } from '../../src/career/generate'
 import { chooseGoal, GOAL_NAME, GOAL_POS, nextGoal, type Goal } from '../../src/career/goal'
@@ -8,6 +8,7 @@ import { acceptCandidate, positionCandidates, requestPosition, setGoal } from '.
 import { shownRole, type Role } from '../../src/career/role'
 import { gainPosSkill } from '../../src/career/training'
 import { clubKey } from '../../src/career/world'
+import { npcOf } from '../../src/npc/state'
 import type { Position } from '../../src/sim/types'
 import { roleChips } from '../../src/ui/format'
 import { newWorld, pitcherInput } from './fixtures'
@@ -25,21 +26,23 @@ const mine = (w: W) => w.players[w.me.playerId]
 test('육성 목표는 포지션·나이·실력으로 정해진다', () => {
   const at = (position: Position, age: number, diff: number) => chooseGoal(set(newWorld(1), age, diff, position))
   expect(at('SS', 20, 5)).toBe('SS')
-  expect(at('SS', 20, -5)).toBe('keystone')
-  expect(at('3B', 20, -5)).toBe('corner')
-  expect(at('2B', 31, -5)).toBe('infield')
+  expect(at('SS', 20, -4)).toBe('SS') // 어리면 모자라도 제자리에서 키운다
+  expect(at('SS', 25, -4)).toBe('keystone')
+  expect(at('3B', 25, -4)).toBe('corner')
+  expect(at('2B', 31, -4)).toBe('infield')
   expect(at('C', 20, -5)).toBe('C')
   expect(at('CF', 20, 5)).toBe('CF')
   expect(at('LF', 20, 5)).toBe('cornerOF')
-  expect(at('LF', 20, -5)).toBe('outfield')
-  expect(at('RF', 31, -5)).toBe('utility')
+  expect(at('LF', 25, -4)).toBe('outfield')
+  expect(at('RF', 31, -4)).toBe('utility')
   expect(chooseGoal(set(newWorld(1, pitcherInput), 20, 5))).toBe('starter')
   expect(chooseGoal(set(newWorld(1, pitcherInput), 28, -8))).toBe('reliever')
 })
 
 test('목표를 바꾸면 한 단계 넓어지고, 투수는 선발과 불펜을 오간다', () => {
   expect(['SS', 'keystone', 'infield', 'utility'].map(g => nextGoal(g as Goal))).toEqual(['keystone', 'infield', 'utility', null])
-  expect([nextGoal('starter'), nextGoal('reliever'), nextGoal('C')]).toEqual(['reliever', 'starter', '1B'])
+  // 불펜에서 선발은 부진해서 가는 길이 아니라 따로 권한다
+  expect([nextGoal('starter'), nextGoal('reliever'), nextGoal('C')]).toEqual(['reliever', null, '1B'])
   expect(GOAL_NAME.keystone).toBe('센터라인 내야수')
 })
 
@@ -157,4 +160,63 @@ test('감독이 권한 확대나 먼저 하던 연습도 목표에 담는다', (
   queueMeeting(before, 'season')
   expect(before.me.goal).toBe('infield')
   expect(before.status[before.me.playerId].practice).toContain('3B')
+})
+
+/** 평균보다 diff만큼인 선수에서 능력치 하나만 모자라게 한다 */
+function lacking(w: W, key: 'fielding' | 'arm' | 'speed'): W {
+  mine(w).bat[key] = LEVEL_MEAN[w.me.level] - 5
+  return w
+}
+const options = (w: W, chat: Chat) => TOPICS['meet.team'].options(w, chat).map(o => o.id)
+
+test('어려도 지금 자리에 필요한 수비 도구가 모자라면 더 쉬운 자리를 함께 준비한다', () => {
+  const at = (position: Position, key: 'fielding' | 'arm' | 'speed') => chooseGoal(lacking(set(newWorld(1), 19, 10, position), key))
+  expect([at('SS', 'arm'), at('3B', 'fielding'), at('CF', 'speed')]).toEqual(['keystone', 'corner', 'outfield'])
+  expect([at('2B', 'arm'), at('1B', 'fielding'), at('LF', 'speed')]).toEqual(['2B', '1B', 'cornerOF'])
+  const [chat] = queueMeeting(lacking(set(newWorld(1), 19, 10, '3B'), 'arm'), 'debut')
+  expect(chat.ctx).toMatchObject({ plan: 'convert', goal: 'corner', change: '육성 목표: 전문 3루수 → 코너 내야수 (송구가 아쉬워 1루도 함께 준비합니다)' })
+})
+
+test('넓은 목표로 시작하면 지금 자리의 전문에서 넓히는 진로 재설계가 되고, 입단일에는 확인만 한다', () => {
+  const w = set(newWorld(1), 25, -4, '3B')
+  const [chat] = queueMeeting(w, 'debut')
+  expect(chat.ctx).toMatchObject({ plan: 'convert', goal: 'corner', change: '육성 목표: 전문 3루수 → 코너 내야수' })
+  expect(w.me.goal).toBe('3B')
+  expect(options(w, chat)).toEqual(['follow'])
+  answerChat(w, chat.id, 'follow')
+  expect(w.me.goal).toBe('corner')
+})
+
+test('평균에 못 미쳐도 어린 선수의 첫 면담은 제자리에서 키운다', () => {
+  const w = set(newWorld(1), 20, -4, '3B')
+  const [chat] = queueMeeting(w, 'debut')
+  expect(chat.ctx.plan).not.toBe('convert')
+  expect(chat.ctx.change).toBeUndefined()
+  expect(w.me.goal).toBe('3B')
+})
+
+test('체력이 모자란 투수는 선발에서 불펜으로 가는 진로 재설계로 시작한다', () => {
+  const w = set(newWorld(1, pitcherInput), 28, -8)
+  const [chat] = queueMeeting(w, 'debut')
+  expect(chat.ctx).toMatchObject({ plan: 'convert', goal: 'reliever', change: '육성 목표: 선발 투수 → 불펜 투수' })
+  answerChat(w, chat.id, 'follow')
+  expect(w.me.goal).toBe('reliever')
+})
+
+test('체력이 올라오고 잘 던지는 젊은 불펜 투수에게는 선발 전환을 권하고, 거절해도 벌점이 없다', () => {
+  const meet = (age: number, diff: number, form: number) => {
+    const w = set(newWorld(1, pitcherInput), age, diff)
+    w.me.goal = 'reliever'
+    w.me.role = { role: 'ready', plan: 'play', teamId: w.me.teamId, level: w.me.level, year: w.year - 1 }
+    w.prev = { [w.me.playerId]: form }
+    return { w, chat: queueMeeting(w, 'season')[0] }
+  }
+  const { w, chat } = meet(25, 5, 2)
+  expect(chat.ctx).toMatchObject({ plan: 'convert', goal: 'starter', change: '육성 목표: 불펜 투수 → 선발 투수' })
+  expect(options(w, chat)).toEqual(['accept', 'stay'])
+  const trust = npcOf(w, 'manager').trust
+  answerChat(w, chat.id, 'stay')
+  expect([w.me.goal, npcOf(w, 'manager').trust, w.me.usage?.sit?.length ?? 0]).toEqual(['reliever', trust, 0])
+  for (const [age, diff, form] of [[28, 5, 2], [25, -2, 2], [25, 5, 0], [25, -8, -3]] as const)
+    expect(meet(age, diff, form).chat.ctx.goal).toBe('reliever')
 })

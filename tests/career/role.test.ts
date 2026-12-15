@@ -77,7 +77,7 @@ test('면담은 하나이고, 대답 전에는 그날 일정이 없다. 새 시�
 })
 
 test('대답은 확인뿐이고, 확인하면 육성 계획의 효과가 시작된다', () => {
-  const w = set(newWorld(1), 20, -8)
+  const w = set(newWorld(1), 20, -4) // 수비 도구가 모자라지 않아 제자리에서 키운다
   queueMeeting(w, 'season')
   const chat = w.me.chats!.at(-1)!
   expect(TOPICS['meet.team'].options(w, chat).map(o => o.label)).toEqual(['확인'])

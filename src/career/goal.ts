@@ -28,23 +28,52 @@ export function widenGoal(goal: Goal, extra: FieldPosition[]): Goal {
 }
 
 const VETERAN = 30, YOUNG = 23, YOUNG_LEAD = 5 // 어린 투수는 체력이 조금 모자라도 선발로 키워 본다
+const GAP = 5 // 수비 도구가 레벨 평균보다 이만큼 모자라면 지금 자리만으로는 어렵다고 본다
+const STRETCH_AGE = 27
 
-/** 레벨 평균 이상이면 지금 자리의 전문, 모자라면 여러 자리를 보게 한다 */
+/** 지금 뛰는 자리의 전문. 진로 재설계는 여기서 넓힌다. 투수는 선발에서 시작한다 */
+export function specialty(world: World): Goal {
+  const pos = world.players[world.me.playerId].position
+  return pos === 'P' ? 'starter' : pos === 'LF' || pos === 'RF' ? 'cornerOF' : pos
+}
+
+const TOOLS = {
+  SS: { goal: 'keystone', keys: ['fielding', 'arm'], also: '2루' },
+  '3B': { goal: 'corner', keys: ['fielding', 'arm'], also: '1루' },
+  CF: { goal: 'outfield', keys: ['speed', 'fielding'], also: '코너 외야' },
+} as const
+const LACK = { fielding: '수비가', arm: '송구가', speed: '주력이' } as const
+
+/** 지금 자리에 필요한 수비 도구가 모자라면 함께 준비할 더 넓은 목표와 그 까닭. 나이·종합과 상관없다 */
+export function toolGap(world: World): { goal: Goal; why: string } | null {
+  const p = world.players[world.me.playerId]
+  const need = TOOLS[p.position as keyof typeof TOOLS]
+  const lack = need?.keys.find(k => p.bat![k] <= LEVEL_MEAN[world.me.level] - GAP)
+  return lack ? { goal: need.goal, why: `${LACK[lack]} 아쉬워 ${need.also}도 함께 준비합니다` } : null
+}
+
+/** 젊은 불펜 투수가 체력이 올라왔고 성적(score)이 좋으면 선발로 늘려 본다 */
+export function canStretch(world: World, score: number): boolean {
+  const p = world.players[world.me.playerId]
+  return world.me.goal === 'reliever' && p.age <= STRETCH_AGE && p.pitch!.stamina >= LEVEL_MEAN[world.me.level] && score >= 1
+}
+
+/** 구단이 처음에 잡는 목표. 어리거나 레벨 평균 이상이면 지금 자리, 아니면 여러 자리를 보게 한다 */
 export function chooseGoal(world: World): Goal {
   const p = world.players[world.me.playerId], mean = LEVEL_MEAN[world.me.level]
   if (p.position === 'P') return p.pitch!.stamina >= mean - (p.age <= YOUNG ? YOUNG_LEAD : 0) ? 'starter' : 'reliever'
-  const pos = p.position, good = overall(p) >= mean, old = p.age >= VETERAN
+  const pos = p.position, old = p.age >= VETERAN
   if (pos === 'C' || pos === 'DH') return pos
-  if (pos === 'CF') return good ? 'CF' : 'outfield'
-  if (pos === 'LF' || pos === 'RF') return good ? 'cornerOF' : old ? 'utility' : 'outfield'
-  if (good) return pos
+  if (overall(p) >= mean || p.age <= YOUNG) return toolGap(world)?.goal ?? specialty(world)
+  if (pos === 'CF') return 'outfield'
+  if (pos === 'LF' || pos === 'RF') return old ? 'utility' : 'outfield'
   if (old) return 'infield'
   return pos === '2B' || pos === 'SS' ? 'keystone' : 'corner'
 }
 
 const NEXT: Partial<Record<Goal, Goal>> = {
   C: '1B', '1B': 'corner', '3B': 'corner', '2B': 'keystone', SS: 'keystone', DH: '1B', corner: 'infield', keystone: 'infield',
-  infield: 'utility', CF: 'outfield', cornerOF: 'outfield', outfield: 'utility', starter: 'reliever', reliever: 'starter',
+  infield: 'utility', CF: 'outfield', cornerOF: 'outfield', outfield: 'utility', starter: 'reliever', // 불펜 → 선발은 canStretch
 }
 /** 진로를 다시 잡을 때의 다음 목표. 더 갈 데가 없으면 null */
 export const nextGoal = (goal: Goal): Goal | null => NEXT[goal] ?? null

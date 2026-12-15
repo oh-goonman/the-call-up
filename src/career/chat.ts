@@ -89,8 +89,9 @@ export const TOPICS: Record<TopicId, Topic> = {
   'meet.team': {
     role: 'manager', title: '면담', light: false, cool: null,
     // 진로를 바꾸는 일만 거절할 수 있다
-    options: (w, chat) => chat.ctx.plan === 'convert' && !chat.ctx.keep ? opts(['accept', '해 보겠습니다', true], ['stay', '지금 자리를 지키겠습니다'])() : opts(['follow', '확인', true])(),
+    options: (w, chat) => chat.ctx.plan === 'convert' && !chat.ctx.keep && !chat.ctx.confirm ? opts(['accept', '해 보겠습니다', true], ['stay', '지금 자리를 지키겠습니다'])() : opts(['follow', '확인', true])(),
     apply(w, { ctx }, id) {
+      if (id === 'stay' && ctx.up) { if (w.me.role) w.me.role.plan = 'play'; return }
       if (id === 'stay') { // 제 자리를 지키는 대신 눈 밖에 난다
         adjustTrust(w, 'manager', N.refused)
         if (w.me.role) w.me.role.plan = 'play'

@@ -6,7 +6,7 @@ import { queueChat, type Chat } from './chat'
 import { RATING_KO, type Decisions } from './decisions'
 import { absDay } from './form'
 import { LEVEL_MEAN } from './generate'
-import { chooseGoal, GOAL_NAME, nextGoal } from './goal'
+import { canStretch, chooseGoal, GOAL_NAME, nextGoal, specialty, toolGap, widenGoal, type Goal } from './goal'
 import { setGoal } from './positions'
 import { buildSideFrom, rotationOf } from './lineup'
 import { overall } from './overall'
@@ -157,11 +157,23 @@ export function queueMeeting(world: World, reason: Reason, hello = greeting(worl
   me.role = { ...verdict, teamId: me.teamId, level: me.level, year: world.year, day: absDay(world), trend: trendOf(world), standing: standingOf(world), ...(mid && { mid }) }
   delete me.setback; delete me.review; delete me.due
 
-  // 육성 목표는 처음 면담에서 정해 두고, 진로 재설계일 때만 바꾸자고 한다
-  if (!me.goal) setGoal(world, chooseGoal(world))
+  // 육성 목표는 지금 자리의 전문에서 시작하고, 넓히거나 바꾸는 것은 진로 재설계로 알린다
+  const first = !me.goal, target = first ? chooseGoal(world) : null
+  if (first) setGoal(world, specialty(world))
   const keep = !!due && old?.plan === verdict.plan // 같은 계획의 효과는 다시 걸지 않는다
-  const next = verdict.plan === 'convert' && !keep ? nextGoal(me.goal!) : null
-  if (verdict.plan === 'convert' && !keep && !next) me.role.plan = verdict.plan = 'play' // 더 넓힐 자리가 없다
+  const stretch = !first && (reason === 'season' || reason === 'promoted') && canStretch(world, levelPerfBonus(world, p.id))
+  let next: Goal | null = null
+  if (target) {
+    if (widenGoal(target, world.status[p.id].practice) !== me.goal) { next = target; verdict.plan = 'convert' }
+    else if (verdict.plan === 'convert') verdict.plan = p.age <= YOUNG ? 'develop' : 'play'
+  } else if (stretch) { next = 'starter'; verdict.plan = 'convert' }
+  else if (verdict.plan === 'convert' && !keep) {
+    next = nextGoal(me.goal!)
+    if (!next) verdict.plan = me.goal === 'reliever' && verdict.role === 'specialist' ? 'rebuild' : 'play' // 더 넓힐 자리가 없다
+  }
+  me.role.plan = verdict.plan
+  const gap = first ? toolGap(world) : null
+  const why = gap && next === gap.goal ? ` (${gap.why})` : ''
 
   const score = (x: typeof p) => `${x.name}(종합 ${Math.round(overall(x))})`, mine = `나(종합 ${Math.round(overall(p))})`
   const rival = isP ? undefined : mates(world)[0]
@@ -171,7 +183,9 @@ export function queueMeeting(world: World, reason: Reason, hello = greeting(worl
     : rival ? `${spot} 경쟁자 ${score(rival)}, ${mine}` : `${spot} 자리에는 경쟁자가 없습니다`
   const order = weakestRatings(p), weak = order[0], strong = order.at(-1)!
   const chat = queueChat(world, 'meet.team', `${versus}\n강점은 ${RATING_KO[strong]}, 약점은 ${RATING_KO[weak]}`, {
-    ...verdict, weak, goal: next ?? me.goal!, ...(keep && { keep: 1 }), ...(next && { change: `육성 목표: ${GOAL_NAME[me.goal!]} → ${GOAL_NAME[next]}` }),
+    ...verdict, weak, goal: next ?? me.goal!, ...(keep && { keep: 1 }), ...(next && { change: `육성 목표: ${GOAL_NAME[me.goal!]} → ${GOAL_NAME[next]}${why}` }),
+    // 입단일은 확인만. 올라가는 제안(선발 전환)은 거절해도 벌점이 없다
+    ...(reason === 'debut' && { confirm: 1 }), ...(stretch && { up: 1 }),
     // 화면의 좌우 상자
     head: isP ? '선발 투수진' : `${spot} 경쟁자`, rivals: rivals.map(x => `${x.name} · 종합 ${Math.round(overall(x))}`).join('\n'),
     me: `${p.name} · 종합 ${Math.round(overall(p))}`,

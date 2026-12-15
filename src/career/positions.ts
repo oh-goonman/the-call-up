@@ -1,6 +1,6 @@
 import { ELIGIBLE_SKILL, type FieldPosition, type Player } from '../sim/types'
 import { ADJACENT_SKILL } from './generate'
-import { chooseGoal, GOAL_POS, widenGoal, type Goal } from './goal'
+import { GOAL_POS, specialty, widenGoal, type Goal } from './goal'
 import { hitterValue } from './overall'
 import { ABANDONED_SKILL, CONVERT_SKILL, EXPAND_START_CAP, POSITION_KO } from './rules'
 import { addNews, clubKey, clubOf, type World } from './world'
@@ -74,7 +74,7 @@ export function acceptCandidate(world: World, playerId: string, c: PositionCandi
     if (p.posSkill![c.position] < ELIGIBLE_SKILL) st.practice.push(c.position)
     // 목표 밖으로 옮겼으면 새 자리에 맞춰 목표를 다시 정한다
     const goal = playerId === world.me.playerId ? world.me.goal : undefined
-    if (goal && !GOAL_POS[goal].includes(c.position)) setGoal(world, chooseGoal(world))
+    if (goal && !GOAL_POS[goal].includes(c.position)) setGoal(world, specialty(world))
   } else {
     expand(p, st.practice, c.position)
     if (playerId === world.me.playerId && world.me.goal) setGoal(world, world.me.goal)
