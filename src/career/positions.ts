@@ -1,3 +1,4 @@
+import { fromRole } from './news'
 import { ELIGIBLE_SKILL, type FieldPosition, type Player } from '../sim/types'
 import { ADJACENT_SKILL } from './generate'
 import { GOAL_POS, specialty, widenGoal, type Goal } from './goal'
@@ -81,7 +82,7 @@ export function acceptCandidate(world: World, playerId: string, c: PositionCandi
   }
   if (playerId === world.me.playerId) {
     world.me.pendingOffer = null
-    addNews(world, c.kind === 'change' ? `${POSITION_KO[c.position]}로 포지션을 바꿨습니다` : `${POSITION_KO[c.position]} 연습을 시작합니다`, 'mine', c.kind === 'change')
+    addNews(world, c.kind === 'change' ? `${POSITION_KO[c.position]}로 포지션을 바꿨습니다` : `${POSITION_KO[c.position]} 연습을 시작합니다`, 'mine', c.kind === 'change', fromRole(world, 'manager'))
   }
 }
 
@@ -124,9 +125,9 @@ export function declineCandidate(world: World): void {
   const blocked = me.pendingOffer?.reason === 'blocked'
   me.declined++
   me.pendingOffer = null
-  addNews(world, '포지션 제안을 거절했습니다', 'mine')
+  addNews(world, '포지션 제안을 거절했습니다', 'mine', false, fromRole(world, 'manager'))
   if (blocked) {
     me.bench = { year: world.phase === 'offseason' ? world.year + 1 : world.year, club: clubKey(me.teamId, me.level) }
-    addNews(world, '감독이 당분간 선발에서 자주 빼겠다고 합니다', 'mine')
+    addNews(world, '감독이 당분간 선발에서 자주 빼겠다고 합니다', 'mine', false, fromRole(world, 'manager'))
   }
 }

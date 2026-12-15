@@ -1,4 +1,4 @@
-import { batValue, computeAwards, pitchValue, playAllStarGame, selectAllStars } from '../../src/career/awards'
+import { announceAwards, batValue, computeAwards, pitchValue, playAllStarGame, selectAllStars } from '../../src/career/awards'
 import { isUtility } from '../../src/career/generate'
 import { clubKey, emptyStat, statOf, type World } from '../../src/career/world'
 import { TEAMS } from '../../src/data/teams'
@@ -98,7 +98,10 @@ test('내 선수가 수상하면 me.awards에 기록, 올스타면 소식', () =
   const s = selectAllStars(w); expect(s.AL).toContain(me.id)
   computeAwards(w)
   expect(w.me.awards.some(a => a.includes('MVP') && a.includes('AL') && a.includes(String(w.year)))).toBe(true)
-  expect(w.news.some(n => n.text.includes('MVP'))).toBe(true)
+  expect(w.news.some(n => n.text.includes('MVP'))).toBe(false) // 소식은 시상식 날짜(비시즌 2주 목요일)에 나온다
+  w.phase = 'offseason'; w.offseasonWeek = 1
+  announceAwards(w, 1)
+  expect(w.news.some(n => n.kind === 'mine' && n.text.includes('MVP'))).toBe(true)
 })
 test('올스타: IL 선수는 뽑지 않아 올스타전이 예외 없이 열린다', () => {
   const w = newWorld(1)

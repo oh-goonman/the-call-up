@@ -2,6 +2,7 @@ import { TEAMS } from '../data/teams'
 import { salaryOf } from './market'
 import { QO_TOP_N } from './rules'
 import { addNews, type World } from './world'
+import { refsOf } from './news'
 
 /** 퀄리파잉 오퍼 금액: 40인 연봉 상위 QO_TOP_N명의 평균. */
 export function qoAmount(world: World): number {
@@ -15,5 +16,5 @@ export function settleQo(world: World, id: string, teamId: string): void {
   delete st.qoFrom
   if (!from || from === teamId) return
   world.extraPicks.push({ teamId: from, kind: 'comp' })
-  if (from === world.me.teamId) addNews(world, `${world.players[id].name} 선수의 이적 보상으로 드래프트 지명권을 받았습니다`, 'transfer')
+  if (from === world.me.teamId) addNews(world, `${world.players[id].name} 선수의 이적 보상으로 드래프트 지명권을 받았습니다`, 'transfer', false, { tag: '이적 보상', refs: refsOf(world, [id]) })
 }

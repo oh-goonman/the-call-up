@@ -1,3 +1,4 @@
+import { fromRole } from './news'
 import { adjustTrust, npcOf, remember, ROLE_KO, type NpcRole } from '../npc/state'
 import type { FieldPosition } from '../sim/types'
 import { CHAT_LINES } from './chat-lines'
@@ -267,7 +268,7 @@ export const TOPICS: Record<TopicId, Topic> = {
       // 연장 요청과 같은 조건. extensionAsked는 쓰지 않는다
       const ok = serviceYears(st) >= ARB_MIN_SERVICE && st.contract && st.contract.yearsLeft <= 2
         && roll(w, 'review.ext', w.dayIndex) < TALK.review.p && openTalk(w, 'extension', w.me.teamId, null)
-      addNews(w, ok ? '구단이 연장 협상을 제안했습니다' : '지금은 연장을 논의하기 어렵다고 합니다', 'mine')
+      addNews(w, ok ? '구단이 연장 협상을 제안했습니다' : '지금은 연장을 논의하기 어렵다고 합니다', 'mine', false, fromRole(w, 'front'))
     },
   },
   'front.trade': {

@@ -29,6 +29,11 @@ const TRUST: Record<Speaker, string[]> = {
   medical: ['저희 권고를 잘 듣지 않으시는 것 같아 걱정입니다.', '몸 관리 습관은 더 지켜봐야겠습니다.', '정해진 관리는 무난히 따라 주고 있습니다.', '몸 상태를 솔직히 알려 줘서 관리하기 좋습니다.', '믿고 맡길 만큼 자기 몸을 잘 챙기는 선수입니다.'],
   front: ['구단의 장기 계획에서는 뒤로 밀려 있습니다.', '평가를 보류하고 있습니다.', '지금 정도의 기대를 유지합니다.', '구단이 눈여겨보는 선수입니다.', '우리가 꼭 붙잡아야 할 자원입니다.'],
 }
+/** 기자: 신뢰도 구간별 취재 태도 + 인기도 구간별 독자 반응(낮은 쪽부터) */
+const MEDIA_TRUST = ['취재에 응해 주지 않으셔서 기사 쓸 거리가 마땅치 않습니다.', '아직은 조심스럽게 거리를 두고 취재하고 있습니다.', '필요한 만큼은 이야기를 나눌 수 있는 사이입니다.', '솔직하게 말씀해 주셔서 기사 쓰기가 편합니다.', '믿고 이야기해 주셔서 좋은 기사가 나옵니다.']
+const MEDIA_POP = ['아직 독자들에게는 낯선 이름입니다.', '조금씩 이름이 알려지고 있습니다.', '팬들의 관심이 꾸준합니다.', '이름만 올려도 기사가 많이 읽힙니다.']
+const mediaLine = (world: World): string => `${MEDIA_TRUST[band(npcOf(world, 'media').trust)]} ${MEDIA_POP[[30, 50, 70].filter(x => world.me.popularity >= x).length]}`
+
 const band = (trust: number): number => [30, 45, 60, 75].filter(x => trust >= x).length
 
 /** 감독: 결장, 벤치, 타격·투구 흐름, 고칠 점, 연습 포지션, 기용 빈도 순 */
@@ -117,6 +122,7 @@ const DETAIL: Record<Speaker, (world: World) => string> = { manager: usage, coac
 
 /** 감독·코치·메디컬·프런트가 지금 내 선수를 보는 생각. 다른 역할은 null */
 export function opinionOf(world: World, role: NpcRole): string | null {
-  if (role === 'media' || role === 'agent') return null
+  if (role === 'agent') return null
+  if (role === 'media') return mediaLine(world)
   return `${TRUST[role][band(npcOf(world, role).trust)]} ${DETAIL[role](world)}`
 }

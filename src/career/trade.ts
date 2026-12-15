@@ -7,6 +7,7 @@ import { serviceYears, swapPlayers } from './roster'
 import { NEG_TRUST_VETO, OFFSEASON, TRADE_DEADLINE, TRADE_MARGIN, TRADES_PER_CHECK, VETO_SERVICE, VETO_TEAM_YEARS } from './rules'
 import { dateOfDay } from './schedule'
 import { addNews, clubKey, clubOf, worldRng, type World } from './world'
+import { refsOf } from './news'
 
 const byId = (a: string, b: string): number => (a < b ? -1 : 1)
 const PARTNERS = 3
@@ -55,7 +56,7 @@ export function runTrades(world: World, max = TRADES_PER_CHECK): { a: string; b:
           })
           if (!b) continue
           swapPlayers(world, a, b)
-          addNews(world, `${teamDisplayName(x, 'MLB')} ↔ ${teamDisplayName(y, 'MLB')}: ${pa.name} ↔ ${world.players[b].name}`, 'transfer')
+          addNews(world, `${teamDisplayName(x, 'MLB')} ↔ ${teamDisplayName(y, 'MLB')}: ${pa.name} ↔ ${world.players[b].name}`, 'transfer', false, { tag: '트레이드', refs: refsOf(world, [a, b]) })
           done.push({ a, b }); used.add(x); used.add(y); hit = true
           break
         }
@@ -109,12 +110,12 @@ export function respondTrade(world: World, accept: boolean): boolean {
   const ok = !world.me.retired && canTradeMe(world) && world.clubs[clubKey(t.to, lv)].includes(t.swapped)
     && idle(world, t.swapped) && world.status[t.swapped].injury === null && sameKind(world.players[id], world.players[t.swapped])
   // 이미 무산된 트레이드는 거절해도 신뢰를 잃지 않는다
-  if (!ok) { addNews(world, '상황이 바뀌어 트레이드가 무산됐습니다', 'transfer'); return false }
+  if (!ok) { addNews(world, '상황이 바뀌어 트레이드가 무산됐습니다', 'transfer', false, { tag: '트레이드' }); return false }
   if (!accept) {
-    adjustTrust(world, 'front', NEG_TRUST_VETO); remember(world, 'front', '트레이드를 거부함'); addNews(world, '트레이드를 거부했습니다', 'transfer')
+    adjustTrust(world, 'front', NEG_TRUST_VETO); remember(world, 'front', '트레이드를 거부함'); addNews(world, '트레이드를 거부했습니다', 'transfer', false, { tag: '트레이드' })
     return false
   }
   moveByTrade(world, t.swapped)
-  addNews(world, `${teamDisplayName(t.to, lv)}로 트레이드됐습니다. 동의했습니다`, 'transfer', true)
+  addNews(world, `${teamDisplayName(t.to, lv)}로 트레이드됐습니다. 동의했습니다`, 'transfer', true, { tag: '트레이드' })
   return true
 }

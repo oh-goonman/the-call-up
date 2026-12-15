@@ -15,7 +15,7 @@ import { MIN_SALARY_K, POSITION_KO, SERVICE_DAYS_PER_YEAR, OFFSEASON } from '../
 import { optionsLeft, serviceYears } from '../career/roster'
 import { validateAction } from '../career/training'
 import type { CareerEvent } from '../career/events'
-import { currentItem, type AgendaItem } from '../career/agenda'
+import { currentItem, weekDate, type AgendaItem } from '../career/agenda'
 import { earnedRuns, type BattingLine, type PitchingLine } from '../sim/game'
 import type { FieldPosition, Player } from '../sim/types'
 import { RATING_KO } from '../career/decisions'
@@ -108,24 +108,35 @@ const BIG_SALARY = 1000
 function isBig(world: World, n: NewsItem): boolean {
   if (n.turning || n.text.includes(teamDisplayName(world.me.teamId, 'MLB'))) return true
   if (/↔|트레이드|계약 제안|계약 정산|이적 보상|^룰5 지명 (영입|이탈)|^국제 계약/.test(n.text)) return true
-  return Number(n.text.match(/연봉 (\d+)만 달러/)?.[1] ?? 0) >= BIG_SALARY
+  return Number(n.text.match(/(?:연봉|연평균) (\d+)만 달러/)?.[1] ?? 0) >= BIG_SALARY
 }
 
-export type MarketPost = { year: number; dayIndex: number; week?: number; body: string; lines: string[] }
-
-/** 이적시장 게시글: 큰 소식은 하나씩, 나머지는 같은 날(비시즌은 같은 주) 것을 하나로 묶는다. */
-export function marketPosts(world: World): MarketPost[] {
-  const days = new Map<string, NewsItem[]>()
-  for (const n of transferItems(world)) {
-    const key = `${n.year}|${n.dayIndex}|${n.week}`
-    days.set(key, [...(days.get(key) ?? []), n])
+/** 이적시장 탭 카드(최신이 위). 큰 소식은 제목 없는 한 줄, 작은 소식은 같은 날(비시즌은 같은 주)·같은 유형끼리 "유형 — 날짜자 이적 소식" 한 글로 묶는다. */
+export function marketPosts(world: World): NewsItem[] {
+  const items = transferItems(world), key = (n: NewsItem) => `${n.year}|${n.dayIndex}|${n.week}|${n.tag ?? ''}`
+  const small = new Map<string, NewsItem[]>()
+  for (const n of items) if (!isBig(world, n)) small.set(key(n), [...(small.get(key(n)) ?? []), n])
+  const done = new Set<string>(), out: NewsItem[] = []
+  for (const n of items) {
+    if (isBig(world, n)) { out.push(n); continue }
+    const k = key(n), g = small.get(k)!
+    if (done.has(k)) continue
+    done.add(k)
+    if (g.length === 1) { out.push(n); continue }
+    const { year, dayIndex, week } = n
+    out.push({ year, dayIndex, ...(week !== undefined && { week }), kind: 'transfer', ...(n.tag && { tag: n.tag }),
+      title: `${n.tag ?? '이적'} — ${newsWhen(n)}자 이적 소식`, text: `이적 소식 ${g.length}건`, lines: g.map(x => x.text),
+      refs: Object.assign({}, ...g.map(x => x.refs ?? {})) })
   }
-  return [...days.values()].flatMap(items => {
-    const { year, dayIndex, week } = items[0]
-    const post = (body: string, lines: string[] = []): MarketPost => ({ year, dayIndex, ...(week !== undefined && { week }), body, lines })
-    const rest = items.filter(n => !isBig(world, n)).map(n => n.text)
-    return [...items.filter(n => isBig(world, n)).map(n => post(n.text)), ...(rest.length ? [post(`그 밖의 이적 소식 ${rest.length}건`, rest)] : [])]
-  })
+  return out
+}
+
+const WEEKDAY_KO = ['일', '월', '화', '수', '목', '금', '토']
+/** 소식 날짜. 비시즌은 주 단위("11월 2주"), 요일이 있으면 붙인다. 1~3월은 다음 해로 적는다. */
+export function newsWhen(n: Pick<NewsItem, 'year' | 'dayIndex' | 'week' | 'weekday'>): string {
+  if (n.week === undefined) return `${n.year}년 ${formatDate(n.dayIndex)}`
+  const date = weekDate(n.week)
+  return `${parseInt(date) < 4 ? n.year + 1 : n.year}년 ${date}${n.weekday === undefined ? '' : ` ${WEEKDAY_KO[n.weekday]}요일`}`
 }
 
 /** 소식함에 쌓이는 모든 소식(안 읽은 표시용): 내 선수, 이적시장, 사무국 */
@@ -161,10 +172,8 @@ const NPC_ORDER: NpcRole[] = ['manager', 'coach', 'medical', 'front', 'media']
 const isMine = (n: NewsItem) => !!n.turning || n.kind === 'media' || n.kind === 'mine'
 /** 소식함 '내 선수' 탭: 커리어의 전환점, 내 기사, 부상·포지션·계약 선택 같은 내 소식. 최신이 위 */
 export const mineItems = (world: World): NewsItem[] => world.news.filter(isMine).reverse()
-/** 소식함 '사무국' 탭: MLB 사무국의 통보 */
+/** 소식함 'MLB' 탭: MLB 사무국의 통보와 리그 소식 */
 export const officeItems = (world: World): NewsItem[] => world.news.filter(n => n.kind === 'office').reverse()
-/** 소식함 '전체' 탭: 내 선수, 사무국, 큰 이적 소식을 한데 모은다 */
-export const allItems = (world: World): NewsItem[] => world.news.filter(n => isMine(n) || n.kind === 'office' || (n.kind === 'transfer' && isBig(world, n))).reverse()
 
 /** 기사를 게시글 카드로 보여 줄 때의 조각. 글 끝의 "(인기도 +3)"은 따로 뗀다. */
 export function tweetOf(world: World, item: NewsItem): { name: string; handle: string; body: string; popularity: string | null } {
@@ -442,3 +451,56 @@ export const roleChips = (state: { role?: unknown; plan?: unknown; goal?: unknow
   ...(state.plan ? [{ title: '육성 계획', label: PLAN_NAME[state.plan as Plan], tone: PLAN_TONE[state.plan as Plan] }] : []),
   ...(state.goal ? [{ title: '육성 목표', label: GOAL_NAME[state.goal as Goal], tone: 'gray' }] : []),
 ]
+
+const HANDLE: Record<NpcRole, string> = { manager: 'skipper', coach: 'coach', medical: 'med', front: 'front', media: 'beat', agent: 'agent' }
+/** 소식 카드의 글쓴이. 이적은 이적 속보, 사무국은 MLB 사무국, 내 선수 소식은 쓴 역할의 NPC(없으면 구단 공식 계정). */
+export function authorOf(world: World, n: NewsItem): { name: string; handle: string; avatar: 'league' | 'team' | 'letter' } {
+  if (n.kind === 'office') return { name: 'MLB 사무국', handle: '@mlb_office', avatar: 'league' }
+  if (n.kind === 'transfer') return { name: '이적 속보', handle: '@transfer_wire', avatar: 'league' }
+  if (n.kind === 'media') { const t = tweetOf(world, n); return { name: t.name, handle: t.handle, avatar: 'letter' } }
+  if (n.from) {
+    const who = n.by ?? { name: npcOf(world, n.from).name, team: world.me.teamId }
+    return { name: `${ROLE_KO[n.from]} ${who.name}`, handle: `@${who.team.toLowerCase()}_${HANDLE[n.from]}`, avatar: 'letter' }
+  }
+  return { name: teamDisplayName(world.me.teamId, 'MLB'), handle: `@${world.me.teamId.toLowerCase()}`, avatar: 'team' }
+}
+
+/** 카드에 보여 줄 본문. 기사는 인기도 표시를 떼고, 이적 유형이 문장 앞에 또 나오면 뗀다. */
+export function bodyOf(world: World, n: NewsItem): { body: string; popularity: string | null } {
+  if (n.kind === 'media') { const t = tweetOf(world, n); return { body: t.body, popularity: t.popularity } }
+  const rest = n.tag && n.text.startsWith(n.tag) ? n.text.slice(n.tag.length).replace(/^[:\s]+/, '') : n.text
+  return { body: rest || n.text, popularity: null }
+}
+
+/** 문장 속 선수 이름을 링크 조각으로 나눈다. 긴 이름부터 맞춘다. */
+export function splitNames(text: string, refs?: Record<string, string>): (string | { name: string; id: string })[] {
+  const names = Object.keys(refs ?? {}).filter(Boolean).sort((a, b) => b.length - a.length)
+  if (!names.length) return [text]
+  const out: (string | { name: string; id: string })[] = []
+  const re = new RegExp(names.map(x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'g')
+  let last = 0
+  for (const m of text.matchAll(re)) {
+    if (m.index! > last) out.push(text.slice(last, m.index))
+    out.push({ name: m[0], id: refs![m[0]] })
+    last = m.index! + m[0].length
+  }
+  return last < text.length ? [...out, text.slice(last)] : out
+}
+
+/** 선수 이름을 눌렀을 때 보여 주는 간단 정보. 세계에 없는 선수(대회용 임시 선수)는 null. */
+export function playerInfo(world: World, id: string): { name: string; rows: [string, string][] } | null {
+  const p = world.players[id], st = world.status[id]
+  if (!p || !st) return null
+  const club = Object.entries(world.clubs).find(([, ids]) => ids.includes(id))?.[0]
+  const team = club ? (([t, l]) => teamDisplayName(t, l as Level))(club.split(':') as [string, string]) : world.freeAgents.includes(id) ? '무소속(FA)' : '무소속'
+  const c = st.contract, onForty = TEAMS.some(t => world.forty[t.id].includes(id))
+  const deal = c && onForty && !c.minor ? `연봉 ${formatSalary(c.salaryK)} · ${c.yearsLeft}년 남음` : contractLine(world, id)
+  const cur = world.stats[id], last = world.lastStats?.[id]
+  const s = cur?.g ? { year: world.year, line: cur } : last ? { year: world.year - 1, line: last } : null
+  const record = s ? `${s.year}년 ${s.line.g}경기 ${p.position === 'P' ? formatPitchLine(s.line.pitch) : formatBatLine(s.line.bat)}` : '기록 없음'
+  const health = st.injury ? `${st.il ? '부상자 명단 · ' : ''}${st.injury.name} (약 ${st.injury.daysLeft}일)` : st.il ? '부상자 명단' : '정상'
+  return { name: p.name, rows: [
+    ['포지션', p.position === 'P' ? '투수' : POSITION_KO[p.position]], ['나이', `${p.age}세`], ['국적', NATIONALITY_KO[p.nationality]],
+    ['소속', team], ['계약', deal], ['서비스', `${serviceYears(st)}년`], ['최근 성적', record], ['상태', health],
+  ] }
+}

@@ -3,7 +3,7 @@ import { createRng, hashSeed } from '../sim/rng'
 import { agentPerks, promoteAgent } from './agents'
 import { defaultChoice, offerMinorOptout } from './choices'
 import { moveBonus, perfBonus } from './perf'
-import { LEVELS, teamDisplayName, TEAMS, type Level } from '../data/teams'
+import { LEVELS, NATIONALITY_KO, teamDisplayName, TEAMS, type Level, type Nationality } from '../data/teams'
 import { BASE_DIST, BATTER_STYLES, PITCHER_STYLES } from '../sim/styles'
 import { CAREER_STYLES } from './style'
 import type { CareerStyle } from './world'
@@ -38,6 +38,8 @@ import { minorFaEligible, runMinorFa } from './minorfa'
 import { protectProspects, returnRule5, runRule5 } from './rule5'
 import { dfa, settleWaivers } from './waivers'
 import { addToForty, canSendDown, optionsLeft, syncForty } from './roster'
+import { announceAwards } from './awards'
+import { fromRole, ownerMap, playerLabel, postByClub } from './news'
 import { addNews, clubKey, freshStatus, statOf, worldRng, type World } from './world'
 
 const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x))
@@ -71,7 +73,7 @@ export function moveMe(world: World, to: Level, consented = false): void {
 }
 
 /** 방금 남긴 소식을 이적시장 화면으로 보낸다. */
-const tagTransfer = (world: World) => { world.news.at(-1)!.kind = 'transfer' }
+const tagTransfer = (world: World, tag: string) => { const n = world.news.at(-1)!; n.kind = 'transfer'; n.tag = tag }
 
 /** 메이저에 내 자리를 차지할 만한가: 같은 포지션(없으면 야수 전체)에서 가장 약한 선수보다 MLB_PROMOTE_MARGIN 이상 나아야 한다. */
 function beatsMajorLeaguer(world: World): boolean {
@@ -156,10 +158,10 @@ export function respondConsent(world: World, accept: boolean): void {
   const c = world.me.pendingConsent
   if (!c) return
   world.me.pendingConsent = null
-  if (!accept) { adjustTrust(world, 'front', -1); remember(world, 'front', '마이너행 요청을 거절함'); addNews(world, '마이너행 요청을 거절했습니다', 'mine'); return }
+  if (!accept) { adjustTrust(world, 'front', -1); remember(world, 'front', '마이너행 요청을 거절함'); addNews(world, '마이너행 요청을 거절했습니다', 'mine', false, fromRole(world, 'front')); return }
   if (world.me.level !== 'MLB' || world.status[world.me.playerId].il) return // 그 사이 상황이 바뀌었으면 무효
   const st = world.status[world.me.playerId]
-  if (world.forty[world.me.teamId].includes(world.me.playerId) && optionsLeft(st) === 0) { addNews(world, '옵션이 남지 않아 강등할 수 없습니다', 'mine'); return }
+  if (world.forty[world.me.teamId].includes(world.me.playerId) && optionsLeft(st) === 0) { addNews(world, '옵션이 남지 않아 강등할 수 없습니다', 'mine', false, fromRole(world, 'front')); return }
   moveMe(world, c.to, true); noteFront(world, 'demote')
   addNews(world, `${teamDisplayName(world.me.teamId, world.me.level)}로 내려갑니다. 동의했습니다`, undefined, true)
 }
@@ -281,6 +283,8 @@ function startNextSeason(world: World): void {
   world.prev = scores
   if (Object.keys(world.lg ?? {}).length) (world.lgPast ??= {})[world.year - 1] = world.lg!
   world.lg = {}
+  world.lastStats = {} // 선수 정보 창에 보여 줄 지난 시즌 MLB·AAA 기록
+  for (const t of TEAMS) for (const l of ['MLB', 'AAA'] as const) for (const id of world.clubs[clubKey(t.id, l)]) { const s = world.stats[id]; if (s?.g) world.lastStats[id] = s }
   world.stats = {}; world.makeups = {}; world.madeUp = {}; world.postseason = null; world.allStars = null
   delete world.half; delete world.minorPost
   const { s1, s2, s3, s5 } = world.me.styleChanged, changed = s1 || s2 || s3 || s5 // 4축은 타석 폼이 아니라 적응 기간이 없다
@@ -319,8 +323,8 @@ function noteRule5(world: World, note: (kind: CareerEvent['kind'], text: string)
   for (const { id, from, to } of runRule5(world)) {
     const name = world.players[id].name
     if (id === world.me.playerId) note('trade', `룰5 지명: ${teamDisplayName(to, 'MLB')}로 옮깁니다`)
-    else if (to === mine) { note('news', `룰5 지명 영입: ${name}`); tagTransfer(world); notMine(events) }
-    else if (from === mine) { note('news', `룰5 지명 이탈: ${name} (${teamDisplayName(to, 'MLB')})`); tagTransfer(world); notMine(events) }
+    else if (to === mine) { note('news', `룰5 지명 영입: ${name}`); tagTransfer(world, '룰5 지명'); notMine(events) }
+    else if (from === mine) { note('news', `룰5 지명 이탈: ${name} (${teamDisplayName(to, 'MLB')})`); tagTransfer(world, '룰5 지명'); notMine(events) }
   }
 }
 
@@ -329,17 +333,21 @@ export async function advanceWeek(world: World, decisions: Decisions): Promise<C
   if (world.me.retired || world.phase !== 'offseason') return []
   if (world.intl || world.afl) return [] // 대회·AFL이 끝나기 전에는 주를 넘기지 않는다
   const events: CareerEvent[] = []
-  const note = (kind: CareerEvent['kind'], text: string, from?: CareerEvent['from'], veto?: true) => { addNews(world, text, kind === 'trade' || kind === 'dfa' || veto ? 'transfer' : undefined, !veto && isTurning(kind)); events.push({ kind, text, from, ...(veto && { veto }) }) }
+  const note = (kind: CareerEvent['kind'], text: string, from?: CareerEvent['from'], veto?: true) => { addNews(world, text, kind === 'trade' || kind === 'dfa' || veto ? 'transfer' : undefined, !veto && isTurning(kind), kind === 'trade' || kind === 'dfa' || veto ? { tag: kind === 'dfa' ? 'DFA' : '트레이드' } : undefined); events.push({ kind, text, from, ...(veto && { veto }) }) }
   // 시즌이 끝나면 첫 주 앞에 애리조나 가을 리그 명단이 나온다
   if (world.offseasonWeek === 0 && world.aflDone !== world.year) {
     const picks = selectAfl(world), mine = picks[world.me.teamId]
+    postByClub(world, 'AFL 차출 명단', Object.entries(picks).flatMap(([teamId, ids]) => ids.map(id => ({ id, teamId, text: playerLabel(world, id) }))))
     if (!world.me.freeAgent && mine.includes(world.me.playerId)) { createAfl(world, picks); return [{ kind: 'news', text: 'AFL 명단에 뽑혔습니다' }] }
     world.aflDone = world.year
     events.push({ kind: 'news', text: 'AFL에 보낼 유망주를 발표했습니다', from: 'front', title: 'AFL 명단 발표', roster: rosterLines(world, mine) })
   }
   const due = dueTournament(world)
   if (due) {
-    createTournament(world, due)
+    const { rosters } = createTournament(world, due)
+    const owner = ownerMap(world)
+    postByClub(world, `${TOURNAMENT_KO[due]} 국가대표 차출 명단`, Object.entries(rosters).flatMap(([nation, ids]) =>
+      (ids ?? []).filter(id => owner.has(id)).map(id => ({ id, teamId: owner.get(id)!, text: `${NATIONALITY_KO[nation as Nationality]}: ${playerLabel(world, id)}` }))))
     const why = clubRefusal(world, due)
     if (why) {
       const ids = intlSideIds(world), at = ids.indexOf(world.me.playerId)
@@ -362,7 +370,7 @@ export async function advanceWeek(world: World, decisions: Decisions): Promise<C
     if (week === 2 && !had && arbOpen()) note('offer', '구단이 연봉 조정 금액을 제출했습니다')
   }
   settleWaivers(world, note, { all: true }) // 지난주 DFA를 결판낸다(성장·은퇴·시즌 시작 전에 대기열이 빈다)
-  if (week === OFFSEASON.rules) { const e = ruleOf(world.seed, world.year + 1).event; if (e) { const text = ruleNews(e, world.year + 1); addNews(world, text, 'office'); events.push({ kind: 'news', text }) } } // 다음 시즌부터 적용된다
+  if (week === OFFSEASON.rules) { const e = ruleOf(world.seed, world.year + 1).event; if (e) { const text = ruleNews(e, world.year + 1); addNews(world, text, 'office', false, { title: `${world.year + 1}시즌 경기 환경 지침 통보` }); events.push({ kind: 'news', text }) } } // 다음 시즌부터 적용된다
   if (week === OFFSEASON.camp) openCamp(world)
   if (week >= OFFSEASON.camp) { const line = springWeek(world); if (line) note('news', line) }
   /** 시장: 4주차부터 FA 영입, 윈터미팅부터 트레이드(윈터미팅 주만 여러 건) */
@@ -383,8 +391,8 @@ export async function advanceWeek(world: World, decisions: Decisions): Promise<C
       : '옵트아웃으로 FA가 될 수 있습니다. 다음 주까지 답하지 않으면 계약을 유지합니다')
     if (world.me.choice?.kind === 'qo') note('offer', '구단이 퀄리파잉 오퍼를 제시했습니다. 다음 주까지 답하지 않으면 거절합니다')
     if (world.me.talks.some(t => t.kind === 'arbitration' && t.state === 'open')) note('offer', '구단이 연봉 조정 금액을 제출했습니다')
-    if (isFreeAgent(world)) { note('news', 'FA 자격을 얻었습니다'); tagTransfer(world); world.news.at(-1)!.turning = true }
-    if (!world.me.retired) { note('news', `계약 정산: 재계약 ${c.renewed.length}명, 연봉 조정 ${c.arbitrated.length}명, 논텐더 ${c.nonTendered.length}명, FA ${c.freeAgents.length}명`); tagTransfer(world); notMine(events) }
+    if (isFreeAgent(world)) { note('news', 'FA 자격을 얻었습니다'); tagTransfer(world, 'FA 자격'); world.news.at(-1)!.turning = true }
+    if (!world.me.retired) { note('news', `계약 정산: 재계약 ${c.renewed.length}명, 연봉 조정 ${c.arbitrated.length}명, 논텐더 ${c.nonTendered.length}명, FA ${c.freeAgents.length}명`); tagTransfer(world, '계약 정산'); notMine(events) }
   } else if (week === 2) {
     releaseAged(world)
     for (const t of TEAMS) rebalanceOrg(world, t.id)
@@ -399,7 +407,7 @@ export async function advanceWeek(world: World, decisions: Decisions): Promise<C
   } else if (week === OFFSEASON.meetings) {
     protectProspects(world)
     const { moved } = runMinorFa(world)
-    note('news', `마이너 FA: ${moved}명이 팀을 옮겼습니다`); tagTransfer(world); notMine(events)
+    note('news', `마이너 FA: ${moved}명이 팀을 옮겼습니다`); tagTransfer(world, '마이너 FA'); notMine(events)
     if (!world.me.freeAgent && !world.me.retired && !world.me.choice && minorFaEligible(world, world.me.playerId)) {
       world.me.choice = { kind: 'minorFA' }
       note('consent', '마이너 FA 자격이 생겼습니다. 답하지 않으면 팀에 남습니다')
@@ -415,7 +423,7 @@ export async function advanceWeek(world: World, decisions: Decisions): Promise<C
     }
     market()
     const signed = runIntlSigning(world).filter(x => x.teamId === world.me.teamId).length
-    note('news', `국제 계약: ${teamDisplayName(world.me.teamId, 'MLB')}가 신인 ${signed}명과 계약했습니다`); tagTransfer(world); notMine(events) // 구단 이름은 모두 모음으로 끝난다
+    note('news', `국제 계약: ${teamDisplayName(world.me.teamId, 'MLB')}가 신인 ${signed}명과 계약했습니다`); tagTransfer(world, '국제 계약'); notMine(events) // 구단 이름은 모두 모음으로 끝난다
     if (offerExtension(world)) note('offer', '구단이 연장 계약을 제안했습니다')
     if (isFreeAgent(world)) {
       openFreeAgency(world, last)
@@ -436,5 +444,6 @@ export async function advanceWeek(world: World, decisions: Decisions): Promise<C
   } else if (week > 2) market()
   if (week === OFFSEASON.camp - 1) note('news', '다음 주에 스프링캠프가 시작됩니다. 플레이스타일을 바꿀 수 있는 마지막 주입니다')
   world.offseasonWeek++
+  announceAwards(world, world.offseasonWeek)
   return events
 }

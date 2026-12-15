@@ -8,7 +8,7 @@ import { newWorld, pitcherInput, playedLog } from './fixtures'
 
 test('기자를 뺀 네 사람은 생각이 있고, 신뢰도에 따라 말이 달라진다', () => {
   const w = newWorld(1)
-  expect(opinionOf(w, 'media')).toBeNull()
+  expect(opinionOf(w, 'agent')).toBeNull()
   for (const role of ['manager', 'coach', 'medical', 'front'] as const) {
     const seen = [0, 35, 50, 65, 90].map(trust => { npcOf(w, role).trust = trust; return opinionOf(w, role)! })
     expect(new Set(seen).size).toBe(5)

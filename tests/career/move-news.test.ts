@@ -17,7 +17,7 @@ test('FA 계약은 팀·이름·조건이, 밀려난 40인 선수는 방출로 �
   const fa = w.clubs[clubKey(a, 'MLB')][0]
   releaseToPool(w, a, fa)
   const { released } = signFreeAgent(w, b, fa, { salaryK: 8000, yearsLeft: 3 }, 'MLB')
-  expect(moves(w)).toContain(`FA 계약: ${team(b)} — ${w.players[fa].name} (3년, 연봉 800만 달러)`)
+  expect(moves(w)).toContain(`FA 계약: ${team(b)} — ${w.players[fa].name} (3년 총 2400만 달러, 연평균 800만 달러)`)
   expect(moves(w)).toContain(`방출: ${team(b)} — ${w.players[released].name}`)
 })
 
@@ -59,8 +59,8 @@ test('소식이 넘치면 전환점 소식은 남기고 나머지의 오래된 �
   const w = newWorld(1)
   w.news = []
   addNews(w, '전환점', undefined, true)
-  for (let i = 0; i < 500; i++) addNews(w, `n${i}`, 'transfer')
-  expect(w.news).toHaveLength(400)
+  for (let i = 0; i < 1600; i++) addNews(w, `n${i}`, 'transfer')
+  expect(w.news).toHaveLength(1500)
   expect(w.news[0].text).toBe('전환점')
   expect(w.news[1].text).toBe('n101')
 })

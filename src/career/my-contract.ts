@@ -85,7 +85,7 @@ export function closeTalks(world: World, week: number): CareerEvent[] {
     }
     if (talk.state !== 'failed') {
       const text = '계약 제안이 만료되었습니다'
-      addNews(world, text, 'transfer'); events.push({ kind: 'news', text })
+      addNews(world, text, 'transfer', false, { tag: '계약 제안' }); events.push({ kind: 'news', text })
     }
     return false
   })

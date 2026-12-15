@@ -5,7 +5,7 @@ import type { TeamGameSide } from '../sim/game'
 import type { Player, Position } from '../sim/types'
 import type { Weather } from '../sim/weather'
 import { defaultChoice, offerMinorOptout } from './choices'
-import { computeAwards, playAllStarGame, selectAllStars } from './awards'
+import { announceAllStars, announceAwards, computeAwards, playAllStarGame } from './awards'
 import { adjustTrust, noteFront, remember } from '../npc/state'
 import type { Decisions } from './decisions'
 import { finishMinorPost, playDay, type DayReport } from './day'
@@ -21,6 +21,7 @@ import { applyFront, frontTradeAllowed, perfBonus, retireUnsigned } from './offs
 import { settleSeasonMoney } from './money'
 import { awardPpi } from './ppi'
 import { clearIL, expandRosters, processIL, settleSeason, shrinkRosters } from './roster'
+import { fromRole, postIl, postMoves, postSeasonResult, snapMlb } from './news'
 import { runGmCheck } from './gm-ai'
 import { growWeek } from './growth'
 import { tickForm } from './streak'
@@ -155,7 +156,7 @@ export async function coachSession(world: World, decisions: Decisions): Promise<
   const player = world.players[world.me.playerId]
   const r = await decisions.coachAdvice({ player, weakest: weakestRatings(player) })
   world.me.coachBonus = r.rating
-  addNews(world, r.line, 'mine')
+  addNews(world, r.line, 'mine', false, fromRole(world, 'coach'))
   return { kind: 'news', text: r.line, from: 'coach' }
 }
 
@@ -170,7 +171,7 @@ export async function bodyCheck(world: World, decisions: Decisions, hadInjury: b
     onInjury(world)
     const chat = queueChat(world, 'medical.injury', `${inj.name}: 약 ${inj.daysLeft}일`)
     chat.line = m.line
-    addNews(world, m.line, 'mine')
+    addNews(world, m.line, 'mine', false, fromRole(world, 'medical'))
     if (inj.daysLeft >= IL_LONG_DAYS) addNews(world, `큰 부상: ${inj.name}, 약 ${inj.daysLeft}일 결장`, undefined, true)
     events.push({ kind: 'injury', text: m.line, from: 'medical', chat: chat.id })
   } else if (hadInjury && !inj) { onRecovery(world); note('recovered', '부상에서 회복했습니다') }
@@ -181,7 +182,7 @@ export async function stepDay(world: World, action: MyAction, decisions: Decisio
   const me = world.me
   if (me.retired) return { report: null, events }
   if (world.phase === 'offseason') throw new Error('비시즌에는 advanceWeek를 써야 합니다')
-  const note = (kind: CareerEvent['kind'], text: string, from?: CareerEvent['from'], veto?: true) => { addNews(world, text, kind === 'trade' || kind === 'dfa' || veto ? 'transfer' : from === 'media' ? 'media' : kind === 'recovered' ? 'mine' : undefined, !veto && isTurning(kind)); if (from === 'media') world.news.at(-1)!.by = { name: npcOf(world, 'media').name, team: world.me.teamId }; events.push({ kind, text, from, ...(veto && { veto }) }) }
+  const note = (kind: CareerEvent['kind'], text: string, from?: CareerEvent['from'], veto?: true) => { addNews(world, text, kind === 'trade' || kind === 'dfa' || veto ? 'transfer' : from === 'media' ? 'media' : kind === 'recovered' ? 'mine' : undefined, !veto && isTurning(kind), kind === 'trade' || kind === 'dfa' || veto ? { tag: kind === 'dfa' ? 'DFA' : '트레이드' } : kind === 'recovered' ? fromRole(world, 'medical') : undefined); if (from === 'media') world.news.at(-1)!.by = { name: npcOf(world, 'media').name, team: world.me.teamId }; events.push({ kind, text, from, ...(veto && { veto }) }) }
   const free = isFreeAgent(world) // 답변 기한 안이면 소속팀 없이 하루가 흐른다
   if (free) {
     if (mustDecide(world)) throw new Error('FA 상태입니다. 하루 화면에서 제안에 서명해야 진행할 수 있습니다')
@@ -196,6 +197,7 @@ export async function stepDay(world: World, action: MyAction, decisions: Decisio
   if (why) throw new Error(why)
   const player = () => world.players[me.playerId], status = () => world.status[me.playerId]
   const startClub = clubKey(me.teamId, me.level)
+  const rosterBefore = snapMlb(world)
 
   // 코치 신뢰도: 훈련하면 조금 오르고, 멀쩡한데 쉬면 조금 내린다
   if (free) { /* 소속팀 코치가 없다 */ }
@@ -211,8 +213,8 @@ export async function stepDay(world: World, action: MyAction, decisions: Decisio
     if (me.strategy === 'extend' && world.dayIndex >= AGENT_EXTEND_DAY && requestExtension(world).ok) note('offer', '에이전트가 구단에 연장 계약을 요청했습니다')
     const kind = world.schedule[world.dayIndex]?.kind
     if (world.schedule[world.dayIndex + 1]?.kind === 'allstar') {
-      world.allStars = selectAllStars(world)
-      if ([...world.allStars.AL, ...world.allStars.NL].includes(me.playerId)) events.push({ kind: 'allstar', text: '올스타에 선정됐습니다' })
+      announceAllStars(world)
+      if ([...world.allStars!.AL, ...world.allStars!.NL].includes(me.playerId)) events.push({ kind: 'allstar', text: '올스타에 선정됐습니다' })
       // 지명 id는 저장하지 않는다. 국제 계약이 하위 라운드 신인을 지울 수 있다
       const picks = runAmateurDraft(world)
       const told = (label: string, p: (typeof picks)[number] | undefined) => { if (p) { note('news', `${label}: ${teamDisplayName(p.teamId, 'MLB')}, ${world.players[p.id].name} 지명`); notMine(events) } }
@@ -252,11 +254,13 @@ export async function stepDay(world: World, action: MyAction, decisions: Decisio
 
   await bodyCheck(world, decisions, hadInjury, note, events)
   const il = processIL(world) // 포스트시즌에도 다 나은 선수가 복귀하도록 비시즌 전까지 매일
+  postIl(world, il)
   if (il.placed.includes(me.playerId)) note('injury', '부상자 명단에 올랐습니다', 'medical')
   if (il.activated.includes(me.playerId)) note('recovered', '부상자 명단에서 돌아왔습니다')
   if (world.phase === 'season' && !world.expanded && dateOfDay(world.dayIndex).month === SEPTEMBER && expandRosters(world).includes(me.playerId)) note('promotion', '확장 로스터로 콜업됐습니다')
   settleWaivers(world, note)
   if (world.phase === 'season' && world.dayIndex > 0 && world.dayIndex % GM_INTERVAL_DAYS === 7) runGmCheck(world)
+  postMoves(world, rosterBefore)
 
   const t = tone(report)
   if (t) {
@@ -305,12 +309,14 @@ export async function stepDay(world: World, action: MyAction, decisions: Decisio
     note('phase', '정규시즌이 끝났습니다')
     events.push(...openTalks(world, [reviewTalk(world, 'end')].flatMap(p => p ?? []), { fast: !!o.fast, day: world.dayIndex }))
   } else if (world.phase === 'postseason' && world.postseason!.round === 'done') {
+    postSeasonResult(world)
     const before = me.awards.length
     if (awardPpi(world, computeAwards(world)).includes(me.teamId)) { note('news', '유망주 승격 보상: 드래프트 지명권을 받았습니다'); notMine(events) }
     me.seasons.push({ year: world.year, teamId: me.teamId, level: me.level, stat: structuredClone(statOf(world, me.playerId)), ratings: myRatings(world) })
     for (const t of TEAMS) for (const id of world.clubs[clubKey(t.id, 'MLB')]) if ((world.stats[id]?.g ?? 0) > 0) world.status[id].mlbSeasons++
     for (const s of Object.values(world.status)) s.proSeasons++
     world.phase = 'offseason'; world.offseasonWeek = 0; me.pendingTrade = null
+    announceAwards(world, 0)
     settleSeasonMoney(world, me.awards.length - before)
     clearIL(world)
     for (const s of Object.values(world.status)) delete s.rule5 // IL 해제 뒤: 룰5 의무는 시즌까지

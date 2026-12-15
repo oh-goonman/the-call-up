@@ -133,6 +133,18 @@
       li.tweet .by { display: flex; flex-wrap: wrap; gap: 0 6px; align-items: baseline }
       li.tweet .by span { font-size: 14px; color: var(--gray-600) }
       li.tweet p { margin: 2px 0 6px; overflow-wrap: anywhere }
+      li.tweet .avatar.team { display: flex; align-items: center; justify-content: center; background: none }
+      li.tweet .avatar.team img { width: 32px; height: 32px }
+      li.tweet.open { cursor: pointer }
+      li.tweet.open:hover, li.tweet.open:focus-visible { background: var(--gray-100) }
+      li.tweet .tag { margin-right: 4px; color: var(--blue-700) }
+      button.link { padding: 0; border: 0; background: none; color: var(--blue-600); font: inherit; text-decoration: underline; cursor: pointer }
+      dialog.news { width: min(40rem, calc(100vw - 32px)); max-height: 80vh; padding: 20px; border: 1px solid var(--gray-200); border-radius: 16px; color: var(--gray-800); box-shadow: 0 16px 48px rgb(20 26 36 / .24) }
+      dialog.news::backdrop { background: rgb(20 26 36 / .45) }
+      dialog.news ul { padding-left: 20px } dialog.news ul.news { padding-left: 0 }
+      dialog.news h4 { margin: 12px 0 4px }
+      dialog.player dl { margin: 0 0 16px } dialog.player dl > div { display: flex; gap: 12px; padding: 3px 0 } dialog.player dt { flex: none; width: 4.5em; color: var(--gray-600) } dialog.player dd { margin: 0 }
+      dialog .row.end { justify-content: flex-end; margin: 12px 0 0 }
       li.tweet .pop { display: inline-block; padding: 0 8px; border-radius: 9999px; background: var(--gray-100); font-size: 13px; color: var(--gray-600) }
       ul.agenda { list-style: none; padding: 0; margin: 0 0 8px }
       ul.agenda button { display: flex; align-items: center; gap: 10px; width: 100%; margin: 0 0 6px; text-align: left; background: #fff; border-color: var(--gray-200) }

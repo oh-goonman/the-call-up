@@ -1,9 +1,11 @@
-import { TEAMS } from '../data/teams'
+import { TEAMS, teamDisplayName } from '../data/teams'
 import { earnedRuns, simulateGame, type BattingLine, type PitchingLine } from '../sim/game'
 import { INDOOR } from '../sim/weather'
 import type { FieldPosition } from '../sim/types'
 import { eligiblePositions, isUtility } from './generate'
 import { buildSideFrom } from './lineup'
+import { fromRole, ownerMap, playerLabel, postByClub, refsOf, type Entry } from './news'
+import { addPopularity } from './style'
 import { overall } from './overall'
 import { POSITION_KO, ROOKIE_MAX_DAYS } from './rules'
 import { addNews, clubKey, emptyStat, worldRng, type StatLine, type World } from './world'
@@ -47,45 +49,63 @@ function mlbIds(w: World, league: LeagueId): string[] {
 const best = (ids: string[], f: (id: string) => number): string | undefined => ids.length ? ids.reduce((a, b) => (f(b) > f(a) ? b : a)) : undefined
 const top = (ids: string[], f: (id: string) => number, n: number) => [...ids].sort((a, b) => f(b) - f(a)).slice(0, n)
 
-export function selectAllStars(world: World): { AL: string[]; NL: string[] } {
-  const out = { AL: [] as string[], NL: [] as string[] }
+/** 리그별 올스타. starters는 포지션별 1위(선발)다. */
+function pickStars(world: World): { AL: string[]; NL: string[]; starters: Set<string> } {
+  const out = { AL: [] as string[], NL: [] as string[] }, starters = new Set<string>()
   for (const lg of LEAGUES) {
     const ids = mlbIds(world, lg).filter(id => !world.status[id].il)
     const score = (id: string) => starScore(world, id)
     const picked = new Set<string>()
     const take = (id: string | undefined) => { if (id && !picked.has(id)) picked.add(id) }
     const hit = ids.filter(id => !isPitcher(world, id))
-    for (const pos of [...FIELD, 'DH'] as const) take(best(hit.filter(id => world.players[id].position === pos && !picked.has(id)), score))
+    for (const pos of [...FIELD, 'DH'] as const) { const id = best(hit.filter(id => world.players[id].position === pos && !picked.has(id)), score); take(id); if (id) starters.add(id) }
     for (const id of top(hit.filter(id => !picked.has(id)), score, 3)) take(id)
     const pit = ids.filter(id => isPitcher(world, id))
     for (const id of top(pit.filter(id => statOf(world, id).gs >= 5), score, 5)) take(id)
     for (const id of top(pit.filter(id => !picked.has(id)), score, 3)) take(id)
     out[lg] = [...picked]
   }
-  return out
+  return { ...out, starters }
+}
+
+export function selectAllStars(world: World): { AL: string[]; NL: string[] } {
+  const { AL, NL } = pickStars(world)
+  return { AL, NL }
+}
+
+/** 올스타를 뽑아 world.allStars에 넣고 명단을 MLB 탭에 올린다. 내 구단 선수가 맨 위다. */
+export function announceAllStars(world: World): void {
+  const s = pickStars(world), owner = ownerMap(world)
+  world.allStars = { AL: s.AL, NL: s.NL }
+  const entries: Entry[] = (['AL', 'NL'] as const).flatMap(lg => s[lg].map(id => ({
+    id, teamId: owner.get(id) ?? world.me.teamId,
+    text: `${lg} ${isPitcher(world, id) ? '투수' : s.starters.has(id) ? '선발' : '후보'}: ${playerLabel(world, id)}`,
+  })))
+  postByClub(world, '올스타전 선정 명단', entries)
 }
 
 /** 올스타를 뽑아 `world.allStars`에 넣고 한 경기를 한다. 스탯·순위는 건드리지 않는다. */
 export function playAllStarGame(world: World): { alRuns: number; nlRuns: number } {
   const stars = selectAllStars(world)
   world.allStars = stars
-  if (stars.AL.concat(stars.NL).includes(world.me.playerId)) addNews(world, '올스타에 선정됐습니다', undefined, true)
+  if (stars.AL.concat(stars.NL).includes(world.me.playerId)) addNews(world, '올스타에 선정됐습니다', undefined, true, fromRole(world, 'manager'))
   const g = simulateGame({
     home: buildSideFrom(world, stars.NL, 'NL', world.dayIndex), away: buildSideFrom(world, stars.AL, 'AL', world.dayIndex),
     weather: INDOOR, postseason: false,
   }, worldRng(world))
-  addNews(world, `올스타전: AL ${g.awayRuns} - NL ${g.homeRuns}`)
+  // 경기 MVP: 이 경기 기록으로 가장 값진 선수
+  const score = (id: string) => (g.batting[id] ? batValue(g.batting[id]) : 0) + (g.pitching[id] ? pitchValue(g.pitching[id]) * 0.8 : 0)
+  const mvp = [...new Set([...Object.keys(g.batting), ...Object.keys(g.pitching)])].reduce((a, b) => (score(b) > score(a) ? b : a))
+  const owner = ownerMap(world).get(mvp)
+  addNews(world, `올스타전 결과: AL ${g.awayRuns} - NL ${g.homeRuns} · MVP ${playerLabel(world, mvp)}${owner ? ` — ${teamDisplayName(owner, 'MLB')}` : ''}`, 'office', false, { refs: refsOf(world, [mvp]) })
+  if (mvp === world.me.playerId) { addPopularity(world, 3); addNews(world, '올스타전 MVP에 뽑혔습니다', 'mine', true, fromRole(world, 'media')) }
   return { alRuns: g.awayRuns, nlRuns: g.homeRuns }
 }
 
 export function computeAwards(world: World): AwardResult[] {
   const results: AwardResult[] = []
   const me = world.me
-  const give = (lg: LeagueId, id: string, name: string) => {
-    if (id !== me.playerId) return
-    me.awards.push(`${world.year} ${lg} ${name}`)
-    addNews(world, `${world.year}년 ${lg} ${name}을(를) 수상했습니다`, undefined, true)
-  }
+  const give = (lg: LeagueId, id: string, name: string) => { if (id === me.playerId) me.awards.push(`${world.year} ${lg} ${name}`) } // 소식은 시상식 날짜에 announceAwards가 낸다
   for (const league of LEAGUES) {
     const ids = mlbIds(world, league)
     const pit = ids.filter(id => isPitcher(world, id))
@@ -131,6 +151,38 @@ export function computeAwards(world: World): AwardResult[] {
   }
   world.lastAwards = results
   return results
+}
+
+/** 시상식 날짜. week는 비시즌 주(0 = 11월 1주), weekday는 0 = 일요일 */
+const CEREMONY: { week: number; weekday: number; cats: ('goldGlove' | 'silverSlugger' | 'roy' | 'reliever' | 'cyYoung' | 'mvp')[] }[] = [
+  { week: 0, weekday: 0, cats: ['goldGlove', 'silverSlugger'] },
+  { week: 1, weekday: 1, cats: ['roy'] },
+  { week: 1, weekday: 3, cats: ['reliever', 'cyYoung'] },
+  { week: 1, weekday: 4, cats: ['mvp'] },
+]
+
+/** 그 비시즌 주에 열리는 시상식 소식을 낸다. 시상마다 한 글이고 내 수상 소식도 이때 나온다. */
+export function announceAwards(world: World, week: number): void {
+  const results = world.lastAwards
+  if (!results?.length || results[0].year !== world.year) return
+  const owner = ownerMap(world), me = world.me.playerId
+  const who = (id: string) => `${playerLabel(world, id)}${owner.get(id) ? ` — ${teamDisplayName(owner.get(id)!, 'MLB')}` : ''}`
+  const posName = (k: string) => (k === 'UT' ? '유틸리티' : POSITION_KO[k as FieldPosition | 'DH'])
+  for (const { weekday, cats, week: w } of CEREMONY) {
+    if (w !== week) continue
+    for (const cat of cats) {
+      const lines: string[] = [], ids: string[] = []
+      for (const r of results) {
+        const win = r[cat]
+        const entries: [string, string][] = typeof win === 'string' ? [['', win]] : Object.entries(win).map(([k, id]) => [` ${posName(k)}`, id] as [string, string])
+        for (const [pos, id] of entries) {
+          lines.push(`${r.league}${pos}: ${who(id)}`); ids.push(id)
+          if (id === me) addNews(world, `${world.year}년 ${r.league} ${AWARD_KO[cat]}${pos ? `(${pos.trim()})` : ''}을(를) 수상했습니다`, 'mine', true, { weekday })
+        }
+      }
+      addNews(world, `${AWARD_KO[cat]} 수상자가 발표됐습니다`, 'office', false, { title: `${world.year}시즌 ${AWARD_KO[cat]} 시상 결과`, lines, refs: refsOf(world, ids), weekday })
+    }
+  }
 }
 
 const avg = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0)

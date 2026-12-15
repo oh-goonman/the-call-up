@@ -1,0 +1,117 @@
+import { expect, test } from 'vitest'
+import { announceAllStars, announceAwards, computeAwards } from '../../src/career/awards'
+import { dealText, postByClub, postMoves, snapMlb } from '../../src/career/news'
+import { opinionOf } from '../../src/career/opinion'
+import { clubKey } from '../../src/career/world'
+import { teamDisplayName } from '../../src/data/teams'
+import { authorOf, bodyOf, newsWhen, playerInfo, splitNames } from '../../src/ui/format'
+import { newWorld } from '../career/fixtures'
+
+const other = (w: ReturnType<typeof newWorld>) => (w.me.teamId === 'NYY' ? 'LAD' : 'NYY')
+
+test('구단별 글: 내 구단이 맨 위(없으면 해당 없음), 나머지는 뒤에', () => {
+  const w = newWorld(1)
+  const [a] = w.clubs[clubKey(other(w), 'MLB')]
+  postByClub(w, '시험', [{ id: a, teamId: other(w), text: '가' }])
+  const n = w.news.at(-1)!
+  expect(n.kind).toBe('office')
+  expect(n.groups).toEqual([{ head: teamDisplayName(w.me.teamId, 'MLB'), lines: ['해당 없음'] }, { head: teamDisplayName(other(w), 'MLB'), lines: ['가'] }])
+  expect(n.refs).toEqual({ [w.players[a].name]: a })
+  postByClub(w, '빈 목록', [])
+  expect(w.news.at(-1)).toBe(n) // 내용이 없으면 글을 올리지 않는다
+})
+
+test('콜업/강등: 같은 구단의 AAA↔메이저 이동만 하루 한 글로', () => {
+  const w = newWorld(1)
+  const t = other(w), mlb = w.clubs[clubKey(t, 'MLB')], aaa = w.clubs[clubKey(t, 'AAA')]
+  const before = snapMlb(w)
+  const down = mlb.pop()!, up = aaa.pop()!
+  aaa.push(down); mlb.push(up)
+  // 다른 구단으로 옮긴 선수는 콜업이 아니다
+  const u = w.clubs[clubKey(other(w) === 'NYY' ? 'BOS' : 'NYY', 'MLB')]
+  u.push(mlb.splice(0, 1)[0])
+  postMoves(w, before)
+  const n = w.news.at(-1)!
+  expect(n.title).toMatch(/자 메이저리그 콜업\/강등$/)
+  const lines = n.groups!.flatMap(g => g.lines)
+  expect(lines).toEqual(['해당 없음', expect.stringContaining('콜업'), expect.stringContaining('강등')])
+})
+
+test('시상식은 날짜별로 따로: 0주 일요일 장갑·슬러거, 1주 월 신인왕, 수 구원·사이영, 목 MVP', () => {
+  const w = newWorld(1)
+  computeAwards(w)
+  w.phase = 'offseason'; w.offseasonWeek = 0
+  const start = w.news.length
+  announceAwards(w, 0)
+  expect(w.news.slice(start).map(n => [n.title, n.weekday])).toEqual([[`${w.year}시즌 골드글러브 시상 결과`, 0], [`${w.year}시즌 실버슬러거 시상 결과`, 0]])
+  w.offseasonWeek = 1
+  const s1 = w.news.length
+  announceAwards(w, 1)
+  expect(w.news.slice(s1).map(n => [n.title, n.weekday, n.week])).toEqual([
+    [`${w.year}시즌 신인왕 시상 결과`, 1, 1], [`${w.year}시즌 올해의 구원투수 시상 결과`, 3, 1], [`${w.year}시즌 사이영상 시상 결과`, 3, 1], [`${w.year}시즌 MVP 시상 결과`, 4, 1],
+  ])
+  expect(newsWhen(w.news.at(-1)!)).toBe(`${w.year}년 11월 2주 목요일`)
+})
+
+test('내 수상 소식은 시상 날짜에 나온다', () => {
+  const w = newWorld(1)
+  computeAwards(w)
+  w.lastAwards![0].mvp = w.me.playerId
+  const mine = () => w.news.filter(n => n.kind === 'mine' && n.text.includes('수상'))
+  announceAwards(w, 0)
+  expect(mine()).toHaveLength(0)
+  announceAwards(w, 1)
+  expect(mine().map(n => [n.weekday, n.turning])).toEqual([[4, true]])
+})
+
+test('올스타 명단: 내 구단 칸이 맨 위, 선발·투수·후보 구분', () => {
+  const w = newWorld(1)
+  announceAllStars(w)
+  const n = w.news.at(-1)!
+  expect(n.title).toBe('올스타전 선정 명단')
+  expect(n.groups![0].head).toBe(teamDisplayName(w.me.teamId, 'MLB'))
+  const lines = n.groups!.flatMap(g => g.lines)
+  expect(lines.some(l => /^AL 선발: /.test(l))).toBe(true)
+  expect(lines.some(l => /^NL 투수: /.test(l))).toBe(true)
+  expect(w.allStars!.AL.length).toBeGreaterThan(10)
+})
+
+test('선수 이름 링크: 긴 이름부터 나누고, 정보 창은 기록이 없으면 그렇게 말한다', () => {
+  expect(splitNames('가나 ↔ 가', { 가: 'a', 가나: 'b' })).toEqual([{ name: '가나', id: 'b' }, ' ↔ ', { name: '가', id: 'a' }])
+  expect(splitNames('이름 없음')).toEqual(['이름 없음'])
+  const w = newWorld(1)
+  const id = w.clubs[clubKey(other(w), 'MLB')].find(x => w.players[x].position === 'P')!
+  const info = playerInfo(w, id)!
+  expect(info.rows.map(r => r[0])).toEqual(['포지션', '나이', '국적', '소속', '계약', '서비스', '최근 성적', '상태'])
+  expect(info.rows.find(r => r[0] === '최근 성적')![1]).toBe('기록 없음')
+  w.lastStats = { [id]: { ...(w.stats[id] ?? { g: 3, gs: 3, bat: w.players[id] && ({} as never), pitch: { outs: 9, h: 1, r: 0, bb: 0, k: 5, hr: 0, hbp: 0 } as never, field: 0 }) } }
+  expect(playerInfo(w, id)!.rows.find(r => r[0] === '최근 성적')![1]).toMatch(new RegExp(`^${w.year - 1}년 3경기`))
+  expect(playerInfo(w, 'nobody')).toBeNull()
+})
+
+test('계약 소식 문구: 기간·총액·연평균과 조항 두 개까지', () => {
+  expect(dealText(5, { salaryK: 20000 })).toBe('5년 총 1억 달러, 연평균 2000만 달러')
+  expect(dealText(1, { salaryK: 800 })).toBe('1년 총 80만 달러, 연평균 80만 달러')
+  expect(dealText(3, { salaryK: 1000, noTrade: true, option: { by: 'club', salaryK: 1200 }, deferPct: 10 })).toBe('3년 총 300만 달러, 연평균 100만 달러, 트레이드 거부권·구단 옵션')
+})
+
+test('기자 대사: 신뢰도와 인기도에 따라 달라진다', () => {
+  const w = newWorld(1)
+  const say = (trust: number, pop: number) => { w.me.popularity = pop; w.npcs[`${w.me.teamId}:media`] = { name: '기자', trust, memory: [] }; return opinionOf(w, 'media')! }
+  expect(say(10, 10)).not.toBe(say(90, 10))
+  expect(say(50, 10)).not.toBe(say(50, 90))
+  expect(say(50, 10)).toBe(say(50, 10))
+  expect(say(50, 10)).not.toContain('아직 할 말이')
+})
+
+test('카드 글쓴이와 본문', () => {
+  const w = newWorld(1)
+  const base = { year: w.year, dayIndex: 0 }
+  expect(authorOf(w, { ...base, text: 'x', kind: 'office' }).handle).toBe('@mlb_office')
+  expect(authorOf(w, { ...base, text: 'x', kind: 'transfer' }).name).toBe('이적 속보')
+  const med = authorOf(w, { ...base, text: 'x', kind: 'mine', from: 'medical', by: { name: '박닥터', team: 'NYY' } })
+  expect(med).toEqual({ name: '메디컬 박닥터', handle: '@nyy_med', avatar: 'letter' })
+  expect(authorOf(w, { ...base, text: 'x', turning: true }).avatar).toBe('team')
+  expect(bodyOf(w, { ...base, text: 'FA 계약: 팀 — 선수', kind: 'transfer', tag: 'FA 계약' }).body).toBe('팀 — 선수')
+  expect(bodyOf(w, { ...base, text: '룰5 지명 영입: 선수', kind: 'transfer', tag: '룰5 지명' }).body).toBe('영입: 선수')
+})

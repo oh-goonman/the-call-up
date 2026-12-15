@@ -5,6 +5,7 @@ import { overall } from './overall'
 import { addToForty, bestMinor, canSendDown, removeFromForty } from './roster'
 import { RULE5_YEARS_OLD, RULE5_YEARS_YOUNG, RULE5_YOUNG_AGE } from './rules'
 import { addNews, clubKey, clubOf, offForty, type World } from './world'
+import { refsOf } from './news'
 
 export function rule5Eligible(world: World, id: string): boolean {
   if (!offForty(world, id)) return false
@@ -62,7 +63,7 @@ export function runRule5(world: World): { id: string; from: string; to: string }
         retarget(world)
       }
       // 내가 얽힌 지명은 호출하는 쪽(noteRule5)이 알린다
-      if (id !== me.playerId && from !== me.teamId && to !== me.teamId) addNews(world, `룰5 지명: ${teamDisplayName(from, 'MLB')} → ${teamDisplayName(to, 'MLB')} — ${world.players[id].name}`, 'transfer')
+      if (id !== me.playerId && from !== me.teamId && to !== me.teamId) addNews(world, `룰5 지명: ${teamDisplayName(from, 'MLB')} → ${teamDisplayName(to, 'MLB')} — ${world.players[id].name}`, 'transfer', false, { tag: '룰5 지명', refs: refsOf(world, [id]) })
       for (const x of [id, q, m]) { const i = pool.indexOf(x); if (i >= 0) pool.splice(i, 1) } // 밀려 옮긴 선수는 이번에 다시 뽑지 않는다
       picks.push({ id, from, to })
       break

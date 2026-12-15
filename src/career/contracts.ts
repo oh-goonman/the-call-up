@@ -8,6 +8,7 @@ import { qoAmount } from './qo'
 import { ARB_FACTOR, ARB_MAX_K, ARB_MIN_SERVICE, FA_SERVICE_YEARS, MIN_SALARY_K, QO_ACCEPT_RATIO, QO_OFFER_RATIO } from './rules'
 import { arbEligible, serviceYears, superTwoCutoff } from './roster'
 import { addNews, clubKey, type World } from './world'
+import { refsOf } from './news'
 
 export interface ContractResult { renewed: string[]; arbitrated: string[]; nonTendered: string[]; freeAgents: string[] }
 
@@ -23,7 +24,7 @@ export function settleContracts(world: World): ContractResult {
   const myNews = (id: string) => {
     if (world.me.retired) return
     const c = world.status[id].contract!
-    addNews(world, `${world.players[id].name} 선수가 연봉 ${Math.round(c.salaryK / 10)}만 달러에 ${c.yearsLeft}년 계약했습니다`, 'transfer', true)
+    addNews(world, `${world.players[id].name} 선수가 연봉 ${Math.round(c.salaryK / 10)}만 달러에 ${c.yearsLeft}년 계약했습니다`, 'transfer', true, { tag: '재계약' })
   }
   const release = (id: string, team: string, salary: number, kind: string) => {
     releaseToPool(world, team, id)
@@ -102,6 +103,6 @@ export function settleContracts(world: World): ContractResult {
     }
   }
   out.sort((a, b) => a.salary - b.salary || (a.id < b.id ? -1 : 1)) // 화면은 최신이 위라 고액 선수가 맨 위에 온다
-  for (const o of out) addNews(world, o.text, 'transfer')
+  for (const o of out) addNews(world, o.text, 'transfer', false, { tag: '방출', refs: refsOf(world, [o.id]) })
   return r
 }

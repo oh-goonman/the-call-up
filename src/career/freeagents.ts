@@ -4,6 +4,7 @@ import { overall } from './overall'
 import { settleQo } from './qo'
 import { addToForty, removeFromForty } from './roster'
 import { addNews, clubKey, worldRng, type Contract, type World } from './world'
+import { dealText, refsOf } from './news'
 
 const isP = (world: World, id: string): boolean => world.players[id].position === 'P'
 
@@ -65,7 +66,7 @@ export function signFreeAgent(world: World, teamId: string, faId: string, contra
   const f = world.forty[teamId], i = f.indexOf(out)
   if (i >= 0) {
     f[i] = faId
-    addNews(world, `방출: ${teamDisplayName(teamId, 'MLB')} — ${world.players[out].name}`, 'transfer')
+    addNews(world, `방출: ${teamDisplayName(teamId, 'MLB')} — ${world.players[out].name}`, 'transfer', false, { tag: '방출', refs: refsOf(world, [out]) })
   }
   world.waivers = world.waivers.filter(w => w.id !== out)
   world.freeAgents.splice(world.freeAgents.indexOf(faId), 1); world.freeAgents.push(out)
@@ -73,7 +74,7 @@ export function signFreeAgent(world: World, teamId: string, faId: string, contra
   so.contract = null; sf.contract = contract; sf.outrighted = false
   so.faFrom = teamId; delete so.faTo; sf.faTo = teamId
   if (contract) { // 마이너 흡수는 소식도 보상도 없다
-    addNews(world, `FA 계약: ${teamDisplayName(teamId, 'MLB')} — ${world.players[faId].name} (${contract.yearsLeft}년, 연봉 ${Math.round(contract.salaryK / 10)}만 달러)`, 'transfer')
+    addNews(world, `FA 계약: ${teamDisplayName(teamId, 'MLB')} — ${world.players[faId].name} (${dealText(contract.yearsLeft, contract)})`, 'transfer', false, { tag: 'FA 계약', refs: refsOf(world, [faId]) })
     settleQo(world, faId, teamId)
   }
   return { released: out }

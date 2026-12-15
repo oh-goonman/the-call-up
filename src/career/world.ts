@@ -17,7 +17,7 @@ import type { Baseline } from './metrics'
 import type { MinorPost } from './minor-post'
 import type { PostseasonState } from './postseason'
 import type { PositionCandidate } from './positions'
-import type { NpcState } from '../npc/state'
+import type { NpcRole, NpcState } from '../npc/state'
 import type { Agenda } from './agenda'
 import { ARB_MIN_SERVICE, CONTRACT_MAX_YEARS, CORE_SLOTS, EXTRA_SLOTS, INFIELD, OUTFIELD, FA_SERVICE_YEARS, HITTER_SLOTS, MIN_SALARY_K, OPTION_YEARS, PITCHER_COUNT, ROSTER_FORTY, SERVICE_DAYS_PER_YEAR, OFFSEASON } from './rules'
 import type { IntlRecord, IntlState } from './intl/tournament'
@@ -56,7 +56,17 @@ export type PlayerStatus = {
 }
 export type StatLine = { g: number; gs: number; bat: BattingLine; pitch: PitchingLine; field: number }
 export type Standing = { w: number; l: number; rs: number; ra: number }
-export type NewsItem = { year: number; dayIndex: number; week?: number; text: string; kind?: 'transfer' | 'media' | 'mine' | 'office'; read?: true; turning?: true; by?: { name: string; team: string } }   // transfer는 이적시장 탭, media(기사)·mine(내 선수 소식)·turning은 내 선수 탭, office(사무국 통보)는 사무국 탭
+export type NewsGroup = { head: string; lines: string[] }
+/** transfer는 이적시장 탭, media(기사)·mine(내 선수 소식)·turning은 내 선수 탭, office(MLB 사무국 통보)는 MLB 탭.
+ *  title이 있으면 목록에는 제목만 나오고 누르면 본문·lines·groups를 모달로 보여 준다. groups의 첫 칸이 내 구단이고 나머지는 접힌다. */
+export type NewsItem = {
+  year: number; dayIndex: number; week?: number; weekday?: number; text: string; kind?: 'transfer' | 'media' | 'mine' | 'office'
+  read?: true; turning?: true; by?: { name: string; team: string }
+  title?: string; lines?: string[]; groups?: NewsGroup[]
+  from?: NpcRole                  // 글쓴이 역할(없으면 구단 공식 계정)
+  tag?: string                    // 이적 유형(이적시장 탭)
+  refs?: Record<string, string>   // 본문에 나온 선수 이름 → id (누르면 선수 정보)
+}
 export type MyAction =
   | { kind: 'batting' } | { kind: 'fielding'; position?: FieldPosition } | { kind: 'conditioning' }
   | { kind: 'pitching' } | { kind: 'rest' } | { kind: 'coach' }
@@ -180,6 +190,7 @@ export type World = {
   lgPast?: Record<number, Partial<Record<Level, Baseline>>>
   prev?: Record<string, number>            // 지난 시즌 성적 점수
   allStars: { AL: string[]; NL: string[] } | null
+  lastStats?: Record<string, StatLine>     // 지난 시즌 MLB·AAA 기록(선수 정보 창용). 시즌이 넘어갈 때 덮어쓴다
   lastAwards: AwardResult[] | null         // 지난 시즌 시상 결과
   extraPicks: { teamId: string; kind: 'ppi' | 'comp' }[]   // 다음 드래프트의 추가 지명권
   cbtPenalty: string[]                     // 사치세 기준을 크게 넘긴 팀(1라운드 순번 하락)
@@ -196,7 +207,7 @@ export type World = {
   afl?: AflState; aflDone?: number; aflTired?: boolean // 애리조나 가을 리그
 }
 
-const NEWS_LIMIT = 400
+const NEWS_LIMIT = 1500
 
 export const emptyBat = (): BattingLine => ({ pa: 0, ab: 0, h: 0, d: 0, t: 0, hr: 0, r: 0, rbi: 0, bb: 0, hbp: 0, k: 0, sb: 0, cs: 0, sh: 0, sf: 0, ph: 0, rab: 0, rh: 0, lab: 0, lh: 0, gb: 0, ld: 0, fb: 0, hard: 0, gidp: 0, e: 0 })
 export const emptyPitch = (): PitchingLine => ({ outs: 0, h: 0, r: 0, bb: 0, k: 0, hr: 0, hbp: 0, pitches: 0, bf: 0, w: 0, l: 0, sv: 0, hld: 0, cg: 0, sho: 0, rab: 0, rh: 0, lab: 0, lh: 0, gb: 0, ld: 0, fb: 0, hard: 0, qs: 0, ir: 0, irs: 0, ur: 0, wp: 0 })
@@ -227,9 +238,9 @@ export function statOf(world: World, id: string): StatLine {
   return (world.stats[id] ??= emptyStat())
 }
 
-/** turning: 커리어의 전환점. 소식함에는 이것만 나온다 */
-export function addNews(world: World, text: string, kind?: NewsItem['kind'], turning?: boolean): void {
-  world.news.push({ year: world.year, dayIndex: world.dayIndex, ...(world.phase === 'offseason' && { week: world.offseasonWeek }), text, ...(kind && { kind }), ...(turning && { turning }) })
+/** turning: 커리어의 전환점. extra: 제목·상세·글쓴이·이적 유형·선수 이름 같은 덧붙이는 값 */
+export function addNews(world: World, text: string, kind?: NewsItem['kind'], turning?: boolean, extra?: Partial<NewsItem>): void {
+  world.news.push({ year: world.year, dayIndex: world.dayIndex, ...(world.phase === 'offseason' && { week: world.offseasonWeek }), text, ...(kind && { kind }), ...(turning && { turning }), ...extra })
   while (world.news.length > NEWS_LIMIT) world.news.splice(Math.max(0, world.news.findIndex(n => !n.turning)), 1)
 }
 

@@ -1,3 +1,4 @@
+import { fromRole } from './news'
 import { TEAMS } from '../data/teams'
 import { marketValue, salaryOf } from './market'
 import { openArbitration, openFreeAgency } from './my-contract'
@@ -55,7 +56,7 @@ export function respondChoice(world: World, yes: boolean): void {
   world.me.choice = null
   const id = world.me.playerId, st = world.status[id]
   // '아니오'는 옵션·QO만 계약이 달라진다
-  addNews(world, OUTCOME[choice.kind][yes ? 0 : 1], 'mine', yes || choice.kind === 'option' || choice.kind === 'qo')
+  addNews(world, OUTCOME[choice.kind][yes ? 0 : 1], 'mine', yes || choice.kind === 'option' || choice.kind === 'qo', fromRole(world, 'front'))
   if (choice.kind === 'option') {
     const { option, noTrade, noDemotion } = st.contract!
     if (yes) st.contract = { salaryK: option!.salaryK, yearsLeft: 1, ...(noTrade && { noTrade }), ...(noDemotion && { noDemotion }) }
