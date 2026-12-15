@@ -8,14 +8,13 @@ import { newWorld } from '../career/fixtures'
 test('새 소식 수를 화면별로 세고, 본 화면의 것만 지운다', () => {
   const w = newWorld(1)
   markRead(w, 'inbox')
-  expect(unread(w)).toEqual({ inbox: 0, market: 0, day: 0 })
-  addNews(w, '전환점', undefined, true); addNews(w, '이적', 'transfer')
-  expect(unread(w)).toEqual({ inbox: 1, market: 1, day: 0 })
+  expect(unread(w)).toEqual({ inbox: 0, day: 0 })
+  addNews(w, '전환점', undefined, true); addNews(w, '이적', 'transfer'); addNews(w, '부상', 'mine'); addNews(w, '통보', 'office'); addNews(w, '호수비를 펼쳤습니다')
+  expect(unread(w)).toEqual({ inbox: 4, day: 0 }) // 내 선수·이적시장·사무국이 한 곳에 센다. 일반 소식은 세지 않는다
   expect(markRead(w, 'inbox')).toBe(true)
-  expect(unread(w)).toEqual({ inbox: 0, market: 1, day: 0 })
+  expect(unread(w)).toEqual({ inbox: 0, day: 0 })
   expect(markRead(w, 'inbox')).toBe(false)
-  expect(markRead(w, 'market')).toBe(true)
-  expect(unread(w).market).toBe(0)
+  expect(markRead(w, 'market')).toBe(false) // 이적시장 화면에는 소식이 없다
   expect(markRead(w, 'agent')).toBe(false)
 })
 

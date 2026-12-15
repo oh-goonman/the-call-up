@@ -67,6 +67,9 @@ test('비시즌: 사건은 스프링캠프 바로 앞 주에 한 번 통보되�
   expect(OFFSEASON.rules).toBe(OFFSEASON.camp - 1)
   const at = await notice(OFFSEASON.rules)
   expect(at).toHaveLength(1); expect(at[0].text).toBe(ruleNews(ruleOf(seed, 2028).event!, 2028))
+  const wn = newWorld(seed); wn.phase = 'offseason'; wn.offseasonWeek = OFFSEASON.rules; wn.aflDone = wn.year
+  await advanceWeek(wn, ruleDecisions)
+  expect(wn.news.filter(n => n.kind === 'office').map(n => n.text)).toEqual([at[0].text]) // 소식함의 사무국 탭에 들어간다
   expect(await notice(OFFSEASON.rules - 1)).toHaveLength(0); expect(await notice(OFFSEASON.camp)).toHaveLength(0)
   const none = seeds.find(s => !ruleOf(s, 2028).event)!
   const w = newWorld(none); w.phase = 'offseason'; w.offseasonWeek = OFFSEASON.rules; w.aflDone = w.year

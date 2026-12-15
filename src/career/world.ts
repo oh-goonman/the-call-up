@@ -56,7 +56,7 @@ export type PlayerStatus = {
 }
 export type StatLine = { g: number; gs: number; bat: BattingLine; pitch: PitchingLine; field: number }
 export type Standing = { w: number; l: number; rs: number; ra: number }
-export type NewsItem = { year: number; dayIndex: number; week?: number; text: string; kind?: 'transfer' | 'media'; read?: true; turning?: true; by?: { name: string; team: string } }   // transfer는 이적시장, media(기사)는 소식함에 나온다
+export type NewsItem = { year: number; dayIndex: number; week?: number; text: string; kind?: 'transfer' | 'media' | 'mine' | 'office'; read?: true; turning?: true; by?: { name: string; team: string } }   // transfer는 이적시장 탭, media(기사)·mine(내 선수 소식)·turning은 내 선수 탭, office(사무국 통보)는 사무국 탭
 export type MyAction =
   | { kind: 'batting' } | { kind: 'fielding'; position?: FieldPosition } | { kind: 'conditioning' }
   | { kind: 'pitching' } | { kind: 'rest' } | { kind: 'coach' }

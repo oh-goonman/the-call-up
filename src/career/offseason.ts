@@ -156,10 +156,10 @@ export function respondConsent(world: World, accept: boolean): void {
   const c = world.me.pendingConsent
   if (!c) return
   world.me.pendingConsent = null
-  if (!accept) { adjustTrust(world, 'front', -1); remember(world, 'front', '마이너행 요청을 거절함'); addNews(world, '마이너행 요청을 거절했습니다'); return }
+  if (!accept) { adjustTrust(world, 'front', -1); remember(world, 'front', '마이너행 요청을 거절함'); addNews(world, '마이너행 요청을 거절했습니다', 'mine'); return }
   if (world.me.level !== 'MLB' || world.status[world.me.playerId].il) return // 그 사이 상황이 바뀌었으면 무효
   const st = world.status[world.me.playerId]
-  if (world.forty[world.me.teamId].includes(world.me.playerId) && optionsLeft(st) === 0) { addNews(world, '옵션이 남지 않아 강등할 수 없습니다'); return }
+  if (world.forty[world.me.teamId].includes(world.me.playerId) && optionsLeft(st) === 0) { addNews(world, '옵션이 남지 않아 강등할 수 없습니다', 'mine'); return }
   moveMe(world, c.to, true); noteFront(world, 'demote')
   addNews(world, `${teamDisplayName(world.me.teamId, world.me.level)}로 내려갑니다. 동의했습니다`, undefined, true)
 }
@@ -362,7 +362,7 @@ export async function advanceWeek(world: World, decisions: Decisions): Promise<C
     if (week === 2 && !had && arbOpen()) note('offer', '구단이 연봉 조정 금액을 제출했습니다')
   }
   settleWaivers(world, note, { all: true }) // 지난주 DFA를 결판낸다(성장·은퇴·시즌 시작 전에 대기열이 빈다)
-  if (week === OFFSEASON.rules) { const e = ruleOf(world.seed, world.year + 1).event; if (e) note('news', ruleNews(e, world.year + 1)) } // 다음 시즌부터 적용된다
+  if (week === OFFSEASON.rules) { const e = ruleOf(world.seed, world.year + 1).event; if (e) { const text = ruleNews(e, world.year + 1); addNews(world, text, 'office'); events.push({ kind: 'news', text }) } } // 다음 시즌부터 적용된다
   if (week === OFFSEASON.camp) openCamp(world)
   if (week >= OFFSEASON.camp) { const line = springWeek(world); if (line) note('news', line) }
   /** 시장: 4주차부터 FA 영입, 윈터미팅부터 트레이드(윈터미팅 주만 여러 건) */

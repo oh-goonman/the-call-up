@@ -22,13 +22,14 @@ import { h } from '../dom'
 import { choiceBody, talkBody } from '../talk-panel'
 import { dropdown } from '../dropdown'
 import { aflEmblem, emblem, nationEmblem } from '../emblem'
-import { ACTION_KO, AXIS5_KO, AXIS_KO, choiceView, contractItems, dayRows, dayAction, dayHeader, fieldingOptions, formatBatLine, formatDate, formatPitchLine, intlHeader, NATIONALITY_KO, nationalTeam, nationalTeamName, needsOpenDay, routineKinds, serviceLabel, contractLine, dayNotices, roleChips } from '../format'
+import { ACTION_KO, AXIS5_KO, AXIS_KO, choiceView, contractItems, dayRows, dayAction, dayHeader, fieldingOptions, formatBatLine, formatDate, formatNpcRows, formatPitchLine, intlHeader, NATIONALITY_KO, nationalTeam, nationalTeamName, needsOpenDay, routineKinds, serviceLabel, contractLine, dayNotices, roleChips } from '../format'
 import { shownRole } from '../../career/role'
 import { chipRow } from '../chips'
 
 const KINDS = Object.keys(ACTION_KO) as MyAction['kind'][]
 const TRAIN: MyAction['kind'][] = ['batting', 'fielding', 'conditioning', 'pitching', 'rest']
 const FIELD: FieldPosition[] = ['C', '1B', '2B', '3B', 'SS', 'LF', 'CF', 'RF']
+let fastOpen = true // 빠르게 넘기기·루틴을 펼쳤는지(화면을 다시 그려도 유지한다)
 const FAST: [FastMode, string][] = [['nextGame', '다음 경기까지'], ['week', '1주'], ['nextEvent', '다음 이벤트까지'], ['seasonEnd', '시즌 끝까지']]
 
 /** 점수 뒤에 붙는 설명: 비로 멈췄는지, 정규 이닝과 다른지 */
@@ -305,8 +306,12 @@ export function renderDay(ctx: Ctx): HTMLElement {
     agenda ? agendaView(ctx, agenda, mustSign, notices) : idle(),
     !agenda && !invitePending(w) && ctx.ui.message ? retryOpen(ctx) : null,
     ...reminders,
-    offseason ? null : h('section', {},
-      h('h3', {}, '빠르게 넘기기'),
+    // 사람들의 대사는 접지 않고 늘 보여 준다. 대사가 없는 사람도 같은 높이의 줄을 둔다
+    h('section', {}, h('h3', {}, '사람들'), h('ul', { className: 'people day' }, ...formatNpcRows(w).map(n => h('li', {},
+      h('div', {}, h('b', {}, `${n.role} ${n.name}`), h('span', {}, `신뢰도 ${n.trust}`)),
+      h('p', { className: n.opinion ? '' : 'none' }, n.opinion ? `“${n.opinion}”` : '아직 할 말이 없습니다'))))),
+    offseason ? null : h('details', { className: 'fast', open: fastOpen, ontoggle: (e: Event) => { fastOpen = (e.currentTarget as HTMLDetailsElement).open } },
+      h('summary', {}, '빠르게 넘기기 · 루틴'),
       h('div', { className: 'row' }, ...FAST.map(([m, t]) => h('button', { disabled: ctx.ui.busy || pendingFa || unfinished, onclick: () => ctx.fast(m) }, t))),
       h('h3', {}, '루틴 (빠르게 넘길 때 쓰는 행동, 피로 70 이상이면 휴식)'), routine('gameDay', '경기가 있는 날'), routine('offDay', '쉬는 날')))
 }

@@ -99,7 +99,7 @@ export function ratingRows(world: World): [label: string, now: number, vsLast: s
   return (Object.entries(myRatings(world)) as [Rating, number][]).map(([k, v]) => [ratingLabel(k), v, diff(v, last?.[k]), diff(v, start?.[k]), next(prog[k])])
 }
 
-/** 이적·계약 소식(이적시장 화면), 최신이 위. */
+/** 이적·계약 소식(소식함 이적시장 탭), 최신이 위. */
 export const transferItems = (world: World) => world.news.filter(n => n.kind === 'transfer').reverse()
 
 /** 이 연봉(만 달러) 이상의 계약은 큰 소식 */
@@ -128,21 +128,20 @@ export function marketPosts(world: World): MarketPost[] {
   })
 }
 
-/** 아직 안 본 소식 화면별. */
-const fresh = (world: World, screen: 'inbox' | 'market') =>
-  (screen === 'inbox' ? inboxItems(world) : transferItems(world)).filter(n => !n.read)
+/** 소식함에 쌓이는 모든 소식(안 읽은 표시용): 내 선수, 이적시장, 사무국 */
+const inboxAll = (world: World) => world.news.filter(n => isMine(n) || n.kind === 'transfer' || n.kind === 'office')
+const fresh = (world: World) => inboxAll(world).filter(n => !n.read)
 
 /** 사이드바 뱃지 수. 하루는 소식이 아니라 답해야 하는 제안·선택을 센다. */
 export const unread = (world: World) => ({
-  inbox: fresh(world, 'inbox').length,
-  market: fresh(world, 'market').length,
+  inbox: fresh(world).length,
   day: world.me.retired ? 0 : world.me.talks.filter(t => t.state === 'open' || t.state === 'final').length + (world.me.choice ? 1 : 0),
 })
 
 /** 그 화면의 소식을 읽음으로 바꾼다. 바뀐 게 있으면 true. */
 export function markRead(world: World, screen: string): boolean {
-  if (screen !== 'inbox' && screen !== 'market') return false
-  const items = fresh(world, screen)
+  if (screen !== 'inbox') return false
+  const items = fresh(world)
   for (const n of items) n.read = true
   return items.length > 0
 }
@@ -159,8 +158,13 @@ export function standingsRows(world: World, level: Level, league: 'AL' | 'NL'): 
 }
 
 const NPC_ORDER: NpcRole[] = ['manager', 'coach', 'medical', 'front', 'media']
-/** 소식함: 커리어의 전환점과 내 기사, 최신이 위 */
-export const inboxItems = (world: World): NewsItem[] => world.news.filter(n => n.turning || n.kind === 'media').reverse()
+const isMine = (n: NewsItem) => !!n.turning || n.kind === 'media' || n.kind === 'mine'
+/** 소식함 '내 선수' 탭: 커리어의 전환점, 내 기사, 부상·포지션·계약 선택 같은 내 소식. 최신이 위 */
+export const mineItems = (world: World): NewsItem[] => world.news.filter(isMine).reverse()
+/** 소식함 '사무국' 탭: MLB 사무국의 통보 */
+export const officeItems = (world: World): NewsItem[] => world.news.filter(n => n.kind === 'office').reverse()
+/** 소식함 '전체' 탭: 내 선수, 사무국, 큰 이적 소식을 한데 모은다 */
+export const allItems = (world: World): NewsItem[] => world.news.filter(n => isMine(n) || n.kind === 'office' || (n.kind === 'transfer' && isBig(world, n))).reverse()
 
 /** 기사를 게시글 카드로 보여 줄 때의 조각. 글 끝의 "(인기도 +3)"은 따로 뗀다. */
 export function tweetOf(world: World, item: NewsItem): { name: string; handle: string; body: string; popularity: string | null } {

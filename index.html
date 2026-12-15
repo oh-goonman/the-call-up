@@ -147,6 +147,11 @@
       ul.people div { display: flex; justify-content: space-between; gap: 8px }
       ul.people span { color: var(--gray-600); font-size: 14px }
       ul.people p { margin: 6px 0 0 }
+      ul.people p.none { color: var(--gray-400) }
+      ul.people.day { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 8px }
+      ul.people.day li { margin: 0 }
+      ul.people.day p { min-height: 3em }
+      details.fast { margin-top: 16px }
       .cols > div > section.offer:first-child { margin-top: 0 }
 
       .scroll { overflow: auto; max-height: min(420px, 70vh); margin: 8px 0 }

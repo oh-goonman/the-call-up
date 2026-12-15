@@ -155,7 +155,7 @@ export async function coachSession(world: World, decisions: Decisions): Promise<
   const player = world.players[world.me.playerId]
   const r = await decisions.coachAdvice({ player, weakest: weakestRatings(player) })
   world.me.coachBonus = r.rating
-  addNews(world, r.line)
+  addNews(world, r.line, 'mine')
   return { kind: 'news', text: r.line, from: 'coach' }
 }
 
@@ -170,7 +170,7 @@ export async function bodyCheck(world: World, decisions: Decisions, hadInjury: b
     onInjury(world)
     const chat = queueChat(world, 'medical.injury', `${inj.name}: 약 ${inj.daysLeft}일`)
     chat.line = m.line
-    addNews(world, m.line)
+    addNews(world, m.line, 'mine')
     if (inj.daysLeft >= IL_LONG_DAYS) addNews(world, `큰 부상: ${inj.name}, 약 ${inj.daysLeft}일 결장`, undefined, true)
     events.push({ kind: 'injury', text: m.line, from: 'medical', chat: chat.id })
   } else if (hadInjury && !inj) { onRecovery(world); note('recovered', '부상에서 회복했습니다') }
@@ -181,7 +181,7 @@ export async function stepDay(world: World, action: MyAction, decisions: Decisio
   const me = world.me
   if (me.retired) return { report: null, events }
   if (world.phase === 'offseason') throw new Error('비시즌에는 advanceWeek를 써야 합니다')
-  const note = (kind: CareerEvent['kind'], text: string, from?: CareerEvent['from'], veto?: true) => { addNews(world, text, kind === 'trade' || kind === 'dfa' || veto ? 'transfer' : from === 'media' ? 'media' : undefined, !veto && isTurning(kind)); if (from === 'media') world.news.at(-1)!.by = { name: npcOf(world, 'media').name, team: world.me.teamId }; events.push({ kind, text, from, ...(veto && { veto }) }) }
+  const note = (kind: CareerEvent['kind'], text: string, from?: CareerEvent['from'], veto?: true) => { addNews(world, text, kind === 'trade' || kind === 'dfa' || veto ? 'transfer' : from === 'media' ? 'media' : kind === 'recovered' ? 'mine' : undefined, !veto && isTurning(kind)); if (from === 'media') world.news.at(-1)!.by = { name: npcOf(world, 'media').name, team: world.me.teamId }; events.push({ kind, text, from, ...(veto && { veto }) }) }
   const free = isFreeAgent(world) // 답변 기한 안이면 소속팀 없이 하루가 흐른다
   if (free) {
     if (mustDecide(world)) throw new Error('FA 상태입니다. 하루 화면에서 제안에 서명해야 진행할 수 있습니다')

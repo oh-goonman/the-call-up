@@ -1,4 +1,3 @@
-import { weekDate } from '../../career/agenda'
 import { marketEstimate } from '../../career/agents'
 import { ruleDecisions } from '../../career/decisions'
 import { isFreeAgent, requestExtension } from '../../career/my-contract'
@@ -7,10 +6,9 @@ import { createNpcDecisions } from '../../npc/decisions'
 import { TEAMS } from '../../data/teams'
 import type { Ctx } from '../app'
 import { h, table } from '../dom'
-import { leagueAvatar, withEmblem } from '../emblem'
+import { withEmblem } from '../emblem'
 import { act } from '../talk-panel'
-import { contractLine, faRows, formatDate, formatSalary, marketPosts, payrollRows, type MarketPost } from '../format'
-import { post } from './inbox'
+import { contractLine, faRows, formatSalary, payrollRows } from '../format'
 
 /** 에이전트의 평가는 해마다 한 번만 묻는다(다시 그릴 때마다 LLM을 부르지 않게). 범위와 대사가 어긋나지 않게 함께 둔다. */
 let view: { key: string; range: string; line: Promise<string> } | null = null
@@ -46,26 +44,13 @@ function mine(ctx: Ctx): HTMLElement {
     !me.retired && w.phase === 'season' ? h('button', { disabled: ctx.ui.busy, onclick: () => act(ctx, () => { const r = requestExtension(w); return r.ok ? '구단이 연장 협상에 응했습니다. 하루 화면에서 협상하세요.' : r.reason ?? '요청할 수 없습니다' }) }, '연장 요청') : null)
 }
 
-/** 비시즌의 1~3월 주는 해가 넘어간 것으로 적는다 */
-function when(n: MarketPost): string {
-  if (n.week === undefined) return `${n.year}년 ${formatDate(n.dayIndex)}`
-  const date = weekDate(n.week)
-  return `${parseInt(date) < 4 ? n.year + 1 : n.year}년 ${date}`
-}
-
-const TABS = [['mine', '내 계약'], ['news', '이적 소식'], ['fa', 'FA 시장'], ['payroll', '구단 연봉']] as const
+const TABS = [['mine', '내 계약'], ['fa', 'FA 시장'], ['payroll', '구단 연봉']] as const
 
 export function renderMarket(ctx: Ctx): HTMLElement {
   const w = ctx.world!
-  const tab = ctx.ui.marketTab ?? 'news'
+  const tab = ctx.ui.marketTab ?? 'mine'
   const name = (id: string) => TEAMS.find(t => t.id === id)!.nameKo
   const team = (id: string | null, none: string) => (id ? withEmblem(id, name(id)) : none)
-  const news = () => {
-    const posts = marketPosts(w)
-    return posts.length ? h('div', { className: 'scroll' }, h('ul', { className: 'news' }, ...posts.map(n => post('이적 속보', '@transfer_wire', when(n), leagueAvatar(),
-      h('p', {}, n.body),
-      n.lines.length ? h('details', {}, h('summary', {}, '보기'), h('ul', {}, ...n.lines.map(t => h('li', {}, t)))) : null)))) : h('p', {}, '이적 소식이 없습니다.')
-  }
   const fa = () => {
     const rows = faRows(w, 15)
     return rows.length ? table(['이름', '포지션', '나이', '종합', '희망 연봉', '원 소속', '계약 팀'], rows.map(r => [r.name, r.position, r.age, r.ovr, formatSalary(r.ask), team(r.from, '-'), team(r.to, '미계약')])) : h('p', {}, '지금은 FA 선수가 없습니다.')
@@ -75,5 +60,5 @@ export function renderMarket(ctx: Ctx): HTMLElement {
     h('h2', {}, '이적시장'),
     h('div', { className: 'row' }, ...TABS.map(([id, label]) => h('button', { className: tab === id ? 'on' : '', 'aria-pressed': String(tab === id),
       onclick: () => { ctx.ui.marketTab = id; ctx.refresh() } }, label))),
-    tab === 'mine' ? mine(ctx) : tab === 'news' ? news() : tab === 'fa' ? fa() : payroll())
+    tab === 'mine' ? mine(ctx) : tab === 'fa' ? fa() : payroll())
 }
