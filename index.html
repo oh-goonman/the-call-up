@@ -62,6 +62,29 @@
       .row.list > button { text-align: left; margin: 0 }
       .row.pair { flex-wrap: nowrap; align-items: stretch; margin: 12px 0 0 }
       .row.pair > button.primary { flex: 1; margin: 0 }
+      /* 쪽마다 그림 크기가 달라 보이지 않게 같은 높이의 판에 가운데로 놓는다 */
+      .vis { display: flex; flex-direction: column; justify-content: center; gap: 12px; height: 17rem; overflow: auto; margin: 12px 0; padding: 16px; border-radius: 16px; background: var(--gray-50) }
+      .vis > * { margin-top: 0; margin-bottom: 0 }
+      .onboard .lines { min-height: 6rem }
+      .meter { position: relative; height: 16px; margin: 28px 12px 34px !important }
+      .meter .zones { position: absolute; inset: 0; overflow: hidden; border-radius: 8px; background: var(--gray-200) }
+      .meter .zones i { position: absolute; top: 0; bottom: 0 }
+      /* 판 바탕(연회색)과 구분되도록 중간 밝기로 칠한다 */
+      .z-ok { background: #6fcf97 } .z-warn { background: var(--blue-200) } .z-bad { background: #f08aa0 } .z-gray { background: var(--gray-400) }
+      .meter .mark { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; background: var(--gray-800) }
+      .meter .mark span { position: absolute; top: 100%; left: 50%; transform: translateX(-50%); margin-top: 4px; font-size: 12px; font-weight: 400; white-space: nowrap; color: var(--gray-800) }
+      .meter .mark.up span { top: auto; bottom: 100%; margin: 0 0 4px }
+      .meter .mark.end span { left: auto; right: -12px; transform: none } .meter .mark.start span { left: -12px; transform: none }
+      .bars { display: grid; gap: 2px }
+      .bars > div { display: grid; grid-template-columns: 6rem 1fr 2rem; gap: 8px; align-items: center; font-size: 13px; line-height: 17px; color: var(--gray-600) }
+      .bars i { display: block; height: 8px; border-radius: 4px; background: var(--gray-600) }
+      .bars .on, .bars .on span { color: var(--blue-700); font-weight: 700 } .bars .on i { background: var(--blue-600) }
+      .chain { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 8px 0 }
+      .chain .step { padding: 4px 12px; border-radius: 9999px; background: #fff; color: var(--gray-800); font-size: 14px }
+      .chain .step.on { background: var(--blue-600); color: #fff; font-weight: 700 } .chain .arrow { color: var(--gray-400) }
+      .cards { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 }
+      .cards > div { flex: 1 1 9rem; padding: 10px 12px; border-radius: 12px; background: #fff }
+      .cards strong { display: block } .cards span { display: block; font-size: 14px; color: var(--gray-600) }
       .row.offers { align-items: stretch }
       .offers > button { flex: 1 1 12rem; text-align: left; background: #fff; border-color: var(--gray-200) }
       .offers > button span { display: block; font-weight: 400; font-size: 14px }

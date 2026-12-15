@@ -15,6 +15,7 @@ import { progressDone, progressStart } from './progress'
 import { renderAgent } from './screens/agent'
 import { renderCreate } from './screens/create'
 import { renderDay } from './screens/day'
+import { renderOnboard } from './screens/onboard'
 import { renderInbox } from './screens/inbox'
 import { renderLeague } from './screens/league'
 import { renderSchedule } from './screens/schedule'
@@ -25,7 +26,7 @@ import { renderSettings } from './screens/settings'
 import { renderStart } from './screens/start'
 import { hideTip, installTips } from './tooltip'
 
-export type Screen = 'start' | 'create' | 'day' | 'schedule' | 'records' | 'league' | 'roster' | 'market' | 'agent' | 'inbox' | 'settings'
+export type Screen = 'start' | 'create' | 'day' | 'schedule' | 'records' | 'league' | 'roster' | 'market' | 'agent' | 'inbox' | 'onboard' | 'settings'
 export type UiState = { screen: Screen; message: string; busy: boolean; lastEvents: CareerEvent[]; stopNote: string; selected: MyAction | null; viewing?: string; unseen?: string; marketTab?: 'mine' | 'news' | 'fa' | 'payroll'; contract?: string; clubView?: boolean; fieldingPos?: FieldPosition }
 export type Ctx = {
   world: World | null; store: KeyValueStore; ui: UiState
@@ -53,6 +54,7 @@ export function mountApp(root: HTMLElement, store: KeyValueStore): void {
     root.replaceChildren()
     const ctx = ctxOf()
     if (ui.screen === 'start') root.append(renderStart(ctx))
+    else if (ui.screen === 'onboard') root.append(renderOnboard(ctx))
     else if (ui.screen === 'create') root.append(renderCreate(ctx))
     else if (world || ui.screen === 'settings') { // 설정은 월드 없이도 연다
       if (world) {
