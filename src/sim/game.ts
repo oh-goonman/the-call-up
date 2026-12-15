@@ -8,6 +8,8 @@ import type { Env } from './env'
 
 /** 1루 주자가 타석마다 2루를 훔치려 들 확률. 주력이 double만큼 오를 때마다 두 배가 된다 */
 const STEAL = { base: 0.022, aggr: 0.1, double: 12, max: 0.33, speed: 50 }
+/** 주자가 있는 타석마다 폭투·포일·보크가 나올 확률. 제구가 double만큼 낮을 때마다 두 배가 되고, pb는 포일(비자책) 몫 */
+const WILD = { base: 0.024, double: 25, pb: 0.13 }
 
 export type LineupSpot = { player: Player; position: Exclude<Position, 'P'> }
 export type TeamGameSide = {
@@ -32,7 +34,8 @@ export type BattingLine = {
 export type PitchingLine = { outs: number; h: number; r: number; bb: number; k: number; hr: number; hbp: number; pitches: number; bf: number; w: number; l: number; sv: number; hld: number; cg: number; sho: number
   // lab·lh는 좌타자 상대, ir·irs는 물려받은 주자와 그중 홈인
   rab?: number; rh?: number; lab?: number; lh?: number; gb?: number; ld?: number; fb?: number; hard?: number; qs?: number; ir?: number; irs?: number
-  ur?: number }   // 비자책 실점(자책점 = r − ur)
+  ur?: number     // 비자책 실점(자책점 = r − ur)
+  wp?: number }   // 폭투·포일·보크 횟수
 export type GameResult = {
   homeRuns: number; awayRuns: number; innings: number
   batting: Record<string, BattingLine>; pitching: Record<string, PitchingLine>; fieldingChances: Record<string, number>
@@ -293,6 +296,16 @@ export function simulateGame(input: GameInput, rng: Rng): GameResult {
           if (stealSuccess(runner)) { bases[1] = runner; bl(runner).sb++ } else { bl(runner).cs++; recordOut() }
           if (outs >= 3) break
         }
+      }
+
+      // 폭투·포일·보크: 주자가 한 베이스씩 나간다. 포일로 나간 주자의 득점은 비자책이다
+      if (bases.some(Boolean) && rng.next() < WILD.base * 2 ** ((50 - f.pitcher.pitch!.control) / WILD.double) * (input.env?.wp ?? 1)) {
+        const passed = rng.next() < WILD.pb
+        bump(pl(f.pitcher), 'wp')
+        if (bases[2]) { const r = bases[2]; bases[2] = null; if (passed) onError.add(r.id); score(r, null) }
+        if (bases[1]) { if (passed) onError.add(bases[1].id); bases[2] = bases[1]; bases[1] = null }
+        if (bases[0]) { if (passed) onError.add(bases[0].id); bases[1] = bases[0]; bases[0] = null }
+        if (gameOver) break
       }
 
       // 번트

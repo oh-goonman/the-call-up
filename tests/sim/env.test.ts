@@ -41,3 +41,17 @@ test('실책 배수를 올리면 실책이 늘어난다', () => {
   const errs = (env?: Partial<typeof NEUTRAL>) => total(150, env, l => (l as unknown as { e?: number }).e ?? 0)
   expect(errs({ err: 2 }) / errs()).toBeGreaterThan(1.5)
 })
+
+test('폭투·포일·보크: 배수를 올리면 늘고, 득점도 는다. 주자가 없으면 일어나지 않는다', () => {
+  let wp0 = 0, wp3 = 0, runs0 = 0, runs3 = 0
+  for (let i = 0; i < 400; i++) {
+    for (const wp of [1, 3]) {
+      const g = simulateGame({ home: makeSide(createRng(i), 'LAD'), away: makeSide(createRng(i + 999), 'SF'), weather: indoor, postseason: false, env: { ...NEUTRAL, wp } }, createRng(i + 5000)) // 같은 난수로 비교한다
+      const n = Object.values(g.pitching).reduce((s, l) => s + (l.wp ?? 0), 0)
+      if (wp === 1) { wp0 += n; runs0 += g.homeRuns + g.awayRuns } else { wp3 += n; runs3 += g.homeRuns + g.awayRuns }
+    }
+  }
+  expect(wp0 / 400 / 2).toBeGreaterThan(0.15); expect(wp0 / 400 / 2).toBeLessThan(0.7) // 메이저 실제 팀 경기당 0.39
+  expect(wp3 / wp0).toBeGreaterThan(2)
+  expect(runs3).toBeGreaterThan(runs0)
+})

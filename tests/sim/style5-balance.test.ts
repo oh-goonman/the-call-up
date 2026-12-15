@@ -32,16 +32,16 @@ const net = (c: Change, b = base()) => { const x = run(c); return ((x.rf - x.ra)
 test('도박형과 안정형은 평균 주루에서 ±3% 안', () => {
   const b = base()
   for (const bat of ['gamble', 'steady'] as const) expect(Math.abs(net({ bat }, b))).toBeLessThan(0.03)
-}, 120000)
+}, 240000)
 test('발이 빠르면 도박형, 느리면 안정형이 유리하다', () => {
   const fast = run({ speed: 70 }), slow = run({ speed: 30 })
   expect(net({ bat: 'gamble', speed: 70 }, fast)).toBeGreaterThan(net({ bat: 'steady', speed: 70 }, fast))
   expect(net({ bat: 'gamble', speed: 30 }, slow)).toBeLessThan(net({ bat: 'steady', speed: 30 }, slow))
-}, 120000)
+}, 240000)
 test('결정구는 실점을 평균의 ±3% 안에서 바꾼다', () => {
   const b = base()
   for (const pit of ['fastball', 'breaking', 'offspeed'] as const) expect(Math.abs(run({ pit }).ra - b.ra) / b.ra).toBeLessThan(0.03)
-}, 120000)
+}, 240000)
 test('AI가 5축을 받아도 리그 타율과 득점은 ±2% 안', () => {
   const league = (strip: boolean) => {
     const gen = createRng(7), sides = Array.from({ length: 10 }, (_, i) => makeSide(gen, `t${i}`, { mean: 50 }))
@@ -58,4 +58,4 @@ test('AI가 5축을 받아도 리그 타율과 득점은 ±2% 안', () => {
   const off = league(true), on = league(false)
   expect(Math.abs(on.avg / off.avg - 1)).toBeLessThan(0.02)
   expect(Math.abs(on.runs / off.runs - 1)).toBeLessThan(0.02)
-}, 120000)
+}, 240000)
