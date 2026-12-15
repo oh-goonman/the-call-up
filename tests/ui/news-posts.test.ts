@@ -115,3 +115,26 @@ test('카드 글쓴이와 본문', () => {
   expect(bodyOf(w, { ...base, text: 'FA 계약: 팀 — 선수', kind: 'transfer', tag: 'FA 계약' }).body).toBe('팀 — 선수')
   expect(bodyOf(w, { ...base, text: '룰5 지명 영입: 선수', kind: 'transfer', tag: '룰5 지명' }).body).toBe('영입: 선수')
 })
+
+test('대회·AFL 결과는 MLB 탭(office)에도 남고, 내 결과는 내 선수 탭에 남는다', async () => {
+  const { concludeIntl } = await import('../../src/career/intl/offseason')
+  const { createTournament } = await import('../../src/career/intl/tournament')
+  const { officeItems, mineItems } = await import('../../src/ui/format')
+  const w = newWorld(1)
+  w.phase = 'offseason'
+  createTournament(w, 'premier12')
+  w.intl!.stage = 'play'
+  w.intl!.rosters[w.players[w.me.playerId].nationality] = [...(w.intl!.rosters[w.players[w.me.playerId].nationality] ?? []), w.me.playerId]
+  concludeIntl(w)
+  expect(officeItems(w).some(n => /^프리미어12 우승: /.test(n.text))).toBe(true)
+  expect(mineItems(w).some(n => /^프리미어12 (우승!|준우승|4강 탈락|조별 리그 탈락)$/.test(n.text))).toBe(true)
+})
+
+test('시즌 끝 로스터 축소(AAA로 복귀)도 콜업/강등 글에 들어간다', () => {
+  const w = newWorld(1)
+  const t = other(w), mlb = w.clubs[clubKey(t, 'MLB')], aaa = w.clubs[clubKey(t, 'AAA')]
+  const before = snapMlb(w)
+  aaa.push(mlb.pop()!)
+  postMoves(w, before)
+  expect(w.news.at(-1)!.groups!.flatMap(g => g.lines).some(l => l.startsWith('강등: '))).toBe(true)
+})

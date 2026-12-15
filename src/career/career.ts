@@ -302,7 +302,9 @@ export async function stepDay(world: World, action: MyAction, decisions: Decisio
     world.phase = 'postseason'
     if (me.choice?.kind === 'minorOptout') defaultChoice(world) // 옵트아웃은 정규시즌까지
     const up = me.level === 'MLB'
+    const expandedRoster = snapMlb(world)
     shrinkRosters(world)
+    postMoves(world, expandedRoster) // 확장 로스터가 끝나며 AAA로 내려가는 선수들
     if (up && me.level !== 'MLB') note('demotion', '확장 로스터가 끝나 AAA로 돌아갑니다')
     world.postseason = seedPostseason(world)
     if (me.level === 'MLB' && postseasonTeams(world.postseason).includes(me.teamId)) note('postseason', '팀이 포스트시즌에 진출했습니다')

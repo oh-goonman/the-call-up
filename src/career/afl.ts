@@ -185,7 +185,7 @@ function close(world: World): void {
   delete world.afl
 }
 
-const tell = (world: World, text: string, turning?: boolean): CareerEvent => { addNews(world, text, undefined, turning); return { kind: 'news', text } }
+const tell = (world: World, text: string, turning?: boolean, kind?: 'mine' | 'office'): CareerEvent => { addNews(world, text, kind, turning); return { kind: 'news', text } }
 
 /** 참가 여부를 답한다. 거절하면 프런트의 신뢰가 조금 내려간다. */
 export function respondAfl(world: World, join: boolean): CareerEvent[] {
@@ -208,7 +208,8 @@ export function concludeAfl(world: World): CareerEvent[] {
   if (champion) addPopularity(world, AFL.popChampion)
   world.aflTired = true
   close(world)
-  return [tell(world, champion ? 'AFL 우승!' : `AFL 일정이 끝났습니다. 우승: ${AFL_TEAMS[s.champion!]}`, champion)]
+  addNews(world, `AFL 우승: ${AFL_TEAMS[s.champion!]}`, 'office') // 리그 소식은 MLB 탭에도
+  return [tell(world, champion ? 'AFL 우승!' : 'AFL 일정이 끝났습니다', champion, champion ? undefined : 'mine')]
 }
 
 /** 올해 AFL 성적이 좋았으면 캠프 초청과 40인 보호에서 얹어 주는 점수 */
