@@ -12,7 +12,7 @@ export type BatterStyles = {
   s1: 'power' | 'contact' | 'eye' | 'gap'
   s2: 'firstPitch' | 'grind' | 'speed' | 'guess'
   s3: 'clutch' | 'teamBatting' | 'oppo' | 'calm'
-  s5?: 'gamble' | 'steady' | 'balanced'   // 수비·주루. 없으면 balanced(4축은 내 선수의 careerStyle)
+  s5?: 'gamble' | 'steady' | 'balanced'   // 수비·주루. 없으면 balanced(4축 멘탈은 내 선수의 careerStyle)
 }
 export type PitcherStyles = {
   s1: 'power' | 'command' | 'funky' | 'groundball' | 'flyball'

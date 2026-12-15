@@ -245,7 +245,7 @@ export { NATIONALITY_KO }
 export const ACTION_KO: Record<MyAction['kind'], string> = {
   batting: '타격 훈련', fielding: '수비 훈련', conditioning: '컨디셔닝', pitching: '투구 훈련', rest: '휴식', coach: '코치 찾아가기',
 }
-export const AXIS_KO = { s1: '1축 · 유형', s2: '2축 · 경기 스타일', s3: '3축 · 승부 성향', s4: '4축 · 커리어 성향' } as const
+export const AXIS_KO = { s1: '1축 · 유형', s2: '2축 · 경기 스타일', s3: '3축 · 승부 성향', s4: '4축 · 멘탈' } as const
 export const AXIS5_KO = { bat: '5축 · 수비·주루', pitch: '5축 · 결정구' } as const
 /** 하루 화면 알림 상자에 보일 것. 기사와 남의 일은 뺀다. */
 export const dayNotices = (events: CareerEvent[]): CareerEvent[] => events.filter(e => !e.other && !(e.kind === 'news' && e.from === 'media'))

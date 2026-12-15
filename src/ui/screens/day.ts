@@ -4,7 +4,7 @@ import { aflTeamId, AFL_TEAMS } from '../../career/afl'
 import { eventGame, inEvent, invitePending } from '../../career/event-day'
 import { rosterTable } from '../tournament'
 import { BATTER_STYLES, PITCHER_STYLES } from '../../sim/styles'
-import { CAREER_STYLES } from '../../career/style'
+import { MENTAL_STYLES } from '../../career/style'
 import { canNextDay, canPlay, chatOf, currentItem, isDone, liveText, offTraining, type Agenda, type AgendaItem } from '../../career/agenda'
 import { chatLine, TOPICS, type Chat } from '../../career/chat'
 import { changeStyle, dayBrief, requestRetire, type FastMode } from '../../career/career'
@@ -71,9 +71,9 @@ function weekControls(ctx: Ctx): HTMLElement {
   const isP = me.position === 'P'
   const axes = { ...AXIS_KO, s5: AXIS5_KO[isP ? 'pitch' : 'bat'] }
   type Axis = keyof typeof axes
-  const table = { ...(isP ? PITCHER_STYLES : BATTER_STYLES), s4: CAREER_STYLES } as unknown as Record<Axis, Record<string, { nameKo: string; descKo: string }>>
+  const table = { ...(isP ? PITCHER_STYLES : BATTER_STYLES), s4: MENTAL_STYLES } as unknown as Record<Axis, Record<string, { nameKo: string; descKo: string }>>
   // 옛 저장에서 고른 적 없는 4축과 투수 5축은 빈 값: '선택하세요'로 보인다(야수 5축의 빈 값은 밸런스형)
-  const cur = { ...(isP ? me.pitchStyles! : me.batStyles), s4: w.me.careerStyle ?? '', s5: isP ? me.pitchStyles!.s5 ?? '' : me.batStyles.s5 ?? 'balanced' } as Record<Axis, string>
+  const cur = { ...(isP ? me.pitchStyles! : me.batStyles), s4: w.me.careerStyle && w.me.careerStyle in MENTAL_STYLES ? w.me.careerStyle : '', s5: isP ? me.pitchStyles!.s5 ?? '' : me.batStyles.s5 ?? 'balanced' } as Record<Axis, string>
   let axis: Axis = 's1', value = cur.s1, kind: 'change' | 'expand' = 'expand', pos: FieldPosition = 'C'
   const sel = (name: string, opts: [string, string][], v: string, on: (x: string) => void) =>
     dropdown(name, opts.map(([value, label]) => ({ value, label })), v, on)
@@ -89,7 +89,7 @@ function weekControls(ctx: Ctx): HTMLElement {
     h('div', { className: 'row' }, '이번 주 훈련: ', ...TRAIN.map(k => h('button', { className: train.kind === k ? 'on' : '', disabled: ctx.ui.busy || validateAction(w, dayAction(k)) !== null, 'data-action': k, 'aria-pressed': String(train.kind === k),
       onclick: () => { w.me.offTraining = dayAction(k); ctx.refresh() } }, ACTION_KO[k]))),
     w.offseasonWeek < OFFSEASON.camp ? h('div', { className: 'row styles' }, '플레이스타일 변경: ', axisSel, valueSel,
-      h('button', { onclick: () => doIt(() => { const r = changeStyle(w, axis, value); return r.ok ? axis === 's4' ? '커리어 성향을 바꿨습니다.' : '스타일을 바꿨습니다. 다음 시즌 초반 30일은 적응 기간입니다.' : r.reason ?? '바꿀 수 없습니다' }) }, '바꾸기')) : null,
+      h('button', { onclick: () => doIt(() => { const r = changeStyle(w, axis, value); return r.ok ? axis === 's4' ? '멘탈을 바꿨습니다.' : '스타일을 바꿨습니다. 다음 시즌 초반 30일은 적응 기간입니다.' : r.reason ?? '바꿀 수 없습니다' }) }, '바꾸기')) : null,
     !isP ? h('div', { className: 'row' }, '포지션 요청: ',
       sel('포지션 요청 종류', [['expand', '확대(연습)'], ['change', '변경']], kind, v => { kind = v as typeof kind }),
       sel('요청 포지션', FIELD.map(p => [p, POSITION_KO[p]]), pos, v => { pos = v as FieldPosition }),

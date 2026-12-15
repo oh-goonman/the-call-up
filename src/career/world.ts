@@ -108,9 +108,9 @@ export type UsageMod = {                          // 날짜는 모두 absDay
   pen?: number                                     // 이 날까지 불펜(로테이션 제외)
 }
 export type Boost = { rating: Rating | 'all'; mult: number; until: number; uses?: number }
-export type CareerStyle = 'grinder' | 'care' | 'star' | 'leader'
+export type CareerStyle = 'steady' | 'streaky' | 'rebound'
 export type MyState = {
-  careerStyle?: CareerStyle                // 4축. 없으면 보정 없음(예전 저장)
+  careerStyle?: CareerStyle                // 4축 멘탈. 없거나 옛 값이면 보정 없음(예전 저장)
   playerId: string; teamId: string; level: Level; popularity: number      // 0~100
   teamSince: number                        // 지금 구단에 온 해(10-5 거부권)
   pendingTrade: { to: string; swapped: string } | null   // 거부권 때문에 동의를 기다리는 트레이드

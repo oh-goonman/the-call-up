@@ -5,7 +5,7 @@ import { defaultChoice, offerMinorOptout } from './choices'
 import { moveBonus, perfBonus } from './perf'
 import { LEVELS, NATIONALITY_KO, teamDisplayName, TEAMS, type Level, type Nationality } from '../data/teams'
 import { BASE_DIST, BATTER_STYLES, PITCHER_STYLES } from '../sim/styles'
-import { CAREER_STYLES } from './style'
+import { MENTAL_STYLES } from './style'
 import type { CareerStyle } from './world'
 import type { BatterStyles, PitcherStyles, Player } from '../sim/types'
 import { noteFront, adjustTrust, remember } from '../npc/state'
@@ -250,7 +250,7 @@ export function changeStyle(world: World, axis: 's1' | 's2' | 's3' | 's4' | 's5'
   if (world.phase !== 'offseason' || world.offseasonWeek >= OFFSEASON.camp) return { ok: false, reason: '플레이스타일은 스프링캠프 시작 전까지만 바꿀 수 있습니다' }
   if (world.me.styleChanged[axis]) return { ok: false, reason: '이번 비시즌에 이미 이 축을 바꿨습니다' }
   if (axis === 's4') {
-    if (!Object.prototype.hasOwnProperty.call(CAREER_STYLES, value)) return { ok: false, reason: '올바른 스타일이 아닙니다' }
+    if (!Object.prototype.hasOwnProperty.call(MENTAL_STYLES, value)) return { ok: false, reason: '올바른 스타일이 아닙니다' }
     if (world.me.careerStyle === value) return { ok: false, reason: '이미 그 스타일입니다' }
     world.me.careerStyle = value as CareerStyle
     world.me.styleChanged.s4 = true

@@ -2,6 +2,7 @@ import { createRng, hashSeed } from '../sim/rng'
 import type { GameResult } from '../sim/game'
 import { rotationOf } from './lineup'
 import { FORM } from './rules'
+import { mentalOf } from './style'
 import type { PlayerStatus, World } from './world'
 
 const clamp = (x: number) => Math.min(FORM.max, Math.max(-FORM.max, x))
@@ -11,8 +12,8 @@ export const streakOf = (st: Pick<PlayerStatus, 'form'>): number =>
   Math.abs(st.form ?? 0) < FORM.show ? 0 : Math.trunc(st.form!)
 
 /** 부진 중의 휴식 */
-export function easeSlump(st: PlayerStatus): void {
-  if (st.form !== undefined && st.form < 0) st.form *= FORM.rest
+export function easeSlump(st: PlayerStatus, power = 1): void {
+  if (st.form !== undefined && st.form < 0) st.form *= FORM.rest ** power
 }
 
 /** 경기 결과를 그 선수의 평소 성적과 견줘 흐름을 올리거나 내린다. 이 경기를 시즌 기록에 더하기 전에 부른다 */
@@ -20,7 +21,8 @@ export function updateForm(world: World, result: Pick<GameResult, 'batting' | 'p
   const move = (id: string, surprise: number, gain: number) => {
     const st = world.status[id]
     const tired = surprise > 0 && st.fatigue >= FORM.tired ? 0.5 : 1
-    st.form = clamp((st.form ?? 0) + surprise * gain * tired)
+    const m = mentalOf(world, id) // 내 선수는 멘탈에 따라 감이 움직이는 폭이 다르다
+    st.form = clamp((st.form ?? 0) + surprise * gain * tired * m.gain * (surprise > 0 ? m.gainUp : 1))
   }
   for (const [id, l] of Object.entries(result.batting)) {
     const s = world.stats[id]?.bat
@@ -43,7 +45,8 @@ export function tickForm(world: World): void {
     const starters = new Set(rotationOf(world, ids).map(p => p.id))
     for (const id of ids) {
       const st = world.status[id]
-      let form = (st.form ?? 0) * FORM.keep[world.players[id].position !== 'P' ? 'bat' : starters.has(id) ? 'sp' : 'rp']
+      const keep = FORM.keep[world.players[id].position !== 'P' ? 'bat' : starters.has(id) ? 'sp' : 'rp']
+      let form = (st.form ?? 0) * ((st.form ?? 0) < 0 ? keep ** mentalOf(world, id).slump : keep)
       if (rng.next() < FORM.luck.p) form = clamp(form + (rng.next() < 0.5 ? FORM.luck.size : -FORM.luck.size))
       if (Math.abs(form) < 0.1) delete st.form
       else st.form = form

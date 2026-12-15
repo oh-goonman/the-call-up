@@ -29,7 +29,7 @@ export const BATTER_STYLES: Table<BatterStyles> = {
       dist: { GB: 0.45, LD: 0.24, FB: 0.24, PU: 0.07, pull: 0.32 } },
     eye: { nameKo: '선구안형', descKo: '공을 끝까지 보고 고르는 타자', originalKo: '선구안·커트 특화형', ratings: { eye: 8, power: -4, speed: -4 },
       pa: { bb: 1.15, k: 0.95, pitches: 1.1 } },
-    gap: { nameKo: '갭히터', descKo: '낮고 빠른 타구로 외야 사이를 가르는 타자', originalKo: '라인드라이브·갭 히터형', ratings: { eye: -8, power: -8, contact: 8, speed: 8 },
+    gap: { nameKo: '갭히터', descKo: '낮고 빠른 타구로 외야 사이를 가르는 타자', originalKo: '라인드라이브·갭 히터형', ratings: { contact: -1, power: -1, eye: -1, speed: 8, fielding: -3, arm: -2 },
       dist: { GB: 0.41, LD: 0.25, FB: 0.27, PU: 0.07, pull: 0.38 }, pa: { hr: 0.95 } },
   },
   s2: {

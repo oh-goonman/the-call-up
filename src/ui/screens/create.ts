@@ -2,7 +2,7 @@ import { createRng } from '../../sim/rng'
 import { BATTER_STYLES, PITCHER_STYLES, type StyleEffect } from '../../sim/styles'
 import { entryFor } from '../../career/draft'
 import { entryOffers, type Offer } from '../../career/offers'
-import { CAREER_STYLES } from '../../career/style'
+import { MENTAL_STYLES } from '../../career/style'
 import { createMyPlayer, type MyPlayerInput } from '../../career/generate'
 import { POSITION_KO } from '../../career/rules'
 import { createWorld, myRng, startLevel, type CareerStyle } from '../../career/world'
@@ -32,7 +32,7 @@ const POSITIONS: Position[] = ['P', 'C', '1B', '2B', '3B', 'SS', 'LF', 'CF', 'RF
 function fresh(): Draft {
   return { seed: seed(), step: 0, input: {
     name: '', position: 'SS', nationality: 'KOR', age: 19, heightCm: 180, weightKg: 80, bats: 'R', throws: 'R',
-    batStyles: { s1: 'contact', s2: 'speed', s3: 'calm', s5: 'balanced' }, pitchStyles: { s1: 'power', s2: 'aggressive', s3: 'strikeout', s5: 'fastball' }, careerStyle: 'grinder',
+    batStyles: { s1: 'contact', s2: 'speed', s3: 'calm', s5: 'balanced' }, pitchStyles: { s1: 'power', s2: 'aggressive', s3: 'strikeout', s5: 'fastball' }, careerStyle: 'steady',
   } }
 }
 
@@ -59,7 +59,7 @@ export function renderCreate(ctx: Ctx): HTMLElement {
     }))
   const styles = (['s1', 's2', 's3'] as const).map(axis => axisField(axis, AXIS_KO[axis]))
   styles.push(field(AXIS_KO.s4,
-    dropdown(AXIS_KO.s4, Object.entries(CAREER_STYLES).map(([k, v]) => ({ value: k, label: v.nameKo, desc: v.descKo })), i.careerStyle!, v => set({ careerStyle: v as CareerStyle }))))
+    dropdown(AXIS_KO.s4, Object.entries(MENTAL_STYLES).map(([k, v]) => ({ value: k, label: v.nameKo, desc: v.descKo })), i.careerStyle!, v => set({ careerStyle: v as CareerStyle }))))
   styles.push(axisField('s5', AXIS5_KO[isP ? 'pitch' : 'bat']))
 
   const level = startLevel(i.age)

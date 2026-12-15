@@ -11,7 +11,6 @@ import type { Rng } from '../sim/rng'
 import { applyManagerCall, buildSide, keepLineup, restoreSide, type ManagerCall, type SideSnapshot } from './lineup'
 import { injuryRisk } from './medical'
 import { PITCHER_STYLES } from '../sim/styles'
-import { fatigueDelta } from './style'
 import { MINOR_DOUBLEHEADER_INNINGS, SEPTEMBER, TRAVEL_FATIGUE, TRAVEL_MIN_HOURS } from './rules'
 import { levelBaselines } from './metrics'
 import { minorGames, recordMinor, snapshotHalf, type MinorSeries } from './minor-post'
@@ -150,7 +149,7 @@ export function endOfDay(world: World, playedIds: Set<string>, ids = Object.keys
   let myRecovered = false
   for (const id of ids) {
     const st = world.status[id]
-    if (!playedIds.has(id)) st.fatigue = clamp(st.fatigue + (id === world.me.playerId ? fatigueDelta(world, -25) : -25), 0, 100)
+    if (!playedIds.has(id)) st.fatigue = clamp(st.fatigue - 25, 0, 100)
     if (st.injury) {
       st.injury.daysLeft--
       if (st.injury.daysLeft <= 0) { st.injury = null; if (id === world.me.playerId) myRecovered = true }

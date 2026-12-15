@@ -9,7 +9,6 @@ import { marketValue, payrollRoom, salaryOf } from './market'
 import { addSigningBonus } from './money'
 import { overall } from './overall'
 import { serviceYears } from './roster'
-import { styleMods } from './style'
 import {
   ARB_CAP_RATIO, ARB_FACTOR, ARB_FILING, ARB_MAX_K, ARB_MIN_SERVICE, CONTRACT_MAX_YEARS, FA_SIGN_MARGIN, FA_STAR_VALUE_K, MAX_AGE_FOR_YEARS,
   MIN_SALARY_K, NEG_AFFORD_FLOOR, NEG_BREAK_MAX, NEG_BREAK_ROUND, NEG_BREAK_SLOPE, NEG_COUNTER, NEG_NEED_BONUS, NEG_PUSH_RATIO,
@@ -30,7 +29,7 @@ export function teamCap(world: World, teamId: string, kind: Talk['kind']): Terms
   const need = gap !== null && gap >= FA_SIGN_MARGIN ? NEG_NEED_BONUS : 0
   const trust = npcOf(world, 'front', teamId).trust
   const mv = marketValue(world, id)
-  const ask = Math.round(mv * (1 + need + (trust - 50) / NEG_TRUST_DIVISOR + agentPerks(world).cap) * styleMods(world).offer)
+  const ask = Math.round(mv * (1 + need + (trust - 50) / NEG_TRUST_DIVISOR + agentPerks(world).cap))
   // 계약하면 비는 연봉: 조정·연장이거나 내가 이미 그 팀 40인이면 내 연봉, 아니면 밀려날 선수의 연봉
   const out = kind !== 'fa' || world.forty[teamId].includes(id) ? id : w
   let affordable = Math.floor(payrollRoom(world, teamId) + (out === null ? 0 : salaryOf(world, out)))
