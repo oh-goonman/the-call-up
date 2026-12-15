@@ -25,7 +25,7 @@ export type AgendaKind = 'meeting' | 'training' | 'game' | 'notice' | 'position'
 export type AgendaItem = { id: string; kind: AgendaKind; from?: NpcRole; title: string; text: string; done: boolean; ref?: string; roster?: RosterLine[] }
 export type Agenda = {
   year: number; dayIndex: number; stage: 'morning' | 'evening'; planned: boolean; items: AgendaItem[]
-  action: MyAction | null; call: ManagerCall | null; side: SideSnapshot | null; coached: boolean; report: DayReport | null
+  action: MyAction | null; call: ManagerCall | null; side: SideSnapshot | null; side2?: SideSnapshot; coached: boolean; report: DayReport | null
   intl?: number // 대표팀 대회·AFL 일정이면 며칠째(0부터)
   week?: number // 비시즌 일정이면 몇 주째(0부터)
 }
@@ -230,6 +230,7 @@ async function planDay(world: World, a: Agenda, decisions: Decisions): Promise<v
   const l = await askLineup(world, decisions)
   if (l) {
     a.call = l.call; a.side = snapshotSide(l.side)
+    if (l.second) a.side2 = snapshotSide(l.second)
     const first = playing[0]
     if (first) {
       const w = first.weather!
@@ -339,7 +340,7 @@ export async function runDay(world: World, decisions: Decisions): Promise<Career
   }
   const action: MyAction = a.action ?? { kind: 'rest' }
   const { report, events } = a.intl !== undefined ? await stepIntlDay(world, action, decisions, { call: a.call, mySide: a.side })
-    : await stepDay(world, action, decisions, { prepared: { call: a.call, mySide: a.side, coached: a.coached } })
+    : await stepDay(world, action, decisions, { prepared: { call: a.call, mySide: a.side, mySide2: a.side2, coached: a.coached } })
   a.stage = 'evening'; a.report = report
   // 저녁에 같은 종류의 대기 상태가 새로 생겨도 아침 항목이 되살아나지 않게
   for (const i of a.items) i.done = true

@@ -299,6 +299,47 @@ export function applyManagerCall(world: World, side: TeamGameSide, day: number, 
   return use.delta && mySlot >= 0 ? { ...reordered, lineup: moveTo(reordered.lineup, myId, mySlot) } : reordered
 }
 
+/** 더블헤더 2차전 라인업을 아침에 미리 짠다. 1차전(first)을 치른 것으로 잠깐 셈해 두고 짠 뒤 되돌린다 */
+export function secondSide(world: World, first: TeamGameSide, call: ManagerCall, day: number): TeamGameSide {
+  const { me } = world, log = me.log, sp = first.startingPitcher.id
+  const slot = first.lineup.findIndex(s => s.player.id === me.playerId)
+  const used = [...new Set([...first.lineup.map(s => s.player.id), sp])].map(id => ({ id, st: world.status[id] }))
+  const before = used.map(({ st }) => [st.fatigue, st.availableFromDay] as const)
+  me.log = [...(log ?? []), { y: world.year, d: day, club: clubKey(me.teamId, me.level), played: slot >= 0 || sp === me.playerId,
+    started: slot >= 0 || sp === me.playerId, slot: slot < 0 ? null : slot + 1, role: sp === me.playerId ? 'SP' : null,
+    ...(slot >= 0 && { pos: first.lineup[slot].position }), bat: null, pitch: null }]
+  for (const { id, st } of used) {
+    st.fatigue = Math.min(100, st.fatigue + (id === sp ? 6 : 4))
+    if (id === sp) st.availableFromDay = day + 1
+  }
+  try {
+    return applyManagerCall(world, buildSide(world, me.teamId, me.level, day), day, call)
+  } finally {
+    used.forEach(({ st }, i) => { [st.fatigue, st.availableFromDay] = before[i] })
+    if (log) me.log = log; else delete me.log
+  }
+}
+
+/** 아침에 정한 선발 라인업대로 세운다. 그사이 다치거나 빠진 자리만 지금 선수로 채우고, 벤치·불펜은 지금 것을 쓴다 */
+export function keepLineup(world: World, now: TeamGameSide, s: SideSnapshot): TeamGameSide {
+  const ids = clubIds(world, now)
+  const ok = (id: string) => ids.includes(id) && !world.status[id].injury && world.status[id].il === null
+  const pool = [...now.lineup.map(x => x.player), ...now.bench]
+  const taken = new Set(s.lineup.map(x => x.id).filter(ok))
+  const lineup: LineupSpot[] = []
+  for (const { id, position } of s.lineup) {
+    const free = pool.filter(p => !taken.has(p.id) && ok(p.id))
+    const player = ok(id) ? world.players[id] : free.find(p => canPlayAt(p, position)) ?? free[0]
+    if (!player) return now
+    taken.add(player.id); lineup.push({ player, position })
+  }
+  const startingPitcher = ok(s.starterId) ? world.players[s.starterId] : now.startingPitcher
+  const bench = pool.filter(p => !taken.has(p.id)), bullpen = now.bullpen.filter(p => p.id !== startingPitcher.id)
+  const roster = { lineupIds: lineup.map(x => x.player.id), benchIds: bench.map(p => p.id), availableRelieverIds: bullpen.map(p => p.id) }
+  const players = new Map([...lineup.map(x => x.player), ...bench, ...bullpen].map(p => [p.id, p]))
+  return { ...now, lineup, bench, startingPitcher, bullpen, plan: validatePlan(trimPlan(s.plan, roster), roster) ?? defaultPlan(roster, players) }
+}
+
 export function buildSide(world: World, teamId: string, level: Level, day: number): TeamGameSide {
   return buildSideFrom(world, world.clubs[clubKey(teamId, level)], teamId, day)
 }

@@ -10,7 +10,7 @@ import { adjustTrust, noteFront, remember } from '../npc/state'
 import type { Decisions } from './decisions'
 import { finishMinorPost, playDay, type DayReport } from './day'
 import { inningsText, recordGame } from './form'
-import { applyManagerCall, buildSide, buildSideFrom, managerOptions, type ManagerCall, type SideSnapshot } from './lineup'
+import { applyManagerCall, buildSide, buildSideFrom, managerOptions, secondSide, snapshotSide, type ManagerCall, type SideSnapshot } from './lineup'
 import { hitterValue } from './overall'
 import { isTurning, notMine, stopEvent, type CareerEvent } from './events'
 import { nextDraftOrder, runAmateurDraft } from './draft'
@@ -49,7 +49,7 @@ export { advanceWeek, changeStyle, perfBonus, rebalanceOrg, requestRetire, respo
 
 export type StepResult = { report: DayReport | null; events: CareerEvent[] }
 /** 아침에 이미 정한 값: 다시 묻지 않는다 */
-export type Prepared = { call: ManagerCall | null; mySide: SideSnapshot | null; coached: boolean }
+export type Prepared = { call: ManagerCall | null; mySide: SideSnapshot | null; mySide2?: SideSnapshot; coached: boolean }
 export type FastMode = 'nextGame' | 'week' | 'nextEvent' | 'seasonEnd'
 type DayGame = { opponent: string; home: boolean; weather: Weather | null }
 export type DayBrief = {
@@ -106,7 +106,7 @@ export function summarize(report: DayReport): string {
 }
 
 /** 오늘 내 팀 경기가 있으면 감독에게 라인업과 작전 계획을 묻는다. 감독 대사 이벤트는 항상 하나 만든다. 결정은 상태를 바꾸지 않는다. */
-export async function askLineup(world: World, decisions: Decisions): Promise<{ call: ManagerCall; side: TeamGameSide; event: CareerEvent } | null> {
+export async function askLineup(world: World, decisions: Decisions): Promise<{ call: ManagerCall; side: TeamGameSide; second?: TeamGameSide; event: CareerEvent } | null> {
   const me = world.me
   // 대표팀은 world.clubs에 없다: 선수 목록(ids)과 NPC 팀(npcTeam)을 따로 넘긴다
   const event = inEvent(world)
@@ -134,11 +134,17 @@ export async function askLineup(world: World, decisions: Decisions): Promise<{ c
     relievers: side.bullpen.map(pitcher), ...(npcTeam && { npcTeam }),
   })
   const final = applyManagerCall(world, side, day, r, ids)
-  const slot = final.lineup.findIndex(s => s.player.id === me.playerId)
-  const starting = final.startingPitcher.id === me.playerId
-  const template = slot >= 0 ? `오늘은 ${slot + 1}번 ${POSITION_KO[final.lineup[slot].position]}로 나갑니다.`
-    : starting ? '오늘 선발로 나갑니다.' : '오늘은 벤치에서 대기합니다.'
-  return { call: r, side: final, event: { kind: 'npc', text: template } }
+  const spot = (x: TeamGameSide): string | null => {
+    const i = x.lineup.findIndex(s => s.player.id === me.playerId)
+    return i >= 0 ? `${i + 1}번 ${POSITION_KO[x.lineup[i].position]}로 나갑니다.` : x.startingPitcher.id === me.playerId ? '선발로 나갑니다.' : null
+  }
+  // 더블헤더면 2차전 라인업도 지금 정해 함께 알린다
+  const two = !event && todaysGames(world).filter(x => !weatherFor(world.seed, world.year, world.dayIndex, x.g, x.makeup, world.calendar).rain).length > 1
+  const second = two ? secondSide(world, final, r, day) : undefined
+  const mine = spot(final)
+  const template = second ? `1차전: ${mine ?? '벤치에서 대기합니다.'}\n2차전: ${spot(second) ?? '벤치에서 대기합니다.'}`
+    : mine ? (mine === '선발로 나갑니다.' ? '오늘 ' : '오늘은 ') + mine : '오늘은 벤치에서 대기합니다.'
+  return { call: r, side: final, ...(second && { second }), event: { kind: 'npc', text: template } }
 }
 
 /** 코치 조언을 받아 coachBonus를 정하고 소식에 남긴다 */
@@ -215,16 +221,18 @@ export async function stepDay(world: World, action: MyAction, decisions: Decisio
 
   let call = o.prepared?.call ?? undefined
   const mySide = o.prepared?.mySide ?? undefined
+  let mySide2 = o.prepared?.mySide2
   if (!o.prepared && !o.fast) {
     const l = await askLineup(world, decisions)
     if (l) {
       events.push(l.event); call = l.call
+      mySide2 = l.second && snapshotSide(l.second)
     }
   }
 
   tickStreaks(world)
   if (world.phase === 'season') {
-    report = playDay(world, { call, mySide })
+    report = playDay(world, { call, mySide, mySide2 })
     recordGame(world, report)
     for (const m of milestones(world, report)) note('news', m, 'media') // 기사는 마일스톤만 쓴다
     offerMinorOptout(world, note)

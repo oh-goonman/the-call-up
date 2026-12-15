@@ -5,13 +5,14 @@ import { dayBrief, respondConsent, respondPosition, stepDay, todaysGame } from '
 import { ruleDecisions, type Decisions } from '../../src/career/decisions'
 import { openFreeAgency, signWith } from '../../src/career/my-contract'
 import { openTalk } from '../../src/career/negotiation'
+import { POSITION_KO } from '../../src/career/rules'
 import { moveMe } from '../../src/career/offseason'
 import { settleWaivers } from '../../src/career/waivers'
 import { clubKey, type World } from '../../src/career/world'
 import { teamDisplayName, TEAMS } from '../../src/data/teams'
 import { npcOf } from '../../src/npc/state'
 import { fromJson, toJson } from '../../src/save'
-import { newWorld, strongMe } from './fixtures'
+import { newWorld, pitcherInput, strongMe } from './fixtures'
 
 const D = ruleDecisions
 const REST = { kind: 'rest' } as const
@@ -507,4 +508,21 @@ test('더블헤더: 경기 항목이 두 개이고 두 경기 모두 치른다',
   expect(games().every(i => i.done)).toBe(true)
   expect(w.agenda!.report!.myGame).not.toBeNull()
   expect(w.agenda!.report!.myGame2).toBeDefined()
+})
+
+test('더블헤더: 면담에서 두 경기의 출전을 알려 주고, 말한 대로 나간다', async () => {
+  for (const [seed, patch] of [[1, {}], [2, {}], [3, {}], [1, pitcherInput], [2, pitcherInput]] as const) {
+    const w = strongMe(newWorld(seed, patch)); await gameDay(w)
+    const { g } = todaysGame(w)!
+    ;(w.makeups[w.dayIndex] ??= []).push({ ...g, from: 0 })
+    await openDay(w, D)
+    const meeting = w.agenda!.items.find(i => i.kind === 'meeting')!.text
+    const [first, second] = [/1차전: (.+)/, /2차전: (.+)/].map(r => meeting.match(r)?.[1])
+    await clear(w); await runDay(w, D)
+    const told = (r: NonNullable<typeof w.agenda>['report'], n: 1 | 2) => {
+      const x = n === 1 ? r!.myGame! : r!.myGame2!
+      return x.slot ? `${x.slot}번 ${POSITION_KO[x.pos as 'SS']}로 나갑니다.` : x.role === 'SP' ? '선발로 나갑니다.' : '벤치에서 대기합니다.'
+    }
+    expect([first, second]).toEqual([told(w.agenda!.report, 1), told(w.agenda!.report, 2)])
+  }
 })

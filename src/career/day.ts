@@ -6,7 +6,7 @@ import { gainPosSkill } from './training'
 import type { FieldPosition } from '../sim/types'
 import type { Weather } from '../sim/weather'
 import type { Rng } from '../sim/rng'
-import { applyManagerCall, buildSide, restoreSide, type ManagerCall, type SideSnapshot } from './lineup'
+import { applyManagerCall, buildSide, keepLineup, restoreSide, type ManagerCall, type SideSnapshot } from './lineup'
 import { injuryRisk } from './medical'
 import { PITCHER_STYLES } from '../sim/styles'
 import { fatigueDelta } from './style'
@@ -82,7 +82,7 @@ export function mySpot(world: World, side: TeamGameSide, result: GameResult, una
 }
 
 /** 경기 한 번을 시뮬레이션하고 기록·피로·부상을 반영한다. 우천 판정은 호출한 쪽이 한다. */
-export function playScheduledGame(world: World, g: ScheduledGame, day: number, o: { makeup: boolean; postseason: boolean; call?: ManagerCall; mySide?: SideSnapshot; innings?: number; stopAfter?: number }): { result: GameResult; weather: Weather; mine: MySpot } | null {
+export function playScheduledGame(world: World, g: ScheduledGame, day: number, o: { makeup: boolean; postseason: boolean; call?: ManagerCall; mySide?: SideSnapshot; planned?: SideSnapshot; innings?: number; stopAfter?: number }): { result: GameResult; weather: Weather; mine: MySpot } | null {
   if (!enoughPlayers(world, g.home, g.level) || !enoughPlayers(world, g.away, g.level)) return null
   const rng = worldRng(world)
   const side = (teamId: string): TeamGameSide => {
@@ -92,7 +92,8 @@ export function playScheduledGame(world: World, g: ScheduledGame, day: number, o
     const ids = world.clubs[clubKey(teamId, g.level)] // 아침 이후 레벨이 바뀌었으면 사본을 버린다
     if (saved && sidePlayers(saved).every(p => ids.includes(p.id))) return saved // 사본에는 감독 결정이 이미 들어 있다
     const built = buildSide(world, teamId, g.level, day)
-    return o.call ? applyManagerCall(world, built, day, o.call) : built
+    const called = o.call ? applyManagerCall(world, built, day, o.call) : built
+    return o.planned?.teamId === teamId ? keepLineup(world, called, o.planned) : called
   }
   const home = side(g.home), away = side(g.away)
   const myStatus = world.status[world.me.playerId] // 경기 전에 본다: 경기 중에 다칠 수 있다
@@ -206,7 +207,7 @@ function addExtraMen(world: World, day: number, games: ScheduledGame[]): () => v
   return () => { for (const [key, ids] of saved) world.clubs[key] = ids }
 }
 
-export function playDay(world: World, o: { call?: ManagerCall; mySide?: SideSnapshot } = {}): DayReport {
+export function playDay(world: World, o: { call?: ManagerCall; mySide?: SideSnapshot; mySide2?: SideSnapshot } = {}): DayReport {
   const day = world.dayIndex
   const entry = world.schedule[day]
   const me = world.me
@@ -215,7 +216,7 @@ export function playDay(world: World, o: { call?: ManagerCall; mySide?: SideSnap
   const played = new Set<string>()
   const mine = (g: ScheduledGame) => !me.freeAgent && g.level === me.level && (g.home === me.teamId || g.away === me.teamId)
 
-  let mySide = o.mySide // 내 팀의 첫 경기에만 쓴다
+  let nth = 0 // 내 팀의 몇 번째 경기인지: 아침에 정한 라인업을 순서대로 쓴다
   const pair = (g: ScheduledGame) => `${g.level}:${[g.home, g.away].sort().join()}`
   const twice: Record<string, number> = {}
   const run = (g: ScheduledGame, makeup: boolean, series?: MinorSeries) => {
@@ -223,8 +224,8 @@ export function playDay(world: World, o: { call?: ManagerCall; mySide?: SideSnap
     // 경기 중 비는 처음 치르는 날에만. 이어서 치를 날이 있어야 멈춘다
     const stop = world.calendar && !makeup && !series ? stopInning(world.seed, world.year, day, g) : null
     const to = stop === null ? null : makeupDayFor(world, day, g)
-    const out = playScheduledGame(world, g, day, { makeup, postseason: !!series, call: mine(g) ? o.call : undefined, mySide: mine(g) ? mySide : undefined, innings, stopAfter: to === null ? undefined : stop! })
-    if (mine(g)) mySide = undefined
+    const my = mine(g) ? ++nth : 0
+    const out = playScheduledGame(world, g, day, { makeup, postseason: !!series, call: my ? o.call : undefined, mySide: my === 1 ? o.mySide : undefined, planned: my === 2 ? o.mySide2 : undefined, innings, stopAfter: to === null ? undefined : stop! })
     if (!out) return
     report.games++
     for (const id of appeared(out.result)) played.add(id)
