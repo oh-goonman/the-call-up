@@ -13,7 +13,14 @@ function el(): HTMLElement {
   return box
 }
 
+/** 진행 중에는 마우스(배경이 가린다)뿐 아니라 키보드로도 누를 수 없게 화면을 잠근다 */
+const lock = (on: boolean) => {
+  const app = document.getElementById('app')
+  if (app) app.inert = on
+}
+
 const set = (state: 'busy' | 'done', label: string) => {
+  lock(state === 'busy')
   const b = el()
   b.className = `progress on ${state}`
   b.querySelector('.sr')!.textContent = label
@@ -25,7 +32,7 @@ export function progressStart(): void {
 }
 
 /** 상태 모양은 둔 채 서서히 사라지게 한다 */
-const hide = () => el().classList.remove('on')
+const hide = () => { lock(false); el().classList.remove('on') }
 
 /** 성공하면 원이 닫히며 체크로 바뀌었다가 사라진다. 실패하면 바로 숨긴다(오류 문구가 따로 나온다) */
 export function progressDone(ok: boolean): void {
