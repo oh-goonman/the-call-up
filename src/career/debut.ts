@@ -82,11 +82,22 @@ function standingOf(world: World): number {
   return Number(better >= (p.position === 'P' ? 5 : 1))
 }
 
+const RANK: Record<Role, number> = { specialist: 0, prospect: 1, ready: 2, core: 3 }
+/** 올 시즌 성적을 평가할 만큼 뛰었는지 */
+function sampled(world: World): boolean {
+  const s = world.stats[world.me.playerId]
+  return !!s && (world.players[world.me.playerId].position === 'P' ? s.pitch.outs >= MID_REVIEW.minOuts : s.bat.pa >= MID_REVIEW.minPA)
+}
+
 /** 시즌 중 평가. 진로를 바꾸는 얘기는 비시즌·이적 면담에서만 꺼낸다 */
 function judgeMid(world: World, why: Why, prev: RoleState): Verdict {
   const cold = trendOf(world) < 0
   let { role, plan } = judge(world, why === 'cold' ? 'slump' : 'season')
+  // 시즌 중에는 성적이 받쳐 줄 때만 올리고 내린다(능력치만으로는 바꾸지 않는다)
+  const score = sampled(world) ? levelPerfBonus(world, world.me.playerId) : 0, up = score >= MID_REVIEW.proof
+  if (RANK[role] > RANK[prev.role] ? !up : RANK[role] < RANK[prev.role] && score > -MID_REVIEW.proof) role = prev.role
   if (why === 'open' && role !== 'core') plan = 'play'
+  else if (plan === 'play' && prev.plan !== 'play' && !up) plan = prev.plan === 'rebuild' ? 'develop' : prev.plan
   if (plan === 'convert') plan = cold ? 'rebuild' : prev.plan
   return { role, plan }
 }
@@ -108,6 +119,8 @@ export async function midReview(world: World, decisions: Decisions, half: boolea
     : standing !== role.standing && today - me.drift.standingDay >= MID_REVIEW.standingDays ? (standing ? 'crowded' : 'open')
     : null
   if (!why || today - role.day < MID_REVIEW.holdDays || (role.mid ?? 0) >= MID_REVIEW.max) return
+  // 자리 사정은 표본 없이도 알 수 있지만, 성적으로 하는 평가는 뛴 만큼 쌓여야 한다
+  if (why !== 'open' && why !== 'crowded' && !sampled(world)) return
   role.trend = trend; role.standing = standing
   const next = judgeMid(world, why, role)
   if (next.role === role.role && next.plan === role.plan) return

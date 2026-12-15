@@ -113,7 +113,8 @@ export const DEFER_RATE = 0.05                // 유예분 할인율(연)
 export const INCENTIVE_P = { honor: 0.15, reached: 0.8, missed: 0.3 }   // 인센티브 지급 확률 추정
 export const CLAUSE_PREMIUM = { clubOption: -0.04, playerOption: 0.04, mutualOption: 0, optOut: 0.06, noTrade: 0.04, noDemotion: 0.03 }
 /** 시즌 중 재평가: 흐름·자리가 그 날수만큼 이어져야 하고, 면담 뒤 holdDays는 그대로, 시즌에 max번까지 바뀐다 */
-export const MID_REVIEW = { formDays: 30, standingDays: 14, holdDays: 30, max: 2, hot: 2, cold: -2, stayDays: 28 }
+export const MID_REVIEW = { formDays: 30, standingDays: 14, holdDays: 30, max: 2, hot: 2, cold: -2, stayDays: 28,
+  minPA: 100, minOuts: 60, proof: 1 } // 올 시즌 표본(타석·아웃)이 있고 성적 점수가 proof 이상이어야 올리고, −proof 이하여야 내린다
 export const DRAFT_ROUNDS = 20
 /** 비시즌에 이 나이를 넘긴 마이너 선수(40인·내 선수 제외)는 방출한다. 실제 레벨별 평균 나이를 유지하기 위한 상한 */
 export const MINOR_AGE_CAP = { ROK: 22, A: 24, 'A+': 25, AA: 27, AAA: 31 } as const

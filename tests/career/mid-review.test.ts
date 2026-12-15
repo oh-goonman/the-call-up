@@ -1,4 +1,4 @@
-import { expect, test } from 'vitest'
+import { expect, test, vi } from 'vitest'
 import { answerChat, TOPICS } from '../../src/career/chat'
 import { midReview, queueMeeting, reviewReason } from '../../src/career/debut'
 import { absDay } from '../../src/career/form'
@@ -7,8 +7,14 @@ import { ruleDecisions, type Decisions } from '../../src/career/decisions'
 import { LEVEL_MEAN } from '../../src/career/generate'
 import type { Plan, Role } from '../../src/career/role'
 import { npcOf } from '../../src/npc/state'
-import { clubKey } from '../../src/career/world'
+import { clubKey, emptyStat } from '../../src/career/world'
 import { newWorld } from './fixtures'
+
+// 성적 점수는 world.prev에 적은 값을 그대로 쓴다(표본 크기는 world.stats가 정한다)
+vi.mock('../../src/career/perf', async orig => ({
+  ...await orig<typeof import('../../src/career/perf')>(),
+  levelPerfBonus: (w: { prev?: Record<string, number> }, id: string) => w.prev?.[id] ?? 0,
+}))
 
 type W = ReturnType<typeof newWorld>
 const abilities = (w: W, id: string, v: number) => {
@@ -24,6 +30,7 @@ function setup(age: number, diff: number, role: Role, plan: Plan, form = 0): W {
   w.dayIndex = 40
   w.me.role = { role, plan, teamId: w.me.teamId, level: w.me.level, year: w.year, day: 0, trend: 0, standing: rivalBetter(w) }
   w.prev = { [id]: form }
+  w.stats[id] = emptyStat(); w.stats[id].bat.pa = 200
   return w
 }
 const rivals = (w: W) => w.clubs[clubKey(w.me.teamId, w.me.level)].filter(id => id !== w.me.playerId && w.players[id].position === w.players[w.me.playerId].position)
@@ -111,4 +118,27 @@ test('이미 하고 있는 진로 재설계는 다시 묻지 않는다', () => {
   w.me.due = { role: 'specialist', plan: 'convert', why: 'half', line: '' }
   const [chat] = queueMeeting(w, 'review')
   expect(TOPICS['meet.team'].options(w, chat).map(o => o.label)).toEqual(['확인'])
+})
+
+test('표본이 작으면 전반기 결산이 와도 바꾸지 않는다', async () => {
+  const w = setup(19, 10, 'prospect', 'develop') // 능력치는 레벨 평균보다 훨씬 위
+  w.stats[w.me.playerId].bat.pa = 16
+  await midReview(w, ruleDecisions, true)
+  expect(w.me.due).toBeUndefined()
+})
+
+test('성적이 받쳐 주지 않으면 능력치만으로 방침을 올리지 않는다', async () => {
+  for (const form of [-1.5, 0]) {
+    const w = setup(19, 10, 'prospect', 'develop', form)
+    await midReview(w, ruleDecisions, true)
+    expect(w.me.due).toBeUndefined()
+  }
+})
+
+test('경쟁자가 빠진 기회는 표본이 없어도 오지만, 방침은 그대로 두고 계획만 바꾼다', async () => {
+  const w = setup(19, 10, 'prospect', 'develop')
+  w.stats[w.me.playerId].bat.pa = 0
+  w.me.role!.standing = 1 // 지난 면담 때는 더 나은 경쟁자가 있었다
+  await later(w, 14)
+  expect(w.me.due).toMatchObject({ role: 'prospect', plan: 'play', why: 'open' })
 })
