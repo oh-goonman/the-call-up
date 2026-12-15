@@ -40,7 +40,9 @@ export type MyPlayerInput = {
   careerStyle?: CareerStyle
 }
 
-export const clampRating = (x: number): number => Math.min(99, Math.max(1, Math.round(x)))
+/** 스카우팅 20-80 척도: 50이 메이저 평균, 80이 최상급 */
+export const RATING_MIN = 20, RATING_MAX = 80
+export const clampRating = (x: number): number => Math.min(RATING_MAX, Math.max(RATING_MIN, Math.round(x)))
 const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x))
 
 export function eligiblePositions(p: Player): FieldPosition[] {

@@ -3,11 +3,11 @@ import { LEVELS, type Level } from '../../src/data/teams'
 import type { BatterStyles, FieldPosition } from '../../src/sim/types'
 import { generatePlayer, createMyPlayer, eligiblePositions, isUtility, type MyPlayerInput } from '../../src/career/generate'
 
-test('능력치는 항상 1~99, 타구 분포 합은 1이고 각 0.02 이상', () => {
+test('능력치는 항상 20~80, 타구 분포 합은 1이고 각 0.02 이상', () => {
   const r = createRng(1)
   for (let i = 0; i < 2000; i++) {
     const p = generatePlayer(r, { level: pick(r, LEVELS), position: pick(r, ['P', 'C', 'SS', 'CF', 'DH'] as const) })
-    for (const v of [...Object.values(p.bat), ...Object.values(p.pitch ?? {})]) { expect(v).toBeGreaterThanOrEqual(1); expect(v).toBeLessThanOrEqual(99) }
+    for (const v of [...Object.values(p.bat), ...Object.values(p.pitch ?? {})]) { expect(v).toBeGreaterThanOrEqual(20); expect(v).toBeLessThanOrEqual(80) }
     const { GB, LD, FB, PU } = p.dist
     expect(GB + LD + FB + PU).toBeCloseTo(1, 6)
     for (const x of [GB, LD, FB, PU]) expect(x).toBeGreaterThanOrEqual(0.02 - 1e-9)
@@ -18,7 +18,7 @@ test('극단 신체 입력도 범위 안', () => {
   const base: MyPlayerInput = { name: '테스트', position: 'P', nationality: 'KOR', age: 18, heightCm: 220, weightKg: 170, bats: 'R', throws: 'R',
     batStyles: { s1: 'power', s2: 'grind', s3: 'clutch' }, pitchStyles: { s1: 'power', s2: 'maxEffort', s3: 'strikeout' } }
   const p = createMyPlayer(r, base, 'MLB')
-  for (const v of Object.values(p.pitch!)) { expect(v).toBeGreaterThanOrEqual(1); expect(v).toBeLessThanOrEqual(99) }
+  for (const v of Object.values(p.pitch!)) { expect(v).toBeGreaterThanOrEqual(20); expect(v).toBeLessThanOrEqual(80) }
 })
 test('포지션 숙련도: 유격수는 SS 100, 2B 80, C 30. 투수는 null', () => {
   const r = createRng(5)

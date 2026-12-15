@@ -14,7 +14,7 @@ test('ageDrift: 어릴수록 크고 나이 들수록 음수, 30세 이상 speed�
   expect(ageDrift(36, 'power')).toBe(-2)
   expect(ageDrift(20, 'speed')).toBe(2)
 })
-test('젊을 때 훈련 경험치 300 → 능력치 +1(노이즈 평균), 모든 능력치 1~99', () => {
+test('젊을 때 훈련 경험치 300 → 능력치 +1(노이즈 평균), 모든 능력치 20~80', () => {
   const w = newWorld(1)
   const p = w.players[w.me.playerId], st = w.status[w.me.playerId]
   p.age = 24
@@ -27,16 +27,16 @@ test('젊을 때 훈련 경험치 300 → 능력치 +1(노이즈 평균), 모든
   expect(mean(TRAIN_EXP_PER_POINT) - mean(0)).toBeCloseTo(1, 0)
   expect(mean(0)).toBeCloseTo(1.2, 0)
 })
-test('극단 입력(능력치 99·1, 나이 50·16)에서도 범위 안', () => {
+test('극단 입력(능력치 80·20, 나이 50·16)에서도 범위 안', () => {
   const w = newWorld(1, pitcherInput)
   const p = w.players[w.me.playerId], st = w.status[w.me.playerId]
   const r = createRng(6)
-  for (const [v, age] of [[99, 16], [1, 50], [99, 50], [1, 16]] as const) for (let i = 0; i < 300; i++) {
+  for (const [v, age] of [[80, 16], [20, 50], [80, 50], [20, 16]] as const) for (let i = 0; i < 300; i++) {
     for (const k of Object.keys(p.bat)) (p.bat as Record<string, number>)[k] = v
     for (const k of Object.keys(p.pitch!)) (p.pitch as Record<string, number>)[k] = v
     p.age = age; st.exp = { contact: 5000, stuff: -5000 }
     growPlayer(r, w, p.id)
-    for (const x of [...Object.values(p.bat), ...Object.values(p.pitch!)]) { expect(x).toBeGreaterThanOrEqual(1); expect(x).toBeLessThanOrEqual(99); expect(Number.isInteger(x)).toBe(true) }
+    for (const x of [...Object.values(p.bat), ...Object.values(p.pitch!)]) { expect(x).toBeGreaterThanOrEqual(20); expect(x).toBeLessThanOrEqual(80); expect(Number.isInteger(x)).toBe(true) }
   }
 })
 test('forceRetire/aiRetires 경계', () => {

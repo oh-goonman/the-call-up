@@ -1,6 +1,6 @@
 import { createRng, hashSeed, normal, type Rng } from '../sim/rng'
 import type { Player, Position } from '../sim/types'
-import { clampRating, generatePlayer } from './generate'
+import { clampRating, generatePlayer, RATING_MAX, RATING_MIN } from './generate'
 import { overall } from './overall'
 import { removeFromForty } from './roster'
 import { GROWTH_WEEKS, MINOR_AGE_CAP } from './rules'
@@ -26,7 +26,7 @@ export function growPlayer(rng: Rng, world: World, id: string, share = 1): void 
       const total = (prog[key] ?? 0) + (st.exp[key] ?? 0) / TRAIN_EXP_PER_POINT * trainScale(p.age) + ageDrift(p.age, key) * share + normal(rng, 0, Math.sqrt(share))
       const step = Math.trunc(total), next = clampRating(r[k] + step)
       // 상·하한에 닿은 방향으로는 더 쌓지 않는다. 세 자리로 줄이는 것은 저장 크기 때문
-      const rest = (next >= 99 && total > step) || (next <= 1 && total < step) ? 0 : Math.round((total - step) * 1000) / 1000
+      const rest = (next >= RATING_MAX && total > step) || (next <= RATING_MIN && total < step) ? 0 : Math.round((total - step) * 1000) / 1000
       if (rest) prog[key] = rest; else delete prog[key]
       return [k, next]
     })) as Record<K, number>
