@@ -1,20 +1,21 @@
 import { createRng } from '../../sim/rng'
 import { BATTER_STYLES, PITCHER_STYLES, type StyleEffect } from '../../sim/styles'
 import { entryFor } from '../../career/draft'
+import { entryOffers, type Offer } from '../../career/offers'
 import { CAREER_STYLES } from '../../career/style'
 import { createMyPlayer, type MyPlayerInput } from '../../career/generate'
 import { POSITION_KO } from '../../career/rules'
 import { createWorld, myRng, startLevel, type CareerStyle } from '../../career/world'
-import { LEVEL_NAME_KO, NATIONALITY_WEIGHTS, type Nationality } from '../../data/teams'
+import { LEVEL_NAME_KO, NATIONALITY_WEIGHTS, TEAMS, type Nationality } from '../../data/teams'
 import type { Position } from '../../sim/types'
 import type { Ctx } from '../app'
 import { h, table } from '../dom'
 import { dropdown } from '../dropdown'
 import { stepper } from '../stepper'
-import { AXIS5_KO, AXIS_KO, formatEntry, NATIONALITY_KO, ratingLabel } from '../format'
+import { AXIS5_KO, AXIS_KO, formatEntry, formatSalary, NATIONALITY_KO, ratingLabel } from '../format'
 
 const seed = () => crypto.getRandomValues(new Uint32Array(1))[0]
-type Draft = { seed: number; step: number; input: MyPlayerInput }
+type Draft = { seed: number; step: number; input: MyPlayerInput; teamId?: string; offers?: { key: string; list: Offer[] } }
 const STEPS = ['기본 정보', '포지션·스타일', '능력치', '에이전트·확인']
 
 /** 첫 단계에서 다음으로 넘어가지 못하는 이유. 규칙은 createMyPlayer의 것을 그대로 쓴다. */
@@ -65,7 +66,25 @@ export function renderCreate(ctx: Ctx): HTMLElement {
   const player = () => createMyPlayer(myRng(d.seed), { ...i, name: i.name.trim() || '이름' }, level)
   const entryLines = () => {
     const p = player()
-    return [h('p', {}, `시작 레벨: ${LEVEL_NAME_KO[level as 'ROK'] ?? '메이저리그'}`), h('p', {}, `예상 입단: ${formatEntry(entryFor(p, level))}`)]
+    const e = entryFor(p, level)
+    const how = e.kind === 'draft' ? formatEntry(e) : `${e.kind === 'intl' ? '국제 계약' : '마이너 계약'} · 마지막 단계에서 구단 제안 중 선택`
+    return [h('p', {}, `시작 레벨: ${LEVEL_NAME_KO[level as 'ROK'] ?? '메이저리그'}`), h('p', {}, `예상 입단: ${how}`)]
+  }
+  // 리그를 만들어 봐야 알 수 있어 입력이 바뀔 때만 다시 계산한다
+  const offers = (): Offer[] => {
+    const key = JSON.stringify(i)
+    if (d.offers?.key !== key) d.offers = { key, list: entryOffers({ seed: d.seed, me: { ...i, name: i.name.trim() } }) }
+    return d.offers.list
+  }
+  const offerCards = () => {
+    const list = offers()
+    if (!list.length) return []
+    return [h('h3', {}, '입단 제안'), h('div', { className: 'row offers' }, ...list.map(o =>
+      h('button', { 'aria-pressed': String(o.teamId === d.teamId), onclick: () => { d.teamId = o.teamId; ctx.say('') } },
+        h('strong', {}, TEAMS.find(t => t.id === o.teamId)!.nameKo),
+        h('span', {}, o.bonusK ? `계약금 ${formatSalary(o.bonusK)}` : '계약금 없음'),
+        h('span', {}, `메이저 전력 ${o.rank}위 / ${TEAMS.length}팀`),
+        h('span', {}, o.rival === null ? '같은 포지션 경쟁자 없음' : `${isP ? '선발 5번째 투수' : '같은 포지션 경쟁자'} 종합 ${o.rival}`))))]
   }
   const positionKo = isP ? '투수' : POSITION_KO[i.position as Exclude<Position, 'P'>]
 
@@ -90,6 +109,7 @@ export function renderCreate(ctx: Ctx): HTMLElement {
       h('h3', {}, '내 선수'),
       h('p', {}, `${i.name.trim()} · ${NATIONALITY_KO[i.nationality]} · ${i.age}세 · ${positionKo}`),
       ...entryLines(),
+      ...offerCards(),
     ]
   }
 
@@ -100,7 +120,10 @@ export function renderCreate(ctx: Ctx): HTMLElement {
     go(d.step + 1)
   }
   const start = () => {
-    try { const w = createWorld({ seed: d.seed, me: { ...i, name: i.name.trim() } }); w.me.debut = true; ctx.setWorld(w); draft = null; ctx.go('day') }
+    try {
+      const list = offers()
+      if (list.length && !list.some(o => o.teamId === d.teamId)) return ctx.say('입단할 구단을 고르세요')
+      const w = createWorld({ seed: d.seed, me: { ...i, name: i.name.trim() }, teamId: list.length ? d.teamId : undefined }); w.me.debut = true; ctx.setWorld(w); draft = null; ctx.go('day') }
     catch (e) { ctx.say(e instanceof Error ? e.message : '선수를 만들 수 없습니다') }
   }
 

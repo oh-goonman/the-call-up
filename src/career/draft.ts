@@ -25,14 +25,11 @@ export function entryFor(player: Player, level: Level): Entry {
   return { kind: 'free', round: 0, pick: 0, bonusK: 0 }
 }
 
-export function initialDraftOrder(seed: number): string[] {
+export function initialDraftOrder(seed: number, strength?: (teamId: string) => number): string[] {
   const rng = createRng(hashSeed(seed, 'draftOrder'))
-  const ids = TEAMS.map(t => t.id)
-  for (let i = ids.length - 1; i > 0; i--) {
-    const j = randInt(rng, 0, i)
-    ;[ids[i], ids[j]] = [ids[j], ids[i]]
-  }
-  return ids
+  // 전력이 약한 구단부터. 시드마다 조금씩 뒤섞인다(전력을 모르면 무작위)
+  return TEAMS.map(t => ({ id: t.id, score: (strength?.(t.id) ?? 0) + (rng.next() - 0.5) * 2 }))
+    .sort((a, b) => a.score - b.score).map(t => t.id)
 }
 
 /** 다음 지명 순서: MLB 승률이 낮은 팀부터, 같으면 id순. */

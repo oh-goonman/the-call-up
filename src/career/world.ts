@@ -9,6 +9,7 @@ import { createMyPlayer, extraPlayers, generatePlayer, type MyPlayerInput } from
 import { overall } from './overall'
 import { myAgent } from './agents'
 import { entryFor, initialDraftOrder } from './draft'
+import { offersFor, teamStrength } from './offers'
 import { markPpi } from './ppi'
 import type { AwardResult } from './awards'
 import type { Chat, TopicId } from './chat'
@@ -249,7 +250,8 @@ function replacedBy(me: Player, club: Player[]): Player[] {
   return others.length ? others : doubled
 }
 
-export function createWorld(input: { seed: number; me: MyPlayerInput }): World {
+/** 내 선수를 넣기 전의 리그와 내 선수. 생성 화면의 구단 제안도 이것으로 만든다 */
+export function buildLeague(input: { seed: number; me: MyPlayerInput }) {
   const rng = createRng(input.seed)
   const usedNames = new Set([input.me.name.trim()]) // 내 이름과 같은 AI 선수가 나오지 않게
   const players: Record<string, Player> = {}
@@ -281,9 +283,19 @@ export function createWorld(input: { seed: number; me: MyPlayerInput }): World {
   const level = startLevel(input.me.age)
   const randomTeam = pick(rng, TEAMS) // 드래프트여도 뽑아 난수 흐름을 유지한다
   const me = unique(createMyPlayer(myRng(input.seed), input.me, level))
+  return { rng, players, status, clubs, standings, level, randomTeam, me }
+}
+
+/** teamId를 주면 그 구단의 제안을 받아들인다(국제 계약·자유계약). 없으면 무작위 */
+export function createWorld(input: { seed: number; me: MyPlayerInput; teamId?: string }): World {
+  const { rng, players, status, clubs, standings, level, randomTeam, me } = buildLeague(input)
   const entry = entryFor(me, level)
-  const draftOrder = initialDraftOrder(input.seed)
-  const team = entry.kind === 'draft' ? TEAMS.find(t => t.id === draftOrder[(entry.pick - 1) % TEAMS.length])! : randomTeam
+  const offer = input.teamId && entry.kind !== 'draft' ? offersFor(input.seed, me, entry, level, players, clubs).find(o => o.teamId === input.teamId) : undefined
+  if (input.teamId && entry.kind !== 'draft' && !offer) throw new Error('제안하지 않은 구단입니다')
+  if (offer) entry.bonusK = offer.bonusK
+  const draftOrder = initialDraftOrder(input.seed, id => teamStrength(players, clubs, id))
+  const team = entry.kind === 'draft' ? TEAMS.find(t => t.id === draftOrder[(entry.pick - 1) % TEAMS.length])!
+    : offer ? TEAMS.find(t => t.id === offer.teamId)! : randomTeam
   const key = clubKey(team.id, level)
   const agent = myAgent(input.seed)
   const isP = me.position === 'P'
