@@ -143,7 +143,8 @@ function positionTalk(world: World): Pending | null {
     const skill = posSkill[pos]
     // 끝난 뒤 대답하면 mark도 70 이상이 되어 다시 걸리지 않는다
     const moved = practice.includes(pos) ? skill - mark >= TALK.positionGain : skill >= ELIGIBLE_SKILL && mark < ELIGIBLE_SKILL
-    if (moved) return { topic: 'coach.position', facts: `${POSITION_KO[pos]} 숙련도가 ${mark}에서 ${skill}${[0, 3, 6].includes(skill % 10) ? '으로' : '로'} 올랐습니다.`, ctx: { pos }, sev: (skill - mark - TALK.positionGain) / TALK.positionGain }
+    const from = Math.floor(mark), to = Math.floor(skill) // 화면에는 수비 훈련 목록처럼 정수로
+    if (moved) return { topic: 'coach.position', facts: `${POSITION_KO[pos]} 숙련도가 ${from}에서 ${to}${[0, 3, 6].includes(to % 10) ? '으로' : '로'} 올랐습니다.`, ctx: { pos }, sev: (skill - mark - TALK.positionGain) / TALK.positionGain }
   }
   return null
 }

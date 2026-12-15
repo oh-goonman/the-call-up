@@ -124,6 +124,9 @@ test('position: 처음 본 연습 포지션은 mark만 채운다', () => {
   expect(pos(w)).toBeUndefined()
   expect(w.me.posMark).toEqual({ '2B': 50 })
 })
+test('position: 숙련도는 소수점을 버려 보여 준다', () => {
+  expect(coach(practicing(68.39999999999999, 60.2), 'coach.position')?.facts).toBe('2루수 숙련도가 60에서 68로 올랐습니다.')
+})
 test('position: 8 이상 오르면 열림, 쿨다운 21일', () => {
   expect(pos(practicing(58, 50))).toBe('2B')
   expect(pos(practicing(57, 50))).toBeUndefined()
