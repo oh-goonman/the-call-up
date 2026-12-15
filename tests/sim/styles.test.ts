@@ -1,9 +1,9 @@
 import { BATTER_STYLES, PITCHER_STYLES } from '../../src/sim/styles'
 
 const all = [BATTER_STYLES, PITCHER_STYLES].flatMap(g => [g.s1, g.s2, g.s3]).flatMap(o => Object.values(o))
-test('스타일 수: 타자 12, 투수 13', () => {
-  expect([BATTER_STYLES.s1, BATTER_STYLES.s2, BATTER_STYLES.s3].map(o => Object.keys(o).length)).toEqual([4, 4, 4])
-  expect([PITCHER_STYLES.s1, PITCHER_STYLES.s2, PITCHER_STYLES.s3].map(o => Object.keys(o).length)).toEqual([5, 4, 4])
+test('스타일 수: 타자 s1 6·s2 5·s3 4, 투수 s1 7·s2 5·s3 4', () => {
+  expect([BATTER_STYLES.s1, BATTER_STYLES.s2, BATTER_STYLES.s3].map(o => Object.keys(o).length)).toEqual([6, 5, 4])
+  expect([PITCHER_STYLES.s1, PITCHER_STYLES.s2, PITCHER_STYLES.s3].map(o => Object.keys(o).length)).toEqual([7, 5, 4])
 })
 test('1축 능력치 배분 합은 0', () => {
   for (const e of [...Object.values(BATTER_STYLES.s1), ...Object.values(PITCHER_STYLES.s1)])

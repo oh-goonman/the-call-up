@@ -108,7 +108,7 @@ export type UsageMod = {                          // 날짜는 모두 absDay
   pen?: number                                     // 이 날까지 불펜(로테이션 제외)
 }
 export type Boost = { rating: Rating | 'all'; mult: number; until: number; uses?: number }
-export type CareerStyle = 'steady' | 'streaky' | 'rebound'
+export type CareerStyle = 'steady' | 'streaky' | 'rebound' | 'bigGame'
 export type MyState = {
   careerStyle?: CareerStyle                // 4축 멘탈. 없거나 옛 값이면 보정 없음(예전 저장)
   playerId: string; teamId: string; level: Level; popularity: number      // 0~100

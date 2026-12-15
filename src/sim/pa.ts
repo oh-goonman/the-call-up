@@ -11,6 +11,7 @@ export type PaContext = {
   batter: Player; pitcher: Player; defenseFielding: number; weather: Weather
   clutch: boolean; timesFaced: number; guessTarget: PitcherStyles['s1'] | null; postseason: boolean
   env?: Env   // 리그 환경(레벨·시즌·구장). 없으면 중립
+  batterBoost?: number; pitcherBoost?: number   // 큰경기형: 그 선수의 능력치 가산
 }
 export type PaResult = { outcome: PaOutcome; bbType: BattedBallType | null; quality: Quality | null; pitches: number }
 
@@ -48,8 +49,8 @@ function styleMods(ctx: PaContext) {
   if (finisher) list.push(finisher)
 
   const mult = (key: Exclude<keyof PaMods, 'ratingDelta'>) => list.reduce((m, x) => m * (x[key] ?? 1), 1)
-  const batterDelta = (BATTER_STYLES.s2[b.s2].pa?.ratingDelta ?? 0) + (bClutch?.ratingDelta ?? 0) + (pClutch?.ratingDelta ?? 0) // 심리전은 타자에게
-  const pitcherDelta = (PITCHER_STYLES.s2[p.s2].pa?.ratingDelta ?? 0) + (ctx.postseason && p.s2 === 'maxEffort' ? 3 : 0)
+  const batterDelta = (ctx.batterBoost ?? 0) + (BATTER_STYLES.s2[b.s2].pa?.ratingDelta ?? 0) + (bClutch?.ratingDelta ?? 0) + (pClutch?.ratingDelta ?? 0) // 심리전은 타자에게
+  const pitcherDelta = (ctx.pitcherBoost ?? 0) + (PITCHER_STYLES.s2[p.s2].pa?.ratingDelta ?? 0) + (ctx.postseason && p.s2 === 'maxEffort' ? 3 : 0)
   return { mult, batterDelta, pitcherDelta }
 }
 

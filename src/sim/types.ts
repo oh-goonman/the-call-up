@@ -9,16 +9,16 @@ export type Quality = 'weak' | 'medium' | 'hard' | 'barrel'
 export type BattedBallDist = Record<BattedBallType, number> & { pull: number }
 
 export type BatterStyles = {
-  s1: 'power' | 'contact' | 'eye' | 'gap'
-  s2: 'firstPitch' | 'grind' | 'speed' | 'guess'
+  s1: 'power' | 'contact' | 'eye' | 'gap' | 'glove' | 'speedster'
+  s2: 'firstPitch' | 'grind' | 'speed' | 'guess' | 'onBase'
   s3: 'clutch' | 'teamBatting' | 'oppo' | 'calm'
-  s5?: 'gamble' | 'steady' | 'balanced'   // 수비·주루. 없으면 balanced(4축 멘탈은 내 선수의 careerStyle)
+  s5?: 'gamble' | 'steady' | 'balanced' | 'smart'   // 수비·주루. 없으면 balanced(4축 멘탈은 내 선수의 careerStyle)
 }
 export type PitcherStyles = {
-  s1: 'power' | 'command' | 'funky' | 'groundball' | 'flyball'
-  s2: 'aggressive' | 'cat' | 'contact' | 'maxEffort'
+  s1: 'power' | 'command' | 'funky' | 'groundball' | 'flyball' | 'eater' | 'doctorK'
+  s2: 'aggressive' | 'cat' | 'contact' | 'maxEffort' | 'tempo'
   s3: 'strikeout' | 'doublePlay' | 'mind' | 'calculated'
-  s5?: 'fastball' | 'breaking' | 'offspeed'   // 결정구. 없으면 보정 없음
+  s5?: 'fastball' | 'breaking' | 'offspeed' | 'sinker'   // 결정구. 없으면 보정 없음
 }
 
 export type Player = {

@@ -26,7 +26,7 @@ test('대표팀 발탁: 일정에 명단 발표 항목이 뜨고 내 이름이 �
 })
 
 test('뽑히지 않아도 명단 발표 항목이 뜬다(확인만)', async () => {
-  const w = wbc(1, 19)
+  const w = wbc(4, 19) // 시드 1은 이 능력치로 발탁된다(선수 생성이 바뀌면 시드를 다시 고른다)
   const events = await advanceWeek(w, ruleDecisions)
   const items = itemsFromEvents(w, events)
   const item = items.find(i => i.kind === 'announce')!

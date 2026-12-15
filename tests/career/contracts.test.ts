@@ -87,7 +87,7 @@ describe('settleContracts', () => {
     const r = settleContracts(w)
     const re = ids.filter(id => !r.freeAgents.includes(id))
     expect(re.length).toBeGreaterThan(0); expect(r.freeAgents.length).toBeGreaterThan(0)
-    for (const id of re) expect(w.status[id].contract!.salaryK).toBe(mv[id])
+    for (const id of re) expect([mv[id], w.qoK]).toContain(w.status[id].contract!.salaryK) // 퀄리파잉 오퍼를 받아들인 선수는 qoK
   })
   it('내 선수: 40인 안에서 보호되고 계약만 갱신(IL·웨이버·마이너 포함)', () => {
     for (const where of ['minor', 'il', 'waiver']) for (const svc of [1, 4, 7]) {

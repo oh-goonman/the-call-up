@@ -13,6 +13,7 @@ import { injuryRisk } from './medical'
 import { PITCHER_STYLES } from '../sim/styles'
 import { MINOR_DOUBLEHEADER_INNINGS, SEPTEMBER, TRAVEL_FATIGUE, TRAVEL_MIN_HOURS } from './rules'
 import { levelBaselines } from './metrics'
+import { bigGameBoost } from './big-game'
 import { minorGames, recordMinor, snapshotHalf, type MinorSeries } from './minor-post'
 import { findMakeupDay, stopInning, travelHours, weatherFor, type ScheduledGame } from './schedule'
 import { overall } from './overall'
@@ -66,7 +67,7 @@ export function afterGame(world: World, result: GameResult, starterPitchers: Set
       if (starterPitchers.has(id)) st.lastStartDay = day
     }
     if (!st.injury) {
-      const spec = rollInjury(rng, { pitcher: pl.position === 'P', pitches, fatigue: st.fatigue, risk: (id === world.me.playerId ? injuryRisk(world, day) : 1) * ((pitcher && pl.pitchStyles?.s5 && PITCHER_STYLES.s5[pl.pitchStyles.s5].injury) || 1) })
+      const spec = rollInjury(rng, { pitcher: pl.position === 'P', pitches, fatigue: st.fatigue, risk: (id === world.me.playerId ? injuryRisk(world, day) : 1) * ((pitcher && pl.pitchStyles?.s5 && PITCHER_STYLES.s5[pl.pitchStyles.s5].injury) || 1) * ((pitcher && pl.pitchStyles && PITCHER_STYLES.s1[pl.pitchStyles.s1].injury) || 1) })
       if (spec) st.injury = { name: spec.name, daysLeft: midpointDays(spec), spec }
     }
   }
@@ -81,6 +82,8 @@ export function mySpot(world: World, side: TeamGameSide, result: GameResult, una
     role: world.players[id].position !== 'P' ? null : sp ? 'SP' : id in result.pitching ? 'RP' : null,
   }
 }
+
+const boostOf = (world: World, g: ScheduledGame, postseason: boolean) => { const amount = bigGameBoost(world, g, postseason); return amount ? { id: world.me.playerId, amount } : undefined }
 
 /** 경기 한 번을 시뮬레이션하고 기록·피로·부상을 반영한다. 우천 판정은 호출한 쪽이 한다. */
 export function playScheduledGame(world: World, g: ScheduledGame, day: number, o: { makeup: boolean; postseason: boolean; call?: ManagerCall; mySide?: SideSnapshot; planned?: SideSnapshot; innings?: number; stopAfter?: number }): { result: GameResult; weather: Weather; mine: MySpot } | null {
@@ -107,7 +110,7 @@ export function playScheduledGame(world: World, g: ScheduledGame, day: number, o
   }
   const weather = weatherFor(world.seed, world.year, day, g, o.makeup, world.calendar)
   const before = g.resume && new Set(g.resume.appeared) // 이어하기: 앞부분에 이미 나온 선수는 경기 수를 다시 세지 않는다
-  const result = simulateGame({ home, away, weather, postseason: o.postseason, condition, streak, starterScale: g.level === 'MLB' ? undefined : MINOR_STARTER, running: g.level === 'MLB' ? undefined : { speed: LEVEL_MEAN[g.level] }, env: envFor(world.seed, world.year, g.level, g.home), innings: g.resume?.innings ?? o.innings, stopAfter: o.stopAfter, resume: g.resume }, rng)
+  const result = simulateGame({ home, away, weather, postseason: o.postseason, condition, streak, starterScale: g.level === 'MLB' ? undefined : MINOR_STARTER, running: g.level === 'MLB' ? undefined : { speed: LEVEL_MEAN[g.level] }, env: envFor(world.seed, world.year, g.level, g.home), innings: g.resume?.innings ?? o.innings, stopAfter: o.stopAfter, resume: g.resume, boost: boostOf(world, g, o.postseason) }, rng)
 
   const starters = new Set([...home.lineup, ...away.lineup].map(s => s.player.id).concat(home.startingPitcher.id, away.startingPitcher.id))
   const starterPitchers = new Set([home.startingPitcher.id, away.startingPitcher.id])

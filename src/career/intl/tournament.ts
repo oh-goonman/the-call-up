@@ -5,6 +5,7 @@ import { afterGame, appeared, endOfDay, mySpot, type MyGameReport } from '../day
 import { applyManagerCall, buildSideFrom, restoreSide, type ManagerCall, type SideSnapshot } from '../lineup'
 import { onRecovery } from '../medical'
 import { INTL } from '../rules'
+import { BIG_GAME_BOOST, mentalOf } from '../style'
 import { conditionDelta } from '../status'
 import { addBatting, addNews, addPitching, emptyStat, worldRng, type StatLine, type World } from '../world'
 import { nationsFor, selectRosters, type Tournament } from './roster'
@@ -83,7 +84,7 @@ export function playIntlDay(world: World, o: { call?: ManagerCall; mySide?: Side
       const st = world.status[p.id]
       condition[p.id] = conditionDelta(rng, st.fatigue, st.adaptDays)
     }
-    const result = simulateGame({ home, away, weather: INDOOR, postseason: false, condition }, rng)
+    const result = simulateGame({ home, away, weather: INDOOR, postseason: false, condition, boost: mentalOf(world, id).bigGame ? { id, amount: BIG_GAME_BOOST } : undefined }, rng)
     g.runs = [result.homeRuns, result.awayRuns]
     afterGame(world, result, new Set([home.startingPitcher.id, away.startingPitcher.id]), day, rng)
     for (const x of appeared(result)) played.add(x)

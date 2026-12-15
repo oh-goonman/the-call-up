@@ -16,6 +16,7 @@ test('스타일 방향: 장타형은 갭히터보다 홈런과 삼진이 많다'
   expect(pw.hrRate).toBeGreaterThan(gap.hrRate); expect(pw.kRate).toBeGreaterThan(gap.kRate)
 })
 const dominates = (a: Line, b: Line) => a.avg > b.avg && a.obp > b.obp && a.slg > b.slg && a.kRate < b.kRate
+// 수비요정·교타준족·이닝이터는 타석 기록만으론 약해 보이는 게 맞다(수비·주루·체력 가치). 그쪽은 style-new-balance에서 경기 전체로 본다
 test('어떤 타자 1축 스타일도 다른 스타일을 네 지표 모두에서 앞서지 않는다', () => {
   const p = styledPitcher('command')
   const lines = (['power', 'contact', 'eye', 'gap'] as const).map(s => paLine(styledBatter(s), p, 20000, 2))
