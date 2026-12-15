@@ -141,6 +141,7 @@ function versus({ ctx, facts }: Chat): HTMLElement {
   const box = (title: string, lines: string) => h('div', {}, h('h5', {}, title), ...lines.split('\n').map(line => h('p', {}, line)))
   return h('div', {},
     h('div', { className: 'versus' }, box(String(ctx.head), String(ctx.rivals) || '경쟁자가 없습니다'), box('나', String(ctx.me))),
+    ctx.change ? h('p', {}, String(ctx.change)) : null,
     h('p', {}, facts.split('\n').at(-1)!))
 }
 

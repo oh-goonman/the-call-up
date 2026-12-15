@@ -2,7 +2,8 @@ import { LEVELS, type Level } from '../data/teams'
 import { inMinorPost } from './minor-post'
 import { canPlayAt, effectiveFielding, type LineupSpot, type TeamGameSide } from '../sim/game'
 import { defaultPlan, validatePlan, type GamePlan, type PlanRoster } from '../sim/plan'
-import { type FieldPosition, type Player } from '../sim/types'
+import { ELIGIBLE_SKILL, type FieldPosition, type Player } from '../sim/types'
+import { GOAL_POS } from './goal'
 import { absDay, clubLog } from './form'
 import { levelOf, perfBonus, recentBonus } from './perf'
 import { activeRole, type Role } from './role'
@@ -29,8 +30,10 @@ export function rotationOf(world: World, ids: string[], skip?: string): Player[]
   const myId = world.me.playerId, role: Role | undefined = myRole(world, ids)?.role
   const able = ids.filter(id => id !== skip && !released(world, id) && world.status[id].il === null && !world.status[id].injury)
     .map(id => world.players[id]).filter(p => p.position === 'P' && !(p.id === myId && role === 'specialist'))
-  const top = sortBy(able, p => p.pitch!.stamina).slice(0, ROTATION_SIZE)
-  const mine = role === 'core' ? able.find(p => p.id === myId) : undefined
+  // 육성 목표: 불펜이면 빼고, 선발로 키우는 중이면 마이너에서는 선발진에 넣는다
+  const goal = role ? world.me.goal : undefined
+  const top = sortBy(able.filter(p => !(p.id === myId && goal === 'reliever')), p => p.pitch!.stamina).slice(0, ROTATION_SIZE)
+  const mine = (role === 'core' && goal !== 'reliever') || (goal === 'starter' && world.me.level !== 'MLB') ? able.find(p => p.id === myId) : undefined
   if (mine && !top.includes(mine)) top[top.length - 1] = mine
   return top
 }
@@ -58,7 +61,13 @@ function repsSpot(world: World, ids: string[], teamId: string): FieldPosition | 
     const every = Math.min(base || Infinity, byRole || Infinity)
     if (every < Infinity && due(primary, every)) return primary
   }
-  return world.status[p.id].practice.find(x => x !== p.position && due(x, REPS_EVERY.practice)) ?? null
+  const practice = world.status[p.id].practice.find(x => x !== p.position && due(x, REPS_EVERY.practice))
+  if (practice) return practice
+  // 익힌 목표 자리도 가끔 맡는다. 자리가 여럿이어도 다섯 경기에 한 번이고, 가장 오래 안 선 곳부터
+  const others = (me.goal && state ? GOAL_POS[me.goal] : []).filter(x => x !== p.position && p.posSkill![x] >= ELIGIBLE_SKILL)
+  if (!others.length || !others.every(x => due(x, REPS_EVERY.practice))) return null
+  const last = (x: FieldPosition) => log.map(e => (e.started ? e.pos : undefined)).lastIndexOf(x)
+  return others.reduce((a, b) => (last(b) < last(a) ? b : a))
 }
 
 /** 전력 핵심 야수는 지친 날과 극심한 부진이 아니면 선발이다 */

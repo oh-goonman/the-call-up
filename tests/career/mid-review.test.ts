@@ -96,7 +96,7 @@ test('진로 재설계는 거절할 수 있고, 거절하면 신뢰와 출전이
   expect(w.me.role!.plan).toBe('play')
   expect(npcOf(w, 'manager').trust).toBeLessThan(trust)
   expect(w.me.usage!.sit!.length).toBeGreaterThan(0)
-  expect(w.status[w.me.playerId].practice).toEqual([])
+  expect(w.me.goal).toBe('keystone') // 목표는 그대로
 })
 
 test('하루를 진행하면 올스타 휴식기에 재평가가 잡힌다', async () => {

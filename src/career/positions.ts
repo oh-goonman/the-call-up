@@ -1,5 +1,6 @@
 import { ELIGIBLE_SKILL, type FieldPosition, type Player } from '../sim/types'
 import { ADJACENT_SKILL } from './generate'
+import { chooseGoal, GOAL_POS, widenGoal, type Goal } from './goal'
 import { hitterValue } from './overall'
 import { ABANDONED_SKILL, CONVERT_SKILL, EXPAND_START_CAP, POSITION_KO } from './rules'
 import { addNews, clubKey, clubOf, type World } from './world'
@@ -47,8 +48,10 @@ export function positionCandidates(world: World, playerId: string): PositionCand
   const fresh = near.find(x => skill[x] < ELIGIBLE_SKILL)
   if (!out.length && fresh && !world.status[playerId].practice.length) out.push({ kind: 'expand', position: fresh, reason: 'opportunity' })
 
+  // 육성 목표가 있으면 그 자리만 권한다. 주전 경쟁에 막혔을 때는 밖의 자리도 권한다
+  const goal = playerId === world.me.playerId ? world.me.goal : undefined
   const seen = new Set<string>()
-  return out.filter(c => { const k = `${c.kind}:${c.position}`; if (seen.has(k)) return false; seen.add(k); return true }).slice(0, 3)
+  return out.filter(c => !goal || c.reason === 'blocked' || GOAL_POS[goal].includes(c.position)).filter(c => { const k = `${c.kind}:${c.position}`; if (seen.has(k)) return false; seen.add(k); return true }).slice(0, 3)
 }
 
 /** 새 자리의 시작 숙련도: 해 본 자리는 남은 값, 처음이면 지금 주 포지션에서 가까운 만큼 */
@@ -69,14 +72,39 @@ export function acceptCandidate(world: World, playerId: string, c: PositionCandi
     if (old !== 'DH' && old !== 'P') p.posSkill![old] = Math.min(p.posSkill![old], ABANDONED_SKILL)
     st.practice = st.practice.filter(x => x !== c.position && x !== old)
     if (p.posSkill![c.position] < ELIGIBLE_SKILL) st.practice.push(c.position)
+    // 목표 밖으로 옮겼으면 새 자리에 맞춰 목표를 다시 정한다
+    const goal = playerId === world.me.playerId ? world.me.goal : undefined
+    if (goal && !GOAL_POS[goal].includes(c.position)) setGoal(world, chooseGoal(world))
   } else {
-    p.posSkill![c.position] = Math.max(p.posSkill![c.position], Math.min(startSkill(p, c.position), EXPAND_START_CAP))
-    if (!st.practice.includes(c.position)) st.practice.push(c.position)
+    expand(p, st.practice, c.position)
+    if (playerId === world.me.playerId && world.me.goal) setGoal(world, world.me.goal)
   }
   if (playerId === world.me.playerId) {
     world.me.pendingOffer = null
     addNews(world, c.kind === 'change' ? `${POSITION_KO[c.position]}로 포지션을 바꿨습니다` : `${POSITION_KO[c.position]} 연습을 시작합니다`, undefined, c.kind === 'change')
   }
+}
+
+function expand(p: Player, practice: FieldPosition[], to: FieldPosition): void {
+  p.posSkill![to] = Math.max(p.posSkill![to], Math.min(startSkill(p, to), EXPAND_START_CAP))
+  if (!practice.includes(to)) practice.push(to)
+}
+
+const GOAL_PRACTICE = 2 // 한꺼번에 익히는 새 자리 수
+/** 목표 자리 중 아직 못 뛰는 곳을 익힌 정도가 높은 순으로 연습에 올린다 */
+export function fillPractice(world: World): void {
+  const goal = world.me.goal, p = world.players[world.me.playerId], st = world.status[p.id]
+  if (!goal || !p.posSkill) return
+  const want = GOAL_POS[goal].filter(x => x !== p.position && p.posSkill![x] < ELIGIBLE_SKILL && !st.practice.includes(x))
+    .sort((a, b) => p.posSkill![b] - p.posSkill![a])
+  const busy = st.practice.filter(x => GOAL_POS[goal].includes(x)).length
+  for (const x of want.slice(0, Math.max(0, GOAL_PRACTICE - busy))) expand(p, st.practice, x)
+}
+
+/** 목표를 정하거나 바꾼다. 이미 연습하는 자리가 있으면 그 자리까지 담아 넓힌다 */
+export function setGoal(world: World, goal: Goal): void {
+  world.me.goal = widenGoal(goal, world.status[world.me.playerId].practice)
+  fillPractice(world)
 }
 
 /** 비시즌에 내가 직접 요청한다. 감독 권유와 달리 후보 목록과 무관하다. */

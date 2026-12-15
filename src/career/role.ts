@@ -1,4 +1,5 @@
 import type { Level } from '../data/teams'
+import type { Goal } from './goal'
 import type { World } from './world'
 
 /** 감독이 정한 팀 안의 신분. 출전 방식(lineup)에 계속 적용된다 */
@@ -19,4 +20,7 @@ export function activeRole(world: World): RoleState | null {
 }
 
 /** 화면에 보이는 방침. 면담을 확인하기 전에는 감추지만 기용에는 이미 적용한다 */
-export const shownRole = (world: World): RoleState | null => (world.me.chats?.some(c => c.topic === 'meet.team') ? null : activeRole(world))
+export function shownRole(world: World): (RoleState & { goal?: Goal }) | null {
+  const role = world.me.chats?.some(c => c.topic === 'meet.team') ? null : activeRole(world)
+  return role && { ...role, goal: world.me.goal }
+}

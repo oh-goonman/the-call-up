@@ -1,4 +1,5 @@
 import type { RoleState, Plan, Role, Why } from './role'
+import type { Goal } from './goal'
 import type { AflRecord, AflState } from './afl'
 import { createRng, hashSeed, pick, rngFromState, type Rng } from '../sim/rng'
 import { LEVELS, TEAMS, teamDisplayName, type Level } from '../data/teams'
@@ -131,6 +132,7 @@ export type MyState = {
   setback?: 'injury' | 'waiver'             // 다음 면담에서 먼저 보는 일
   drift?: { club: string; trend: number; trendDay: number; standing: number; standingDay: number } // 흐름·자리가 언제부터 지금 같았는지
   due?: { role: Role; plan: Plan; why: Why; line: string }   // 다음 아침에 할 재평가 면담
+  goal?: Goal                               // 육성 목표. 면담에서 받는다
   review?: true                             // 방침이 없는 예전 저장: 다음 아침에 면담한다
   number?: number                           // 등번호
   entry: Entry

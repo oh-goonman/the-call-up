@@ -5,6 +5,8 @@ import type { CareerEvent } from './events'
 import { absDay, roll, trustHigh } from './form'
 import { addUsage, nextGameDay } from './lineup'
 import type { Plan } from './role'
+import type { Goal } from './goal'
+import { setGoal } from './positions'
 import { addRisk } from './medical'
 import { openTalk } from './negotiation'
 import { addPopularity } from './style'
@@ -57,10 +59,8 @@ function startPlan(w: World, plan: Plan, ctx: Chat['ctx']): void {
   const every = (n: number, days: number) => Array.from({ length: Math.ceil(days / n) }, (_, i) => until(w, i * n))
   if (plan === 'develop') { addUsage(w, { sit: every(D.sitEvery, D.planDays) }); boost(w, 'all', D.planDays) }
   else if (plan === 'rebuild') { addUsage(w, { sit: every(D.rebuildEvery, D.days) }); boost(w, ctx.weak as Rating, D.planDays) }
-  else if (plan === 'convert') {
-    if (isPitcher(w)) { boost(w, 'stamina', D.planDays); mine(w).exp.stamina = (mine(w).exp.stamina ?? 0) + D.stamina }
-    else if (ctx.pos && !mine(w).practice.includes(ctx.pos as FieldPosition)) mine(w).practice.push(ctx.pos as FieldPosition)
-  }
+  // 야수의 진로 재설계는 목표가 바뀌는 것으로 충분하다(연습은 목표가 챙긴다)
+  else if (plan === 'convert' && ctx.goal === 'starter') { boost(w, 'stamina', D.planDays); mine(w).exp.stamina = (mine(w).exp.stamina ?? 0) + D.stamina }
 }
 
 /** 기자회견의 세 태도. 인기와 신뢰 가운데 무엇을 얻을지 고른다 */
@@ -98,6 +98,7 @@ export const TOPICS: Record<TopicId, Topic> = {
         return
       }
       adjustTrust(w, 'manager', N.accept)
+      if (ctx.change) setGoal(w, ctx.goal as Goal)
       if (!ctx.keep) startPlan(w, ctx.plan as Plan, ctx)
     },
   },

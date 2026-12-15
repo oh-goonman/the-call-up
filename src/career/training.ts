@@ -1,4 +1,5 @@
 import { absDay } from './form'
+import { fillPractice } from './positions'
 import { shortenStreak } from './streak'
 import { fatigueDelta, styleMods } from './style'
 import { FIELD_POSITIONS } from './generate'
@@ -72,6 +73,7 @@ export function gainPosSkill(world: World, pos: FieldPosition, amount: number): 
   if (st.practice.includes(pos) && p.posSkill[pos] >= ELIGIBLE_SKILL) {
     st.practice = st.practice.filter(x => x !== pos)
     addNews(world, `${POSITION_KO[pos]} 포지션 가능`)
+    fillPractice(world)
   }
 }
 
