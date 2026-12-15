@@ -160,8 +160,8 @@
       .emblem { display: inline-grid; place-items: center; width: 28px; height: 28px; margin-right: 8px; border-radius: 50%; color: #fff; font-size: 10px; font-weight: 700; line-height: 1; vertical-align: middle; flex: none }
       .flag { height: auto; border: 1px solid #d1d5db; }
       .progress { position: fixed; inset: 0; pointer-events: none; z-index: 30; display: grid; place-items: center; background: rgb(20 26 36 / .3); opacity: 0; visibility: hidden; transition: opacity .25s, visibility 0s .25s }
-      .progress.on { opacity: 1; visibility: visible; transition: opacity .25s }
-      .progress.on.busy { pointer-events: auto; cursor: progress }
+      .progress.on { opacity: 1; visibility: visible; transition: opacity .25s; pointer-events: auto }
+      .progress.on.busy { cursor: progress }
       .progress .spinner { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 50%; background: #fff; box-shadow: 0 6px 20px rgb(20 26 36 / .24); color: var(--blue-600); transition: color .25s }
       .progress svg { width: 40px; height: 40px; fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round }
       .progress circle { stroke-dasharray: 28 72; transition: stroke-dasharray .3s ease-out }

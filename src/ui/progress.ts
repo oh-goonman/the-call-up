@@ -13,14 +13,14 @@ function el(): HTMLElement {
   return box
 }
 
-/** 진행 중에는 마우스(배경이 가린다)뿐 아니라 키보드로도 누를 수 없게 화면을 잠근다 */
+/** 표시가 떠 있는 동안에는 마우스(배경이 가린다)뿐 아니라 키보드로도 누를 수 없게 화면을 잠근다 */
 const lock = (on: boolean) => {
   const app = document.getElementById('app')
   if (app) app.inert = on
 }
 
 const set = (state: 'busy' | 'done', label: string) => {
-  lock(state === 'busy')
+  lock(true) // 완료 체크가 보이는 동안도 로딩으로 보이므로 사라질 때 함께 푼다
   const b = el()
   b.className = `progress on ${state}`
   b.querySelector('.sr')!.textContent = label
