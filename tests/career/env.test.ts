@@ -5,9 +5,9 @@ import { GAMES_PER_LEVEL } from '../../src/career/rules'
 import { buildSchedule } from '../../src/career/schedule'
 import { createRng } from '../../src/sim/rng'
 
-test('시즌 환경은 같은 시드·해에 같고, 폭 안에서 해마다 달라진다', () => {
+test('시즌 환경(규칙 사건 이전 해)은 같은 시드·해에 같고, 폭 안에서 해마다 달라진다', () => {
   expect(seasonEnv(7, 2030)).toEqual(seasonEnv(7, 2030))
-  const hr = Array.from({ length: 200 }, (_, i) => seasonEnv(i + 1, 2027 + (i % 20)).hr)
+  const hr = Array.from({ length: 200 }, (_, i) => seasonEnv(i + 1, 2020 + (i % 8)).hr)
   const lim = SEASON.hr * SEASON.max
   expect(Math.max(...hr)).toBeLessThanOrEqual(1 + lim + 1e-9)
   expect(Math.min(...hr)).toBeGreaterThanOrEqual(1 - lim - 1e-9)

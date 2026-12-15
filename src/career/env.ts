@@ -18,14 +18,77 @@ export const LEVEL_ENV: Record<Level, Env> = {
 /** 시즌 지수 x(±7%)에 곱하는 계수. x가 ±0.07이면 메이저 득점이 대략 ±7% 움직이게 시뮬레이션으로 맞췄다 */
 export const SEASON = { sigma: 0.035, max: 0.07, k: -0.18, bb: 0.3, hr: 0.96, hit: 0.36, xbh: 0.36 }
 
-/** 시즌 환경: 양수면 타고투저, 음수면 투고타저. 최근 3년 노이즈를 섞어 전년 흐름을 이어받고, 저장하지 않는다 */
-let last: { seed: number; year: number; env: Env } | null = null // 하루 수백 경기가 같은 해를 쓴다
-export function seasonEnv(seed: number, year: number): Env {
-  if (last && last.seed === seed && last.year === year) return last.env
+// ---- 규칙 상태: 공인구·스트라이크존 ----
+/** 사건은 상태를 한 단계 옮긴다. 상태는 되돌아가지 않고, 시드·연도로만 계산하니 저장하지 않는다 */
+export const RULES = { first: 2028, chance: 0.3, rest: 2, max: 2, bias: 0.15, react: 1.5, cap: 0.09 }
+export type RuleState = { ball: number; size: number; height: number }
+export type RuleEvent = { kind: keyof RuleState; dir: 1 | -1 }
+/** 한 단계가 올라갈 때의 환경 배수 변화 */
+const RULE_STEP: Record<keyof RuleState, Partial<Env>> = {
+  ball: { hr: 0.07, xbh: 0.02, hit: 0.007 },
+  size: { k: 0.03, bb: -0.04, hr: -0.03, hit: -0.015 },
+  height: { k: 0.015, bb: 0.01, hr: -0.04, xbh: -0.015 },
+}
+const EVENT_WEIGHT: [keyof RuleState, number][] = [['ball', 0.4], ['size', 0.3], ['height', 0.3]]
+const ZERO: RuleState = { ball: 0, size: 0, height: 0 }
+
+/** 환경이 득점을 몇 % 움직이는지의 근사(시즌 노이즈로 맞춘 계수) */
+export const runIndex = (e: Env): number => 0.45 * (e.hr - 1) + 0.75 * (e.hit - 1) + 0.4 * (e.bb - 1) - 0.3 * (e.k - 1) + 0.4 * (e.xbh - 1)
+
+/** 상태의 환경 배수. 합친 득점 영향이 cap을 넘으면 비율로 줄인다 */
+export function ruleEnv(s: RuleState): Env {
+  const dev: Partial<Env> = {}
+  for (const key of Object.keys(RULE_STEP) as (keyof RuleState)[]) for (const [m, v] of Object.entries(RULE_STEP[key]) as [keyof Env, number][]) dev[m] = (dev[m] ?? 0) + v * s[key]
+  const raw = E(Object.fromEntries(Object.entries(dev).map(([m, v]) => [m, 1 + v])))
+  const idx = runIndex(raw), scale = Math.abs(idx) > RULES.cap ? RULES.cap / Math.abs(idx) : 1
+  return scale === 1 ? raw : E(Object.fromEntries(Object.entries(dev).map(([m, v]) => [m, 1 + v * scale])))
+}
+
+type RuleYears = { state: RuleState[]; event: (RuleEvent | null)[]; idx: number[] }  // 2027년부터 해마다
+const ruleCache = new Map<number, RuleYears>()
+
+function noiseEnv(seed: number, year: number): Env {
   const n = (y: number) => normal(createRng(hashSeed(seed, 'env', y)), 0, 1)
   const z = (0.6 * n(year) + 0.3 * n(year - 1) + 0.1 * n(year - 2)) / Math.sqrt(0.46) // 가중합의 분산을 1로 되돌린다
   const x = Math.max(-SEASON.max, Math.min(SEASON.max, z * SEASON.sigma))
-  const env = E({ k: 1 + SEASON.k * x, bb: 1 + SEASON.bb * x, hr: 1 + SEASON.hr * x, hit: 1 + SEASON.hit * x, xbh: 1 + SEASON.xbh * x })
+  return E({ k: 1 + SEASON.k * x, bb: 1 + SEASON.bb * x, hr: 1 + SEASON.hr * x, hit: 1 + SEASON.hit * x, xbh: 1 + SEASON.xbh * x })
+}
+
+/** 그해 시즌의 규칙 상태와 그해 새로 난 사건(없으면 null). 직전 시즌의 득점·홈런 수준이 방향 확률에 든다 */
+export function ruleOf(seed: number, year: number): { state: RuleState; event: RuleEvent | null } {
+  const base = RULES.first - 1
+  let c = ruleCache.get(seed)
+  if (!c) ruleCache.set(seed, c = { state: [ZERO], event: [null], idx: [runIndex(noiseEnv(seed, base))] })
+  for (let y = base + c.state.length; y <= year; y++) {
+    const prev = c.state[c.state.length - 1], r = createRng(hashSeed(seed, 'rule', y))
+    const gap = c.event.slice(-RULES.rest).some(Boolean)
+    const roll = r.next(), pick = r.next(), side = r.next()
+    let state = prev, event: RuleEvent | null = null
+    if (!gap && roll < RULES.chance) {
+      let u = pick, kind = EVENT_WEIGHT[EVENT_WEIGHT.length - 1][0]
+      for (const [k, w] of EVENT_WEIGHT) { if (u < w) { kind = k; break } u -= w }
+      const prevEnv = combineEnv(noiseEnv(seed, y - 1), ruleEnv(prev))
+      const lean = kind === 'ball' ? -runIndex(prevEnv) : kind === 'size' ? runIndex(prevEnv) : prevEnv.hr - 1 // 직전 시즌이 타고면 공은 약화·존은 확대·존은 위로
+      const up = Math.max(0.5 - RULES.bias, Math.min(0.5 + RULES.bias, 0.5 + RULES.react * lean))
+      const dir: 1 | -1 = side < up ? 1 : -1
+      if (Math.abs(prev[kind] + dir) <= RULES.max) { event = { kind, dir }; state = { ...prev, [kind]: prev[kind] + dir } }
+    }
+    c.state.push(state); c.event.push(event)
+  }
+  const i = Math.max(0, year - base)
+  return { state: c.state[Math.min(i, c.state.length - 1)], event: c.event[Math.min(i, c.event.length - 1)] }
+}
+
+export const ruleNews = (e: RuleEvent, year: number): string => {
+  const what = { ball: ['공인구의 반발력을 높인다고', '공인구의 반발력을 낮춘다고'], size: ['스트라이크 존을 넓힌다고', '스트라이크 존을 좁힌다고'], height: ['스트라이크 존을 위쪽으로 옮긴다고', '스트라이크 존을 아래쪽으로 옮긴다고'] }[e.kind][e.dir === 1 ? 0 : 1]
+  return `MLB 사무국이 ${year} 시즌부터 ${what} 통보했습니다`
+}
+
+/** 시즌 환경: 양수면 타고투저, 음수면 투고타저. 최근 3년 노이즈를 섞어 전년 흐름을 이어받고, 규칙 상태를 곱한다. 저장하지 않는다 */
+let last: { seed: number; year: number; env: Env } | null = null // 하루 수백 경기가 같은 해를 쓴다
+export function seasonEnv(seed: number, year: number): Env {
+  if (last && last.seed === seed && last.year === year) return last.env
+  const env = combineEnv(noiseEnv(seed, year), ruleEnv(ruleOf(seed, year).state))
   last = { seed, year, env }
   return env
 }

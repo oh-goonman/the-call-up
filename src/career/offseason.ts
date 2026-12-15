@@ -25,6 +25,7 @@ import { acceptCandidate, declineCandidate, positionCandidates } from './positio
 import { clubLog, stintLog } from './form'
 import { buildSideFrom, rotationOf } from './lineup'
 import { CORE_SLOTS, EXTRA_SLOTS, HITTER_SLOTS, INFIELD, OUTFIELD, MIN_SALARY_K, MOVE_MIN_GAMES, IDLE_DEMOTE, PITCHER_COUNT, PROMOTE_MIN_GAMES, MLB_PROMOTE_MARGIN, AFL, INTL, OFFSEASON, TRADES_PER_CHECK, UNPLAYED_TRADE_P } from './rules'
+import { ruleNews, ruleOf } from './env'
 import { buildSchedule } from './schedule'
 import { majorRival, openCamp, openingRoster, springWeek } from './spring'
 import { runFreeAgency } from './gm-ai'
@@ -361,6 +362,7 @@ export async function advanceWeek(world: World, decisions: Decisions): Promise<C
     if (week === 2 && !had && arbOpen()) note('offer', '구단이 연봉 조정 금액을 제출했습니다')
   }
   settleWaivers(world, note, { all: true }) // 지난주 DFA를 결판낸다(성장·은퇴·시즌 시작 전에 대기열이 빈다)
+  if (week === OFFSEASON.rules) { const e = ruleOf(world.seed, world.year + 1).event; if (e) note('news', ruleNews(e, world.year + 1)) } // 다음 시즌부터 적용된다
   if (week === OFFSEASON.camp) openCamp(world)
   if (week >= OFFSEASON.camp) { const line = springWeek(world); if (line) note('news', line) }
   /** 시장: 4주차부터 FA 영입, 윈터미팅부터 트레이드(윈터미팅 주만 여러 건) */
