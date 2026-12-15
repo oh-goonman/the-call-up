@@ -14,6 +14,7 @@ export type TeamGameSide = {
 }
 export type GameInput = {
   home: TeamGameSide; away: TeamGameSide; weather: Weather; postseason: boolean; condition?: Record<string, number>; streak?: Record<string, number>
+  starterScale?: number                      // 선발의 투구 수 상한 배수. 없으면 1(메이저)
   running?: { speed: number; mult: number }   // 도루: 그 리그의 보통 주력과 시도 배수. 없으면 메이저
   innings?: number    // 정규 이닝(기본 9, 마이너 더블헤더 7)
   stopAfter?: number  // 이 이닝을 마치고 비로 멈춘다
@@ -155,7 +156,7 @@ export function simulateGame(input: GameInput, rng: Rng): GameResult {
   const credit = (id: string, k: 'w' | 'l') => { const line = pitching[id]; if (line) line[k] = 1 }
 
   const pitchLimit = (s: Side) =>
-    s.isStarter ? Math.min(s.plan.starterPitchLimit, 70 + s.pitcher.pitch!.stamina * 0.5) : 30
+    s.isStarter ? Math.min(s.plan.starterPitchLimit, 70 + s.pitcher.pitch!.stamina * 0.5) * (input.starterScale ?? 1) : 30
 
   function changePitcher(f: Side, lead: number, ahead: number, runners: number) {
     const needsChange = f.pitcherPitches >= pitchLimit(f) || (f.isStarter && f.pitcherRuns >= f.plan.starterRunLimit)

@@ -109,3 +109,18 @@ test('도루는 빠른 선수에게 몰린다: 느린 선수는 거의 뛰지 �
 test('마이너는 그 레벨의 주력을 기준으로, 더 많이 뛴다', () => {
   expect(attempts(35, { speed: 35, mult: 1.4 }) / attempts(50)).toBeGreaterThan(1.2)
 })
+
+/** 선발 투수의 평균 투구 수(200경기) */
+function starterPitches(starterScale?: number): number {
+  const r = createRng(21)
+  let total = 0, n = 0
+  for (let i = 0; i < 200; i++) {
+    const home = makeSide(r, 'LAD'), away = makeSide(r, 'SF')
+    const g = simulateGame({ home, away, weather: indoor, postseason: false, starterScale }, r)
+    for (const s of [home, away]) { total += g.pitching[s.startingPitcher.id].pitches; n++ }
+  }
+  return total / n
+}
+test('마이너 선발은 투구 수 상한이 줄어 더 일찍 내려온다', () => {
+  expect(starterPitches(0.8) / starterPitches()).toBeLessThan(0.9)
+})
