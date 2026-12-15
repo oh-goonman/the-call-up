@@ -6,8 +6,9 @@ import { buildSchedule, dateOfDay, findMakeupDay, weatherFor, type ScheduledGame
 const sched = buildSchedule(createRng(1))
 
 test('레벨별 경기 수와 하루 한 경기', () => {
+  const cal2 = buildSchedule(createRng(1), 2, 2027) // 옛 달력은 경기 수를 3으로 나눠 130경기를 못 맞춘다
   for (const [level, n] of Object.entries(GAMES_PER_LEVEL)) for (const t of TEAMS) {
-    const days = sched.map(d => d.games.filter(g => g.level === level && (g.home === t.id || g.away === t.id)).length)
+    const days = cal2.map(d => d.games.filter(g => g.level === level && (g.home === t.id || g.away === t.id)).length)
     expect(days.reduce((a, b) => a + b, 0)).toBe(n); expect(Math.max(...days)).toBeLessThanOrEqual(1)
   }
 })

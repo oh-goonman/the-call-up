@@ -4,6 +4,7 @@ import { BATTER_STYLES, DEFENSE_RUN, PITCHER_STYLES } from './styles'
 import type { GamePlan } from './plan'
 import { resolvePa } from './pa'
 import type { Weather } from './weather'
+import type { Env } from './env'
 
 /** 1루 주자가 타석마다 2루를 훔치려 들 확률. 주력이 double만큼 오를 때마다 두 배가 된다 */
 const STEAL = { base: 0.022, aggr: 0.1, double: 12, max: 0.33, speed: 50 }
@@ -15,7 +16,8 @@ export type TeamGameSide = {
 export type GameInput = {
   home: TeamGameSide; away: TeamGameSide; weather: Weather; postseason: boolean; condition?: Record<string, number>; streak?: Record<string, number>
   starterScale?: number                      // 선발의 투구 수 상한 배수. 없으면 1(메이저)
-  running?: { speed: number; mult: number }   // 도루: 그 리그의 보통 주력과 시도 배수. 없으면 메이저
+  running?: { speed: number }   // 도루: 그 리그의 보통 주력. 없으면 메이저
+  env?: Env                     // 리그 환경(레벨·시즌·구장). 없으면 중립
   innings?: number    // 정규 이닝(기본 9, 마이너 더블헤더 7)
   stopAfter?: number  // 이 이닝을 마치고 비로 멈춘다
   resume?: { inning: number; home: number; away: number; winner: string | null; loser: string | null } // 멈춘 곳부터 이어서
@@ -284,7 +286,8 @@ export function simulateGame(input: GameInput, rng: Rng): GameResult {
       if (bases[0] && !bases[1]) {
         const runner = bases[0]
         const eager = 2 ** ((runner.bat.speed - (input.running?.speed ?? STEAL.speed)) / STEAL.double) * s2Mod(runner, 'steal') * (BATTER_STYLES.s5[runner.batStyles.s5 ?? 'balanced'].pa?.steal ?? 1)
-        const attempt = Math.min(STEAL.max, (STEAL.base + (b.plan.stealAggression / 100) * STEAL.aggr) * eager * (input.running?.mult ?? 1))
+        const sb = input.env?.sb ?? 1
+        const attempt = Math.min(STEAL.max * Math.max(1, sb), (STEAL.base + (b.plan.stealAggression / 100) * STEAL.aggr) * eager * sb)
         if (rng.next() < attempt) {
           bases[0] = null
           if (stealSuccess(runner)) { bases[1] = runner; bl(runner).sb++ } else { bl(runner).cs++; recordOut() }
@@ -325,7 +328,7 @@ export function simulateGame(input: GameInput, rng: Rng): GameResult {
       const defense = f.order.map((p, i) => effectiveFielding(p, f.positions[i])).filter((_, i) => f.positions[i] !== 'DH')
       const res = resolvePa({
         batter, pitcher: f.pitcher, defenseFielding: defense.reduce((a, x) => a + x, 0) / defense.length,
-        weather: input.weather, clutch, timesFaced, guessTarget: guess.get(batter.id) ?? null, postseason: input.postseason,
+        weather: input.weather, clutch, timesFaced, guessTarget: guess.get(batter.id) ?? null, postseason: input.postseason, env: input.env,
       }, rng)
 
       const line = bl(batter), pline = pl(f.pitcher)
@@ -356,7 +359,7 @@ export function simulateGame(input: GameInput, rng: Rng): GameResult {
         fielder = f.order[f.positions.indexOf(ballAt)]
         if (fielder) {
           fieldingChances[fielder.id] = (fieldingChances[fielder.id] ?? 0) + 1
-          if (outcome === 'OUT' && !robbed && rng.next() < errorChance(effectiveFielding(fielder, ballAt as Exclude<Position, 'P'>))) outcome = 'E'
+          if (outcome === 'OUT' && !robbed && rng.next() < errorChance(effectiveFielding(fielder, ballAt as Exclude<Position, 'P'>)) * (input.env?.err ?? 1)) outcome = 'E'
         }
       }
 

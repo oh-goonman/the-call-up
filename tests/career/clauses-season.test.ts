@@ -62,7 +62,7 @@ describe('계약 조항 시즌 통합', () => {
       expect(w.me.choice).toBeNull()
     }
     expect(choices).toBeGreaterThan(0) // 옵트아웃 선택지를 지나쳤다
-  }, 180000)
+  }, 300000)
 
   it('선택 대기 중 저장→불러오기 후 같은 응답은 같은 결과', async () => {
     const expiring = (contract: Partial<Contract>) => () => {

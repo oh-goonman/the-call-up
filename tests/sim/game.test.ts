@@ -2,6 +2,7 @@ import { createRng } from '../../src/sim/rng'
 import { generatePlayer } from '../../src/career/generate'
 import { simulateGame, effectiveFielding, type TeamGameSide } from '../../src/sim/game'
 import { makeSide, indoor } from './fixtures'
+import { NEUTRAL, type Env } from '../../src/sim/env'
 
 test('1,000경기 모두 승자가 있고 끝난다', () => {
   const r = createRng(1)
@@ -90,13 +91,13 @@ test('세부 기록의 합이 타자와 투수 쪽에서 같다', () => {
 })
 
 /** 두 팀 타자의 주력을 speed로 맞춘 300경기의 도루 시도 수 */
-function attempts(speed: number, running?: { speed: number; mult: number }): number {
+function attempts(speed: number, running?: { speed: number }, env?: Env): number {
   const r = createRng(11)
   let n = 0
   for (let i = 0; i < 300; i++) {
     const home = makeSide(r, 'LAD'), away = makeSide(r, 'SF')
     for (const s of [home, away]) for (const p of [...s.lineup.map(x => x.player), ...s.bench]) { p.bat.speed = speed; p.batStyles.s2 = 'guess'; delete p.batStyles.s5 }
-    const g = simulateGame({ home, away, weather: indoor, postseason: false, running }, r)
+    const g = simulateGame({ home, away, weather: indoor, postseason: false, running, env }, r)
     n += Object.values(g.batting).reduce((t, l) => t + l.sb + l.cs, 0)
   }
   return n
@@ -107,7 +108,7 @@ test('도루는 빠른 선수에게 몰린다: 느린 선수는 거의 뛰지 �
   expect(fast / average).toBeGreaterThan(3)
 })
 test('마이너는 그 레벨의 주력을 기준으로, 더 많이 뛴다', () => {
-  expect(attempts(35, { speed: 35, mult: 1.4 }) / attempts(50)).toBeGreaterThan(1.2)
+  expect(attempts(35, { speed: 35 }, { ...NEUTRAL, sb: 1.4 }) / attempts(50)).toBeGreaterThan(1.2)
 })
 
 /** 선발 투수의 평균 투구 수(200경기) */

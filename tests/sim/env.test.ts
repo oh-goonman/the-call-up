@@ -1,0 +1,43 @@
+import { createRng } from '../../src/sim/rng'
+import { combineEnv, NEUTRAL } from '../../src/sim/env'
+import { simulateGame } from '../../src/sim/game'
+import { makeSide, indoor } from './fixtures'
+
+test('환경을 곱해 합친다: 없으면 중립', () => {
+  expect(combineEnv()).toEqual(NEUTRAL)
+  expect(combineEnv({ hr: 2 }, { hr: 0.5, k: 1.2 }, undefined)).toEqual({ ...NEUTRAL, k: 1.2 })
+  expect(combineEnv({ hr: 1.5 }, { hr: 1.2 }).hr).toBeCloseTo(1.8)
+})
+
+/** 같은 시드의 n경기에서 한 항목의 합 */
+function total(n: number, env: Partial<typeof NEUTRAL> | undefined, pick: (l: { hr: number; k: number; bb: number; h: number; d: number; t: number }) => number): number {
+  const r = createRng(21)
+  let sum = 0
+  for (let i = 0; i < n; i++) {
+    const g = simulateGame({ home: makeSide(r, 'LAD'), away: makeSide(r, 'SF'), weather: indoor, postseason: false, env: env && { ...NEUTRAL, ...env } }, r)
+    for (const l of Object.values(g.batting)) sum += pick(l)
+  }
+  return sum
+}
+
+test('중립 환경은 환경이 없을 때와 같은 결과다', () => {
+  expect(total(60, NEUTRAL, l => l.h + l.hr * 7 + l.k * 13)).toBe(total(60, undefined, l => l.h + l.hr * 7 + l.k * 13))
+})
+test.each([
+  ['hr', 1.5, (l: { hr: number }) => l.hr, 1.2],
+  ['k', 1.4, (l: { k: number }) => l.k, 1.15],
+  ['bb', 1.5, (l: { bb: number }) => l.bb, 1.2],
+  ['hit', 1.2, (l: { h: number; hr: number }) => l.h - l.hr, 1.08],
+  ['xbh', 1.4, (l: { d: number; t: number }) => l.d + l.t, 1.15],
+] as const)('%s 배수를 올리면 그 항목이 늘어난다', (key, mult, pick, atLeast) => {
+  const base = total(150, undefined, pick as never), up = total(150, { [key]: mult }, pick as never)
+  expect(up / base).toBeGreaterThan(atLeast)
+})
+test('도루 배수를 올리면 시도가 늘어난다', () => {
+  const sb = (env?: Partial<typeof NEUTRAL>) => total(150, env, l => (l as unknown as { sb: number; cs: number }).sb + (l as unknown as { cs: number }).cs)
+  expect(sb({ sb: 2 }) / sb()).toBeGreaterThan(1.5)
+})
+test('실책 배수를 올리면 실책이 늘어난다', () => {
+  const errs = (env?: Partial<typeof NEUTRAL>) => total(150, env, l => (l as unknown as { e?: number }).e ?? 0)
+  expect(errs({ err: 2 }) / errs()).toBeGreaterThan(1.5)
+})

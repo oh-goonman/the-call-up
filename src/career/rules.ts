@@ -5,7 +5,7 @@ export const SEASON_START = { month: 3, day: 27 }
 /** 개방 구장 경기 하나의 확률. ppd 경기 전 순연, stop 경기 중 중단. legacy는 달력 2 이전 저장의 올해 시즌 */
 export const RAIN = { ppd: 0.015, stop: 0.01, legacy: 0.06 }
 export const MINOR_DOUBLEHEADER_INNINGS = 7
-export const GAMES_PER_LEVEL: Record<Level, number> = { MLB: 162, AAA: 150, AA: 138, 'A+': 120, A: 120, ROK: 60 }
+export const GAMES_PER_LEVEL: Record<Level, number> = { MLB: 162, AAA: 150, AA: 138, 'A+': 130, A: 130, ROK: 60 }
 export const SERIES_LEN = 3
 export const SERIES_COUNT = 54
 export const ROK_FIRST_SERIES = 18
@@ -249,8 +249,6 @@ export const AGENT_TIERS = [
   { title: '거물', minValueK: FA_STAR_VALUE_K, skill: 0.95, cap: 0.15, breakMult: 0.6, faOffers: 2, clauseOff: 0.8, trustOff: 0.6 },
 ] as const
 export const AGENT_FEE_PCT = 5
-/** 마이너에서는 메이저보다 많이 뛴다: 그 레벨 평균 주력을 보통으로 치고 도루 시도에 곱한다 */
-export const MINOR_RUNNING = 1.6
 export const MINOR_STARTER = 0.8  // 마이너 선발의 투구 수 상한 배수: 실제 트리플A 선발은 한 경기 평균 4.3이닝, 메이저는 5.25이닝(2024)
 /** 타격감·투구감. 경기 결과가 평소보다 좋으면 오르고 나쁘면 내린다. keep은 하루마다 남는 비율, gain은 기대보다 더 낸(덜 맞은) 1루타당 오르는 값 */
 export const FORM = {

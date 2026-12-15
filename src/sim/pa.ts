@@ -3,12 +3,14 @@ import type { BattedBallType, BatRating, PitchRating, PitcherStyles, Player, Qua
 import { BATTER_STYLES, PITCHER_STYLES, type PaMods } from './styles'
 import { HIT_TABLE, LEAGUE, PITCHES_BY_OUTCOME, RATING_BETA } from './league'
 import { hrMultiplier, type Weather } from './weather'
+import { NEUTRAL, type Env } from './env'
 
 export type { Quality }
 export type PaOutcome = 'K' | 'BB' | 'HBP' | '1B' | '2B' | '3B' | 'HR' | 'OUT'
 export type PaContext = {
   batter: Player; pitcher: Player; defenseFielding: number; weather: Weather
   clutch: boolean; timesFaced: number; guessTarget: PitcherStyles['s1'] | null; postseason: boolean
+  env?: Env   // 리그 환경(레벨·시즌·구장). 없으면 중립
 }
 export type PaResult = { outcome: PaOutcome; bbType: BattedBallType | null; quality: Quality | null; pitches: number }
 
@@ -53,13 +55,14 @@ function styleMods(ctx: PaContext) {
 
 export function resolvePa(ctx: PaContext, rng: Rng): PaResult {
   const { mult, batterDelta, pitcherDelta } = styleMods(ctx)
+  const env = ctx.env ?? NEUTRAL
   const bat = (k: BatRating) => ctx.batter.bat[k] + batterDelta
   const pit = (k: PitchRating) => ctx.pitcher.pitch![k] + pitcherDelta
   const pitches = (base: number) => Math.max(1, Math.round(base * mult('pitches')))
 
   // 1단계: 승부 결과
-  let k = log5(ratingToOdds(100 - bat('contact'), LEAGUE.k), ratingToOdds((pit('stuff') + pit('velocity')) / 2, LEAGUE.k), LEAGUE.k) * mult('k')
-  let bb = log5(ratingToOdds(bat('eye'), LEAGUE.bb), ratingToOdds(100 - pit('control'), LEAGUE.bb), LEAGUE.bb) * mult('bb')
+  let k = log5(ratingToOdds(100 - bat('contact'), LEAGUE.k), ratingToOdds((pit('stuff') + pit('velocity')) / 2, LEAGUE.k), LEAGUE.k) * mult('k') * env.k
+  let bb = log5(ratingToOdds(bat('eye'), LEAGUE.bb), ratingToOdds(100 - pit('control'), LEAGUE.bb), LEAGUE.bb) * mult('bb') * env.bb
   const hbp = LEAGUE.hbp
   const inPlay = Math.min(0.95, (1 - k - bb - hbp) * mult('inPlay'))
   const scale = (1 - hbp - inPlay) / (k + bb)
@@ -88,10 +91,10 @@ export function resolvePa(ctx: PaContext, rng: Rng): PaResult {
   // 결과
   const cell = HIT_TABLE[bbType][quality]
   const result = (outcome: PaOutcome): PaResult => ({ outcome, bbType, quality, pitches: pitches(PITCHES_BY_OUTCOME.BIP) })
-  if (rng.next() < cell.hr * hrMultiplier(ctx.weather) * mult('hr')) return result('HR')
-  let hitP = cell.hit * (1 - 0.003 * (ctx.defenseFielding - 50)) * mult('hit')
+  if (rng.next() < cell.hr * hrMultiplier(ctx.weather) * mult('hr') * env.hr) return result('HR')
+  let hitP = cell.hit * (1 - 0.003 * (ctx.defenseFielding - 50)) * mult('hit') * env.hit
   if (bbType === 'GB' && (quality === 'weak' || quality === 'medium') && bat('speed') >= 60) hitP += (bat('speed') - 60) * 0.004
   if (rng.next() >= hitP) return result('OUT')
-  if (rng.next() >= cell.xbh) return result('1B')
+  if (rng.next() >= Math.min(1, cell.xbh * env.xbh)) return result('1B')
   return result(rng.next() < cell.triple ? '3B' : '2B')
 }

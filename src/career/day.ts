@@ -2,7 +2,8 @@ import type { Level } from '../data/teams'
 import { simulateGame, type BattingLine, type GameResult, type PitchingLine, type TeamGameSide } from '../sim/game'
 import type { InjurySpec } from './world'
 import { LEVEL_MEAN } from './generate'
-import { GAME_SKILL_CAP, GAME_SKILL_GAIN, MINOR_RUNNING, MINOR_STARTER } from './rules'
+import { GAME_SKILL_CAP, GAME_SKILL_GAIN, MINOR_STARTER } from './rules'
+import { envFor } from './env'
 import { gainPosSkill } from './training'
 import type { FieldPosition } from '../sim/types'
 import type { Weather } from '../sim/weather'
@@ -107,7 +108,7 @@ export function playScheduledGame(world: World, g: ScheduledGame, day: number, o
   }
   const weather = weatherFor(world.seed, world.year, day, g, o.makeup, world.calendar)
   const before = g.resume && new Set(g.resume.appeared) // 이어하기: 앞부분에 이미 나온 선수는 경기 수를 다시 세지 않는다
-  const result = simulateGame({ home, away, weather, postseason: o.postseason, condition, streak, starterScale: g.level === 'MLB' ? undefined : MINOR_STARTER, running: g.level === 'MLB' ? undefined : { speed: LEVEL_MEAN[g.level], mult: MINOR_RUNNING }, innings: g.resume?.innings ?? o.innings, stopAfter: o.stopAfter, resume: g.resume }, rng)
+  const result = simulateGame({ home, away, weather, postseason: o.postseason, condition, streak, starterScale: g.level === 'MLB' ? undefined : MINOR_STARTER, running: g.level === 'MLB' ? undefined : { speed: LEVEL_MEAN[g.level] }, env: envFor(world.seed, world.year, g.level, g.home), innings: g.resume?.innings ?? o.innings, stopAfter: o.stopAfter, resume: g.resume }, rng)
 
   const starters = new Set([...home.lineup, ...away.lineup].map(s => s.player.id).concat(home.startingPitcher.id, away.startingPitcher.id))
   const starterPitchers = new Set([home.startingPitcher.id, away.startingPitcher.id])
