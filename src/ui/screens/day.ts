@@ -18,17 +18,18 @@ import { npcOf, ROLE_KO } from '../../npc/state'
 import type { FieldPosition } from '../../sim/types'
 import type { Ctx } from '../app'
 import { ask } from '../ask'
-import { h } from '../dom'
+import { cell, h } from '../dom'
 import { choiceBody, talkBody } from '../talk-panel'
 import { dropdown } from '../dropdown'
 import { aflEmblem, emblem, nationEmblem } from '../emblem'
 import { ACTION_KO, AXIS5_KO, AXIS_KO, choiceView, contractItems, dayRows, dayAction, dayHeader, fieldingOptions, formatBatLine, formatDate, formatNpcRows, formatPitchLine, intlHeader, NATIONALITY_KO, nationalTeam, nationalTeamName, needsOpenDay, routineKinds, serviceLabel, contractLine, dayNotices, roleChips } from '../format'
 import { shownRole } from '../../career/role'
 import { chipRow } from '../chips'
+import { keysOf } from '../../util'
+import { FIELD_POSITIONS as FIELD } from '../../career/generate'
 
-const KINDS = Object.keys(ACTION_KO) as MyAction['kind'][]
+const KINDS = keysOf(ACTION_KO)
 const TRAIN: MyAction['kind'][] = ['batting', 'fielding', 'conditioning', 'pitching', 'rest']
-const FIELD: FieldPosition[] = ['C', '1B', '2B', '3B', 'SS', 'LF', 'CF', 'RF']
 let fastOpen = true // 빠르게 넘기기·루틴을 펼쳤는지(화면을 다시 그려도 유지한다)
 const FAST: [FastMode, string][] = [['nextGame', '다음 경기까지'], ['week', '1주'], ['nextEvent', '다음 이벤트까지'], ['seasonEnd', '시즌 끝까지']]
 
@@ -245,7 +246,6 @@ export function renderDay(ctx: Ctx): HTMLElement {
   const il = w.status[me.id].il
   // 상대 이름은 구단 이름으로 시작한다(마이너는 '… 산하 AA')
   const opponent = TEAMS.find(t => b.game?.opponent.startsWith(t.nameKo))
-  const cell = (label: string, ...body: (Node | string)[]) => h('div', {}, h('dt', {}, label), h('dd', {}, ...body))
   const nation = nationalTeam(w)
   const afl = w.afl?.stage === 'play' ? AFL_TEAMS[w.afl.mine] : null
   // 칸은 항상 둔다. 저녁에는 날짜가 넘어가 b.game이 다음 날 경기라서 그날 결과의 상대를 쓴다

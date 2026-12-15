@@ -5,6 +5,8 @@ import { generatePlayer, LEVEL_MEAN } from './generate'
 import { overall } from './overall'
 import { CBT_PICK_DROP, DRAFT_AGE, DRAFT_LAST_BONUS, DRAFT_ROUNDS, DRAFT_SCORE_SD, DRAFT_SLOT_POINTS, DRAFT_TOP_BONUS, INTAKE_AGE_WEIGHT, INTL_AGE, INTL_AGE_NEW, INTL_BONUS_MAX_K, INTL_BONUS_MIN_K, INTL_MEAN_BONUS } from './rules'
 import { clubKey, freshStatus, type Entry, type World } from './world'
+import { byId } from '../util'
+import { mlbPct } from './standings'
 
 export function slotBonusK(pick: number): number {
   const i = Math.max(1, DRAFT_SLOT_POINTS.findIndex(([p]) => p >= pick))
@@ -34,8 +36,7 @@ export function initialDraftOrder(seed: number, strength?: (teamId: string) => n
 
 /** 다음 지명 순서: MLB 승률이 낮은 팀부터, 같으면 id순. */
 export function nextDraftOrder(world: World): string[] {
-  const pct = (id: string) => { const s = world.standings[clubKey(id, 'MLB')]; return s.w + s.l ? s.w / (s.w + s.l) : 0 }
-  return TEAMS.map(t => t.id).sort((a, b) => pct(a) - pct(b) || (a < b ? -1 : 1))
+  return TEAMS.map(t => t.id).sort((a, b) => mlbPct(world, a) - mlbPct(world, b) || byId(a, b))
 }
 
 export type Prospect = { nationality: Nationality; age: number; mean: number }

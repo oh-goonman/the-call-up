@@ -24,6 +24,8 @@ import type { LlmSettings } from '../llm/settings'
 import { npcOf, ROLE_KO, type NpcRole } from '../npc/state'
 import { cbtTax, marketValue, payroll, payrollRoom, teamBudget } from '../career/market'
 import { clubKey, myRatings, type Clauses, type Entry, type Incentive, type MyAction, type NewsItem, type PlayerStatus, type Rating, type Talk, type Terms, type World } from '../career/world'
+import { winPct } from '../career/standings'
+import { keysOf } from '../util'
 
 export function formatBatLine(l: BattingLine): string {
   const parts = [`${l.ab}타수`, `${l.h}안타`]
@@ -59,7 +61,7 @@ export const dayAction = (kind: MyAction['kind'], position?: FieldPosition): MyA
 
 /** 루틴 선택지. 지금 고른 루틴은 못 하는 상태여도 남긴다(빠지면 select가 빈칸이 된다). */
 export const routineKinds = (world: World, slot: 'gameDay' | 'offDay'): MyAction['kind'][] =>
-  (Object.keys(ACTION_KO) as MyAction['kind'][]).filter(k => k !== 'coach' && (k === world.me.routine[slot].kind || validateAction(world, dayAction(k)) === null))
+  keysOf(ACTION_KO).filter(k => k !== 'coach' && (k === world.me.routine[slot].kind || validateAction(world, dayAction(k)) === null))
 
 const CHOICE_TEXT = {
   option: '거절하면 계약이 만료됩니다(서비스 연차에 따라 FA, 연봉 조정, 재계약). 답하지 않고 넘기면 옵션 연봉이 시장 가치 이상일 때만 행사합니다.',
@@ -161,7 +163,7 @@ export function standingsRows(world: World, level: Level, league: 'AL' | 'NL'): 
   return TEAMS.filter(t => t.league === league)
     .map(t => {
       const s = world.standings[clubKey(t.id, level)]
-      const p = s.w + s.l ? s.w / (s.w + s.l) : 0
+      const p = winPct(s)
       return { teamId: t.id, team: level === 'MLB' ? t.nameKo : teamDisplayName(t.id, level), w: s.w, l: s.l, p, pct: p >= 1 ? '1.000' : p.toFixed(3).replace(/^0/, '') }
     })
     .sort((a, b) => b.p - a.p || b.w - a.w)

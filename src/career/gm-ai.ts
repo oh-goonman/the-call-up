@@ -8,8 +8,8 @@ import { CONSENT_SERVICE_YEARS, FA_ASK_SPREAD, FA_POOL_MAX, FA_RETIRE_AGE, FA_SI
 import { returnRule5 } from './rule5'
 import { dfa } from './waivers'
 import { clubKey, worldRng, type World } from './world'
+import { byId } from '../util'
 
-const byId = (a: string, b: string): number => (a < b ? -1 : 1)
 
 /** 모든 구단의 2주 점검: AAA에 확실히 더 나은 선수가 있으면 MLB 선수와 맞바꾸거나(강등 불가·옵션 0이면) DFA한다. 구단당 최대 2건. */
 export function runGmCheck(world: World): { promoted: string[]; demoted: string[]; dfa: string[] } {

@@ -1,8 +1,8 @@
-import { TEAMS } from '../data/teams'
 import { endOfDay, playScheduledGame } from './day'
 import type { ManagerCall, SideSnapshot } from './lineup'
 import { weatherFor } from './schedule'
-import { clubKey, type World } from './world'
+import { leagueField, mlbRecord } from './standings'
+import type { World } from './world'
 
 export type Round = 'WC' | 'DS' | 'CS' | 'WS'
 type League = 'AL' | 'NL'
@@ -15,25 +15,15 @@ export type PostseasonState = { seeds: Record<League, string[]>; round: Round | 
 const NEED: Record<Round, number> = { WC: 2, DS: 3, CS: 4, WS: 4 }
 const HOME_PATTERN: Record<number, string> = { 1: 'H', 3: 'HHH', 5: 'HHLLH', 7: 'HHLLLHH' } // H = 높은 시드 홈
 
-const standing = (w: World, id: string) => w.standings[clubKey(id, 'MLB')]
-/** 승률 → 득실차 → 팀 id 순. 앞설수록 작은 값. */
-const better = (w: World) => (a: string, b: string) => {
-  const sa = standing(w, a), sb = standing(w, b)
-  return sb.w / (sb.w + sb.l || 1) - sa.w / (sa.w + sa.l || 1) || sb.rs - sb.ra - (sa.rs - sa.ra) || (a < b ? -1 : a > b ? 1 : 0)
-}
-
 const mk = (round: Round, league: Series['league'], high: string, low: string): Series =>
   ({ round, league, high, low, wins: { high: 0, low: 0 }, need: NEED[round], games: 0, winner: null })
 
 export function seedPostseason(world: World): PostseasonState {
-  const cmp = better(world)
   const seeds = {} as Record<League, string[]>
   const series: Series[] = []
   for (const lg of ['AL', 'NL'] as const) {
-    const teams = TEAMS.filter(t => t.league === lg)
-    const winners = (['East', 'Central', 'West'] as const).map(d => teams.filter(t => t.division === d).map(t => t.id).sort(cmp)[0]).sort(cmp)
-    const rest = teams.map(t => t.id).filter(id => !winners.includes(id)).sort(cmp).slice(0, 3)
-    seeds[lg] = [...winners, ...rest]
+    const { winners, rest } = leagueField(world, lg)
+    seeds[lg] = [...winners, ...rest.slice(0, 3)]
     series.push(mk('WC', lg, seeds[lg][2], seeds[lg][5]), mk('WC', lg, seeds[lg][3], seeds[lg][4]))
   }
   return { seeds, round: 'WC', series, champion: null, eliminated: [] }
@@ -65,7 +55,7 @@ function advance(world: World, st: PostseasonState): void {
     }
     st.round = 'CS'
   } else if (st.round === 'CS') {
-    const [hi, lo] = cur.map(s => s.winner!).sort(better(world))
+    const [hi, lo] = cur.map(s => s.winner!).sort(mlbRecord(world))
     next.push(mk('WS', 'MLB', hi, lo))
     st.round = 'WS'
   } else {

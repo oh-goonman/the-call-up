@@ -7,6 +7,8 @@ import type {
   BatRating, BattedBallDist, BatterStyles, FieldPosition, PitchRating, PitcherStyles, Player, Position,
 } from '../sim/types'
 import { ELIGIBLE_SKILL } from '../sim/types'
+import { clamp } from '../util'
+import { keysOf } from '../util'
 
 export const LEVEL_MEAN: Record<Level, number> = { ROK: 30, A: 35, 'A+': 39, AA: 43, AAA: 47, MLB: 52 }
 export const RATING_SD = 7
@@ -43,7 +45,6 @@ export type MyPlayerInput = {
 /** 스카우팅 20-80 척도: 50이 메이저 평균, 80이 최상급 */
 export const RATING_MIN = 20, RATING_MAX = 80
 export const clampRating = (x: number): number => Math.min(RATING_MAX, Math.max(RATING_MIN, Math.round(x)))
-const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x))
 
 export function eligiblePositions(p: Player): FieldPosition[] {
   return p.posSkill ? FIELD_POSITIONS.filter(pos => p.posSkill![pos] >= ELIGIBLE_SKILL) : []
@@ -58,17 +59,17 @@ const randomId = (rng: Rng) => Math.floor(rng.next() * 36 ** 8).toString(36).pad
 
 function randomBatStyles(rng: Rng): BatterStyles {
   return {
-    s1: pick(rng, Object.keys(BATTER_STYLES.s1) as BatterStyles['s1'][]),
-    s2: pick(rng, Object.keys(BATTER_STYLES.s2) as BatterStyles['s2'][]),
-    s3: pick(rng, Object.keys(BATTER_STYLES.s3) as BatterStyles['s3'][]),
+    s1: pick(rng, keysOf(BATTER_STYLES.s1)),
+    s2: pick(rng, keysOf(BATTER_STYLES.s2)),
+    s3: pick(rng, keysOf(BATTER_STYLES.s3)),
   }
 }
 
 function randomPitchStyles(rng: Rng): PitcherStyles {
   return {
-    s1: pick(rng, Object.keys(PITCHER_STYLES.s1) as PitcherStyles['s1'][]),
-    s2: pick(rng, Object.keys(PITCHER_STYLES.s2) as PitcherStyles['s2'][]),
-    s3: pick(rng, Object.keys(PITCHER_STYLES.s3) as PitcherStyles['s3'][]),
+    s1: pick(rng, keysOf(PITCHER_STYLES.s1)),
+    s2: pick(rng, keysOf(PITCHER_STYLES.s2)),
+    s3: pick(rng, keysOf(PITCHER_STYLES.s3)),
   }
 }
 
@@ -171,8 +172,8 @@ export function generatePlayer(rng: Rng, opts: { level: Level; position: Positio
   })
   // 5축은 선수 id에서 정해 생성 난수 흐름(이름·능력치·일정)을 건드리지 않는다
   const own = createRng(hashSeed(0, 's5', p.id))
-  p.batStyles = { ...p.batStyles, s5: pick(own, Object.keys(BATTER_STYLES.s5) as NonNullable<BatterStyles['s5']>[]) }
-  if (p.pitchStyles) p.pitchStyles = { ...p.pitchStyles, s5: pick(own, Object.keys(PITCHER_STYLES.s5) as NonNullable<PitcherStyles['s5']>[]) }
+  p.batStyles = { ...p.batStyles, s5: pick(own, keysOf(BATTER_STYLES.s5)) }
+  if (p.pitchStyles) p.pitchStyles = { ...p.pitchStyles, s5: pick(own, keysOf(PITCHER_STYLES.s5)) }
   // 생성 야수의 10%는 다른 포지션 1~2개를 익힌 유틸리티 후보
   if (p.posSkill && rng.next() < 0.1) {
     const primary = p.position === 'DH' ? '1B' : (p.position as FieldPosition)

@@ -44,6 +44,7 @@ import { applyAction, pruneEffects, validateAction, weakestRatings } from './tra
 import { npcOf } from '../npc/state'
 import { milestones } from './milestones'
 import { addNews, clubKey, myRatings, statOf, type MyAction, type Phase, type World } from './world'
+import { clamp } from '../util'
 
 export * from './events'
 export { advanceWeek, changeStyle, perfBonus, rebalanceOrg, requestRetire, respondConsent, respondPosition } from './offseason'
@@ -58,7 +59,6 @@ export type DayBrief = {
   game: DayGame | null; games: DayGame[]; actions: MyAction['kind'][]
 }
 
-const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x))
 const ACTIONS: MyAction['kind'][] = ['batting', 'fielding', 'conditioning', 'pitching', 'rest', 'coach']
 const mine = (w: World) => (g: ScheduledGame) => g.level === w.me.level && (g.home === w.me.teamId || g.away === w.me.teamId)
 

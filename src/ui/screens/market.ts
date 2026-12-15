@@ -3,16 +3,15 @@ import { ruleDecisions } from '../../career/decisions'
 import { isFreeAgent, requestExtension } from '../../career/my-contract'
 import type { World } from '../../career/world'
 import { createNpcDecisions } from '../../npc/decisions'
-import { TEAMS } from '../../data/teams'
+import { teamById } from '../../data/teams'
 import type { Ctx } from '../app'
-import { h, table } from '../dom'
+import { cell, h, table } from '../dom'
 import { withEmblem } from '../emblem'
 import { act } from '../talk-panel'
 import { contractLine, faRows, formatSalary, payrollRows } from '../format'
 
 /** 에이전트의 평가는 해마다 한 번만 묻는다(다시 그릴 때마다 LLM을 부르지 않게). 범위와 대사가 어긋나지 않게 함께 둔다. */
 let view: { key: string; range: string; line: Promise<string> } | null = null
-const cell = (label: string, ...body: (Node | string)[]) => h('div', {}, h('dt', {}, label), h('dd', {}, ...body))
 
 /** 규칙 문장은 위의 금액을 그대로 되풀이해서 버린다 */
 async function quote(ctx: Ctx, w: World, est: { lo: number; hi: number }): Promise<string> {
@@ -49,7 +48,7 @@ const TABS = [['mine', '내 계약'], ['fa', 'FA 시장'], ['payroll', '구단 �
 export function renderMarket(ctx: Ctx): HTMLElement {
   const w = ctx.world!
   const tab = ctx.ui.marketTab ?? 'mine'
-  const name = (id: string) => TEAMS.find(t => t.id === id)!.nameKo
+  const name = (id: string) => teamById(id).nameKo
   const team = (id: string | null, none: string) => (id ? withEmblem(id, name(id)) : none)
   const fa = () => {
     const rows = faRows(w, 15)

@@ -1,5 +1,6 @@
 import type { KeyValueStore } from '../save'
 import type { Provider, TaskKind } from './route'
+import { isObj } from '../util'
 
 export type LlmSettings = {
   enabled: boolean
@@ -16,7 +17,6 @@ export const DEFAULT_SETTINGS: LlmSettings = {
   ollamaUrl: 'http://localhost:11434', ollamaModel: 'qwen2.5:7b',
 }
 
-const isObj = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x)
 const str = (x: unknown, d: string) => (typeof x === 'string' && x.trim() ? x.trim() : d)
 const httpUrl = (x: unknown, d: string) => { const s = str(x, d); return /^https?:\/\/\S+$/i.test(s) ? s : d }
 

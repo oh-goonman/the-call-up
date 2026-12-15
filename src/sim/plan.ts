@@ -1,4 +1,5 @@
 import type { Player } from './types'
+import { isObj } from '../util'
 
 export type GamePlan = {
   stealAggression: number
@@ -50,7 +51,6 @@ export function defaultPlan(roster: PlanRoster, players: Map<string, Player>): G
   }
 }
 
-const isObj = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x)
 const intIn = (x: unknown, lo: number, hi: number) => Number.isInteger(x) && (x as number) >= lo && (x as number) <= hi
 const idsIn = (x: unknown, allowed: string[]): x is string[] =>
   Array.isArray(x) && x.every(v => typeof v === 'string' && allowed.includes(v)) && new Set(x).size === x.length

@@ -5,10 +5,10 @@ import { GOAL_POS, specialty, widenGoal, type Goal } from './goal'
 import { hitterValue } from './overall'
 import { ABANDONED_SKILL, CONVERT_SKILL, EXPAND_START_CAP, POSITION_KO } from './rules'
 import { addNews, clubKey, clubOf, type World } from './world'
+import { FIELD_POSITIONS as FIELD } from './generate'
 
 export type PositionCandidate = { kind: 'change' | 'expand'; position: FieldPosition; reason: 'blocked' | 'misfit' | 'opportunity' }
 
-const FIELD: FieldPosition[] = ['C', '1B', '2B', '3B', 'SS', 'LF', 'CF', 'RF']
 const GAP = 8          // 이만큼 더 나은 선수가 있으면 주전 경쟁에서 막힌 것
 const MIN_SKILL = 50   // 후보 포지션으로 고려하는 최소 숙련도
 const MIN_REQUEST = 40 // 비시즌 요청이 받아들여지는 최소 숙련도(계획 작성 결정)

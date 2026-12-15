@@ -1,4 +1,4 @@
-import { LEVELS, TEAMS, type Level } from '../../data/teams'
+import { LEVELS, type Level, teamById } from '../../data/teams'
 import type { Ctx } from '../app'
 import { h, table } from '../dom'
 import { dropdown } from '../dropdown'
@@ -15,9 +15,9 @@ export function renderLeague(ctx: Ctx): HTMLElement {
   if (showEvent(ctx)) return renderIntlStandings(ctx)
   const sel = (name: string, opts: [string, string][], v: string, on: (x: string) => void) =>
     dropdown(name, opts.map(([value, label]) => ({ value, label })), v, on)
-  const name = (id: string) => TEAMS.find(t => t.id === id)!.nameKo
+  const name = (id: string) => teamById(id).nameKo
   const ps = w.postseason, mp = w.minorPost
-  const lv = level ?? w.me.level, lg = league ?? TEAMS.find(t => t.id === w.me.teamId)!.league
+  const lv = level ?? w.me.level, lg = league ?? teamById(w.me.teamId).league
   const rows = standingsRows(w, lv, lg)
   const standings = table(['팀', '승', '패', '승률'], rows.map(r => [withEmblem(r.teamId, r.team), r.w, r.l, r.pct]))
   standings.querySelectorAll('tbody tr')[rows.findIndex(r => r.teamId === w.me.teamId)]?.classList.add('mine')

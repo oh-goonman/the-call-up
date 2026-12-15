@@ -1,6 +1,7 @@
 import { TEAMS, type Level } from '../data/teams'
 import { seriesGame, type Series } from './postseason'
 import type { ScheduledGame, ScheduleDay } from './schedule'
+import { byRecord } from './standings'
 import { clubKey, type Standing, type World } from './world'
 
 /** 마이너 레벨의 포스트시즌. 내 레벨만, 내 팀이 올랐을 때만 치른다. 리그는 AL·NL로 나눈다(루키는 통합). */
@@ -21,11 +22,7 @@ export function snapshotHalf(world: World, day: number): void {
   }
 }
 
-/** 승률 → 득실차 → 팀 id 순 */
-const ranked = (ids: string[], of: (id: string) => Standing): string[] => [...ids].sort((a, b) => {
-  const x = of(a), y = of(b)
-  return y.w / (y.w + y.l || 1) - x.w / (x.w + x.l || 1) || y.rs - y.ra - (x.rs - x.ra) || (a < b ? -1 : a > b ? 1 : 0)
-})
+const ranked = (ids: string[], of: (id: string) => Standing): string[] => [...ids].sort(byRecord(of))
 
 const mk = (round: MinorSeries['round'], league: MinorSeries['league'], high: string, low: string, need: number): MinorSeries =>
   ({ round, league, high, low, wins: { high: 0, low: 0 }, need, games: 0, winner: null })

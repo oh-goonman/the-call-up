@@ -1,7 +1,7 @@
 import { normal, randInt, type Rng } from '../sim/rng'
 import type { InjurySpec } from './world'
+import { clamp } from '../util'
 
-const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x))
 
 /** 그날 컨디션 보정(능력치에 더한다). 피로가 높을수록, 스타일 변경 적응 중일수록 낮다. */
 export function conditionDelta(rng: Rng, fatigue: number, adaptDays: number): number {

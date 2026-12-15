@@ -9,6 +9,7 @@ import { addPopularity } from './style'
 import { overall } from './overall'
 import { POSITION_KO, ROOKIE_MAX_DAYS } from './rules'
 import { addNews, clubKey, emptyStat, worldRng, type StatLine, type World } from './world'
+import { FIELD_POSITIONS as FIELD } from './generate'
 
 export type LeagueId = 'AL' | 'NL'
 export type AwardResult = {
@@ -19,7 +20,6 @@ export type AwardResult = {
 }
 export const AWARD_KO = { mvp: 'MVP', cyYoung: '사이영상', roy: '신인왕', reliever: '올해의 구원투수', goldGlove: '골드글러브', silverSlugger: '실버슬러거' } as const
 
-const FIELD: FieldPosition[] = ['C', '1B', '2B', '3B', 'SS', 'LF', 'CF', 'RF']
 const LEAGUES: LeagueId[] = ['AL', 'NL']
 
 /** (OPS − 0.65) × 타석 / 10. 타석이 없으면 0. */

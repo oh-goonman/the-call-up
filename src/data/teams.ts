@@ -55,6 +55,8 @@ export const TEAMS: readonly Team[] = [
   t('SF', '샌프란시스코 자이언츠', 'NL', 'West', 'open', 'mild'),
 ]
 
+export const teamById = (id: string): Team => TEAMS.find(t => t.id === id)!
+
 export function teamDisplayName(teamId: string, level: Level): string {
   const team = TEAMS.find(x => x.id === teamId)
   if (!team) throw new Error(`unknown team ${teamId}`)

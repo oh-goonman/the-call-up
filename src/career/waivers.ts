@@ -6,6 +6,8 @@ import { addToForty, bestMinor, exchangeMlbAaa, isActiveMlb, removeFromForty, se
 import type { CareerEvent } from './events'
 import { addNews, clubKey, type Waiver, type World } from './world'
 import { refsOf } from './news'
+import { byId } from '../util'
+import { mlbPct } from './standings'
 
 /** MLB 선수를 방출 대기(DFA)시킨다: 같은 종류 마이너 최고 선수와 자리를 바꿔 AAA 이하로 내려가고 40인에서 빠진다. */
 export function dfa(world: World, teamId: string, id: string): { replacement: string } {
@@ -19,15 +21,10 @@ export function dfa(world: World, teamId: string, id: string): { replacement: st
   return { replacement: best.id }
 }
 
-const pct = (world: World, t: string): number => {
-  const s = world.standings[clubKey(t, 'MLB')]
-  return s.w + s.l ? s.w / (s.w + s.l) : 0
-}
-
 /** 승률 낮은 구단부터 첫 청구 구단과, 그 구단이 내놓을 AAA 선수. */
 export function claimants(world: World, w: Waiver): { claimant: string; swapOut: string } | null {
   const p = world.players[w.id], wait = new Set(world.waivers.map(x => x.id)), teams = Object.keys(world.forty).filter(t => t !== w.teamId)
-    .sort((a, b) => pct(world, a) - pct(world, b) || (a < b ? -1 : 1))
+    .sort((a, b) => mlbPct(world, a) - mlbPct(world, b) || byId(a, b))
   for (const t of teams) {
     const cands = world.clubs[clubKey(t, 'AAA')].filter(id => {
       const q = world.players[id]

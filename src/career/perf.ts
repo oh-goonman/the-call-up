@@ -4,8 +4,8 @@ import { DEFAULT_BASE, era, hitterScore, metricSheet, statScore, totalBases, typ
 import { LEVELS, type Level } from '../data/teams'
 import { LEVEL_STAT_DISCOUNT, TRUST_BONUS_MAX, LINEUP_RECENT_PA } from './rules'
 import { addBatting, emptyStat, type ClubKey, type StatLine, type World } from './world'
+import { clamp } from '../util'
 
-const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x))
 
 /** 표본 크기(타자 타석, 투수 아웃)와 그 최소치 */
 const sample = (isP: boolean, s: StatLine): number => (isP ? s.pitch.outs : s.bat.pa)

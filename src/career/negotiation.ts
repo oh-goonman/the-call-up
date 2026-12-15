@@ -15,8 +15,8 @@ import {
   NEG_ROUNDS, NEG_TRUST_BREAK, NEG_TRUST_DIVISOR, NEG_TRUST_PUSH,
 } from './rules'
 import { addNews, type Talk, type Terms, type World } from './world'
+import { clamp } from '../util'
 
-const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x))
 
 /** 구단이 낼 수 있는 최대 조건. 화면에는 보여 주지 않는다. null = 영입할 뜻이나 예산이 없음(FA만). */
 export function teamCap(world: World, teamId: string, kind: Talk['kind']): Terms | null {

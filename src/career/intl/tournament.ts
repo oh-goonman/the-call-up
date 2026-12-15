@@ -1,14 +1,12 @@
 import type { Nationality } from '../../data/teams'
-import { simulateGame, type TeamGameSide } from '../../sim/game'
-import { INDOOR } from '../../sim/weather'
-import { afterGame, appeared, endOfDay, mySpot, type MyGameReport } from '../day'
-import { applyManagerCall, buildSideFrom, restoreSide, type ManagerCall, type SideSnapshot } from '../lineup'
+import { type MyGameReport } from '../day'
+import { type ManagerCall, type SideSnapshot } from '../lineup'
 import { onRecovery } from '../medical'
 import { INTL } from '../rules'
 import { BIG_GAME_BOOST, mentalOf } from '../style'
-import { conditionDelta } from '../status'
-import { addBatting, addNews, addPitching, emptyStat, worldRng, type StatLine, type World } from '../world'
+import { emptyStat, worldRng, type StatLine, type World } from '../world'
 import { nationsFor, selectRosters, type Tournament } from './roster'
+import { playTournamentDay } from '../tournament-day'
 
 export type IntlGame = { home: Nationality; away: Nationality; runs?: [home: number, away: number] }
 export type IntlState = {
@@ -66,44 +64,10 @@ export function playIntlDay(world: World, o: { call?: ManagerCall; mySide?: Side
   const s = world.intl!
   if (s.champion) return { finished: true, myGame: null }
   const rng = worldRng(world), day = intlGameDay(world), nation = myNation(world), id = world.me.playerId
-  const side = (n: Nationality): TeamGameSide => {
-    const ids = s.rosters[n]!, teamId = intlTeamId(n)
-    if (n !== nation) return buildSideFrom(world, ids, teamId, day)
-    const saved = o.mySide?.teamId === teamId ? restoreSide(world, o.mySide, ids) : null
-    if (saved) return saved // 아침에 발표한 라인업(감독 결정 포함)
-    const built = buildSideFrom(world, ids, teamId, day)
-    return o.call ? applyManagerCall(world, built, day, o.call, ids) : built
-  }
-  const played = new Set<string>()
-  let myGame: MyGameReport | null = null
-  for (const g of s.games[s.day]) {
-    const home = side(g.home), away = side(g.away)
-    const unavailable = world.status[id].injury !== null
-    const condition: Record<string, number> = {}
-    for (const t of [home, away]) for (const p of [...t.lineup.map(x => x.player), ...t.bench, t.startingPitcher, ...t.bullpen]) {
-      const st = world.status[p.id]
-      condition[p.id] = conditionDelta(rng, st.fatigue, st.adaptDays)
-    }
-    const result = simulateGame({ home, away, weather: INDOOR, postseason: false, condition, boost: mentalOf(world, id).bigGame ? { id, amount: BIG_GAME_BOOST } : undefined }, rng)
-    g.runs = [result.homeRuns, result.awayRuns]
-    afterGame(world, result, new Set([home.startingPitcher.id, away.startingPitcher.id]), day, rng)
-    for (const x of appeared(result)) played.add(x)
-    if (g.home !== nation && g.away !== nation) continue
-    const mine = g.home === nation ? home : away, ran = appeared(result).has(id)
-    if (result.great.includes(id)) addNews(world, '호수비를 펼쳤습니다')
-    if (ran) {
-      s.stat.g++
-      if (mine.lineup.some(x => x.player.id === id) || mine.startingPitcher.id === id) s.stat.gs++
-      if (result.batting[id]) addBatting(s.stat.bat, result.batting[id])
-      if (result.pitching[id]) addPitching(s.stat.pitch, result.pitching[id])
-    }
-    myGame = {
-      level: 'MLB', home: intlTeamId(g.home), away: intlTeamId(g.away), homeRuns: result.homeRuns, awayRuns: result.awayRuns, innings: result.innings, weather: INDOOR,
-      postponed: false, played: ran, bat: result.batting[id] ?? null, pitch: result.pitching[id] ?? null, ...mySpot(world, mine, result, unavailable),
-    }
-  }
-  // 하루가 지난다: 대표 선수만 피로가 풀리고 부상 일수가 준다(다른 선수는 비시즌이라 그대로)
-  if (endOfDay(world, played, Object.values(s.rosters).flat()).myRecovered) onRecovery(world)
+  const myGame = playTournamentDay(world, rng, {
+    games: s.games[s.day], mine: nation, day, stat: s.stat, allIds: Object.values(s.rosters).flat(), rosters: n => s.rosters[n]!, teamId: intlTeamId, call: o.call, mySide: o.mySide,
+    boost: mentalOf(world, id).bigGame ? BIG_GAME_BOOST : 0, greatNews: true,
+  })
   s.day++
   if (s.day === ROUNDS.length) {
     const [a, b] = s.groups.map(g => ranking(world, g, s.games.flat().filter(x => g.includes(x.home))))

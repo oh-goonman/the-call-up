@@ -1,5 +1,5 @@
 import { createRng, hashSeed, randInt, type Rng } from '../sim/rng'
-import { TEAMS, type Level } from '../data/teams'
+import { TEAMS, type Level, teamById } from '../data/teams'
 import { rollWeather, type Weather } from '../sim/weather'
 import {
   ALLSTAR_AFTER_SERIES, GAMES_PER_LEVEL, RAIN, ROK_FIRST_SERIES, SEASON_START, SERIES_COUNT, SERIES_LEN, isTravelAfter,
@@ -71,14 +71,14 @@ export function buildSchedule(rng: Rng, calendar?: Calendar, year = 2027): Sched
 
 /** 날씨는 날짜·경기로 정해지는 순수 함수다(RNG 상태를 건드리지 않는다). 재편성 경기는 비가 오지 않는다. */
 export function weatherFor(seed: number, year: number, day: number, g: ScheduledGame, makeup: boolean, calendar?: Calendar): Weather {
-  const team = TEAMS.find(t => t.id === g.home)!
+  const team = teamById(g.home)
   const w = rollWeather(createRng(hashSeed(seed, year, day, g.level, g.home, g.away)), team, dateOfDay(day).month, calendar ? RAIN.ppd : RAIN.legacy)
   return makeup ? { ...w, rain: false } : w
 }
 
 /** 달력 2에서 경기 중 비가 내려 멈추는 이닝(1~8). 내리지 않으면 null. 날씨처럼 날짜·경기로 정해진다 */
 export function stopInning(seed: number, year: number, day: number, g: ScheduledGame): number | null {
-  if (TEAMS.find(t => t.id === g.home)!.roof !== 'open') return null
+  if (teamById(g.home).roof !== 'open') return null
   const rng = createRng(hashSeed(seed, year, day, g.level, g.home, g.away, 'stop'))
   return rng.next() < RAIN.stop ? randInt(rng, 1, 8) : null
 }
@@ -97,6 +97,6 @@ export function findMakeupDay(schedule: ScheduleDay[], fromDay: number, g: Sched
 
 /** 두 MLB 경기장(홈 구단 id)의 시차(시간). */
 export function travelHours(from: string, to: string): number {
-  const tz = (id: string) => TEAMS.find(t => t.id === id)!.tz
+  const tz = (id: string) => teamById(id).tz
   return Math.abs(tz(from) - tz(to))
 }

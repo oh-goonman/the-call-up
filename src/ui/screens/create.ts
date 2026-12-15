@@ -6,13 +6,14 @@ import { MENTAL_STYLES } from '../../career/style'
 import { createMyPlayer, type MyPlayerInput } from '../../career/generate'
 import { POSITION_KO } from '../../career/rules'
 import { createWorld, myRng, startLevel, type CareerStyle } from '../../career/world'
-import { LEVEL_NAME_KO, NATIONALITY_WEIGHTS, TEAMS, type Nationality } from '../../data/teams'
+import { LEVEL_NAME_KO, NATIONALITY_WEIGHTS, TEAMS, type Nationality, teamById } from '../../data/teams'
 import type { Position } from '../../sim/types'
 import type { Ctx } from '../app'
 import { h, table } from '../dom'
 import { dropdown } from '../dropdown'
 import { stepper } from '../stepper'
 import { AXIS5_KO, AXIS_KO, formatEntry, formatSalary, NATIONALITY_KO, ratingLabel } from '../format'
+import { keysOf } from '../../util'
 
 const seed = () => crypto.getRandomValues(new Uint32Array(1))[0]
 type Draft = { seed: number; step: number; input: MyPlayerInput; teamId?: string; offers?: { key: string; list: Offer[] } }
@@ -81,7 +82,7 @@ export function renderCreate(ctx: Ctx): HTMLElement {
     if (!list.length) return []
     return [h('h3', {}, '입단 제안'), h('div', { className: 'row offers' }, ...list.map(o =>
       h('button', { 'aria-pressed': String(o.teamId === d.teamId), onclick: () => { d.teamId = o.teamId; ctx.say('') } },
-        h('strong', {}, TEAMS.find(t => t.id === o.teamId)!.nameKo),
+        h('strong', {}, teamById(o.teamId).nameKo),
         h('span', {}, o.bonusK ? `계약금 ${formatSalary(o.bonusK)}` : '계약금 없음'),
         h('span', {}, `메이저 전력 ${o.rank}위 / ${TEAMS.length}팀`),
         h('span', {}, `타선 종합 ${o.bat} · 투수진 종합 ${o.arm}`))))]
@@ -91,7 +92,7 @@ export function renderCreate(ctx: Ctx): HTMLElement {
   const body = (): (Node | null)[] => {
     if (d.step === 0) return [
       field('이름', h('input', { type: 'text', maxLength: 30, 'aria-label': '이름', value: i.name, placeholder: '예: Jake Smith', oninput: (e: Event) => { i.name = (e.target as HTMLInputElement).value } })),
-      select('국적', (Object.keys(NATIONALITY_WEIGHTS) as Nationality[]).map(n => [n, NATIONALITY_KO[n]]), i.nationality, v => set({ nationality: v as Nationality })),
+      select('국적', keysOf(NATIONALITY_WEIGHTS).map(n => [n, NATIONALITY_KO[n]]), i.nationality, v => set({ nationality: v as Nationality })),
       num('age', '나이', 16, 40), num('heightCm', '키(cm)', 150, 220), num('weightKg', '몸무게(kg)', 45, 170),
     ]
     if (d.step === 1) return [

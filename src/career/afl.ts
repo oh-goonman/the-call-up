@@ -1,18 +1,16 @@
 import { LEVELS, TEAMS } from '../data/teams'
 import { adjustTrust, remember } from '../npc/state'
-import { simulateGame, type TeamGameSide } from '../sim/game'
-import { INDOOR } from '../sim/weather'
-import { afterGame, appeared, endOfDay, mySpot, type MyGameReport } from './day'
+import { type MyGameReport } from './day'
 import type { CareerEvent } from './events'
-import { applyManagerCall, buildSideFrom, restoreSide, type ManagerCall, type SideSnapshot } from './lineup'
+import { type ManagerCall, type SideSnapshot } from './lineup'
 import { onRecovery } from './medical'
 import { overall } from './overall'
 import { perfBonus } from './perf'
 import { AFL, GAME_SKILL_CAP, GAME_SKILL_GAIN, INTL, RULE5_YEARS_OLD, SERVICE_DAYS_PER_YEAR } from './rules'
-import { conditionDelta } from './status'
 import { addPopularity } from './style'
 import { gainPosSkill } from './training'
-import { addBatting, addNews, addPitching, clubKey, emptyStat, offForty, statOf, worldRng, type StatLine, type World } from './world'
+import { addNews, clubKey, emptyStat, offForty, statOf, worldRng, type StatLine, type World } from './world'
+import { playTournamentDay } from './tournament-day'
 
 export const AFL_TEAMS = ['글렌데일 데저트도그스', '메사 솔라삭스', '피오리아 하벨리나스', '솔트리버 래프터스', '스코츠데일 스콜피언스', '서프라이즈 사와로스']
 
@@ -113,42 +111,11 @@ const goodStat = (world: World, stat: StatLine): boolean => world.players[world.
 export function playAflDay(world: World, o: { call?: ManagerCall; mySide?: SideSnapshot } = {}): { finished: boolean; myGame: MyGameReport | null } {
   const s = world.afl!
   if (s.champion !== null) return { finished: true, myGame: null }
-  const rng = worldRng(world), day = aflGameDay(world), id = world.me.playerId
-  const side = (i: number): TeamGameSide => {
-    const ids = s.rosters[i], teamId = aflTeamId(i)
-    if (i !== s.mine) return buildSideFrom(world, ids, teamId, day)
-    const saved = o.mySide?.teamId === teamId ? restoreSide(world, o.mySide, ids) : null
-    if (saved) return saved // 아침에 발표한 라인업(감독 결정 포함)
-    const built = buildSideFrom(world, ids, teamId, day)
-    return o.call ? applyManagerCall(world, built, day, o.call, ids) : built
-  }
-  const played = new Set<string>()
-  let myGame: MyGameReport | null = null
-  for (const g of s.games[s.day]) {
-    const home = side(g.home), away = side(g.away)
-    const unavailable = world.status[id].injury !== null
-    const condition: Record<string, number> = {}
-    for (const t of [home, away]) for (const p of [...t.lineup.map(x => x.player), ...t.bench, t.startingPitcher, ...t.bullpen]) {
-      const st = world.status[p.id]
-      condition[p.id] = conditionDelta(rng, st.fatigue, st.adaptDays)
-    }
-    const result = simulateGame({ home, away, weather: INDOOR, postseason: false, condition }, rng)
-    g.runs = [result.homeRuns, result.awayRuns]
-    afterGame(world, result, new Set([home.startingPitcher.id, away.startingPitcher.id]), day, rng)
-    for (const x of appeared(result)) played.add(x)
-    if (g.home !== s.mine && g.away !== s.mine) continue
-    const mine = g.home === s.mine ? home : away, ran = appeared(result).has(id)
-    if (ran) {
-      s.stat.g++
-      if (mine.lineup.some(x => x.player.id === id) || mine.startingPitcher.id === id) s.stat.gs++
-      if (result.batting[id]) addBatting(s.stat.bat, result.batting[id])
-      if (result.pitching[id]) addPitching(s.stat.pitch, result.pitching[id])
-    }
-    const spot = mySpot(world, mine, result, unavailable)
-    if (ran) grow(world, spot.pos)
-    myGame = { level: 'MLB', home: aflTeamId(g.home), away: aflTeamId(g.away), homeRuns: result.homeRuns, awayRuns: result.awayRuns, innings: result.innings, weather: INDOOR, postponed: false, played: ran, bat: result.batting[id] ?? null, pitch: result.pitching[id] ?? null, ...spot }
-  }
-  if (endOfDay(world, played, s.rosters.flat()).myRecovered) onRecovery(world)
+  const rng = worldRng(world), day = aflGameDay(world)
+  const myGame = playTournamentDay(world, rng, {
+    games: s.games[s.day], mine: s.mine, day, stat: s.stat, allIds: s.rosters.flat(), rosters: i => s.rosters[i], teamId: aflTeamId, call: o.call, mySide: o.mySide,
+    onMyGame: (spot, ran) => { if (ran) grow(world, spot.pos) },
+  })
   s.day++
   const seed = () => aflStandings(s).map(r => r.team)
   if (s.day === AFL.games) {

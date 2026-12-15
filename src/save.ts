@@ -3,6 +3,7 @@ import { myAgent } from './career/agents'
 import { OFFSEASON } from './career/rules'
 import { buildSchedule } from './career/schedule'
 import { createRng } from './sim/rng'
+import { isObj } from './util'
 
 export interface KeyValueStore { getItem(k: string): string | null; setItem(k: string, v: string): void; removeItem(k: string): void }
 export const SAVE_KEY = 'baseball-career-save'
@@ -15,7 +16,6 @@ export const SAVE_MESSAGES = {
 }
 export type LoadResult = { ok: true; world: World } | { ok: false; reason: 'invalid' | 'version' }
 
-const isObj = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x)
 
 /** 일정은 scheduleSeed로 다시 만들 수 있어 저장하지 않는다. */
 export function toJson(world: World): string {

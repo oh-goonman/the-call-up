@@ -1,4 +1,4 @@
-import { TEAMS } from '../../data/teams'
+import { teamById } from '../../data/teams'
 import type { Ctx } from '../app'
 import { h, table } from '../dom'
 import { dropdown } from '../dropdown'
@@ -8,7 +8,7 @@ import { currentMonth, scheduleMonths, scheduleRows, type ScheduleRow } from '..
 
 let month: number | null = null // 고르지 않았으면 이번 달
 
-const name = (id: string) => TEAMS.find(t => t.id === id)!.nameKo
+const name = (id: string) => teamById(id).nameKo
 
 export function renderSchedule(ctx: Ctx): HTMLElement {
   const w = ctx.world!

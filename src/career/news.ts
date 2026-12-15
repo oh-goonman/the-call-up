@@ -1,10 +1,12 @@
-import { TEAMS, teamDisplayName } from '../data/teams'
+import { TEAMS, teamDisplayName, teamById } from '../data/teams'
 import type { Position } from '../sim/types'
 import { npcOf, type NpcRole } from '../npc/state'
 import { weekDate } from './agenda'
 import { POSITION_KO } from './rules'
 import { dateOfDay } from './schedule'
 import { addNews, clubKey, type Clauses, type Contract, type NewsItem, type World } from './world'
+import { byId } from '../util'
+import { mlbPct } from './standings'
 
 export const posKo = (p: Position): string => (p === 'P' ? '투수' : POSITION_KO[p])
 
@@ -83,10 +85,9 @@ export function postSeasonResult(world: World): void {
   const ps = world.postseason
   if (!ps?.champion) return
   const name = (id: string) => teamDisplayName(id, 'MLB')
-  const pct = (id: string) => { const s = world.standings[clubKey(id, 'MLB')]; return s.w + s.l ? s.w / (s.w + s.l) : 0 }
-  const rows = (league: 'AL' | 'NL') => TEAMS.filter(t => t.league === league).map(t => t.id).sort((a, b) => pct(b) - pct(a) || (a < b ? -1 : 1))
+  const rows = (league: 'AL' | 'NL') => TEAMS.filter(t => t.league === league).map(t => t.id).sort((a, b) => mlbPct(world, b) - mlbPct(world, a) || byId(a, b))
   const record = (id: string) => { const s = world.standings[clubKey(id, 'MLB')]; return `${s.w}승 ${s.l}패` }
-  const mine = world.me.teamId, myLeague = TEAMS.find(t => t.id === mine)!.league
+  const mine = world.me.teamId, myLeague = teamById(mine).league
   const champs = ps.series.filter(s => s.round === 'CS' && s.winner).map(s => `${s.league} 우승: ${name(s.winner!)}`)
   const table = (league: 'AL' | 'NL') => ({ head: `${league} 최종 순위`, lines: rows(league).map((id, i) => `${i + 1}위 ${name(id)} ${record(id)}`) })
   const order = myLeague === 'AL' ? (['AL', 'NL'] as const) : (['NL', 'AL'] as const)

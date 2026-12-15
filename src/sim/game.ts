@@ -5,6 +5,8 @@ import type { GamePlan } from './plan'
 import { resolvePa } from './pa'
 import type { Weather } from './weather'
 import type { Env } from './env'
+import { clamp } from '../util'
+import { keysOf } from '../util'
 
 /** 1루 주자가 타석마다 2루를 훔치려 들 확률. 주력이 double만큼 오를 때마다 두 배가 된다 */
 const STEAL = { base: 0.022, aggr: 0.1, double: 12, max: 0.33, speed: 50 }
@@ -74,7 +76,6 @@ export function effectiveFielding(p: Player, pos: Exclude<Position, 'P'>): numbe
   return Math.round(p.posSkill ? (p.bat.fielding * p.posSkill[pos]) / 100 : p.bat.fielding * 0.3)
 }
 
-const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x))
 
 export const earnedRuns = (p: PitchingLine): number => p.r - (p.ur ?? 0)
 /** 처리할 수 있던 타구를 놓칠 확률. fielding은 포지션 숙련도를 곱한 값 */
@@ -142,7 +143,7 @@ export function simulateGame(input: GameInput, rng: Rng): GameResult {
   const faced = new Map<string, number>()
   const charged = new Map<string, Player>() // 주자 id → 그 주자를 내보낸 투수
   const usedPitchers = new Set<string>([home.pitcher.id, away.pitcher.id])
-  const s1Keys = Object.keys(PITCHER_STYLES.s1) as PitcherStyles['s1'][]
+  const s1Keys = keysOf(PITCHER_STYLES.s1)
   const guess = new Map<string, PitcherStyles['s1']>()
   for (const p of [...home.order, ...home.bench, ...away.order, ...away.bench])
     if (p.batStyles.s2 === 'guess') guess.set(p.id, pick(rng, s1Keys))

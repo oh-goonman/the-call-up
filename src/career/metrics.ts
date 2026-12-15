@@ -1,6 +1,7 @@
 import { earnedRuns, type BattingLine, type PitchingLine } from '../sim/game'
 import { LEVELS, TEAMS, type Level } from '../data/teams'
 import { clubKey, type StatLine, type World } from './world'
+import { clamp } from '../util'
 
 /** 성적에서 계산하는 지표와 평가 점수(−4~4). 레벨 평균과 견준다. */
 export type Baseline = { woba: number; era: number; fipc: number; err?: number }   // err: 수비 기회당 실책(예전 저장에는 없다)
@@ -9,7 +10,6 @@ export const DEFAULT_BASE = { woba: 0.318, era: 4.3, fipc: 3.15, err: 0.03 }
 const FULL_PA = 20000, FULL_OUTS = 15000, FULL_CHANCES = 10000
 
 const n = (x: number | undefined): number => x ?? 0
-const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x))
 const div = (a: number, b: number): number => (b ? a / b : 0)
 
 const singles = (b: BattingLine) => b.h - b.d - b.t - b.hr

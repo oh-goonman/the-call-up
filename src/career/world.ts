@@ -2,7 +2,7 @@ import type { RoleState, Plan, Role, Why } from './role'
 import type { Goal } from './goal'
 import type { AflRecord, AflState } from './afl'
 import { createRng, hashSeed, pick, rngFromState, type Rng } from '../sim/rng'
-import { LEVELS, TEAMS, teamDisplayName, type Level } from '../data/teams'
+import { LEVELS, TEAMS, teamDisplayName, type Level, teamById } from '../data/teams'
 import type { BatRating, FieldPosition, PitchRating, Player } from '../sim/types'
 import type { BattingLine, PitchingLine } from '../sim/game'
 import { createMyPlayer, extraPlayers, generatePlayer, type MyPlayerInput } from './generate'
@@ -305,8 +305,8 @@ export function createWorld(input: { seed: number; me: MyPlayerInput; teamId?: s
   if (input.teamId && entry.kind !== 'draft' && !offer) throw new Error('제안하지 않은 구단입니다')
   if (offer) entry.bonusK = offer.bonusK
   const draftOrder = initialDraftOrder(input.seed, id => teamStrength(players, clubs, id))
-  const team = entry.kind === 'draft' ? TEAMS.find(t => t.id === draftOrder[(entry.pick - 1) % TEAMS.length])!
-    : offer ? TEAMS.find(t => t.id === offer.teamId)! : randomTeam
+  const team = entry.kind === 'draft' ? teamById(draftOrder[(entry.pick - 1) % TEAMS.length])
+    : offer ? teamById(offer.teamId) : randomTeam
   const key = clubKey(team.id, level)
   const agent = myAgent(input.seed)
   const isP = me.position === 'P'

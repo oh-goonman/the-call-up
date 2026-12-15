@@ -11,6 +11,7 @@ import { activeRole, type Role } from './role'
 import { hitterValue, overall, pitcherValue } from './overall'
 import { BACKUP_GAP, DECLINED_BENCH_EVERY, GAME_SKILL_CAP, REPS_EVERY, ROTATION_SIZE, TRUST_BONUS_MAX, LINEUP_FORM_WEIGHT, REST, REST_PLAN } from './rules'
 import { clubKey, type ClubKey, type UsageMod, type World } from './world'
+import { isObj } from '../util'
 
 export const REST_FATIGUE = 90
 const FILL_ORDER: FieldPosition[] = ['C', 'SS', 'CF', '2B', '3B', 'RF', 'LF', '1B']
@@ -279,7 +280,6 @@ export function managerOptions(world: World, side: TeamGameSide, day: number, id
   return { benchIds, starterIds }
 }
 
-const isObj = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x)
 
 /** LLM 계획의 id 목록을 교체 뒤 로스터에 맞게 정리한다. 모양이 깨진 값은 남겨서 validatePlan이 버리게 한다. */
 function trimPlan(raw: unknown, roster: PlanRoster): unknown {

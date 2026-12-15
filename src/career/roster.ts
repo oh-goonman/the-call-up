@@ -2,6 +2,7 @@ import { LEVELS, TEAMS } from '../data/teams'
 import { overall } from './overall'
 import { ACTIVE_SIZE, ARB_MIN_SERVICE, CONSENT_SERVICE_YEARS, IL_LONG_DAYS, IL_MIN_DAYS, OPTION_MINOR_DAYS, OPTION_YEARS, PITCHER_COUNT, ROSTER_FORTY, SERVICE_DAYS_PER_YEAR, SUPER_TWO_SHARE } from './rules'
 import { clubKey, clubOf, type PlayerStatus, type World } from './world'
+import { byId } from '../util'
 
 export const serviceYears = (st: PlayerStatus): number => Math.floor(st.mlbDays / SERVICE_DAYS_PER_YEAR)
 /** 슈퍼 투 기준선: 40인의 서비스 2년차 mlbDays 상위 22%의 마지막 값. 대상이 없으면 Infinity. */
@@ -147,7 +148,6 @@ export function settleSeason(world: World): void {
 }
 
 const isP = (world: World, id: string): boolean => world.players[id].position === 'P'
-const byId = (a: string, b: string): number => (a < b ? -1 : 1)
 
 /** 같은 종류의 부상 없는 마이너 최고 선수(웨이버 대기자 제외, 내 선수는 includeMe일 때 AAA에 있으면 포함)와 그 클럽. AAA부터 아래로(aaaOnly면 AAA만) 찾고, 야수는 `position`이 있으면 같은 포지션을 먼저 찾는다. */
 export function bestMinor(world: World, teamId: string, pitcher: boolean, position?: string, aaaOnly = false, includeMe = false): { id: string; club: string[] } | null {

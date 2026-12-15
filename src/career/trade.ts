@@ -8,8 +8,9 @@ import { NEG_TRUST_VETO, OFFSEASON, TRADE_DEADLINE, TRADE_MARGIN, TRADES_PER_CHE
 import { dateOfDay } from './schedule'
 import { addNews, clubKey, clubOf, worldRng, type World } from './world'
 import { refsOf } from './news'
+import { byId } from '../util'
+import { mlbPct } from './standings'
 
-const byId = (a: string, b: string): number => (a < b ? -1 : 1)
 const PARTNERS = 3
 const sameKind = (a: Player, b: Player) => (a.position === 'P') === (b.position === 'P') && (a.position === 'P' || a.position === b.position)
 const idle = (world: World, id: string) => !world.waivers.some(w => w.id === id) && world.status[id].il === null && !world.status[id].rule5
@@ -86,8 +87,7 @@ export function tradeMe(world: World): { to: string; swapped: string; pending?: 
   const id = world.me.playerId, me = world.players[id]
   if (!canTradeMe(world)) return null
   const k = clubOf(world, id), mine = world.me.teamId, lv = k.slice(k.lastIndexOf(':') + 1) as Level
-  const pct = (t: string) => { const s = world.standings[clubKey(t, 'MLB')]; return s.w + s.l ? s.w / (s.w + s.l) : 0 }
-  const teams = TEAMS.map(t => t.id).filter(t => t !== mine).sort((a, b) => pct(b) - pct(a) || byId(a, b))
+  const teams = TEAMS.map(t => t.id).filter(t => t !== mine).sort((a, b) => mlbPct(world, b) - mlbPct(world, a) || byId(a, b))
   for (const y of teams) {
     const gap = (b: string) => teamValue(world, y, b) - teamValue(world, y, id)
     const bs = world.clubs[clubKey(y, lv)].filter(b => idle(world, b) && world.status[b].injury === null && sameKind(me, world.players[b])

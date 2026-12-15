@@ -1,7 +1,7 @@
 import { fromJson, hasSave, loadWorld, SAVE_KEY, SAVE_MESSAGES } from '../../save'
 import type { Ctx } from '../app'
 import { ask } from '../ask'
-import { h } from '../dom'
+import { cell, h } from '../dom'
 import { emblem, nationEmblem } from '../emblem'
 import { saveSummary } from '../format'
 
@@ -17,7 +17,6 @@ function savedInfo(ctx: Ctx): HTMLElement {
     if (!r) return
     if (!r.ok) return box.append(h('p', { className: 'note' }, SAVE_MESSAGES[r.reason]), remove())
     const s = saveSummary(r.world)
-    const cell = (label: string, ...body: (Node | string)[]) => h('div', {}, h('dt', {}, label), h('dd', {}, ...body))
     box.append(h('h3', {}, '저장된 게임'), h('dl', { className: 'summary' },
       cell('선수', s.player), cell('소속', ...(s.nation ? [nationEmblem(s.nation)] : r.world.me.retired || r.world.me.freeAgent ? [] : [emblem(s.teamId)]), s.team), cell('시점', s.when)), remove())
   })

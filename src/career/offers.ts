@@ -8,6 +8,7 @@ import { overall } from './overall'
 import { INTL_BONUS_MAX_K, INTL_BONUS_MIN_K, TEAM_BUDGET_BASE_K, TEAM_BUDGET_SPREAD } from './rules'
 import type { MyPlayerInput } from './generate'
 import { buildLeague, clubKey, type ClubKey, type Entry, type World } from './world'
+import { clamp } from '../util'
 
 /** rank: 메이저 전력 순위(1이 가장 강함). bat·arm: 메이저 야수·투수의 평균 종합. rival: 넘어야 할 선수의 종합(야수는 같은 포지션 최고, 투수는 선발 다섯째). 없으면 null */
 export type Offer = { teamId: string; bonusK: number; rank: number; bat: number; arm: number; rival: number | null }
@@ -19,7 +20,6 @@ export const teamStrength = (players: Players, clubs: Clubs, teamId: string, pit
   return ids.reduce((s, id) => s + overall(players[id]), 0) / ids.length
 }
 
-const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x))
 
 /** 내 포지션이 얇고 자금이 넉넉한 구단일수록, 좋은 선수는 강팀에게서도 제안을 받는다 */
 export function offersFor(seed: number, me: Player, entry: Entry, level: Level, players: Players, clubs: Clubs, count = 3): Offer[] {

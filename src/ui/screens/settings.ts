@@ -6,6 +6,7 @@ import { TASKS } from '../../llm/settings'
 import type { Provider, TaskKind } from '../../llm/route'
 import { settingsErrors } from '../format'
 import type { LlmSettings } from '../../llm/settings'
+import { keysOf } from '../../util'
 
 const TASK_KO: Record<TaskKind, string> = { manager: '감독', front: '프런트', coach: '코치', medical: '메디컬', media: '미디어·팬' }
 const WHO_KO: Record<Provider | 'rules', string> = { gemini: 'Gemini', local: '로컬 7B', rules: '규칙' }
@@ -20,7 +21,7 @@ function llmPanel(ctx: Ctx): HTMLElement {
   return h('section', {}, h('h3', {}, 'LLM'),
     h('label', {}, h('input', { type: 'checkbox', checked: d.enabled, onchange: (e: Event) => { d.enabled = (e.target as HTMLInputElement).checked } }), ' LLM 사용(끄면 모든 결정이 규칙으로 처리됩니다)'),
     ...TASKS.map(t => h('div', { className: 'field' }, h('span', {}, `${TASK_KO[t]} 담당`),
-      dropdown(`${TASK_KO[t]} 담당`, (Object.keys(WHO_KO) as (Provider | 'rules')[]).map(k => ({ value: k, label: WHO_KO[k] })), d.assign[t], v => { d.assign[t] = v as Provider | 'rules' }))),
+      dropdown(`${TASK_KO[t]} 담당`, keysOf(WHO_KO).map(k => ({ value: k, label: WHO_KO[k] })), d.assign[t], v => { d.assign[t] = v as Provider | 'rules' }))),
     text('Gemini API 키', () => d.geminiKey, v => { d.geminiKey = v }, 'password'),
     text('Gemini 모델', () => d.geminiModel, v => { d.geminiModel = v }),
     text('Gemini 호출 간격(ms)', () => String(d.geminiMinIntervalMs), v => { d.geminiMinIntervalMs = v.trim() === '' ? Number.NaN : Number(v) }),

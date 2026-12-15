@@ -41,8 +41,8 @@ import { addToForty, canSendDown, optionsLeft, syncForty } from './roster'
 import { announceAwards } from './awards'
 import { fromRole, ownerMap, playerLabel, postByClub } from './news'
 import { addNews, clubKey, freshStatus, statOf, worldRng, type World } from './world'
+import { clamp } from '../util'
 
-const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x))
 export { perfBonus }
 const me = (w: World): Player => w.players[w.me.playerId]
 

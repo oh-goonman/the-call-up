@@ -7,10 +7,10 @@ import { FIELD_POSITIONS } from './generate'
 import { ELIGIBLE_SKILL, type FieldPosition, type Player } from '../sim/types'
 import { POSITION_KO, TRAIN_SKILL_GAIN } from './rules'
 import { addNews, clubKey, type Boost, type MyAction, type Rating, type World } from './world'
+import { clamp } from '../util'
 
 const BAT_KEYS: Rating[] = ['contact', 'power', 'eye', 'speed', 'fielding', 'arm']
 const PITCH_KEYS: Rating[] = ['velocity', 'stuff', 'movement', 'control', 'stamina']
-const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x))
 
 const me = (w: World): Player => w.players[w.me.playerId]
 

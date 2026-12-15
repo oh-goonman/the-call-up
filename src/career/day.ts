@@ -21,6 +21,7 @@ import { accrueDay } from './roster'
 import { streakOf, updateForm } from './streak'
 import { conditionDelta, midpointDays, pitcherRest, rollInjury } from './status'
 import { addBatting, addNews, addPitching, clubKey, emptyStat, statOf, worldRng, type ClubKey, type World, type SeasonLine } from './world'
+import { clamp } from '../util'
 
 export type MyGameReport = {
   post?: true            // 마이너 포스트시즌 경기: 정규시즌 기록에 넣지 않는다
@@ -33,7 +34,6 @@ export type MyGameReport = {
 type MySpot = { started: boolean; slot: number | null; pos?: FieldPosition | 'DH'; role: 'SP' | 'RP' | null; unavailable: boolean }
 export type DayReport = { dayIndex: number; games: number; postponed: number; myGame: MyGameReport | null; myGame2?: MyGameReport; myInjury: InjurySpec | null; myRecovered: boolean }
 
-const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x))
 const sidePlayers = (s: TeamGameSide) => [...s.lineup.map(x => x.player), ...s.bench, s.startingPitcher, ...s.bullpen]
 export const appeared = (r: GameResult) => new Set([...Object.keys(r.batting), ...Object.keys(r.pitching)])
 

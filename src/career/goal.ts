@@ -2,6 +2,7 @@ import type { FieldPosition } from '../sim/types'
 import { LEVEL_MEAN } from './generate'
 import { overall } from './overall'
 import type { World } from './world'
+import { keysOf } from '../util'
 
 /** 육성 목표: 구단이 앞으로 맡기려는 자리. 포지션 하나면 그 선수의 전문이다 */
 export type Goal = 'C' | '1B' | '2B' | '3B' | 'SS' | 'CF' | 'DH' | 'corner' | 'keystone' | 'infield' | 'cornerOF' | 'outfield' | 'utility' | 'starter' | 'reliever'
@@ -23,7 +24,7 @@ export const GOAL_POS: Record<Goal, FieldPosition[]> = {
 export function widenGoal(goal: Goal, extra: FieldPosition[]): Goal {
   if (extra.every(x => GOAL_POS[goal].includes(x))) return goal
   const need = [...GOAL_POS[goal], ...extra]
-  return (Object.keys(GOAL_POS) as Goal[]).filter(g => need.every(x => GOAL_POS[g].includes(x)))
+  return keysOf(GOAL_POS).filter(g => need.every(x => GOAL_POS[g].includes(x)))
     .sort((a, b) => GOAL_POS[a].length - GOAL_POS[b].length)[0] ?? goal
 }
 

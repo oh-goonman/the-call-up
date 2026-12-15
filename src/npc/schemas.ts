@@ -4,8 +4,8 @@ import type { ManagerCall } from '../career/lineup'
 import type { PositionCandidate } from '../career/positions'
 import type { InjurySpec, Rating } from '../career/world'
 import type { JsonSchema } from '../llm/types'
+import { isObj } from '../util'
 
-const isObj = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x)
 const isInt = (x: unknown): x is number => typeof x === 'number' && Number.isInteger(x)
 const LINE_MAX = 80
 const lineProp = { type: 'string', description: '한국어 한 문장 대사(80자 이내)' }
