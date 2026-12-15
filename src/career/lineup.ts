@@ -1,5 +1,6 @@
 import { LEVELS, type Level } from '../data/teams'
 import { inMinorPost } from './minor-post'
+import { createRng, hashSeed } from '../sim/rng'
 import { canPlayAt, effectiveFielding, type LineupSpot, type TeamGameSide } from '../sim/game'
 import { defaultPlan, validatePlan, type GamePlan, type PlanRoster } from '../sim/plan'
 import { ELIGIBLE_SKILL, type FieldPosition, type Player } from '../sim/types'
@@ -8,7 +9,7 @@ import { absDay, clubLog } from './form'
 import { levelOf, perfBonus, recentBonus } from './perf'
 import { activeRole, type Role } from './role'
 import { hitterValue, overall, pitcherValue } from './overall'
-import { BACKUP_GAP, DECLINED_BENCH_EVERY, GAME_SKILL_CAP, REPS_EVERY, ROTATION_SIZE, TRUST_BONUS_MAX, LINEUP_FORM_WEIGHT } from './rules'
+import { BACKUP_GAP, DECLINED_BENCH_EVERY, GAME_SKILL_CAP, REPS_EVERY, ROTATION_SIZE, TRUST_BONUS_MAX, LINEUP_FORM_WEIGHT, REST } from './rules'
 import { clubKey, type UsageMod, type World } from './world'
 
 export const REST_FATIGUE = 90
@@ -70,9 +71,16 @@ function repsSpot(world: World, ids: string[], teamId: string): FieldPosition | 
   return others.reduce((a, b) => (last(b) < last(a) ? b : a))
 }
 
+/** 피로 때문에 감독이 그날 이 야수를 쉬게 하는지. 90까지 확률이 오르고, 같은 날에는 늘 같은 답이다 */
+export function resting(world: World, ids: string[], p: Player, day: number): boolean {
+  const f = world.status[p.id].fatigue
+  const from = p.id === world.me.playerId && myRole(world, ids)?.role === 'core' ? REST.core : p.position === 'C' ? REST.catcher : REST.from
+  return f >= REST_FATIGUE || (f > from && createRng(hashSeed(world.seed, 'rest', p.id, world.year, day)).next() < (f - from) / (REST_FATIGUE - from))
+}
+
 /** 전력 핵심 야수는 지친 날과 극심한 부진이 아니면 선발이다 */
-const guaranteed = (world: World, ids: string[]): boolean => myRole(world, ids)?.role === 'core'
-  && world.status[world.me.playerId].fatigue < REST_FATIGUE && perfBonus(world, world.me.playerId) > -2
+const guaranteed = (world: World, ids: string[], day: number): boolean => myRole(world, ids)?.role === 'core'
+  && !resting(world, ids, world.players[world.me.playerId], day) && perfBonus(world, world.me.playerId) > -2
 
 /** 내 클럽 라인업에 그날 적용되는 출전 조정. 다른 클럽이나 올스타면 모두 꺼진 값 */
 export function usageOn(world: World, ids: string[], teamId: string, day: number) {
@@ -124,7 +132,8 @@ export function buildSideFrom(world: World, ids: string[], teamId: string, day: 
   const healthy = hit.filter(p => !injured(p))
   const myId = world.me.playerId, use = usageOn(world, ids, teamId, day)
   const sitsMe = sitsToday(world, teamId, day) || use.sit
-  let pool = healthy.filter(p => st(p).fatigue < REST_FATIGUE && !(sitsMe && p.id === myId))
+  const tired = new Set(healthy.filter(p => resting(world, ids, p, day)))
+  let pool = healthy.filter(p => !tired.has(p) && !(sitsMe && p.id === myId))
   if (pool.length < 9) pool = [...pool, ...sortBy(healthy.filter(p => !pool.includes(p)), p => -st(p).fatigue)]
   if (pool.length < 9) pool = [...pool, ...sortBy(hit.filter(injured), p => -st(p).injury!.daysLeft)]
   if (pool.length < 9) throw new Error(`야수가 9명 미만입니다: ${teamId}`)
@@ -137,7 +146,7 @@ export function buildSideFrom(world: World, ids: string[], teamId: string, day: 
   // 감독은 다 익힌 내 주 포지션을 숙련도로 깎아 보지 않는다(AI 선수는 100에서 시작한다)
   const glove = (p: Player, pos: FieldPosition) =>
     p.id === myId && p.position === pos && (p.posSkill?.[pos] ?? 0) >= GAME_SKILL_CAP ? p.bat.fielding : effectiveFielding(p, pos)
-  const must = use.start || (!sitsMe && guaranteed(world, ids)) ? healthy.find(p => p.id === myId) : undefined
+  const must = use.start || (!sitsMe && guaranteed(world, ids, day)) ? healthy.find(p => p.id === myId) : undefined
   if (must && !pool.includes(must)) pool = [...pool, must]
 
   const mine = pool.find(p => p.id === myId && st(p).fatigue < REST_FATIGUE && !injured(p))
@@ -166,7 +175,7 @@ export function buildSideFrom(world: World, ids: string[], teamId: string, day: 
   const batting = [lead, rest[1], rest[0], ...rest.slice(2)]
   const lineup = moveTo(batting, myId, batting.findIndex(s => s.player.id === myId) + use.delta)
   const used = new Set(lineup.map(s => s.player.id))
-  const bench = [...healthy.filter(p => !used.has(p.id) && st(p).fatigue < REST_FATIGUE), ...healthy.filter(p => !used.has(p.id) && st(p).fatigue >= REST_FATIGUE)]
+  const bench = healthy.filter(p => !used.has(p.id) && !tired.has(p)) // 쉬는 선수는 대타로도 내지 않는다
 
   // ---- 투수
   const pit = all.filter(p => p.position === 'P')
@@ -240,7 +249,7 @@ export function managerOptions(world: World, side: TeamGameSide, day: number, id
   const sitsMe = sitsToday(world, side.teamId, day) || use.sit
   const benchIds = side.bench.filter(p => {
     const st = world.status[p.id]
-    return !st.injury && st.fatigue < REST_FATIGUE && !(sitsMe && p.id === myId)
+    return !st.injury && (p.position === 'P' ? st.fatigue < REST_FATIGUE : !resting(world, club, p, day)) && !(sitsMe && p.id === myId)
   }).map(p => p.id)
   const forced = use.start && side.startingPitcher.id === myId && world.status[myId].availableFromDay <= day && !world.status[myId].injury
   const starterIds = forced ? [myId] : rotationOf(world, club, use.pen && !use.start ? myId : undefined) // buildSideFrom과 같아야 불펜과 겹치지 않는다
@@ -282,7 +291,7 @@ export function applyManagerCall(world: World, side: TeamGameSide, day: number, 
   const sub = (id: string) => side.bench.find(p => p.id === id)!
   const { swaps } = call // 하나라도 어긋나면 교체 전체를 버린다
   const ok = new Set(swaps.map(s => s.outId)).size === swaps.length && new Set(swaps.map(s => s.inId)).size === swaps.length
-    && !((use.start || guaranteed(world, clubIds(world, side, ids)) || repsSpot(world, clubIds(world, side, ids), side.teamId) !== null) && swaps.some(s => s.outId === myId))
+    && !((use.start || guaranteed(world, clubIds(world, side, ids), day) || repsSpot(world, clubIds(world, side, ids), side.teamId) !== null) && swaps.some(s => s.outId === myId))
     && swaps.every(s => benchIds.includes(s.inId) && spot(s.outId) !== undefined && canPlayAt(sub(s.inId), spot(s.outId)!.position))
   if (ok) {
     lineup = lineup.map(x => { const s = swaps.find(w => w.outId === x.player.id); return s ? { ...x, player: sub(s.inId) } : x })

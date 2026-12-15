@@ -12,6 +12,7 @@ import { clubKey, type World } from '../../src/career/world'
 import { teamDisplayName, TEAMS } from '../../src/data/teams'
 import { npcOf } from '../../src/npc/state'
 import { fromJson, toJson } from '../../src/save'
+import { addRisk } from '../../src/career/medical'
 import { newWorld, pitcherInput, strongMe } from './fixtures'
 
 const D = ruleDecisions
@@ -293,6 +294,7 @@ test('부상으로 멈추면 부상 항목이 있는 저녁 일정이 생긴다'
   let w = newWorld(1), stoppedFor = ''
   for (let seed = 1; seed <= 20 && stoppedFor !== 'injury'; seed++) {
     w = strongMe(newWorld(seed)) // 벤치에만 있으면 다칠 일이 없다
+    addRisk(w, 20, 400)
     while (stoppedFor !== 'injury' && w.phase === 'season') {
       delete w.agenda
       const r = await fastAgenda(w, 'seasonEnd', D)

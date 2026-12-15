@@ -10,7 +10,7 @@ import { adjustTrust, noteFront, remember } from '../npc/state'
 import type { Decisions } from './decisions'
 import { finishMinorPost, playDay, type DayReport } from './day'
 import { inningsText, recordGame } from './form'
-import { applyManagerCall, buildSide, buildSideFrom, managerOptions, secondSide, snapshotSide, type ManagerCall, type SideSnapshot } from './lineup'
+import { applyManagerCall, buildSide, buildSideFrom, managerOptions, resting, secondSide, snapshotSide, type ManagerCall, type SideSnapshot } from './lineup'
 import { hitterValue } from './overall'
 import { isTurning, notMine, stopEvent, type CareerEvent } from './events'
 import { nextDraftOrder, runAmateurDraft } from './draft'
@@ -36,7 +36,7 @@ import { pursueTrade, reviewTalk, tradeTalk } from './front-talks'
 import { queueChat } from './chat'
 import { eventGame, eventSide, inEvent } from './event-day'
 import { coachTalks, longSlump, managerTalks, mediaTalks, openTalks } from './talks'
-import { AGENT_EXTEND_DAY, CBT_HARD_OVER_K, CBT_THRESHOLD_K, GM_INTERVAL_DAYS, IL_LONG_DAYS, POSITION_KO, SEPTEMBER } from './rules'
+import { AGENT_EXTEND_DAY, AUTO_REST_FATIGUE, CBT_HARD_OVER_K, CBT_THRESHOLD_K, GM_INTERVAL_DAYS, IL_LONG_DAYS, POSITION_KO, SEPTEMBER } from './rules'
 import { dateOfDay, weatherFor, type ScheduledGame } from './schedule'
 import { addPopularity } from './style'
 import { applyAction, pruneEffects, validateAction, weakestRatings } from './training'
@@ -142,8 +142,11 @@ export async function askLineup(world: World, decisions: Decisions): Promise<{ c
   const two = !event && todaysGames(world).filter(x => !weatherFor(world.seed, world.year, world.dayIndex, x.g, x.makeup, world.calendar).rain).length > 1
   const second = two ? secondSide(world, final, r, day) : undefined
   const mine = spot(final)
-  const template = second ? `1차전: ${mine ?? '벤치에서 대기합니다.'}\n2차전: ${spot(second) ?? '벤치에서 대기합니다.'}`
-    : mine ? (mine === '선발로 나갑니다.' ? '오늘 ' : '오늘은 ') + mine : '오늘은 벤치에서 대기합니다.'
+  const myself = world.players[me.playerId]
+  const benched = myself.position !== 'P' && !world.status[me.playerId].injury && resting(world, ids ?? world.clubs[clubKey(me.teamId, me.level)], myself, day)
+    ? '피로가 쌓여 벤치에서 쉽니다.' : '벤치에서 대기합니다.'
+  const template = second ? `1차전: ${mine ?? benched}\n2차전: ${spot(second) ?? benched}`
+    : mine ? (mine === '선발로 나갑니다.' ? '오늘 ' : '오늘은 ') + mine : `오늘은 ${benched}`
   return { call: r, side: final, ...(second && { second }), event: { kind: 'npc', text: template } }
 }
 
@@ -338,7 +341,7 @@ export async function fastForward(world: World, mode: FastMode, decisions: Decis
     if (isFreeAgent(world) && faOffers(world).length) return { days, stoppedFor: 'offer', events }
     const hasGame = todaysGame(world) !== null
     let action: MyAction = world.status[world.me.playerId].injury ? { kind: 'rest' } : hasGame ? world.me.routine.gameDay : world.me.routine.offDay
-    if (validateAction(world, action) !== null) action = { kind: 'rest' }
+    if (world.status[world.me.playerId].fatigue >= AUTO_REST_FATIGUE || validateAction(world, action) !== null) action = { kind: 'rest' }
     ;({ events } = await stepDay(world, action, decisions, { fast: true }))
     days++
     if (days % 7 === 0) await new Promise(r => setTimeout(r)) // 브라우저가 화면을 그릴 틈을 준다

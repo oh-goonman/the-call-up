@@ -8,6 +8,7 @@ import type { ManagerCall, SideSnapshot } from '../lineup'
 import { addPopularity } from '../style'
 import { applyAction, validateAction } from '../training'
 import { npcOf } from '../../npc/state'
+import { AUTO_REST_FATIGUE } from '../rules'
 import { addNews, type MyAction, type World } from '../world'
 import { remember } from '../../npc/state'
 import { playAflDay } from '../afl'
@@ -49,7 +50,7 @@ export async function finishIntl(world: World, decisions: Decisions): Promise<Ca
     if (eventOver(world)) { events.push(...concludeEvent(world)); break }
     const hurt = world.status[id].injury !== null
     const routine = world.me.routine.gameDay
-    const r = await stepIntlDay(world, validateAction(world, routine) === null ? routine : { kind: 'rest' }, decisions, { quiet: true })
+    const r = await stepIntlDay(world, world.status[id].fatigue < AUTO_REST_FATIGUE && validateAction(world, routine) === null ? routine : { kind: 'rest' }, decisions, { quiet: true })
     if (!hurt && world.status[id].injury) {
       const items = itemsFromEvents(world, r.events)
       world.agenda = { year: world.year, dayIndex: world.dayIndex, stage: 'evening', planned: true, items, action: null, call: null, side: null, coached: false, report: r.report, intl: eventDay(world) - 1 }

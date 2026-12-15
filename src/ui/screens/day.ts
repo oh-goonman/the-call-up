@@ -308,5 +308,5 @@ export function renderDay(ctx: Ctx): HTMLElement {
     offseason ? null : h('section', {},
       h('h3', {}, '빠르게 넘기기'),
       h('div', { className: 'row' }, ...FAST.map(([m, t]) => h('button', { disabled: ctx.ui.busy || pendingFa || unfinished, onclick: () => ctx.fast(m) }, t))),
-      h('h3', {}, '루틴 (빠르게 넘길 때 쓰는 행동)'), routine('gameDay', '경기가 있는 날'), routine('offDay', '쉬는 날')))
+      h('h3', {}, '루틴 (빠르게 넘길 때 쓰는 행동, 피로 70 이상이면 휴식)'), routine('gameDay', '경기가 있는 날'), routine('offDay', '쉬는 날')))
 }
