@@ -261,15 +261,16 @@
         .row > button.primary { margin: 0 }
         /* 왼쪽 일정 줄과 오른쪽 버튼의 윗선·높이를 맞춘다 */
         ul.agenda button { min-height: 44px }
-        /* 하루 화면의 일정 목록과 내용 상자는 항목에 따라 커졌다 작아지지 않게 넉넉히 잡는다 */
-        .cols.day ul.agenda, .cols.day section.offer { box-sizing: border-box; min-height: 440px; margin: 0 }
+        /* 하루 화면의 일정 목록과 내용 상자는 높이를 고정하고, 넘치면 상자 안에서 스크롤한다 */
+        .cols.day ul.agenda, .cols.day section.offer { box-sizing: border-box; height: 440px; margin: 0; overflow-y: auto }
         /* 진행 버튼은 상자 바닥에 붙여 자리가 움직이지 않게 한다 */
         .cols.day section.offer { display: flex; flex-direction: column }
-        /* 협상 상자가 길어지면 일정 상자도 같이 늘인다 */
-        .cols.day { align-items: stretch }
+        .cols.day { align-items: start }
         .cols.day > div { display: flex; flex-direction: column }
-        .cols.day ul.agenda, .cols.day section.offer { flex: 1 0 auto }
-        .cols.day section.offer > .foot { margin-top: auto }
+        .cols.day ul.agenda, .cols.day section.offer { flex: none }
+        /* 진행 버튼은 내용이 길어도 상자 바닥에 붙어 보인다 */
+        .cols.day section.offer { padding-bottom: 0 }
+        .cols.day section.offer > .foot { position: sticky; bottom: 0; margin-top: auto; padding: 8px 0 14px; background: #fff }
         .cols.day ul.agenda { border: 1px solid var(--gray-200); border-radius: 16px; padding: 10px }
         .cols > div > button.primary:first-child { margin-top: 0 }
         input:not([type=checkbox]) { min-height: 38px; padding: 4px 10px; border-radius: 8px }
