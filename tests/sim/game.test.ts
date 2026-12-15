@@ -88,3 +88,24 @@ test('세부 기록의 합이 타자와 투수 쪽에서 같다', () => {
   expect(bat.lab).toBeGreaterThan(0); expect(pit.lab).toBeGreaterThan(0); expect(bat.gidp).toBeGreaterThan(0)
   expect(qs).toBeGreaterThan(0); expect(irs).toBeGreaterThan(0); expect(irs).toBeLessThan(ir)
 })
+
+/** 두 팀 타자의 주력을 speed로 맞춘 300경기의 도루 시도 수 */
+function attempts(speed: number, running?: { speed: number; mult: number }): number {
+  const r = createRng(11)
+  let n = 0
+  for (let i = 0; i < 300; i++) {
+    const home = makeSide(r, 'LAD'), away = makeSide(r, 'SF')
+    for (const s of [home, away]) for (const p of [...s.lineup.map(x => x.player), ...s.bench]) { p.bat.speed = speed; p.batStyles.s2 = 'guess'; delete p.batStyles.s5 }
+    const g = simulateGame({ home, away, weather: indoor, postseason: false, running }, r)
+    n += Object.values(g.batting).reduce((t, l) => t + l.sb + l.cs, 0)
+  }
+  return n
+}
+test('도루는 빠른 선수에게 몰린다: 느린 선수는 거의 뛰지 않는다', () => {
+  const slow = attempts(35), average = attempts(50), fast = attempts(75)
+  expect(average / slow).toBeGreaterThan(2)
+  expect(fast / average).toBeGreaterThan(3)
+})
+test('마이너는 그 레벨의 주력을 기준으로, 더 많이 뛴다', () => {
+  expect(attempts(35, { speed: 35, mult: 1.4 }) / attempts(50)).toBeGreaterThan(1.2)
+})

@@ -5,12 +5,16 @@ import type { GamePlan } from './plan'
 import { resolvePa } from './pa'
 import type { Weather } from './weather'
 
+/** 1루 주자가 타석마다 2루를 훔치려 들 확률. 주력이 double만큼 오를 때마다 두 배가 된다 */
+const STEAL = { base: 0.022, aggr: 0.1, double: 12, max: 0.33, speed: 50 }
+
 export type LineupSpot = { player: Player; position: Exclude<Position, 'P'> }
 export type TeamGameSide = {
   teamId: string; lineup: LineupSpot[]; bench: Player[]; startingPitcher: Player; bullpen: Player[]; plan: GamePlan
 }
 export type GameInput = {
   home: TeamGameSide; away: TeamGameSide; weather: Weather; postseason: boolean; condition?: Record<string, number>; streak?: Record<string, number>
+  running?: { speed: number; mult: number }   // 도루: 그 리그의 보통 주력과 시도 배수. 없으면 메이저
   innings?: number    // 정규 이닝(기본 9, 마이너 더블헤더 7)
   stopAfter?: number  // 이 이닝을 마치고 비로 멈춘다
   resume?: { inning: number; home: number; away: number; winner: string | null; loser: string | null } // 멈춘 곳부터 이어서
@@ -278,7 +282,8 @@ export function simulateGame(input: GameInput, rng: Rng): GameResult {
       // 도루
       if (bases[0] && !bases[1]) {
         const runner = bases[0]
-        const attempt = (0.04 + (b.plan.stealAggression / 100) * 0.1 + ((runner.bat.speed - 50) / 50) * 0.05) * s2Mod(runner, 'steal') * (BATTER_STYLES.s5[runner.batStyles.s5 ?? 'balanced'].pa?.steal ?? 1)
+        const eager = 2 ** ((runner.bat.speed - (input.running?.speed ?? STEAL.speed)) / STEAL.double) * s2Mod(runner, 'steal') * (BATTER_STYLES.s5[runner.batStyles.s5 ?? 'balanced'].pa?.steal ?? 1)
+        const attempt = Math.min(STEAL.max, (STEAL.base + (b.plan.stealAggression / 100) * STEAL.aggr) * eager * (input.running?.mult ?? 1))
         if (rng.next() < attempt) {
           bases[0] = null
           if (stealSuccess(runner)) { bases[1] = runner; bl(runner).sb++ } else { bl(runner).cs++; recordOut() }

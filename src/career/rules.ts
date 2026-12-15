@@ -244,6 +244,8 @@ export const AGENT_TIERS = [
   { title: '거물', minValueK: FA_STAR_VALUE_K, skill: 0.95, cap: 0.15, breakMult: 0.6, faOffers: 2, clauseOff: 0.8, trustOff: 0.6 },
 ] as const
 export const AGENT_FEE_PCT = 5
+/** 마이너에서는 메이저보다 많이 뛴다: 그 레벨 평균 주력을 보통으로 치고 도루 시도에 곱한다 */
+export const MINOR_RUNNING = 1.6
 /** 타격감·투구감. 경기 결과가 평소보다 좋으면 오르고 나쁘면 내린다. keep은 하루마다 남는 비율, gain은 기대보다 더 낸(덜 맞은) 1루타당 오르는 값 */
 export const FORM = {
   max: 5, minSample: 40,              // 평소 성적을 알 만큼의 타석·상대 타자
