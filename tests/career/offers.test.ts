@@ -40,3 +40,14 @@ test('첫 지명 순서는 전력이 약한 구단부터다', () => {
   const w = newWorld(1), power = (ids: string[]) => ids.reduce((s, t) => s + teamStrength(w.players, w.clubs, t), 0) / ids.length
   expect(power(w.draftOrder.slice(0, 10))).toBeLessThan(power(w.draftOrder.slice(-10)))
 })
+test('전력은 순위로, 타선·투수진은 메이저 평균 종합으로 보여 준다', () => {
+  const w = createWorld({ seed: 3, me: hitterInput })
+  const avg = (team: string, pitchers?: boolean) => {
+    const xs = w.clubs[clubKey(team, 'MLB')].filter(id => id !== w.me.playerId && (pitchers === undefined || (w.players[id].position === 'P') === pitchers)).map(id => overall(w.players[id]))
+    return xs.reduce((a, b) => a + b, 0) / xs.length
+  }
+  for (const o of entryOffers({ seed: 3, me: hitterInput })) {
+    expect([o.bat, o.arm]).toEqual([Math.round(avg(o.teamId, false)), Math.round(avg(o.teamId, true))])
+    expect(o.rank).toBe(1 + TEAMS.filter(t => avg(t.id) > avg(o.teamId)).length)
+  }
+}, 60000)

@@ -84,7 +84,7 @@ export function renderCreate(ctx: Ctx): HTMLElement {
         h('strong', {}, TEAMS.find(t => t.id === o.teamId)!.nameKo),
         h('span', {}, o.bonusK ? `계약금 ${formatSalary(o.bonusK)}` : '계약금 없음'),
         h('span', {}, `메이저 전력 ${o.rank}위 / ${TEAMS.length}팀`),
-        h('span', {}, o.rival === null ? '같은 포지션 경쟁자 없음' : `${isP ? '선발 5번째 투수' : '같은 포지션 경쟁자'} 종합 ${o.rival}`))))]
+        h('span', {}, `타선 종합 ${o.bat} · 투수진 종합 ${o.arm}`))))]
   }
   const positionKo = isP ? '투수' : POSITION_KO[i.position as Exclude<Position, 'P'>]
 

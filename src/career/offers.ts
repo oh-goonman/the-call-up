@@ -9,13 +9,13 @@ import { INTL_BONUS_MAX_K, INTL_BONUS_MIN_K, TEAM_BUDGET_BASE_K, TEAM_BUDGET_SPR
 import type { MyPlayerInput } from './generate'
 import { buildLeague, clubKey, type ClubKey, type Entry, type World } from './world'
 
-/** rank: 메이저 전력 순위. rival: 넘어야 할 선수의 종합(야수는 같은 포지션 최고, 투수는 선발 다섯째). 없으면 null */
-export type Offer = { teamId: string; bonusK: number; rank: number; rival: number | null }
+/** rank: 메이저 전력 순위(1이 가장 강함). bat·arm: 메이저 야수·투수의 평균 종합. rival: 넘어야 할 선수의 종합(야수는 같은 포지션 최고, 투수는 선발 다섯째). 없으면 null */
+export type Offer = { teamId: string; bonusK: number; rank: number; bat: number; arm: number; rival: number | null }
 type Players = Record<string, Player>
 type Clubs = Record<ClubKey, string[]>
 
-export const teamStrength = (players: Players, clubs: Clubs, teamId: string): number => {
-  const ids = clubs[clubKey(teamId, 'MLB')]
+export const teamStrength = (players: Players, clubs: Clubs, teamId: string, pitchers?: boolean): number => {
+  const ids = clubs[clubKey(teamId, 'MLB')].filter(id => pitchers === undefined || (players[id].position === 'P') === pitchers)
   return ids.reduce((s, id) => s + overall(players[id]), 0) / ids.length
 }
 
@@ -27,6 +27,8 @@ export function offersFor(seed: number, me: Player, entry: Entry, level: Level, 
   const rng = createRng(hashSeed(seed, 'offers'))
   const strength = new Map(TEAMS.map(t => [t.id, teamStrength(players, clubs, t.id)]))
   const ranked = [...TEAMS].sort((a, b) => strength.get(b.id)! - strength.get(a.id)!).map(t => t.id)
+  const bats = new Map(TEAMS.map(t => [t.id, teamStrength(players, clubs, t.id, false)]))
+  const arms = new Map(TEAMS.map(t => [t.id, teamStrength(players, clubs, t.id, true)]))
   const average = [...strength.values()].reduce((a, b) => a + b, 0) / TEAMS.length
   const quality = clamp((overall(me) - LEVEL_MEAN[level]) / 15, -1, 1)
   const teams = TEAMS.map(t => {
@@ -45,7 +47,7 @@ export function offersFor(seed: number, me: Player, entry: Entry, level: Level, 
     const [t] = teams.splice(i, 1)
     const worth = (1 + 0.25 * t.money) * (1 + 0.1 * t.need) * (0.9 + 0.2 * rng.next())
     const bonusK = entry.bonusK && Math.round(clamp(entry.bonusK * worth, INTL_BONUS_MIN_K, INTL_BONUS_MAX_K))
-    out.push({ teamId: t.teamId, bonusK, rank: ranked.indexOf(t.teamId) + 1, rival: t.rival })
+    out.push({ teamId: t.teamId, bonusK, rank: ranked.indexOf(t.teamId) + 1, bat: Math.round(bats.get(t.teamId)!), arm: Math.round(arms.get(t.teamId)!), rival: t.rival })
   }
   return out
 }
