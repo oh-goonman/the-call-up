@@ -1,8 +1,9 @@
+import { teamDisplayName } from '../data/teams'
 import { endOfDay, playScheduledGame } from './day'
 import type { ManagerCall, SideSnapshot } from './lineup'
 import { weatherFor } from './schedule'
 import { leagueField, mlbRecord } from './standings'
-import type { World } from './world'
+import { addNews, type World } from './world'
 
 export type Round = 'WC' | 'DS' | 'CS' | 'WS'
 type League = 'AL' | 'NL'
@@ -13,6 +14,7 @@ export type Series = {
 export type PostseasonState = { seeds: Record<League, string[]>; round: Round | 'done'; series: Series[]; champion: string | null; eliminated: string[] }
 
 const NEED: Record<Round, number> = { WC: 2, DS: 3, CS: 4, WS: 4 }
+export const ROUND_KO = { WC: '와일드카드', DS: '디비전시리즈', CS: '챔피언십시리즈', WS: '월드시리즈', done: '종료' } as const
 const HOME_PATTERN: Record<number, string> = { 1: 'H', 3: 'HHH', 5: 'HHLLH', 7: 'HHLLLHH' } // H = 높은 시드 홈
 
 const mk = (round: Round, league: Series['league'], high: string, low: string): Series =>
@@ -64,6 +66,15 @@ function advance(world: World, st: PostseasonState): void {
   st.series.push(...next)
 }
 
+/** 끝난 라운드의 시리즈 결과를 MLB 탭에 올린다 */
+function postRound(world: World, st: PostseasonState, round: Round): void {
+  const lines = st.series.filter(s => s.round === round).map(s => {
+    const [won, lost] = s.winner === s.high ? [s.high, s.low!] : [s.low!, s.high]
+    return `${teamDisplayName(won, 'MLB')} ${s.need} - ${Math.min(s.wins.high, s.wins.low)} ${teamDisplayName(lost, 'MLB')}`
+  })
+  addNews(world, `${ROUND_KO[round]}가 끝났습니다`, 'office', false, { title: `${world.year}시즌 ${ROUND_KO[round]} 결과`, lines })
+}
+
 /** 포스트시즌 하루: 진행 중인 시리즈마다 한 경기(비 오면 그 시리즈는 쉼). 월드시리즈가 끝나면 finished. */
 export function playPostseasonDay(world: World, o: { call?: ManagerCall; mySide?: SideSnapshot } = {}): { finished: boolean } {
   const st = world.postseason
@@ -89,6 +100,8 @@ export function playPostseasonDay(world: World, o: { call?: ManagerCall; mySide?
   }
   endOfDay(world, played)
   world.dayIndex++
+  const round = st.round
   advance(world, st)
+  if ((st.round as Round | 'done') !== round && round !== 'WS') postRound(world, st, round) // 월드시리즈는 우승 글이 따로 있다
   return { finished: (st.round as Round | 'done') === 'done' } // advance()가 st.round를 바꿨다
 }

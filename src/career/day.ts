@@ -157,6 +157,8 @@ export function endOfDay(world: World, playedIds: Set<string>, ids = Object.keys
     const st = world.status[id]
     if (!playedIds.has(id)) st.fatigue = clamp(st.fatigue - 25, 0, 100)
     if (st.injury) {
+      const record = id === world.me.playerId ? world.me.injuries?.at(-1) : undefined
+      if (record?.open) record.days++
       st.injury.daysLeft--
       if (st.injury.daysLeft <= 0) { st.injury = null; if (id === world.me.playerId) myRecovered = true }
     }

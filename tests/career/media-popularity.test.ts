@@ -14,5 +14,5 @@ test('기사는 마일스톤만 쓰고, 하루 일정이 아니라 소식함에 
   expect(article.text).toContain('프로 데뷔')
   w.agenda = { year: w.year, dayIndex: w.dayIndex, stage: 'evening', planned: true, items: [], action: null, call: null, side: null, report: null }
   expect(itemsFromEvents(w, [article])).toEqual([])
-  expect(mineItems(w).map(n => n.text)).toContain(article.text)
+  expect(mineItems(w).map(n => n.text)).toContain('프로 데뷔') // 소식함은 약력 문구
 })

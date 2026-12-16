@@ -88,7 +88,7 @@ export function announceAllStars(world: World): void {
 export function playAllStarGame(world: World): { alRuns: number; nlRuns: number } {
   const stars = selectAllStars(world)
   world.allStars = stars
-  if (stars.AL.concat(stars.NL).includes(world.me.playerId)) addNews(world, '올스타에 선정됐습니다', undefined, true, fromRole(world, 'manager'))
+  if (stars.AL.concat(stars.NL).includes(world.me.playerId)) addNews(world, '올스타에 선정됐습니다', undefined, true, { ...fromRole(world, 'manager'), bio: '올스타 선정' })
   const g = simulateGame({
     home: buildSideFrom(world, stars.NL, 'NL', world.dayIndex), away: buildSideFrom(world, stars.AL, 'AL', world.dayIndex),
     weather: INDOOR, postseason: false,
@@ -98,7 +98,7 @@ export function playAllStarGame(world: World): { alRuns: number; nlRuns: number 
   const mvp = [...new Set([...Object.keys(g.batting), ...Object.keys(g.pitching)])].reduce((a, b) => (score(b) > score(a) ? b : a))
   const owner = ownerMap(world).get(mvp)
   addNews(world, `올스타전 결과: AL ${g.awayRuns} - NL ${g.homeRuns} · MVP ${playerLabel(world, mvp)}${owner ? ` — ${teamDisplayName(owner, 'MLB')}` : ''}`, 'office', false, { refs: refsOf(world, [mvp]) })
-  if (mvp === world.me.playerId) { addPopularity(world, 3); addNews(world, '올스타전 MVP에 뽑혔습니다', 'mine', true, fromRole(world, 'media')) }
+  if (mvp === world.me.playerId) { addPopularity(world, 3); addNews(world, '올스타전 MVP에 뽑혔습니다', 'mine', true, { ...fromRole(world, 'media'), bio: '올스타전 MVP' }); addNews(world, '올스타전 MVP에 뽑혔습니다', undefined, false, { ...fromRole(world, 'manager'), bio: '' }) } // 둘째는 일정 항목용
   return { alRuns: g.awayRuns, nlRuns: g.homeRuns }
 }
 
@@ -177,7 +177,7 @@ export function announceAwards(world: World, week: number): void {
         const entries: [string, string][] = typeof win === 'string' ? [['', win]] : Object.entries(win).map(([k, id]) => [` ${posName(k)}`, id] as [string, string])
         for (const [pos, id] of entries) {
           lines.push(`${r.league}${pos}: ${who(id)}`); ids.push(id)
-          if (id === me) addNews(world, `${world.year}년 ${r.league} ${AWARD_KO[cat]}${pos ? `(${pos.trim()})` : ''}을(를) 수상했습니다`, 'mine', true, { weekday })
+          if (id === me) addNews(world, `${world.year}년 ${r.league} ${AWARD_KO[cat]}${pos ? `(${pos.trim()})` : ''}을(를) 수상했습니다`, 'mine', true, { weekday, ...fromRole(world, 'front'), bio: `${r.league} ${AWARD_KO[cat]}${pos ? `(${pos.trim()})` : ''} 수상` })
         }
       }
       addNews(world, `${AWARD_KO[cat]} 수상자가 발표됐습니다`, 'office', false, { title: `${world.year}시즌 ${AWARD_KO[cat]} 시상 결과`, lines, refs: refsOf(world, ids), weekday })

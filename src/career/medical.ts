@@ -26,6 +26,8 @@ export function onInjury(world: World): void {
 
 /** 복귀: 앞당겼으면 한동안 위험이 오르고, 긴 부상이었으면 적응 기간이 붙는다. 두 번 불러도 한 번만 */
 export function onRecovery(world: World): void {
+  const record = world.me.injuries?.at(-1)
+  if (record) delete record.open
   const care = world.me.health?.injury
   if (!care) return
   const { rush, longDays, rust } = TALK.medical

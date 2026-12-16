@@ -61,12 +61,15 @@ export type Standing = { w: number; l: number; rs: number; ra: number }
 export type NewsGroup = { head: string; lines: string[] }
 /** transfer는 이적시장 탭, media(기사)·mine(내 선수 소식)·turning은 내 선수 탭, office(MLB 사무국 통보)는 MLB 탭.
  *  title이 있으면 목록에는 제목만 나오고 누르면 본문·lines·groups를 모달로 보여 준다. groups의 첫 칸이 내 구단이고 나머지는 접힌다. */
+/** days는 실제로 결장한 일수, il은 올랐던 부상자 명단의 일수, open은 아직 낫지 않음 */
+export type InjuryRecord = { year: number; dayIndex: number; name: string; days: number; il?: number; open?: true | boolean }
 export type NewsItem = {
   year: number; dayIndex: number; week?: number; weekday?: number; text: string; kind?: 'transfer' | 'media' | 'mine' | 'office'
   read?: true; turning?: true; by?: { name: string; team: string }
   title?: string; lines?: string[]; groups?: NewsGroup[]
   from?: NpcRole                  // 글쓴이 역할(없으면 구단 공식 계정)
   tag?: string                    // 이적 유형(이적시장 탭)
+  bio?: string                    // '내 선수' 탭의 약력 문구. ''면 그 탭에 남기지 않고, 없으면 본문을 쓴다
   refs?: Record<string, string>   // 본문에 나온 선수 이름 → id (누르면 선수 정보)
 }
 export type MyAction =
@@ -145,6 +148,8 @@ export type MyState = {
   earningsK: number
   debut?: true                              // 새 게임의 첫 아침: 입단식과 면담을 한다
   metTeam?: string                          // 감독 면담을 한 구단
+  peak?: Level                             // 지금까지 가장 높이 오른 레벨(첫 승격만 약력에)
+  injuries?: InjuryRecord[]                // 부상 이력(기록 화면)
   role?: RoleState                          // 감독이 정한 기용 방침·육성 계획
   setback?: 'injury' | 'waiver'             // 다음 면담에서 먼저 보는 일
   drift?: { club: string; trend: number; trendDay: number; standing: number; standingDay: number } // 흐름·자리가 언제부터 지금 같았는지
@@ -251,7 +256,7 @@ export const newsDay = (world: World): number => (world.today !== undefined && w
 
 export function addNews(world: World, text: string, kind?: NewsItem['kind'], turning?: boolean, extra?: Partial<NewsItem>): void {
   world.news.push({ year: world.year, dayIndex: newsDay(world), ...(world.phase === 'offseason' && { week: world.offseasonWeek }), text, ...(kind && { kind }), ...(turning && { turning }), ...extra })
-  while (world.news.length > NEWS_LIMIT) world.news.splice(Math.max(0, world.news.findIndex(n => !n.turning)), 1)
+  while (world.news.length > NEWS_LIMIT) world.news.splice(Math.max(0, world.news.findIndex(n => !n.turning && !n.bio)), 1)
 }
 
 export function clubOf(world: World, id: string): ClubKey {
@@ -366,7 +371,7 @@ export function createWorld(input: { seed: number; me: MyPlayerInput; teamId?: s
       playerId: me.id, teamId: team.id, level, careerStyle: input.me.careerStyle, ...(input.me.aim && { aim: input.me.aim }), popularity: 20, teamSince: 2027, pendingTrade: null, seasons: [], awards: [],
       routine: { gameDay: isP ? { kind: 'pitching' } : { kind: 'batting' }, offDay: { kind: 'rest' } },
       pendingOffer: null, pendingConsent: null, declined: 0, retired: false, styleChanged: { s1: false, s2: false, s3: false },
-      metTeam: team.id, agent, talks: [], entry, earningsK: Math.round(entry.bonusK * (1 - agent.feePct / 100)), payments: [], seasonContract: null, extensionAsked: 0, freeAgent: false, choice: null,
+      metTeam: team.id, peak: level, agent, talks: [], entry, earningsK: Math.round(entry.bonusK * (1 - agent.feePct / 100)), payments: [], seasonContract: null, extensionAsked: 0, freeAgent: false, choice: null,
     },
     draftOrder, freeAgents: [], waivers: [], npcs: {}, postseason: null, allStars: null, lastAwards: null, extraPicks: [], cbtPenalty: [], qoK: 0, news: [],
     calendar: 2, schedule: buildSchedule(createRng(scheduleSeed), 2, 2027),
@@ -374,7 +379,7 @@ export function createWorld(input: { seed: number; me: MyPlayerInput; teamId?: s
   const club = teamDisplayName(team.id, level)
   addNews(world, entry.kind === 'draft' ? `${club}에 전체 ${entry.pick}순위(${entry.round}라운드)로 지명되어 입단했습니다`
     : entry.kind === 'intl' ? `${club} 구단과 국제 계약을 맺고 입단했습니다`
-    : `${club}에 입단했습니다`, undefined, true)
+    : `${club}에 입단했습니다`, undefined, true, { bio: `${club} 입단${entry.kind === 'draft' ? ` (${entry.round}라운드 전체 ${entry.pick}순위)` : entry.kind === 'intl' ? ' (국제 계약)' : ''}` })
   world.me.startRatings = myRatings(world)
   world.rngState = rng.getState()
   markPpi(world)

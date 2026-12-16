@@ -8,7 +8,7 @@ import { endTournament, intlResult, intlSideIds, myNation, playIntlDay } from '.
 
 export const TOURNAMENT_KO: Record<Tournament, string> = { wbc: 'WBC', premier12: '프리미어12' }
 
-const tell = (world: World, text: string, turning?: boolean, kind?: 'mine' | 'office'): CareerEvent => { addNews(world, text, kind, turning); return { kind: 'news', text } }
+const tell = (world: World, text: string, turning?: boolean, kind?: 'mine' | 'office', bio?: string): CareerEvent => { addNews(world, text, kind, turning, bio === undefined ? undefined : { bio }); return { kind: 'news', text } }
 
 /** 발탁에 답한다. 거절하면 내 선수를 빼고 대회를 화면 뒤에서 끝낸다. */
 export function respondIntl(world: World, join: boolean): CareerEvent[] {
@@ -17,7 +17,7 @@ export function respondIntl(world: World, join: boolean): CareerEvent[] {
   if (join) {
     addPopularity(world, INTL.popJoin)
     s.stage = 'play'
-    return [tell(world, `${NATIONALITY_KO[myNation(world)]} 대표팀에 발탁됐습니다`, true)]
+    return [tell(world, `${NATIONALITY_KO[myNation(world)]} 대표팀에 발탁됐습니다`, true, undefined, `${s.year} ${TOURNAMENT_KO[s.kind]} ${NATIONALITY_KO[myNation(world)]} 대표팀 발탁`)]
   }
   addPopularity(world, INTL.popDecline)
   const ids = intlSideIds(world)
@@ -37,9 +37,9 @@ export function concludeIntl(world: World): CareerEvent[] {
   const winner = `${name} 우승: ${NATIONALITY_KO[s.champion!]}`
   if (joined) addNews(world, winner, 'office') // 참가했어도 대회 결과는 MLB 탭에 남긴다
   if (!joined) event = { ...tell(world, winner, false, 'office'), other: true }
-  else if (result === 'champion') { addPopularity(world, INTL.popChampion); event = tell(world, `${name} 우승!`, true) }
-  else if (result === 'runnerUp') { addPopularity(world, INTL.popRunnerUp); event = tell(world, `${name} 준우승`, true) }
-  else event = tell(world, `${name} ${result === 'semi' ? '4강' : '조별 리그'} 탈락`, false, 'mine')
+  else if (result === 'champion') { addPopularity(world, INTL.popChampion); event = tell(world, `${name} 우승!`, true, undefined, `${s.year} ${name} 우승`) }
+  else if (result === 'runnerUp') { addPopularity(world, INTL.popRunnerUp); event = tell(world, `${name} 준우승`, true, undefined, `${s.year} ${name} 준우승`) }
+  else event = tell(world, `${name} ${result === 'semi' ? '4강' : '조별 리그'} 탈락`, false, 'mine', `${s.year} ${name} ${result === 'semi' ? '4강' : '조별 리그 탈락'}`)
   if (joined && s.kind === 'wbc') world.intlTired = true
   endTournament(world)
   return [event]

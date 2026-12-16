@@ -71,7 +71,7 @@ export function gainPosSkill(world: World, pos: FieldPosition, amount: number): 
   p.posSkill[pos] = Math.min(100, p.posSkill[pos] + amount)
   if (st.practice.includes(pos) && p.posSkill[pos] >= ELIGIBLE_SKILL) {
     st.practice = st.practice.filter(x => x !== pos)
-    addNews(world, `${POSITION_KO[pos]} 포지션 가능`, 'mine', false, fromRole(world, 'coach'))
+    addNews(world, `${POSITION_KO[pos]} 포지션 가능`, 'mine', false, { ...fromRole(world, 'coach'), bio: '' })
     fillPractice(world)
   }
 }

@@ -423,7 +423,7 @@ export function itemsFromEvents(world: World, events: CareerEvent[]): AgendaItem
     const chat = e.chat ? me.chats?.find(c => c.id === e.chat) : undefined
     if (chat) { add(items, 'chat', chat.facts, { from: chat.role, title: chat.title, ref: chat.id }); continue }
     if (e.roster) { add(items, 'announce', e.text, { from, title: e.title, roster: e.roster }); continue }
-    add(items, kind, kind === 'trade' || kind === 'consent' ? pendingText(world, kind) : e.text, { from, title: kind === 'notice' ? ROLE_TITLE[from] : TITLE[kind] })
+    add(items, kind, kind === 'trade' || kind === 'consent' ? pendingText(world, kind) : e.text, { from, title: kind === 'notice' ? e.title ?? ROLE_TITLE[from] : TITLE[kind] })
   }
   return items.slice(start)
 }

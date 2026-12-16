@@ -176,9 +176,11 @@ export function standingsRows(world: World, level: Level, league: 'AL' | 'NL'): 
 }
 
 const NPC_ORDER: NpcRole[] = ['manager', 'coach', 'medical', 'front', 'media']
-const isMine = (n: NewsItem) => !!n.turning || n.kind === 'media' || n.kind === 'mine'
+const isMine = (n: NewsItem) => (n.bio === undefined ? !!n.turning || n.kind === 'media' || n.kind === 'mine' : n.bio !== '')
 /** 소식함 '내 선수' 탭: 커리어의 전환점, 내 기사, 부상·포지션·계약 선택 같은 내 소식. 최신이 위 */
-export const mineItems = (world: World): NewsItem[] => world.news.filter(isMine).reverse()
+export const mineItems = (world: World): NewsItem[] => world.news.filter(isMine).map(n => (n.bio ? { ...n, text: n.bio, tag: undefined } : n)).reverse()
+/** 기록 화면의 부상 이력: 날짜, 부상, 결장, 부상자 명단 */
+export const injuryRows = (world: World): string[][] => (world.me.injuries ?? []).map(r => [`${r.year}년 ${formatDate(r.dayIndex)}`, r.name, r.open ? '회복 중' : `${r.days}일`, r.il ? `${r.il}일 명단` : '－'])
 /** 소식함 'MLB' 탭: MLB 사무국의 통보와 리그 소식 */
 export const officeItems = (world: World): NewsItem[] => world.news.filter(n => n.kind === 'office').reverse()
 

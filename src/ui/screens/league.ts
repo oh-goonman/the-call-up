@@ -1,3 +1,4 @@
+import { ROUND_KO } from '../../career/postseason'
 import { LEVELS, type Level, teamById } from '../../data/teams'
 import type { Ctx } from '../app'
 import { h, table } from '../dom'
@@ -8,7 +9,6 @@ import { intlTabs, renderIntlStandings, showEvent } from '../tournament'
 
 // 고르기 전에는 내 레벨·리그를 따라간다
 let level: Level | null = null, league: 'AL' | 'NL' | null = null
-const ROUND_KO = { WC: '와일드카드', DS: '디비전시리즈', CS: '챔피언십시리즈', WS: '월드시리즈', done: '종료' } as const
 
 export function renderLeague(ctx: Ctx): HTMLElement {
   const w = ctx.world!

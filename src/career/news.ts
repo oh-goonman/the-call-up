@@ -2,12 +2,32 @@ import { LEVEL_NAME_KO, TEAMS, teamDisplayName, teamById } from '../data/teams'
 import type { CareerEvent } from './events'
 import type { Position } from '../sim/types'
 import { npcOf, type NpcRole } from '../npc/state'
+import { LEVELS, type Level } from '../data/teams'
 import { weekDate } from './agenda'
 import { POSITION_KO } from './rules'
 import { dateOfDay } from './schedule'
 import { addNews, clubKey, newsDay, type Clauses, type Contract, type NewsItem, type World } from './world'
 import { byId } from '../util'
 import { mlbPct } from './standings'
+
+const levelKo = (l: Level): string => (l === 'MLB' ? '메이저리그' : LEVEL_NAME_KO[l])
+
+/** 내 이동·은퇴의 약력 문구. ''면 남기지 않고 undefined면 본문을 쓴다. 승격은 그 레벨에 처음 오를 때만 */
+export function bioOf(world: World, kind: CareerEvent['kind'], text: string): string | undefined {
+  const { me } = world, club = teamDisplayName(me.teamId, 'MLB')
+  switch (kind) {
+    case 'promotion': {
+      const top = Math.max(me.peak ? LEVELS.indexOf(me.peak) : -1, ...(me.splits ?? []).map(s => LEVELS.indexOf(s.level)))
+      if (LEVELS.indexOf(me.level) <= top) return ''
+      me.peak = me.level
+      return `${levelKo(me.level)} 첫 승격`
+    }
+    case 'trade': return text.startsWith('웨이버') ? `${club}로 이적 (웨이버)` : text.startsWith('룰5') ? `${club}로 이적 (룰5 지명)` : `${club}로 트레이드`
+    case 'dfa': return '40인 명단 제외 (DFA)'
+    case 'retired': return '현역 은퇴'
+    case 'demotion': case 'injury': case 'recovered': return ''
+  }
+}
 
 export const posKo = (p: Position): string => (p === 'P' ? '투수' : POSITION_KO[p])
 

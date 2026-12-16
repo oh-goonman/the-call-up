@@ -82,7 +82,7 @@ export function acceptCandidate(world: World, playerId: string, c: PositionCandi
   }
   if (playerId === world.me.playerId) {
     world.me.pendingOffer = null
-    addNews(world, c.kind === 'change' ? `${POSITION_KO[c.position]}로 포지션을 바꿨습니다` : `${POSITION_KO[c.position]} 연습을 시작합니다`, 'mine', c.kind === 'change', fromRole(world, 'manager'))
+    addNews(world, c.kind === 'change' ? `${POSITION_KO[c.position]}로 포지션을 바꿨습니다` : `${POSITION_KO[c.position]} 연습을 시작합니다`, 'mine', c.kind === 'change', { ...fromRole(world, 'manager'), bio: '' })
   }
 }
 
@@ -141,7 +141,7 @@ export function requestRole(world: World, want: 'starter' | 'reliever'): { ok: b
   if (want === 'starter' && p.pitch!.stamina < LEVEL_MEAN[world.me.level]) return { ok: false, reason: '체력이 선발로 던지기에 부족합니다' }
   setGoal(world, want)
   world.me.roleAsked = true
-  addNews(world, `${GOAL_NAME[want]} 보직 요청이 받아들여졌습니다`, 'mine', false, fromRole(world, 'manager'))
+  addNews(world, `${GOAL_NAME[want]} 보직 요청이 받아들여졌습니다`, 'mine', false, { ...fromRole(world, 'manager'), bio: '' })
   return { ok: true }
 }
 
@@ -150,9 +150,9 @@ export function declineCandidate(world: World): void {
   const blocked = me.pendingOffer?.reason === 'blocked'
   me.declined++
   me.pendingOffer = null
-  addNews(world, '포지션 제안을 거절했습니다', 'mine', false, fromRole(world, 'manager'))
+  addNews(world, '포지션 제안을 거절했습니다', 'mine', false, { ...fromRole(world, 'manager'), bio: '' })
   if (blocked) {
     me.bench = { year: world.phase === 'offseason' ? world.year + 1 : world.year, club: clubKey(me.teamId, me.level) }
-    addNews(world, '감독이 당분간 선발에서 자주 빼겠다고 합니다', 'mine', false, fromRole(world, 'manager'))
+    addNews(world, '감독이 당분간 선발에서 자주 빼겠다고 합니다', 'mine', false, { ...fromRole(world, 'manager'), bio: '' })
   }
 }

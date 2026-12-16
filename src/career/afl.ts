@@ -121,7 +121,7 @@ export function playAflDay(world: World, o: { call?: ManagerCall; mySide?: SideS
   if (s.day === AFL.games) {
     const [, , c, d, e, f] = seed()
     s.games.push([{ home: c, away: f }, { home: d, away: e }])
-    if (goodStat(world, s.stat)) { addPopularity(world, AFL.popStar); addNews(world, 'AFL 올스타 경기(Fall Stars)에 뽑혔습니다', undefined, true) }
+    if (goodStat(world, s.stat)) { addPopularity(world, AFL.popStar); addNews(world, 'AFL 올스타 경기(Fall Stars)에 뽑혔습니다', undefined, true, { bio: 'AFL 올스타 선정' }) }
   } else if (s.day === AFL.games + 1) {
     const [a, b] = seed(), [low, high] = s.games[s.day - 1].map(winner) // 1번은 4·5번 승자, 2번은 3·6번 승자
     s.games.push([{ home: a, away: high }, { home: b, away: low }])
@@ -152,13 +152,13 @@ function close(world: World): void {
   delete world.afl
 }
 
-const tell = (world: World, text: string, turning?: boolean, kind?: 'mine' | 'office'): CareerEvent => { addNews(world, text, kind, turning); return { kind: 'news', text } }
+const tell = (world: World, text: string, turning?: boolean, kind?: 'mine' | 'office', bio?: string): CareerEvent => { addNews(world, text, kind, turning, bio === undefined ? undefined : { bio }); return { kind: 'news', text } }
 
 /** 참가 여부를 답한다. 거절하면 프런트의 신뢰가 조금 내려간다. */
 export function respondAfl(world: World, join: boolean): CareerEvent[] {
   const s = world.afl
   if (!s || s.stage !== 'invite') return []
-  if (join) { s.stage = 'play'; return [tell(world, `${AFL_TEAMS[s.mine]}에서 애리조나 가을 리그에 참가합니다`, true)] }
+  if (join) { s.stage = 'play'; return [tell(world, `${AFL_TEAMS[s.mine]}에서 애리조나 가을 리그에 참가합니다`, true, undefined, `${s.year} 애리조나 가을 리그 참가 (${AFL_TEAMS[s.mine]})`)] }
   adjustTrust(world, 'front', AFL.declineTrust); remember(world, 'front', '애리조나 가을 리그 참가를 거절함')
   close(world)
   return [tell(world, '애리조나 가을 리그 참가를 거절했습니다')]
@@ -176,7 +176,7 @@ export function concludeAfl(world: World): CareerEvent[] {
   world.aflTired = true
   close(world)
   addNews(world, `AFL 우승: ${AFL_TEAMS[s.champion!]}`, 'office') // 리그 소식은 MLB 탭에도
-  return [tell(world, champion ? 'AFL 우승!' : 'AFL 일정이 끝났습니다', champion, champion ? undefined : 'mine')]
+  return [tell(world, champion ? 'AFL 우승!' : 'AFL 일정이 끝났습니다', champion, champion ? undefined : 'mine', champion ? `${s.year} AFL 우승` : '')]
 }
 
 /** 올해 AFL 성적이 좋았으면 캠프 초청과 40인 보호에서 얹어 주는 점수 */

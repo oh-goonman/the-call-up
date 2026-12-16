@@ -1,4 +1,4 @@
-import { formatEntry, formLevel, ratingRows, roleChips } from '../format'
+import { formatEntry, formLevel, injuryRows, ratingRows, roleChips } from '../format'
 import { shownRole } from '../../career/role'
 import { chipRow } from '../chips'
 import { recordTables } from '../records'
@@ -33,7 +33,8 @@ export function renderRecords(ctx: Ctx): HTMLElement {
     career.length ? table(['레벨', ...head()], career) : h('p', {}, '아직 출전 기록이 없습니다.'),
     season.some(r => r[2] === '-') ? h('p', { className: 'note' }, '레벨이 -인 줄은 구단별로 나눠 적기 전의 기록이라 승·패·세이브 등이 없습니다.') : null,
     h('div', { className: 'cols' }, h('div', {},
-    h('h3', {}, '수상'), w.me.awards.length ? h('ul', {}, ...w.me.awards.map(a => h('li', {}, a))) : h('p', {}, '아직 수상 기록이 없습니다.')
+    h('h3', {}, '수상'), w.me.awards.length ? h('ul', {}, ...w.me.awards.map(a => h('li', {}, a))) : h('p', {}, '아직 수상 기록이 없습니다.'),
+    h('h3', {}, '부상 이력'), w.me.injuries?.length ? table(['날짜', '부상', '결장', '부상자 명단'], injuryRows(w)) : h('p', {}, '아직 부상 기록이 없습니다.')
     ), h('div', {},
     h('h3', {}, '능력치'), h('p', {}, '경기력', h('span', { className: `form-chip ${form.tone}` }, form.label)), chipRow(roleChips(shownRole(w) ?? {})), table(['능력치', '값', '지난 시즌 대비', '입단 대비', '다음 1점'], ratingRows(w)))))
 }
