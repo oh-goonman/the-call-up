@@ -1,10 +1,10 @@
 import { itemsFromEvents } from '../agenda'
 import { bodyCheck, summarize, tone } from '../career'
 import { queueChat } from '../chat'
-import type { DayReport } from '../day'
 import type { Decisions } from '../decisions'
 import type { CareerEvent } from '../events'
 import type { ManagerCall, SideSnapshot } from '../lineup'
+import { trainingHurt, type DayReport } from '../day'
 import { addPopularity } from '../style'
 import { applyAction, validateAction } from '../training'
 import { npcOf } from '../../npc/state'
@@ -23,6 +23,7 @@ export async function stepIntlDay(world: World, action: MyAction, decisions: Dec
   const note = (kind: CareerEvent['kind'], text: string, from?: CareerEvent['from']) => { addNews(world, text, from === 'media' ? 'media' : undefined); if (from === 'media') world.news.at(-1)!.by = { name: npcOf(world, 'media').name, team: world.me.teamId }; events.push({ kind, text, from }) }
   const hadInjury = world.status[me.playerId].injury !== null
   applyAction(world, action)
+  trainingHurt(world, action, eventDay(world))
   const day = eventDay(world), label = world.afl ? 'AFL' : '대표팀', intl = !world.afl
   const { myGame } = (world.afl ? playAflDay : playIntlDay)(world, { call: o.call ?? undefined, mySide: o.mySide ?? undefined })
   const inj = world.status[me.playerId].injury

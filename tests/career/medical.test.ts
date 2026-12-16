@@ -93,7 +93,7 @@ test('부상이 나면 메디컬 대화가 붙은 injury 이벤트', async () =>
   const w = strongMe(newWorld(1)), e = await injured(w)
   expect(e).toMatchObject({ kind: 'injury', from: 'medical', text: '진단입니다' })
   const chat = w.me.chats!.find(c => c.id === e.chat)!, inj = st(w).injury!
-  expect(chat).toMatchObject({ topic: 'medical.injury', role: 'medical', title: '부상', line: '진단입니다', facts: `${inj.name}: 약 ${inj.daysLeft}일` })
+  expect(chat).toMatchObject({ topic: 'medical.injury', role: 'medical', title: '부상', line: '진단입니다', facts: `${inj.how} · ${inj.name}: 약 ${inj.daysLeft}일` })
   expect(w.me.health!.injury).toEqual({ total: inj.daysLeft })
 })
 test('빨리 복귀는 남은 일수를 줄이되 minDays 아래로는 안 간다', () => {

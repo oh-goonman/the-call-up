@@ -1,13 +1,13 @@
 import type { Level } from '../data/teams'
-import { simulateGame, type BattingLine, type GameResult, type PitchingLine, type TeamGameSide } from '../sim/game'
+import { simulateGame, type BattingLine, type GameInput, type GameResult, type PitchingLine, type TeamGameSide } from '../sim/game'
 import type { InjurySpec } from './world'
 import { LEVEL_MEAN } from './generate'
-import { GAME_SKILL_CAP, GAME_SKILL_GAIN, MINOR_STARTER } from './rules'
+import { GAME_SKILL_CAP, GAME_SKILL_GAIN, INJURY_SHARE, MINOR_STARTER } from './rules'
 import { envFor } from './env'
 import { gainPosSkill } from './training'
 import type { FieldPosition } from '../sim/types'
 import type { Weather } from '../sim/weather'
-import type { Rng } from '../sim/rng'
+import { createRng, hashSeed, type Rng } from '../sim/rng'
 import { applyManagerCall, buildSide, keepLineup, restoreSide, type ManagerCall, type SideSnapshot } from './lineup'
 import { injuryRisk } from './medical'
 import { PITCHER_STYLES } from '../sim/styles'
@@ -19,8 +19,8 @@ import { findMakeupDay, stopInning, travelHours, weatherFor, type ScheduledGame 
 import { overall } from './overall'
 import { accrueDay } from './roster'
 import { streakOf, updateForm } from './streak'
-import { conditionDelta, midpointDays, gameFatigue, penStreak, pitcherRest, rollInjury } from './status'
-import { addBatting, addNews, addPitching, clubKey, emptyStat, statOf, worldRng, type ClubKey, type World, type SeasonLine } from './world'
+import { conditionDelta, midpointDays, gameFatigue, penStreak, pitcherRest, rollInjury, type InjuryMoment } from './status'
+import { addBatting, addNews, addPitching, clubKey, emptyStat, statOf, worldRng, type ClubKey, type MyAction, type World, type SeasonLine } from './world'
 import { clamp } from '../util'
 
 export type MyGameReport = {
@@ -55,10 +55,46 @@ function addSplit(world: World, splits: SeasonLine[], level: Level, result: Game
   s.stat.field += result.fieldingChances[id] ?? 0
 }
 
+/** 다칠 확률의 배수: 내 선수의 몸 상태와 투구 스타일 */
+function riskOf(world: World, id: string, day: number, pitching: boolean): number {
+  const styles = pitching ? world.players[id].pitchStyles : undefined
+  return (id === world.me.playerId ? injuryRisk(world, day) : 1) * ((styles?.s5 && PITCHER_STYLES.s5[styles.s5].injury) || 1) * ((styles && PITCHER_STYLES.s1[styles.s1].injury) || 1)
+}
+
+/** 다치지 않은 선수에게 부상을 굴려 붙인다. 다쳤으면 true */
+function injure(world: World, rng: Rng, id: string, how: string, o: { moment: InjuryMoment; pitches: number; risk: number }): boolean {
+  const st = world.status[id]
+  if (st.injury) return false
+  const spec = rollInjury(rng, { ...o, pitcher: world.players[id].position === 'P', fatigue: st.fatigue })
+  if (!spec) return false
+  st.injury = { name: spec.name, daysLeft: midpointDays(spec), spec, how }
+  return true
+}
+
+/** 훈련 중 부상(내 선수만, 휴식은 없다). 월드 RNG를 쓰지 않는다. */
+export function trainingHurt(world: World, action: MyAction, day: number): void {
+  const id = world.me.playerId
+  if (action.kind === 'rest') return
+  const label = { batting: '타격', fielding: '수비', conditioning: '체력', pitching: '투구', allround: '종합' }[action.kind]
+  const rng = createRng(hashSeed(world.seed, 'trainhurt', world.year, day))
+  injure(world, rng, id, `${label} 훈련 중`, { moment: 'training', pitches: 0, risk: INJURY_SHARE.training * injuryRisk(world) })
+}
+
+/** key는 그 경기의 난수 상태라 같은 날 두 경기가 같은 결과를 내지 않는다.
+ * 경기 중 부상: 타석마다 굴린다. 타석당 투구 수는 20배 해 넣고, 나누는 수(타자 2.3, 투수 12)는 시즌 부상 수가 경기 뒤에만 굴리던 때와 같아지게 실측으로 정했다 */
+export function inGameHurt(world: World, day: number, ...key: (string | number)[]): NonNullable<GameInput['hurt']> {
+  const rng = createRng(hashSeed(world.seed, 'gamehurt', world.year, day, ...key))
+  return (p, pitching, pitches, inning, onBase) => {
+    const share = p.id === world.me.playerId ? INJURY_SHARE.game : INJURY_SHARE.aiGame
+    return injure(world, rng, p.id, `${inning}회 ${pitching ? '투구' : onBase ? '주루' : '타석'} 중`,
+      { moment: 'game', pitches: pitches * 20, risk: riskOf(world, p.id, day, pitching) * share / (pitching ? 12 : 2.3) })
+  }
+}
+
 /** 경기에 나온 선수의 피로·등판 가능일·부상을 반영한다. */
 export function afterGame(world: World, result: GameResult, starterPitchers: Set<string>, day: number, rng: Rng): void {
   for (const id of appeared(result)) {
-    const st = world.status[id], pl = world.players[id]
+    const st = world.status[id]
     const pitches = result.pitching[id]?.pitches ?? 0
     const pitcher = id in result.pitching
     st.fatigue = clamp(st.fatigue + gameFatigue(result.batting[id], result.pitching[id]), 0, 100)
@@ -68,10 +104,8 @@ export function afterGame(world: World, result: GameResult, starterPitchers: Set
       st.streak = penStreak(st, day) + 1
       st.lastPitchDay = day
     }
-    if (!st.injury) {
-      const spec = rollInjury(rng, { pitcher: pl.position === 'P', pitches, fatigue: st.fatigue, risk: (id === world.me.playerId ? injuryRisk(world, day) : 1) * ((pitcher && pl.pitchStyles?.s5 && PITCHER_STYLES.s5[pl.pitchStyles.s5].injury) || 1) * ((pitcher && pl.pitchStyles && PITCHER_STYLES.s1[pl.pitchStyles.s1].injury) || 1) })
-      if (spec) st.injury = { name: spec.name, daysLeft: midpointDays(spec), spec }
-    }
+    const share = id === world.me.playerId ? INJURY_SHARE.after : INJURY_SHARE.aiAfter
+    injure(world, rng, id, '경기 후 검진', { moment: 'after', pitches, risk: riskOf(world, id, day, pitcher) * share })
   }
 }
 
@@ -93,13 +127,16 @@ export function playScheduledGame(world: World, g: ScheduledGame, day: number, o
   const rng = worldRng(world)
   const side = (teamId: string): TeamGameSide => {
     if (teamId !== world.me.teamId) return buildSide(world, teamId, g.level, day)
-    // 부상은 다시 확인하지 않는다: 사본은 그날 안에만 쓰이고 훈련으로는 다치지 않는다
     const saved = o.mySide?.teamId === teamId ? restoreSide(world, o.mySide) : null
     const ids = world.clubs[clubKey(teamId, g.level)] // 아침 이후 레벨이 바뀌었으면 사본을 버린다
-    if (saved && sidePlayers(saved).every(p => ids.includes(p.id))) return saved // 사본에는 감독 결정이 이미 들어 있다
+    const usable = saved !== null && sidePlayers(saved).every(p => ids.includes(p.id))
+    const hurt = usable && sidePlayers(saved).some(p => world.status[p.id].injury)
+    if (usable && !hurt) return saved // 사본에는 감독 결정이 이미 들어 있다
     const built = buildSide(world, teamId, g.level, day)
     const called = o.call ? applyManagerCall(world, built, day, o.call) : built
-    return o.planned?.teamId === teamId ? keepLineup(world, called, o.planned) : called
+    // 아침 발표 뒤에 (훈련 중) 다친 선수가 있으면 그 자리만 바꾼다
+    const planned = hurt ? o.mySide! : o.planned
+    return planned?.teamId === teamId ? keepLineup(world, called, planned) : called
   }
   const home = side(g.home), away = side(g.away)
   const myStatus = world.status[world.me.playerId] // 경기 전에 본다: 경기 중에 다칠 수 있다
@@ -113,7 +150,7 @@ export function playScheduledGame(world: World, g: ScheduledGame, day: number, o
   }
   const weather = weatherFor(world.seed, world.year, day, g, o.makeup, world.calendar)
   const before = g.resume && new Set(g.resume.appeared) // 이어하기: 앞부분에 이미 나온 선수는 경기 수를 다시 세지 않는다
-  const result = simulateGame({ home, away, weather, postseason: o.postseason, condition, streak, consec, starterScale: g.level === 'MLB' ? undefined : MINOR_STARTER, running: g.level === 'MLB' ? undefined : { speed: LEVEL_MEAN[g.level] }, env: envFor(world.seed, world.year, g.level, g.home), innings: g.resume?.innings ?? o.innings, stopAfter: o.stopAfter, resume: g.resume, boost: boostOf(world, g, o.postseason) }, rng)
+  const result = simulateGame({ home, away, weather, postseason: o.postseason, condition, streak, consec, starterScale: g.level === 'MLB' ? undefined : MINOR_STARTER, running: g.level === 'MLB' ? undefined : { speed: LEVEL_MEAN[g.level] }, env: envFor(world.seed, world.year, g.level, g.home), innings: g.resume?.innings ?? o.innings, stopAfter: o.stopAfter, resume: g.resume, boost: boostOf(world, g, o.postseason), hurt: inGameHurt(world, day, rng.getState()) }, rng)
 
   const starters = new Set([...home.lineup, ...away.lineup].map(s => s.player.id).concat(home.startingPitcher.id, away.startingPitcher.id))
   const starterPitchers = new Set([home.startingPitcher.id, away.startingPitcher.id])

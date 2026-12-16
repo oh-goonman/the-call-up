@@ -8,7 +8,7 @@ import { defaultChoice, offerMinorOptout } from './choices'
 import { announceAllStars, announceAwards, computeAwards, playAllStarGame } from './awards'
 import { adjustTrust, remember } from '../npc/state'
 import type { Decisions } from './decisions'
-import { finishMinorPost, playDay, type DayReport } from './day'
+import { finishMinorPost, playDay, trainingHurt, type DayReport } from './day'
 import { inningsText, recordGame } from './form'
 import { applyManagerCall, buildSide, buildSideFrom, managerOptions, restReason, secondSide, snapshotSide, type ManagerCall, type SideSnapshot } from './lineup'
 import { hitterValue } from './overall'
@@ -161,7 +161,7 @@ export async function bodyCheck(world: World, decisions: Decisions, hadInjury: b
     inj.daysLeft = clamp(Math.round(m.recoveryDays), inj.spec.minDays, inj.spec.maxDays)
     remember(world, 'medical', `${inj.name}으로 쉬어야 함`)
     onInjury(world)
-    const chat = queueChat(world, 'medical.injury', `${inj.name}: 약 ${inj.daysLeft}일`)
+    const chat = queueChat(world, 'medical.injury', `${inj.how ? `${inj.how} · ` : ''}${inj.name}: 약 ${inj.daysLeft}일`)
     chat.line = m.line
     addNews(world, m.line, 'mine', false, { ...fromRole(world, 'medical'), bio: '' })
     if (inj.daysLeft >= IL_LONG_DAYS) addNews(world, `큰 부상: ${inj.name}, 약 ${inj.daysLeft}일 결장`, undefined, true, { bio: '' })
@@ -196,8 +196,9 @@ export async function stepDay(world: World, action: MyAction, decisions: Decisio
   if (free) { /* 소속팀 코치가 없다 */ }
   else if (action.kind === 'rest') { if (!status().injury) adjustTrust(world, 'coach', -0.2) }
   else adjustTrust(world, 'coach', 0.2)
-  applyAction(world, action)
   const hadInjury = status().injury !== null
+  applyAction(world, action)
+  if (!free) trainingHurt(world, action, world.dayIndex)
 
   let report: DayReport | null = null, halfTime = false
   if (world.phase === 'season') {

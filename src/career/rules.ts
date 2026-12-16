@@ -24,6 +24,8 @@ export const REST_PLAN = { period: [8, 20], catcher: [5, 10], oldAge: 33, older:
 export const AUTO_REST_FATIGUE = 70 // 빠르게 넘길 때 이 피로부터는 훈련 대신 쉰다
 export const SEPTEMBER = 9 // 9월부터 정규시즌 끝까지 투수·야수 1명씩 확장
 export const IL_MIN_DAYS = { hitter: 10, pitcher: 15 } as const
+/** 부상 확률을 시점별로 나눈 몫. 훈련하지 않는 AI 선수는 경기 중·경기 후 몫을 다 가진다 */
+export const INJURY_SHARE = { game: 0.45, after: 0.35, training: 0.15, aiGame: 0.6, aiAfter: 0.4 } as const
 export const IL_LONG_DAYS = 60                // 남은 일수가 이 이상이면 60일 IL(40인에서 빠짐)
 export const SERVICE_DAYS_PER_YEAR = 172
 export const OPTION_YEARS = 3

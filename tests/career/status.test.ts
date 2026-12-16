@@ -22,3 +22,17 @@ test('midpointDays와 pitcherRest 값', () => {
   expect(midpointDays({ name: 'x', severity: 'minor', minDays: 2, maxDays: 10 })).toBe(6)
   expect(pitcherRest(100, true)).toBe(5); expect(pitcherRest(36, false)).toBe(3); expect(pitcherRest(25, false)).toBe(2); expect(pitcherRest(10, false)).toBe(1)
 })
+test('부상 이름은 투수·타자와 시점에 맞게 나온다', () => {
+  const r = createRng(5)
+  const names = (pitcher: boolean, moment?: 'training' | 'game' | 'after') => {
+    const seen = new Set<string>()
+    for (let i = 0; i < 4000; i++) seen.add(rollInjury(r, { pitcher, pitches: 100, fatigue: 100, risk: 1000, moment })!.name)
+    return seen
+  }
+  expect(new Set([...names(true), ...names(false)]).size).toBe(29)
+  expect(names(true).has('유구골 골절')).toBe(false)
+  expect(names(false).has('팔꿈치 인대 파열')).toBe(false)
+  expect(names(false, 'training').has('사구 타박상')).toBe(false)
+  expect(names(false, 'after').has('뇌진탕')).toBe(false)
+  expect(names(false, 'game').has('사구 타박상')).toBe(true)
+})

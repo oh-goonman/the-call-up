@@ -27,6 +27,8 @@ export type GameInput = {
   stopAfter?: number  // 이 이닝을 마치고 비로 멈춘다
   resume?: { inning: number; home: number; away: number; winner: string | null; loser: string | null } // 멈춘 곳부터 이어서
   boost?: { id: string; amount: number }   // 큰경기형: 이 선수의 능력치에 더한다
+  /** 타석이 끝날 때 타자와 투수를 다쳤는지 묻는다(바꿀 선수가 있을 때만). true면 교체한다 */
+  hurt?: (p: Player, pitching: boolean, pitches: number, inning: number, onBase: boolean) => boolean
 }
 export type BattingLine = {
   pa: number; ab: number; h: number; d: number; t: number; hr: number; r: number; rbi: number
@@ -98,6 +100,7 @@ const WORN = [0, 2, 5]
 
 type Side = {
   benchPh?: boolean
+  mustPull?: boolean // 다친 투수: 다음 타자 전에 바꾼다
   plan: GamePlan
   order: Player[]
   positions: Exclude<Position, 'P'>[]
@@ -184,7 +187,7 @@ export function simulateGame(input: GameInput, rng: Rng): GameResult {
   const worn = (p: Player) => WORN[Math.min(consec(p), 2)]
 
   function changePitcher(f: Side, lead: number, ahead: number, runners: number) {
-    const needsChange = f.pitcherPitches >= pitchLimit(f) || (f.isStarter && f.pitcherRuns >= f.plan.starterRunLimit)
+    const needsChange = f.mustPull || f.pitcherPitches >= pitchLimit(f) || (f.isStarter && f.pitcherRuns >= f.plan.starterRunLimit)
     if (!needsChange) return
     const avail = (id: string | null) => (id ? f.bullpen.find(p => p.id === id && !usedPitchers.has(p.id)) : undefined)
     /** 3일째인 투수는 3점 차 이내의 필승조·마무리만 낸다. 필승조는 이틀째인 투수보다 쉰 투수가 먼저다 */
@@ -207,6 +210,7 @@ export function simulateGame(input: GameInput, rng: Rng): GameResult {
     f.used.push({ p: next, lead: ahead, runners, leftAhead: false })
     usedPitchers.add(next.id)
     pl(next)
+    f.mustPull = false
     Object.assign(f, { pitcher: next, isStarter: false, pitcherPitches: 0, pitcherRuns: 0 })
   }
 
@@ -271,6 +275,24 @@ export function simulateGame(input: GameInput, rng: Rng): GameResult {
       return safe
     }
     const recordOut = (n = 1) => { outs += n; pl(f.pitcher).outs += n }
+    /** 루상의 주자를 바꾼다. 실점 책임과 비자책 표시를 넘겨받는다 */
+    const takeBase = (bi: number, next: Player) => {
+      const runner = bases[bi]!
+      bases[bi] = next
+      charged.set(next.id, chargedPitcher(charged, runner, f.pitcher))
+      if (onError.has(runner.id)) onError.add(next.id); else onError.delete(next.id)
+    }
+    const injuries = (batter: Player, idx: number, pitches: number) => {
+      if (!input.hurt || gameOver) return
+      if (!f.mustPull && f.bullpen.some(p => !usedPitchers.has(p.id)) && input.hurt(f.pitcher, true, pitches, inning, false)) f.mustPull = true
+      const sub = b.bench.find(p => canPlayAt(p, b.positions[idx]))
+      if (!sub) return
+      const bi = bases.findIndex(r => r?.id === batter.id)
+      if (!input.hurt(batter, false, 0, inning, bi >= 0)) return
+      b.order[idx] = sub; b.bench = b.bench.filter(p => p !== sub)
+      bl(sub) // 타석이 없어도 출전 기록에 잡히게
+      if (bi >= 0) takeBase(bi, sub)
+    }
 
     while (outs < 3 && !gameOver) {
       const idx = batIdx.get(b)!
@@ -295,9 +317,7 @@ export function simulateGame(input: GameInput, rng: Rng): GameResult {
           if (!runner) continue
           const pr = b.plan.pinch.runnerIds.map(id => b.bench.find(p => p.id === id)).find(p => p && p.bat.speed >= runner.bat.speed + 15)
           if (!pr) continue
-          bases[bi] = pr
-          charged.set(pr.id, chargedPitcher(charged, runner, f.pitcher))
-          if (onError.has(runner.id)) onError.add(pr.id); else onError.delete(pr.id)
+          takeBase(bi, pr)
           const slot = b.order.indexOf(runner)
           if (slot >= 0) b.order[slot] = pr
           b.bench = b.bench.filter(p => p !== pr)
@@ -358,6 +378,7 @@ export function simulateGame(input: GameInput, rng: Rng): GameResult {
         } else {
           line.ab++; bases[0] = null; recordOut(2)
         }
+        injuries(batter, idx, 2)
         batIdx.set(b, (idx + 1) % 9)
         continue
       }
@@ -532,6 +553,7 @@ export function simulateGame(input: GameInput, rng: Rng): GameResult {
         if (risp) { bump(l, 'rab', ab); bump(l, 'rh', h) }
         if (lefty) { bump(l, 'lab', ab); bump(l, 'lh', h) }
       }
+      injuries(batter, idx, res.pitches)
       batIdx.set(b, (idx + 1) % 9)
     }
   }

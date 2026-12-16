@@ -1,7 +1,7 @@
 import { simulateGame, type TeamGameSide } from '../sim/game'
 import type { Rng } from '../sim/rng'
 import { INDOOR } from '../sim/weather'
-import { afterGame, appeared, endOfDay, mySpot, type MyGameReport } from './day'
+import { afterGame, appeared, endOfDay, inGameHurt, mySpot, type MyGameReport } from './day'
 import { applyManagerCall, buildSideFrom, restoreSide, type ManagerCall, type SideSnapshot } from './lineup'
 import { onRecovery } from './medical'
 import { conditionDelta } from './status'
@@ -24,7 +24,8 @@ export function playTournamentDay<T>(world: World, rng: Rng, o: {
     const ids = o.rosters(t), teamId = o.teamId(t)
     if (t !== o.mine) return buildSideFrom(world, ids, teamId, o.day)
     const saved = o.mySide?.teamId === teamId ? restoreSide(world, o.mySide, ids) : null
-    if (saved) return saved // 아침에 발표한 라인업(감독 결정 포함)
+    const hurt = saved && [...saved.lineup.map(x => x.player), saved.startingPitcher, ...saved.bench, ...saved.bullpen].some(p => world.status[p.id].injury)
+    if (saved && !hurt) return saved // 아침에 발표한 라인업(감독 결정 포함). 그 뒤 다친 선수가 있으면 다시 짠다
     const built = buildSideFrom(world, ids, teamId, o.day)
     return o.call ? applyManagerCall(world, built, o.day, o.call, ids) : built
   }
@@ -38,7 +39,7 @@ export function playTournamentDay<T>(world: World, rng: Rng, o: {
       const st = world.status[p.id]
       condition[p.id] = conditionDelta(rng, st.fatigue, st.adaptDays)
     }
-    const result = simulateGame({ home, away, weather: INDOOR, postseason: false, condition, boost: o.boost ? { id, amount: o.boost } : undefined }, rng)
+    const result = simulateGame({ home, away, weather: INDOOR, postseason: false, condition, boost: o.boost ? { id, amount: o.boost } : undefined, hurt: inGameHurt(world, o.day, rng.getState()) }, rng)
     g.runs = [result.homeRuns, result.awayRuns]
     afterGame(world, result, new Set([home.startingPitcher.id, away.startingPitcher.id]), o.day, rng)
     for (const x of appeared(result)) played.add(x)
