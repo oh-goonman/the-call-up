@@ -6,7 +6,7 @@ import { clubKey, type World } from './world'
 export type RosterLine = { name: string; position: string; age: number; ovr: number; team: string; status: string; me: boolean }
 
 // 게임에는 다른 리그가 없어, 빈자리를 채운 임시 선수를 자국 리그 선수로 적는다
-const HOME_LEAGUE: Partial<Record<Nationality, string>> = { KOR: 'KBO', JPN: 'NPB' }
+const HOME_LEAGUE: Partial<Record<Nationality, string>> = { KOR: 'KBO', JPN: 'NPB', TPE: 'CPBL' }
 
 /** 명단 발표와 대표팀·AFL 선수단 화면에 쓰는 줄. 지금 값을 적어 두므로 임시 선수를 지운 뒤에도 읽힌다. */
 export function rosterLines(world: World, ids: string[]): RosterLine[] {

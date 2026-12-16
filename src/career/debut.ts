@@ -43,6 +43,7 @@ function judgeDebut(world: World): Verdict {
     if (good) return v('ready', 'play')
     return p.age <= 22 ? v('prospect', 'develop') : v('specialist', 'convert')
   }
+  if (entry.kind === 'posting') return good ? v('ready', 'play') : v('specialist', 'play') // 프로에서 온 선수는 자리를 바꾸게 하지 않는다
   return good ? v('ready', 'play') : p.age < 30 ? v('specialist', 'convert') : v('specialist', 'play')
 }
 
@@ -206,6 +207,7 @@ function welcome(world: World): string {
   const bonus = `${Math.round(me.entry.bonusK / 10)}만 달러`
   const why = me.entry.kind === 'draft' ? `${me.entry.round}라운드 전체 ${me.entry.pick}순위, 오래 지켜본 끝에 뽑았습니다.`
     : me.entry.kind === 'intl' ? `계약금 ${bonus}를 걸 만한 선수라고 판단했습니다. 먼 길 와 줘서 고맙습니다.`
+    : me.entry.kind === 'posting' ? '자국 리그에서 보여 준 모습을 오래 지켜봤습니다. 여기서도 기대합니다.'
     : '지금 우리에게 필요한 선수라고 보고 기회를 드리기로 했습니다.'
   return [
     `단장 ${npcOf(world, 'front').name}: "${team}에 온 걸 환영합니다. ${why} 잘 부탁합니다."`,

@@ -290,6 +290,7 @@ export const formatSalary = (k: number): string => `${+(k / 10).toFixed(1)}만 �
 
 export function formatEntry(e: Entry): string {
   if (e.kind === 'free') return '마이너 계약 입단'
+  if (e.kind === 'posting') return e.bonusK ? `포스팅 · 계약금 ${formatSalary(e.bonusK)}` : '포스팅 · 메이저 계약'
   const bonus = `계약금 ${formatSalary(e.bonusK)}`
   return `${e.kind === 'draft' ? `드래프트 ${e.round}라운드(전체 ${e.pick}순위)` : '국제 계약'} · ${bonus}`
 }

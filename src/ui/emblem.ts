@@ -13,10 +13,10 @@ export const TEAM_COLOR: Record<string, string> = {
 
 const NATION_COLOR: Record<Nationality, string> = {
   USA: '#0a3161', DOM: '#002d62', VEN: '#7a1530', CUB: '#002a8f', MEX: '#006341', PUR: '#b91c1c',
-  CAN: '#c8102e', PAN: '#005293', COL: '#5c4400', KOR: '#0047a0', JPN: '#9e1b32',
+  CAN: '#c8102e', PAN: '#005293', COL: '#5c4400', KOR: '#0047a0', JPN: '#9e1b32', TPE: '#000095',
 }
 const FLAG_CODE: Record<Nationality, string> = {
-  USA: 'us', DOM: 'do', VEN: 've', CUB: 'cu', MEX: 'mx', PUR: 'pr', CAN: 'ca', PAN: 'pa', COL: 'co', KOR: 'kr', JPN: 'jp',
+  USA: 'us', DOM: 'do', VEN: 've', CUB: 'cu', MEX: 'mx', PUR: 'pr', CAN: 'ca', PAN: 'pa', COL: 'co', KOR: 'kr', JPN: 'jp', TPE: 'tw',
 }
 export const flagUrl = (nation: Nationality): string => `https://flagcdn.com/${FLAG_CODE[nation]}.svg`
 

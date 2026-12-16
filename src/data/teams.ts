@@ -63,12 +63,15 @@ export function teamDisplayName(teamId: string, level: Level): string {
   return level === 'MLB' ? team.nameKo : `${team.nameKo} 산하 ${AFFILIATE_LABEL[level]}`
 }
 
-export type Nationality = 'USA' | 'DOM' | 'VEN' | 'CUB' | 'MEX' | 'PUR' | 'CAN' | 'PAN' | 'COL' | 'KOR' | 'JPN'
+export type Nationality = 'USA' | 'DOM' | 'VEN' | 'CUB' | 'MEX' | 'PUR' | 'CAN' | 'PAN' | 'COL' | 'KOR' | 'JPN' | 'TPE'
 export const NATIONALITY_WEIGHTS: Record<Nationality, number> = {
-  USA: 70, DOM: 11, VEN: 8, CUB: 2, MEX: 2, PUR: 2, CAN: 1.5, PAN: 1, COL: 1, KOR: 0.75, JPN: 0.75,
+  USA: 69.6, DOM: 11, VEN: 8, CUB: 2, MEX: 2, PUR: 2, CAN: 1.5, PAN: 1, COL: 1, KOR: 0.75, JPN: 0.75, TPE: 0.4,
 }
+
+/** 새 게임에서 고를 수 있는 국적. 나머지는 NPC 선수에게만 있다 */
+export const CREATABLE_NATIONS: Nationality[] = ['USA', 'CAN', 'PUR', 'DOM', 'VEN', 'JPN', 'KOR', 'CUB', 'TPE', 'MEX']
 
 export const NATIONALITY_KO: Record<Nationality, string> = {
   USA: '미국', DOM: '도미니카공화국', VEN: '베네수엘라', CUB: '쿠바', MEX: '멕시코', PUR: '푸에르토리코',
-  CAN: '캐나다', PAN: '파나마', COL: '콜롬비아', KOR: '한국', JPN: '일본',
+  CAN: '캐나다', PAN: '파나마', COL: '콜롬비아', KOR: '대한민국', JPN: '일본', TPE: '대만',
 }

@@ -10,6 +10,7 @@ import type {
 import { ELIGIBLE_SKILL } from '../sim/types'
 import { clamp } from '../util'
 import { keysOf } from '../util'
+import { POSTING_MEAN, POSTING_MIN_AGE } from './rules'
 
 export const LEVEL_MEAN: Record<Level, number> = { ROK: 30, A: 35, 'A+': 39, AA: 43, AAA: 47, MLB: 52 }
 export const RATING_SD = 7
@@ -42,6 +43,7 @@ export type MyPlayerInput = {
   bats: 'L' | 'R' | 'S'; throws: 'L' | 'R'; batStyles: BatterStyles; pitchStyles: PitcherStyles | null
   careerStyle?: CareerStyle
   aim?: Goal // 새 게임에서 고른 육성 지망
+  route?: 'posting' // 자국 프로를 거쳐 진출. 없으면 아마추어
 }
 
 /** 스카우팅 20-80 척도: 50이 메이저 평균, 80이 최상급 */
@@ -202,8 +204,15 @@ export function createMyPlayer(rng: Rng, input: MyPlayerInput, level: Level): Pl
   if (!Number.isFinite(input.heightCm) || input.heightCm < 150 || input.heightCm > 220) throw new Error('키는 150~220cm여야 합니다')
   if (!Number.isFinite(input.weightKg) || input.weightKg < 45 || input.weightKg > 170) throw new Error('몸무게는 45~170kg여야 합니다')
   if (input.position === 'P' && !input.pitchStyles) throw new Error('투수는 투구 스타일 3축이 필요합니다')
+  let mean = LEVEL_MEAN[level]
+  if (input.route) {
+    const pro = POSTING_MEAN[input.nationality]
+    if (pro === undefined) throw new Error('이 국적은 포스팅을 고를 수 없습니다')
+    if (input.age < POSTING_MIN_AGE) throw new Error(`포스팅은 ${POSTING_MIN_AGE}세부터입니다`)
+    mean = pro
+  }
   const me = build(rng, {
-    mean: LEVEL_MEAN[level], mine: true, position: input.position, nationality: input.nationality, name, age: input.age,
+    mean, mine: true, position: input.position, nationality: input.nationality, name, age: input.age,
     body: { heightCm: input.heightCm, weightKg: input.weightKg }, bats: input.bats, throws: input.throws,
     batStyles: input.batStyles, pitchStyles: input.position === 'P' ? input.pitchStyles : null,
   })

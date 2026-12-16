@@ -4,9 +4,9 @@ import { entryFor } from '../../career/draft'
 import { entryOffers, type Offer } from '../../career/offers'
 import { MENTAL_STYLES } from '../../career/style'
 import { createMyPlayer, type MyPlayerInput } from '../../career/generate'
-import { POSITION_KO } from '../../career/rules'
+import { POSITION_KO, POSTING_MEAN, POSTING_MIN_AGE } from '../../career/rules'
 import { createWorld, myRng, startLevel, type CareerStyle } from '../../career/world'
-import { LEVEL_NAME_KO, NATIONALITY_WEIGHTS, TEAMS, type Nationality, teamById } from '../../data/teams'
+import { LEVEL_NAME_KO, CREATABLE_NATIONS, TEAMS, type Nationality, teamById } from '../../data/teams'
 import type { Position } from '../../sim/types'
 import type { Ctx } from '../app'
 import { h, table } from '../dom'
@@ -69,6 +69,7 @@ export function renderCreate(ctx: Ctx): HTMLElement {
   const player = () => createMyPlayer(myRng(d.seed), { ...i, name: i.name.trim() || '이름' }, level)
   const entryLines = () => {
     const p = player()
+    if (i.route) return [h('p', {}, '시작 레벨: 구단 제안에 따라 메이저리그 또는 트리플A'), h('p', {}, '예상 입단: 포스팅 · 마지막 단계에서 구단 제안 중 선택')]
     const e = entryFor(p, level)
     const how = e.kind === 'draft' ? formatEntry(e) : `${e.kind === 'intl' ? '국제 계약' : '마이너 계약'} · 마지막 단계에서 구단 제안 중 선택`
     return [h('p', {}, `시작 레벨: ${LEVEL_NAME_KO[level as 'ROK'] ?? '메이저리그'}`), h('p', {}, `예상 입단: ${how}`)]
@@ -85,7 +86,8 @@ export function renderCreate(ctx: Ctx): HTMLElement {
     return [h('h3', {}, '입단 제안'), h('div', { className: 'row offers' }, ...list.map(o =>
       h('button', { 'aria-pressed': String(o.teamId === d.teamId), onclick: () => { d.teamId = o.teamId; ctx.say('') } },
         h('strong', {}, teamById(o.teamId).nameKo),
-        h('span', {}, o.bonusK ? `계약금 ${formatSalary(o.bonusK)}` : '계약금 없음'),
+        o.level ? h('span', {}, o.level === 'MLB' ? '메이저 계약' : '마이너 계약 (트리플A)') : null,
+        h('span', {}, o.level === 'MLB' ? `${o.years}년 · 연 ${formatSalary(o.salaryK!)}` : o.bonusK ? `계약금 ${formatSalary(o.bonusK)}` : '계약금 없음'),
         h('span', {}, `메이저 전력 ${o.rank}위 / ${TEAMS.length}팀`),
         h('span', {}, `타선 종합 ${o.bat} · 투수진 종합 ${o.arm}`))))]
   }
@@ -94,8 +96,9 @@ export function renderCreate(ctx: Ctx): HTMLElement {
   const body = (): (Node | null)[] => {
     if (d.step === 0) return [
       field('이름', h('input', { type: 'text', maxLength: 30, 'aria-label': '이름', value: i.name, placeholder: '예: Jake Smith', oninput: (e: Event) => { i.name = (e.target as HTMLInputElement).value } })),
-      select('국적', keysOf(NATIONALITY_WEIGHTS).map(n => [n, NATIONALITY_KO[n]]), i.nationality, v => set({ nationality: v as Nationality })),
-      num('age', '나이', 16, 40), num('heightCm', '키(cm)', 150, 220), num('weightKg', '몸무게(kg)', 45, 170),
+      select('국적', CREATABLE_NATIONS.map(n => [n, NATIONALITY_KO[n]]), i.nationality, v => set({ nationality: v as Nationality, ...(!POSTING_MEAN[v as Nationality] && { route: undefined }) })),
+      POSTING_MEAN[i.nationality] ? select('진출 경로', [['', '아마추어 직행'], ['posting', '포스팅']], i.route ?? '', v => set(v ? { route: 'posting', age: Math.max(i.age, POSTING_MIN_AGE) } : { route: undefined })) : null,
+      num('age', '나이', i.route ? POSTING_MIN_AGE : 16, 40), num('heightCm', '키(cm)', 150, 220), num('weightKg', '몸무게(kg)', 45, 170),
     ]
     if (d.step === 1) return [
       select('포지션', POSITIONS.map(p => [p, p === 'P' ? '투수' : POSITION_KO[p]]), i.position, v => set({ position: v as Position, aim: aimsFor(v as Position)[0] })),
@@ -111,7 +114,7 @@ export function renderCreate(ctx: Ctx): HTMLElement {
     }
     return [
       h('h3', {}, '내 선수'),
-      h('p', {}, `${i.name.trim()} · ${NATIONALITY_KO[i.nationality]} · ${i.age}세 · ${positionKo} · ${GOAL_NAME[i.aim!]} 지망`),
+      h('p', {}, `${i.name.trim()} · ${NATIONALITY_KO[i.nationality]} · ${i.route ? '포스팅 · ' : ''}${i.age}세 · ${positionKo} · ${GOAL_NAME[i.aim!]} 지망`),
       ...entryLines(),
       ...offerCards(),
     ]

@@ -120,7 +120,7 @@ test('1순위 신인 평균이 20라운드 신인 평균보다 높다', () => {
   expect(mean(draft.slice(0, 30))).toBeGreaterThan(mean(draft.slice(-30)) + 5)
   for (const d of draft) {
     const p = w.players[d.id]
-    expect(p.nationality).toBe('USA'); expect(p.age).toBeGreaterThanOrEqual(18); expect(p.age).toBeLessThanOrEqual(22)
+    expect(['USA', 'CAN', 'PUR']).toContain(p.nationality); expect(p.age).toBeGreaterThanOrEqual(18); expect(p.age).toBeLessThanOrEqual(22)
   }
 })
 test('같은 world 복제 두 번 → 같은 결과, world.rngState 불변', () => {

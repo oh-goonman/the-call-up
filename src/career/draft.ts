@@ -3,7 +3,7 @@ import type { Player } from '../sim/types'
 import { createRng, hashSeed, pickWeighted, randInt, type Rng } from '../sim/rng'
 import { generatePlayer, LEVEL_MEAN } from './generate'
 import { overall } from './overall'
-import { CBT_PICK_DROP, DRAFT_AGE, DRAFT_LAST_BONUS, DRAFT_ROUNDS, DRAFT_SCORE_SD, DRAFT_SLOT_POINTS, DRAFT_TOP_BONUS, INTAKE_AGE_WEIGHT, INTL_AGE, INTL_AGE_NEW, INTL_BONUS_MAX_K, INTL_BONUS_MIN_K, INTL_MEAN_BONUS } from './rules'
+import { CBT_PICK_DROP, DRAFT_AGE, DRAFT_LAST_BONUS, DRAFT_ROUNDS, DRAFT_SCORE_SD, DRAFT_SLOT_POINTS, DRAFT_TOP_BONUS, INTAKE_AGE_WEIGHT, INTL_AGE, INTL_AGE_NEW, INTL_BONUS_MAX_K, INTL_BONUS_MIN_K, INTL_MEAN_BONUS, POSTING_BONUS_K } from './rules'
 import { clubKey, freshStatus, type Entry, type World } from './world'
 import { byId } from '../util'
 import { mlbPct } from './standings'
@@ -14,15 +14,21 @@ export function slotBonusK(pick: number): number {
   return Math.round(k0 + (k1 - k0) * (pick - p0) / (p1 - p0))
 }
 
-export function entryFor(player: Player, level: Level): Entry {
+const DOMESTIC: readonly Nationality[] = ['USA', 'CAN', 'PUR'] // 드래프트 대상
+
+export function entryFor(player: Player, level: Level, route?: 'posting'): Entry {
   const s = (overall(player) - LEVEL_MEAN[level]) / DRAFT_SCORE_SD
   const q = Math.min(1, Math.max(0, 0.5 - 0.4 * s)) // 0이 최고
   const within = ([lo, hi]: [number, number]) => player.age >= lo && player.age <= hi
-  if (player.nationality === 'USA' && within(DRAFT_AGE)) {
+  if (route) {
+    const [low, high] = POSTING_BONUS_K, best = Math.min(1, Math.max(0, 0.5 + 0.4 * (overall(player) - LEVEL_MEAN.AAA) / DRAFT_SCORE_SD))
+    return { kind: 'posting', round: 0, pick: 0, bonusK: Math.round(low + (high - low) * best) }
+  }
+  if (DOMESTIC.includes(player.nationality) && within(DRAFT_AGE)) {
     const pick = 1 + Math.round(q * (DRAFT_ROUNDS * TEAMS.length - 1))
     return { kind: 'draft', round: Math.ceil(pick / TEAMS.length), pick, bonusK: slotBonusK(pick) }
   }
-  if (player.nationality !== 'USA' && within(INTL_AGE))
+  if (!DOMESTIC.includes(player.nationality) && within(INTL_AGE))
     return { kind: 'intl', round: 0, pick: 0, bonusK: Math.round(INTL_BONUS_MAX_K * (INTL_BONUS_MIN_K / INTL_BONUS_MAX_K) ** q) }
   return { kind: 'free', round: 0, pick: 0, bonusK: 0 }
 }
@@ -72,14 +78,19 @@ export function draftSequence(world: World): string[] {
     ...Array.from({ length: DRAFT_ROUNDS - 1 }, () => order).flat()]
 }
 
+/** 국적 비율에서 드래프트 대상(true) 또는 국제 계약 대상(false)만 남긴다 */
+const weightsOf = (domestic: boolean) => Object.fromEntries(Object.entries(NATIONALITY_WEIGHTS)
+  .map(([n, w]) => [n, DOMESTIC.includes(n as Nationality) === domestic ? w : 0])) as Record<Nationality, number>
+
 export function runAmateurDraft(world: World): { teamId: string; id: string; pick: number }[] {
   const rng = createRng(hashSeed(world.seed, 'draft', world.year)), usedNames = namesOf(world)
   const sequence = draftSequence(world), total = sequence.length
   world.extraPicks = []; world.cbtPenalty = []
+  const domestic = weightsOf(true)
   return world.draftOrder.flatMap(teamId => {
     const picks = sequence.flatMap((id, i) => id === teamId ? [i + 1] : [])
     const prospects = picks.map((pick): Prospect => ({
-      nationality: 'USA', age: randInt(rng, ...DRAFT_AGE),
+      nationality: pickWeighted(rng, domestic), age: randInt(rng, ...DRAFT_AGE),
       mean: LEVEL_MEAN.ROK + DRAFT_TOP_BONUS + (DRAFT_LAST_BONUS - DRAFT_TOP_BONUS) * (pick - 1) / (total - 1),
     }))
     return intake(world, rng, teamId, prospects, usedNames).map((id, r) => ({ teamId, id, pick: picks[r] }))
@@ -88,7 +99,7 @@ export function runAmateurDraft(world: World): { teamId: string; id: string; pic
 
 export function runIntlSigning(world: World): { teamId: string; id: string }[] {
   const rng = createRng(hashSeed(world.seed, 'intl', world.year)), usedNames = namesOf(world)
-  const weights = { ...NATIONALITY_WEIGHTS, USA: 0 }
+  const weights = weightsOf(false)
   return world.draftOrder.flatMap(teamId => {
     const prospects = INTL_MEAN_BONUS.map((bonus): Prospect =>
       ({ nationality: pickWeighted(rng, weights), age: randInt(rng, ...INTL_AGE_NEW), mean: LEVEL_MEAN.ROK + bonus }))

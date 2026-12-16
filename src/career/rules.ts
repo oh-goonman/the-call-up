@@ -260,3 +260,9 @@ export const FORM = {
   rest: 0.75,                         // 부진 중 휴식 한 번에 남는 비율
   luck: { p: 0.02, size: 3 },         // 까닭 없이 오거나 빠지는 감
 } as const
+
+/** 포스팅: 자국 프로를 거친 국적별 평균 능력치(게임용 값). 여기 없는 국적은 고를 수 없다 */
+export const POSTING_MEAN: Partial<Record<Nationality, number>> = { JPN: 52, KOR: 49, TPE: 46, MEX: 46 }
+export const POSTING_MIN_AGE = 25
+export const POSTING_BONUS_K: [number, number] = [100, 1_000]   // 마이너 계약금(천 달러)
+export const postingYears = (age: number): number => (age <= 28 ? 3 : age <= 31 ? 2 : 1)

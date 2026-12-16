@@ -60,7 +60,7 @@ test('reorderLineup: 순열만 허용, 다른 팀 선수가 섞이면 null', () 
   expect(reorderLineup(side, [...ids.slice(1), other.lineup[0].player.id])).toBeNull()
 })
 test('감독이 내 선수를 빼면 벤치 문구가 나온다', async () => {
-  const w = newWorld(1), id = w.me.playerId
+  const w = newWorld(5), id = w.me.playerId
   setBatAll(w, id, 99)
   await toGameDay(w)
   const gs = w.stats[id]?.gs ?? 0

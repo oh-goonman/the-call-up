@@ -96,6 +96,11 @@ test('전력 핵심 타자는 선발 보장, 백업 요원는 벤치에서 시�
   }
   expect(starts('core')).toBe(true)
   const w = set(newWorld(1), 27, -5) // 벤치 유격수보다 조금 낫다
+  // 시드의 팀 구성에 기대지 않고 다른 유격수는 모두 나보다 1 낮게 둔다
+  for (const id of w.clubs[clubKey(w.me.teamId, w.me.level)]) {
+    const x = w.players[id]
+    if (id !== w.me.playerId && x.position === w.players[w.me.playerId].position) for (const k of Object.keys(x.bat)) (x.bat as unknown as Record<string, number>)[k] = LEVEL_MEAN[w.me.level] - 6
+  }
   const starting = () => buildSide(w, w.me.teamId, w.me.level, 1).lineup.some(s => s.player.id === w.me.playerId)
   w.me.log = Array.from({ length: 4 }, (_, d) => ({ y: w.year, d, club: clubKey(w.me.teamId, w.me.level), played: true, started: true, slot: 1, role: null, pos: w.players[w.me.playerId].position as 'SS', bat: null, pitch: null }))
   expect(starting()).toBe(true)

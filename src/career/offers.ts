@@ -5,13 +5,14 @@ import { entryFor } from './draft'
 import { LEVEL_MEAN } from './generate'
 import { teamBudget } from './market'
 import { overall } from './overall'
-import { INTL_BONUS_MAX_K, INTL_BONUS_MIN_K, TEAM_BUDGET_BASE_K, TEAM_BUDGET_SPREAD } from './rules'
+import { INTL_BONUS_MAX_K, INTL_BONUS_MIN_K, MARKET_BASE_OVERALL, MARKET_CAP_K, MARKET_K, MIN_SALARY_K, postingYears, TEAM_BUDGET_BASE_K, TEAM_BUDGET_SPREAD } from './rules'
 import type { MyPlayerInput } from './generate'
 import { buildLeague, clubKey, type ClubKey, type Entry, type World } from './world'
 import { clamp } from '../util'
 
 /** rank: 메이저 전력 순위(1이 가장 강함). bat·arm: 메이저 야수·투수의 평균 종합. rival: 넘어야 할 선수의 종합(야수는 같은 포지션 최고, 투수는 선발 다섯째). 없으면 null */
-export type Offer = { teamId: string; bonusK: number; rank: number; bat: number; arm: number; rival: number | null }
+export type Offer = { teamId: string; bonusK: number; rank: number; bat: number; arm: number; rival: number | null; level?: 'MLB' | 'AAA'; salaryK?: number; years?: number }
+// level·salaryK·years는 포스팅 제안에만 있다(salaryK·years는 메이저 계약)
 type Players = Record<string, Player>
 type Clubs = Record<ClubKey, string[]>
 
@@ -30,12 +31,13 @@ export function offersFor(seed: number, me: Player, entry: Entry, level: Level, 
   const bats = new Map(TEAMS.map(t => [t.id, teamStrength(players, clubs, t.id, false)]))
   const arms = new Map(TEAMS.map(t => [t.id, teamStrength(players, clubs, t.id, true)]))
   const average = [...strength.values()].reduce((a, b) => a + b, 0) / TEAMS.length
-  const quality = clamp((overall(me) - LEVEL_MEAN[level]) / 15, -1, 1)
+  const posting = entry.kind === 'posting', at = posting ? 'MLB' : level // 포스팅은 메이저 자리를 보고 제안한다
+  const quality = clamp((overall(me) - LEVEL_MEAN[at]) / 15, -1, 1)
   const teams = TEAMS.map(t => {
-    const mates = clubs[clubKey(t.id, level)].map(id => players[id])
+    const mates = clubs[clubKey(t.id, at)].map(id => players[id])
       .filter(p => p.id !== me.id && p.position === me.position).map(p => Math.round(overall(p))).sort((a, b) => b - a)
     const rival = mates[me.position === 'P' ? 4 : 0] ?? null
-    const need = clamp((LEVEL_MEAN[level] - (rival ?? LEVEL_MEAN[level] - 10)) / 8, -1.5, 1.5)
+    const need = clamp((LEVEL_MEAN[at] - (rival ?? LEVEL_MEAN[at] - 10)) / 8, -1.5, 1.5)
     const money = (teamBudget({ seed } as World, t.id) / TEAM_BUDGET_BASE_K - 1) / TEAM_BUDGET_SPREAD // −1~1
     const weight = Math.exp(1.5 * need + 0.7 * money + quality * (strength.get(t.id)! - average))
     return { teamId: t.id, rival, need, money, weight }
@@ -46,8 +48,11 @@ export function offersFor(seed: number, me: Player, entry: Entry, level: Level, 
     while (i < teams.length - 1 && (at -= teams[i].weight) > 0) i++
     const [t] = teams.splice(i, 1)
     const worth = (1 + 0.25 * t.money) * (1 + 0.1 * t.need) * (0.9 + 0.2 * rng.next())
-    const bonusK = entry.bonusK && Math.round(clamp(entry.bonusK * worth, INTL_BONUS_MIN_K, INTL_BONUS_MAX_K))
-    out.push({ teamId: t.teamId, bonusK, rank: ranked.indexOf(t.teamId) + 1, bat: Math.round(bats.get(t.teamId)!), arm: Math.round(arms.get(t.teamId)!), rival: t.rival })
+    const major = posting && Math.round(overall(me)) >= (t.rival ?? 0)
+    const bonusK = major ? 0 : entry.bonusK && Math.round(clamp(entry.bonusK * worth, INTL_BONUS_MIN_K, INTL_BONUS_MAX_K))
+    const salary = MIN_SALARY_K + MARKET_K * Math.max(0, overall(me) - MARKET_BASE_OVERALL) ** 2
+    const terms = !posting ? {} : major ? { level: 'MLB' as const, salaryK: Math.round(clamp(salary * worth, MIN_SALARY_K, MARKET_CAP_K)), years: postingYears(me.age) } : { level: 'AAA' as const }
+    out.push({ ...terms, teamId: t.teamId, bonusK, rank: ranked.indexOf(t.teamId) + 1, bat: Math.round(bats.get(t.teamId)!), arm: Math.round(arms.get(t.teamId)!), rival: t.rival })
   }
   return out
 }
@@ -55,5 +60,5 @@ export function offersFor(seed: number, me: Player, entry: Entry, level: Level, 
 /** 생성 화면에서 보여 줄 제안. 같은 시드·선수면 createWorld가 같은 것을 만든다 */
 export function entryOffers(input: { seed: number; me: MyPlayerInput }): Offer[] {
   const { players, clubs, me, level } = buildLeague(input)
-  return offersFor(input.seed, me, entryFor(me, level), level, players, clubs)
+  return offersFor(input.seed, me, entryFor(me, level, input.me.route), level, players, clubs)
 }
