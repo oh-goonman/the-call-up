@@ -9,10 +9,10 @@ export type LlmSettings = {
   ollamaUrl: string; ollamaModel: string
 }
 export const LLM_KEY = 'baseball-career-llm'
-export const TASKS: TaskKind[] = ['manager', 'front', 'coach', 'medical', 'media']
+export const TASKS: TaskKind[] = ['manager', 'front', 'medical', 'media']
 export const DEFAULT_SETTINGS: LlmSettings = {
   enabled: true,
-  assign: { manager: 'gemini', front: 'gemini', coach: 'local', medical: 'local', media: 'local' },
+  assign: { manager: 'gemini', front: 'gemini', medical: 'local', media: 'local' },
   geminiKey: '', geminiModel: 'gemini-3.5-flash-lite', geminiMinIntervalMs: 4000,
   ollamaUrl: 'http://localhost:11434', ollamaModel: 'qwen2.5:7b',
 }

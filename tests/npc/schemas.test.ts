@@ -1,4 +1,4 @@
-import { cleanLine, parseCoach, parseFront, parseMedia, parseMedical, parsePosition , parseNegotiation } from '../../src/npc/schemas'
+import { cleanLine, parseFront, parseMedia, parseMedical, parsePosition , parseNegotiation } from '../../src/npc/schemas'
 import type { PositionCandidate } from '../../src/career/positions'
 import type { InjurySpec } from '../../src/career/world'
 
@@ -16,11 +16,6 @@ test.each([[7, true], [5, true], [10, true], [4, false], [11, false], [7.5, fals
 test('parseMedical: 객체가 아니면 null, 대사가 없으면 line은 빈 문자열', () => {
   expect(parseMedical(spec)('x')).toBeNull(); expect(parseMedical(spec)([])).toBeNull()
   expect(parseMedical(spec)({ recoveryDays: 6 })).toEqual({ recoveryDays: 6, line: '' })
-})
-test('parseCoach: 선수가 가진 능력치만 통과(투수에게 타격 능력치는 거부)', () => {
-  expect(parseCoach(['velocity', 'stuff'])({ rating: 'stuff', line: 'a' })).toEqual({ rating: 'stuff', line: 'a' })
-  expect(parseCoach(['velocity', 'stuff'])({ rating: 'power', line: 'a' })).toBeNull()
-  expect(parseCoach(['velocity'])({ rating: 'nope', line: 'a' })).toBeNull()
 })
 test('parseFront: MLB에서 promote, ROK에서 demote는 거부', () => {
   expect(parseFront('MLB', false)({ move: 'promote', line: 'a' })).toBeNull()

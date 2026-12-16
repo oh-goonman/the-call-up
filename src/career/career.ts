@@ -40,7 +40,7 @@ import { coachTalks, longSlump, managerTalks, mediaTalks, openTalks } from './ta
 import { AGENT_EXTEND_DAY, AUTO_REST_FATIGUE, CBT_HARD_OVER_K, CBT_THRESHOLD_K, GM_INTERVAL_DAYS, IL_LONG_DAYS, POSITION_KO, SEPTEMBER } from './rules'
 import { dateOfDay, weatherFor, type ScheduledGame } from './schedule'
 import { addPopularity } from './style'
-import { applyAction, pruneEffects, validateAction, weakestRatings } from './training'
+import { applyAction, pruneEffects, validateAction } from './training'
 import { npcOf } from '../npc/state'
 import { milestones } from './milestones'
 import { addNews, clubKey, myRatings, statOf, type MyAction, type Phase, type World } from './world'
@@ -51,7 +51,7 @@ export { advanceWeek, changeStyle, perfBonus, rebalanceOrg, requestRetire, respo
 
 export type StepResult = { report: DayReport | null; events: CareerEvent[] }
 /** 아침에 이미 정한 값: 다시 묻지 않는다 */
-export type Prepared = { call: ManagerCall | null; mySide: SideSnapshot | null; mySide2?: SideSnapshot; coached: boolean }
+export type Prepared = { call: ManagerCall | null; mySide: SideSnapshot | null; mySide2?: SideSnapshot }
 export type FastMode = 'nextGame' | 'week' | 'nextEvent' | 'seasonEnd'
 type DayGame = { opponent: string; home: boolean; weather: Weather | null }
 export type DayBrief = {
@@ -59,7 +59,7 @@ export type DayBrief = {
   game: DayGame | null; games: DayGame[]; actions: MyAction['kind'][]
 }
 
-const ACTIONS: MyAction['kind'][] = ['batting', 'fielding', 'conditioning', 'pitching', 'rest', 'coach']
+const ACTIONS: MyAction['kind'][] = ['batting', 'fielding', 'conditioning', 'pitching', 'rest', 'allround']
 const mine = (w: World) => (g: ScheduledGame) => g.level === w.me.level && (g.home === w.me.teamId || g.away === w.me.teamId)
 
 /** 그날 내 클럽 경기 전부(재편성이 먼저, 치르는 순서). 포스트시즌이면 진행 중인 내 시리즈의 다음 경기. */
@@ -151,15 +151,6 @@ export async function askLineup(world: World, decisions: Decisions): Promise<{ c
   return { call: r, side: final, ...(second && { second }), event: { kind: 'npc', text: template } }
 }
 
-/** 코치 조언을 받아 coachBonus를 정하고 소식에 남긴다 */
-export async function coachSession(world: World, decisions: Decisions): Promise<CareerEvent> {
-  const player = world.players[world.me.playerId]
-  const r = await decisions.coachAdvice({ player, weakest: weakestRatings(player) })
-  world.me.coachBonus = r.rating
-  addNews(world, r.line, 'mine', false, fromRole(world, 'coach'))
-  return { kind: 'news', text: r.line, from: 'coach' }
-}
-
 /** 경기 뒤 내 몸: 새 부상이면 메디컬 결정과 대화, 다 나았으면 복귀 처리 */
 export async function bodyCheck(world: World, decisions: Decisions, hadInjury: boolean, note: (kind: CareerEvent['kind'], text: string) => void, events: CareerEvent[]): Promise<void> {
   const status = () => world.status[world.me.playerId]
@@ -201,10 +192,8 @@ export async function stepDay(world: World, action: MyAction, decisions: Decisio
 
   // 코치 신뢰도: 훈련하면 조금 오르고, 멀쩡한데 쉬면 조금 내린다
   if (free) { /* 소속팀 코치가 없다 */ }
-  else if (action.kind === 'coach') adjustTrust(world, 'coach', 1)
   else if (action.kind === 'rest') { if (!status().injury) adjustTrust(world, 'coach', -0.2) }
   else adjustTrust(world, 'coach', 0.2)
-  if (action.kind === 'coach' && !o.prepared?.coached) events.push(await coachSession(world, decisions))
   applyAction(world, action)
   const hadInjury = status().injury !== null
 
@@ -236,6 +225,7 @@ export async function stepDay(world: World, action: MyAction, decisions: Decisio
   }
 
   tickForm(world)
+  world.today = world.dayIndex
   if (world.phase === 'season') {
     report = playDay(world, { call, mySide, mySide2 })
     recordGame(world, report)
@@ -335,6 +325,7 @@ export async function stepDay(world: World, action: MyAction, decisions: Decisio
   // 팀·레벨 이동까지 끝난 뒤에 연다. 기록은 옮기기 전 클럽의 것이라 옮긴 날은 판정하지 않는다
   if (report && !free && world.phase === 'season' && clubKey(me.teamId, me.level) === startClub)
     events.push(...openTalks(world, [...managerTalks(world, report), ...coachTalks(world, report), ...mediaTalks(world, report, t, longSlump(world)), ...bodyTalks(world, report), ...[report.myGame ? reviewTalk(world, 'mid') : null, tradeTalk(world)].flatMap(p => p ?? [])], { fast: !!o.fast, day: report.dayIndex }))
+  delete world.today
   return { report, events }
 }
 

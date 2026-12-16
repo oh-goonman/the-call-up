@@ -13,7 +13,7 @@ test('경기 없는 날은 훈련을 정하면 하루가 끝나고 다음 날 �
   const w = world(true)
   await openDay(w, D)
   expect(await finishQuietDay(w, D)).toBeNull() // 아직 고를 것이 남았다
-  await chooseTraining(w, { kind: 'rest' }, D)
+  await chooseTraining(w, { kind: 'rest' })
   expect(await finishQuietDay(w, D)).not.toBeNull()
   expect([w.dayIndex, w.agenda?.stage]).toEqual([1, 'evening'])
 })

@@ -1,11 +1,10 @@
 import { lines, ruleDecisions, type Decisions } from '../career/decisions'
 import { counterAt } from '../career/negotiation'
-import { weakestRatings } from '../career/training'
 import type { World } from '../career/world'
 import type { Router } from '../llm/route'
 import { statSheet } from '../career/perf'
 import { buildRequest, playerBrief } from './prompts'
-import { coachSchema, frontSchema, lineupSchema, mediaSchema, medicalSchema, negotiationSchema, parseCoach, parseFront, parseLineup, parseMedia, parseMedical, parseNegotiation, parsePosition, positionSchema, parseReview, reviewSchema } from './schemas'
+import { frontSchema, lineupSchema, mediaSchema, medicalSchema, negotiationSchema, parseFront, parseLineup, parseMedia, parseMedical, parseNegotiation, parsePosition, positionSchema, parseReview, reviewSchema } from './schemas'
 import { PLAN_NAME, ROLE_NAME } from '../career/role'
 
 /** LLM 결정을 시도하고, 못 쓰면(담당 없음·실패·검증 탈락) 규칙 결정을 쓴다. 정보를 전하는 대사는 LLM이 고른 값으로 틀을 채우고, 타순 대사만 LLM에게 받는다. */
@@ -40,12 +39,6 @@ export function createNpcDecisions(world: World, router: Router, o: { fast?: boo
       const s = ctx.injury
       const r = await router.ask('medical', buildRequest(world, 'medical', { injury: s, fatigue: ctx.fatigue }, `회복 일수를 ${s.minDays}~${s.maxDays}일 안에서 정하세요.`, medicalSchema(s)), parseMedical(s), { fast })
       return r ? { ...r, line: lines.medical(ctx.injury.name, r.recoveryDays, ctx.day) } : rule
-    },
-    async coachAdvice(ctx) {
-      const rule = await ruleDecisions.coachAdvice(ctx)
-      const ratings = weakestRatings(ctx.player)
-      const r = await router.ask('coach', buildRequest(world, 'coach', { player: playerBrief(ctx.player), stats: statSheet(world, ctx.player.id), weakest: ctx.weakest }, '훈련 보너스를 붙일 능력치를 하나 고르세요.', coachSchema(ratings)), parseCoach(ratings), { fast })
-      return r ? { ...r, line: lines.coach(r.rating) } : rule
     },
     async front(ctx) {
       const rule = await ruleDecisions.front(ctx)

@@ -38,7 +38,7 @@ async function clear(w: World, d: Decisions = D): Promise<void> {
     if (w.agenda!.stage === 'morning') await openDay(w, d)
     const item = currentItem(w)
     if (!item || item.kind === 'game') return
-    if (item.kind === 'training') await chooseTraining(w, REST, d)
+    if (item.kind === 'training') await chooseTraining(w, REST)
     else if (item.kind === 'chat') resolveItem(w, item.id, TOPICS[chatOf(w, item)!.topic].options(w, chatOf(w, item)!)[0].id)
     else resolveItem(w, item.id, ['position', 'consent', 'trade'].includes(item.kind) ? 'no' : item.kind === 'choice' || item.kind === 'talk' ? 'later' : 'ok')
   }
@@ -59,7 +59,7 @@ test('앞 항목을 안 끝내면 runDay가 예외, 상태 불변', async () => 
   const before = JSON.stringify(w), day = w.dayIndex
   await expect(runDay(w, D)).rejects.toThrow()
   expect(() => resolveItem(w, w.agenda!.items[1].id, 'ok')).toThrow()
-  await expect(chooseTraining(w, REST, D)).rejects.toThrow()
+  await expect(chooseTraining(w, REST)).rejects.toThrow()
   expect(() => nextDay(w)).toThrow()
   expect(w.dayIndex).toBe(day); expect(JSON.stringify(w)).toBe(before)
 })
@@ -67,29 +67,18 @@ test('훈련은 한 번만 고르고, runDay에서 한 번만 적용된다', asy
   const w = newWorld(1); await gameDay(w); await openDay(w, D)
   resolveItem(w, currentItem(w)!.id, 'ok')
   const before = JSON.stringify(w)
-  await expect(chooseTraining(w, { kind: 'pitching' }, D)).rejects.toThrow('야수')
+  await expect(chooseTraining(w, { kind: 'pitching' })).rejects.toThrow('야수')
   expect(JSON.stringify(w)).toBe(before)
   const plain = JSON.parse(before) as World
-  await chooseTraining(w, { kind: 'batting' }, D)
-  await expect(chooseTraining(w, REST, D)).rejects.toThrow()
+  await chooseTraining(w, { kind: 'batting' })
+  await expect(chooseTraining(w, REST)).rejects.toThrow()
   expect(canPlay(w)).toBe(true)
   const a = w.agenda!
   await runDay(w, D)
-  await stepDay(plain, { kind: 'batting' }, D, { prepared: { call: a.call, mySide: a.side, coached: false } })
+  await stepDay(plain, { kind: 'batting' }, D, { prepared: { call: a.call, mySide: a.side } })
   expect(w.status).toEqual(plain.status); expect(w.stats).toEqual(plain.stats)
   expect(a.stage).toBe('evening'); expect(a.report).not.toBeNull(); expect(a.items.find(i => i.kind === 'game')!.done).toBe(true)
   await expect(runDay(w, D)).rejects.toThrow()
-})
-test('코치 찾아가기: 코칭 항목이 생기고 코치는 한 번만 부른다', async () => {
-  const w = newWorld(1); await gameDay(w)
-  let n = 0
-  const d: Decisions = { ...D, async coachAdvice(c) { n++; return D.coachAdvice(c) } }
-  await openDay(w, d); resolveItem(w, currentItem(w)!.id, 'ok')
-  await chooseTraining(w, { kind: 'coach' }, d)
-  expect(kinds(w)).toEqual(['meeting', 'training', 'notice', 'game'])
-  expect(currentItem(w)).toMatchObject({ kind: 'notice', from: 'coach', title: '코칭' })
-  await clear(w, d); await runDay(w, d)
-  expect(n).toBe(1)
 })
 test('포지션 권유는 팀 미팅 뒤, yes면 수락', async () => {
   const w = newWorld(1); await gameDay(w)
@@ -150,7 +139,7 @@ test('FA: 서명 전에는 runDay 불가', async () => {
   const day = w.dayIndex
   await meet(w) // 새 감독 면담 뒤 새 팀 기준 일정
   for (let i = currentItem(w); i && !canPlay(w); i = currentItem(w)) {
-    if (i.kind === 'training') await chooseTraining(w, REST, D)
+    if (i.kind === 'training') await chooseTraining(w, REST)
     else resolveItem(w, i.id, i.kind === 'position' ? 'no' : i.kind === 'chat' ? TOPICS[chatOf(w, i)!.topic].options(w, chatOf(w, i)!)[0].id : 'ok')
   }
   await runDay(w, D)
@@ -209,7 +198,7 @@ test('저녁: 대사 이벤트가 항목이 되고, 모두 확인해야 nextDay'
 test('itemsFromEvents: 대사와 대답할 선택만 항목이 된다', () => {
   const w = newWorld(1)
   w.me.pendingTrade = { to: 'NYY', swapped: 'x' }; w.me.pendingConsent = { to: 'AA', reason: 'service' }; w.me.choice = { kind: 'outright' }
-  w.agenda = { year: w.year, dayIndex: 0, stage: 'evening', planned: true, items: [], action: null, call: null, side: null, coached: false, report: null }
+  w.agenda = { year: w.year, dayIndex: 0, stage: 'evening', planned: true, items: [], action: null, call: null, side: null, report: null }
   const items = itemsFromEvents(w, [
     { kind: 'news', text: '소식' }, { kind: 'npc', text: '타순' },
     { kind: 'news', text: '기사', from: 'media' },
@@ -381,7 +370,7 @@ test('나중에 한 계약 선택은 다음 날 다시 막지 않고, 다른 선
 test('말에 트레이드가 들어 있어도 표시가 없으면 트레이드 항목이 아니다', () => {
   const w = newWorld(1)
   w.me.pendingTrade = { to: 'NYY', swapped: 'x' }
-  w.agenda = { year: w.year, dayIndex: 0, stage: 'evening', planned: true, items: [], action: null, call: null, side: null, coached: false, report: null }
+  w.agenda = { year: w.year, dayIndex: 0, stage: 'evening', planned: true, items: [], action: null, call: null, side: null, report: null }
   expect(itemsFromEvents(w, [{ kind: 'consent', text: '트레이드를 추진합니다', from: 'front' }])[0].kind).toBe('notice')
 })
 test('fastAgenda가 예외로 끝나면 아침 일정을 되돌린다', async () => {
@@ -415,7 +404,7 @@ test('계약 화면에서 역제안한 뒤에는 협상의 지금 조건으로 �
 function evening(...topics: TopicId[]) {
   const w = newWorld(1)
   const chats = topics.map(t => queueChat(w, t, `${t} 사실`))
-  w.agenda = { year: w.year, dayIndex: 0, stage: 'evening', planned: true, items: [], action: null, call: null, side: null, coached: false, report: null }
+  w.agenda = { year: w.year, dayIndex: 0, stage: 'evening', planned: true, items: [], action: null, call: null, side: null, report: null }
   w.agenda.items = itemsFromEvents(w, chats.map(c => ({ kind: 'chat', chat: c.id, from: c.role, text: c.facts })))
   return { w, chats }
 }

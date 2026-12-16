@@ -40,7 +40,7 @@ test('fast면 gemini를 부르지 않는다', async () => {
 test('enabled false·담당 rules면 클라이언트를 한 번도 부르지 않는다', async () => {
   const g = counter(async () => ({ v: 1 })), l = counter(async () => ({ v: 2 }))
   expect(await createRouter(() => S({ enabled: false }), { gemini: g, local: l }).ask('manager', req, parse)).toBeNull()
-  expect(await createRouter(() => S({ assign: { ...DEFAULT_SETTINGS.assign, coach: 'rules' } }), { gemini: g, local: l }).ask('coach', req, parse)).toBeNull()
+  expect(await createRouter(() => S({ assign: { ...DEFAULT_SETTINGS.assign, front: 'rules' } }), { gemini: g, local: l }).ask('front', req, parse)).toBeNull()
   expect(g.n + l.n).toBe(0)
 })
 test('키가 비면 gemini 단계를 건너뛴다', async () => {
@@ -51,7 +51,7 @@ test('키가 비면 gemini 단계를 건너뛴다', async () => {
 test('무응답은 timeoutMs 뒤 끊긴다', async () => {
   let aborted = false
   const hang: LlmClient = (_r, signal) => new Promise(() => { signal?.addEventListener('abort', () => { aborted = true }) })
-  expect(await createRouter(() => S({ assign: { ...DEFAULT_SETTINGS.assign, coach: 'local' } }), { local: hang, timeoutMs: 20 }).ask('coach', req, parse)).toBeNull()
+  expect(await createRouter(() => S({ assign: { ...DEFAULT_SETTINGS.assign, front: 'local' } }), { local: hang, timeoutMs: 20 }).ask('front', req, parse)).toBeNull()
   expect(aborted).toBe(true)
 })
 test('gemini 호출 간격이 geminiMinIntervalMs보다 짧으면 sleep한다', async () => {

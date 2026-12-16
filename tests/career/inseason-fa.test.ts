@@ -96,7 +96,7 @@ describe('답변 기한 2일', () => {
     const { w, id } = refused()
     expect(faTalks(w).every(t => t.deadlineDay === absDay(w) + 2)).toBe(true)
     expect(todaysGame(w)).toBeNull()
-    expect(validateAction(w, { kind: 'coach' })).not.toBeNull()
+    expect(validateAction(w, { kind: 'allround' })).toBeNull()
     const games = () => w.stats[id]?.g ?? 0, before = games()
     for (const day of [1, 2]) {
       expect(mustDecide(w)).toBe(false)
@@ -117,13 +117,13 @@ describe('답변 기한 2일', () => {
     const n = faTalks(w).length
     expect(a.items.map(i => i.kind)).toEqual([...Array(n).fill('talk'), 'training'])
     for (const i of a.items.slice(0, n)) resolveItem(w, i.id, 'later')
-    await chooseTraining(w, { kind: 'rest' }, ruleDecisions)
+    await chooseTraining(w, { kind: 'rest' })
     await runDay(w, ruleDecisions)
     expect(w.dayIndex).toBe(1)
     delete w.agenda
     a = await openDay(w, ruleDecisions)
     expect(a.items.map(i => i.kind)).toEqual(['training']) // 이미 본 제안은 계약 줄에만
-    await chooseTraining(w, { kind: 'rest' }, ruleDecisions)
+    await chooseTraining(w, { kind: 'rest' })
     await runDay(w, ruleDecisions)
     delete w.agenda
     a = await openDay(w, ruleDecisions)

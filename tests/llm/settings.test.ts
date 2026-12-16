@@ -4,9 +4,9 @@ import type { KeyValueStore } from '../../src/save'
 const mem = (): KeyValueStore & { m: Map<string, string> } => { const m = new Map<string, string>(); return { m, getItem: k => m.get(k) ?? null, setItem: (k, v) => void m.set(k, v), removeItem: k => void m.delete(k) } }
 
 test('sanitizeSettings: 알 수 없는 담당·잘못된 URL·범위 밖 간격은 기본값', () => {
-  const s = sanitizeSettings({ assign: { manager: 'bogus', coach: 'rules' }, ollamaUrl: 'javascript:alert(1)', geminiMinIntervalMs: -5, ollamaModel: '' })
+  const s = sanitizeSettings({ assign: { manager: 'bogus', front: 'rules' }, ollamaUrl: 'javascript:alert(1)', geminiMinIntervalMs: -5, ollamaModel: '' })
   expect(s.assign.manager).toBe(DEFAULT_SETTINGS.assign.manager)
-  expect(s.assign.coach).toBe('rules')
+  expect(s.assign.front).toBe('rules')
   expect(s.ollamaUrl).toBe(DEFAULT_SETTINGS.ollamaUrl)
   expect(s.geminiMinIntervalMs).toBe(DEFAULT_SETTINGS.geminiMinIntervalMs)
   expect(s.ollamaModel).toBe(DEFAULT_SETTINGS.ollamaModel)

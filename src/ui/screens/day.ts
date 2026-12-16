@@ -29,7 +29,7 @@ import { keysOf } from '../../util'
 import { FIELD_POSITIONS as FIELD } from '../../career/generate'
 
 const KINDS = keysOf(ACTION_KO)
-const TRAIN: MyAction['kind'][] = ['batting', 'fielding', 'conditioning', 'pitching', 'rest']
+const TRAIN: MyAction['kind'][] = ['batting', 'fielding', 'conditioning', 'pitching', 'allround', 'rest']
 let fastOpen = true // 빠르게 넘기기·루틴을 펼쳤는지(화면을 다시 그려도 유지한다)
 const FAST: [FastMode, string][] = [['nextGame', '다음 경기까지'], ['week', '1주'], ['nextEvent', '다음 이벤트까지'], ['seasonEnd', '시즌 끝까지']]
 

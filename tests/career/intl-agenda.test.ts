@@ -27,7 +27,7 @@ function clearItems(w: World) {
 
 async function playOneIntlDay(w: World, d: Decisions = ruleDecisions) {
   clearItems(w)
-  if (currentItem(w)?.kind === 'training') await chooseTraining(w, { kind: 'rest' }, d)
+  if (currentItem(w)?.kind === 'training') await chooseTraining(w, { kind: 'rest' })
   clearItems(w)
   expect(canPlay(w)).toBe(true)
   await runDay(w, d)

@@ -5,7 +5,7 @@ import { npcOf, type NpcRole } from '../npc/state'
 import { weekDate } from './agenda'
 import { POSITION_KO } from './rules'
 import { dateOfDay } from './schedule'
-import { addNews, clubKey, type Clauses, type Contract, type NewsItem, type World } from './world'
+import { addNews, clubKey, newsDay, type Clauses, type Contract, type NewsItem, type World } from './world'
 import { byId } from '../util'
 import { mlbPct } from './standings'
 
@@ -17,7 +17,7 @@ export function dateLabel(world: World): string {
     const d = weekDate(world.offseasonWeek)
     return `${parseInt(d) < 4 ? world.year + 1 : world.year}년 ${d}`
   }
-  const { month, dom } = dateOfDay(world.dayIndex)
+  const { month, dom } = dateOfDay(newsDay(world))
   return `${world.year}년 ${month}월 ${dom}일`
 }
 

@@ -28,7 +28,6 @@ export type NegotiateCtx = { teamId: string; kind: Talk['kind']; round: number; 
 /** NPC가 맡는 결정. 계획 3에서 LLM 구현이 같은 인터페이스로 들어오고, 실패하면 ruleDecisions로 돌아간다. */
 export type Decisions = {
   medical(ctx: { injury: InjurySpec; fatigue: number; day?: number }): Promise<{ recoveryDays: number; line: string }>
-  coachAdvice(ctx: { player: Player; weakest: Rating[] }): Promise<{ rating: Rating; line: string }>
   front(ctx: FrontContext): Promise<{ move: 'promote' | 'demote' | 'hold' | 'trade'; line: string }>
   positionAdvice(ctx: { player: Player; candidates: PositionCandidate[] }): Promise<{ pick: PositionCandidate | null; line: string }>
   /** 시즌 중 재평가: 규칙이 낸 변경안(next)을 받아들일지와 감독이 할 말 */
@@ -97,7 +96,6 @@ export const lines = {
     `${name}이네요. 무리하면 안 됩니다. ${days}일 잡겠습니다.`,
     `당분간 출전은 어렵습니다. ${name}, 약 ${days}일입니다.`,
   ]),
-  coach: (rating: Rating) => `${RATING_KO[rating]}부터 보강합시다. 다음 ${RATING_KO[rating]} 훈련 효과가 1.5배입니다.`,
   front: (move: keyof typeof FRONT, seed = 0) => turn(seed, FRONT[move]),
   position: (c: PositionCandidate) => `감독이 ${POSITION_KO[c.position]} ${c.kind === 'change' ? '포지션 변경' : '연습'}을 권합니다`,
   review: (why: Why) => ({
@@ -113,9 +111,6 @@ export const ruleDecisions: Decisions = {
   async medical({ injury, day = 0 }) {
     const n = midpointDays(injury)
     return { recoveryDays: n, line: lines.medical(injury.name, n, day) }
-  },
-  async coachAdvice({ weakest }) {
-    return { rating: weakest[0], line: lines.coach(weakest[0]) }
   },
   async front({ player, level, perfBonus, day = 0 }) {
     const score = overall(player) + perfBonus

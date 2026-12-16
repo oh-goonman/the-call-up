@@ -94,7 +94,7 @@ test('일정 중간 저장 → 불러오기 → 같은 결과로 이어짐', asy
   const a = newWorld(1)
   await openDay(a, ruleDecisions)
   resolveItem(a, currentItem(a)!.id, 'ok')
-  await chooseTraining(a, { kind: 'batting' }, ruleDecisions)
+  await chooseTraining(a, { kind: 'batting' })
   const b = reload(a)
   expect(b.agenda).toEqual(JSON.parse(JSON.stringify(a.agenda)))
   await runDay(a, ruleDecisions); await runDay(b, ruleDecisions)

@@ -61,7 +61,7 @@ export const dayAction = (kind: MyAction['kind'], position?: FieldPosition): MyA
 
 /** 루틴 선택지. 지금 고른 루틴은 못 하는 상태여도 남긴다(빠지면 select가 빈칸이 된다). */
 export const routineKinds = (world: World, slot: 'gameDay' | 'offDay'): MyAction['kind'][] =>
-  keysOf(ACTION_KO).filter(k => k !== 'coach' && (k === world.me.routine[slot].kind || validateAction(world, dayAction(k)) === null))
+  keysOf(ACTION_KO).filter(k => k === world.me.routine[slot].kind || validateAction(world, dayAction(k)) === null)
 
 const CHOICE_TEXT = {
   option: '거절하면 계약이 만료됩니다(서비스 연차에 따라 FA, 연봉 조정, 재계약). 답하지 않고 넘기면 옵션 연봉이 시장 가치 이상일 때만 행사합니다.',
@@ -245,7 +245,7 @@ export function saveSummary(world: World): { teamId: string; nation: Nationality
 
 export { NATIONALITY_KO }
 export const ACTION_KO: Record<MyAction['kind'], string> = {
-  batting: '타격 훈련', fielding: '수비 훈련', conditioning: '컨디셔닝', pitching: '투구 훈련', rest: '휴식', coach: '코치 찾아가기',
+  batting: '타격 훈련', fielding: '수비 훈련', conditioning: '컨디셔닝', pitching: '투구 훈련', rest: '휴식', allround: '종합 훈련',
 }
 export const AXIS_KO = { s1: '1축 · 유형', s2: '2축 · 경기 스타일', s3: '3축 · 승부 성향', s4: '4축 · 멘탈' } as const
 export const AXIS5_KO = { bat: '5축 · 수비·주루', pitch: '5축 · 결정구' } as const

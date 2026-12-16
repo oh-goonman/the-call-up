@@ -69,7 +69,7 @@ export type NewsItem = {
 }
 export type MyAction =
   | { kind: 'batting' } | { kind: 'fielding'; position?: FieldPosition } | { kind: 'conditioning' }
-  | { kind: 'pitching' } | { kind: 'rest' } | { kind: 'coach' }
+  | { kind: 'pitching' } | { kind: 'rest' } | { kind: 'allround' }
 export type SeasonLine = { year: number; teamId: string; level: Level; stat: StatLine; ratings?: Partial<Record<Rating, number>> }
 export type Agent = { name: string; feePct: number; tier: 0 | 1 | 2 }
 export type Incentive = { kind: 'pa' | 'ip' | 'g' | 'allstar' | 'award'; target: number; bonusK: number }
@@ -123,7 +123,6 @@ export type MyState = {
   minorTitles?: { year: number; teamId: string; level: Level }[]
   startRatings?: Partial<Record<Rating, number>> // 입단 때 능력치(예전 저장에는 없음)
   routine: { gameDay: MyAction; offDay: MyAction }
-  coachBonus: Rating | null
   pendingOffer: PositionCandidate | null   // 감독이 권한 포지션 제안
   posOfferedAt?: number                    // 시즌 중 마지막 포지션 권유(absDay)
   pendingConsent: { to: Level; reason: 'service' | 'clause' } | null   // 프런트가 요청한 마이너행(본인 동의 대기)
@@ -199,6 +198,7 @@ export type World = {
   expanded?: string[]                      // 9월 확장 로스터로 올린 선수(포스트시즌 전에 지운다)
   qoK: number                              // 이번 비시즌 퀄리파잉 오퍼 금액, 정산 전에는 0
   news: NewsItem[]                         // 최대 400개, 전환점이 아닌 오래된 것부터 버린다
+  today?: number                           // stepDay가 도는 동안 치르는 날(소식 날짜용)
   schedule: ScheduleDay[]                  // 저장하지 않음(scheduleSeed로 다시 만든다)
   agenda?: Agenda                          // 진행 중인 오늘 일정
   intl?: IntlState                         // 진행 중인 국제전(phase는 offseason 그대로)
@@ -239,8 +239,11 @@ export function statOf(world: World, id: string): StatLine {
 }
 
 /** turning: 커리어의 전환점. extra: 제목·상세·글쓴이·이적 유형·선수 이름 같은 덧붙이는 값 */
+/** 소식에 찍을 날. stepDay는 경기에서 dayIndex를 먼저 넘기므로, 그 뒤에 쓰는 소식은 방금 치른 날(today)이다 */
+export const newsDay = (world: World): number => (world.today !== undefined && world.dayIndex === world.today + 1 ? world.today : world.dayIndex)
+
 export function addNews(world: World, text: string, kind?: NewsItem['kind'], turning?: boolean, extra?: Partial<NewsItem>): void {
-  world.news.push({ year: world.year, dayIndex: world.dayIndex, ...(world.phase === 'offseason' && { week: world.offseasonWeek }), text, ...(kind && { kind }), ...(turning && { turning }), ...extra })
+  world.news.push({ year: world.year, dayIndex: newsDay(world), ...(world.phase === 'offseason' && { week: world.offseasonWeek }), text, ...(kind && { kind }), ...(turning && { turning }), ...extra })
   while (world.news.length > NEWS_LIMIT) world.news.splice(Math.max(0, world.news.findIndex(n => !n.turning)), 1)
 }
 
@@ -355,7 +358,7 @@ export function createWorld(input: { seed: number; me: MyPlayerInput; teamId?: s
     me: {
       playerId: me.id, teamId: team.id, level, careerStyle: input.me.careerStyle, popularity: 20, teamSince: 2027, pendingTrade: null, seasons: [], awards: [],
       routine: { gameDay: isP ? { kind: 'pitching' } : { kind: 'batting' }, offDay: { kind: 'rest' } },
-      coachBonus: null, pendingOffer: null, pendingConsent: null, declined: 0, retired: false, styleChanged: { s1: false, s2: false, s3: false },
+      pendingOffer: null, pendingConsent: null, declined: 0, retired: false, styleChanged: { s1: false, s2: false, s3: false },
       metTeam: team.id, agent, talks: [], entry, earningsK: Math.round(entry.bonusK * (1 - agent.feePct / 100)), payments: [], seasonContract: null, extensionAsked: 0, freeAgent: false, choice: null,
     },
     draftOrder, freeAgents: [], waivers: [], npcs: {}, postseason: null, allStars: null, lastAwards: null, extraPicks: [], cbtPenalty: [], qoK: 0, news: [],

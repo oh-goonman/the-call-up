@@ -103,12 +103,12 @@ test('투수는 선발 아니면 대기 문구', async () => {
   const { events } = await stepDay(w, REST, ruleDecisions)
   expect(events.find(e => e.kind === 'npc')!.text).toMatch(/선발로 나갑니다|벤치에서 대기/)
 })
-test('신뢰도: 코치 면담 +1, 멀쩡한 휴식 −0.2, 포지션 수락 +2·거절 −3, 기억 기록', async () => {
+test('신뢰도: 훈련 +0.2, 멀쩡한 휴식 −0.2, 포지션 수락 +2·거절 −3, 기억 기록', async () => {
   const w = newWorld(1)
-  await stepDay(w, { kind: 'coach' }, ruleDecisions, { fast: true })
-  expect(npcOf(w, 'coach').trust).toBeCloseTo(51)
+  await stepDay(w, { kind: 'allround' }, ruleDecisions, { fast: true })
+  expect(npcOf(w, 'coach').trust).toBeCloseTo(50.2)
   await stepDay(w, REST, ruleDecisions, { fast: true })
-  expect(npcOf(w, 'coach').trust).toBeCloseTo(50.8)
+  expect(npcOf(w, 'coach').trust).toBeCloseTo(50)
   const before = npcOf(w, 'manager').trust
   w.me.pendingOffer = { kind: 'expand', position: '1B', reason: 'opportunity' }; respondPosition(w, true)
   expect(npcOf(w, 'manager').trust).toBeCloseTo(before + 2)
@@ -171,20 +171,10 @@ function otherStarter(w: World) {
   return { id: p.id, snap: snapshotSide({ ...side, startingPitcher: p }) }
 }
 
-test('prepared가 있으면 감독과 코치를 다시 부르지 않는다', async () => {
-  const w = newWorld(1); await toGameDay(w)
-  let coached = 0
-  const { d, calls } = spy({ coachAdvice: async c => { coached++; return ruleDecisions.coachAdvice(c) } })
-  const trust = npcOf(w, 'coach').trust
-  const { events } = await stepDay(w, { kind: 'coach' }, d, { prepared: { call: null, mySide: null, coached: true } })
-  expect(calls).toHaveLength(0); expect(coached).toBe(0)
-  expect(events.some(e => e.kind === 'npc' || (e.from === 'coach' && e.kind !== 'chat'))).toBe(false)
-  expect(npcOf(w, 'coach').trust).toBeCloseTo(trust + 1)
-})
 test('prepared의 라인업 사본으로 경기한다', async () => {
   const w = newWorld(1)
   const { id, snap: mySide } = otherStarter(w)
-  await stepDay(w, REST, ruleDecisions, { prepared: { call: null, mySide, coached: false } })
+  await stepDay(w, REST, ruleDecisions, { prepared: { call: null, mySide } })
   expect(w.stats[id].gs).toBe(1)
 })
 test('prepared의 사본을 쓸 수 없으면 감독 결정이 적용된다', async () => {
@@ -193,13 +183,11 @@ test('prepared의 사본을 쓸 수 없으면 감독 결정이 적용된다', as
   let starterId = ''
   await stepDay(w, REST, spy({ lineup: async c => { starterId = c.starters.find(p => p.id !== c.starterId && p.id !== id)!.id; return call({ starterId }) } }).d)
   const w2 = newWorld(1)
-  await stepDay(w2, REST, ruleDecisions, { prepared: { call: call({ starterId }), mySide: { ...mySide, benchIds: ['nobody'] }, coached: false } })
+  await stepDay(w2, REST, ruleDecisions, { prepared: { call: call({ starterId }), mySide: { ...mySide, benchIds: ['nobody'] } } })
   expect(w2.stats[starterId].gs).toBe(1)
   expect(w2.stats[id]?.gs ?? 0).toBe(0)
 })
 test('LLM 대사 이벤트에 from이 붙는다', async () => {
-  const coach = await stepDay(newWorld(1), { kind: 'coach' }, ruleDecisions, { fast: true })
-  expect(coach.events.find(e => e.from === 'coach')!.kind).toBe('news')
   const w = newWorld(1)
   setBatAll(w, w.me.playerId, 99)
   let media
@@ -219,6 +207,6 @@ test('포스트시즌 playPostseasonDay도 mySide의 선발을 쓴다', async ()
 test('포스트시즌에서 prepared의 사본으로 경기하고 감독은 부르지 않는다', async () => {
   const w = postseasonWorld(), { id, snap: mySide } = otherStarter(w), day = w.dayIndex
   const { d, calls } = spy()
-  await stepDay(w, REST, d, { prepared: { call: null, mySide, coached: false } })
+  await stepDay(w, REST, d, { prepared: { call: null, mySide } })
   expect(calls).toHaveLength(0); expect(w.status[id].lastStartDay).toBe(day)
 })

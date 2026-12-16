@@ -2,7 +2,7 @@ import { teamDisplayName } from '../data/teams'
 import { welcomeOf } from './debut'
 import type { NpcRole } from '../npc/state'
 import { answerChat, chatGone, TOPICS, type Chat } from './chat'
-import { askLineup, coachSession, dayBrief, fastForward, stepDay, type FastMode } from './career'
+import { askLineup, dayBrief, fastForward, stepDay, type FastMode } from './career'
 import { respondChoice } from './choices'
 import type { DayReport } from './day'
 import type { Decisions } from './decisions'
@@ -25,7 +25,7 @@ export type AgendaKind = 'meeting' | 'training' | 'game' | 'notice' | 'position'
 export type AgendaItem = { id: string; kind: AgendaKind; from?: NpcRole; title: string; text: string; done: boolean; ref?: string; roster?: RosterLine[] }
 export type Agenda = {
   year: number; dayIndex: number; stage: 'morning' | 'evening'; planned: boolean; items: AgendaItem[]
-  action: MyAction | null; call: ManagerCall | null; side: SideSnapshot | null; side2?: SideSnapshot; coached: boolean; report: DayReport | null
+  action: MyAction | null; call: ManagerCall | null; side: SideSnapshot | null; side2?: SideSnapshot; report: DayReport | null
   intl?: number // 대표팀 대회·AFL 일정이면 며칠째(0부터)
   week?: number // 비시즌 일정이면 몇 주째(0부터)
 }
@@ -147,13 +147,13 @@ function startInvite(world: World): Agenda {
   const items: AgendaItem[] = [], name = world.afl ? 'AFL' : TOURNAMENT_KO[world.intl!.kind]
   const ask = world.afl ? '애리조나 가을 리그에 참가할까요? 거절하면 프런트의 신뢰가 조금 내려갑니다.' : `대표팀에 발탁됐습니다. ${name}에 참가할까요? 참가하면 인기도가 오르고, 거절하면 내려갑니다.`
   add(items, 'announce', ask, { from: 'front', title: `${name} 명단 발표`, ref: 'invite', roster: rosterLines(world, eventSide(world).ids) })
-  return { year: world.year, dayIndex: world.dayIndex, stage: 'morning', planned: true, items, action: null, call: null, side: null, coached: false, report: null }
+  return { year: world.year, dayIndex: world.dayIndex, stage: 'morning', planned: true, items, action: null, call: null, side: null, report: null }
 }
 
 async function startEventDay(world: World, decisions: Decisions): Promise<Agenda> {
   const items: AgendaItem[] = []
   const g = eventGame(world), injury = world.status[world.me.playerId].injury
-  const a: Agenda = { year: world.year, dayIndex: world.dayIndex, stage: 'morning', planned: true, items, action: null, call: null, side: null, coached: false, report: null, intl: eventDay(world) }
+  const a: Agenda = { year: world.year, dayIndex: world.dayIndex, stage: 'morning', planned: true, items, action: null, call: null, side: null, report: null, intl: eventDay(world) }
   const opponent = g ? `${g.opponent} · ${g.home ? '홈' : '원정'}` : ''
   const l = await askLineup(world, decisions)
   if (l) {
@@ -189,7 +189,7 @@ function startWeek(world: World): Agenda {
   addPending(world, items)
   if (me.pendingOffer) pend(world, items, 'position', 'manager')
   add(items, 'week', weekText(world), { title: `비시즌 ${week + 1}/${OFFSEASON.weeks}주 · ${weekDate(week)}` })
-  return { year: world.year, dayIndex: world.dayIndex, stage: 'morning', planned: true, items, action: null, call: null, side: null, coached: false, report: null, week }
+  return { year: world.year, dayIndex: world.dayIndex, stage: 'morning', planned: true, items, action: null, call: null, side: null, report: null, week }
 }
 
 function startDay(world: World): Agenda {
@@ -197,7 +197,7 @@ function startDay(world: World): Agenda {
   if (me.retired || world.phase === 'offseason') throw new Error('일정을 만들 수 없는 때입니다')
   const items: AgendaItem[] = []
   if (!isFreeAgent(world)) addPending(world, items)
-  return { year: world.year, dayIndex: world.dayIndex, stage: 'morning', planned: false, items, action: null, call: null, side: null, coached: false, report: null }
+  return { year: world.year, dayIndex: world.dayIndex, stage: 'morning', planned: false, items, action: null, call: null, side: null, report: null }
 }
 
 async function planDay(world: World, a: Agenda, decisions: Decisions): Promise<void> {
@@ -272,17 +272,13 @@ export function currentItem(world: World): AgendaItem | null {
   return world.agenda?.items.find(i => !isDone(world, i)) ?? null
 }
 
-export async function chooseTraining(world: World, action: MyAction, decisions: Decisions): Promise<void> {
+export async function chooseTraining(world: World, action: MyAction): Promise<void> {
   const item = currentItem(world)
   if (item?.kind !== 'training') throw new Error('지금은 훈련을 고를 수 없습니다')
   const why = validateAction(world, action)
   if (why) throw new Error(why)
   const a = world.agenda!
-  const coach = action.kind === 'coach' ? await coachSession(world, decisions) : null
   a.action = action; item.done = true
-  if (!coach) return
-  a.coached = true
-  a.items.splice(a.items.indexOf(item) + 1, 0, { id: `notice:${a.items.length}`, kind: 'notice', from: 'coach', title: ROLE_TITLE.coach, text: coach.text, done: false })
 }
 
 export function resolveItem(world: World, id: string, answer: string): void {
@@ -340,7 +336,7 @@ export async function runDay(world: World, decisions: Decisions): Promise<Career
   }
   const action: MyAction = a.action ?? { kind: 'rest' }
   const { report, events } = a.intl !== undefined ? await stepIntlDay(world, action, decisions, { call: a.call, mySide: a.side })
-    : await stepDay(world, action, decisions, { prepared: { call: a.call, mySide: a.side, mySide2: a.side2, coached: a.coached } })
+    : await stepDay(world, action, decisions, { prepared: { call: a.call, mySide: a.side, mySide2: a.side2 } })
   a.stage = 'evening'; a.report = report
   // 저녁에 같은 종류의 대기 상태가 새로 생겨도 아침 항목이 되살아나지 않게
   for (const i of a.items) i.done = true
@@ -383,7 +379,7 @@ export async function fastAgenda(world: World, mode: FastMode, decisions: Decisi
   try { r = await fastForward(world, mode, decisions) } catch (e) { if (morning) world.agenda = morning; throw e } // 고른 코치 찾아가기를 다시 부르지 않게
   const { days, stoppedFor, events } = r
   const items = stopEvent(events) ? itemsFromEvents(world, events) : []
-  if (items.length) world.agenda = { year: world.year, dayIndex: world.dayIndex - 1, stage: 'evening', planned: true, items, action: null, call: null, side: null, coached: false, report: null }
+  if (items.length) world.agenda = { year: world.year, dayIndex: world.dayIndex - 1, stage: 'evening', planned: true, items, action: null, call: null, side: null, report: null }
   return { days, stoppedFor, events: items.length ? events.filter(e => !isItemEvent(e)) : events }
 }
 

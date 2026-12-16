@@ -34,7 +34,7 @@ test('뽑히지 않아도 명단 발표 항목이 뜬다(확인만)', async () =
   expect(item.roster!.length).toBeGreaterThan(20)
   expect(item.roster!.some(r => r.me)).toBe(false)
   expect(item.roster!.every(r => r.name && r.team)).toBe(true)
-  w.agenda = { year: w.year, dayIndex: w.dayIndex, stage: 'evening', planned: true, items, action: null, call: null, side: null, coached: false, report: null }
+  w.agenda = { year: w.year, dayIndex: w.dayIndex, stage: 'evening', planned: true, items, action: null, call: null, side: null, report: null }
   for (let i = 0; i < items.indexOf(item); i++) resolveItem(w, items[i].id, 'ok')
   resolveItem(w, item.id, 'ok')
   expect(item.done).toBe(true)

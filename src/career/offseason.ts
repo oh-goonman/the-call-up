@@ -296,7 +296,6 @@ function startNextSeason(world: World): void {
   if (world.aflTired) { world.status[world.me.playerId].fatigue = AFL.fatigue; delete world.aflTired }
   if (world.intlTired) { world.status[world.me.playerId].fatigue = INTL.wbcFatigue; delete world.intlTired }
   world.me.styleChanged = { s1: false, s2: false, s3: false }
-  world.me.coachBonus = null
   world.me.talks = []
   delete world.me.spring
   markPpi(world)

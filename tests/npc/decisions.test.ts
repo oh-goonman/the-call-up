@@ -1,5 +1,4 @@
-import { RATING_KO, ruleDecisions } from '../../src/career/decisions'
-import { weakestRatings } from '../../src/career/training'
+import { ruleDecisions } from '../../src/career/decisions'
 import type { Router, TaskKind } from '../../src/llm/route'
 import type { LlmRequest } from '../../src/llm/types'
 import { createNpcDecisions } from '../../src/npc/decisions'
@@ -22,14 +21,12 @@ const me = (w = newWorld(1)) => ({ w, p: w.players[w.me.playerId] })
 
 test('LLM 답이 유효하면 값만 쓰고 대사는 템플릿(기사 포함)', async () => {
   const { w, p } = me()
-  const weakest = weakestRatings(p)
   const cand = [{ kind: 'change' as const, position: '2B' as const, reason: 'misfit' as const }]
   const { router } = fakeRouter(t => ({
-    medical: { recoveryDays: 8, line: 'M' }, coach: { rating: weakest[3], line: 'C' }, front: { move: 'hold', line: 'F' },
+    medical: { recoveryDays: 8, line: 'M' }, front: { move: 'hold', line: 'F' },
     manager: { pickIndex: 0, line: 'P' }, media: { popularityDelta: 2, line: 'D' } }[t as 'media']))
   const d = createNpcDecisions(w, router)
   expect(await d.medical({ injury: spec, fatigue: 50 })).toEqual({ recoveryDays: 8, line: '햄스트링입니다. 약 8일 쉬어야 합니다.' })
-  expect(await d.coachAdvice({ player: p, weakest })).toEqual({ rating: weakest[3], line: `${RATING_KO[weakest[3]]}부터 보강합시다. 다음 ${RATING_KO[weakest[3]]} 훈련 효과가 1.5배입니다.` })
   expect(await d.front({ player: p, level: 'AA', perfBonus: 0, age: 20, canTrade: false })).toEqual({ move: 'hold', line: '지금 자리에서 더 지켜보겠습니다.' })
   expect(await d.positionAdvice({ player: p, candidates: cand })).toEqual({ pick: cand[0], line: '감독이 2루수 포지션 변경을 권합니다' })
   const news = { tone: 'great' as const, summary: 's', name: 'n', day: 0 }

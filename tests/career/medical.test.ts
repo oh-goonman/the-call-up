@@ -45,10 +45,10 @@ test('배수는 내 선수에게만', () => {
   expect(others.length).toBeGreaterThan(100)
   expect(others.filter(id => w.status[id].injury).length).toBeLessThan(others.length / 2)
 })
-test('1보다 작은 훈련 효과는 코치 보너스와 곱해진다', () => {
-  for (const [bonus, exp] of [[null, 2.4], ['contact', 3.6]] as const) {
+test('1보다 작은 훈련 효과는 늘리는 효과와 곱해진다', () => {
+  for (const [up, exp] of [[1, 2.4], [1.5, 3.6]] as const) {
     const w = newWorld(1)
-    w.me.coachBonus = bonus
+    addBoost(w, { rating: 'contact', mult: up, until: absDay(w) })
     addBoost(w, { rating: 'all', mult: 0.6, until: absDay(w) })
     applyAction(w, { kind: 'batting' })
     expect(w.status[w.me.playerId].exp.contact).toBeCloseTo(exp)

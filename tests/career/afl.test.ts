@@ -117,7 +117,7 @@ test('하루 일정: 팀 미팅·훈련·경기를 거쳐 다음 날로 간다',
   expect(a.intl).toBe(0)
   expect(a.items.map(i => i.kind)).toEqual(['meeting', 'training', 'game'])
   clear(w)
-  await chooseTraining(w, { kind: 'rest' }, ruleDecisions)
+  await chooseTraining(w, { kind: 'rest' })
   await runDay(w, ruleDecisions)
   expect(w.afl!.day).toBe(1)
   clear(w)

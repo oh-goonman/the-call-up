@@ -234,7 +234,7 @@ test('request 뒤에 논란 항목이 바로 이어 붙는다', () => {
   const w = newWorld(1)
   const items = itemsFromEvents(w, openTalks(benched(w, 10), [{ topic: 'front.trade', facts: '사실', p: 1 }], { fast: false, day: w.dayIndex }))
   items.push({ id: 'notice:9', kind: 'notice', title: '부상', text: '뒤', done: false })
-  w.agenda = { year: w.year, dayIndex: w.dayIndex, stage: 'evening', planned: true, items, action: null, call: null, side: null, coached: false, report: null }
+  w.agenda = { year: w.year, dayIndex: w.dayIndex, stage: 'evening', planned: true, items, action: null, call: null, side: null, report: null }
   expect(currentItem(w)).toMatchObject({ from: 'front', title: '이적' })
   resolveItem(w, currentItem(w)!.id, 'request')
   expect(currentItem(w)).toMatchObject({ kind: 'chat', from: 'media', title: '논란' })

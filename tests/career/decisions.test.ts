@@ -1,4 +1,4 @@
-import { RATING_KO, ruleDecisions } from '../../src/career/decisions'
+import { ruleDecisions } from '../../src/career/decisions'
 import { LEVEL_MEAN } from '../../src/career/generate'
 import { overall } from '../../src/career/overall'
 import { createRng } from '../../src/sim/rng'
@@ -11,10 +11,6 @@ const withOverall = (v: number): Player => ({ ...base, bat: { contact: v, power:
 test('ruleDecisions: medical은 중간값', async () => {
   const r = await ruleDecisions.medical({ injury: { name: '손가락 타박상', severity: 'minor', minDays: 2, maxDays: 10 }, fatigue: 30 })
   expect(r.recoveryDays).toBe(6); expect(r.line).toBe('손가락 타박상입니다. 약 6일 쉬어야 합니다.')
-})
-test('coachAdvice는 가장 약한 능력치', async () => {
-  const r = await ruleDecisions.coachAdvice({ player: base, weakest: ['eye', 'power'] })
-  expect(r.rating).toBe('eye'); expect(r.line).toContain(RATING_KO.eye)
 })
 test('front: 승격·강등·유지 경계', async () => {
   const ctx = (v: number, level: 'ROK' | 'AA' | 'MLB', perfBonus = 0) => ({ player: withOverall(v), level, perfBonus, age: 25, canTrade: false })

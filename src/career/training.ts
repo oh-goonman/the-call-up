@@ -22,7 +22,7 @@ function effect(isPitcher: boolean, a: MyAction): { exp: Partial<Record<Rating, 
     case 'conditioning': return { exp: isPitcher ? { stamina: 4 } : { speed: 4 }, fatigue: 12 }
     case 'pitching': return { exp: { velocity: 3, stuff: 3, movement: 3, control: 3 }, fatigue: 10 }
     case 'rest': return { exp: {}, fatigue: -30 }
-    case 'coach': return { exp: {}, fatigue: 0 }
+    case 'allround': return { exp: Object.fromEntries((isPitcher ? PITCH_KEYS : BAT_KEYS).map(k => [k, isPitcher ? 2 : 1.5])), fatigue: 10 }
   }
 }
 
@@ -56,9 +56,7 @@ export function validateAction(world: World, a: MyAction): string | null {
   if (!isP && a.kind === 'pitching') return '야수는 투구 훈련을 할 수 없습니다'
   if (a.kind === 'fielding' && a.position !== undefined && !(FIELD_POSITIONS as readonly string[]).includes(a.position)) return '수비 훈련 포지션이 올바르지 않습니다'
   if (a.kind === 'fielding' && a.position && !trainablePositions(p, world.status[p.id].practice).includes(a.position)) return '포지션 변경이나 확대가 확정돼야 그 포지션을 훈련할 수 있습니다'
-  if (world.me.freeAgent && world.phase !== 'offseason' && a.kind === 'coach') return '소속팀이 없어 코치를 찾아갈 수 없습니다'
-  if (world.intl && a.kind === 'coach') return '대회 중에는 코치를 찾아갈 수 없습니다'
-  if (world.status[p.id].injury && a.kind !== 'rest' && a.kind !== 'coach') return '부상 중에는 휴식과 코치 찾아가기만 할 수 있습니다'
+  if (world.status[p.id].injury && a.kind !== 'rest') return '부상 중에는 휴식만 할 수 있습니다'
   return null
 }
 
@@ -88,12 +86,11 @@ export function applyAction(world: World, a: MyAction): void {
     const hits = (world.me.boosts ?? []).filter(b => b.until >= today && b.uses !== 0 && (b.rating === k || b.rating === 'all'))
     for (const b of hits) used.add(b)
     const mults = hits.map(b => b.mult) // 늘리는 효과는 가장 큰 것 하나, 줄이는 효과는 가장 작은 것을 곱한다
-    st.exp[k] = (st.exp[k] ?? 0) + v * Math.max(world.me.coachBonus === k ? 1.5 : 1, ...mults.filter(m => m >= 1)) * Math.min(1, ...mults)
+    st.exp[k] = (st.exp[k] ?? 0) + v * Math.max(1, ...mults.filter(m => m >= 1)) * Math.min(1, ...mults)
   }
   for (const b of used) if (b.uses !== undefined) b.uses--
   if (a.kind === 'rest') easeSlump(st, mentalOf(world, p.id).rest) // 부진 중의 휴식은 감을 더 빨리 돌려놓는다
   if (world.me.boosts) world.me.boosts = world.me.boosts.filter(b => b.uses !== 0)
-  if (world.me.coachBonus && world.me.coachBonus in exp) world.me.coachBonus = null
   st.fatigue = clamp(st.fatigue + fatigue, 0, 100)
 
   if (a.kind === 'fielding' && p.posSkill) {

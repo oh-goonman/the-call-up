@@ -7,7 +7,7 @@ import { GROWTH_WEEKS, MINOR_AGE_CAP } from './rules'
 import { clubKey, freshStatus, worldRng, type Rating, type World } from './world'
 import { clamp } from '../util'
 
-export const TRAIN_EXP_PER_POINT = 300
+export const TRAIN_EXP_PER_POINT = 200
 /** 훈련으로 느는 폭은 나이가 들수록 준다. 실제 MLB는 20대 후반이 정점이고 30대에 내려온다. */
 const trainScale = (age: number): number => (age <= 24 ? 1 : age <= 27 ? 0.6 : age <= 30 ? 0.3 : 0.1)
 

@@ -2,7 +2,7 @@ import type { Level } from '../data/teams'
 import type { LineupCtx } from '../career/decisions'
 import type { ManagerCall } from '../career/lineup'
 import type { PositionCandidate } from '../career/positions'
-import type { InjurySpec, Rating } from '../career/world'
+import type { InjurySpec } from '../career/world'
 import type { JsonSchema } from '../llm/types'
 import { isObj } from '../util'
 
@@ -27,12 +27,6 @@ export const medicalSchema = (spec: InjurySpec): JsonSchema => ({
 })
 export const parseMedical = (spec: InjurySpec) => (raw: unknown): { recoveryDays: number; line: string } | null =>
   isObj(raw) && isInt(raw.recoveryDays) && raw.recoveryDays >= spec.minDays && raw.recoveryDays <= spec.maxDays ? { recoveryDays: raw.recoveryDays, line: lineOf(raw) } : null
-
-export const coachSchema = (ratings: Rating[]): JsonSchema => ({
-  type: 'object', properties: { rating: { type: 'string', enum: ratings } }, required: ['rating'],
-})
-export const parseCoach = (ratings: Rating[]) => (raw: unknown): { rating: Rating; line: string } | null =>
-  isObj(raw) && typeof raw.rating === 'string' && (ratings as string[]).includes(raw.rating) ? { rating: raw.rating as Rating, line: lineOf(raw) } : null
 
 export const frontSchema: JsonSchema = {
   type: 'object', properties: { move: { type: 'string', enum: ['promote', 'demote', 'hold', 'trade'] } }, required: ['move'],

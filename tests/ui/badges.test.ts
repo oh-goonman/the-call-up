@@ -36,7 +36,7 @@ test('하루 화면의 계약 목록: 답할 수 있는 협상과 선택, 지금
   expect(contractItems(w).map(x => [x.key, x.tag])).toEqual([['talk:HOU', '협상'], ['talk:NYY', '합의'], ['choice', '선택']])
   // 첫 제안이 지금 일정 항목이면 그것만 빠지고, 대기 중인 항목의 제안은 남아 눌러 볼 수 있다
   const item = (teamId: string, n: number) => ({ id: `talk:${n}`, kind: 'talk' as const, title: '계약', text: '', done: false, ref: `${w.year}:${teamId}:fa:0` })
-  w.agenda = { year: w.year, dayIndex: w.dayIndex, stage: 'morning', planned: true, items: [item('HOU', 0), item('NYY', 1)], action: null, call: null, side: null, coached: false, report: null }
+  w.agenda = { year: w.year, dayIndex: w.dayIndex, stage: 'morning', planned: true, items: [item('HOU', 0), item('NYY', 1)], action: null, call: null, side: null, report: null }
   expect(contractItems(w).map(x => x.key)).toEqual(['talk:NYY', 'choice'])
   // '나중에'로 끝낸 항목의 제안은 다시 목록에 온다
   w.agenda.items[0].done = true; w.agenda.items[1].done = true
@@ -51,7 +51,7 @@ test('하루 일정 목록은 한 줄로: 제안 하나는 한 번만, 계약은
   w.me.talks = [talk('HOU'), talk('NYY')]
   const item = (id: string, kind: 'talk' | 'training', ref?: string) => ({ id, kind, title: kind === 'talk' ? '계약' : '훈련', text: '', done: false, ...(ref && { ref }) })
   const items = [item('a', 'talk', `${w.year}:HOU:fa:0`), item('b', 'talk', `${w.year}:NYY:fa:0`), item('c', 'training')]
-  w.agenda = { year: w.year, dayIndex: w.dayIndex, stage: 'morning', planned: true, items, action: null, call: null, side: null, coached: false, report: null }
+  w.agenda = { year: w.year, dayIndex: w.dayIndex, stage: 'morning', planned: true, items, action: null, call: null, side: null, report: null }
   const rows = () => dayRows(w, items).map(r => ('item' in r ? r.item.id : r.key))
   expect(rows()).toEqual(['a', 'talk:NYY', 'c'])
   expect(dayRows(w, items)[0].label).toContain('FA 계약')

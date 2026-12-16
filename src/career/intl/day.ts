@@ -53,7 +53,7 @@ export async function finishIntl(world: World, decisions: Decisions): Promise<Ca
     const r = await stepIntlDay(world, world.status[id].fatigue < AUTO_REST_FATIGUE && validateAction(world, routine) === null ? routine : { kind: 'rest' }, decisions, { quiet: true })
     if (!hurt && world.status[id].injury) {
       const items = itemsFromEvents(world, r.events)
-      world.agenda = { year: world.year, dayIndex: world.dayIndex, stage: 'evening', planned: true, items, action: null, call: null, side: null, coached: false, report: r.report, intl: eventDay(world) - 1 }
+      world.agenda = { year: world.year, dayIndex: world.dayIndex, stage: 'evening', planned: true, items, action: null, call: null, side: null, report: r.report, intl: eventDay(world) - 1 }
       return events
     }
     events.push(...r.events)
