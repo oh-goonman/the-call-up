@@ -114,9 +114,9 @@ function isBig(world: World, n: NewsItem): boolean {
   return Number(n.text.match(/(?:연봉|연평균) (\d+)만 달러/)?.[1] ?? 0) >= BIG_SALARY
 }
 
-/** 이적시장 탭 카드(최신이 위). 큰 소식은 제목 없는 한 줄, 작은 소식은 같은 날(비시즌은 같은 주)·같은 유형끼리 "유형 — 날짜자 이적 소식" 한 글로 묶는다. */
+/** 이적시장 탭 카드(최신이 위). 큰 소식은 제목 없는 한 줄, 작은 소식은 같은 날(비시즌은 같은 주)끼리 "날짜자 이적 소식" 한 글로 묶고 유형은 줄에 남긴다. */
 export function marketPosts(world: World): NewsItem[] {
-  const items = transferItems(world), key = (n: NewsItem) => `${n.year}|${n.dayIndex}|${n.week}|${n.tag ?? ''}`
+  const items = transferItems(world), key = (n: NewsItem) => `${n.year}|${n.dayIndex}|${n.week}`
   const small = new Map<string, NewsItem[]>()
   for (const n of items) if (!isBig(world, n)) small.set(key(n), [...(small.get(key(n)) ?? []), n])
   const done = new Set<string>(), out: NewsItem[] = []
@@ -127,8 +127,8 @@ export function marketPosts(world: World): NewsItem[] {
     done.add(k)
     if (g.length === 1) { out.push(n); continue }
     const { year, dayIndex, week } = n
-    out.push({ year, dayIndex, ...(week !== undefined && { week }), kind: 'transfer', ...(n.tag && { tag: n.tag }),
-      title: `${n.tag ?? '이적'} — ${newsWhen(n)}자 이적 소식`, text: `이적 소식 ${g.length}건`, lines: g.map(x => x.text),
+    out.push({ year, dayIndex, ...(week !== undefined && { week }), kind: 'transfer',
+      title: `${newsWhen(n)}자 이적 소식`, text: `이적 소식 ${g.length}건`, lines: g.map(x => x.tag && !x.text.startsWith(x.tag) ? `[${x.tag}] ${x.text}` : x.text),
       refs: Object.assign({}, ...g.map(x => x.refs ?? {})) })
   }
   return out
