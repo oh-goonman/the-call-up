@@ -41,6 +41,7 @@ function usage(world: World): string {
   const id = world.me.playerId, st = world.status[id]
   if (st.injury) return '회복할 때까지 기다리겠습니다.'
   if (st.il) return '부상자 명단에서 돌아올 준비를 해 주세요.'
+  if (world.phase === 'offseason') return '개막까지 몸을 잘 만들어 오세요. 자리는 그때 다시 보겠습니다.' // 연도가 넘어가기 전이라 로그는 지난 시즌 것
   const log = clubLog(world).slice(-10)
   if (!log.length) return '아직 판단할 만큼 경기를 지켜보지 못했습니다.'
   const isP = world.players[id].position === 'P'

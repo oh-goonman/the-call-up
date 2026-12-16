@@ -129,3 +129,12 @@ function hitting(w: World, ab: number, h: number) {
   w.me.splits = undefined
   w.stats[w.me.playerId] = { g: 50, gs: 50, field: 0, pitch: {} as never, bat: bat(ab * n, h * n) }
 }
+
+test('비시즌의 감독은 지난 시즌 기용 빈도로 말하지 않는다', () => {
+  const w = newWorld(1, pitcherInput)
+  playedLog(w, 10, { started: false, played: false })
+  expect(opinionOf(w, 'manager')).toContain('등판 기회')
+  w.phase = 'offseason' // 연도는 개막 때 넘어가서 지난 시즌 기록이 남아 있다
+  expect(opinionOf(w, 'manager')).not.toContain('등판 기회')
+  expect(opinionOf(w, 'manager')).toContain('개막')
+})
