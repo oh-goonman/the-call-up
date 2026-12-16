@@ -1,7 +1,7 @@
 import { stepDay } from '../../src/career/career'
 import { playDay, type DayReport } from '../../src/career/day'
 import { ruleDecisions } from '../../src/career/decisions'
-import { absDay, baselineAvg, benchStreak, fireP, hitWindow, persona, recordGame, roll, startedRecently, startsWindow, trustHigh } from '../../src/career/form'
+import { absDay, baselineAvg, benchStreak, clubLog, fireP, hitWindow, persona, recordGame, roll, startedRecently, startsWindow, stintLog, trustHigh } from '../../src/career/form'
 import { clubKey, emptyBat, emptyPitch, emptyStat, type GameEntry, type World } from '../../src/career/world'
 import { npcOf } from '../../src/npc/state'
 import { newWorld, pitcherInput, strongMe } from './fixtures'
@@ -43,7 +43,7 @@ test('하루에 두 경기를 하면 둘 다 남는다', () => {
   recordGame(w, report)
   expect(w.me.log).toHaveLength(2)
 })
-test('부상이나 IL로 빠진 경기는 남지 않는다(부상 마지막 날 포함)', () => {
+test('부상이나 IL로 빠진 경기는 결장으로만 남고 기용 판단에서 빠진다(부상 마지막 날 포함)', () => {
   const spec = { name: '염좌', severity: 'minor' as const, minDays: 1, maxDays: 5 }
   for (const out of [
     { injury: { name: spec.name, daysLeft: 3, spec }, il: null },
@@ -55,7 +55,8 @@ test('부상이나 IL로 빠진 경기는 남지 않는다(부상 마지막 날 
     const report = playDay(w)
     expect(report.myGame).toMatchObject({ postponed: false, played: false })
     recordGame(w, report)
-    expect(w.me.log ?? []).toEqual([])
+    expect(w.me.log).toMatchObject([{ out: true, played: false }])
+    expect([clubLog(w), stintLog(w)]).toEqual([[], []])
   }
 })
 test('뛴 경기는 그 경기에서 다쳤거나 부상 중이었어도 남는다', () => {

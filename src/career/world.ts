@@ -96,6 +96,7 @@ export type Talk = {
 export type Entry = { kind: 'draft' | 'intl' | 'free'; round: number; pick: number; bonusK: number }   // draft가 아니면 round·pick 0
 export type GameEntry = {
   sat?: true; moved?: true; forced?: true // 내 선택으로 쉰 날, 출전 조정(타순·보직)이 걸린 경기, 선발 보장이 걸린 채 선발로 뛴 타자
+  out?: true                              // 부상·IL 결장. 일정 화면에 점수만 남기고 기용 판단에서는 뺀다
   y: number; d: number; club: ClubKey; played: boolean; started: boolean; slot: number | null; role: 'SP' | 'RP' | null
   pos?: FieldPosition | 'DH'               // 선발 타자의 수비 위치(예전 기록에는 없음)
   score?: [number, number]                 // 내 팀, 상대 점수(예전 기록·일시정지 경기에는 없음)
@@ -153,7 +154,7 @@ export type MyState = {
   choice: Choice | null
   seenTalks?: string[]                     // 일정에서 확인한 협상 `연도:팀:종류:라운드`
   seenChoice?: string                      // 일정에서 나중에로 미룬 계약 선택 `연도:종류`
-  log?: GameEntry[]                        // 올해 정규시즌 내 팀 경기, 부상·IL 결장 제외(최대 TALK.logLimit)
+  log?: GameEntry[]                        // 올해 정규시즌 내 팀 경기(최대 TALK.logLimit). 부상·IL 결장은 out
   usage?: UsageMod & { club: ClubKey }     // 출전 조정. club이 지금 클럽과 다르면 쓰지 않는다
   boosts?: Boost[]                         // 훈련 효과
   health?: {                               // until은 absDay

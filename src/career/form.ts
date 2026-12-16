@@ -28,7 +28,8 @@ export const fireP = (sev: number): number => TALK.fire.base + TALK.fire.span * 
 
 export function recordGame(world: World, report: DayReport): void {
   for (const g of [report.myGame, report.myGame2]) {
-    if (!g || g.post || g.postponed || (g.unavailable && !g.played)) continue // 부상·IL 결장은 벤치 기용이 아니다
+    if (!g || g.post || g.postponed) continue
+    const out = g.unavailable && !g.played // 부상·IL 결장은 벤치 기용이 아니다
     const club = clubKey(world.me.teamId, g.level)
     // 조정은 뒤에 지워지므로 그 경기에 걸렸는지를 기록에 남긴다
     const use = usageOn(world, world.clubs[club], world.me.teamId, report.dayIndex)
@@ -37,7 +38,7 @@ export function recordGame(world: World, report: DayReport): void {
     const forced = use.start && g.started && world.players[world.me.playerId].position !== 'P'
     const entry: GameEntry = {
       ...(sat && { sat: true }), ...(forced && { forced: true }), ...(moved && { moved: true }),
-      y: world.year, d: report.dayIndex, club,
+      ...(out && { out: true }), y: world.year, d: report.dayIndex, club,
       ...(g.halted !== 'suspended' && { score: g.home === world.me.teamId ? [g.homeRuns, g.awayRuns] : [g.awayRuns, g.homeRuns] }),
       played: g.played, started: g.started, slot: g.slot, role: g.role, ...(g.pos && { pos: g.pos }), bat: g.bat, pitch: g.pitch,
     }
@@ -48,12 +49,12 @@ export function recordGame(world: World, report: DayReport): void {
 /** 올해 지금 클럽의 기록(오래된 것부터) */
 export const clubLog = (world: World): GameEntry[] => {
   const club = clubKey(world.me.teamId, world.me.level)
-  return (world.me.log ?? []).filter(e => e.y === world.year && e.club === club)
+  return (world.me.log ?? []).filter(e => !e.out && e.y === world.year && e.club === club)
 }
 
 /** 마지막으로 지금 클럽에 온 뒤의 기록. 예전에 뛰던 때의 것은 뺀다 */
 export function stintLog(world: World): GameEntry[] {
-  const club = clubKey(world.me.teamId, world.me.level), log = world.me.log ?? []
+  const club = clubKey(world.me.teamId, world.me.level), log = (world.me.log ?? []).filter(e => !e.out)
   let i = log.length
   while (i > 0 && log[i - 1].y === world.year && log[i - 1].club === club) i--
   return log.slice(i)
