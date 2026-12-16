@@ -1,3 +1,4 @@
+import { merit } from './perf'
 import { NATIONALITY_WEIGHTS, TEAMS, type Level, type Nationality } from '../data/teams'
 import type { Player } from '../sim/types'
 import { createRng, hashSeed, pickWeighted, randInt, type Rng } from '../sim/rng'
@@ -47,11 +48,11 @@ export function nextDraftOrder(world: World): string[] {
 
 export type Prospect = { nationality: Nationality; age: number; mean: number }
 
-/** 신인을 구단 ROK의 최저 overall(나이 많으면 더 낮게 친다) 선수 자리에 같은 포지션으로 넣고 추가된 id를 돌려준다. 자리보다 많은 신인은 버린다. */
+/** 신인을 구단 ROK의 최저 평가(나이 많으면 더 낮게 친다) 선수 자리에 같은 포지션으로 넣고 추가된 id를 돌려준다. 자리보다 많은 신인은 버린다. */
 export function intake(world: World, rng: Rng, teamId: string, prospects: Prospect[], usedNames: Set<string>): string[] {
   const club = world.clubs[clubKey(teamId, 'ROK')]
   const keep = new Set([world.me.playerId, world.me.pendingTrade?.swapped, ...world.forty[teamId], ...world.waivers.map(w => w.id)])
-  const worth = (id: string) => overall(world.players[id]) - INTAKE_AGE_WEIGHT * (world.players[id].age - 21)
+  const worth = (id: string) => merit(world, id) - INTAKE_AGE_WEIGHT * (world.players[id].age - 21)
   const targets = club.filter(id => !keep.has(id) && !world.status[id].il)
     .sort((a, b) => worth(a) - worth(b) || (a < b ? -1 : 1))
   return prospects.slice(0, targets.length).map((p, k) => {

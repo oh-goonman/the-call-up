@@ -7,7 +7,7 @@ import { INDOOR } from '../sim/weather'
 import { replaceable } from './freeagents'
 import { buildSide, buildSideFrom, rotationOf } from './lineup'
 import { overall } from './overall'
-import { springScore } from './perf'
+import { springScore, merit } from './perf'
 import { OFFSEASON } from './rules'
 import { addBatting, addPitching, clubKey, emptyStat, worldRng, type StatLine, type World } from './world'
 
@@ -18,7 +18,7 @@ export function majorRival(world: World): Player | null {
   const id = world.me.playerId, team = world.me.teamId
   const rival = replaceable(world, team, me(world).position, 'MLB')
     ?? world.clubs[clubKey(team, 'MLB')].filter(x => x !== id && world.players[x].position !== 'P')
-      .sort((a, b) => overall(world.players[a]) - overall(world.players[b]))[0]
+      .sort((a, b) => merit(world, a) - merit(world, b))[0]
   return rival ? world.players[rival] : null
 }
 
@@ -29,7 +29,7 @@ export function campOf(world: World): Level | null {
   if (level === 'MLB' || world.forty[world.me.teamId].includes(id)) return 'MLB'
   if (level !== 'AAA' && level !== 'AA') return level
   const rival = majorRival(world)
-  return !rival || overall(me(world)) + aflBonus(world) >= overall(rival) - OFFSEASON.inviteGap ? 'MLB' : level
+  return !rival || merit(world, world.me.playerId) + aflBonus(world) >= merit(world, rival.id) - OFFSEASON.inviteGap ? 'MLB' : level
 }
 
 /** 캠프 첫 주: 지난 시즌의 피로와 등판 간격, 지난 캠프 기록을 지운다 */
@@ -116,5 +116,5 @@ function withPlan(side: TeamGameSide): TeamGameSide {
 export function openingRoster(world: World): boolean {
   if (world.me.level !== 'AAA' || campOf(world) !== 'MLB' || !world.me.spring) return false
   const rival = majorRival(world)
-  return (!rival || overall(me(world)) >= overall(rival)) && springScore(me(world).position === 'P', world.me.spring) >= OFFSEASON.springTop
+  return (!rival || merit(world, world.me.playerId) >= merit(world, rival.id)) && springScore(me(world).position === 'P', world.me.spring) >= OFFSEASON.springTop
 }

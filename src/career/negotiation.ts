@@ -1,3 +1,4 @@
+import { merit } from './perf'
 import { createRng, hashSeed } from '../sim/rng'
 import { teamDisplayName } from '../data/teams'
 import { adjustTrust, npcOf } from '../npc/state'
@@ -7,7 +8,6 @@ import type { Decisions } from './decisions'
 import { replaceable } from './freeagents'
 import { marketValue, payrollRoom, salaryOf } from './market'
 import { addSigningBonus } from './money'
-import { overall } from './overall'
 import { serviceYears } from './roster'
 import {
   ARB_CAP_RATIO, ARB_FACTOR, ARB_FILING, ARB_MAX_K, ARB_MIN_SERVICE, CONTRACT_MAX_YEARS, FA_SIGN_MARGIN, FA_STAR_VALUE_K, MAX_AGE_FOR_YEARS,
@@ -24,7 +24,7 @@ export function teamCap(world: World, teamId: string, kind: Talk['kind']): Terms
   if (kind === 'arbitration') return { salaryK: Math.max(MIN_SALARY_K, Math.round(arbFair(world) * ARB_CAP_RATIO)), years: 1 }
   const id = world.me.playerId, me = world.players[id]
   const w = replaceable(world, teamId, me.position, 'MLB')
-  const gap = w === null ? null : overall(me) - overall(world.players[w])
+  const gap = w === null ? null : merit(world, id) - merit(world, w)
   if (kind === 'fa' && (gap === null || gap < -FA_SIGN_MARGIN)) return null
   const need = gap !== null && gap >= FA_SIGN_MARGIN ? NEG_NEED_BONUS : 0
   const trust = npcOf(world, 'front', teamId).trust

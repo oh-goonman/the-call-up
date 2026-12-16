@@ -1,6 +1,6 @@
+import { merit } from './perf'
 import { LEVELS, teamDisplayName, type Level } from '../data/teams'
 import { addRookie } from './growth'
-import { overall } from './overall'
 import { settleQo } from './qo'
 import { addToForty, removeFromForty } from './roster'
 import { addNews, clubKey, worldRng, type Contract, type World } from './world'
@@ -14,7 +14,7 @@ function bestBelow(world: World, teamId: string, lv: number, pitcher: boolean, p
   for (let l = lv - 1; l >= 0; l--) {
     const ok = world.clubs[clubKey(teamId, LEVELS[l])].filter(id => isP(world, id) === pitcher && id !== world.me.playerId && !wait.has(id) && world.status[id].injury === null)
     for (const c of pitcher ? [ok] : [ok.filter(id => world.players[id].position === position), ok]) {
-      if (c.length) return { id: c.reduce((a, b) => (overall(world.players[b]) > overall(world.players[a]) ? b : a)), level: l }
+      if (c.length) return { id: c.reduce((a, b) => (merit(world, b, LEVELS[lv]) > merit(world, a, LEVELS[lv]) ? b : a)), level: l }
     }
   }
   return null
@@ -48,13 +48,13 @@ export function releaseToPool(world: World, teamId: string, id: string): void {
   }
 }
 
-/** 영입으로 나갈 선수: 같은 종류(야수는 같은 포지션) 비IL·비내 선수 중 overall 최저(동률 id). `level`을 주면 그 레벨 클럽에서만 찾는다. */
+/** 영입으로 나갈 선수: 같은 종류(야수는 같은 포지션) 비IL·비내 선수 중 평가(merit) 최저(동률 id). `level`을 주면 그 레벨 클럽에서만 찾는다. */
 export function replaceable(world: World, teamId: string, position: string, level?: Level, skip: Set<string> = new Set()): string | null {
   const cands = (level ? [level] : LEVELS).flatMap(l => world.clubs[clubKey(teamId, l)]).filter(id => {
     const q = world.players[id]
     return id !== world.me.playerId && !skip.has(id) && world.status[id].il === null && !world.status[id].rule5 && (position === 'P' ? q.position === 'P' : q.position === position)
   })
-  return cands.length ? cands.reduce((a, b) => (overall(world.players[b]) < overall(world.players[a]) || (overall(world.players[b]) === overall(world.players[a]) && b < a) ? b : a)) : null
+  return cands.length ? cands.reduce((a, b) => (merit(world, b, 'MLB') < merit(world, a, 'MLB') || (merit(world, b, 'MLB') === merit(world, a, 'MLB') && b < a) ? b : a)) : null
 }
 
 /** 풀의 선수를 영입한다: `replaceable`이 고른 선수를 대체하고 그 선수는 풀로 보낸다. 계약 null은 기본(마이너) 계약. */

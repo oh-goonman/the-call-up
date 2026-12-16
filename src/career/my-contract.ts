@@ -1,3 +1,4 @@
+import { merit } from './perf'
 import { createRng, hashSeed } from '../sim/rng'
 import { TEAMS } from '../data/teams'
 import { agentPerks, marketEstimate } from './agents'
@@ -7,7 +8,6 @@ import type { CareerEvent } from './events'
 import { LEVEL_MEAN } from './generate'
 import { replaceable } from './freeagents'
 import { marketValue, salaryOf } from './market'
-import { overall } from './overall'
 import { settleQo } from './qo'
 import { arbFair, arbFiling, counterAt, hearing, offerTerms, openTalk, sign, teamCap } from './negotiation'
 import { moveMe } from './offseason'
@@ -113,7 +113,7 @@ export const faOffers = (world: World): Talk[] => world.me.talks.filter(t => t.k
 /** MLB 제안을 보낼 팀이 없는 선수에게 오는 마이너 계약 제안. */
 function minorOffers(world: World, deadline: (teamId: string) => number | null): Talk[] {
   const p = world.players[world.me.playerId]
-  if (p.age >= FA_RETIRE_AGE || overall(p) < LEVEL_MEAN.AAA - MINOR_OFFER_MARGIN) return []
+  if (p.age >= FA_RETIRE_AGE || merit(world, p.id) < LEVEL_MEAN.AAA - MINOR_OFFER_MARGIN) return []
   const key = (t: string) => hashSeed(world.seed, 'minorOffer', world.year, t)
   const talks = TEAMS.map(t => t.id).sort((a, b) => key(a) - key(b) || (a < b ? -1 : 1)).slice(0, MINOR_OFFERS)
     .map((teamId): Talk => ({ kind: 'fa', teamId, round: 0, state: 'final', terms: { years: 1, salaryK: MINOR_SALARY_K, minor: true }, history: [], deadlineWeek: deadline(teamId) }))
@@ -139,11 +139,11 @@ export function openFreeAgency(world: World, deadline?: number): Talk[] {
 export const mustDecide = (world: World): boolean => isFreeAgent(world) && world.phase !== 'offseason'
   && faOffers(world).some(t => t.deadlineDay === undefined || t.deadlineDay <= absDay(world))
 
-/** 내 포지션이 없는 클럽에서 내보낼 야수: 같은 포지션에 동료가 있는 선수를 먼저, 그중 overall 최저(동률 id). */
+/** 내 포지션이 없는 클럽에서 내보낼 야수: 같은 포지션에 동료가 있는 선수를 먼저, 그중 평가(merit) 최저(동률 id). */
 function weakestHitter(world: World, club: string, skip: Set<string>): string | undefined {
   const hitters = world.clubs[club].filter(x => x !== world.me.playerId && !skip.has(x) && world.players[x].position !== 'P' && world.status[x].il === null && !world.status[x].rule5)
   const lone = (x: string) => Number(!hitters.some(y => y !== x && world.players[y].position === world.players[x].position))
-  const ov = (x: string) => overall(world.players[x])
+  const ov = (x: string) => merit(world, x)
   return hitters.sort((a, b) => lone(a) - lone(b) || ov(a) - ov(b) || (a < b ? -1 : 1))[0]
 }
 

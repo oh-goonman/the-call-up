@@ -7,9 +7,9 @@ import { defaultPlan, validatePlan, type GamePlan, type PlanRoster } from '../si
 import { ELIGIBLE_SKILL, type FieldPosition, type Player, type Position } from '../sim/types'
 import { GOAL_POS } from './goal'
 import { absDay, clubLog } from './form'
-import { levelOf, perfBonus, recentBonus } from './perf'
+import { levelOf, perfBonus, recentBonus, merit } from './perf'
 import { activeRole, type Role } from './role'
-import { hitterValue, overall, pitcherValue } from './overall'
+import { hitterValue, pitcherValue } from './overall'
 import { BACKUP_GAP, DECLINED_BENCH_EVERY, GAME_SKILL_CAP, REPS_EVERY, ROTATION_SIZE, TRUST_BONUS_MAX, LINEUP_FORM_WEIGHT, REST, REST_PLAN } from './rules'
 import { clubKey, type ClubKey, type UsageMod, type World } from './world'
 import { isObj } from '../util'
@@ -57,7 +57,7 @@ function repsSpot(world: World, ids: string[], teamId: string): FieldPosition | 
   const primary = FILL_ORDER.find(x => x === p.position), state = activeRole(world)
   if (primary) {
     const rivals = ids.map(id => world.players[id]).filter(x => x.id !== p.id && x.position === primary && world.status[x.id].il === null && !world.status[x.id].injury)
-    const behind = Math.max(...rivals.map(x => Math.round(overall(x)))) - Math.round(overall(p)) // 내가 더 나으면 감독 판단에 맡긴다
+    const behind = Math.max(...rivals.map(x => Math.round(merit(world, x.id)))) - Math.round(merit(world, p.id)) // 내가 더 나으면 감독 판단에 맡긴다
     const base = p.posSkill[primary] < GAME_SKILL_CAP ? REPS_EVERY.primary : behind >= 0 && behind <= BACKUP_GAP ? REPS_EVERY.backup : 0
     // 방침: 유망주는 성적이 나빠도, 백업 요원은 휴식일 대체로 정기 선발. 실전 투입 계획은 더 자주
     const byRole = state?.role === 'specialist' ? REPS_EVERY.practice : state?.plan === 'play' ? REPS_EVERY.primary : state?.role === 'prospect' ? REPS_EVERY.backup : 0

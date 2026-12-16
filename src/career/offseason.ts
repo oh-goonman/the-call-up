@@ -2,7 +2,7 @@ import type { Position } from '../sim/types'
 import { createRng, hashSeed } from '../sim/rng'
 import { agentPerks, promoteAgent } from './agents'
 import { defaultChoice, offerMinorOptout } from './choices'
-import { moveBonus, perfBonus } from './perf'
+import { capPraise, levelPerfBonus, moveBonus, perfBonus, merit } from './perf'
 import { LEVELS, NATIONALITY_KO, teamDisplayName, TEAMS, type Level, type Nationality } from '../data/teams'
 import type { Player } from '../sim/types'
 import { noteFront, adjustTrust, remember } from '../npc/state'
@@ -17,11 +17,11 @@ import { runIntlSigning } from './draft'
 import { extraPlayers } from './generate'
 import { forceRetire, growWeek, growWorld, releaseAged } from './growth'
 import { seasonScore } from './perf'
-import { hitterValue, overall, pitcherValue } from './overall'
+import { overall } from './overall'
 import { acceptCandidate, declineCandidate, positionCandidates } from './positions'
 import { clubLog, stintLog } from './form'
 import { buildSideFrom, rotationOf } from './lineup'
-import { CORE_SLOTS, EXTRA_SLOTS, HITTER_SLOTS, INFIELD, OUTFIELD, MIN_SALARY_K, MOVE_MIN_GAMES, IDLE_DEMOTE, PITCHER_COUNT, PROMOTE_MIN_GAMES, MLB_PROMOTE_MARGIN, AFL, INTL, OFFSEASON, TRADES_PER_CHECK, UNPLAYED_TRADE_P } from './rules'
+import { CORE_SLOTS, EXTRA_SLOTS, HITTER_SLOTS, INFIELD, OUTFIELD, MIN_SALARY_K, MOVE_MIN_GAMES, IDLE_DEMOTE, PITCHER_COUNT, PROMOTE_MIN_GAMES, MLB_PROMOTE_MARGIN, AFL, INTL, OFFSEASON, TRADES_PER_CHECK, UNPLAYED_TRADE_P, SAME_YEAR_TRADE_P, TALK } from './rules'
 import { ruleNews, ruleOf } from './env'
 import { buildSchedule } from './schedule'
 import { finishCampWeek, majorRival, openCamp, openingRoster } from './spring'
@@ -56,7 +56,7 @@ export function moveMe(world: World, to: Level, consented = false): void {
   const from = clubKey(world.me.teamId, world.me.level), target = clubKey(world.me.teamId, to)
   const isP = world.players[id].position === 'P'
   const pool = world.clubs[target].filter(x => x !== id && !world.status[x].rule5 && !world.waivers.some(w => w.id === x) && (world.players[x].position === 'P') === isP && world.status[x].il === null)
-  const swap = pool.reduce((a, b) => (overall(world.players[b]) < overall(world.players[a]) ? b : a))
+  const swap = pool.reduce((a, b) => (merit(world, b) < merit(world, a) ? b : a))
   world.clubs[from][world.clubs[from].indexOf(id)] = swap
   world.clubs[target][world.clubs[target].indexOf(swap)] = id
   world.me.level = to
@@ -74,7 +74,7 @@ const tagTransfer = (world: World, tag: string) => { const n = world.news.at(-1)
 /** 메이저에 내 자리를 차지할 만한가: 같은 포지션(없으면 야수 전체)에서 가장 약한 선수보다 MLB_PROMOTE_MARGIN 이상 나아야 한다. */
 function beatsMajorLeaguer(world: World): boolean {
   const rival = majorRival(world)
-  return !rival || overall(me(world)) + moveBonus(world) >= overall(rival) + MLB_PROMOTE_MARGIN
+  return !rival || overall(me(world)) + moveBonus(world) >= merit(world, rival.id) + MLB_PROMOTE_MARGIN
 }
 
 /** to 레벨에 가면 뛸 자리가 있는가: 타자는 선발 라인업, 투수는 선발 로테이션이나 마무리·필승조에 들어야 한다. */
@@ -83,7 +83,7 @@ function hasSpot(world: World, to: Level): boolean {
   const club = world.clubs[clubKey(teamId, to)]
   const same = club.filter(x => (world.players[x].position === 'P') === isP && world.status[x].il === null)
   // moveMe처럼 같은 종류의 가장 약한 선수와 자리를 바꾼 라인업을 짜 본다. 날짜 998은 감독 지시·휴식이 걸리지 않는 날
-  const swap = same.reduce((a, b) => (overall(world.players[b]) < overall(world.players[a]) ? b : a))
+  const swap = same.reduce((a, b) => (merit(world, b) < merit(world, a) ? b : a))
   const st = world.status[id], fatigue = st.fatigue
   st.fatigue = 0
   const ids = [...club.filter(x => x !== swap), id]
@@ -100,8 +100,17 @@ function idle(world: World): boolean {
   return recent.length >= games && recent.filter(e => e.played).length <= most
 }
 
-/** 시즌 중 구단이 먼저 하는 트레이드. 지금 클럽에서 뛴 경기가 모자라면 드물게만 한다(없는 일은 아니다). */
+/** 구단이 먼저 내보낼 까닭: 부진, 벤치, 5할이 안 되는 팀의 계약 마지막 해 */
+function tradeReason(world: World): boolean {
+  const { w, l } = world.standings[clubKey(world.me.teamId, 'MLB')]
+  return levelPerfBonus(world, world.me.playerId) <= -1 || idle(world)
+    || (w + l >= TALK.trade.games && w / (w + l) < 0.5 && world.status[world.me.playerId].contract?.yearsLeft === 1)
+}
+
+/** 시즌 중 구단이 먼저 하는 트레이드. 까닭이 있어야 하고, 팀에 온 해나 뛴 경기가 모자랄 때는 드물게만 한다. */
 export function frontTradeAllowed(world: World): boolean {
+  if (!tradeReason(world)) return false
+  if (world.me.teamSince === world.year) return worldRng(world).next() < SAME_YEAR_TRADE_P
   const kind = world.players[world.me.playerId].position === 'P' ? 'pitcher' : 'hitter'
   return clubLog(world).filter(e => e.played).length >= MOVE_MIN_GAMES[kind] || worldRng(world).next() < UNPLAYED_TRADE_P
 }
@@ -165,7 +174,7 @@ export function respondConsent(world: World, accept: boolean): void {
 export function respondPosition(world: World, accept: boolean): void {
   const offer = world.me.pendingOffer
   if (!offer) return
-  if (accept) { acceptCandidate(world, world.me.playerId, offer); adjustTrust(world, 'manager', 2); remember(world, 'manager', '포지션 권유를 받아들임') }
+  if (accept) { acceptCandidate(world, world.me.playerId, offer); capPraise(world, () => adjustTrust(world, 'manager', 2)); remember(world, 'manager', '포지션 권유를 받아들임') }
   else { declineCandidate(world); adjustTrust(world, 'manager', -3); remember(world, 'manager', '포지션 권유를 거절함') }
 }
 
@@ -203,7 +212,9 @@ export function rebalanceOrg(world: World, teamId: string): void {
   const levels = [...LEVELS].reverse() // MLB → ROK
   const all = levels.flatMap(l => world.clubs[clubKey(teamId, l)])
   const pool = all.filter(id => id !== myId).map(id => world.players[id])
-  const pit = pool.filter(p => p.position === 'P').sort((a, b) => pitcherValue(b) - pitcherValue(a))
+  // 레벨을 다시 나누는 값도 능력치와 성적(MLB 기준으로 맞춘다)
+  const value = new Map(pool.map(p => [p.id, merit(world, p.id, 'MLB')]))
+  const pit = pool.filter(p => p.position === 'P').sort((a, b) => value.get(b.id)! - value.get(a.id)!)
   const hit = pool.filter(p => p.position !== 'P')
   const mineHere = all.includes(myId)
   const myIsP = mineHere && world.players[myId].position === 'P'
@@ -232,7 +243,7 @@ export function rebalanceOrg(world: World, teamId: string): void {
     for (const slot of slotsH(l)) {
       const open = hit.filter(p => (slot === null ? spare(p) : Array.isArray(slot) ? slot.includes(p.position) && spare(p) : p.position === slot))
       const from = open.length ? open : hit
-      const best = from.reduce((a, b) => (hitterValue(b) > hitterValue(a) ? b : a))
+      const best = from.reduce((a, b) => (value.get(b.id)! > value.get(a.id)! ? b : a))
       hit.splice(hit.indexOf(best), 1); ids.push(best.id)
     }
     if (mineHere && l === world.me.level) ids.push(myId)

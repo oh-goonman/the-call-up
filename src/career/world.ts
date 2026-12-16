@@ -46,6 +46,7 @@ export type PlayerStatus = {
   ppi?: string                             // 개막 때 유망주 승격 보상 대상이면 그 팀 id
   qoUsed?: boolean                         // 퀄리파잉 오퍼는 평생 한 번
   qoFrom?: string                          // 오퍼를 거절하고 나온 팀 id(계약하거나 새 시즌까지)
+  tradedFrom?: { team: string; at: number } // 마지막으로 트레이드해 보낸 팀과 그때의 absDay
   faFrom?: string                          // FA 시장에 나오기 전의 팀 id
   faTo?: string                            // 이번 시장에서 계약한 팀 id
   mlbDays: number                          // 통산 MLB 서비스 일수(등록 일수, IL 포함)

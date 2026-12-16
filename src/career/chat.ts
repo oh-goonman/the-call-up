@@ -9,6 +9,7 @@ import type { Plan } from './role'
 import type { Goal } from './goal'
 import { setGoal } from './positions'
 import { addRisk } from './medical'
+import { capPraise } from './perf'
 import { openTalk } from './negotiation'
 import { addPopularity } from './style'
 import { serviceYears } from './roster'
@@ -307,7 +308,7 @@ export function answerChat(world: World, chatId: string, optionId: string): void
   const topic = TOPICS[chat.topic]
   const option = topic.options(world, chat).find(o => o.id === optionId)
   if (!option) throw new Error(`할 수 없는 대답입니다: ${optionId}`)
-  topic.apply(world, chat, optionId)
+  capPraise(world, () => topic.apply(world, chat, optionId))
   const memo = `${chat.title}: ${option.label}`
   remember(world, chat.role, memo)
   addNews(world, `${ROLE_KO[chat.role]} ${memo}`)

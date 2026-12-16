@@ -1,9 +1,9 @@
+import { merit } from './perf'
 import { createRng, hashSeed } from '../sim/rng'
 import { TEAMS, teamDisplayName } from '../data/teams'
 import { defaultChoice, expireMine } from './choices'
 import { releaseToPool } from './freeagents'
 import { marketValue } from './market'
-import { overall } from './overall'
 import { qoAmount } from './qo'
 import { ARB_FACTOR, ARB_MAX_K, ARB_MIN_SERVICE, FA_SERVICE_YEARS, MIN_SALARY_K, QO_ACCEPT_RATIO, QO_OFFER_RATIO } from './rules'
 import { arbEligible, serviceYears, superTwoCutoff } from './roster'
@@ -89,7 +89,7 @@ export function settleContracts(world: World): ContractResult {
       } else {
         const pitcher = world.players[id].position === 'P'
         const mates = world.clubs[clubKey(team, 'MLB')].filter(q => (world.players[q].position === 'P') === pitcher)
-        const better = mates.filter(q => overall(world.players[q]) > overall(world.players[id])).length
+        const better = mates.filter(q => merit(world, q) > merit(world, id)).length
         const rng = createRng(hashSeed(world.seed, 'resign', id, world.year))
         if (rng.next() < (better < mates.length / 2 ? 0.7 : 0.25)) { set(mv, 1 + Math.floor(rng.next() * 5)); r.renewed.push(id) }
         else {

@@ -5,10 +5,8 @@ import { buildSchedule } from './career/schedule'
 import { createRng } from './sim/rng'
 import { isObj } from './util'
 
-export interface KeyValueStore { getItem(k: string): string | null; setItem(k: string, v: string): void; removeItem(k: string): void }
+export interface KeyValueStore { getItem(k: string): string | null; setItem(k: string, v: string): void | Promise<void>; removeItem(k: string): void | Promise<void> }
 export const SAVE_KEY = 'baseball-career-save'
-/** localStorage는 글자당 2바이트로 센다(보통 5MB 한도 = 약 2.5M자). 여유를 두고 2M자로 제한한다. */
-const SAVE_LIMIT_CHARS = 2_000_000
 export const SAVE_MESSAGES = {
   version: '호환되지 않는 저장 데이터입니다(다른 버전으로 만든 저장입니다).',
   invalid: '저장 데이터를 읽을 수 없습니다. 파일이 깨졌거나 이 게임의 저장이 아닙니다.',
@@ -78,8 +76,8 @@ export async function decompress(b64: string): Promise<string> {
 
 export async function saveWorld(store: KeyValueStore, world: World): Promise<void> {
   const text = await compress(toJson(world))
-  if (text.length > SAVE_LIMIT_CHARS) throw new Error(SAVE_MESSAGES.full)
-  try { store.setItem(SAVE_KEY, text) } catch { throw new Error(SAVE_MESSAGES.full) }
+  // 한도는 따로 두지 않고 저장소가 거절할 때 알린다
+  try { await store.setItem(SAVE_KEY, text) } catch { throw new Error(SAVE_MESSAGES.full) }
 }
 
 export async function loadWorld(store: KeyValueStore): Promise<LoadResult | null> {

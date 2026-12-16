@@ -10,7 +10,7 @@ import { canStretch, chooseGoal, GOAL_NAME, judgeAim, nextGoal, specialty, toolG
 import { setGoal } from './positions'
 import { rotationOf } from './lineup'
 import { overall } from './overall'
-import { levelPerfBonus } from './perf'
+import { levelPerfBonus, merit } from './perf'
 import { activeRole, type Plan, type Role, type RoleState, type Why } from './role'
 import { BACKUP_GAP, MID_REVIEW, POSITION_KO } from './rules'
 import { weakestRatings } from './training'
@@ -28,7 +28,7 @@ const TOP_ROUND = 3, BIG_BONUS_K = 1000
 
 const mates = (world: World) => world.clubs[clubKey(world.me.teamId, world.me.level)]
   .filter(id => id !== world.me.playerId && world.status[id].il === null).map(id => world.players[id])
-  .filter(x => x.position === world.players[world.me.playerId].position).sort((a, b) => overall(b) - overall(a))
+  .filter(x => x.position === world.players[world.me.playerId].position).sort((a, b) => merit(world, b.id) - merit(world, a.id))
 
 /** 첫 입단은 보여 준 것이 없으니 입단 방식·나이·능력치로만 본다. 전력 핵심은 없다 */
 function judgeDebut(world: World): Verdict {
@@ -53,8 +53,8 @@ export function judge(world: World, reason: Reason): Verdict {
   const { me } = world, p = world.players[me.playerId], st = world.status[me.playerId], prev = me.role?.role
   const score = levelPerfBonus(world, p.id), strength = overall(p) - LEVEL_MEAN[me.level] + PERF_POINTS * score
   const rival = mates(world)[0], good = strength >= 0, young = p.age <= YOUNG
-  const great = strength >= GREAT && (!rival || overall(p) >= overall(rival))
-  const blocked = p.position !== 'P' && !!rival && overall(rival) - overall(p) > BACKUP_GAP
+  const great = strength >= GREAT && (!rival || merit(world, p.id) >= merit(world, rival.id))
+  const blocked = p.position !== 'P' && !!rival && merit(world, rival.id) - merit(world, p.id) > BACKUP_GAP
 
   if (reason === 'injury') return v(p.age >= OLD ? 'specialist' : prev ?? (good ? 'ready' : young ? 'prospect' : 'specialist'), 'rebuild')
   if (reason === 'waiver') return v(st.outrighted && me.role?.teamId === me.teamId ? 'specialist' : good ? 'ready' : young ? 'prospect' : 'specialist', 'rebuild')
@@ -79,7 +79,7 @@ function trendOf(world: World): number {
 }
 /** 내 자리: 나보다 나은 경쟁자(투수는 선발 다섯 자리를 채울 만큼)가 있으면 1 */
 function standingOf(world: World): number {
-  const p = world.players[world.me.playerId], better = mates(world).filter(x => overall(x) > overall(p)).length
+  const p = world.players[world.me.playerId], better = mates(world).filter(x => merit(world, x.id) > merit(world, p.id)).length
   return Number(better >= (p.position === 'P' ? 5 : 1))
 }
 
@@ -160,7 +160,7 @@ export function queueMeeting(world: World, reason: Reason, hello = greeting(worl
   // 육성 목표는 지금 자리의 전문에서 시작하고, 넓히거나 바꾸는 것은 진로 재설계로 알린다
   // 새 게임의 지망이 있으면 감독이 받아들이거나 다른 길을 정해 바로 목표로 삼는다
   const first = !me.goal, ahead = mates(world)[0]
-  const aim = first && me.aim ? judgeAim(world, me.aim, ahead && overall(ahead) - overall(p) > BACKUP_GAP ? ahead.name : undefined) : null
+  const aim = first && me.aim ? judgeAim(world, me.aim, ahead && merit(world, ahead.id) - merit(world, p.id) > BACKUP_GAP ? ahead.name : undefined) : null
   const target = first ? aim?.goal ?? chooseGoal(world) : null
   if (first) setGoal(world, aim?.goal ?? specialty(world))
   const keep = !!due && old?.plan === verdict.plan // 같은 계획의 효과는 다시 걸지 않는다

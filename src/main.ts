@@ -1,3 +1,4 @@
 import { mountApp } from './ui/app'
+import { openStore } from './ui/store'
 
-mountApp(document.querySelector<HTMLElement>('#app')!, localStorage)
+void openStore().then(store => mountApp(document.querySelector<HTMLElement>('#app')!, store))

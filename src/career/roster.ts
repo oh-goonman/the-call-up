@@ -1,5 +1,5 @@
+import { merit } from './perf'
 import { LEVELS, TEAMS } from '../data/teams'
-import { overall } from './overall'
 import { ACTIVE_SIZE, ARB_MIN_SERVICE, CONSENT_SERVICE_YEARS, IL_LONG_DAYS, IL_MIN_DAYS, OPTION_MINOR_DAYS, OPTION_YEARS, PITCHER_COUNT, ROSTER_FORTY, SERVICE_DAYS_PER_YEAR, SUPER_TWO_SHARE } from './rules'
 import { clubKey, clubOf, type PlayerStatus, type World } from './world'
 import { byId } from '../util'
@@ -23,7 +23,7 @@ export const optionsLeft = (st: PlayerStatus): number => OPTION_YEARS - st.optio
 export const isActiveMlb = (world: World, id: string): boolean =>
   world.status[id].il === null && TEAMS.some(t => world.clubs[clubKey(t.id, 'MLB')].includes(id))
 
-/** 40인에 넣는다. 꽉 찼으면 (MLB 클럽 소속 아님·내 선수 아님·overall 최저, 동률은 id 오름차순) 선수를 빼고 그 id를 돌려준다. */
+/** 40인에 넣는다. 꽉 찼으면 (MLB 클럽 소속 아님·내 선수 아님·평가(merit) 최저, 동률은 id 오름차순) 선수를 빼고 그 id를 돌려준다. */
 export function addToForty(world: World, teamId: string, id: string): string | null {
   const f = world.forty[teamId]
   if (f.includes(id)) return null
@@ -31,7 +31,7 @@ export function addToForty(world: World, teamId: string, id: string): string | n
   if (f.length >= ROSTER_FORTY) {
     const mlb = new Set(world.clubs[clubKey(teamId, 'MLB')])
     const cands = f.filter(x => !mlb.has(x) && x !== world.me.playerId)
-      .sort((a, b) => overall(world.players[a]) - overall(world.players[b]) || (a < b ? -1 : 1))
+      .sort((a, b) => merit(world, a, 'MLB') - merit(world, b, 'MLB') || (a < b ? -1 : 1))
     if (!cands.length) throw new Error(`40인에서 뺄 선수가 없습니다: ${teamId}`)
     out = cands[0]
     f.splice(f.indexOf(out), 1)
@@ -157,7 +157,7 @@ export function bestMinor(world: World, teamId: string, pitcher: boolean, positi
       const club = world.clubs[clubKey(teamId, lv)]
       const cands = club.filter(id => isP(world, id) === pitcher && (!pos || world.players[id].position === pos)
         && (id !== world.me.playerId || (includeMe && lv === 'AAA')) && !wait.has(id) && world.status[id].injury === null)
-      if (cands.length) return { id: cands.reduce((a, b) => (overall(world.players[b]) > overall(world.players[a]) ? b : a)), club }
+      if (cands.length) return { id: cands.reduce((a, b) => (merit(world, b, 'MLB') > merit(world, a, 'MLB') ? b : a)), club }
     }
   }
   return null
@@ -188,7 +188,7 @@ export function shrinkRosters(world: World): void {
     const same = mlb.filter(id => world.status[id].il === null && isP(world, id) === pitcher)
     if (same.length <= (pitcher ? PITCHER_COUNT : ACTIVE_SIZE - PITCHER_COUNT)) continue // 올릴 선수가 없던 종류
     const rest = same.filter(id => id !== world.me.playerId && !world.status[id].rule5)
-    const down = same.find(id => up.includes(id)) ?? rest.reduce((a, b) => (overall(world.players[b]) < overall(world.players[a]) ? b : a))
+    const down = same.find(id => up.includes(id)) ?? rest.reduce((a, b) => (merit(world, b, 'MLB') < merit(world, a, 'MLB') ? b : a))
     mlb.splice(mlb.indexOf(down), 1); world.clubs[clubKey(t.id, 'AAA')].push(down)
     if (down === world.me.playerId) { world.me.level = 'AAA'; world.me.pendingConsent = null }
   }
@@ -211,12 +211,12 @@ function callUp(world: World, teamId: string, pitcher: boolean): void {
   addToForty(world, teamId, best.id)
 }
 
-/** IL에서 돌아온 선수 대신 같은 종류의 비IL MLB 현역 중 overall 최저를 AAA로 보낸다(40인에는 남는다). */
+/** IL에서 돌아온 선수 대신 같은 종류의 비IL MLB 현역 중 평가(merit) 최저를 AAA로 보낸다(40인에는 남는다). */
 function sendDown(world: World, teamId: string, back: string): void {
   const mlb = world.clubs[clubKey(teamId, 'MLB')], myId = world.me.playerId
   const same = mlb.filter(id => id !== back && world.status[id].il === null && isP(world, id) === isP(world, back))
   const free = same.filter(id => !world.status[id].rule5), cands = free.filter(id => id !== myId)
-  const low = (cands.length ? cands : free.length ? free : same).reduce((a, b) => (overall(world.players[b]) < overall(world.players[a]) ? b : a))
+  const low = (cands.length ? cands : free.length ? free : same).reduce((a, b) => (merit(world, b) < merit(world, a) ? b : a))
   mlb.splice(mlb.indexOf(low), 1); world.clubs[clubKey(teamId, 'AAA')].push(low)
   if (low === myId) world.me.level = 'AAA'
 }

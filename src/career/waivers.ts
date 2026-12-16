@@ -1,6 +1,6 @@
+import { merit } from './perf'
 import { teamDisplayName } from '../data/teams'
 import { retarget } from './my-contract'
-import { overall } from './overall'
 import { CLAIM_MARGIN, DFA_DAYS, OUTRIGHT_REFUSE_SERVICE } from './rules'
 import { addToForty, bestMinor, exchangeMlbAaa, isActiveMlb, removeFromForty, serviceYears, swapPlayers } from './roster'
 import type { CareerEvent } from './events'
@@ -31,8 +31,8 @@ export function claimants(world: World, w: Waiver): { claimant: string; swapOut:
       return id !== world.me.playerId && !wait.has(id) && world.status[id].il === null && !world.status[id].rule5 && (p.position === 'P' ? q.position === 'P' : q.position === p.position)
     })
     if (!cands.length) continue
-    const low = cands.reduce((a, b) => (overall(world.players[b]) < overall(world.players[a]) || (overall(world.players[b]) === overall(world.players[a]) && b < a) ? b : a))
-    if (overall(p) >= overall(world.players[low]) + CLAIM_MARGIN) return { claimant: t, swapOut: low }
+    const low = cands.reduce((a, b) => (merit(world, b) < merit(world, a) || (merit(world, b) === merit(world, a) && b < a) ? b : a))
+    if (merit(world, w.id) >= merit(world, low) + CLAIM_MARGIN) return { claimant: t, swapOut: low }
   }
   return null
 }

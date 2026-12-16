@@ -1,0 +1,45 @@
+import { SAVE_KEY, type KeyValueStore } from '../save'
+
+export interface Backend { get(k: string): Promise<string | undefined>; put(k: string, v: string): Promise<void>; delete(k: string): Promise<void> }
+
+/** 저장은 IndexedDB에 둔다(localStorage는 5MB 안팎뿐이다). 화면이 바로 읽어야 해서 켤 때 메모리에 올려 둔다. 설정 같은 다른 키는 localStorage에 그대로 둔다 */
+export async function bigStore(small: KeyValueStore, big: Backend): Promise<KeyValueStore> {
+  // localStorage에 남은 저장은 아직 옮기지 않았거나 IndexedDB를 못 열었을 때 쓴 것이라 더 새롭다
+  let saved = small.getItem(SAVE_KEY) ?? (await big.get(SAVE_KEY)) ?? null
+  return {
+    getItem: k => (k === SAVE_KEY ? saved : small.getItem(k)),
+    async setItem(k, v) {
+      if (k !== SAVE_KEY) return small.setItem(k, v)
+      await big.put(k, v)
+      saved = v
+      small.removeItem(k)
+    },
+    async removeItem(k) {
+      small.removeItem(k)
+      if (k !== SAVE_KEY) return
+      saved = null
+      await big.delete(k)
+    },
+  }
+}
+
+async function indexedDbBackend(): Promise<Backend> {
+  const open = indexedDB.open('baseball-career', 1)
+  open.onupgradeneeded = () => open.result.createObjectStore('save')
+  const db = await new Promise<IDBDatabase>((ok, no) => { open.onsuccess = () => ok(open.result); open.onerror = () => no(open.error) })
+  const run = <T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest<T>) => new Promise<T>((ok, no) => {
+    const tx = db.transaction('save', mode), req = fn(tx.objectStore('save'))
+    tx.oncomplete = () => ok(req.result)
+    tx.onerror = tx.onabort = () => no(tx.error) // 공간이 없으면 abort로 온다
+  })
+  return {
+    get: k => run('readonly', s => s.get(k)),
+    put: async (k, v) => { await run('readwrite', s => s.put(v, k)) },
+    delete: async k => { await run('readwrite', s => s.delete(k)) },
+  }
+}
+
+/** IndexedDB를 못 쓰는 환경이면 localStorage만 쓴다 */
+export const openStore = async (): Promise<KeyValueStore> => {
+  try { return await bigStore(localStorage, await indexedDbBackend()) } catch { return localStorage }
+}

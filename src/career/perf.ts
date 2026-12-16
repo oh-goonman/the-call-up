@@ -1,8 +1,10 @@
-import { npcOf } from '../npc/state'
+import { adjustTrust, npcOf } from '../npc/state'
+import { clamp } from '../util'
+import { overall } from './overall'
 import { clubLog } from './form'
 import { DEFAULT_BASE, era, hitterScore, metricSheet, statScore, totalBases, type Baseline } from './metrics'
 import { LEVELS, type Level } from '../data/teams'
-import { LEVEL_STAT_DISCOUNT, TRUST_BONUS_MAX, LINEUP_RECENT_PA } from './rules'
+import { LEVEL_STAT_DISCOUNT, TRUST_BONUS_MAX, TRUST_PERF, LINEUP_RECENT_PA } from './rules'
 import { addBatting, emptyStat, type ClubKey, type StatLine, type World } from './world'
 
 
@@ -14,9 +16,19 @@ const NOW_WEIGHT = 0.7
 
 /** 선수가 지금 속한 레벨. 소속이 없으면(FA) 메이저로 본다 */
 export function levelOf(world: World, id: string): Level {
-  for (const key in world.clubs) if (world.clubs[key as ClubKey].includes(id)) return key.slice(key.indexOf(':') + 1) as Level
-  return 'MLB'
+  let seats = seatCache.get(world.clubs)
+  if (!seats) seatCache.set(world.clubs, seats = new Map())
+  let key = seats.get(id)
+  if (!key || !world.clubs[key]?.includes(id)) { // 옮겼거나 처음 찾는 선수
+    if (world.freeAgents.includes(id)) return 'MLB'
+    key = (Object.keys(world.clubs) as ClubKey[]).find(k => world.clubs[k].includes(id))
+    if (!key) return 'MLB'
+    seats.set(id, key)
+  }
+  return key.slice(key.indexOf(':') + 1) as Level
 }
+/** 선수가 마지막으로 있던 클럽. 구단 판단마다 수천 번 찾아서 기억해 두고, 쓸 때마다 맞는지 본다 */
+const seatCache = new WeakMap<World['clubs'], Map<string, ClubKey>>()
 const baseOf = (world: World, level: Level): Baseline => world.lg?.[level] ?? DEFAULT_BASE
 
 /** 시범경기 성적 점수(−4~4). 경기가 적어 최소 표본(타석 40, 아웃 30)을 낮춘다 */
@@ -28,6 +40,17 @@ function blend(world: World, id: string, now: number, count: number, min: number
   if (prev === undefined) return count >= min ? now : 0
   const w = NOW_WEIGHT * Math.min(1, count / min)
   return w * now + (1 - w) * prev
+}
+
+/** 구단과 감독이 선수를 평가하는 값: 능력치 + 성적. 위 레벨 자리를 견줄 때는 as에 그 레벨을 준다(아래 레벨의 호성적과 위 레벨의 부진은 깎는다) */
+export function merit(world: World, id: string, as?: Level): number {
+  const ability = overall(world.players[id])
+  if (id === world.me.playerId) return ability + levelPerfBonus(world, id)
+  if (!world.stats[id] && world.prev?.[id] === undefined) return ability
+  const at = levelOf(world, id), below = as ? LEVELS.indexOf(as) - LEVELS.indexOf(at) : 0
+  const score = perfBonus(world, id, at)
+  const discounted = below > 0 ? score > 0 : below < 0 && score < 0
+  return ability + score * (discounted ? LEVEL_STAT_DISCOUNT ** Math.abs(below) : 1)
 }
 
 /** 올 시즌 지표로 만든 성적 점수(지난 시즌 제외). 표본이 작으면 0 */
@@ -77,6 +100,24 @@ export function levelPerfBonus(world: World, id: string): number {
     total += n; sum += n * raw * (discounted ? LEVEL_STAT_DISCOUNT ** Math.abs(below) : 1)
   }
   return blend(world, id, total ? sum / total : 0, total, minSample(isP))
+}
+
+/** 감독이 성적을 보고 갖게 되는 신뢰 */
+const trustTarget = (world: World): number => clamp(50 + levelPerfBonus(world, world.me.playerId) * TRUST_PERF.per, 10, 90)
+
+/** 감독 신뢰를 성적에 맞는 값으로 조금 당긴다. 올해도 지난해도 성적이 없으면 그대로 */
+export function weeklyTrust(world: World): void {
+  const id = world.me.playerId
+  if (world.prev?.[id] === undefined && !headline(world, id)) return
+  const gap = trustTarget(world) - npcOf(world, 'manager').trust
+  adjustTrust(world, 'manager', clamp(gap * TRUST_PERF.pull, -TRUST_PERF.step, TRUST_PERF.step))
+}
+
+/** 말로는 감독 신뢰가 성적이 말하는 값보다 slack 넘게 오르지 않는다. 깎이는 것은 그대로 */
+export function capPraise(world: World, say: () => void): void {
+  const n = npcOf(world, 'manager'), cap = Math.max(n.trust, trustTarget(world) + TRUST_PERF.slack)
+  say()
+  n.trust = Math.min(n.trust, cap)
 }
 
 /** AI에게 보내는 올 시즌 성적표: 기본 기록과 세부 지표. 기록이 없으면 빈 객체 */

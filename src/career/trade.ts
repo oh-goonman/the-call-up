@@ -3,6 +3,8 @@ import { adjustTrust, remember } from '../npc/state'
 import type { Player } from '../sim/types'
 import { isFreeAgent, retarget } from './my-contract'
 import { overall } from './overall'
+import { absDay } from './form'
+import { levelPerfBonus, perfBonus } from './perf'
 import { serviceYears, swapPlayers } from './roster'
 import { NEG_TRUST_VETO, OFFSEASON, TRADE_DEADLINE, TRADE_MARGIN, TRADES_PER_CHECK, VETO_SERVICE, VETO_TEAM_YEARS } from './rules'
 import { dateOfDay } from './schedule'
@@ -20,10 +22,18 @@ export function teamMode(world: World, teamId: string): 'contend' | 'rebuild' {
   return s.w + s.l === 0 || s.w / (s.w + s.l) >= 0.5 ? 'contend' : 'rebuild'
 }
 
-export function teamValue(world: World, teamId: string, id: string): number {
-  const p = world.players[id]
-  return teamMode(world, teamId) === 'contend' ? overall(p) : overall(p) + (30 - p.age) * 0.6
+/** 트레이드에서 보는 값: 능력치와 성적. 리빌딩 팀은 어린 선수를 더 친다. level은 알면 넘긴다(선수를 찾아다니지 않게) */
+export function teamValue(world: World, teamId: string, id: string, level?: Level): number {
+  const p = world.players[id], value = overall(p) + perfBonus(world, id, level)
+  return teamMode(world, teamId) === 'contend' ? value : value + (30 - p.age) * 0.6
 }
+
+/** 트레이드로 내보낸 팀은 1년 동안 트레이드로 다시 데려오지 않는다 */
+const barred = (world: World, id: string, teamId: string): boolean => {
+  const from = world.status[id].tradedFrom
+  return from?.team === teamId && absDay(world) - from.at < 1000 // absDay는 한 해가 1000
+}
+const leaving = (world: World, id: string, teamId: string) => { world.status[id].tradedFrom = { team: teamId, at: absDay(world) } }
 
 export function isTradeWindow(world: World): boolean {
   if (world.phase === 'offseason') return world.offseasonWeek >= OFFSEASON.meetings
@@ -52,10 +62,11 @@ export function runTrades(world: World, max = TRADES_PER_CHECK): { a: string; b:
           const pa = world.players[a]
           const b = ys.find(id => {
             const pb = world.players[id]
-            return sameKind(pa, pb)
-              && teamValue(world, x, id) - teamValue(world, x, a) >= TRADE_MARGIN && teamValue(world, y, a) - teamValue(world, y, id) >= TRADE_MARGIN
+            return sameKind(pa, pb) && !barred(world, a, y) && !barred(world, id, x)
+              && teamValue(world, x, id, lv) - teamValue(world, x, a, lv) >= TRADE_MARGIN && teamValue(world, y, a, lv) - teamValue(world, y, id, lv) >= TRADE_MARGIN
           })
           if (!b) continue
+          leaving(world, a, x); leaving(world, b, y)
           swapPlayers(world, a, b)
           addNews(world, `${teamDisplayName(x, 'MLB')} ↔ ${teamDisplayName(y, 'MLB')}: ${pa.name} ↔ ${world.players[b].name}`, 'transfer', false, { tag: '트레이드', refs: refsOf(world, [a, b]) })
           done.push({ a, b }); used.add(x); used.add(y); hit = true
@@ -76,7 +87,8 @@ export function hasVeto(world: World): boolean {
   return !!st.contract?.noTrade || (serviceYears(st) >= VETO_SERVICE && world.year - world.me.teamSince >= VETO_TEAM_YEARS)
 }
 
-function moveByTrade(world: World, swapped: string): void {
+function moveByTrade(world: World, swapped: string, to: string): void {
+  leaving(world, world.me.playerId, world.me.teamId); leaving(world, swapped, to)
   swapPlayers(world, world.me.playerId, swapped)
   world.me.pendingConsent = null; world.me.pendingOffer = null
   retarget(world)
@@ -87,15 +99,18 @@ export function tradeMe(world: World): { to: string; swapped: string; pending?: 
   const id = world.me.playerId, me = world.players[id]
   if (!canTradeMe(world)) return null
   const k = clubOf(world, id), mine = world.me.teamId, lv = k.slice(k.lastIndexOf(':') + 1) as Level
-  const teams = TEAMS.map(t => t.id).filter(t => t !== mine).sort((a, b) => mlbPct(world, b) - mlbPct(world, a) || byId(a, b))
+  // 부진한 선수는 약한 팀부터, 그 밖에는 우승을 노리는 팀부터 찾는다
+  const order = levelPerfBonus(world, id) <= -1 ? -1 : 1
+  const teams = TEAMS.map(t => t.id).filter(t => t !== mine && !barred(world, id, t)).sort((a, b) => order * (mlbPct(world, b) - mlbPct(world, a)) || byId(a, b))
   for (const y of teams) {
-    const gap = (b: string) => teamValue(world, y, b) - teamValue(world, y, id)
-    const bs = world.clubs[clubKey(y, lv)].filter(b => idle(world, b) && world.status[b].injury === null && sameKind(me, world.players[b])
-      && gap(b) <= 0 && teamValue(world, mine, b) - teamValue(world, mine, id) >= 0)
+    const gap = (b: string) => teamValue(world, y, b, lv) - teamValue(world, y, id, lv)
+    // 값이 비슷하면(TRADE_MARGIN 안) 맞바꾼다
+    const bs = world.clubs[clubKey(y, lv)].filter(b => idle(world, b) && world.status[b].injury === null && sameKind(me, world.players[b]) && !barred(world, b, mine)
+      && gap(b) <= TRADE_MARGIN && teamValue(world, mine, b, lv) - teamValue(world, mine, id, lv) >= -TRADE_MARGIN)
     if (!bs.length) continue
     const b = bs.reduce((a, c) => (gap(c) > gap(a) || (gap(c) === gap(a) && byId(c, a) < 0) ? c : a))
     if (hasVeto(world)) { world.me.pendingTrade = { to: y, swapped: b }; return { to: y, swapped: b, pending: true } }
-    moveByTrade(world, b)
+    moveByTrade(world, b, y)
     return { to: y, swapped: b }
   }
   return null
@@ -115,7 +130,7 @@ export function respondTrade(world: World, accept: boolean): boolean {
     adjustTrust(world, 'front', NEG_TRUST_VETO); remember(world, 'front', '트레이드를 거부함'); addNews(world, '트레이드를 거부했습니다', 'transfer', false, { tag: '트레이드' })
     return false
   }
-  moveByTrade(world, t.swapped)
+  moveByTrade(world, t.swapped, t.to)
   addNews(world, `${teamDisplayName(t.to, lv)}로 트레이드됐습니다. 동의했습니다`, 'transfer', true, { tag: '트레이드', bio: `${teamDisplayName(t.to, lv)}로 트레이드` })
   return true
 }

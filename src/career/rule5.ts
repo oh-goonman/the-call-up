@@ -1,7 +1,7 @@
+import { merit } from './perf'
 import { aflBonus } from './afl'
 import { LEVELS, TEAMS, teamDisplayName } from '../data/teams'
 import { retarget } from './my-contract'
-import { overall } from './overall'
 import { addToForty, bestMinor, canSendDown, removeFromForty } from './roster'
 import { RULE5_YEARS_OLD, RULE5_YEARS_YOUNG, RULE5_YOUNG_AGE } from './rules'
 import { addNews, clubKey, clubOf, offForty, type World } from './world'
@@ -13,10 +13,10 @@ export function rule5Eligible(world: World, id: string): boolean {
   return n >= (world.players[id].age - n <= RULE5_YOUNG_AGE ? RULE5_YEARS_YOUNG : RULE5_YEARS_OLD)
 }
 
-/** 자격자(IL·웨이버 대기·FA나 은퇴한 내 선수 제외), overall 내림차순(동률 id). */
+/** 자격자(IL·웨이버 대기·FA나 은퇴한 내 선수 제외), 평가(merit) 내림차순(동률 id). */
 function candidates(world: World, ids: string[]): string[] {
   const wait = new Set(world.waivers.map(w => w.id)), me = world.me
-  const ov = (id: string) => overall(world.players[id])
+  const ov = (id: string) => merit(world, id, 'MLB')
   return ids.filter(id => !wait.has(id) && world.status[id].il === null && !(id === me.playerId && (me.freeAgent || me.retired)) && rule5Eligible(world, id))
     .sort((a, b) => ov(b) - ov(a) || (a < b ? -1 : 1))
 }
@@ -27,7 +27,7 @@ export function protectProspects(world: World): void {
     const mlb = new Set(world.clubs[clubKey(t.id, 'MLB')])
     for (const id of candidates(world, LEVELS.flatMap(lv => world.clubs[clubKey(t.id, lv)]))) {
       const others = world.forty[t.id].filter(x => !mlb.has(x) && x !== world.me.playerId)
-      if (others.length && overall(world.players[id]) + (id === world.me.playerId ? aflBonus(world) : 0) > Math.min(...others.map(x => overall(world.players[x])))) addToForty(world, t.id, id)
+      if (others.length && merit(world, id, 'MLB') + (id === world.me.playerId ? aflBonus(world) : 0) > Math.min(...others.map(x => merit(world, x, 'MLB')))) addToForty(world, t.id, id)
     }
   }
 }
@@ -36,7 +36,7 @@ export function protectProspects(world: World): void {
 export function runRule5(world: World): { id: string; from: string; to: string }[] {
   const picks: { id: string; from: string; to: string }[] = []
   const me = world.me, wait = new Set(world.waivers.map(w => w.id))
-  const ov = (id: string) => overall(world.players[id])
+  const ov = (id: string) => merit(world, id, 'MLB')
   // 내 선택(마이너 FA 등)을 기다리는 동안에는 나를 지명하지 않는다
   const pool = candidates(world, Object.values(world.clubs).flat()).filter(id => !(id === me.playerId && me.choice))
   for (const to of world.draftOrder) {
@@ -82,7 +82,7 @@ export function returnRule5(world: World, id: string): boolean {
   const up = bestMinor(world, to, pitcher, pos, true)
   const same = home.filter(x => (world.players[x].position === 'P') === pitcher && x !== me.playerId && !wait.has(x) && world.status[x].il === null)
     .sort((a, b) => Number(world.players[a].position !== pos) - Number(world.players[b].position !== pos)
-      || overall(world.players[a]) - overall(world.players[b]) || (a < b ? -1 : 1))
+      || merit(world, a) - merit(world, b) || (a < b ? -1 : 1))
   const x = same[0]
   if (!mlb.includes(id) || !up || !x) return false
   removeFromForty(world, to, id); removeFromForty(world, from, x)

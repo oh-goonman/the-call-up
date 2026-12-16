@@ -1,8 +1,8 @@
+import { merit } from './perf'
 import { createRng, hashSeed } from '../sim/rng'
 import { TEAMS } from '../data/teams'
 import { replaceable, signFreeAgent } from './freeagents'
 import { marketValue, payrollRoom, salaryOf } from './market'
-import { overall } from './overall'
 import { exchangeMlbAaa, optionsLeft, serviceYears } from './roster'
 import { CONSENT_SERVICE_YEARS, FA_ASK_SPREAD, FA_POOL_MAX, FA_RETIRE_AGE, FA_SIGN_MARGIN, FA_SIGN_PER_WEEK, GM_DFA_MARGIN, GM_SWAP_MARGIN, MIN_SALARY_K, RULE5_MARGIN } from './rules'
 import { returnRule5 } from './rule5'
@@ -14,7 +14,7 @@ import { byId } from '../util'
 /** 모든 구단의 2주 점검: AAA에 확실히 더 나은 선수가 있으면 MLB 선수와 맞바꾸거나(강등 불가·옵션 0이면) DFA한다. 구단당 최대 2건. */
 export function runGmCheck(world: World): { promoted: string[]; demoted: string[]; dfa: string[] } {
   const out = { promoted: [] as string[], demoted: [] as string[], dfa: [] as string[] }
-  const ov = (id: string) => overall(world.players[id])
+  const ov = (id: string) => merit(world, id, 'MLB') // MLB 자리를 두고 견준다
   const free = (id: string) => id !== world.me.playerId && !world.waivers.some(w => w.id === id) && world.status[id].il === null
   for (const t of [...TEAMS].sort((a, b) => byId(a.id, b.id))) {
     const mlbClub = world.clubs[clubKey(t.id, 'MLB')], aaaClub = world.clubs[clubKey(t.id, 'AAA')]
@@ -52,7 +52,7 @@ export function runGmCheck(world: World): { promoted: string[]; demoted: string[
  */
 export function runFreeAgency(world: World, o: { final?: boolean } = {}): { signed: { id: string; teamId: string; salaryK: number }[]; retired: string[]; absorbed: string[] } {
   const out = { signed: [] as { id: string; teamId: string; salaryK: number }[], retired: [] as string[], absorbed: [] as string[] }
-  const ov = (id: string) => overall(world.players[id])
+  const ov = (id: string) => merit(world, id, 'MLB')
   const rng = worldRng(world)
   const teamIds = TEAMS.map(t => t.id).sort(byId)
   const count: Record<string, number> = {}

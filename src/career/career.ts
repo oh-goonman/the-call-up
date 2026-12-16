@@ -16,7 +16,7 @@ import { notMine, stopEvent, type CareerEvent } from './events'
 import { nextDraftOrder, runAmateurDraft } from './draft'
 import { faOffers, isFreeAgent, mustDecide, openFreeAgency, requestExtension } from './my-contract'
 import { cbtPayroll, cbtTax } from './market'
-import { moveBonus } from './perf'
+import { moveBonus, perfBonus as formBonus, weeklyTrust } from './perf'
 import { applyFront, frontTradeAllowed, retireUnsigned } from './offseason'
 import { settleSeasonMoney } from './money'
 import { awardPpi } from './ppi'
@@ -122,7 +122,7 @@ export async function askLineup(world: World, decisions: Decisions): Promise<{ c
   try { side = npcTeam ? buildSideFrom(world, ids!, npcTeam, day) : buildSide(world, me.teamId, me.level, day) } catch { return null }
   const batter = (p: Player, position: Position) => ({
     id: p.id, name: p.name, position, bats: p.bats,
-    contact: p.bat.contact, power: p.bat.power, eye: p.bat.eye, speed: p.bat.speed, value: Math.round(hitterValue(p)),
+    contact: p.bat.contact, power: p.bat.power, eye: p.bat.eye, speed: p.bat.speed, value: Math.round(hitterValue(p) + formBonus(world, p.id, me.level)),
   })
   const pitcher = (p: Player) => ({ id: p.id, name: p.name, ...p.pitch! })
   const options = managerOptions(world, side, day, ids)
@@ -254,7 +254,10 @@ export async function stepDay(world: World, action: MyAction, decisions: Decisio
       }
     }
   }
-  if (world.dayIndex % 7 === 0) growWeek(world)
+  if (world.dayIndex % 7 === 0) {
+    growWeek(world)
+    if (world.phase === 'season' && !free && !status().injury && !status().il) weeklyTrust(world)
+  }
 
   await bodyCheck(world, decisions, hadInjury, note, events)
   const il = processIL(world) // 포스트시즌에도 다 나은 선수가 복귀하도록 비시즌 전까지 매일

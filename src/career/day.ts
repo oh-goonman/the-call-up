@@ -1,3 +1,4 @@
+import { merit } from './perf'
 import type { Level } from '../data/teams'
 import { simulateGame, type BattingLine, type GameInput, type GameResult, type PitchingLine, type TeamGameSide } from '../sim/game'
 import type { InjurySpec } from './world'
@@ -16,7 +17,6 @@ import { levelBaselines } from './metrics'
 import { bigGameBoost } from './big-game'
 import { minorGames, recordMinor, snapshotHalf, type MinorSeries } from './minor-post'
 import { findMakeupDay, stopInning, travelHours, weatherFor, type ScheduledGame } from './schedule'
-import { overall } from './overall'
 import { accrueDay } from './roster'
 import { streakOf, updateForm } from './streak'
 import { conditionDelta, midpointDays, gameFatigue, penStreak, pitcherRest, rollInjury, type InjuryMoment } from './status'
@@ -246,7 +246,7 @@ function addExtraMen(world: World, day: number, games: ScheduledGame[]): () => v
     const ready = (id: string) => world.status[id].availableFromDay <= day
     const extra = world.clubs[aaa]
       .filter(id => id !== world.me.playerId && forty.has(id) && !world.status[id].injury && world.status[id].il === null)
-      .sort((a, b) => Number(world.players[b].position === 'P') - Number(world.players[a].position === 'P') || Number(ready(b)) - Number(ready(a)) || overall(world.players[b]) - overall(world.players[a]))[0]
+      .sort((a, b) => Number(world.players[b].position === 'P') - Number(world.players[a].position === 'P') || Number(ready(b)) - Number(ready(a)) || merit(world, b, 'MLB') - merit(world, a, 'MLB'))[0]
     if (!extra) continue
     saved.push([mlb, world.clubs[mlb]], [aaa, world.clubs[aaa]])
     world.clubs[mlb] = [...world.clubs[mlb], extra]
