@@ -332,7 +332,7 @@ function lineKey({ topic, ctx }: Chat): string {
   if (topic === 'usage.slot') return ctx.newRole ? (ctx.newRole === 'SP' ? 'slot.start' : 'slot.pen') : slotKey(Number(ctx.oldSlot), Number(ctx.newSlot))
   if (topic === 'coach.tech') return ctx.rating ? `tech.${ctx.rating}` : topic
   if (topic === 'media.interview') return ctx.good === 0 ? 'interview.bad' : 'interview.good'
-  if (topic === 'front.review') return ctx.good ? 'review.good' : 'review.bad'
+  if (topic === 'front.review') return ctx.good ? 'review.good' : ctx.even ? 'review.even' : 'review.bad'
   return topic
 }
 

@@ -9,7 +9,7 @@ import { fromRole, ownerMap, playerLabel, postByClub, refsOf, type Entry } from 
 import { addPopularity } from './style'
 import { overall } from './overall'
 import { POSITION_KO, ROOKIE_MAX_DAYS } from './rules'
-import { addNews, clubKey, emptyStat, worldRng, type StatLine, type World } from './world'
+import { addNews, clubKey, emptyStat, worldRng, type NewsGroup, type StatLine, type World } from './world'
 import { FIELD_POSITIONS as FIELD } from './generate'
 
 export type LeagueId = 'AL' | 'NL'
@@ -175,28 +175,49 @@ const CEREMONY: { week: number; weekday: number; cats: ('goldGlove' | 'silverSlu
   { week: 1, weekday: 4, cats: ['mvp'] },
 ]
 
+/** 한 시상의 수상 줄. 줄과 ids는 같은 순서다 */
+function winners(world: World, owner: Map<string, string>, r: AwardResult, cat: (typeof CEREMONY)[number]['cats'][number]): { id: string; pos: string; line: string }[] {
+  const win = r[cat]
+  const posName = (k: string) => (k === 'UT' ? '유틸리티' : POSITION_KO[k as FieldPosition | 'DH'])
+  const entries: [string, string][] = typeof win === 'string' ? [['', win]] : Object.entries(win).map(([k, id]) => [posName(k), id])
+  return entries.map(([pos, id]) => ({ id, pos, line: `${playerLabel(world, id)}${owner.get(id) ? ` — ${teamDisplayName(owner.get(id)!, 'MLB')}` : ''}` }))
+}
+
+/** 올해 그 비시즌 주에 열리는 시상식. 결과가 없으면 빈 목록 */
+const ceremoniesOn = (world: World, week: number) => world.lastAwards?.[0]?.year === world.year ? CEREMONY.filter(c => c.week === week) : []
+
 /** 그 비시즌 주에 열리는 시상식 소식을 낸다. 시상마다 한 글이고 내 수상 소식도 이때 나온다. */
 export function announceAwards(world: World, week: number): void {
-  const results = world.lastAwards
-  if (!results?.length || results[0].year !== world.year) return
-  const owner = ownerMap(world), me = world.me.playerId
-  const who = (id: string) => `${playerLabel(world, id)}${owner.get(id) ? ` — ${teamDisplayName(owner.get(id)!, 'MLB')}` : ''}`
-  const posName = (k: string) => (k === 'UT' ? '유틸리티' : POSITION_KO[k as FieldPosition | 'DH'])
-  for (const { weekday, cats, week: w } of CEREMONY) {
-    if (w !== week) continue
+  const results = world.lastAwards, owner = ownerMap(world), me = world.me.playerId
+  for (const { weekday, cats } of ceremoniesOn(world, week)) {
     for (const cat of cats) {
       const lines: string[] = [], ids: string[] = []
-      for (const r of results) {
-        const win = r[cat]
-        const entries: [string, string][] = typeof win === 'string' ? [['', win]] : Object.entries(win).map(([k, id]) => [` ${posName(k)}`, id] as [string, string])
-        for (const [pos, id] of entries) {
-          lines.push(`${r.league}${pos}: ${who(id)}`); ids.push(id)
-          if (id === me) addNews(world, `${world.year}년 ${r.league} ${AWARD_KO[cat]}${pos ? `(${pos.trim()})` : ''}을(를) 수상했습니다`, 'mine', true, { weekday, ...fromRole(world, 'front'), bio: `${r.league} ${AWARD_KO[cat]}${pos ? `(${pos.trim()})` : ''} 수상` })
-        }
+      for (const r of results!) for (const { id, pos, line } of winners(world, owner, r, cat)) {
+        lines.push(`${r.league}${pos ? ` ${pos}` : ''}: ${line}`); ids.push(id)
+        if (id === me) addNews(world, `${world.year}년 ${r.league} ${AWARD_KO[cat]}${pos ? `(${pos})` : ''}을(를) 수상했습니다`, 'mine', true, { weekday, ...fromRole(world, 'front'), bio: `${r.league} ${AWARD_KO[cat]}${pos ? `(${pos})` : ''} 수상`, ceremony: true })
       }
       addNews(world, `${AWARD_KO[cat]} 수상자가 발표됐습니다`, 'office', false, { title: `${world.year}시즌 ${AWARD_KO[cat]} 시상 결과`, lines, refs: refsOf(world, ids), weekday })
     }
   }
+}
+
+/** 일정 목록의 시상식 항목: 날짜마다 하나, 내 리그를 먼저 둔다 */
+export function ceremonyCards(world: World, week: number): { title: string; text: string; groups: NewsGroup[] }[] {
+  const owner = ownerMap(world), me = world.me.playerId
+  const mine = TEAMS.find(t => t.id === world.me.teamId)!.league
+  return ceremoniesOn(world, week).map(({ cats }) => {
+    const won: string[] = []
+    const groups = [...world.lastAwards!].sort((a, b) => Number(b.league === mine) - Number(a.league === mine)).map(r => ({
+      head: r.league === 'AL' ? '아메리칸리그' : '내셔널리그',
+      lines: cats.flatMap(cat => winners(world, owner, r, cat).map(({ id, pos, line }) => {
+        const label = pos ? `${AWARD_KO[cat]}(${pos})` : AWARD_KO[cat]
+        if (id === me) won.push(`${r.league} ${label}`)
+        return `${id === me ? '★ ' : ''}${label}: ${line}`
+      })),
+    }))
+    const names = cats.map(c => AWARD_KO[c]).join('·')
+    return { title: `시상식 · ${names}`, text: `${names} 수상자가 발표됐습니다.${won.length ? `\n★ 내 수상: ${won.join(', ')}` : ''}`, groups }
+  })
 }
 
 const avg = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0)

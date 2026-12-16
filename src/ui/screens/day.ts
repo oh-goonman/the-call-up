@@ -13,7 +13,7 @@ import { coachProposal, styleOpinion } from '../../career/style-advice'
 import { OFFSEASON, POSITION_KO, posKo } from '../../career/rules'
 import { validateAction } from '../../career/training'
 import type { DayReport, MyGameReport } from '../../career/day'
-import type { MyAction } from '../../career/world'
+import type { MyAction, NewsGroup } from '../../career/world'
 import { npcOf, ROLE_KO } from '../../npc/state'
 import type { FieldPosition } from '../../sim/types'
 import type { Ctx } from '../app'
@@ -154,11 +154,18 @@ function itemPanel(ctx: Ctx, a: Agenda, item: AgendaItem): HTMLElement {
     chat ? h('p', {}, `“${chatLine(chat)}”`) : null,
     chat?.topic === 'meet.team' ? chipRow(roleChips(chat.ctx)) : null,
     item.roster ? rosterTable(item.roster) : null,
+    item.groups ? awardGroups(item.groups) : null,
     item.kind === 'training' && !current && a.action ? h('p', { className: 'note' }, `선택: ${ACTION_KO[a.action.kind]}`) : null,
     current && item.kind === 'training' ? trainingPicker(ctx, a) : null,
     current && item.kind === 'week' ? weekControls(ctx) : null,
     current && item.kind === 'offmeet' ? meetingControls(ctx) : null,
     current ? h('div', { className: item.kind === 'chat' ? 'row list' : 'row' }, ...buttons()) : null)
+}
+
+/** 시상식: 내 리그(첫 칸)는 펼치고 나머지는 접는다 */
+function awardGroups([first, ...rest]: NewsGroup[]): HTMLElement {
+  const list = (g: NewsGroup) => [h('h5', {}, g.head), h('ul', {}, ...g.lines.map(t => h('li', {}, t)))]
+  return h('div', {}, ...list(first), ...rest.map(g => h('details', {}, h('summary', {}, `${g.head} 보기`), ...list(g))))
 }
 
 /** 입단·재면담: 경쟁자와 나를 좌우 상자로. 마지막 줄은 내 강점·약점 */

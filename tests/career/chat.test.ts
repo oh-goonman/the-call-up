@@ -239,6 +239,7 @@ test('상황이 다르면 다른 틀을 쓴다', () => {
   apart('usage.slot', { oldRole: 'RP', newRole: 'SP' }, { oldRole: 'SP', newRole: 'RP' })
   apart('media.interview', { good: 1 }, { good: 0 })
   apart('front.review', { good: 1 }, { good: 0 })
+  apart('front.review', { good: 0, even: 1 }, { good: 0 })
   apart('coach.tech', { rating: 'control' }, { rating: 'contact' })
   apart('coach.tech', { rating: 'power' }, { rating: 'movement' })
 })

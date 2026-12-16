@@ -7,7 +7,7 @@ import { pursueTrade, reviewTalk, tradeTalk } from '../../src/career/front-talks
 import { openTalks } from '../../src/career/talks'
 import { moveMe } from '../../src/career/offseason'
 import { OPTION_YEARS, SERVICE_DAYS_PER_YEAR } from '../../src/career/rules'
-import { clubKey, type World } from '../../src/career/world'
+import { clubKey, emptyStat, type World } from '../../src/career/world'
 import { TEAMS } from '../../src/data/teams'
 import { npcOf } from '../../src/npc/state'
 import { newWorld, playedLog, nextWeek, strongMe } from './fixtures'
@@ -106,12 +106,16 @@ test('중간 평가는 100일째부터 연 1회', () => {
   expect(reviewTalk(w, 'mid')).not.toBeNull()
 })
 
-test('평가는 기량과 성적으로 갈리고 은퇴·FA에게는 없다', () => {
-  for (const [value, good, text] of [[80, 1, '기대 이상'], [20, 0, '기대 이하']] as const) {
-    const w = rated(newWorld(1), value)
-    expect(reviewTalk(w, 'end')).toMatchObject({ facts: `시즌 종료 평가: ${text}`, ctx: { good } })
+test('평가는 능력치가 아니라 시즌 성적으로 세 단계로 갈리고 은퇴·FA에게는 없다', () => {
+  const lines = { good: { h: 100, d: 20, hr: 15, bb: 30 }, bad: { h: 40, d: 4, hr: 0, bb: 8 } }
+  for (const [line, ctx, text] of [['good', { good: 1 }, '기대 이상'], ['bad', { good: 0 }, '기대 이하'], [null, { good: 0, even: 1 }, '기대 수준']] as const) {
+    const w = rated(newWorld(1), line === 'good' ? 20 : 80) // 능력치는 반대로 준다
+    if (line) w.stats[w.me.playerId] = { ...emptyStat(), g: 70, bat: { ...emptyStat().bat, pa: 300, ab: 270, ...lines[line] } }
+    const talk = reviewTalk(w, 'end')!
+    expect(talk.ctx).toEqual(ctx)
+    expect(talk.facts).toContain(`시즌 종료 평가: ${text}`)
     w.dayIndex = 100
-    expect(reviewTalk(w, 'mid')!.facts).toBe(`시즌 중간 평가: ${text}`)
+    expect(reviewTalk(w, 'mid')!.facts).toContain(`시즌 중간 평가: ${text}`)
   }
   for (const out of ['retired', 'freeAgent'] as const) {
     const w = newWorld(1)

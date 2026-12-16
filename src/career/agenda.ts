@@ -1,5 +1,6 @@
 import { teamDisplayName } from '../data/teams'
 import { welcomeOf } from './debut'
+import { ceremonyCards } from './awards'
 import type { NpcRole } from '../npc/state'
 import { answerChat, chatGone, type Chat } from './chat'
 import { askLineup, dayBrief, fastForward, stepDay, type FastMode } from './career'
@@ -19,10 +20,10 @@ import { OFFSEASON, POSITION_KO } from './rules'
 import { campOf } from './spring'
 import { respondTrade } from './trade'
 import { applyAction, validateAction } from './training'
-import type { Choice, MyAction, NewsItem, Talk, World } from './world'
+import type { Choice, MyAction, NewsGroup, NewsItem, Talk, World } from './world'
 
-export type AgendaKind = 'meeting' | 'training' | 'game' | 'notice' | 'position' | 'consent' | 'trade' | 'choice' | 'talk' | 'chat' | 'week' | 'announce' | 'offmeet'
-export type AgendaItem = { id: string; kind: AgendaKind; from?: NpcRole; title: string; text: string; done: boolean; ref?: string; roster?: RosterLine[] }
+export type AgendaKind = 'meeting' | 'training' | 'game' | 'notice' | 'position' | 'consent' | 'trade' | 'choice' | 'talk' | 'chat' | 'week' | 'announce' | 'offmeet' | 'award'
+export type AgendaItem = { id: string; kind: AgendaKind; from?: NpcRole; title: string; text: string; done: boolean; ref?: string; roster?: RosterLine[]; groups?: NewsGroup[] }
 export type Agenda = {
   year: number; dayIndex: number; stage: 'morning' | 'evening'; planned: boolean; items: AgendaItem[]
   action: MyAction | null; call: ManagerCall | null; side: SideSnapshot | null; side2?: SideSnapshot; report: DayReport | null
@@ -31,10 +32,10 @@ export type Agenda = {
 }
 
 const TITLE: Record<AgendaKind, string> = {
-  meeting: '팀 미팅', training: '훈련', game: '경기', notice: '', position: '기용', consent: '통보', trade: '이적', choice: '계약', talk: '계약', chat: '대화', week: '비시즌', announce: '명단 발표', offmeet: '비시즌 면담',
+  meeting: '팀 미팅', training: '훈련', game: '경기', notice: '', position: '기용', consent: '통보', trade: '이적', choice: '계약', talk: '계약', chat: '대화', week: '비시즌', announce: '명단 발표', offmeet: '비시즌 면담', award: '시상식',
 }
 const WEEK_TEXT: Record<number, string> = {
-  0: '시상식을 마무리합니다', 1: '선수들이 한 살을 먹고 계약을 정산합니다', 2: '구단이 선수단을 다시 짭니다',
+  0: '비시즌이 시작됐습니다', 1: '선수들이 한 살을 먹고 계약을 정산합니다', 2: '구단이 선수단을 다시 짭니다',
   [OFFSEASON.meetings]: '윈터미팅이 열립니다. 룰5 지명과 마이너 FA가 있습니다', [OFFSEASON.winter]: '국제 계약과 연장 계약, 포지션 논의를 합니다',
   [OFFSEASON.weeks - 1]: 'FA를 마무리하고 다음 시즌을 시작합니다',
 }
@@ -85,7 +86,7 @@ const CHOICE_TEXT: Record<Choice['kind'], string> = {
   minorFA: '마이너 FA를 선언할 수 있습니다', qo: '퀄리파잉 오퍼를 수락할지 정해야 합니다',
 }
 
-type Extra = { from?: NpcRole; ref?: string; title?: string; roster?: RosterLine[] }
+type Extra = { from?: NpcRole; ref?: string; title?: string; roster?: RosterLine[]; groups?: NewsGroup[] }
 function add(items: AgendaItem[], kind: AgendaKind, text: string, o: Extra = {}): void {
   items.push({ id: `${kind}:${items.length}`, kind, title: TITLE[kind], text, done: false, ...o })
 }
@@ -188,6 +189,7 @@ function startWeek(world: World): Agenda {
   const items: AgendaItem[] = []
   addPending(world, items)
   if (me.pendingOffer) pend(world, items, 'position', 'manager')
+  for (const c of ceremonyCards(world, week)) add(items, 'award', c.text, { title: c.title, groups: c.groups })
   // 스타일·보직·포지션은 비시즌을 여는 면담에서 한 번 정한다
   if (week === 0 && !me.offMet && !isFreeAgent(world))
     add(items, 'offmeet', '올겨울에 바꾸고 싶은 것이 있으면 말해 주세요. 면담을 마치면 다음 비시즌까지는 바꿀 수 없습니다.', { from: 'manager' })
@@ -331,7 +333,7 @@ export function canPlay(world: World): boolean {
 function withTold(world: World, before: ReadonlySet<NewsItem>, events: CareerEvent[]): CareerEvent[] {
   const out = [...events]
   for (const n of world.news) {
-    if (before.has(n) || !n.from || n.from === 'media' || n.kind === 'media') continue
+    if (before.has(n) || !n.from || n.from === 'media' || n.kind === 'media' || n.ceremony) continue
     const i = out.findIndex(e => (e.news ?? e.text) === n.text || e.text === n.text)
     if (i < 0) out.push({ kind: 'news', text: n.text, from: n.from })
     else if (!out[i].from && out[i].kind !== 'consent') out[i] = { ...out[i], from: n.from }

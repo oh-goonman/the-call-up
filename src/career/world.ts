@@ -68,6 +68,7 @@ export type NewsItem = {
   read?: true; turning?: true; by?: { name: string; team: string }
   title?: string; lines?: string[]; groups?: NewsGroup[]
   from?: NpcRole                  // 글쓴이 역할(없으면 구단 공식 계정)
+  ceremony?: true                 // 내 수상 소식: 일정에서는 시상식 항목이 대신 알린다
   tag?: string                    // 이적 유형(이적시장 탭)
   bio?: string                    // '내 선수' 탭의 약력 문구. ''면 그 탭에 남기지 않고, 없으면 본문을 쓴다
   refs?: Record<string, string>   // 본문에 나온 선수 이름 → id (누르면 선수 정보)

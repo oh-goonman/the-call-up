@@ -1,10 +1,7 @@
 import { isCool } from './chat'
 import { absDay, benchStreak, roll } from './form'
-import { LEVEL_MEAN } from './generate'
-import { headline } from './perf'
+import { headline, levelPerfBonus } from './perf'
 import { applyFront } from './offseason'
-import { overall } from './overall'
-import { perfBonus } from './perf'
 import { serviceYears } from './roster'
 import { TALK } from './rules'
 import type { Pending } from './talks'
@@ -32,9 +29,10 @@ export function reviewTalk(world: World, when: 'mid' | 'end'): Pending | null {
   const last = me.cool?.['front.review']
   // last는 absDay라 올해 것인지는 올해 0일과 견준다
   if (when === 'mid' && (world.dayIndex < TALK.review.day || (last !== undefined && last >= absDay(world, 0)))) return null
-  const good = overall(world.players[me.playerId]) + perfBonus(world, me.playerId) >= LEVEL_MEAN[me.level]
+  const score = levelPerfBonus(world, me.playerId) // 프런트 한마디(opinion.ts)와 같은 성적 기준
+  const verdict = score >= 1 ? '기대 이상' : score <= -1 ? '기대 이하' : '기대 수준'
   const basis = headline(world, me.playerId)
-  return { topic: 'front.review', facts: `시즌 ${when === 'mid' ? '중간' : '종료'} 평가: ${good ? '기대 이상' : '기대 이하'}${basis ? ` (${basis})` : ''}`, ctx: { good: good ? 1 : 0 }, p: 1 }
+  return { topic: 'front.review', facts: `시즌 ${when === 'mid' ? '중간' : '종료'} 평가: ${verdict}${basis ? ` (${basis})` : ''}`, ctx: { good: score >= 1 ? 1 : 0, ...(Math.abs(score) < 1 && { even: 1 }) }, p: 1 }
 }
 
 /** 요청이 살아 있으면 트레이드를 알아본다. 받겠다는 팀이 없으면 아무 소식도 남기지 않는다 */
