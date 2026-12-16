@@ -19,7 +19,7 @@ import { findMakeupDay, stopInning, travelHours, weatherFor, type ScheduledGame 
 import { overall } from './overall'
 import { accrueDay } from './roster'
 import { streakOf, updateForm } from './streak'
-import { conditionDelta, midpointDays, pitcherRest, rollInjury } from './status'
+import { conditionDelta, midpointDays, gameFatigue, pitcherRest, rollInjury } from './status'
 import { addBatting, addNews, addPitching, clubKey, emptyStat, statOf, worldRng, type ClubKey, type World, type SeasonLine } from './world'
 import { clamp } from '../util'
 
@@ -61,7 +61,7 @@ export function afterGame(world: World, result: GameResult, starterPitchers: Set
     const st = world.status[id], pl = world.players[id]
     const pitches = result.pitching[id]?.pitches ?? 0
     const pitcher = id in result.pitching
-    st.fatigue = clamp(st.fatigue + (pitcher ? 6 : 4), 0, 100)
+    st.fatigue = clamp(st.fatigue + gameFatigue(result.batting[id], result.pitching[id]), 0, 100)
     if (pitcher) {
       st.availableFromDay = day + pitcherRest(pitches, starterPitchers.has(id))
       if (starterPitchers.has(id)) st.lastStartDay = day
