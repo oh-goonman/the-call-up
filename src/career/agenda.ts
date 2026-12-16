@@ -19,7 +19,7 @@ import { OFFSEASON, POSITION_KO } from './rules'
 import { campOf } from './spring'
 import { respondTrade } from './trade'
 import { applyAction, validateAction } from './training'
-import type { Choice, MyAction, Talk, World } from './world'
+import type { Choice, MyAction, NewsItem, Talk, World } from './world'
 
 export type AgendaKind = 'meeting' | 'training' | 'game' | 'notice' | 'position' | 'consent' | 'trade' | 'choice' | 'talk' | 'chat' | 'week' | 'announce' | 'offmeet'
 export type AgendaItem = { id: string; kind: AgendaKind; from?: NpcRole; title: string; text: string; done: boolean; ref?: string; roster?: RosterLine[] }
@@ -324,26 +324,41 @@ export function canPlay(world: World): boolean {
   return a?.stage === 'morning' && a.planned && a.items.every(i => i.kind === 'game' || i.kind === 'week' || isDone(world, i))
 }
 
+/** 일정을 넘기는 동안 누군가(기사 말고)가 알려 온 소식을 이벤트에 합친다. 말한 사람이 생기면 일정 항목이 된다 */
+function withTold(world: World, before: ReadonlySet<NewsItem>, events: CareerEvent[]): CareerEvent[] {
+  const out = [...events]
+  for (const n of world.news) {
+    if (before.has(n) || !n.from || n.from === 'media' || n.kind === 'media') continue
+    const i = out.findIndex(e => (e.news ?? e.text) === n.text || e.text === n.text)
+    if (i < 0) out.push({ kind: 'news', text: n.text, from: n.from })
+    else if (!out[i].from && out[i].kind !== 'consent') out[i] = { ...out[i], from: n.from }
+  }
+  return out
+}
+
 /** 하루를 진행한다. 일정 항목이 되지 않은 이벤트를 돌려주니 화면이 보여 준다. */
 export async function runDay(world: World, decisions: Decisions): Promise<CareerEvent[]> {
   if (!canPlay(world)) throw new Error('아침 일정을 먼저 끝내야 합니다')
   const a = world.agenda!
+  const before = new Set(world.news)
   if (a.week !== undefined) {
-    const events = await advanceWeek(world, decisions)
+    const advanced = await advanceWeek(world, decisions)
     // 발탁 때문에 주가 멈췄으면 다음에 같은 주를 다시 진행하므로 훈련도 그때 한다
     if (world.phase !== 'offseason' || world.offseasonWeek !== a.week) trainWeek(world)
     for (const i of a.items) i.done = true
+    const events = withTold(world, before, advanced)
     const added = itemsFromEvents(world, events)
     // 확인할 것이 없으면 바로 다음 주 일정으로 넘어간다
     if (added.length) { a.stage = 'evening'; a.items.push(...added) } else delete world.agenda
     return events.filter(e => !isItemEvent(e))
   }
   const action: MyAction = a.action ?? { kind: 'rest' }
-  const { report, events } = a.intl !== undefined ? await stepIntlDay(world, action, decisions, { call: a.call, mySide: a.side })
+  const { report, events: happened } = a.intl !== undefined ? await stepIntlDay(world, action, decisions, { call: a.call, mySide: a.side })
     : await stepDay(world, action, decisions, { prepared: { call: a.call, mySide: a.side, mySide2: a.side2 } })
   a.stage = 'evening'; a.report = report
   // 저녁에 같은 종류의 대기 상태가 새로 생겨도 아침 항목이 되살아나지 않게
   for (const i of a.items) i.done = true
+  const events = withTold(world, before, happened)
   a.items.push(...itemsFromEvents(world, events))
   return events.filter(e => !isItemEvent(e))
 }
@@ -379,12 +394,14 @@ export async function fastAgenda(world: World, mode: FastMode, decisions: Decisi
   const morning = world.agenda
   if (world.me.debut || morning?.items.some(i => (isWelcome(i) || i.kind === 'offmeet') && !isDone(world, i))) throw new Error('입단식과 감독 면담을 먼저 끝내야 합니다')
   delete world.agenda
+  const before = new Set(world.news)
   let r
   try { r = await fastForward(world, mode, decisions) } catch (e) { if (morning) world.agenda = morning; throw e } // 고른 코치 찾아가기를 다시 부르지 않게
   const { days, stoppedFor, events } = r
-  const items = stopEvent(events) ? itemsFromEvents(world, events) : []
+  const all = withTold(world, before, events) // 건너뛴 날에 온 통보도 남긴다
+  const items = stopEvent(events) || all.length > events.length ? itemsFromEvents(world, all) : []
   if (items.length) world.agenda = { year: world.year, dayIndex: world.dayIndex - 1, stage: 'evening', planned: true, items, action: null, call: null, side: null, report: null }
-  return { days, stoppedFor, events: items.length ? events.filter(e => !isItemEvent(e)) : events }
+  return { days, stoppedFor, events: items.length ? all.filter(e => !isItemEvent(e)) : events }
 }
 
 // 기사(media 소식)는 읽을거리라 일정에 넣지 않고 소식함에만 둔다

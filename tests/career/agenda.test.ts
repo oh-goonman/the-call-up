@@ -324,7 +324,9 @@ test('runDay는 일정 항목이 되지 않은 이벤트를 돌려준다', async
   await openDay(w, D); await clear(w)
   const day = w.dayIndex
   const events = await runDay(w, D)
-  expect(events).toContainEqual(expect.objectContaining({ kind: 'recovered' }))
+  // 트레이너의 회복 통보는 말한 사람이 있어 일정 항목이 된다
+  expect(events).not.toContainEqual(expect.objectContaining({ kind: 'recovered' }))
+  expect(w.agenda!.items).toContainEqual(expect.objectContaining({ from: 'medical', text: '부상에서 회복했습니다' }))
   expect(events.every(e => !e.from && e.kind !== 'consent' && e.kind !== 'positionOffer')).toBe(true)
   expect(w.agenda!.dayIndex).toBe(day)
 })
