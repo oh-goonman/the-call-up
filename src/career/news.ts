@@ -1,4 +1,5 @@
-import { TEAMS, teamDisplayName, teamById } from '../data/teams'
+import { LEVEL_NAME_KO, TEAMS, teamDisplayName, teamById } from '../data/teams'
+import type { CareerEvent } from './events'
 import type { Position } from '../sim/types'
 import { npcOf, type NpcRole } from '../npc/state'
 import { weekDate } from './agenda'
@@ -96,6 +97,14 @@ export function postSeasonResult(world: World): void {
     lines: [`월드시리즈 우승: ${name(ps.champion)}`, ...champs, `내 구단 ${name(mine)}: ${record(mine)}, ${myLeague} ${rows(myLeague).indexOf(mine) + 1}위`],
     groups: order.map(table),
   })
+}
+
+/** 내 콜업·강등은 소식함에 기사 형식으로 남긴다(프런트 대사는 일정 화면과 대화에만). 다른 종류는 그대로 */
+export function moveNews(world: World, kind: CareerEvent['kind'], text: string): string {
+  if (kind !== 'promotion' && kind !== 'demotion') return text
+  const { level, playerId } = world.me
+  const why = text.startsWith('아웃라이트') ? ' (아웃라이트)' : text.startsWith('룰5') ? ' (룰5 복귀)' : ''
+  return `${world.players[playerId].name}, ${level === 'MLB' ? '메이저리그' : LEVEL_NAME_KO[level]}로 ${kind === 'promotion' ? '승격' : '강등'}${why}`
 }
 
 const total = (k: number): string => { const m = Math.round(k / 10); return m >= 10000 ? `${+(m / 10000).toFixed(1)}억 달러` : `${m}만 달러` }

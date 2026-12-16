@@ -72,6 +72,7 @@ test('9월 첫날에 콜업 소식이 남고, 저장을 다시 읽어도 시즌 
   const { events } = await stepDay(w, { kind: 'rest' }, ruleDecisions, { fast: true })
   expect(w.expanded).toContain(id)
   expect(events.map(e => e.text)).toContain('확장 로스터로 콜업됐습니다')
+  expect(w.news.map(n => n.text)).toContain(`${w.players[id].name}, 메이저리그로 승격`)
   const saved: World = JSON.parse(JSON.stringify(w))
   saved.dayIndex = saved.schedule.length - 1
   await stepDay(saved, { kind: 'rest' }, ruleDecisions, { fast: true })

@@ -39,7 +39,7 @@ import { protectProspects, returnRule5, runRule5 } from './rule5'
 import { dfa, settleWaivers } from './waivers'
 import { addToForty, canSendDown, optionsLeft, syncForty } from './roster'
 import { announceAwards } from './awards'
-import { fromRole, ownerMap, playerLabel, postByClub } from './news'
+import { fromRole, moveNews, ownerMap, playerLabel, postByClub } from './news'
 import { addNews, clubKey, freshStatus, statOf, worldRng, type World } from './world'
 import { clamp } from '../util'
 
@@ -163,7 +163,7 @@ export function respondConsent(world: World, accept: boolean): void {
   const st = world.status[world.me.playerId]
   if (world.forty[world.me.teamId].includes(world.me.playerId) && optionsLeft(st) === 0) { addNews(world, '옵션이 남지 않아 강등할 수 없습니다', 'mine', false, fromRole(world, 'front')); return }
   moveMe(world, c.to, true); noteFront(world, 'demote')
-  addNews(world, `${teamDisplayName(world.me.teamId, world.me.level)}로 내려갑니다. 동의했습니다`, undefined, true)
+  addNews(world, moveNews(world, 'demotion', ''), undefined, true)
 }
 
 export function respondPosition(world: World, accept: boolean): void {
@@ -333,7 +333,7 @@ export async function advanceWeek(world: World, decisions: Decisions): Promise<C
   if (world.me.retired || world.phase !== 'offseason') return []
   if (world.intl || world.afl) return [] // 대회·AFL이 끝나기 전에는 주를 넘기지 않는다
   const events: CareerEvent[] = []
-  const note = (kind: CareerEvent['kind'], text: string, from?: CareerEvent['from'], veto?: true) => { addNews(world, text, kind === 'trade' || kind === 'dfa' || veto ? 'transfer' : undefined, !veto && isTurning(kind), kind === 'trade' || kind === 'dfa' || veto ? { tag: kind === 'dfa' ? 'DFA' : '트레이드' } : undefined); events.push({ kind, text, from, ...(veto && { veto }) }) }
+  const note = (kind: CareerEvent['kind'], text: string, from?: CareerEvent['from'], veto?: true) => { const news = moveNews(world, kind, text); addNews(world, news, kind === 'trade' || kind === 'dfa' || veto ? 'transfer' : undefined, !veto && isTurning(kind), kind === 'trade' || kind === 'dfa' || veto ? { tag: kind === 'dfa' ? 'DFA' : '트레이드' } : undefined); events.push({ kind, text, from, ...(veto && { veto }), ...(news !== text && { news }) }) }
   // 시즌이 끝나면 첫 주 앞에 애리조나 가을 리그 명단이 나온다
   if (world.offseasonWeek === 0 && world.aflDone !== world.year) {
     const picks = selectAfl(world), mine = picks[world.me.teamId]
