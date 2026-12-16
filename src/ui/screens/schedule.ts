@@ -35,6 +35,6 @@ export function renderSchedule(ctx: Ctx): HTMLElement {
     h('h2', {}, '일정'),
     intlTabs(ctx),
     h('div', { className: 'row' }, dropdown('월', months.map(m => ({ value: String(m), label: `${m}월` })), String(shown), v => { month = Number(v); ctx.refresh() })),
-    w.phase === 'season' ? null : h('p', { className: 'note' }, w.phase === 'postseason' ? '정규시즌 일정입니다. 포스트시즌 대진은 팀 순위에서 볼 수 있습니다.' : '지난 시즌 일정입니다. 새 일정은 다음 시즌에 나옵니다.'),
+    w.phase === 'season' ? null : h('p', { className: 'note' }, w.phase === 'postseason' ? '정규시즌 일정입니다. 포스트시즌 대진은 순위에서 볼 수 있습니다.' : '지난 시즌 일정입니다. 새 일정은 다음 시즌에 나옵니다.'),
     box)
 }

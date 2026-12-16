@@ -27,6 +27,7 @@ export type GameInput = {
   stopAfter?: number  // 이 이닝을 마치고 비로 멈춘다
   resume?: { inning: number; home: number; away: number; winner: string | null; loser: string | null } // 멈춘 곳부터 이어서
   boost?: { id: string; amount: number }   // 큰경기형: 이 선수의 능력치에 더한다
+  exhibition?: boolean // 올스타 방식: 선발 2이닝·구원 1이닝씩 불펜 순서대로, 벤치 타자는 6회에 모두 교체
   /** 타석이 끝날 때 타자와 투수를 다쳤는지 묻는다(바꿀 선수가 있을 때만). true면 교체한다 */
   hurt?: (p: Player, pitching: boolean, pitches: number, inning: number, onBase: boolean) => boolean
 }
@@ -101,6 +102,7 @@ const WORN = [0, 2, 5]
 type Side = {
   benchPh?: boolean
   mustPull?: boolean // 다친 투수: 다음 타자 전에 바꾼다
+  rotated?: boolean // 올스타: 벤치를 이미 내보냈다
   plan: GamePlan
   order: Player[]
   positions: Exclude<Position, 'P'>[]
@@ -187,6 +189,11 @@ export function simulateGame(input: GameInput, rng: Rng): GameResult {
   const worn = (p: Player) => WORN[Math.min(consec(p), 2)]
 
   function changePitcher(f: Side, lead: number, ahead: number, runners: number) {
+    if (input.exhibition) {
+      const next = pl(f.pitcher).outs >= (f.isStarter ? 6 : 3) || f.mustPull ? f.bullpen.find(p => !usedPitchers.has(p.id)) : undefined
+      if (next) bringIn(f, next, ahead, runners)
+      return
+    }
     const needsChange = f.mustPull || f.pitcherPitches >= pitchLimit(f) || (f.isStarter && f.pitcherRuns >= f.plan.starterRunLimit)
     if (!needsChange) return
     const avail = (id: string | null) => (id ? f.bullpen.find(p => p.id === id && !usedPitchers.has(p.id)) : undefined)
@@ -226,9 +233,23 @@ export function simulateGame(input: GameInput, rng: Rng): GameResult {
 
     // 세이브 상황 9회 이후: 지치지 않았어도 마무리 투입
     const lead0 = f.runs - b.runs
-    const closer = inning >= reg && lead0 >= 1 && lead0 <= 3 && f.plan.closerId
+    const closer = !input.exhibition && inning >= reg && lead0 >= 1 && lead0 <= 3 && f.plan.closerId
       ? f.bullpen.find(p => p.id === f.plan.closerId && !usedPitchers.has(p.id)) : undefined
     if (closer) bringIn(f, closer, lead0, inning > reg ? 1 : 0)
+
+    // 올스타: 6회에 벤치가 모두 주전과 바뀐다. 같은 포지션, 그 자리를 볼 수 있는 곳, 아무 자리 순
+    if (input.exhibition && !b.rotated && inning >= 6) {
+      b.rotated = true
+      const starters = new Set(b.order)
+      for (const p of b.bench) {
+        const open = b.order.map((x, i) => (starters.has(x) ? i : -1)).filter(i => i >= 0)
+        const at = open.find(i => b.positions[i] === p.position) ?? open.find(i => canPlayAt(p, b.positions[i])) ?? open[0]
+        if (at === undefined) break
+        b.order[at] = p
+        bl(p)
+      }
+      b.bench = []
+    }
 
     if (inning > reg && !input.postseason) {
       const prev = (batIdx.get(b)! + 8) % 9
@@ -343,7 +364,7 @@ export function simulateGame(input: GameInput, rng: Rng): GameResult {
         const runner = bases[0]
         const eager = 2 ** ((runner.bat.speed - (input.running?.speed ?? STEAL.speed)) / STEAL.double) * s2Mod(runner, 'steal') * (BATTER_STYLES.s5[runner.batStyles.s5 ?? 'balanced'].pa?.steal ?? 1)
         const sb = input.env?.sb ?? 1
-        const attempt = Math.min(STEAL.max * Math.max(1, sb), (STEAL.base + (b.plan.stealAggression / 100) * STEAL.aggr) * eager * sb)
+        const attempt = Math.min(STEAL.max, (STEAL.base + (b.plan.stealAggression / 100) * STEAL.aggr) * eager * sb)
         if (rng.next() < attempt) {
           bases[0] = null
           if (stealSuccess(runner)) { bases[1] = runner; bl(runner).sb++ } else { bl(runner).cs++; recordOut() }

@@ -22,3 +22,14 @@ test('바꿀 선수가 없으면 묻지 않는다', () => {
   simulateGame({ home, away, weather: indoor, postseason: false, hurt: () => { asked++; return true } }, createRng(3))
   expect(asked).toBe(0)
 })
+
+test('올스타 방식: 선발 2이닝, 구원 1이닝씩 던지고 벤치 타자가 모두 나온다', () => {
+  const opts = { bullpen: 8, bench: 3 }
+  const home = makeSide(createRng(1), 'H', opts), away = makeSide(createRng(2), 'A', opts)
+  const r = simulateGame({ home, away, weather: indoor, postseason: false, exhibition: true }, createRng(3))
+  for (const s of [home, away]) {
+    expect(r.pitching[s.startingPitcher.id].outs).toBeLessThanOrEqual(6)
+    for (const p of s.bullpen) if (r.pitching[p.id] && r.innings === 9) expect(r.pitching[p.id].outs).toBeLessThanOrEqual(3)
+    for (const p of s.bench) expect(r.batting[p.id]).toBeDefined()
+  }
+})

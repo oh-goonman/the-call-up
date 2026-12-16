@@ -45,12 +45,12 @@ function gameNote(g: MyGameReport): string {
 function lastResult(r: DayReport | null | undefined, date: string | undefined, n: number, mine: string[]): HTMLElement | null {
   const g = n ? r?.myGame2 : r?.myGame
   if (!r || !g) return null
-  const name = (id: string) => (id.startsWith('intl-') ? NATIONALITY_KO[id.slice(5) as Nationality] : id.startsWith('afl-') ? AFL_TEAMS[+id.slice(4)] : teamDisplayName(id, g.level))
+  const name = (id: string) => (g.allStar ? (id === 'AL' ? '아메리칸리그' : '내셔널리그') : id.startsWith('intl-') ? NATIONALITY_KO[id.slice(5) as Nationality] : id.startsWith('afl-') ? AFL_TEAMS[+id.slice(4)] : teamDisplayName(id, g.level))
   date ??= formatDate(r.dayIndex)
   if (g.postponed) return h('p', { className: 'event' }, `${date}: 우천으로 경기가 연기됐습니다.`)
-  const home = mine.includes(g.home), diff = (g.homeRuns - g.awayRuns) * (home ? 1 : -1)
+  const home = g.allStar ? g.allStar === 'home' : mine.includes(g.home), diff = (g.homeRuns - g.awayRuns) * (home ? 1 : -1)
   // 일시정지 경기나 그 뒤 팀을 옮긴 경우에는 승패를 적지 않는다
-  const outcome = g.halted === 'suspended' || !(home || mine.includes(g.away)) ? null : h('b', { className: diff > 0 ? 'win' : 'loss' }, diff > 0 ? '승' : diff < 0 ? '패' : '무')
+  const outcome = g.halted === 'suspended' || !(g.allStar || home || mine.includes(g.away)) ? null : h('b', { className: diff > 0 ? 'win' : 'loss' }, diff > 0 ? '승' : diff < 0 ? '패' : '무')
   const line = g.bat ? formatBatLine(g.bat) : g.pitch ? formatPitchLine(g.pitch) : '출전하지 않았습니다'
   const side = (id: string, runs: number) => h('p', { className: 'side' }, h('span', {}, name(id)), h('strong', {}, String(runs)))
   return h('div', { className: 'event result' },
@@ -279,11 +279,12 @@ export function renderDay(ctx: Ctx): HTMLElement {
     }
     if (!evening) {
       const g = b.game
-      if (!g) return ['경기가 없습니다']
+      if (!g) return [agenda?.items.some(i => i.kind === 'game') ? '올스타전' : '경기가 없습니다']
       const sky = g.weather ? `, ${g.weather.indoor ? '실내' : `${g.weather.tempC}°C${g.weather.rain ? ' 비' : ''}`}` : ''
       return [...(opponent ? [emblem(opponent.id)] : []), `${g.opponent} (${g.home ? '홈' : '원정'})${sky}`]
     }
     const g = evening.report?.myGame
+    if (g?.allStar) return ['올스타전']
     if (g?.home.startsWith('afl-') && w.afl) {
       const home = g.home === aflTeamId(w.afl.mine)
       const other = +(home ? g.away : g.home).slice(4)

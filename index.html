@@ -188,6 +188,8 @@
       .event.result b.loss { background: var(--gray-200) }
       /* 순위표는 15팀이 한눈에 들어오게 */
       main.league .scroll { max-height: none }
+      .leaders { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); gap: 0 24px; align-items: start }
+      .leaders table { width: 100% }
       tr.mine td { background: var(--blue-50); font-weight: 600 }
       main.create table { width: auto; min-width: 18rem }
       .tip { position: fixed; z-index: 20; max-width: min(260px, calc(100vw - 16px)); padding: 6px 10px; border-radius: 8px; background: var(--gray-1000); color: #fff; font-size: 14px; line-height: 20px; box-shadow: 0 6px 20px rgb(20 26 36 / .24); pointer-events: none }

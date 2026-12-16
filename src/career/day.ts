@@ -24,6 +24,7 @@ import { addBatting, addNews, addPitching, clubKey, emptyStat, statOf, worldRng,
 import { clamp } from '../util'
 
 export type MyGameReport = {
+  allStar?: 'home' | 'away' // 올스타전: 내 리그 쪽. home·away는 'NL'·'AL'
   post?: true            // 마이너 포스트시즌 경기: 정규시즌 기록에 넣지 않는다
   level: Level; home: string; away: string; homeRuns: number; awayRuns: number; innings: number
   weather: Weather; postponed: boolean; played: boolean   // played: 내 선수가 출전

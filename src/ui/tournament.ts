@@ -113,7 +113,7 @@ function aflStandingsView(ctx: Ctx): HTMLElement {
   const rows = aflTable(w)
   const t = table(['팀', '승', '패', '득실'], rows.map(r => [aflLabel(r.team), r.w, r.l, r.diff > 0 ? `+${r.diff}` : r.diff]))
   t.querySelectorAll('tbody tr')[rows.findIndex(r => r.team === s.mine)]?.classList.add('mine')
-  return h('main', { className: 'league' }, h('h2', {}, '팀 순위'), intlTabs(ctx),
+  return h('main', { className: 'league' }, h('h2', {}, '순위'), intlTabs(ctx),
     h('div', { className: 'cols' }, h('div', {}, h('h3', {}, '애리조나 가을 리그'), t), h('div', {}, h('h3', {}, '대진'),
       bracket.length ? table(['라운드', '경기'], bracket) : h('p', {}, '정규 30경기가 끝나면 6팀 토너먼트 대진이 나옵니다.'))))
 }
@@ -123,7 +123,7 @@ export function renderIntlStandings(ctx: Ctx): HTMLElement {
   const w = ctx.world!, s = w.intl!, nation = myNation(w)
   const game = (g: IntlGame) => h('span', {}, nationLabel(g.home), g.runs ? ` ${g.runs[0]} : ${g.runs[1]} ` : ' vs ', nationLabel(g.away))
   const bracket = [...(s.games[3] ?? []).map(g => ['4강', game(g)]), ...(s.games[4] ?? []).map(g => ['결승', game(g)])]
-  return h('main', { className: 'league' }, h('h2', {}, '팀 순위'), intlTabs(ctx),
+  return h('main', { className: 'league' }, h('h2', {}, '순위'), intlTabs(ctx),
     h('div', { className: 'cols' }, h('div', {}, ...intlGroups(w).map((rows, n) => {
       const t = table(['팀', '승', '패', '득실'], rows.map(r => [nationLabel(r.nation), r.w, r.l, r.diff > 0 ? `+${r.diff}` : r.diff]))
       t.querySelectorAll('tbody tr')[rows.findIndex(r => r.nation === nation)]?.classList.add('mine')

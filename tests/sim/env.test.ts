@@ -37,6 +37,23 @@ test('도루 배수를 올리면 시도가 늘어난다', () => {
   const sb = (env?: Partial<typeof NEUTRAL>) => total(150, env, l => (l as unknown as { sb: number; cs: number }).sb + (l as unknown as { cs: number }).cs)
   expect(sb({ sb: 2 }) / sb()).toBeGreaterThan(1.5)
 })
+test('도루 배수가 커도 시도 확률의 상한은 그대로다', () => {
+  const attempts = (sb: number) => {
+    const r = createRng(21)
+    const fast = (id: string) => {
+      const s = makeSide(r, id)
+      for (const p of [...s.lineup.map(x => x.player), ...s.bench]) p.bat.speed = 90
+      return s
+    }
+    let n = 0
+    for (let i = 0; i < 150; i++) {
+      const g = simulateGame({ home: fast('LAD'), away: fast('SF'), weather: indoor, postseason: false, env: { ...NEUTRAL, sb } }, r)
+      for (const l of Object.values(g.batting)) n += l.sb + l.cs
+    }
+    return n
+  }
+  expect(attempts(4) / attempts(1)).toBeLessThan(1.15)
+})
 test('실책 배수를 올리면 실책이 늘어난다', () => {
   const errs = (env?: Partial<typeof NEUTRAL>) => total(150, env, l => (l as unknown as { e?: number }).e ?? 0)
   expect(errs({ err: 2 }) / errs()).toBeGreaterThan(1.5)

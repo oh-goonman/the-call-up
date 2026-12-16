@@ -245,6 +245,9 @@ async function planDay(world: World, a: Agenda, decisions: Decisions): Promise<v
     a.action = { kind: 'rest' }
     add(items, 'notice', `${injury}: ${world.status[me.playerId].injury!.daysLeft}일 남았습니다`, { from: 'medical', title: ROLE_TITLE.medical })
   } else add(items, 'training', '오늘 할 훈련을 고릅니다')
+  const stars = world.phase === 'season' && world.schedule[world.dayIndex]?.kind === 'allstar' && !injury ? world.allStars : null
+  const league = stars?.NL.includes(me.playerId) ? '내셔널리그' : stars?.AL.includes(me.playerId) ? '아메리칸리그' : null
+  if (league) add(items, 'game', `올스타전 · ${league}`)
   playing.forEach((g, n) => add(items, 'game', `${g.opponent} · ${g.home ? '홈' : '원정'}`, playing.length > 1 ? { title: `경기 ${n + 1}` } : {}))
   a.planned = true
 }

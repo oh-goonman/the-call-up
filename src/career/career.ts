@@ -8,7 +8,7 @@ import { defaultChoice, offerMinorOptout } from './choices'
 import { announceAllStars, announceAwards, computeAwards, playAllStarGame } from './awards'
 import { adjustTrust, remember } from '../npc/state'
 import type { Decisions } from './decisions'
-import { finishMinorPost, playDay, trainingHurt, type DayReport } from './day'
+import { finishMinorPost, playDay, trainingHurt, type DayReport, type MyGameReport } from './day'
 import { inningsText, recordGame } from './form'
 import { applyManagerCall, buildSide, buildSideFrom, managerOptions, restReason, secondSide, snapshotSide, type ManagerCall, type SideSnapshot } from './lineup'
 import { hitterValue } from './overall'
@@ -200,7 +200,7 @@ export async function stepDay(world: World, action: MyAction, decisions: Decisio
   applyAction(world, action)
   if (!free) trainingHurt(world, action, world.dayIndex)
 
-  let report: DayReport | null = null, halfTime = false
+  let report: DayReport | null = null, halfTime = false, allStar: MyGameReport | null = null
   if (world.phase === 'season') {
     if (me.strategy === 'extend' && world.dayIndex >= AGENT_EXTEND_DAY && requestExtension(world).ok) note('offer', '에이전트가 구단에 연장 계약을 요청했습니다')
     const kind = world.schedule[world.dayIndex]?.kind
@@ -213,7 +213,7 @@ export async function stepDay(world: World, action: MyAction, decisions: Decisio
       told('드래프트 전체 1순위', picks[0])
       told(`드래프트 ${teamDisplayName(me.teamId, 'MLB')} 1라운드`, picks.find(p => p.teamId === me.teamId))
     }
-    if (kind === 'allstar') { playAllStarGame(world); halfTime = true }
+    if (kind === 'allstar') { allStar = playAllStarGame(world).mine; halfTime = true }
   }
 
   let call = o.prepared?.call ?? undefined
@@ -342,6 +342,8 @@ export async function stepDay(world: World, action: MyAction, decisions: Decisio
   // 팀·레벨 이동까지 끝난 뒤에 연다. 기록은 옮기기 전 클럽의 것이라 옮긴 날은 판정하지 않는다
   if (report && !free && world.phase === 'season' && clubKey(me.teamId, me.level) === startClub)
     events.push(...openTalks(world, [...managerTalks(world, report), ...coachTalks(world, report), ...mediaTalks(world, report, t, longSlump(world)), ...bodyTalks(world, report), ...[report.myGame ? reviewTalk(world, 'mid') : null, tradeTalk(world)].flatMap(p => p ?? [])], { fast: !!o.fast, day: report.dayIndex }))
+  // 기록·면담·인터뷰가 지나간 뒤에 넣는다: 올스타전은 보여 주기만 한다
+  if (report && allStar) report.myGame = allStar
   delete world.today
   return { report, events }
 }

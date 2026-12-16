@@ -39,7 +39,7 @@ export type Ctx = {
   intl(join: boolean): Promise<void>; finishIntl(): Promise<void>
 }
 
-const TABS: [Screen, string][] = [['day', '하루'], ['schedule', '일정'], ['records', '기록'], ['league', '팀 순위'], ['roster', '선수단'], ['market', '이적시장'], ['agent', '에이전트'], ['inbox', '소식함'], ['settings', '설정']]
+const TABS: [Screen, string][] = [['day', '하루'], ['schedule', '일정'], ['records', '기록'], ['league', '순위'], ['roster', '선수단'], ['market', '이적시장'], ['agent', '에이전트'], ['inbox', '소식함'], ['settings', '설정']]
 
 export function mountApp(root: HTMLElement, store: KeyValueStore): void {
   installTips()

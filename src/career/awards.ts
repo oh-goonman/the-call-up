@@ -2,6 +2,7 @@ import { TEAMS, teamDisplayName } from '../data/teams'
 import { earnedRuns, simulateGame, type BattingLine, type PitchingLine } from '../sim/game'
 import { INDOOR } from '../sim/weather'
 import type { FieldPosition } from '../sim/types'
+import { mySpot, type MyGameReport } from './day'
 import { eligiblePositions, isUtility } from './generate'
 import { buildSideFrom } from './lineup'
 import { fromRole, ownerMap, playerLabel, postByClub, refsOf, type Entry } from './news'
@@ -84,22 +85,35 @@ export function announceAllStars(world: World): void {
   postByClub(world, '올스타전 선정 명단', entries)
 }
 
-/** 올스타를 뽑아 `world.allStars`에 넣고 한 경기를 한다. 스탯·순위는 건드리지 않는다. */
-export function playAllStarGame(world: World): { alRuns: number; nlRuns: number } {
-  const stars = selectAllStars(world)
+/** 발표한 올스타(없으면 지금 뽑아)로 한 경기를 한다. 스탯·순위는 건드리지 않는다. mine은 내 선수가 뽑혀 뛸 수 있었을 때의 결과 */
+export function playAllStarGame(world: World): { alRuns: number; nlRuns: number; mine: MyGameReport | null } {
+  const stars = world.allStars ?? selectAllStars(world)
   world.allStars = stars
   if (stars.AL.concat(stars.NL).includes(world.me.playerId)) addNews(world, '올스타에 선정됐습니다', undefined, true, { ...fromRole(world, 'manager'), bio: '올스타 선정' })
-  const g = simulateGame({
-    home: buildSideFrom(world, stars.NL, 'NL', world.dayIndex), away: buildSideFrom(world, stars.AL, 'AL', world.dayIndex),
-    weather: INDOOR, postseason: false,
-  }, worldRng(world))
+  const id = world.me.playerId
+  // 투수는 모두 한 번씩 나오게 불펜에 넣고, 내 선수를 맨 앞에 둔다
+  const side = (ids: string[], name: string) => {
+    const built = buildSideFrom(world, ids, name, world.dayIndex)
+    const bullpen = ids.filter(x => x !== built.startingPitcher.id && world.players[x].position === 'P' && !world.status[x].injury)
+      .sort((a, b) => Number(b === id) - Number(a === id)).map(x => world.players[x])
+    return { ...built, bullpen }
+  }
+  const home = side(stars.NL, 'NL'), away = side(stars.AL, 'AL')
+  const unavailable = world.status[id].injury !== null
+  const g = simulateGame({ home, away, weather: INDOOR, postseason: false, exhibition: true }, worldRng(world))
   // 경기 MVP: 이 경기 기록으로 가장 값진 선수
   const score = (id: string) => (g.batting[id] ? batValue(g.batting[id]) : 0) + (g.pitching[id] ? pitchValue(g.pitching[id]) * 0.8 : 0)
   const mvp = [...new Set([...Object.keys(g.batting), ...Object.keys(g.pitching)])].reduce((a, b) => (score(b) > score(a) ? b : a))
   const owner = ownerMap(world).get(mvp)
   addNews(world, `올스타전 결과: AL ${g.awayRuns} - NL ${g.homeRuns} · MVP ${playerLabel(world, mvp)}${owner ? ` — ${teamDisplayName(owner, 'MLB')}` : ''}`, 'office', false, { refs: refsOf(world, [mvp]) })
   if (mvp === world.me.playerId) { addPopularity(world, 3); addNews(world, '올스타전 MVP에 뽑혔습니다', 'mine', true, { ...fromRole(world, 'media'), bio: '올스타전 MVP' }); addNews(world, '올스타전 MVP에 뽑혔습니다', undefined, false, { ...fromRole(world, 'manager'), bio: '' }) } // 둘째는 일정 항목용
-  return { alRuns: g.awayRuns, nlRuns: g.homeRuns }
+  const at = stars.NL.includes(id) ? 'home' : stars.AL.includes(id) ? 'away' : null
+  const mine: MyGameReport | null = at && !unavailable ? {
+    level: 'MLB', home: 'NL', away: 'AL', homeRuns: g.homeRuns, awayRuns: g.awayRuns, innings: g.innings, weather: INDOOR, scheduled: 9, allStar: at,
+    postponed: false, played: id in g.batting || id in g.pitching, bat: g.batting[id] ?? null, pitch: g.pitching[id] ?? null,
+    ...mySpot(world, at === 'home' ? home : away, g, false),
+  } : null
+  return { alRuns: g.awayRuns, nlRuns: g.homeRuns, mine }
 }
 
 export function computeAwards(world: World): AwardResult[] {
