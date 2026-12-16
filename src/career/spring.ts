@@ -1,5 +1,5 @@
 import { aflBonus } from './afl'
-import { TEAMS, type Level } from '../data/teams'
+import { LEVELS, TEAMS, teamDisplayName, type Level } from '../data/teams'
 import { simulateGame, type TeamGameSide } from '../sim/game'
 import { defaultPlan } from '../sim/plan'
 import type { Player } from '../sim/types'
@@ -9,7 +9,7 @@ import { buildSide, buildSideFrom, rotationOf } from './lineup'
 import { overall } from './overall'
 import { springScore } from './perf'
 import { OFFSEASON } from './rules'
-import { addBatting, addPitching, clubKey, emptyStat, worldRng, type World } from './world'
+import { addBatting, addPitching, clubKey, emptyStat, worldRng, type StatLine, type World } from './world'
 
 const me = (w: World): Player => w.players[w.me.playerId]
 
@@ -38,39 +38,73 @@ export function openCamp(world: World): void {
   delete world.me.spring
 }
 
-/** 캠프 한 주의 시범경기. 순위·정규 기록·피로·부상은 건드리지 않고 내 기록만 모은다. 안 뛰면 null */
-export function springWeek(world: World): string | null {
-  const level = campOf(world)
-  if (!level) return null
+/** 이번 주에 하루씩 치르는 캠프 경기 수. 캠프 주가 아니거나 캠프에 못 가면 0 */
+export function campDays(world: World): number {
+  const week = world.offseasonWeek
+  if (world.phase !== 'offseason' || week < OFFSEASON.camp - 1 || !campOf(world)) return 0
+  return week === OFFSEASON.camp - 1 ? OFFSEASON.squadGames : OFFSEASON.springGames
+}
+
+/** 선수를 경기에 끼워 넣는다. 타자는 같은 포지션(없으면 DH) 자리에 선다 */
+function withMe(side: TeamGameSide, p: Player, o: { bats: boolean; starts: boolean; relieves: boolean }): TeamGameSide {
+  if (o.starts) return { ...side, startingPitcher: p }
+  if (o.relieves) return withPlan({ ...side, bullpen: [p, ...side.bullpen.slice(0, -1)] })
+  if (!o.bats) return side
+  const same = side.lineup.findIndex(s => s.position === p.position)
+  const at = Math.max(0, same >= 0 ? same : side.lineup.findIndex(s => s.position === 'DH'))
+  return withPlan({ ...side, lineup: side.lineup.map((s, i) => (i === at ? { player: p, position: s.position } : s)) })
+}
+
+/** 청백전의 두 편: 캠프 선수와 바로 아래(루키는 위) 레벨 선수를 포지션별로 번갈아 나눈다 */
+function squads(world: World, level: Level): [string[], string[]] {
+  const at = LEVELS.indexOf(level), team = world.me.teamId
+  const pool = [level, LEVELS[at === 0 ? 1 : at - 1]].flatMap(l => world.clubs[clubKey(team, l)]).filter(id => id !== world.me.playerId)
+  const P = (id: string) => world.players[id]
+  pool.sort((a, b) => P(a).position.localeCompare(P(b).position) || overall(P(b)) - overall(P(a)))
+  return [pool.filter((_, i) => i % 2 === 0), pool.filter((_, i) => i % 2 === 1)]
+}
+
+function record(isP: boolean, s: StatLine): string {
+  const { outs, r } = s.pitch
+  return isP ? `${Math.floor(outs / 3)}${outs % 3 ? ` ${outs % 3}/3` : ''}이닝 ${r}실점` : `${s.bat.ab}타수 ${s.bat.h}안타 ${s.bat.hr}홈런`
+}
+
+/** 캠프 경기 하루치. 순위·정규 기록·피로·부상은 건드리지 않는다. 시범경기 기록만 me.spring에 쌓고 청백전은 보여 주기만 한다 */
+export function playCampDay(world: World): { title: string; text: string } {
+  const level = campOf(world)!, g = world.me.campDay ?? 0, squad = world.offseasonWeek === OFFSEASON.camp - 1
+  if (world.offseasonWeek === OFFSEASON.camp && g === 0) openCamp(world)
   const id = world.me.playerId, p = me(world), team = world.me.teamId, day = world.dayIndex
   const rng = worldRng(world)
-  const ids = world.clubs[clubKey(team, level)].filter(x => x !== id)
-  const isP = p.position === 'P', starter = isP && rotationOf(world, [...ids, id]).some(q => q.id === id)
+  const [mineIds, otherIds] = squad ? squads(world, level) : [world.clubs[clubKey(team, level)].filter(x => x !== id), []]
+  const isP = p.position === 'P', starter = isP && rotationOf(world, [...mineIds, id]).some(q => q.id === id)
+  const mine = withMe(buildSideFrom(world, mineIds, team, day), p, {
+    bats: !isP && (squad || g % 2 === 0), // 시범경기에서 타자는 5경기 중 3경기 선발
+    starts: starter && g === 0, relieves: isP && !starter,
+  })
   const others = TEAMS.map(t => t.id).filter(t => t !== team)
-  const week = emptyStat()
-  for (let g = 0; g < OFFSEASON.springGames; g++) {
-    const side = buildSideFrom(world, ids, team, day)
-    let mine: TeamGameSide = side
-    if (!isP && g % 2 === 0) { // 타자는 5경기 중 3경기 선발
-      const at = Math.max(0, side.lineup.findIndex(s => s.position === p.position) >= 0 ? side.lineup.findIndex(s => s.position === p.position) : side.lineup.findIndex(s => s.position === 'DH'))
-      const lineup = side.lineup.map((s, i) => (i === at ? { player: p, position: s.position } : s))
-      mine = withPlan({ ...side, lineup })
-    } else if (starter && g === 0) mine = { ...side, startingPitcher: p }
-    else if (isP && !starter) mine = withPlan({ ...side, bullpen: [p, ...side.bullpen.slice(0, -1)] })
-    const opp = buildSide(world, others[Math.floor(rng.next() * others.length)], level, day)
-    const result = simulateGame({ home: g % 2 ? opp : mine, away: g % 2 ? mine : opp, weather: { ...INDOOR }, postseason: false }, rng)
-    const bat = result.batting[id], pitch = result.pitching[id]
-    if (bat) addBatting(week.bat, bat)
-    if (pitch) addPitching(week.pitch, pitch)
-    if (bat || pitch) week.g++
+  const opp = squad ? buildSideFrom(world, otherIds, team, day) : buildSide(world, others[Math.floor(rng.next() * others.length)], level, day)
+  const home = g % 2 === 0
+  const result = simulateGame({ home: home ? mine : opp, away: home ? opp : mine, weather: { ...INDOOR }, postseason: false }, rng)
+  const today = emptyStat()
+  const bat = result.batting[id], pitch = result.pitching[id]
+  if (bat) addBatting(today.bat, bat)
+  if (pitch) addPitching(today.pitch, pitch)
+  const [runs, against] = home ? [result.homeRuns, result.awayRuns] : [result.awayRuns, result.homeRuns]
+  const [us, them] = squad ? ['청팀', '백팀'] : [teamDisplayName(team, level), teamDisplayName(opp.teamId, level)]
+  const lines = [`${us} ${runs} : ${against} ${them} (${runs > against ? '승' : runs < against ? '패' : '무'})`, `내 기록: ${bat || pitch ? record(isP, today) : '출전하지 않았습니다'}`]
+  if (!squad) {
+    const total = (world.me.spring ??= emptyStat())
+    total.g += bat || pitch ? 1 : 0; addBatting(total.bat, today.bat); addPitching(total.pitch, today.pitch)
+    lines.push(`누적: ${total.g}경기 ${record(isP, total)}`)
   }
-  const total = (world.me.spring ??= emptyStat())
-  total.g += week.g; addBatting(total.bat, week.bat); addPitching(total.pitch, week.pitch)
-  const outs = week.pitch.outs
-  const line = !week.g ? '출전하지 않았습니다'
-    : isP ? `${week.g}경기 ${Math.floor(outs / 3)}${outs % 3 ? ` ${outs % 3}/3` : ''}이닝 ${week.pitch.r}실점`
-    : `${week.g}경기 ${week.bat.ab}타수 ${week.bat.h}안타 ${week.bat.hr}홈런`
-  return `${level === 'MLB' ? '메이저' : level} 캠프 시범경기: ${line}`
+  world.me.campDay = g + 1
+  return { title: `${squad ? '청백전' : '시범경기'} ${g + 1}`, text: lines.join('\n') }
+}
+
+/** 남은 캠프 경기를 마저 치르고 다음 주를 위해 비운다 */
+export function finishCampWeek(world: World): void {
+  while ((world.me.campDay ?? 0) < campDays(world)) playCampDay(world)
+  delete world.me.campDay
 }
 
 function withPlan(side: TeamGameSide): TeamGameSide {

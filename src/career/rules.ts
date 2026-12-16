@@ -223,6 +223,7 @@ export const OFFSEASON = {
   weeks: 20, meetings: 4, winter: 10, camp: 14, rules: 13,       // 윈터미팅, 1월, 스프링캠프 시작 주, 사무국의 규칙 변경 통보 주(캠프 바로 앞)
   faDue: [6, 9] as const,                              // FA 첫 제안의 마감 주
   trainDays: 2,                                        // 비시즌 1주 훈련 = 시즌 중 훈련 며칠치
+  squadGames: 3,                                       // 캠프 전주의 자체 청백전
   springGames: 5, inviteGap: 5, springTop: 2,          // 주당 시범경기, 초청선수 overall 여유, 개막 로스터 성적 점수(−4~4)
 }
 

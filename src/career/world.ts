@@ -129,6 +129,7 @@ export type MyState = {
   offMet?: true                             // 이번 비시즌의 면담을 마쳤다
   offTraining?: MyAction                   // 비시즌에 매주 하는 훈련
   spring?: StatLine                        // 올 스프링캠프 시범경기 내 기록
+  campDay?: number                         // 이번 캠프 주(청백전 주 포함)에 치른 경기 수
   intl?: IntlRecord[]                      // 참가한 국제전 성적(시즌·통산 기록에 넣지 않는다)
   postSplits?: SeasonLine[]                // 포스트시즌 내 기록(정규시즌 기록과 섞지 않는다)
   minorTitles?: { year: number; teamId: string; level: Level }[]

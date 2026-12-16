@@ -33,7 +33,7 @@ test('진행하면 한 주가 넘어가고 20주를 지나면 다음 시즌이�
     clear(w)
     expect(a.week).toBe(w.offseasonWeek)
     const before = w.offseasonWeek
-    await runDay(w, D)
+    await runDay(w, D, true) // 캠프 주는 이번 주 경기를 한 번에 치른다
     if (w.intl) respondIntl(w, false) // 대표팀 초청이 온 주는 답한 뒤에 다시 진행한다
     else if (w.phase === 'offseason') expect(w.offseasonWeek).toBe(before + 1)
     if (w.agenda) { clear(w); if (canNextDay(w)) nextDay(w) }

@@ -35,7 +35,7 @@ export type Ctx = {
   run(fn: () => Promise<void>): Promise<void>
   settings: LlmSettings; setSettings(s: LlmSettings): void; router: Router
   openDay(): Promise<void>; chooseTraining(action: MyAction): Promise<void>; resolve(id: string, answer: string): Promise<void>
-  play(): Promise<void>; nextDay(): Promise<void>; skipWeeks(): Promise<void>; fast(mode: FastMode): Promise<void>
+  play(wholeWeek?: boolean): Promise<void>; nextDay(): Promise<void>; skipWeeks(): Promise<void>; fast(mode: FastMode): Promise<void>
   intl(join: boolean): Promise<void>; finishIntl(): Promise<void>
 }
 
@@ -102,10 +102,10 @@ export function mountApp(root: HTMLElement, store: KeyValueStore): void {
       // 이적·통보·계약 선택에 답한 아침은 openDay를 다시 불러야 나머지 일정이 붙는다. 실패해도 대답은 남게 먼저 저장한다
       if (world!.agenda?.stage === 'morning') { await autosave(); await open(); await endQuiet() }
     }),
-    play: () => run(async () => {
+    play: wholeWeek => run(async () => {
       const a = world!.agenda!
       const empty = !a.items.length && a.week === undefined
-      take(await (empty ? advanceEmptyDay : runDay)(world!, decide()))
+      take(empty ? await advanceEmptyDay(world!, decide()) : await runDay(world!, decide(), wholeWeek))
       // 방금 치른 경기는 결과를 확인해야 다음 일정으로 넘어간다
       if (world!.agenda?.report?.myGame) ui.unseen = world!.agenda.items.find(i => i.kind === 'game')?.id
       if (empty && !world!.agenda && (world!.phase !== 'offseason' || inEvent(world!)) && !world!.me.retired) { await autosave(); await open() }

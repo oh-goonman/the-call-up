@@ -2,7 +2,7 @@ import { expect, test } from 'vitest'
 import { ruleDecisions } from '../../src/career/decisions'
 import { advanceWeek, moveMe } from '../../src/career/offseason'
 import { OFFSEASON } from '../../src/career/rules'
-import { campOf, majorRival, openingRoster, springWeek } from '../../src/career/spring'
+import { campDays, campOf, majorRival, openingRoster } from '../../src/career/spring'
 import { emptyStat, type World } from '../../src/career/world'
 import { newWorld } from './fixtures'
 
@@ -16,14 +16,14 @@ test('캠프 주는 내 시범경기 기록만 쌓고 순위·정규 기록·피
   expect(w.me.spring!.g).toBeGreaterThanOrEqual(3)
   expect(w.me.spring!.bat.pa).toBeGreaterThan(0)
   expect([JSON.stringify(w.standings), JSON.stringify(w.stats), myStatus(w).fatigue]).toEqual([standings, stats, 0])
-  expect(events.some(e => e.text.includes('캠프 시범경기'))).toBe(true)
+  expect(events.some(e => e.text.includes('캠프 시범경기'))).toBe(false) // 결과는 일정에서 본다
 })
 
 test('40인은 메이저 캠프, 그 밖의 A 이하는 자기 레벨 캠프, FA·부상은 불참', () => {
   const w = camp()
   expect(campOf(w)).toBe(w.me.level)
   w.forty[w.me.teamId].push(w.me.playerId); expect(campOf(w)).toBe('MLB')
-  w.me.freeAgent = true; expect([campOf(w), springWeek(w)]).toEqual([null, null])
+  w.me.freeAgent = true; expect([campOf(w), campDays(w)]).toEqual([null, 0])
 })
 
 test('AAA 선수가 캠프에서 잘하고 실력이 되면 개막 로스터에 든다', () => {

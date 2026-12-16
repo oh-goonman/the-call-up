@@ -24,7 +24,7 @@ import { buildSideFrom, rotationOf } from './lineup'
 import { CORE_SLOTS, EXTRA_SLOTS, HITTER_SLOTS, INFIELD, OUTFIELD, MIN_SALARY_K, MOVE_MIN_GAMES, IDLE_DEMOTE, PITCHER_COUNT, PROMOTE_MIN_GAMES, MLB_PROMOTE_MARGIN, AFL, INTL, OFFSEASON, TRADES_PER_CHECK, UNPLAYED_TRADE_P } from './rules'
 import { ruleNews, ruleOf } from './env'
 import { buildSchedule } from './schedule'
-import { majorRival, openCamp, openingRoster, springWeek } from './spring'
+import { finishCampWeek, majorRival, openCamp, openingRoster } from './spring'
 import { runFreeAgency } from './gm-ai'
 import { payOutstanding } from './money'
 import { markPpi } from './ppi'
@@ -344,8 +344,8 @@ export async function advanceWeek(world: World, decisions: Decisions, train?: ()
   }
   settleWaivers(world, note, { all: true }) // 지난주 DFA를 결판낸다(성장·은퇴·시즌 시작 전에 대기열이 빈다)
   if (week === OFFSEASON.rules) { const e = ruleOf(world.seed, world.year + 1).event; if (e) { const text = ruleNews(e, world.year + 1); addNews(world, text, 'office', false, { title: `${world.year + 1}시즌 경기 환경 지침 통보` }); events.push({ kind: 'news', text }) } } // 다음 시즌부터 적용된다
-  if (week === OFFSEASON.camp) openCamp(world)
-  if (week >= OFFSEASON.camp) { const line = springWeek(world); if (line) note('news', line) }
+  if (week === OFFSEASON.camp && !world.me.campDay) openCamp(world)
+  finishCampWeek(world) // 하루씩 치르지 않고 남은 경기(경기 결과는 일정에서 보여 주니 알림은 없다)
   /** 시장: 4주차부터 FA 영입, 윈터미팅부터 트레이드(윈터미팅 주만 여러 건) */
   const market = () => {
     if (week >= OFFSEASON.meetings) runTrades(world, week === OFFSEASON.meetings ? TRADES_PER_CHECK : 1)

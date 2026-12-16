@@ -9,6 +9,7 @@ import { chatLine, TOPICS, type Chat } from '../../career/chat'
 import { changeStyle, dayBrief, requestRetire, type FastMode } from '../../career/career'
 import { faOffers, isFreeAgent, mustDecide } from '../../career/my-contract'
 import { requestPosition, requestRole } from '../../career/positions'
+import { campDays } from '../../career/spring'
 import { coachProposal, styleOpinion } from '../../career/style-advice'
 import { OFFSEASON, POSITION_KO, posKo } from '../../career/rules'
 import { validateAction } from '../../career/training'
@@ -216,6 +217,7 @@ function agendaView(ctx: Ctx, a: Agenda, mustSign: boolean, notices: HTMLElement
   const told = !unseen && notices.length > 0
   const current = unseen ?? (told ? null : currentItem(w))
   const shown = unseen ?? a.items.find(i => i.id === ctx.ui.viewing && isDone(w, i)) ?? current
+    ?? (a.stage === 'evening' ? a.items.find(i => i.kind === 'camp') : undefined) // 캠프 경기를 치른 저녁에는 결과를 보여 준다
   // 내용 상자는 늘 같은 자리에 두고, 확인할 알림이 있으면 그것부터 보여 준다
   const picked = told || unseen ? null : contractPanel(ctx)
   const panel = picked ?? (told ? h('section', { className: 'offer' }, h('h4', {}, '알림'), ...notices,
@@ -231,7 +233,9 @@ function agendaView(ctx: Ctx, a: Agenda, mustSign: boolean, notices: HTMLElement
       // 자동으로 이어 붙이다 실패했을 때
       ctx.ui.message && a.stage === 'morning' && !a.planned && !current ? retryOpen(ctx) : null,
       !told && canPlay(w) ? (() => {
-        const play = h('button', { id: 'play', className: 'primary', disabled: busy || mustSign, onclick: () => ctx.play() }, a.week !== undefined ? '1주 진행' : a.items.some(i => i.kind === 'game') ? '경기 진행' : '다음 날')
+        const camp = a.week !== undefined ? campDays(w) - (w.me.campDay ?? 0) : 0 // 남은 캠프 경기
+        const play = h('button', { id: 'play', className: 'primary', disabled: busy || mustSign, onclick: () => ctx.play() }, camp > 0 ? '경기 진행' : a.week !== undefined ? '1주 진행' : a.items.some(i => i.kind === 'game') ? '경기 진행' : '다음 날')
+        if (camp > 1) return h('div', { className: 'row pair' }, play, h('button', { id: 'play-week', disabled: busy || mustSign, onclick: () => ctx.play(true) }, '이번 주 한 번에'))
         return a.week !== undefined && a.items.length === 1 && a.week < OFFSEASON.camp - 1
           ? h('div', { className: 'row pair' }, play, h('button', { id: 'skip-weeks', disabled: busy, onclick: () => ctx.skipWeeks() }, '다음 일정까지')) : play
       })() : null,
