@@ -1,4 +1,4 @@
-import { TEAMS, teamDisplayName, NATIONALITY_WEIGHTS, CREATABLE_NATIONS, NATIONALITY_KO, type Nationality } from '../../src/data/teams'
+import { TEAMS, teamDisplayName, CREATABLE_NATIONS, NATIONALITY_KO } from '../../src/data/teams'
 
 test('30개 팀, 리그별 15, 지구별 5', () => {
   expect(TEAMS).toHaveLength(30)

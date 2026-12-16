@@ -6,7 +6,6 @@ import { statSheet } from '../career/perf'
 import { buildRequest, playerBrief } from './prompts'
 import { frontSchema, lineupSchema, mediaSchema, medicalSchema, negotiationSchema, parseFront, parseLineup, parseMedia, parseMedical, parseNegotiation, parsePosition, positionSchema } from './schemas'
 
-/** LLM 결정을 시도하고, 못 쓰면(담당 없음·실패·검증 탈락) 규칙 결정을 쓴다. 정보를 전하는 대사는 LLM이 고른 값으로 틀을 채우고, 타순 대사만 LLM에게 받는다. */
 /** 선발을 정하는 AI에게는 선수마다 핵심 지표만 붙인다(전부 보내면 너무 길다) */
 const CORE = ['OPS', 'wRC+', 'HR', 'SB', 'ERA', 'FIP', 'K%', 'BB%']
 function withStats<T extends Record<string, unknown>>(world: World, state: T): T {
@@ -16,10 +15,9 @@ function withStats<T extends Record<string, unknown>>(world: World, state: T): T
   return out as T
 }
 
+/** LLM 결정을 시도하고, 못 쓰면(담당 없음·실패·검증 탈락) 규칙 결정을 쓴다. LLM은 값만 고르고 대사는 고정 틀이다. */
 export function createNpcDecisions(world: World, router: Router, o: { fast?: boolean } = {}): Decisions {
   const fast = o.fast
-  const withLine = <T extends { line: string }>(r: T | null, rule: { line: string }, fallback: T): T =>
-    r === null ? fallback : { ...r, line: r.line || rule.line }
   return {
     async negotiate(ctx) {
       const rule = await ruleDecisions.negotiate(ctx)
@@ -32,7 +30,6 @@ export function createNpcDecisions(world: World, router: Router, o: { fast?: boo
       if (!valid) return rule
       return { ...r, line: lines.negotiate(r.action, r) }
     },
-    agentView: ruleDecisions.agentView, // 고를 값이 없다
     async medical(ctx) {
       const rule = await ruleDecisions.medical(ctx)
       const s = ctx.injury
@@ -53,13 +50,12 @@ export function createNpcDecisions(world: World, router: Router, o: { fast?: boo
       const r = await router.ask('manager', buildRequest(world, 'manager', { player: playerBrief(ctx.player), candidates: cands }, '후보 중 하나를 권하거나(index) 권하지 않으면 -1을 고르세요.', positionSchema(cands.length)), parsePosition(ctx.candidates), { fast })
       return r ? { ...r, line: r.pick ? lines.position(r.pick) : '' } : rule
     },
-    review: ruleDecisions.review, // 시즌에 두 번뿐인 면담이라 LLM에 묻지 않는다
     async lineup(ctx) {
       const rule = await ruleDecisions.lineup(ctx)
       if (ctx.order.length !== 9) return rule
       const { npcTeam, ...state } = ctx
       const r = await router.ask('manager', buildRequest(world, 'manager', withStats(world, state), '오늘 선발 타순(1~9번, id)을 정하세요. 필요하면 벤치 선수로 교체(swaps, canPlay 포지션만)하고, 선발 투수와 작전 계획(plan)도 정하세요. 불펜·대타·대주자·대수비는 목록에 있는 id만 쓰세요. 대타·대주자·대수비 목록은 교체(swaps) 뒤의 벤치에서 고르고, 마무리는 필승조(setupIds)와 롱릴리프(longReliefIds)에 중복해서 넣지 마세요.', lineupSchema(ctx), npcTeam), parseLineup(ctx), { fast })
-      return withLine(r, rule, rule)
+      return r ?? rule
     },
     async media(ctx) {
       const rule = await ruleDecisions.media(ctx)

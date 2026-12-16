@@ -3,12 +3,12 @@ import { NAMES } from '../data/names'
 import { npcOf } from '../npc/state'
 import { createRng, hashSeed, pick, randInt } from '../sim/rng'
 import { queueChat, type Chat } from './chat'
-import { RATING_KO, type Decisions } from './decisions'
+import { lines, RATING_KO } from './decisions'
 import { absDay } from './form'
 import { LEVEL_MEAN } from './generate'
 import { canStretch, chooseGoal, GOAL_NAME, judgeAim, nextGoal, specialty, toolGap, widenGoal, type Goal } from './goal'
 import { setGoal } from './positions'
-import { buildSideFrom, rotationOf } from './lineup'
+import { rotationOf } from './lineup'
 import { overall } from './overall'
 import { levelPerfBonus } from './perf'
 import { activeRole, type Plan, type Role, type RoleState, type Why } from './role'
@@ -105,9 +105,9 @@ function judgeMid(world: World, why: Why, prev: RoleState): Verdict {
 
 /**
  * 정규시즌의 하루가 끝날 때 부른다. 전반기 결산(half)이거나 흐름·자리가 한동안 달라져 있고, 새 평가가 지금과 다르면
- * 감독(AI)에게 물어 다음 아침의 면담(me.due)을 잡는다.
+ * 다음 아침의 면담(me.due)을 잡는다.
  */
-export async function midReview(world: World, decisions: Decisions, half: boolean): Promise<void> {
+export function midReview(world: World, half: boolean): void {
   const { me } = world, role = activeRole(world)
   if (!role || me.due || me.metTeam !== me.teamId || world.status[me.playerId].injury || me.chats?.some(c => c.topic === 'meet.team')) return
   const today = absDay(world), trend = trendOf(world), standing = standingOf(world)
@@ -125,8 +125,7 @@ export async function midReview(world: World, decisions: Decisions, half: boolea
   role.trend = trend; role.standing = standing
   const next = judgeMid(world, why, role)
   if (next.role === role.role && next.plan === role.plan) return
-  const answer = await decisions.review({ player: world.players[me.playerId], now: { role: role.role, plan: role.plan }, next, why, day: today })
-  if (answer.change) me.due = { ...next, why, line: answer.line }
+  me.due = { ...next, why, line: lines.review(why) }
 }
 
 /** 면담을 다시 할 까닭. 없으면 null */

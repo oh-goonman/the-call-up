@@ -1,6 +1,6 @@
 import { releaseToPool, signFreeAgent } from '../../src/career/freeagents'
 import { settleContracts } from '../../src/career/contracts'
-import { agendaLabel, choiceView, ratingRows, STOP_KO, dayAction, fieldingOptions, formatBatLine, formatDate, formatPitchLine, levelLabel, ratingLabel, contractLine, faRows, formatEntry, formatSalary, payrollRows, rosterRows, serviceLabel, standingsRows } from '../../src/ui/format'
+import { agendaLabel, choiceView, ratingRows, STOP_KO, dayAction, fieldingOptions, formatBatLine, formatDate, formatPitchLine, ratingLabel, contractLine, faRows, formatEntry, formatSalary, payrollRows, rosterRows, serviceLabel, standingsRows } from '../../src/ui/format'
 import { emptyStat } from '../../src/career/world'
 import { TEAMS } from '../../src/data/teams'
 import { newWorld } from '../career/fixtures'
@@ -36,7 +36,7 @@ test('standingsRows는 승률 내림차순이고 팀 이름이 한국어', () =>
   expect(rows[0].team).toBe(al.at(-1)!.nameKo); expect(rows[0].pct).toBe('.800')
   expect(standingsRows(w, 'A', 'NL')[0].team).toContain('산하 싱글A')
   expect(standingsRows(w, 'A', 'NL')[0].pct).toBe('.000')
-  expect(levelLabel('LAD', 'AAA')).toContain('산하'); expect(ratingLabel('contact')).toBe('컨택')
+  expect(ratingLabel('contact')).toBe('컨택')
 })
 
 import { formatNpcRows, settingsErrors } from '../../src/ui/format'
@@ -288,4 +288,10 @@ test('입력칸의 금액은 만 달러', () => {
   const d = clauseDraft(t)
   expect([d.bonus, d.incBonus]).toEqual(['150', '20'])
   expect(draftTerms(d, 5000, 3)).toEqual(t)
+})
+test('rosterRows: 내 선수 이름에 등번호를 붙이지 않는다', () => {
+  const w = newWorld(1); w.me.number = 2; w.forty[w.me.teamId][0] = w.me.playerId
+  const name = w.players[w.me.playerId].name
+  const names = rosterRows(w, w.me.teamId).map(r => r.name)
+  expect(names).toContain(name)
 })

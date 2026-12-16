@@ -1,10 +1,9 @@
-import { createRng } from '../../sim/rng'
 import { BATTER_STYLES, choices, PITCHER_STYLES, type StyleEffect } from '../../sim/styles'
 import { entryFor } from '../../career/draft'
 import { entryOffers, type Offer } from '../../career/offers'
 import { MENTAL_STYLES } from '../../career/style'
 import { createMyPlayer, type MyPlayerInput } from '../../career/generate'
-import { POSITION_KO, POSTING_MEAN, POSTING_MIN_AGE } from '../../career/rules'
+import { POSITION_KO, POSTING_MEAN, POSTING_MIN_AGE, posKo } from '../../career/rules'
 import { createWorld, myRng, startLevel, type CareerStyle } from '../../career/world'
 import { LEVEL_NAME_KO, CREATABLE_NATIONS, TEAMS, type Nationality, teamById } from '../../data/teams'
 import type { Position } from '../../sim/types'
@@ -13,7 +12,6 @@ import { h, table } from '../dom'
 import { dropdown } from '../dropdown'
 import { stepper } from '../stepper'
 import { AXIS5_KO, AXIS_KO, formatEntry, formatSalary, NATIONALITY_KO, ratingLabel } from '../format'
-import { keysOf } from '../../util'
 import { aimsFor, GOAL_NAME, type Goal } from '../../career/goal'
 
 const seed = () => crypto.getRandomValues(new Uint32Array(1))[0]
@@ -101,7 +99,7 @@ export function renderCreate(ctx: Ctx): HTMLElement {
       num('age', '나이', i.route ? POSTING_MIN_AGE : 16, 40), num('heightCm', '키(cm)', 150, 220), num('weightKg', '몸무게(kg)', 45, 170),
     ]
     if (d.step === 1) return [
-      select('포지션', POSITIONS.map(p => [p, p === 'P' ? '투수' : POSITION_KO[p]]), i.position, v => set({ position: v as Position, aim: aimsFor(v as Position)[0] })),
+      select('포지션', POSITIONS.map(p => [p, posKo(p)]), i.position, v => set({ position: v as Position, aim: aimsFor(v as Position)[0] })),
       select('타석', [['R', '우타'], ['L', '좌타'], ['S', '양타']], i.bats, v => set({ bats: v as 'L' | 'R' | 'S' })),
       select('투구', [['R', '우투'], ['L', '좌투']], i.throws, v => set({ throws: v as 'L' | 'R' })),
       aimsFor(i.position).length > 1 ? select('육성 지망', aimsFor(i.position).map(g => [g, GOAL_NAME[g]]), i.aim!, v => set({ aim: v as Goal })) : null,

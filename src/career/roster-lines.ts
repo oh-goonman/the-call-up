@@ -1,6 +1,6 @@
 import { LEVELS, TEAMS, teamDisplayName, type Nationality } from '../data/teams'
 import { overall } from './overall'
-import { POSITION_KO } from './rules'
+import { posKo } from './rules'
 import { clubKey, type World } from './world'
 
 export type RosterLine = { name: string; position: string; age: number; ovr: number; team: string; status: string; me: boolean }
@@ -17,7 +17,7 @@ export function rosterLines(world: World, ids: string[]): RosterLine[] {
     const p = world.players[id], me = id === world.me.playerId
     const own = me && world.me.freeAgent ? undefined : club.get(id)
     return {
-      name: p.name, position: p.position === 'P' ? '투수' : POSITION_KO[p.position], age: p.age, ovr: Math.round(overall(p)),
+      name: p.name, position: posKo(p.position), age: p.age, ovr: Math.round(overall(p)),
       team: temps.has(id) ? HOME_LEAGUE[p.nationality] ?? '해외 리그' : own ?? '무소속', status: world.status[id].injury ? '부상' : '', me,
     }
   })

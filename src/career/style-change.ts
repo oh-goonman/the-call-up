@@ -1,5 +1,5 @@
 import { BASE_DIST, BATTER_STYLES, choices, PITCHER_STYLES, type StyleEffect } from '../sim/styles'
-import type { BatRating, BatterStyles, PitcherStyles, PitchRating } from '../sim/types'
+import type { BatterStyles, PitcherStyles } from '../sim/types'
 import { jitterDist } from './generate'
 import { OFFSEASON } from './rules'
 import { MENTAL_STYLES } from './style'

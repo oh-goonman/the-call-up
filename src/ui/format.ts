@@ -4,7 +4,7 @@ import { PLAN_NAME, ROLE_NAME, type Plan, type Role } from '../career/role'
 import { GOAL_NAME, type Goal } from '../career/goal'
 import { inMinorPost } from '../career/minor-post'
 import { streakOf } from '../career/streak'
-import { AGENT_EVAL_SPREAD, AGENT_TIERS, FA_OFFERS_MAX } from '../career/rules'
+import { AGENT_EVAL_SPREAD, AGENT_TIERS, FA_OFFERS_MAX, posKo } from '../career/rules'
 import { opinionOf } from '../career/opinion'
 import { LEVEL_NAME_KO, LEVELS, teamDisplayName, TEAMS, NATIONALITY_KO, type Level, type Nationality } from '../data/teams'
 import { TOURNAMENT_KO } from '../career/intl/offseason'
@@ -91,7 +91,6 @@ export const fieldingOptions = (p: Player, practice: FieldPosition[]): [string, 
   p.posSkill ? trainablePositions(p, practice).map((x): [string, string] => [x, `${POSITION_KO[x]} (숙련 ${Math.floor(p.posSkill![x])})`]) : []
 
 export const ratingLabel = (r: Rating): string => RATING_KO[r]
-export const levelLabel = teamDisplayName
 
 /** 기록 화면의 능력치 표: 지금 값과 지난 시즌 끝·입단 때 대비 차이(기준이 없으면 -). */
 export function ratingRows(world: World): [label: string, now: number, vsLast: string, vsStart: string, next: string][] {
@@ -175,7 +174,7 @@ export function standingsRows(world: World, level: Level, league: 'AL' | 'NL'): 
     .map(({ teamId, team, w, l, pct }) => ({ teamId, team, w, l, pct }))
 }
 
-const NPC_ORDER: NpcRole[] = ['manager', 'coach', 'medical', 'front', 'media']
+const NPC_ORDER: Exclude<NpcRole, 'agent'>[] = ['manager', 'coach', 'medical', 'front', 'media']
 const isMine = (n: NewsItem) => (n.bio === undefined ? !!n.turning || n.kind === 'media' || n.kind === 'mine' : n.bio !== '')
 /** 소식함 '내 선수' 탭: 커리어의 전환점, 내 기사, 부상·포지션·계약 선택 같은 내 소식. 최신이 위 */
 export const mineItems = (world: World): NewsItem[] => world.news.filter(isMine).map(n => (n.bio ? { ...n, text: n.bio, tag: undefined } : n)).reverse()
@@ -184,15 +183,14 @@ export const injuryRows = (world: World): string[][] => (world.me.injuries ?? []
 /** 소식함 'MLB' 탭: MLB 사무국의 통보와 리그 소식 */
 export const officeItems = (world: World): NewsItem[] => world.news.filter(n => n.kind === 'office').reverse()
 
-/** 기사를 게시글 카드로 보여 줄 때의 조각. 글 끝의 "(인기도 +3)"은 따로 뗀다. */
-export function tweetOf(world: World, item: NewsItem): { name: string; handle: string; body: string; popularity: string | null } {
+/** 기사 게시글 카드의 글쓴이 */
+export function tweetOf(world: World, item: NewsItem): { name: string; handle: string } {
   const by = item.by ?? { name: npcOf(world, 'media').name, team: world.me.teamId }
-  const m = item.text.match(/ \(인기도 ([+-]\d+)\)$/)
-  return { name: by.name, handle: `@${by.team.toLowerCase()}_beat`, body: m ? item.text.slice(0, m.index) : item.text, popularity: m ? m[1] : null }
+  return { name: by.name, handle: `@${by.team.toLowerCase()}_beat` }
 }
 
 /** 소식함의 NPC 표: 소속 팀 기준 5역할. 처음 보는 NPC는 이때 만들어진다. */
-export function formatNpcRows(world: World): { role: string; name: string; trust: number; opinion: string | null }[] {
+export function formatNpcRows(world: World): { role: string; name: string; trust: number; opinion: string }[] {
   return NPC_ORDER.map(r => { const n = npcOf(world, r); return { role: ROLE_KO[r], name: n.name, trust: Math.round(n.trust), opinion: opinionOf(world, r) } })
 }
 
@@ -244,7 +242,7 @@ export function saveSummary(world: World): { teamId: string; nation: Nationality
   return {
     teamId: world.me.teamId,
     nation,
-    player: `${me.name} (${me.position === 'P' ? '투수' : POSITION_KO[me.position]}, ${me.age}세)`,
+    player: `${me.name} (${posKo(me.position)}, ${me.age}세)`,
     team: world.me.retired ? '은퇴' : nation ? nationalTeamName(nation) : world.me.freeAgent ? 'FA' : teamDisplayName(world.me.teamId, world.me.level),
     when: world.phase === 'offseason' ? `${world.year}년 · 비시즌 ${world.offseasonWeek + 1}/${OFFSEASON.weeks}주` : `${world.year}년 ${formatDate(day)} · ${PHASE_KO[world.phase]}`,
   }
@@ -267,7 +265,7 @@ export const fastNotices = (world: World, before: ReadonlySet<NewsItem>, events:
 
 export const STOP_KO: Record<CareerEvent['kind'] | 'done', string> = {
   injury: '부상', recovered: '부상 회복', promotion: '승격', demotion: '강등', dfa: '40인에서 제외(DFA)', trade: '이적', allstar: '올스타 선정', postseason: '포스트시즌 진출',
-  phase: '시즌 단계 변경', award: '수상', positionOffer: '포지션 제안', consent: '동의 요청', retired: '은퇴', news: '소식', npc: 'NPC 대사', offer: '계약 제안', usage: '기용', chat: '대화', done: '요청한 만큼 진행했습니다',
+  phase: '시즌 단계 변경', positionOffer: '포지션 제안', consent: '동의 요청', retired: '은퇴', news: '소식', npc: 'NPC 대사', offer: '계약 제안', usage: '기용', chat: '대화', done: '요청한 만큼 진행했습니다',
 }
 
 export type RosterRow = { name: string; position: string; age: number; level: string; status: '현역' | 'IL' | '40인(마이너)'; serviceYears: number; optionsLeft: number }
@@ -278,7 +276,7 @@ export function rosterRows(world: World, teamId: string): RosterRow[] {
   return world.forty[teamId].map(id => {
     const p = world.players[id], st = world.status[id], lv = levelOf(id)
     const status: RosterRow['status'] = st.il ? 'IL' : lv === 'MLB' ? '현역' : '40인(마이너)'
-    return { id, o: overall(p), row: { name: id === world.me.playerId && world.me.number ? `${p.name} #${world.me.number}` : p.name, position: p.position === 'P' ? '투수' : POSITION_KO[p.position], age: p.age, level: lv ? teamDisplayName(teamId, lv) : '-', status, serviceYears: serviceYears(st), optionsLeft: optionsLeft(st) } }
+    return { id, o: overall(p), row: { name: p.name, position: posKo(p.position), age: p.age, level: lv ? teamDisplayName(teamId, lv) : '-', status, serviceYears: serviceYears(st), optionsLeft: optionsLeft(st) } }
   }).sort((a, b) => rank[a.row.status] - rank[b.row.status] || b.o - a.o || (a.id < b.id ? -1 : 1)).map(x => x.row)
 }
 
@@ -318,7 +316,7 @@ export function faRows(world: World, limit: number): { id: string; name: string;
   const signed = Object.keys(world.status).filter(id => world.status[id].faTo)
   return [...new Set([...world.freeAgents, ...signed])].map(id => ({ id, ask: marketValue(world, id) }))
     .sort((a, b) => b.ask - a.ask || (a.id < b.id ? -1 : 1)).slice(0, limit)
-    .map(({ id, ask }) => { const p = world.players[id]; return { id, name: p.name, position: p.position === 'P' ? '투수' : POSITION_KO[p.position], age: p.age, ovr: Math.round(overall(p)), ask, from: world.status[id].faFrom ?? null, to: world.status[id].faTo ?? null } })
+    .map(({ id, ask }) => { const p = world.players[id]; return { id, name: p.name, position: posKo(p.position), age: p.age, ovr: Math.round(overall(p)), ask, from: world.status[id].faFrom ?? null, to: world.status[id].faTo ?? null } })
 }
 
 export const OPTION_KO = { club: '구단 옵션', player: '선수 옵션', mutual: '상호 옵션' } as const
@@ -475,11 +473,10 @@ export function authorOf(world: World, n: NewsItem): { name: string; handle: str
   return { name: teamDisplayName(world.me.teamId, 'MLB'), handle: `@${world.me.teamId.toLowerCase()}`, avatar: 'team' }
 }
 
-/** 카드에 보여 줄 본문. 기사는 인기도 표시를 떼고, 이적 유형이 문장 앞에 또 나오면 뗀다. */
-export function bodyOf(world: World, n: NewsItem): { body: string; popularity: string | null } {
-  if (n.kind === 'media') { const t = tweetOf(world, n); return { body: t.body, popularity: t.popularity } }
+/** 카드에 보여 줄 본문. 이적 유형이 문장 앞에 또 나오면 뗀다. */
+export function bodyOf(n: NewsItem): string {
   const rest = n.tag && n.text.startsWith(n.tag) ? n.text.slice(n.tag.length).replace(/^[:\s]+/, '') : n.text
-  return { body: rest || n.text, popularity: null }
+  return rest || n.text
 }
 
 /** 문장 속 선수 이름을 링크 조각으로 나눈다. 긴 이름부터 맞춘다. */
@@ -510,7 +507,7 @@ export function playerInfo(world: World, id: string): { name: string; rows: [str
   const record = s ? [`${s.year}년 ${s.line.g}경기`, ...keyStats(s.line, p.position === 'P')].join(' · ') : '기록 없음'
   const health = st.injury ? `${st.il ? '부상자 명단 · ' : ''}${st.injury.name} (약 ${st.injury.daysLeft}일)` : st.il ? '부상자 명단' : '정상'
   return { name: p.name, rows: [
-    ['포지션', p.position === 'P' ? '투수' : POSITION_KO[p.position]], ['나이', `${p.age}세`], ['국적', NATIONALITY_KO[p.nationality]],
+    ['포지션', posKo(p.position)], ['나이', `${p.age}세`], ['국적', NATIONALITY_KO[p.nationality]],
     ['소속', team], ['계약', deal], ['서비스', `${serviceYears(st)}년`], ['최근 성적', record], ['상태', health],
   ] }
 }

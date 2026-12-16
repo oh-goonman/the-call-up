@@ -1,6 +1,7 @@
 import { LEVEL_MEAN } from '../career/generate'
-import { REST } from '../career/rules'
-import { LEVEL_NAME_KO, LEVELS, type Level } from '../data/teams'
+import { DRAFT_AGE, INTL_AGE, POSTING_MEAN, POSTING_MIN_AGE, REST } from '../career/rules'
+import { LEVEL_NAME_KO, LEVELS, NATIONALITY_KO, type Level, type Nationality } from '../data/teams'
+import { keysOf } from '../util'
 import { h } from './dom'
 import type { GuideVisual } from './guide'
 
@@ -43,8 +44,9 @@ export function guideVisual(kind: GuideVisual): HTMLElement {
         [{ at: -5, label: '-5 깊은 부진' }, { at: 0, label: '보통', up: true }, { at: 5, label: '+5 최상' }]),
       h('p', { className: 'note' }, '최상과 깊은 부진은 타율 약 ±0.016 차이입니다.'))
     case 'entry': return vis(cards([
-      ['드래프트', '미국 18~22세. 약한 팀부터 지명, 구단은 못 고름'],
-      ['국제 계약', '외국 16~24세. 제안 세 곳 중 선택'],
+      ['드래프트', `미국·캐나다·푸에르토리코 ${DRAFT_AGE.join('~')}세. 약한 팀부터 지명, 구단은 못 고름`],
+      ['국제 계약', `그 밖의 나라 ${INTL_AGE.join('~')}세. 제안 세 곳 중 선택`],
+      ['포스팅', `${keysOf(POSTING_MEAN as Record<Nationality, number>).map(n => NATIONALITY_KO[n]).join('·')} ${POSTING_MIN_AGE}세 이상이 고르는 길. 메이저나 트리플A 계약`],
       ['마이너 계약', '그 밖. 제안 세 곳 중 선택']]))
   }
 }

@@ -18,7 +18,7 @@ async function toGameDay(w: World, wantNoGame = false): Promise<void> {
   throw new Error('원하는 날을 찾지 못했습니다')
 }
 const spy = (over: Partial<Decisions> = {}) => { const calls: string[][] = []; return { calls, d: { ...ruleDecisions, async lineup(ctx) { calls.push(ctx.order.map(x => x.id)); return over.lineup ? over.lineup(ctx) : ruleDecisions.lineup(ctx) }, ...over, } as Decisions } }
-const call = (o: Partial<Awaited<ReturnType<Decisions['lineup']>>>) => ({ swaps: [], order: null, starterId: null, plan: null, line: '', ...o })
+const call = (o: Partial<Awaited<ReturnType<Decisions['lineup']>>>) => ({ swaps: [], order: null, starterId: null, plan: null, ...o })
 const setBatAll = (w: World, id: string, v: number) => {
   w.players[id].bat = { contact: v, power: v, eye: v, speed: v, fielding: v, arm: v }
 }
@@ -36,7 +36,7 @@ test('경기 있는 날 감독에게 타순을 묻고 npc 이벤트가 나온다
 })
 test('LLM이 대사를 줘도 팀 미팅에는 출전 정보만 나온다', async () => {
   const w = newWorld(1); await toGameDay(w)
-  const { d } = spy({ lineup: async () => call({ line: '오늘도 잘 부탁합니다' }) })
+  const { d } = spy({ lineup: async () => ({ ...call({}), line: '오늘도 잘 부탁합니다' }) })
   const { events } = await stepDay(w, REST, d)
   expect(events.find(x => x.kind === 'npc')!.text).toMatch(/^(오늘은 \d번 .+로 나갑니다\.|오늘 선발로 나갑니다\.|오늘은 벤치에서 대기합니다\.)$/)
 })
@@ -69,7 +69,7 @@ test('감독이 내 선수를 빼면 벤치 문구가 나온다', async () => {
     const mine = c.order.find(x => x.id === id)!
     const inId = c.bench.find(b => b.canPlay.includes(mine.position))!.id
     swapped = true
-    return call({ swaps: [{ outId: id, inId }], line: '오늘은 쉬어' })
+    return call({ swaps: [{ outId: id, inId }] })
   } })
   const { events } = await stepDay(w, REST, d)
   expect(swapped).toBe(true)
@@ -159,7 +159,7 @@ test('포스트시즌도 빠르게 넘기기는 묻지 않는다', async () => {
 test('감독 결정이 그대로 적용되지 않아도 실제 라인업 기준으로 알린다', async () => {
   for (const bad of [{ swaps: [{ outId: 'nobody', inId: 'nobody' }] }, { order: ['x'] }, { starterId: 'nobody' }]) {
     const w = newWorld(1); setBatAll(w, w.me.playerId, 99); await toGameDay(w)
-    const { events } = await stepDay(w, REST, spy({ lineup: async () => call({ ...bad, line: '오늘은 쉬어' }) }).d)
+    const { events } = await stepDay(w, REST, spy({ lineup: async () => call({ ...bad }) }).d)
     expect(events.find(e => e.kind === 'npc')!.text).toMatch(/번 .+로 나갑니다/)
   }
 })

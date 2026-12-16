@@ -1,4 +1,4 @@
-import { LEVEL_NAME_KO, LEVELS, TEAMS, teamDisplayName, type Level } from '../data/teams'
+import { LEVEL_NAME_KO, TEAMS, teamDisplayName, type Level } from '../data/teams'
 import { midReview } from './debut'
 import { canPlayAt } from '../sim/game'
 import type { TeamGameSide } from '../sim/game'
@@ -6,22 +6,22 @@ import type { Player, Position } from '../sim/types'
 import type { Weather } from '../sim/weather'
 import { defaultChoice, offerMinorOptout } from './choices'
 import { announceAllStars, announceAwards, computeAwards, playAllStarGame } from './awards'
-import { adjustTrust, noteFront, remember } from '../npc/state'
+import { adjustTrust, remember } from '../npc/state'
 import type { Decisions } from './decisions'
 import { finishMinorPost, playDay, type DayReport } from './day'
 import { inningsText, recordGame } from './form'
 import { applyManagerCall, buildSide, buildSideFrom, managerOptions, restReason, secondSide, snapshotSide, type ManagerCall, type SideSnapshot } from './lineup'
 import { hitterValue } from './overall'
-import { isTurning, notMine, stopEvent, type CareerEvent } from './events'
+import { notMine, stopEvent, type CareerEvent } from './events'
 import { nextDraftOrder, runAmateurDraft } from './draft'
 import { faOffers, isFreeAgent, mustDecide, openFreeAgency, requestExtension } from './my-contract'
 import { cbtPayroll, cbtTax } from './market'
 import { moveBonus } from './perf'
-import { applyFront, frontTradeAllowed, perfBonus, retireUnsigned } from './offseason'
+import { applyFront, frontTradeAllowed, retireUnsigned } from './offseason'
 import { settleSeasonMoney } from './money'
 import { awardPpi } from './ppi'
 import { clearIL, expandRosters, processIL, settleSeason, shrinkRosters } from './roster'
-import { fromRole, bioOf, moveNews, postIl, postMoves, postSeasonResult, snapMlb } from './news'
+import { fromRole, noteInto, postIl, postMoves, postSeasonResult, snapMlb } from './news'
 import { runGmCheck } from './gm-ai'
 import { growWeek } from './growth'
 import { tickForm } from './streak'
@@ -41,7 +41,6 @@ import { AGENT_EXTEND_DAY, AUTO_REST_FATIGUE, CBT_HARD_OVER_K, CBT_THRESHOLD_K, 
 import { dateOfDay, weatherFor, type ScheduledGame } from './schedule'
 import { addPopularity } from './style'
 import { applyAction, pruneEffects, validateAction } from './training'
-import { npcOf } from '../npc/state'
 import { milestones } from './milestones'
 import { addNews, clubKey, myRatings, statOf, type MyAction, type Phase, type World, newsDay } from './world'
 import { clamp } from '../util'
@@ -175,7 +174,7 @@ export async function stepDay(world: World, action: MyAction, decisions: Decisio
   const me = world.me
   if (me.retired) return { report: null, events }
   if (world.phase === 'offseason') throw new Error('비시즌에는 advanceWeek를 써야 합니다')
-  const note = (kind: CareerEvent['kind'], text: string, from?: CareerEvent['from'], veto?: true) => { const news = moveNews(world, kind, text), bio = veto ? undefined : bioOf(world, kind, text); addNews(world, news, kind === 'trade' || kind === 'dfa' || veto ? 'transfer' : from === 'media' ? 'media' : kind === 'recovered' ? 'mine' : undefined, !veto && isTurning(kind), { ...(kind === 'trade' || kind === 'dfa' || veto ? { tag: kind === 'dfa' ? 'DFA' : '트레이드' } : kind === 'recovered' ? fromRole(world, 'medical') : undefined), ...(bio !== undefined && { bio }) }); if (from === 'media') world.news.at(-1)!.by = { name: npcOf(world, 'media').name, team: world.me.teamId }; events.push({ kind, text, from, ...(veto && { veto }), ...(news !== text && { news }) }) }
+  const note = noteInto(world, events)
   const postNews = (text: string) => { note('postseason', text, 'manager'); events.at(-1)!.title = '포스트시즌' }
   const free = isFreeAgent(world) // 답변 기한 안이면 소속팀 없이 하루가 흐른다
   if (free) {
@@ -301,7 +300,7 @@ export async function stepDay(world: World, action: MyAction, decisions: Decisio
     }
   }
 
-  if (world.phase === 'season' && !free) await midReview(world, decisions, halfTime)
+  if (world.phase === 'season' && !free) midReview(world, halfTime)
 
   if (world.phase === 'season' && seedMinorPost(world)) postNews(`팀이 ${LEVEL_NAME_KO[me.level as Exclude<Level, 'MLB'>]} 포스트시즌에 진출했습니다`)
 

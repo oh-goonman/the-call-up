@@ -1,8 +1,6 @@
 import { marketEstimate } from '../../career/agents'
-import { ruleDecisions } from '../../career/decisions'
 import { isFreeAgent, requestExtension } from '../../career/my-contract'
 import type { World } from '../../career/world'
-import { createNpcDecisions } from '../../npc/decisions'
 import { teamById } from '../../data/teams'
 import type { Ctx } from '../app'
 import { cell, h, table } from '../dom'
@@ -10,25 +8,9 @@ import { withEmblem } from '../emblem'
 import { act } from '../talk-panel'
 import { contractLine, faRows, formatSalary, payrollRows } from '../format'
 
-/** 에이전트의 평가는 해마다 한 번만 묻는다(다시 그릴 때마다 LLM을 부르지 않게). 범위와 대사가 어긋나지 않게 함께 둔다. */
-let view: { key: string; range: string; line: Promise<string> } | null = null
-
-/** 규칙 문장은 위의 금액을 그대로 되풀이해서 버린다 */
-async function quote(ctx: Ctx, w: World, est: { lo: number; hi: number }): Promise<string> {
-  const [said, plain] = await Promise.all([createNpcDecisions(w, ctx.router).agentView(est), ruleDecisions.agentView(est)])
-  return said.line === plain.line ? '' : said.line
-}
-
-function agentView(ctx: Ctx): HTMLElement {
-  const w = ctx.world!
-  const key = `${w.seed}:${w.year}:${w.me.playerId}:${w.me.agent.name}:${ctx.settings.enabled}`
-  if (view?.key !== key) {
-    const est = marketEstimate(w)
-    view = { key, range: `${formatSalary(est.lo)} ~ ${formatSalary(est.hi)}`, line: ctx.settings.enabled ? quote(ctx, w, est) : Promise.resolve('') }
-  }
-  const line = h('p', { className: 'note' }, ctx.settings.enabled ? '에이전트의 의견을 듣는 중…' : null)
-  view.line.then(t => { line.textContent = t ? `"${t}"` : '' }, () => { line.textContent = ''; view = null })
-  return cell('예상 시장 연봉', view.range, line)
+function estimate(w: World): HTMLElement {
+  const est = marketEstimate(w)
+  return cell('예상 시장 연봉', `${formatSalary(est.lo)} ~ ${formatSalary(est.hi)}`)
 }
 
 function mine(ctx: Ctx): HTMLElement {
@@ -39,7 +21,7 @@ function mine(ctx: Ctx): HTMLElement {
       cell('누적 수입(수수료 제외)', formatSalary(me.earningsK)),
       me.payments.length ? cell('앞으로 받을 돈(계약금·유예분, 수수료 떼기 전)', formatSalary(me.payments.reduce((n, p) => n + p.amountK, 0))) : null,
       cell('에이전트', `${me.agent.name} (수수료 ${me.agent.feePct}%)`),
-      me.retired ? null : agentView(ctx)),
+      me.retired ? null : estimate(w)),
     !me.retired && w.phase === 'season' ? h('button', { disabled: ctx.ui.busy, onclick: () => act(ctx, () => { const r = requestExtension(w); return r.ok ? '구단이 연장 협상에 응했습니다. 하루 화면에서 협상하세요.' : r.reason ?? '요청할 수 없습니다' }) }, '연장 요청') : null)
 }
 

@@ -45,11 +45,10 @@ function showNews(w: World, n: NewsItem): void {
 }
 
 function card(w: World, n: NewsItem): HTMLElement {
-  const a = authorOf(w, n), { body, popularity } = bodyOf(w, n)
-  const pop = popularity ? h('span', { className: 'pop' }, `인기도 ${popularity}`) : null
+  const a = authorOf(w, n)
   const tag = n.tag && !n.title ? h('b', { className: 'tag' }, n.tag) : null
   const li = post(a.name, a.handle, newsWhen(n), avatarOf(w, a.avatar),
-    n.title ? h('p', {}, h('b', {}, n.title)) : h('p', {}, ...(tag ? [tag, ' '] : []), ...withNames(w, body, n.refs)), pop)
+    n.title ? h('p', {}, h('b', {}, n.title)) : h('p', {}, ...(tag ? [tag, ' '] : []), ...withNames(w, bodyOf(n), n.refs)))
   if (n.title) {
     li.classList.add('open')
     li.setAttribute('role', 'button'); li.tabIndex = 0

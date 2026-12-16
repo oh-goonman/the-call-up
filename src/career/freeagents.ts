@@ -1,4 +1,4 @@
-import { LEVELS, TEAMS, teamDisplayName, type Level } from '../data/teams'
+import { LEVELS, teamDisplayName, type Level } from '../data/teams'
 import { addRookie } from './growth'
 import { overall } from './overall'
 import { settleQo } from './qo'

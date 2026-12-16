@@ -105,7 +105,7 @@ test('declineCandidate는 거절 수를 올리고 제안을 지운다', () => {
   const { w } = flat()
   w.me.pendingOffer = { kind: 'change', position: 'LF', reason: 'misfit' }
   declineCandidate(w)
-  expect(w.me.declined).toBe(1); expect(w.me.pendingOffer).toBeNull()
+  expect(w.me.pendingOffer).toBeNull()
 })
 test('연습 포지션 선수는 day % 7 === 0인 날 라인업에서 연습 포지션에 설 수 있다', () => {
   const w = newWorld(1) // 실제 야수들이 있는 월드: 다른 자리는 정상 선수가 채운다

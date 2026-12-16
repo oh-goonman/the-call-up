@@ -1,5 +1,4 @@
 import { teamDisplayName, TEAMS, type Nationality } from '../../data/teams'
-import type { World } from '../../career/world'
 import { aflTeamId, AFL_TEAMS } from '../../career/afl'
 import { eventGame, inEvent, invitePending } from '../../career/event-day'
 import { rosterTable } from '../tournament'
@@ -11,7 +10,7 @@ import { changeStyle, dayBrief, requestRetire, type FastMode } from '../../caree
 import { faOffers, isFreeAgent, mustDecide } from '../../career/my-contract'
 import { requestPosition, requestRole } from '../../career/positions'
 import { coachProposal, styleOpinion } from '../../career/style-advice'
-import { OFFSEASON, POSITION_KO } from '../../career/rules'
+import { OFFSEASON, POSITION_KO, posKo } from '../../career/rules'
 import { validateAction } from '../../career/training'
 import type { DayReport, MyGameReport } from '../../career/day'
 import type { MyAction } from '../../career/world'
@@ -20,7 +19,7 @@ import type { FieldPosition } from '../../sim/types'
 import type { Ctx } from '../app'
 import { ask } from '../ask'
 import { cell, h } from '../dom'
-import { choiceBody, talkBody } from '../talk-panel'
+import { act, choiceBody, talkBody } from '../talk-panel'
 import { dropdown } from '../dropdown'
 import { aflEmblem, emblem, nationEmblem } from '../emblem'
 import { ACTION_KO, AXIS5_KO, AXIS_KO, choiceView, contractItems, dayRows, dayAction, dayHeader, fieldingOptions, formatBatLine, formatDate, formatNpcRows, formatPitchLine, intlHeader, NATIONALITY_KO, nationalTeam, nationalTeamName, needsOpenDay, routineKinds, serviceLabel, contractLine, dayNotices, roleChips } from '../format'
@@ -61,24 +60,17 @@ function lastResult(r: DayReport | null | undefined, date: string | undefined, n
 }
 
 
-/** 상태를 바꾸는 동작: 자동 저장까지 하고(ctx.run) 결과 문구를 보여 준다. */
-function actOf(ctx: Ctx) {
-  return async (fn: () => string) => { let msg = ''; await ctx.run(async () => { msg = fn() }); if (msg) ctx.say(msg) }
-}
-
 /** 비시즌 '이번 주' 항목에서 할 수 있는 일 */
 function weekControls(ctx: Ctx): HTMLElement {
-  const doIt = actOf(ctx)
   const w = ctx.world!, train = offTraining(w)
   return h('div', {},
     h('div', { className: 'row' }, '이번 주 훈련: ', ...TRAIN.map(k => h('button', { className: train.kind === k ? 'on' : '', disabled: ctx.ui.busy || validateAction(w, dayAction(k)) !== null, 'data-action': k, 'aria-pressed': String(train.kind === k),
       onclick: () => { w.me.offTraining = dayAction(k); ctx.refresh() } }, ACTION_KO[k]))),
-    h('button', { className: 'danger', onclick: async () => { if (await ask('정말 은퇴할까요? 되돌릴 수 없습니다.', '은퇴')) doIt(() => { requestRetire(w); return '' }) } }, '은퇴'))
+    h('button', { className: 'danger', onclick: async () => { if (await ask('정말 은퇴할까요? 되돌릴 수 없습니다.', '은퇴')) act(ctx, () => { requestRetire(w); return '' }) } }, '은퇴'))
 }
 
 /** 비시즌 면담에서 요청하는 것. 누르지 않으면 지금 그대로고, 이미 쓴 칸은 '완료'로 잠근다 */
 function meetingControls(ctx: Ctx): HTMLElement {
-  const doIt = actOf(ctx)
   const w = ctx.world!, me = w.players[w.me.playerId]
   const isP = me.position === 'P'
   const axes = { ...AXIS_KO, s5: AXIS5_KO[isP ? 'pitch' : 'bat'] }
@@ -94,7 +86,7 @@ function meetingControls(ctx: Ctx): HTMLElement {
   const button = (label: string, done: boolean, onclick: () => void) => h('button', { disabled: ctx.ui.busy || done, onclick }, done ? '완료' : label) as HTMLButtonElement
   // 고른 값에 대한 코치의 한마디. 멘탈은 말하지 않는다
   const opinion = h('p', { className: 'note' })
-  const change = h('button', { onclick: () => doIt(() => { const r = changeStyle(w, axis, value); return r.ok ? axis === 's4' ? '멘탈을 바꿨습니다.' : '스타일을 바꿨습니다. 다음 시즌 초반 30일은 적응 기간입니다.' : r.reason ?? '바꿀 수 없습니다' }) }) as HTMLButtonElement
+  const change = h('button', { onclick: () => act(ctx, () => { const r = changeStyle(w, axis, value); return r.ok ? axis === 's4' ? '멘탈을 바꿨습니다.' : '스타일을 바꿨습니다. 다음 시즌 초반 30일은 적응 기간입니다.' : r.reason ?? '바꿀 수 없습니다' }) }) as HTMLButtonElement
   const say = () => {
     opinion.textContent = axis === 's4' ? '' : `코치: ${styleOpinion(w, axis, value).line}`
     const done = !!w.me.styleChanged[axis]
@@ -108,8 +100,8 @@ function meetingControls(ctx: Ctx): HTMLElement {
     const next = valueList(); valueSel.replaceWith(next); valueSel = next; say()
   })
   say()
-  const roleButton = button('요청', !!w.me.roleAsked, () => doIt(() => { const r = requestRole(w, role); return r.ok ? '요청이 받아들여졌습니다.' : r.reason ?? '요청할 수 없습니다' }))
-  const posButton = button('요청', !!w.me.posAsked, () => doIt(() => { if (kind === 'keep') return ''; const r = requestPosition(w, w.me.playerId, kind, pos); return r.ok ? '요청이 받아들여졌습니다.' : r.reason ?? '요청할 수 없습니다' }))
+  const roleButton = button('요청', !!w.me.roleAsked, () => act(ctx, () => { const r = requestRole(w, role); return r.ok ? '요청이 받아들여졌습니다.' : r.reason ?? '요청할 수 없습니다' }))
+  const posButton = button('요청', !!w.me.posAsked, () => act(ctx, () => { if (kind === 'keep') return ''; const r = requestPosition(w, w.me.playerId, kind, pos); return r.ok ? '요청이 받아들여졌습니다.' : r.reason ?? '요청할 수 없습니다' }))
   roleButton.disabled ||= role === current
   posButton.disabled = true
   // 코치가 권할 만한 것이 있으면 먼저 말한다
@@ -257,7 +249,6 @@ export function renderDay(ctx: Ctx): HTMLElement {
   const me = w.players[w.me.playerId]
   if (w.me.retired) return h('main', {}, h('h2', {}, '은퇴'), h('p', {}, `${me.name} 선수는 은퇴했습니다. 기록 화면에서 커리어를 볼 수 있습니다.`),
     h('button', { onclick: () => ctx.go('start') }, '처음으로'))
-  const doIt = actOf(ctx)
   const b = dayBrief(w)
   const offseason = w.phase === 'offseason'
   // 시즌 마지막 저녁 일정은 비시즌까지 남는다. 끝내고 '다음 날'로 지워야 첫 주 일정이 열린다
@@ -330,17 +321,17 @@ export function renderDay(ctx: Ctx): HTMLElement {
   }
 
   return h('main', {},
-    h('h2', {}, dayHeader(w), h('small', { className: 'who' }, `${me.name} · ${me.position === 'P' ? '투수' : POSITION_KO[me.position]} · ${me.age}세`)),
+    h('h2', {}, dayHeader(w), h('small', { className: 'who' }, `${me.name} · ${posKo(me.position)} · ${me.age}세`)),
     chipRow(roleChips(shownRole(w) ?? {})),
     ...status,
     playing ? h('div', { className: 'row' }, h('button', { id: 'finish-intl', disabled: ctx.ui.busy || unfinished, onclick: () => ctx.finishIntl() }, w.afl ? 'AFL 끝까지' : '대회 끝까지')) : null,
     agenda ? agendaView(ctx, agenda, mustSign, notices) : idle(),
     !agenda && !invitePending(w) && ctx.ui.message ? retryOpen(ctx) : null,
     ...reminders,
-    // 사람들의 대사는 접지 않고 늘 보여 준다. 대사가 없는 사람도 같은 높이의 줄을 둔다
+    // 사람들의 대사는 접지 않고 늘 보여 준다
     h('section', {}, h('h3', {}, '사람들'), h('ul', { className: 'people day' }, ...formatNpcRows(w).map(n => h('li', {},
       h('div', {}, h('b', {}, `${n.role} ${n.name}`), h('span', {}, `신뢰도 ${n.trust}`)),
-      h('p', { className: n.opinion ? '' : 'none' }, n.opinion ? `“${n.opinion}”` : '아직 할 말이 없습니다'))))),
+      h('p', {}, `“${n.opinion}”`))))),
     offseason ? null : h('details', { className: 'fast', open: fastOpen, ontoggle: (e: Event) => { fastOpen = (e.currentTarget as HTMLDetailsElement).open } },
       h('summary', {}, '빠르게 넘기기 · 루틴'),
       h('div', { className: 'row' }, ...FAST.map(([m, t]) => h('button', { disabled: ctx.ui.busy || pendingFa || unfinished, onclick: () => ctx.fast(m) }, t))),

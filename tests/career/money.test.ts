@@ -17,7 +17,6 @@ function setup(contract: Contract | null = null) {
 }
 const signed = (w: World, terms: Terms, kind: Talk['kind'] = 'fa') =>
   sign(w, { kind, teamId: w.me.teamId, round: 0, state: 'open', terms, history: [], deadlineWeek: null }, terms, '합의')
-const total = (w: World) => w.me.payments.reduce((n, p) => n + p.amountK, 0)
 
 describe('서명', () => {
   it('조항이 계약에 남고 옵트아웃은 남은 연수로 바뀐다', () => {

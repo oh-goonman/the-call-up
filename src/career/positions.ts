@@ -148,7 +148,6 @@ export function requestRole(world: World, want: 'starter' | 'reliever'): { ok: b
 export function declineCandidate(world: World): void {
   const me = world.me
   const blocked = me.pendingOffer?.reason === 'blocked'
-  me.declined++
   me.pendingOffer = null
   addNews(world, '포지션 제안을 거절했습니다', 'mine', false, { ...fromRole(world, 'manager'), bio: '' })
   if (blocked) {

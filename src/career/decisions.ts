@@ -1,5 +1,5 @@
 import { LEVELS, type Level } from '../data/teams'
-import type { Plan, Role, Why } from './role'
+import type { Why } from './role'
 import type { Player, Position } from '../sim/types'
 import { LEVEL_MEAN } from './generate'
 import type { ManagerCall } from './lineup'
@@ -30,12 +30,9 @@ export type Decisions = {
   medical(ctx: { injury: InjurySpec; fatigue: number; day?: number }): Promise<{ recoveryDays: number; line: string }>
   front(ctx: FrontContext): Promise<{ move: 'promote' | 'demote' | 'hold' | 'trade'; line: string }>
   positionAdvice(ctx: { player: Player; candidates: PositionCandidate[] }): Promise<{ pick: PositionCandidate | null; line: string }>
-  /** 시즌 중 재평가: 규칙이 낸 변경안(next)을 받아들일지와 감독이 할 말 */
-  review(ctx: { player: Player; now: { role: Role; plan: Plan }; next: { role: Role; plan: Plan }; why: Why; day: number }): Promise<{ change: boolean; line: string }>
-  lineup(ctx: LineupCtx): Promise<ManagerCall & { line: string }>
+  lineup(ctx: LineupCtx): Promise<ManagerCall>
   media(ctx: { tone: 'great' | 'bad'; summary: string; name: string; day: number }): Promise<{ popularityDelta: number }>
   negotiate(ctx: NegotiateCtx): Promise<{ action: 'accept' | 'counter'; salaryK: number; years: number; line: string }>
-  agentView(ctx: { lo: number; hi: number }): Promise<{ line: string }>
 }
 
 const EPS = 1e-9
@@ -123,20 +120,14 @@ export const ruleDecisions: Decisions = {
     const pick = candidates[0] ?? null
     return { pick, line: pick ? lines.position(pick) : '' }
   },
-  async review({ why }) {
-    return { change: true, line: lines.review(why) }
-  },
   async lineup() {
-    return { swaps: [], order: null, starterId: null, plan: null, line: '' } // 대체 규칙: 규칙 라인업·계획 그대로
+    return { swaps: [], order: null, starterId: null, plan: null } // 대체 규칙: 규칙 라인업·계획 그대로
   },
   async negotiate({ round, demand, cap }) {
     const c = counterAt(cap, round)
     return demand.salaryK <= c.salaryK && demand.years <= c.years
       ? { action: 'accept', ...demand, line: lines.negotiate('accept', demand) }
       : { action: 'counter', ...c, line: lines.negotiate('counter', c) }
-  },
-  async agentView({ lo, hi }) {
-    return { line: `시장에서는 연 ${Math.round(lo / 10)}만~${Math.round(hi / 10)}만 달러 정도로 봅니다.` }
   },
   async media({ tone }) {
     return { popularityDelta: tone === 'great' ? 3 : -3 }

@@ -13,7 +13,6 @@ export const ALLSTAR_AFTER_SERIES = 31
 export const isTravelAfter = (k: number): boolean => k % 5 === 1 || k % 5 === 3
 
 // 임시 규칙(계획 4가 교체): 모든 구단·레벨 명단은 26명 고정
-export const ROSTER_SIZE = 26
 export const ROSTER_FORTY = 40
 export const ACTIVE_SIZE = 26
 export const TRAVEL_MIN_HOURS = 2 // MLB 경기장이 이만큼 이상 시차가 나는 곳으로 바뀌면
@@ -24,7 +23,6 @@ export const REST = { from: 60, catcher: 45, core: 75 }
 export const REST_PLAN = { period: [8, 20], catcher: [5, 10], oldAge: 33, older: 0.8, core: 1.3 }
 export const AUTO_REST_FATIGUE = 70 // 빠르게 넘길 때 이 피로부터는 훈련 대신 쉰다
 export const SEPTEMBER = 9 // 9월부터 정규시즌 끝까지 투수·야수 1명씩 확장
-export const PITCHER_ACTIVE_MAX = 13
 export const IL_MIN_DAYS = { hitter: 10, pitcher: 15 } as const
 export const IL_LONG_DAYS = 60                // 남은 일수가 이 이상이면 60일 IL(40인에서 빠짐)
 export const SERVICE_DAYS_PER_YEAR = 172
@@ -266,3 +264,5 @@ export const POSTING_MEAN: Partial<Record<Nationality, number>> = { JPN: 52, KOR
 export const POSTING_MIN_AGE = 25
 export const POSTING_BONUS_K: [number, number] = [100, 1_000]   // 마이너 계약금(천 달러)
 export const postingYears = (age: number): number => (age <= 28 ? 3 : age <= 31 ? 2 : 1)
+
+export const posKo = (p: Position): string => (p === 'P' ? '투수' : POSITION_KO[p])

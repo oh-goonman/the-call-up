@@ -45,7 +45,7 @@ test('부상: 가짜 medical이 범위 밖 일수를 주면 [min,max]로 잘린�
 })
 test('stopEvent: STOP_KINDS만 골라 첫 이벤트를 돌려준다(순수 함수)', () => {
   expect(stopEvent([])).toBeNull()
-  expect(stopEvent([ev('news'), ev('award'), ev('recovered')])).toBeNull()
+  expect(stopEvent([ev('news'), ev('recovered')])).toBeNull()
   expect(stopEvent([ev('news'), ev('promotion'), ev('injury')])!.kind).toBe('promotion')
   for (const k of STOP_KINDS) expect(stopEvent([ev(k)])!.kind).toBe(k)
 })
@@ -154,7 +154,7 @@ test('포지션 제안: 가짜 positionAdvice가 pick을 주면 pendingOffer가 
   const events: CareerEvent[] = []
   for (let i = 0; i < 14; i++) events.push(...(await stepDay(w, rest, fake({ positionAdvice: async () => ({ pick, line: '2루 어때?' }) }))).events)
   expect(events.some(e => e.kind === 'positionOffer')).toBe(true); expect(w.me.pendingOffer).toEqual(pick)
-  respondPosition(w, false); expect(w.me.declined).toBe(1); expect(w.me.pendingOffer).toBeNull()
+  respondPosition(w, false); expect(w.me.pendingOffer).toBeNull()
   w.me.pendingOffer = pick; respondPosition(w, true); expect(me(w).position).toBe('2B')
 })
 test('같은 선택이면 같은 결과(결정성)', async () => {

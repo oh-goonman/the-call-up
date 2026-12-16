@@ -1,7 +1,7 @@
 import { teamDisplayName } from '../data/teams'
 import { welcomeOf } from './debut'
 import type { NpcRole } from '../npc/state'
-import { answerChat, chatGone, TOPICS, type Chat } from './chat'
+import { answerChat, chatGone, type Chat } from './chat'
 import { askLineup, dayBrief, fastForward, stepDay, type FastMode } from './career'
 import { respondChoice } from './choices'
 import type { DayReport } from './day'
@@ -394,7 +394,7 @@ export async function fastAgenda(world: World, mode: FastMode, decisions: Decisi
   delete world.agenda
   const before = new Set(world.news)
   let r
-  try { r = await fastForward(world, mode, decisions) } catch (e) { if (morning) world.agenda = morning; throw e } // 고른 코치 찾아가기를 다시 부르지 않게
+  try { r = await fastForward(world, mode, decisions) } catch (e) { if (morning) world.agenda = morning; throw e } // 실패하면 아침 일정을 되돌린다
   const { days, stoppedFor, events } = r
   const all = withTold(world, before, events) // 건너뛴 날에 온 통보도 남긴다
   const items = stopEvent(events) || all.length > events.length ? itemsFromEvents(world, all) : []

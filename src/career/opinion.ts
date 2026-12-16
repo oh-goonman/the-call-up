@@ -121,9 +121,8 @@ function body(world: World): string {
 
 const DETAIL: Record<Speaker, (world: World) => string> = { manager: usage, coach: training, medical: body, front: outlook }
 
-/** 감독·코치·메디컬·프런트가 지금 내 선수를 보는 생각. 다른 역할은 null */
-export function opinionOf(world: World, role: NpcRole): string | null {
-  if (role === 'agent') return null
+/** 감독·코치·메디컬·프런트·기자가 지금 내 선수를 보는 생각 */
+export function opinionOf(world: World, role: Exclude<NpcRole, 'agent'>): string {
   if (role === 'media') return mediaLine(world)
   return `${TRUST[role][band(npcOf(world, role).trust)]} ${DETAIL[role](world)}`
 }

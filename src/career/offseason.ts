@@ -4,20 +4,17 @@ import { agentPerks, promoteAgent } from './agents'
 import { defaultChoice, offerMinorOptout } from './choices'
 import { moveBonus, perfBonus } from './perf'
 import { LEVELS, NATIONALITY_KO, teamDisplayName, TEAMS, type Level, type Nationality } from '../data/teams'
-import { BASE_DIST, BATTER_STYLES, PITCHER_STYLES } from '../sim/styles'
-import { MENTAL_STYLES } from './style'
-import type { CareerStyle } from './world'
-import type { BatterStyles, PitcherStyles, Player } from '../sim/types'
+import type { Player } from '../sim/types'
 import { noteFront, adjustTrust, remember } from '../npc/state'
 import type { Decisions } from './decisions'
-import { aflBonus, createAfl, selectAfl } from './afl'
+import { createAfl, selectAfl } from './afl'
 import { rosterLines } from './roster-lines'
 import { concludeIntl, TOURNAMENT_KO } from './intl/offseason'
 import { clubRefusal, dueTournament } from './intl/roster'
 import { createTournament, intlSideIds } from './intl/tournament'
-import { isTurning, notMine, type CareerEvent } from './events'
+import { notMine, type CareerEvent } from './events'
 import { runIntlSigning } from './draft'
-import { extraPlayers, jitterDist } from './generate'
+import { extraPlayers } from './generate'
 import { forceRetire, growWeek, growWorld, releaseAged } from './growth'
 import { seasonScore } from './perf'
 import { hitterValue, overall, pitcherValue } from './overall'
@@ -39,9 +36,8 @@ import { protectProspects, returnRule5, runRule5 } from './rule5'
 import { dfa, settleWaivers } from './waivers'
 import { addToForty, canSendDown, optionsLeft, syncForty } from './roster'
 import { announceAwards } from './awards'
-import { fromRole, bioOf, moveNews, ownerMap, playerLabel, postByClub } from './news'
-import { addNews, clubKey, freshStatus, statOf, worldRng, type World } from './world'
-import { clamp } from '../util'
+import { fromRole, noteInto, moveNews, ownerMap, playerLabel, postByClub } from './news'
+import { addNews, clubKey, freshStatus, worldRng, type World } from './world'
 
 export { perfBonus }
 const me = (w: World): Player => w.players[w.me.playerId]
@@ -309,7 +305,7 @@ export async function advanceWeek(world: World, decisions: Decisions, train?: ()
   if (world.me.retired || world.phase !== 'offseason') return []
   if (world.intl || world.afl) return [] // 대회·AFL이 끝나기 전에는 주를 넘기지 않는다
   const events: CareerEvent[] = []
-  const note = (kind: CareerEvent['kind'], text: string, from?: CareerEvent['from'], veto?: true) => { const news = moveNews(world, kind, text), bio = veto ? undefined : bioOf(world, kind, text); addNews(world, news, kind === 'trade' || kind === 'dfa' || veto ? 'transfer' : undefined, !veto && isTurning(kind), { ...(kind === 'trade' || kind === 'dfa' || veto ? { tag: kind === 'dfa' ? 'DFA' : '트레이드' } : undefined), ...(bio !== undefined && { bio }) }); events.push({ kind, text, from, ...(veto && { veto }), ...(news !== text && { news }) }) }
+  const note = noteInto(world, events)
   // 시즌이 끝나면 첫 주 앞에 애리조나 가을 리그 명단이 나온다
   if (world.offseasonWeek === 0 && world.aflDone !== world.year) {
     const picks = selectAfl(world), mine = picks[world.me.teamId]

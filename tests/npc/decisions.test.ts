@@ -50,12 +50,6 @@ test('결정은 LLM 것, 대사의 숫자도 그 값', async () => {
   const d = createNpcDecisions(w, fakeRouter(() => ({ recoveryDays: 6, line: '   ' })).router)
   expect(await d.medical({ injury: spec, fatigue: 1 })).toEqual({ recoveryDays: 6, line: '햄스트링입니다. 약 6일 쉬어야 합니다.' })
 })
-test('시즌 중 재평가는 LLM에 묻지 않고 템플릿으로 답한다', async () => {
-  const { w, p } = me(); const { router, seen } = fakeRouter(() => ({ change: false, line: 'x' }))
-  const ctx = { player: p, now: { role: 'prospect' as const, plan: 'play' as const }, next: { role: 'ready' as const, plan: 'play' as const }, why: 'hot' as const, day: 0 }
-  expect(await createNpcDecisions(w, router).review(ctx)).toEqual(await ruleDecisions.review(ctx))
-  expect(seen).toHaveLength(0)
-})
 test('후보가 없으면 router를 부르지 않는다', async () => {
   const { w, p } = me(); const { router, seen } = fakeRouter(() => ({ pickIndex: 0, line: 'x' }))
   expect(await createNpcDecisions(w, router).positionAdvice({ player: p, candidates: [] })).toEqual({ pick: null, line: '' })
@@ -89,8 +83,8 @@ test('lineup: LLM 답을 쓰고, 실패하면 빈 결정', async () => {
   const order = Array.from({ length: 9 }, (_, i) => ({ id: `p${i}`, name: `n${i}`, position: 'SS' as const, bats: 'R' as const, contact: 50, power: 50, eye: 50, speed: 50, value: 50 }))
   const ctx = { order, myId: 'p0', bench: [], starters: [], starterId: 's', relievers: [] }
   const ids = order.map(o => o.id)
-  const empty = { swaps: [], order: null, starterId: null, plan: null, line: '' }
-  const answer = { swaps: [], order: [...ids].reverse(), starterId: null, plan: null, line: 'L' }
+  const empty = { swaps: [], order: null, starterId: null, plan: null }
+  const answer = { swaps: [], order: [...ids].reverse(), starterId: null, plan: null }
   const { router, seen } = fakeRouter(() => answer)
   expect(await createNpcDecisions(w, router).lineup(ctx)).toEqual(answer)
   expect(seen[0].task).toBe('manager')
@@ -147,10 +141,4 @@ test('negotiate: 대사는 결정한 숫자로 만든다', async () => {
   const { w } = me()
   const d = createNpcDecisions(w, fakeRouter(() => ({ action: 'counter', salaryK: 9500, years: 2, line: ' ' })).router)
   expect((await d.negotiate(neg)).line).toBe('저희는 2년, 연 950만 달러를 제안합니다.')
-})
-test('agentView: 고를 값이 없어 LLM을 부르지 않고 규칙 문장', async () => {
-  const { w } = me()
-  const { router, seen } = fakeRouter(() => ({ line: 'A' }))
-  expect(await createNpcDecisions(w, router).agentView({ lo: 8000, hi: 12000 })).toEqual({ line: '시장에서는 연 800만~1200만 달러 정도로 봅니다.' })
-  expect(seen).toHaveLength(0)
 })

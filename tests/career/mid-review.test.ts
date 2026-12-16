@@ -3,7 +3,7 @@ import { answerChat, TOPICS } from '../../src/career/chat'
 import { midReview, queueMeeting, reviewReason } from '../../src/career/debut'
 import { absDay } from '../../src/career/form'
 import { stepDay } from '../../src/career/career'
-import { ruleDecisions, type Decisions } from '../../src/career/decisions'
+import { ruleDecisions } from '../../src/career/decisions'
 import { LEVEL_MEAN } from '../../src/career/generate'
 import type { Plan, Role } from '../../src/career/role'
 import { npcOf } from '../../src/npc/state'
@@ -35,14 +35,14 @@ function setup(age: number, diff: number, role: Role, plan: Plan, form = 0): W {
 }
 const rivals = (w: W) => w.clubs[clubKey(w.me.teamId, w.me.level)].filter(id => id !== w.me.playerId && w.players[id].position === w.players[w.me.playerId].position)
 const rivalBetter = (w: W) => Number(rivals(w).some(id => Object.values(w.players[id].bat)[0] > Object.values(w.players[w.me.playerId].bat)[0]))
-const later = async (w: W, days: number, d: Decisions = ruleDecisions) => { await midReview(w, d, false); w.dayIndex += days; await midReview(w, d, false) }
+const later = (w: W, days: number) => { midReview(w, false); w.dayIndex += days; midReview(w, false) }
 
 test('좋은 흐름이 30일 이어져야 다시 평가한다', async () => {
   const w = setup(21, -3, 'prospect', 'develop', 3)
-  await later(w, 29)
+  later(w, 29)
   expect(w.me.due).toBeUndefined()
   w.dayIndex += 1
-  await midReview(w, ruleDecisions, false)
+  midReview(w, false)
   expect(w.me.due).toMatchObject({ role: 'ready', plan: 'play', why: 'hot' })
   expect(reviewReason(w)).toBe('review')
 })
@@ -50,26 +50,23 @@ test('좋은 흐름이 30일 이어져야 다시 평가한다', async () => {
 test('면담한 지 30일이 안 됐거나 시즌에 두 번 바뀌었으면 바꾸지 않는다', async () => {
   const held = setup(21, -3, 'prospect', 'develop', 3)
   held.me.role!.day = absDay(held)
-  await midReview(held, ruleDecisions, true)
+  midReview(held, true)
   expect(held.me.due).toBeUndefined()
   const full = setup(21, -3, 'prospect', 'develop', 3)
   full.me.role!.mid = 2
-  await midReview(full, ruleDecisions, true)
+  midReview(full, true)
   expect(full.me.due).toBeUndefined()
 })
 
-test('올스타 휴식기에는 바로 평가하고, 감독(AI)이 유지하자면 그대로 둔다', async () => {
+test('올스타 휴식기에는 바로 평가하고, 전반기 결산을 면담으로 잡는다', async () => {
   const w = setup(21, -3, 'prospect', 'develop', 3)
-  await midReview(w, { ...ruleDecisions, review: async () => ({ change: false, line: '' }) }, true)
-  expect(w.me.due).toBeUndefined()
-  w.me.role!.trend = 0
-  await midReview(w, ruleDecisions, true)
+  midReview(w, true)
   expect(w.me.due).toMatchObject({ why: 'half' })
 })
 
 test('시즌 중에는 진로 재설계를 꺼내지 않는다', async () => {
   const w = setup(27, -8, 'specialist', 'play', -3)
-  await later(w, 30)
+  later(w, 30)
   expect(w.me.due).toMatchObject({ role: 'specialist', plan: 'rebuild', why: 'cold' })
 })
 
@@ -78,7 +75,7 @@ test('나보다 나은 경쟁자가 빠진 상태가 2주 이어지면 기회를
   for (const id of rivals(w)) abilities(w, id, 80)
   w.me.role!.standing = 1
   for (const id of rivals(w)) w.status[id].il = { sinceDay: 0, minDays: 60, long: true }
-  await later(w, 14)
+  later(w, 14)
   expect(w.me.due).toMatchObject({ plan: 'play', why: 'open' })
 })
 
@@ -123,14 +120,14 @@ test('이미 하고 있는 진로 재설계는 다시 묻지 않는다', () => {
 test('표본이 작으면 전반기 결산이 와도 바꾸지 않는다', async () => {
   const w = setup(19, 10, 'prospect', 'develop') // 능력치는 레벨 평균보다 훨씬 위
   w.stats[w.me.playerId].bat.pa = 16
-  await midReview(w, ruleDecisions, true)
+  midReview(w, true)
   expect(w.me.due).toBeUndefined()
 })
 
 test('성적이 받쳐 주지 않으면 능력치만으로 방침을 올리지 않는다', async () => {
   for (const form of [-1.5, 0]) {
     const w = setup(19, 10, 'prospect', 'develop', form)
-    await midReview(w, ruleDecisions, true)
+    midReview(w, true)
     expect(w.me.due).toBeUndefined()
   }
 })
@@ -139,6 +136,6 @@ test('경쟁자가 빠진 기회는 표본이 없어도 오지만, 방침은 그
   const w = setup(19, 10, 'prospect', 'develop')
   w.stats[w.me.playerId].bat.pa = 0
   w.me.role!.standing = 1 // 지난 면담 때는 더 나은 경쟁자가 있었다
-  await later(w, 14)
+  later(w, 14)
   expect(w.me.due).toMatchObject({ role: 'prospect', plan: 'play', why: 'open' })
 })

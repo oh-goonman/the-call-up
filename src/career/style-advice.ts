@@ -1,5 +1,5 @@
 import { BATTER_STYLES, choices, PITCHER_STYLES, type StyleEffect } from '../sim/styles'
-import type { BatRating, BatterStyles, PitcherStyles, PitchRating } from '../sim/types'
+import type { BatRating, PitchRating } from '../sim/types'
 import { RATING_KO } from './decisions'
 import { type Rating, type World } from './world'
 

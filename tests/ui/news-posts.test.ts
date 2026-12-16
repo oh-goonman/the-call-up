@@ -112,8 +112,8 @@ test('카드 글쓴이와 본문', () => {
   const med = authorOf(w, { ...base, text: 'x', kind: 'mine', from: 'medical', by: { name: '박닥터', team: 'NYY' } })
   expect(med).toEqual({ name: '메디컬 박닥터', handle: '@nyy_med', avatar: 'letter' })
   expect(authorOf(w, { ...base, text: 'x', turning: true }).avatar).toBe('team')
-  expect(bodyOf(w, { ...base, text: 'FA 계약: 팀 — 선수', kind: 'transfer', tag: 'FA 계약' }).body).toBe('팀 — 선수')
-  expect(bodyOf(w, { ...base, text: '룰5 지명 영입: 선수', kind: 'transfer', tag: '룰5 지명' }).body).toBe('영입: 선수')
+  expect(bodyOf({ ...base, text: 'FA 계약: 팀 — 선수', kind: 'transfer', tag: 'FA 계약' })).toBe('팀 — 선수')
+  expect(bodyOf({ ...base, text: '룰5 지명 영입: 선수', kind: 'transfer', tag: '룰5 지명' })).toBe('영입: 선수')
 })
 
 test('대회·AFL 결과는 MLB 탭(office)에도 남고, 내 결과는 내 선수 탭에 남는다', async () => {

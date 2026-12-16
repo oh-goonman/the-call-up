@@ -1,10 +1,9 @@
 import { LEVEL_NAME_KO, TEAMS, teamDisplayName, teamById } from '../data/teams'
-import type { CareerEvent } from './events'
-import type { Position } from '../sim/types'
+import { isTurning, type CareerEvent } from './events'
 import { npcOf, type NpcRole } from '../npc/state'
 import { LEVELS, type Level } from '../data/teams'
 import { weekDate } from './agenda'
-import { POSITION_KO } from './rules'
+import { posKo } from './rules'
 import { dateOfDay } from './schedule'
 import { addNews, clubKey, newsDay, type Clauses, type Contract, type NewsItem, type World } from './world'
 import { byId } from '../util'
@@ -28,8 +27,6 @@ export function bioOf(world: World, kind: CareerEvent['kind'], text: string): st
     case 'demotion': case 'injury': case 'recovered': return ''
   }
 }
-
-export const posKo = (p: Position): string => (p === 'P' ? '투수' : POSITION_KO[p])
 
 /** 소식 제목에 쓰는 오늘 날짜. 시즌은 "2028년 6월 14일", 비시즌은 "2028년 11월 3주"(1~3월은 다음 해) */
 export function dateLabel(world: World): string {
@@ -117,6 +114,17 @@ export function postSeasonResult(world: World): void {
     lines: [`월드시리즈 우승: ${name(ps.champion)}`, ...champs, `내 구단 ${name(mine)}: ${record(mine)}, ${myLeague} ${rows(myLeague).indexOf(mine) + 1}위`],
     groups: order.map(table),
   })
+}
+
+/** 내 선수의 일을 소식과 이벤트로 함께 남기는 함수. 트레이드·DFA·동의 요청은 이적 소식, 기사는 쓴 기자를 적는다 */
+export const noteInto = (world: World, events: CareerEvent[]) => (kind: CareerEvent['kind'], text: string, from?: CareerEvent['from'], veto?: true): void => {
+  const news = moveNews(world, kind, text), bio = veto ? undefined : bioOf(world, kind, text), moved = kind === 'trade' || kind === 'dfa' || !!veto
+  addNews(world, news, moved ? 'transfer' : from === 'media' ? 'media' : kind === 'recovered' ? 'mine' : undefined, !veto && isTurning(kind), {
+    ...(moved ? { tag: kind === 'dfa' ? 'DFA' : '트레이드' } : kind === 'recovered' ? fromRole(world, 'medical') : undefined),
+    ...(bio !== undefined && { bio }),
+  })
+  if (from === 'media') world.news.at(-1)!.by = { name: npcOf(world, 'media').name, team: world.me.teamId }
+  events.push({ kind, text, from, ...(veto && { veto }), ...(news !== text && { news }) })
 }
 
 /** 내 콜업·강등은 소식함에 기사 형식으로 남긴다(프런트 대사는 일정 화면과 대화에만). 다른 종류는 그대로 */
