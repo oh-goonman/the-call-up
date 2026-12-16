@@ -50,6 +50,12 @@ test('결정은 LLM 것, 대사의 숫자도 그 값', async () => {
   const d = createNpcDecisions(w, fakeRouter(() => ({ recoveryDays: 6, line: '   ' })).router)
   expect(await d.medical({ injury: spec, fatigue: 1 })).toEqual({ recoveryDays: 6, line: '햄스트링입니다. 약 6일 쉬어야 합니다.' })
 })
+test('시즌 중 재평가는 LLM에 묻지 않고 템플릿으로 답한다', async () => {
+  const { w, p } = me(); const { router, seen } = fakeRouter(() => ({ change: false, line: 'x' }))
+  const ctx = { player: p, now: { role: 'prospect' as const, plan: 'play' as const }, next: { role: 'ready' as const, plan: 'play' as const }, why: 'hot' as const, day: 0 }
+  expect(await createNpcDecisions(w, router).review(ctx)).toEqual(await ruleDecisions.review(ctx))
+  expect(seen).toHaveLength(0)
+})
 test('후보가 없으면 router를 부르지 않는다', async () => {
   const { w, p } = me(); const { router, seen } = fakeRouter(() => ({ pickIndex: 0, line: 'x' }))
   expect(await createNpcDecisions(w, router).positionAdvice({ player: p, candidates: [] })).toEqual({ pick: null, line: '' })
