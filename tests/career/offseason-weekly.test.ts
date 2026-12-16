@@ -39,13 +39,18 @@ test('6주 비시즌 저장은 20주 번호와 마감으로 옮긴다', () => {
   expect(again.ok && again.world.offseasonWeek).toBe(4)
 })
 
-test('비시즌 훈련은 경험치만 쌓고 피로는 그대로다', async () => {
-  const w = offseason({ offseasonWeek: 7 })
-  w.me.offTraining = { kind: 'batting' }
-  const st = w.status[w.me.playerId]; st.fatigue = 30; st.exp = {}
-  const a = await openDay(w, ruleDecisions)
-  for (const i of a.items.filter(i => i.kind !== 'week')) resolveItem(w, i.id, 'later')
-  await runDay(w, ruleDecisions)
-  expect(st.exp.contact).toBeGreaterThanOrEqual(4 * OFFSEASON.trainDays)
-  expect(st.fatigue).toBe(30)
+test('비시즌 훈련은 고른 그 주의 성장에 반영되고 피로는 그대로다', async () => {
+  const run = async (kind: 'batting' | 'rest') => {
+    const w = offseason({ offseasonWeek: 7 })
+    w.me.offTraining = { kind }
+    const id = w.me.playerId, st = w.status[id]; st.fatigue = 30; st.exp = {}
+    const a = await openDay(w, ruleDecisions)
+    for (const i of a.items.filter(i => i.kind !== 'week')) resolveItem(w, i.id, 'later')
+    await runDay(w, ruleDecisions)
+    return { exp: st.exp, fatigue: st.fatigue, contact: w.players[id].bat.contact + (st.prog?.contact ?? 0) }
+  }
+  const trained = await run('batting'), rested = await run('rest')
+  expect(trained.exp).toEqual({}) // 다음 주로 넘어가며 남는 훈련이 없다
+  expect(trained.contact).toBeGreaterThan(rested.contact) // 같은 난수라 차이는 훈련분이다
+  expect(trained.fatigue).toBe(30)
 })

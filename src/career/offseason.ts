@@ -305,7 +305,7 @@ function noteRule5(world: World, note: (kind: CareerEvent['kind'], text: string)
 }
 
 /** 비시즌 한 주(0~19). 협상 마감·웨이버·시장은 매주, 정해진 일은 그 주에 돈다. */
-export async function advanceWeek(world: World, decisions: Decisions): Promise<CareerEvent[]> {
+export async function advanceWeek(world: World, decisions: Decisions, train?: () => void): Promise<CareerEvent[]> {
   if (world.me.retired || world.phase !== 'offseason') return []
   if (world.intl || world.afl) return [] // 대회·AFL이 끝나기 전에는 주를 넘기지 않는다
   const events: CareerEvent[] = []
@@ -336,6 +336,7 @@ export async function advanceWeek(world: World, decisions: Decisions): Promise<C
     events.push(...concludeIntl(world))
   }
   const week = world.offseasonWeek, last = OFFSEASON.weeks - 1
+  train?.() // 이번 주 훈련이 이번 주 성장에 들어간다. 대회·AFL로 주가 멈추면 여기까지 오지 않는다
   growWeek(world)
   events.push(...closeTalks(world, week))
   // 답이 없는 선택은 3주차(FA 제안을 열기 전)와 마지막 주에 확정한다. 웨이버 정산 앞이라야 이번 주에 생긴 outright 선택이 남는다

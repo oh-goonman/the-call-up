@@ -342,9 +342,7 @@ export async function runDay(world: World, decisions: Decisions): Promise<Career
   const a = world.agenda!
   const before = new Set(world.news)
   if (a.week !== undefined) {
-    const advanced = await advanceWeek(world, decisions)
-    // 발탁 때문에 주가 멈췄으면 다음에 같은 주를 다시 진행하므로 훈련도 그때 한다
-    if (world.phase !== 'offseason' || world.offseasonWeek !== a.week) trainWeek(world)
+    const advanced = await advanceWeek(world, decisions, () => trainWeek(world))
     for (const i of a.items) i.done = true
     const events = withTold(world, before, advanced)
     const added = itemsFromEvents(world, events)
