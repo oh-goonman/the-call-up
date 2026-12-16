@@ -34,7 +34,7 @@ export function campOf(world: World): Level | null {
 
 /** 캠프 첫 주: 지난 시즌의 피로와 등판 간격, 지난 캠프 기록을 지운다 */
 export function openCamp(world: World): void {
-  for (const st of Object.values(world.status)) { st.fatigue = 0; st.availableFromDay = -99; st.lastStartDay = -99 }
+  for (const st of Object.values(world.status)) { st.fatigue = 0; st.availableFromDay = -99; st.lastStartDay = st.lastPitchDay = -99 }
   delete world.me.spring
 }
 

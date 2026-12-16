@@ -1,4 +1,5 @@
 import { LEVELS, type Level } from '../data/teams'
+import { penStreak } from './status'
 import { inMinorPost } from './minor-post'
 import { createRng, hashSeed } from '../sim/rng'
 import { canPlayAt, effectiveFielding, type LineupSpot, type TeamGameSide } from '../sim/game'
@@ -73,13 +74,17 @@ function repsSpot(world: World, ids: string[], teamId: string): FieldPosition | 
 }
 
 const clubKeyOf = new WeakMap<string[], string | undefined>()
+/** ids가 어느 구단의 로스터면 그 팀 성적, 임시 명단이면 undefined */
+function standingOf(world: World, ids: string[]) {
+  if (!clubKeyOf.has(ids)) clubKeyOf.set(ids, Object.entries(world.clubs).find(([, v]) => v === ids)?.[0])
+  return world.standings[clubKeyOf.get(ids) as ClubKey]
+}
 
 /** 정기 휴식일인지: 그 팀이 치른 경기 수와 선수마다 다른 주기·시작 위치로 정해 상태를 저장하지 않는다.
  *  정규시즌의 클럽 경기에서만, 대신 나갈 건강한 선수가 있을 때만 쉰다 */
 function planned(world: World, ids: string[], p: Player): boolean {
   if (world.phase !== 'season') return false
-  if (!clubKeyOf.has(ids)) clubKeyOf.set(ids, Object.entries(world.clubs).find(([, v]) => v === ids)?.[0])
-  const standing = world.standings[clubKeyOf.get(ids) as ClubKey]
+  const standing = standingOf(world, ids)
   if (!standing) return false
   const isMe = p.id === world.me.playerId
   if (isMe && myRole(world, ids)?.role !== 'core') return false
@@ -212,7 +217,9 @@ export function buildSideFrom(world: World, ids: string[], teamId: string, day: 
     : ready.length ? ready.reduce((a, b) => (st(b).lastStartDay < st(a).lastStartDay ? b : a))
     : spare.length ? spare.reduce((a, b) => (st(b).availableFromDay < st(a).availableFromDay ? b : a))
     : pit.reduce((a, b) => (st(b).injury!.daysLeft < st(a).injury!.daysLeft ? b : a))
-  const relief = sortBy(fit.filter(p => !rotation.includes(p) && p !== starter && st(p).availableFromDay <= day), pitcherValue)
+  const record = standingOf(world, ids), played = record ? record.w + record.l : 0
+  const overworked = (p: Player) => played > 0 && (world.stats[p.id]?.g ?? 0) >= played * 0.47 + 3
+  const relief = sortBy(fit.filter(p => !rotation.includes(p) && p !== starter && st(p).availableFromDay <= day && penStreak(st(p), day) < 3 && !overworked(p)), pitcherValue) // 4일 연속과 시즌 80경기 넘는 페이스는 안 낸다
   const bullpen = relief.slice(0, BULLPEN_MAX)
   const state = myRole(world, ids)
   const myPen = use.pen || state?.role === 'prospect' || state?.plan === 'play' ? relief.find(p => p.id === myId) : undefined

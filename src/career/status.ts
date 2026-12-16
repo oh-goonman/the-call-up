@@ -1,6 +1,6 @@
 import type { BattingLine, PitchingLine } from '../sim/game'
 import { normal, randInt, type Rng } from '../sim/rng'
-import type { InjurySpec } from './world'
+import type { InjurySpec, PlayerStatus } from './world'
 import { clamp } from '../util'
 
 
@@ -36,3 +36,7 @@ export const midpointDays = (s: InjurySpec): number => Math.round((s.minDays + s
 /** 등판 뒤 쉬어야 하는 일수(`availableFromDay = day + 이 값`). */
 export const pitcherRest = (pitches: number, starter: boolean): number =>
   starter ? 5 : pitches >= 35 ? 3 : pitches >= 20 ? 2 : 1
+
+/** day 전날까지 이어 던진 일수. 더블헤더 2차전이면 오늘 던진 몫은 뺀다 */
+export const penStreak = (st: PlayerStatus, day: number): number =>
+  st.lastPitchDay === day - 1 ? st.streak ?? 0 : st.lastPitchDay === day ? (st.streak ?? 1) - 1 : 0

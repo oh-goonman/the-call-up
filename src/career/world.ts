@@ -35,6 +35,8 @@ export type PlayerStatus = {
   prog?: Partial<Record<Rating, number>>   // 다음 1점까지 쌓인 값(-1~1). 음수는 내려가는 중
   availableFromDay: number                 // 투수: 이 날 이전 등판 불가
   lastStartDay: number                     // 선발 등판일, 없으면 -99
+  lastPitchDay?: number                    // 마지막 등판일과 그날까지 이어 던진 일수
+  streak?: number
   practice: FieldPosition[]                // 연습 포지션
   adaptDays: number                        // 스타일 변경 적응 남은 일수
   form?: number   // 타격감·투구감(−5~5, 0은 지운다)

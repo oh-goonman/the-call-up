@@ -41,7 +41,7 @@ export function createTournament(world: World, kind: Tournament): IntlState {
   const groups: [Nationality[], Nationality[]] = [shuffled.slice(0, 4), shuffled.slice(4)]
   const games = ROUNDS.map(round => groups.flatMap(g => round.map(([a, b]) => ({ home: g[a], away: g[b] }))))
   // 시즌 끝의 피로·등판 간격이 대회를 막지 않게
-  for (const id of Object.values(rosters).flat()) Object.assign(world.status[id], { fatigue: 0, availableFromDay: -99, lastStartDay: -99 })
+  for (const id of Object.values(rosters).flat()) Object.assign(world.status[id], { fatigue: 0, availableFromDay: -99, lastStartDay: -99, lastPitchDay: -99 })
   world.intlDone = `${world.year}:${kind}`
   return (world.intl = { kind, year: world.year, day: 0, stage: 'invite', nations, groups, rosters, temps, games, champion: null, runnerUp: null, stat: emptyStat() })
 }
@@ -97,7 +97,7 @@ export function endTournament(world: World): void {
   if (s.stage === 'play' && intlSideIds(world).includes(id))
     (world.me.intl ??= []).push({ year: s.year, kind: s.kind, nation, result: intlResult(s, nation), stat: s.stat })
   // 대회의 피로와 등판 간격은 남기지 않는다(WBC 참가 피로는 startNextSeason이 따로 넣는다)
-  for (const x of Object.values(s.rosters).flat()) Object.assign(world.status[x], { fatigue: 0, availableFromDay: -99, lastStartDay: -99 })
+  for (const x of Object.values(s.rosters).flat()) Object.assign(world.status[x], { fatigue: 0, availableFromDay: -99, lastStartDay: -99, lastPitchDay: -99 })
   // 11월 부상은 시즌까지 남은 기간만큼 나아 있다(뽑을 때 부상자는 뺐으니 모두 대회에서 생긴 것)
   if (s.kind === 'premier12') for (const x of Object.values(s.rosters).flat()) {
     const st = world.status[x]

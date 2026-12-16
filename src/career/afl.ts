@@ -75,7 +75,7 @@ function schedule(): AflGame[][] {
 export function createAfl(world: World, picks = selectAfl(world)): AflState {
   const orgs = AFL_ORGS.map(o => [...o])
   const rosters = orgs.map(o => o.flatMap(t => picks[t]))
-  for (const id of rosters.flat()) Object.assign(world.status[id], { fatigue: 0, availableFromDay: -99, lastStartDay: -99 })
+  for (const id of rosters.flat()) Object.assign(world.status[id], { fatigue: 0, availableFromDay: -99, lastStartDay: -99, lastPitchDay: -99 })
   world.aflDone = world.year
   return (world.afl = { year: world.year, day: 0, stage: 'invite', orgs, rosters, mine: rosters.findIndex(r => r.includes(world.me.playerId)), games: schedule(), champion: null, stat: emptyStat() })
 }
@@ -144,7 +144,7 @@ function grow(world: World, pos: MyGameReport['pos']): void {
 function close(world: World): void {
   for (const id of world.afl!.rosters.flat()) {
     const st = world.status[id]
-    Object.assign(st, { fatigue: 0, availableFromDay: -99, lastStartDay: -99 })
+    Object.assign(st, { fatigue: 0, availableFromDay: -99, lastStartDay: -99, lastPitchDay: -99 })
     if (world.afl!.stage !== 'play' || !st.injury) continue
     st.injury.daysLeft -= INTL.premierHeal
     if (st.injury.daysLeft <= 0) { st.injury = null; if (id === world.me.playerId) onRecovery(world) }

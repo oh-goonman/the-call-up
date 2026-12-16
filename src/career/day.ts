@@ -19,7 +19,7 @@ import { findMakeupDay, stopInning, travelHours, weatherFor, type ScheduledGame 
 import { overall } from './overall'
 import { accrueDay } from './roster'
 import { streakOf, updateForm } from './streak'
-import { conditionDelta, midpointDays, gameFatigue, pitcherRest, rollInjury } from './status'
+import { conditionDelta, midpointDays, gameFatigue, penStreak, pitcherRest, rollInjury } from './status'
 import { addBatting, addNews, addPitching, clubKey, emptyStat, statOf, worldRng, type ClubKey, type World, type SeasonLine } from './world'
 import { clamp } from '../util'
 
@@ -65,6 +65,8 @@ export function afterGame(world: World, result: GameResult, starterPitchers: Set
     if (pitcher) {
       st.availableFromDay = day + pitcherRest(pitches, starterPitchers.has(id))
       if (starterPitchers.has(id)) st.lastStartDay = day
+      st.streak = penStreak(st, day) + 1
+      st.lastPitchDay = day
     }
     if (!st.injury) {
       const spec = rollInjury(rng, { pitcher: pl.position === 'P', pitches, fatigue: st.fatigue, risk: (id === world.me.playerId ? injuryRisk(world, day) : 1) * ((pitcher && pl.pitchStyles?.s5 && PITCHER_STYLES.s5[pl.pitchStyles.s5].injury) || 1) * ((pitcher && pl.pitchStyles && PITCHER_STYLES.s1[pl.pitchStyles.s1].injury) || 1) })
@@ -102,15 +104,16 @@ export function playScheduledGame(world: World, g: ScheduledGame, day: number, o
   const home = side(g.home), away = side(g.away)
   const myStatus = world.status[world.me.playerId] // 경기 전에 본다: 경기 중에 다칠 수 있다
   const unavailable = myStatus.injury !== null || myStatus.il !== null
-  const condition: Record<string, number> = {}, streak: Record<string, number> = {}
+  const condition: Record<string, number> = {}, streak: Record<string, number> = {}, consec: Record<string, number> = {}
   for (const p of [...sidePlayers(home), ...sidePlayers(away)]) {
     const st = world.status[p.id]
     condition[p.id] = conditionDelta(rng, st.fatigue, st.adaptDays)
     streak[p.id] = streakOf(st)
+    consec[p.id] = penStreak(st, day)
   }
   const weather = weatherFor(world.seed, world.year, day, g, o.makeup, world.calendar)
   const before = g.resume && new Set(g.resume.appeared) // 이어하기: 앞부분에 이미 나온 선수는 경기 수를 다시 세지 않는다
-  const result = simulateGame({ home, away, weather, postseason: o.postseason, condition, streak, starterScale: g.level === 'MLB' ? undefined : MINOR_STARTER, running: g.level === 'MLB' ? undefined : { speed: LEVEL_MEAN[g.level] }, env: envFor(world.seed, world.year, g.level, g.home), innings: g.resume?.innings ?? o.innings, stopAfter: o.stopAfter, resume: g.resume, boost: boostOf(world, g, o.postseason) }, rng)
+  const result = simulateGame({ home, away, weather, postseason: o.postseason, condition, streak, consec, starterScale: g.level === 'MLB' ? undefined : MINOR_STARTER, running: g.level === 'MLB' ? undefined : { speed: LEVEL_MEAN[g.level] }, env: envFor(world.seed, world.year, g.level, g.home), innings: g.resume?.innings ?? o.innings, stopAfter: o.stopAfter, resume: g.resume, boost: boostOf(world, g, o.postseason) }, rng)
 
   const starters = new Set([...home.lineup, ...away.lineup].map(s => s.player.id).concat(home.startingPitcher.id, away.startingPitcher.id))
   const starterPitchers = new Set([home.startingPitcher.id, away.startingPitcher.id])

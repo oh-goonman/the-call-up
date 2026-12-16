@@ -265,7 +265,7 @@ function startNextSeason(world: World): void {
   delete world.half; delete world.minorPost
   const { s1, s2, s3, s5 } = world.me.styleChanged, changed = s1 || s2 || s3 || s5 // 4축은 타석 폼이 아니라 적응 기간이 없다
   for (const [id, st] of Object.entries(world.status)) {
-    st.fatigue = 0; st.availableFromDay = -99; st.lastStartDay = -99 // 부상 일수는 그대로 이어진다
+    st.fatigue = 0; st.availableFromDay = -99; st.lastStartDay = st.lastPitchDay = -99 // 부상 일수는 그대로 이어진다
     delete st.qoFrom
     if (id === world.me.playerId && changed) st.adaptDays = 30
   }

@@ -19,6 +19,7 @@ export type TeamGameSide = {
 }
 export type GameInput = {
   home: TeamGameSide; away: TeamGameSide; weather: Weather; postseason: boolean; condition?: Record<string, number>; streak?: Record<string, number>
+  consec?: Record<string, number>            // 투수가 오늘 전까지 이어 던진 일수. 없으면 0
   starterScale?: number                      // 선발의 투구 수 상한 배수. 없으면 1(메이저)
   running?: { speed: number }   // 그 리그의 보통 능력치(도루·체력·어깨의 기준). 없으면 메이저
   env?: Env                     // 리그 환경(레벨·시즌·구장). 없으면 중립
@@ -92,6 +93,8 @@ const CHANCE_WEIGHTS: Record<BattedBallType, Partial<Record<FieldPosition, numbe
 
 /** 하위 타선의 약한 타자는 이만큼 모자란 벤치 타자도 대신 친다(한 경기 한 번) */
 const PINCH_MARGIN = 5
+/** 이어 던진 일수별로 구속·구위·무브먼트·제구에서 빠지는 값: 이틀째 2, 3일째 5 */
+const WORN = [0, 2, 5]
 
 type Side = {
   benchPh?: boolean
@@ -177,15 +180,23 @@ export function simulateGame(input: GameInput, rng: Rng): GameResult {
     return Math.max(0, s.pitcherPitches - fresh) * 0.4
   }
 
+  const consec = (p: Player) => input.consec?.[p.id] ?? 0
+  const worn = (p: Player) => WORN[Math.min(consec(p), 2)]
+
   function changePitcher(f: Side, lead: number, ahead: number, runners: number) {
     const needsChange = f.pitcherPitches >= pitchLimit(f) || (f.isStarter && f.pitcherRuns >= f.plan.starterRunLimit)
     if (!needsChange) return
     const avail = (id: string | null) => (id ? f.bullpen.find(p => p.id === id && !usedPitchers.has(p.id)) : undefined)
+    /** 3일째인 투수는 3점 차 이내의 필승조·마무리만 낸다. 필승조는 이틀째인 투수보다 쉰 투수가 먼저다 */
+    const choose = (ids: string[], late = false) => {
+      const c = ids.map(avail).filter((p): p is Player => !!p && (consec(p) < 2 || (late && Math.abs(lead) <= 3)))
+      return (late ? c.find(p => !consec(p)) : undefined) ?? c[0]
+    }
     let next: Player | undefined
     if (inning >= reg && lead > 0 && lead <= 3) next = avail(f.plan.closerId)
-    if (!next && (inning === reg - 2 || inning === reg - 1) && lead > 0) next = f.plan.setupIds.map(avail).find(Boolean)
-    if (!next && f.isStarter && inning <= 5 - early) next = f.plan.longReliefIds.map(avail).find(Boolean)
-    if (!next) next = f.plan.bullpenOrder.filter(id => id !== f.plan.closerId).map(avail).find(Boolean)
+    if (!next && (inning === reg - 2 || inning === reg - 1) && lead > 0) next = choose(f.plan.setupIds, true)
+    if (!next && f.isStarter && inning <= 5 - early) next = choose(f.plan.longReliefIds)
+    if (!next) next = choose(f.plan.bullpenOrder.filter(id => id !== f.plan.closerId))
     if (!next) next = f.bullpen.find(p => !usedPitchers.has(p.id))
     if (!next) return // 남은 투수가 없으면 현재 투수가 계속 던진다
     bringIn(f, next, ahead, runners)
@@ -364,7 +375,7 @@ export function simulateGame(input: GameInput, rng: Rng): GameResult {
       const res = resolvePa({
         batter, pitcher: f.pitcher, defenseFielding: defense.reduce((a, x) => a + x, 0) / defense.length,
         weather: input.weather, clutch, timesFaced, guessTarget: guess.get(batter.id) ?? null, postseason: input.postseason, env: input.env,
-        batterBoost: input.boost?.id === batter.id ? input.boost.amount : 0, pitcherBoost: (input.boost?.id === f.pitcher.id ? input.boost.amount : 0) - tired(f),
+        batterBoost: input.boost?.id === batter.id ? input.boost.amount : 0, pitcherBoost: (input.boost?.id === f.pitcher.id ? input.boost.amount : 0) - tired(f) - worn(f.pitcher),
       }, rng)
 
       const line = bl(batter), pline = pl(f.pitcher)
