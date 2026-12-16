@@ -15,9 +15,13 @@ export type StyleEffect = {
   pa?: PaMods
   clutch?: PaMods
   injury?: number   // 부상 확률 배수
+  legacy?: true     // 예전 저장의 선수만 가진 스타일. 효과는 남기고 새로 고르거나 만들지 않는다
 }
 
 export const BASE_DIST: BattedBallDist = { GB: 0.43, LD: 0.21, FB: 0.27, PU: 0.09, pull: 0.4 }
+
+/** 고를 수 있는 스타일 */
+export const choices = <K extends string>(table: Record<K, StyleEffect>): K[] => (Object.keys(table) as K[]).filter(k => !table[k].legacy)
 
 type Table<S> = { [K in keyof S]-?: Record<NonNullable<S[K]> & string, StyleEffect> }
 
@@ -26,14 +30,14 @@ export const BATTER_STYLES: Table<BatterStyles> = {
     power: { nameKo: '장타형', descKo: '큰 스윙으로 담장을 노리는 타자', originalKo: '장타·배럴 생산형', ratings: { power: 8, contact: -8 },
       dist: { GB: 0.37, LD: 0.2, FB: 0.33, PU: 0.1, pull: 0.48 } },
     contact: { nameKo: '컨택형', descKo: '공을 정확히 맞혀 사방으로 보내는 타자', originalKo: '컨택·스프레이 히터형', ratings: { contact: 8, power: -8 },
-      dist: { GB: 0.45, LD: 0.24, FB: 0.24, PU: 0.07, pull: 0.32 }, pa: { bb: 0.93 } },
-    eye: { nameKo: '선구안형', descKo: '공을 끝까지 보고 고르는 타자', originalKo: '선구안·커트 특화형', ratings: { eye: 8, power: -4, speed: -4 },
+      dist: { GB: 0.45, LD: 0.24, FB: 0.24, PU: 0.07, pull: 0.32 }, pa: { bb: 0.86 } },
+    eye: { nameKo: '선구안형', descKo: '공을 끝까지 보고 고르는 타자', originalKo: '선구안·커트 특화형', ratings: { eye: 8, power: -4, contact: -4 },
       pa: { bb: 1.2, k: 0.95, pitches: 1.1 } },
-    gap: { nameKo: '갭히터', descKo: '낮고 빠른 타구로 외야 사이를 가르는 타자', originalKo: '라인드라이브·갭 히터형', ratings: { contact: -1, power: -1, eye: -1, speed: 8, fielding: -3, arm: -2 },
-      dist: { GB: 0.41, LD: 0.25, FB: 0.27, PU: 0.07, pull: 0.38 }, pa: { hr: 0.95 } },
-    glove: { nameKo: '수비요정', descKo: '타격보다 철벽 수비로 팀을 지킵니다', originalKo: '수비·어깨 특화형', ratings: { fielding: 3, arm: 1, power: -2, contact: -1, eye: -1 },
+    gap: { nameKo: '갭히터', descKo: '낮고 빠른 타구로 외야 사이를 가르는 타자', originalKo: '라인드라이브·갭 히터형',
+      dist: { GB: 0.41, LD: 0.25, FB: 0.27, PU: 0.07, pull: 0.38 }, pa: { hr: 0.95, bb: 0.9 } },
+    glove: { legacy: true, nameKo: '수비요정', descKo: '타격보다 철벽 수비로 팀을 지킵니다', originalKo: '수비·어깨 특화형', ratings: { fielding: 3, arm: 1, power: -2, contact: -1, eye: -1 },
       dist: { GB: 0.45, LD: 0.22, FB: 0.25, PU: 0.08, pull: 0.35 }, pa: { hard: 0.97 } },
-    speedster: { nameKo: '교타준족형', descKo: '공을 굴려 빠른 발로 내야를 흔듭니다', originalKo: '컨택·주력형', ratings: { contact: 3, speed: 5, power: -4, arm: -2, eye: -2 },
+    speedster: { legacy: true, nameKo: '교타준족형', descKo: '공을 굴려 빠른 발로 내야를 흔듭니다', originalKo: '컨택·주력형', ratings: { contact: 3, speed: 5, power: -4, arm: -2, eye: -2 },
       dist: { GB: 0.5, LD: 0.22, FB: 0.21, PU: 0.07, pull: 0.28 } },
   },
   s2: {
@@ -50,10 +54,13 @@ export const BATTER_STYLES: Table<BatterStyles> = {
     calm: { nameKo: '침착형', descKo: '승부처에서도 서두르지 않습니다', originalKo: '침착한 볼넷 유도형', clutch: { bb: 1.1, k: 0.9, hard: 0.95 } },
   },
   s5: {
-    gamble: { nameKo: '도박형', descKo: '몸을 던지는 수비와 과감한 주루를 즐깁니다', originalKo: '호수비와 과감한 주루 · 실패하면 크게 잃음', pa: { steal: 1.3 } },
-    steady: { nameKo: '안정형', descKo: '무리하지 않고 확실하게 처리합니다', originalKo: '장타를 덜 내주고 확실할 때만 뜀', pa: { steal: 0.7 } },
+    runner: { nameKo: '준족형', descKo: '빠른 발로 도루와 추가 진루를 노립니다', originalKo: '주력↑ · 수비·어깨↓', ratings: { speed: 8, fielding: -4, arm: -4 }, pa: { steal: 1.3 } },
+    defender: { nameKo: '수비형', descKo: '어려운 타구를 한 번 더 걷어냅니다', originalKo: '수비·어깨↑ · 주력↓', ratings: { fielding: 6, arm: 2, speed: -8 } },
+    cannon: { nameKo: '강견형', descKo: '강한 어깨로 상대의 추가 베이스를 막습니다', originalKo: '어깨↑ · 주력·수비↓', ratings: { arm: 8, speed: -4, fielding: -4 } },
+    gamble: { legacy: true, nameKo: '도박형', descKo: '몸을 던지는 수비와 과감한 주루를 즐깁니다', originalKo: '호수비와 과감한 주루 · 실패하면 크게 잃음', pa: { steal: 1.3 } },
+    steady: { legacy: true, nameKo: '안정형', descKo: '무리하지 않고 확실하게 처리합니다', originalKo: '장타를 덜 내주고 확실할 때만 뜀', pa: { steal: 0.7 } },
     balanced: { nameKo: '밸런스형', descKo: '상황에 맞춰 수비하고 뜁니다', originalKo: '보정 없음' },
-    smart: { nameKo: '지능형', descKo: '주루 센스와 수비 위치 선정이 뛰어납니다', originalKo: '수비 위치 선정↑ · 추가 진루↑ · 가끔 주루사', pa: { steal: 1.05 } },
+    smart: { legacy: true, nameKo: '지능형', descKo: '주루 센스와 수비 위치 선정이 뛰어납니다', originalKo: '수비 위치 선정↑ · 추가 진루↑ · 가끔 주루사', pa: { steal: 1.05 } },
   },
 }
 
@@ -101,6 +108,9 @@ export const DEFENSE_RUN: Partial<Record<NonNullable<BatterStyles['s5']>, {
   extraBase: number                         // 추가 진루 확률 가감
   thrownOut: number; outPerSpeed: number; minOut: number   // 주루사
 }>> = {
+  runner: { catch: 0, catchPerFielding: 0, stretch: 0, cut: 0, drop: 0, extraBase: 0.1, thrownOut: 0.037, outPerSpeed: 0.0016, minOut: 0.005 },
+  defender: { catch: 0.015, catchPerFielding: 0.00025, stretch: 0.05, cut: 0, drop: 0, extraBase: 0, thrownOut: 0, outPerSpeed: 0, minOut: 0 },
+  cannon: { catch: 0, catchPerFielding: 0, stretch: 0, cut: 0.2, drop: 0.008, extraBase: 0, thrownOut: 0, outPerSpeed: 0, minOut: 0 },
   gamble: { catch: 0.03, catchPerFielding: 0.0005, stretch: 0.1, cut: 0, drop: 0, extraBase: 0.1, thrownOut: 0.037, outPerSpeed: 0.0016, minOut: 0.005 },
   steady: { catch: 0, catchPerFielding: 0, stretch: 0, cut: 0.2, drop: 0.002, extraBase: -0.03, thrownOut: 0, outPerSpeed: 0, minOut: 0 },
   smart: { catch: 0.015, catchPerFielding: 0, stretch: 0, cut: 0, drop: 0, extraBase: 0.05, thrownOut: 0.02, outPerSpeed: 0.0016, minOut: 0.005 },

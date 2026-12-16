@@ -12,6 +12,8 @@ const shift = <K extends string>(cur: Record<K, number>, from: Partial<Record<K,
   Object.fromEntries(Object.entries<number>(cur).map(([k, v]) => [k, clamp(v - (from[k as K] ?? 0) + (to[k as K] ?? 0))])) as Record<K, number>
 const bat = (s1: BatterStyles['s1']) => (p: Player): Player => p.position === 'P' ? p
   : { ...p, bat: shift(p.bat, BATTER_STYLES.s1[p.batStyles.s1].ratings ?? {}, BATTER_STYLES.s1[s1].ratings ?? {}), batStyles: { ...p.batStyles, s1 }, dist: { ...BASE_DIST, ...BATTER_STYLES.s1[s1].dist } }
+const athlete = (s5: NonNullable<BatterStyles['s5']>) => (p: Player): Player => p.position === 'P' ? p
+  : { ...p, bat: shift(p.bat, BATTER_STYLES.s5[p.batStyles.s5 ?? 'balanced'].ratings ?? {}, BATTER_STYLES.s5[s5].ratings ?? {}), batStyles: { ...p.batStyles, s5 } }
 const pit = (s1: PitcherStyles['s1']) => (p: Player): Player => p.position !== 'P' ? p
   : { ...p, pitch: shift(p.pitch!, PITCHER_STYLES.s1[p.pitchStyles!.s1].ratings ?? {}, PITCHER_STYLES.s1[s1].ratings ?? {}), pitchStyles: { ...p.pitchStyles!, s1 }, dist: { ...BASE_DIST, ...PITCHER_STYLES.s1[s1].dist } }
 const mapSide = (s: TeamGameSide, f: (p: Player) => Player): TeamGameSide =>
@@ -32,8 +34,9 @@ function net(f?: (p: Player) => Player, games = 2500): number {
   return d / n
 }
 
-test('새 1축 스타일은 한 팀 전원이 골라도 경기당 득실차가 평균 팀 대비 ±0.35 안', () => {
+test('1축·5축 스타일은 한 팀 전원이 골라도 경기당 득실차가 평균 팀 대비 ±0.35 안', () => {
   const base = net()
-  for (const s of ['glove', 'speedster'] as const) expect(Math.abs(net(bat(s)) - base)).toBeLessThan(0.35)
+  for (const s of ['power', 'contact', 'eye', 'gap'] as const) expect(Math.abs(net(bat(s)) - base), s).toBeLessThan(0.35)
+  for (const s of ['runner', 'defender', 'cannon'] as const) expect(Math.abs(net(athlete(s)) - base), s).toBeLessThan(0.35)
   for (const s of ['eater', 'doctorK'] as const) expect(Math.abs(net(pit(s)) - base)).toBeLessThan(0.35)
-}, 240000)
+}, 600000)

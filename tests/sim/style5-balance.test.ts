@@ -29,14 +29,14 @@ const base = () => run({})
 /** 득점-실점의 변화를 평균 득점에 대한 비율로 */
 const net = (c: Change, b = base()) => { const x = run(c); return ((x.rf - x.ra) - (b.rf - b.ra)) / b.rf }
 
-test('도박형과 안정형은 평균 주루에서 ±3% 안', () => {
+test('5축 성향은 평균 주루에서 ±3% 안', () => {
   const b = base()
-  for (const bat of ['gamble', 'steady'] as const) expect(Math.abs(net({ bat }, b))).toBeLessThan(0.03)
+  for (const bat of ['runner', 'defender', 'cannon'] as const) expect(Math.abs(net({ bat }, b)), bat).toBeLessThan(0.03)
 }, 240000)
-test('발이 빠르면 도박형, 느리면 안정형이 유리하다', () => {
+test('발이 빠르면 준족형, 느리면 강견형이 유리하다', () => {
   const fast = run({ speed: 70 }), slow = run({ speed: 30 })
-  expect(net({ bat: 'gamble', speed: 70 }, fast)).toBeGreaterThan(net({ bat: 'steady', speed: 70 }, fast))
-  expect(net({ bat: 'gamble', speed: 30 }, slow)).toBeLessThan(net({ bat: 'steady', speed: 30 }, slow))
+  expect(net({ bat: 'runner', speed: 70 }, fast)).toBeGreaterThan(net({ bat: 'cannon', speed: 70 }, fast))
+  expect(net({ bat: 'runner', speed: 30 }, slow)).toBeLessThan(net({ bat: 'cannon', speed: 30 }, slow))
 }, 240000)
 test('결정구는 실점을 평균의 ±3% 안에서 바꾼다', () => {
   const b = base()

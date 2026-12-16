@@ -3,7 +3,7 @@ import type { Goal } from './goal'
 import { createRng, hashSeed, normal, pick, pickWeighted, randInt, type Rng } from '../sim/rng'
 import { NATIONALITY_WEIGHTS, type Level, type Nationality } from '../data/teams'
 import { NAMES } from '../data/names'
-import { BASE_DIST, BATTER_STYLES, PITCHER_STYLES } from '../sim/styles'
+import { BASE_DIST, BATTER_STYLES, choices, PITCHER_STYLES } from '../sim/styles'
 import type {
   BatRating, BattedBallDist, BatterStyles, FieldPosition, PitchRating, PitcherStyles, Player, Position,
 } from '../sim/types'
@@ -63,7 +63,7 @@ const randomId = (rng: Rng) => Math.floor(rng.next() * 36 ** 8).toString(36).pad
 
 function randomBatStyles(rng: Rng): BatterStyles {
   return {
-    s1: pick(rng, keysOf(BATTER_STYLES.s1)),
+    s1: pick(rng, choices(BATTER_STYLES.s1)),
     s2: pick(rng, keysOf(BATTER_STYLES.s2)),
     s3: pick(rng, keysOf(BATTER_STYLES.s3)),
   }
@@ -104,7 +104,8 @@ function build(rng: Rng, o: {
   const r = (m: number) => o.mine ? clamp(normal(rng, m, MY_RATING_SD), m - MY_RATING_SPREAD, m + MY_RATING_SPREAD) : normal(rng, m, RATING_SD)
 
   const batKeys: BatRating[] = ['contact', 'power', 'eye', 'speed', 'fielding', 'arm']
-  const batAlloc = isP ? {} : BATTER_STYLES.s1[o.batStyles.s1].ratings ?? {}
+  // 1축(타격)과 5축(운동 능력)은 서로 다른 능력치를 만진다
+  const batAlloc: Partial<Record<BatRating, number>> = isP ? {} : { ...BATTER_STYLES.s1[o.batStyles.s1].ratings, ...BATTER_STYLES.s5[o.batStyles.s5 ?? 'balanced'].ratings }
   const bmiTilt = isP ? 0 : clamp(Math.round(o.body.weightKg / (o.body.heightCm / 100) ** 2 - 24), -3, 3)
   const bat = Object.fromEntries(batKeys.map(k => {
     const tilt = k === 'power' ? bmiTilt : k === 'speed' ? -bmiTilt : 0
@@ -176,7 +177,9 @@ export function generatePlayer(rng: Rng, opts: { level: Level; position: Positio
   })
   // 5축은 선수 id에서 정해 생성 난수 흐름(이름·능력치·일정)을 건드리지 않는다
   const own = createRng(hashSeed(0, 's5', p.id))
-  p.batStyles = { ...p.batStyles, s5: pick(own, keysOf(BATTER_STYLES.s5)) }
+  const s5 = pick(own, choices(BATTER_STYLES.s5))
+  p.batStyles = { ...p.batStyles, s5 }
+  if (!isP) for (const [k, v] of Object.entries(BATTER_STYLES.s5[s5].ratings ?? {})) p.bat[k as BatRating] = clampRating(p.bat[k as BatRating] + v)
   if (p.pitchStyles) p.pitchStyles = { ...p.pitchStyles, s5: pick(own, keysOf(PITCHER_STYLES.s5)) }
   // 생성 야수의 10%는 다른 포지션 1~2개를 익힌 유틸리티 후보
   if (p.posSkill && rng.next() < 0.1) {

@@ -1,5 +1,5 @@
 import { createRng } from '../../sim/rng'
-import { BATTER_STYLES, PITCHER_STYLES, type StyleEffect } from '../../sim/styles'
+import { BATTER_STYLES, choices, PITCHER_STYLES, type StyleEffect } from '../../sim/styles'
 import { entryFor } from '../../career/draft'
 import { entryOffers, type Offer } from '../../career/offers'
 import { MENTAL_STYLES } from '../../career/style'
@@ -55,7 +55,7 @@ export function renderCreate(ctx: Ctx): HTMLElement {
   const styleTable = (isP ? PITCHER_STYLES : BATTER_STYLES) as Record<'s1' | 's2' | 's3' | 's5', Record<string, StyleEffect>>
   const cur = (isP ? i.pitchStyles! : i.batStyles) as Record<'s1' | 's2' | 's3' | 's5', string>
   const axisField = (axis: 's1' | 's2' | 's3' | 's5', label: string) => field(label,
-    dropdown(label, Object.entries(styleTable[axis]).map(([k, v]) => ({ value: k, label: v.nameKo, desc: v.descKo })), cur[axis], v => {
+    dropdown(label, choices(styleTable[axis]).map(k => ({ value: k, label: styleTable[axis][k].nameKo, desc: styleTable[axis][k].descKo })), cur[axis], v => {
       if (isP) i.pitchStyles = { ...i.pitchStyles!, [axis]: v } as never
       else i.batStyles = { ...i.batStyles, [axis]: v } as never
       ctx.refresh()

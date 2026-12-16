@@ -101,7 +101,7 @@ function meetingControls(ctx: Ctx): HTMLElement {
     change.disabled = ctx.ui.busy || done; change.textContent = done ? '완료' : '바꾸기'
   }
   // 축을 바꾸면 값 목록만 갈아 끼운다
-  const valueList = (): HTMLElement => dropdown('바꿀 스타일', Object.entries(table[axis]).map(([k, v]) => ({ value: k, label: v.nameKo, desc: v.descKo })), value = cur[axis], v => { value = v; say() })
+  const valueList = (): HTMLElement => dropdown('바꿀 스타일', Object.entries(table[axis]).filter(([k, v]) => !(v as { legacy?: true }).legacy || k === cur[axis]).map(([k, v]) => ({ value: k, label: v.nameKo, desc: v.descKo })), value = cur[axis], v => { value = v; say() })
   let valueSel = valueList()
   const axisSel = dropdown('바꿀 축', Object.keys(axes).map(k => ({ value: k, label: axes[k as Axis] })), axis, v => {
     axis = v as Axis
