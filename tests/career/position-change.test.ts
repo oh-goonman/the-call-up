@@ -33,6 +33,7 @@ test('먼 자리로 바꾸면 40, 확대는 가까워도 60부터', () => {
 test('확대로 익힌 자리는 변경해도 남고, 그 자리로 변경 요청도 할 수 있다', () => {
   const w = shortstop(); w.phase = 'offseason'
   move(w, 'expand', '3B'); me(w).posSkill!['3B'] = 75; w.status[w.me.playerId].practice = []
+  for (const q of Object.values(w.players)) if (q.id !== w.me.playerId && q.position === '3B') for (const k of Object.keys(q.bat)) q.bat[k as keyof typeof q.bat] = 20 // 팀 사정으로 거절되지 않게
   expect(requestPosition(w, w.me.playerId, 'change', '3B')).toEqual({ ok: true })
   expect([me(w).position, me(w).posSkill!['3B'], me(w).posSkill!.SS]).toEqual(['3B', 75, 60])
 })

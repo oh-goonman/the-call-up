@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import { openDay, resolveItem, runDay } from '../../src/career/agenda'
 import { ruleDecisions } from '../../src/career/decisions'
-import { changeStyle } from '../../src/career/offseason'
+import { changeStyle } from '../../src/career/career'
 import { isTradeWindow } from '../../src/career/trade'
 import { OFFSEASON } from '../../src/career/rules'
 import { fromJson, toJson } from '../../src/save'

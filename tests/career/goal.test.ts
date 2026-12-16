@@ -131,6 +131,7 @@ test('투수는 목표에 따라 선발진에 들거나 빠진다', () => {
 test('목표 밖 포지션으로 직접 바꾸면 목표를 새 자리에 맞춘다', () => {
   const w = set(newWorld(1), 20, -5)
   w.me.goal = 'keystone'; w.phase = 'offseason'
+  for (const q of Object.values(w.players)) if (q.id !== w.me.playerId && q.position === '3B') for (const k of Object.keys(q.bat)) q.bat[k as keyof typeof q.bat] = 20 // 팀 사정으로 거절되지 않게
   expect(requestPosition(w, w.me.playerId, 'change', '3B').ok).toBe(true)
   expect(GOAL_POS[w.me.goal!]).toContain('3B')
 })

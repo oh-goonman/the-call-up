@@ -1,3 +1,5 @@
+import { queueChat } from './chat'
+import { coachProposal, styleOpinion } from './style-advice'
 import type { Position } from '../sim/types'
 import { createRng, hashSeed } from '../sim/rng'
 import { agentPerks, promoteAgent } from './agents'
@@ -246,30 +248,6 @@ export function rebalanceOrg(world: World, teamId: string): void {
   syncForty(world, teamId)
 }
 
-export function changeStyle(world: World, axis: 's1' | 's2' | 's3' | 's4' | 's5', value: string): { ok: boolean; reason?: string } {
-  if (world.phase !== 'offseason' || world.offseasonWeek >= OFFSEASON.camp) return { ok: false, reason: '플레이스타일은 스프링캠프 시작 전까지만 바꿀 수 있습니다' }
-  if (world.me.styleChanged[axis]) return { ok: false, reason: '이번 비시즌에 이미 이 축을 바꿨습니다' }
-  if (axis === 's4') {
-    if (!Object.prototype.hasOwnProperty.call(MENTAL_STYLES, value)) return { ok: false, reason: '올바른 스타일이 아닙니다' }
-    if (world.me.careerStyle === value) return { ok: false, reason: '이미 그 스타일입니다' }
-    world.me.careerStyle = value as CareerStyle
-    world.me.styleChanged.s4 = true
-    return { ok: true }
-  }
-  const p = me(world)
-  const pitcher = p.position === 'P'
-  const table = pitcher ? PITCHER_STYLES[axis] : BATTER_STYLES[axis]
-  if (!Object.prototype.hasOwnProperty.call(table, value)) return { ok: false, reason: '올바른 스타일이 아닙니다' }
-  const cur = pitcher ? p.pitchStyles![axis] : p.batStyles[axis] ?? 'balanced' // 비어 있는 것은 5축뿐
-  if (cur === value) return { ok: false, reason: '이미 그 스타일입니다' }
-  if (pitcher) p.pitchStyles = { ...p.pitchStyles!, [axis]: value } as PitcherStyles
-  else p.batStyles = { ...p.batStyles, [axis]: value } as BatterStyles
-  const s1 = pitcher ? PITCHER_STYLES.s1[p.pitchStyles!.s1].dist : BATTER_STYLES.s1[p.batStyles.s1].dist
-  if (axis !== 's5') p.dist = jitterDist(worldRng(world), { ...BASE_DIST, ...s1 })
-  world.me.styleChanged[axis] = true
-  return { ok: true }
-}
-
 function startNextSeason(world: World): void {
   const rng = worldRng(world)
   world.year++; world.dayIndex = 0; world.phase = 'season'; world.offseasonWeek = 0
@@ -296,6 +274,7 @@ function startNextSeason(world: World): void {
   if (world.aflTired) { world.status[world.me.playerId].fatigue = AFL.fatigue; delete world.aflTired }
   if (world.intlTired) { world.status[world.me.playerId].fatigue = INTL.wbcFatigue; delete world.intlTired }
   world.me.styleChanged = { s1: false, s2: false, s3: false }
+  delete world.me.roleAsked
   world.me.talks = []
   delete world.me.spring
   markPpi(world)
@@ -419,6 +398,12 @@ export async function advanceWeek(world: World, decisions: Decisions): Promise<C
     if (candidates.length) {
       const r = await decisions.positionAdvice({ player: p, candidates })
       if (r.pick) { world.me.pendingOffer = r.pick; remember(world, 'manager', '포지션 변경·확대를 권함'); note('positionOffer', r.line || '감독이 포지션 변경을 권합니다') }
+    }
+    const style = !isFreeAgent(world) && !world.me.styleChanged.s1 ? coachProposal(world) : null
+    if (style) {
+      const name = ((p.position === 'P' ? PITCHER_STYLES : BATTER_STYLES).s1 as Record<string, { nameKo: string }>)[style].nameKo
+      const chat = queueChat(world, 'coach.style', `코치가 유형을 ${name}(으)로 바꿔 보자고 합니다. ${styleOpinion(world, 's1', style).line}`, { style })
+      events.push({ kind: 'chat', text: chat.facts, from: 'coach', chat: chat.id })
     }
     market()
     const signed = runIntlSigning(world).filter(x => x.teamId === world.me.teamId).length

@@ -47,7 +47,8 @@ import { addNews, clubKey, myRatings, statOf, type MyAction, type Phase, type Wo
 import { clamp } from '../util'
 
 export * from './events'
-export { advanceWeek, changeStyle, perfBonus, rebalanceOrg, requestRetire, respondConsent, respondPosition } from './offseason'
+export { changeStyle } from './style-change'
+export { advanceWeek, perfBonus, rebalanceOrg, requestRetire, respondConsent, respondPosition } from './offseason'
 
 export type StepResult = { report: DayReport | null; events: CareerEvent[] }
 /** 아침에 이미 정한 값: 다시 묻지 않는다 */

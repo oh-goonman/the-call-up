@@ -1,4 +1,4 @@
-import type { FieldPosition } from '../sim/types'
+import type { FieldPosition, Position } from '../sim/types'
 import { LEVEL_MEAN } from './generate'
 import { overall } from './overall'
 import type { World } from './world'
@@ -70,6 +70,37 @@ export function chooseGoal(world: World): Goal {
   if (pos === 'LF' || pos === 'RF') return old ? 'utility' : 'outfield'
   if (old) return 'infield'
   return pos === '2B' || pos === 'SS' ? 'keystone' : 'corner'
+}
+
+/** 새 게임에서 고를 수 있는 지망. 맨 앞이 기본값이고, 넓은 목표는 그 자리를 담은 것만 */
+export function aimsFor(position: Position): Goal[] {
+  if (position === 'P') return ['starter', 'reliever']
+  if (position === 'DH') return ['DH', '1B']
+  if (position === 'C') return ['C']
+  const own: Goal = position === 'LF' || position === 'RF' ? 'cornerOF' : position
+  return [own, ...(['corner', 'keystone', 'infield', 'outfield', 'utility'] as const).filter(g => GOAL_POS[g].includes(position))]
+}
+
+/**
+ * 감독이 지망을 보고 정하는 첫 목표. why가 있으면 지망 대신 다른 길이다.
+ * blocker는 내 자리에서 나보다 확실히 나은 동료의 이름
+ */
+export function judgeAim(world: World, aim: Goal, blocker?: string): { goal: Goal; why?: string } {
+  const p = world.players[world.me.playerId], mean = LEVEL_MEAN[world.me.level]
+  if (aim === 'starter') {
+    const goal = chooseGoal(world)
+    return goal === 'starter' ? { goal } : { goal, why: '체력이 선발로 던지기에 부족합니다' }
+  }
+  if (p.position === 'DH' && aim === '1B') return p.bat!.fielding > mean - GAP ? { goal: aim } : { goal: 'DH', why: '1루를 맡기기에는 수비가 아쉽습니다' }
+  const own = specialty(world)
+  // 불펜과 넓은 목표, 달리 갈 데가 없는 포수·지명타자는 그대로 받는다
+  if (aim !== own || p.position === 'P' || own === 'C' || own === 'DH') return { goal: aim }
+  const gap = toolGap(world)
+  const why = gap?.why ?? (p.age > YOUNG && overall(p) < mean ? '아직 그 자리를 맡길 실력은 아닙니다'
+    : blocker ? `지금 그 자리에는 ${blocker} 선수가 있습니다` : null)
+  if (!why) return { goal: aim }
+  const pick = chooseGoal(world)
+  return { goal: pick !== own ? pick : NEXT[own]!, why }
 }
 
 const NEXT: Partial<Record<Goal, Goal>> = {

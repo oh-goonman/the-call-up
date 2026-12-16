@@ -15,11 +15,13 @@ import { serviceYears } from './roster'
 import { ARB_MIN_SERVICE, MID_REVIEW, TALK } from './rules'
 import { addBoost } from './training'
 import { addNews, clubKey, type ClubKey, type Rating, type World } from './world'
+// 순환 import가 있어 맨 끝에 둔다. 앞에 두면 로드 순서가 바뀌어 mid-review 테스트의 perf 모킹이 빠진다
+import { changeStyle } from './style-change'
 
 export type TopicId =
   | 'usage.bench' | 'usage.slot'
   | 'form.shortCold' | 'form.shortHot' | 'form.longCold' | 'form.longHot'
-  | 'coach.direction' | 'coach.tech' | 'coach.position'
+  | 'coach.direction' | 'coach.tech' | 'coach.position' | 'coach.style'
   | 'media.interview' | 'media.controversy'
   | 'medical.injury' | 'medical.rehab' | 'medical.fatigue' | 'medical.checkup'
   | 'front.notice' | 'front.review' | 'front.trade'
@@ -184,6 +186,11 @@ export const TOPICS: Record<TopicId, Topic> = {
       else { st.practice = st.practice.filter(p => p !== pos); st.exp.fielding = (st.exp.fielding ?? 0) + N.fieldingExp }
       w.me.posMark = { ...w.me.posMark, [pos]: w.players[w.me.playerId].posSkill![pos] }
     },
+  },
+  'coach.style': {
+    role: 'coach', title: '코칭', light: false, cool: null,
+    options: opts(['stay', '지금 방식을 이어 가겠습니다.', true], ['accept', '바꿔 보겠습니다.']),
+    apply(w, { ctx }, id) { if (id === 'accept') changeStyle(w, 's1', String(ctx.style)) },
   },
   'media.interview': {
     role: 'media', title: '인터뷰', light: true, cool: TALK.cool.interview,

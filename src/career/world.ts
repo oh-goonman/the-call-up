@@ -117,6 +117,8 @@ export type MyState = {
   pendingTrade: { to: string; swapped: string } | null   // 거부권 때문에 동의를 기다리는 트레이드
   seasons: SeasonLine[]; awards: string[]
   splits?: SeasonLine[]                    // 내 기록을 연도·구단·레벨별로 나눈 것(예전 저장에는 없음)
+  aim?: Goal                                // 새 게임에서 고른 육성 지망. 첫 면담에서 감독이 따져 본다
+  roleAsked?: true                          // 이번 비시즌에 보직 요청이 받아들여졌다
   offTraining?: MyAction                   // 비시즌에 매주 하는 훈련
   spring?: StatLine                        // 올 스프링캠프 시범경기 내 기록
   intl?: IntlRecord[]                      // 참가한 국제전 성적(시즌·통산 기록에 넣지 않는다)
@@ -357,7 +359,7 @@ export function createWorld(input: { seed: number; me: MyPlayerInput; teamId?: s
     year: 2027, dayIndex: 0, phase: 'season', offseasonWeek: 0, offseasonWeeks: OFFSEASON.weeks,
     players, status, forty, clubs, standings, stats: {}, lg: {}, makeups: {}, madeUp: {}, parks: {}, // lg는 저장 순서가 같도록 처음부터 둔다
     me: {
-      playerId: me.id, teamId: team.id, level, careerStyle: input.me.careerStyle, popularity: 20, teamSince: 2027, pendingTrade: null, seasons: [], awards: [],
+      playerId: me.id, teamId: team.id, level, careerStyle: input.me.careerStyle, ...(input.me.aim && { aim: input.me.aim }), popularity: 20, teamSince: 2027, pendingTrade: null, seasons: [], awards: [],
       routine: { gameDay: isP ? { kind: 'pitching' } : { kind: 'batting' }, offDay: { kind: 'rest' } },
       pendingOffer: null, pendingConsent: null, declined: 0, retired: false, styleChanged: { s1: false, s2: false, s3: false },
       metTeam: team.id, agent, talks: [], entry, earningsK: Math.round(entry.bonusK * (1 - agent.feePct / 100)), payments: [], seasonContract: null, extensionAsked: 0, freeAgent: false, choice: null,

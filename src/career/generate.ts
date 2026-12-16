@@ -1,4 +1,5 @@
 import type { CareerStyle } from './world'
+import type { Goal } from './goal'
 import { createRng, hashSeed, normal, pick, pickWeighted, randInt, type Rng } from '../sim/rng'
 import { NATIONALITY_WEIGHTS, type Level, type Nationality } from '../data/teams'
 import { NAMES } from '../data/names'
@@ -40,6 +41,7 @@ export type MyPlayerInput = {
   name: string; position: Position; nationality: Nationality; age: number; heightCm: number; weightKg: number
   bats: 'L' | 'R' | 'S'; throws: 'L' | 'R'; batStyles: BatterStyles; pitchStyles: PitcherStyles | null
   careerStyle?: CareerStyle
+  aim?: Goal // 새 게임에서 고른 육성 지망
 }
 
 /** 스카우팅 20-80 척도: 50이 메이저 평균, 80이 최상급 */

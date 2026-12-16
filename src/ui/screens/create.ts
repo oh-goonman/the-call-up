@@ -14,6 +14,7 @@ import { dropdown } from '../dropdown'
 import { stepper } from '../stepper'
 import { AXIS5_KO, AXIS_KO, formatEntry, formatSalary, NATIONALITY_KO, ratingLabel } from '../format'
 import { keysOf } from '../../util'
+import { aimsFor, GOAL_NAME, type Goal } from '../../career/goal'
 
 const seed = () => crypto.getRandomValues(new Uint32Array(1))[0]
 type Draft = { seed: number; step: number; input: MyPlayerInput; teamId?: string; offers?: { key: string; list: Offer[] } }
@@ -33,6 +34,7 @@ const POSITIONS: Position[] = ['P', 'C', '1B', '2B', '3B', 'SS', 'LF', 'CF', 'RF
 function fresh(): Draft {
   return { seed: seed(), step: 0, input: {
     name: '', position: 'SS', nationality: 'KOR', age: 19, heightCm: 180, weightKg: 80, bats: 'R', throws: 'R',
+    aim: 'SS',
     batStyles: { s1: 'contact', s2: 'speed', s3: 'calm', s5: 'balanced' }, pitchStyles: { s1: 'power', s2: 'aggressive', s3: 'strikeout', s5: 'fastball' }, careerStyle: 'steady',
   } }
 }
@@ -96,9 +98,10 @@ export function renderCreate(ctx: Ctx): HTMLElement {
       num('age', '나이', 16, 40), num('heightCm', '키(cm)', 150, 220), num('weightKg', '몸무게(kg)', 45, 170),
     ]
     if (d.step === 1) return [
-      select('포지션', POSITIONS.map(p => [p, p === 'P' ? '투수' : POSITION_KO[p]]), i.position, v => set({ position: v as Position })),
+      select('포지션', POSITIONS.map(p => [p, p === 'P' ? '투수' : POSITION_KO[p]]), i.position, v => set({ position: v as Position, aim: aimsFor(v as Position)[0] })),
       select('타석', [['R', '우타'], ['L', '좌타'], ['S', '양타']], i.bats, v => set({ bats: v as 'L' | 'R' | 'S' })),
       select('투구', [['R', '우투'], ['L', '좌투']], i.throws, v => set({ throws: v as 'L' | 'R' })),
+      aimsFor(i.position).length > 1 ? select('육성 지망', aimsFor(i.position).map(g => [g, GOAL_NAME[g]]), i.aim!, v => set({ aim: v as Goal })) : null,
       h('h3', {}, isP ? '투구 스타일' : '타격 스타일'), ...styles,
     ]
     if (d.step === 2) {
@@ -108,7 +111,7 @@ export function renderCreate(ctx: Ctx): HTMLElement {
     }
     return [
       h('h3', {}, '내 선수'),
-      h('p', {}, `${i.name.trim()} · ${NATIONALITY_KO[i.nationality]} · ${i.age}세 · ${positionKo}`),
+      h('p', {}, `${i.name.trim()} · ${NATIONALITY_KO[i.nationality]} · ${i.age}세 · ${positionKo} · ${GOAL_NAME[i.aim!]} 지망`),
       ...entryLines(),
       ...offerCards(),
     ]

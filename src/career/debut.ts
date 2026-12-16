@@ -6,7 +6,7 @@ import { queueChat, type Chat } from './chat'
 import { RATING_KO, type Decisions } from './decisions'
 import { absDay } from './form'
 import { LEVEL_MEAN } from './generate'
-import { canStretch, chooseGoal, GOAL_NAME, nextGoal, specialty, toolGap, widenGoal, type Goal } from './goal'
+import { canStretch, chooseGoal, GOAL_NAME, judgeAim, nextGoal, specialty, toolGap, widenGoal, type Goal } from './goal'
 import { setGoal } from './positions'
 import { buildSideFrom, rotationOf } from './lineup'
 import { overall } from './overall'
@@ -158,8 +158,11 @@ export function queueMeeting(world: World, reason: Reason, hello = greeting(worl
   delete me.setback; delete me.review; delete me.due
 
   // 육성 목표는 지금 자리의 전문에서 시작하고, 넓히거나 바꾸는 것은 진로 재설계로 알린다
-  const first = !me.goal, target = first ? chooseGoal(world) : null
-  if (first) setGoal(world, specialty(world))
+  // 새 게임의 지망이 있으면 감독이 받아들이거나 다른 길을 정해 바로 목표로 삼는다
+  const first = !me.goal, ahead = mates(world)[0]
+  const aim = first && me.aim ? judgeAim(world, me.aim, ahead && overall(ahead) - overall(p) > BACKUP_GAP ? ahead.name : undefined) : null
+  const target = first ? aim?.goal ?? chooseGoal(world) : null
+  if (first) setGoal(world, aim?.goal ?? specialty(world))
   const keep = !!due && old?.plan === verdict.plan // 같은 계획의 효과는 다시 걸지 않는다
   const stretch = !first && (reason === 'season' || reason === 'promoted') && canStretch(world, levelPerfBonus(world, p.id))
   let next: Goal | null = null
@@ -191,6 +194,7 @@ export function queueMeeting(world: World, reason: Reason, hello = greeting(worl
     me: `${p.name} · 종합 ${Math.round(overall(p))}`,
   })
   chat.line = due?.line ?? hello
+  if (aim) chat.line += aim.why ? ` 지망은 잘 들었습니다. ${aim.why}. 당분간 ${GOAL_NAME[aim.goal]}로 키우겠습니다.` : ` 지망대로 ${GOAL_NAME[aim.goal]}로 키워 보겠습니다.`
   return [chat]
 }
 

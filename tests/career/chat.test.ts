@@ -161,7 +161,7 @@ test('답하면 me.chats에서 빠지고 기억과 소식에 남는다', () => {
 const AUTO: Record<TopicId, string> = {
   'usage.bench': 'accept', 'usage.slot': 'accept', 'debut.number': 'n0', 'debut.hello': 'humble', 'debut.strength': 'humble', 'debut.goal': 'humble', 'meet.team': 'follow',
   'form.shortCold': 'more', 'form.shortHot': 'team', 'form.longCold': 'stay', 'form.longHot': 'same',
-  'coach.direction': 'weak', 'coach.tech': 'follow', 'coach.position': 'continue',
+  'coach.direction': 'weak', 'coach.tech': 'follow', 'coach.position': 'continue', 'coach.style': 'stay',
   'media.interview': 'quiet', 'media.controversy': 'quiet',
   'medical.injury': 'full', 'medical.rehab': 'slow', 'medical.fatigue': 'fine', 'medical.checkup': 'same',
   'front.notice': 'ready', 'front.trade': 'stay', 'front.review': 'meet',

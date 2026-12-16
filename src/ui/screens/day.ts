@@ -9,7 +9,8 @@ import { canNextDay, canPlay, chatOf, currentItem, isDone, liveText, offTraining
 import { chatLine, TOPICS, type Chat } from '../../career/chat'
 import { changeStyle, dayBrief, requestRetire, type FastMode } from '../../career/career'
 import { faOffers, isFreeAgent, mustDecide } from '../../career/my-contract'
-import { requestPosition } from '../../career/positions'
+import { requestPosition, requestRole } from '../../career/positions'
+import { styleOpinion } from '../../career/style-advice'
 import { OFFSEASON, POSITION_KO } from '../../career/rules'
 import { validateAction } from '../../career/training'
 import type { DayReport, MyGameReport } from '../../career/day'
@@ -79,18 +80,27 @@ function weekControls(ctx: Ctx): HTMLElement {
   const sel = (name: string, opts: [string, string][], v: string, on: (x: string) => void) =>
     dropdown(name, opts.map(([value, label]) => ({ value, label })), v, on)
   // 축을 바꾸면 값 목록만 갈아 끼운다
-  const valueList = (): HTMLElement => dropdown('바꿀 스타일', Object.entries(table[axis]).map(([k, v]) => ({ value: k, label: v.nameKo, desc: v.descKo })), value = cur[axis], v => { value = v })
+  // 고른 값에 대한 코치의 한마디. 멘탈은 말하지 않는다
+  const opinion = h('p', { className: 'note' })
+  const say = () => { opinion.textContent = axis === 's4' ? '' : `코치: ${styleOpinion(w, axis, value).line}` }
+  const valueList = (): HTMLElement => dropdown('바꿀 스타일', Object.entries(table[axis]).map(([k, v]) => ({ value: k, label: v.nameKo, desc: v.descKo })), value = cur[axis], v => { value = v; say() })
+  let role: 'starter' | 'reliever' = w.me.goal === 'reliever' ? 'starter' : 'reliever'
   let valueSel = valueList()
   const axisSel = dropdown('바꿀 축', Object.keys(axes).map(k => ({ value: k, label: axes[k as Axis] })), axis, v => {
     axis = v as Axis
-    const next = valueList(); valueSel.replaceWith(next); valueSel = next
+    const next = valueList(); valueSel.replaceWith(next); valueSel = next; say()
   })
+  say()
   const train = offTraining(w)
   return h('div', {},
     h('div', { className: 'row' }, '이번 주 훈련: ', ...TRAIN.map(k => h('button', { className: train.kind === k ? 'on' : '', disabled: ctx.ui.busy || validateAction(w, dayAction(k)) !== null, 'data-action': k, 'aria-pressed': String(train.kind === k),
       onclick: () => { w.me.offTraining = dayAction(k); ctx.refresh() } }, ACTION_KO[k]))),
     w.offseasonWeek < OFFSEASON.camp ? h('div', { className: 'row styles' }, '플레이스타일 변경: ', axisSel, valueSel,
       h('button', { onclick: () => doIt(() => { const r = changeStyle(w, axis, value); return r.ok ? axis === 's4' ? '멘탈을 바꿨습니다.' : '스타일을 바꿨습니다. 다음 시즌 초반 30일은 적응 기간입니다.' : r.reason ?? '바꿀 수 없습니다' }) }, '바꾸기')) : null,
+    w.offseasonWeek < OFFSEASON.camp ? opinion : null,
+    isP ? h('div', { className: 'row' }, '보직 요청: ',
+      sel('요청 보직', [['starter', '선발 투수'], ['reliever', '불펜 투수']], role, v => { role = v as typeof role }),
+      h('button', { onclick: () => doIt(() => { const r = requestRole(w, role); return r.ok ? '요청이 받아들여졌습니다.' : r.reason ?? '요청할 수 없습니다' }) }, '요청')) : null,
     !isP ? h('div', { className: 'row' }, '포지션 요청: ',
       sel('포지션 요청 종류', [['expand', '확대(연습)'], ['change', '변경']], kind, v => { kind = v as typeof kind }),
       sel('요청 포지션', FIELD.map(p => [p, POSITION_KO[p]]), pos, v => { pos = v as FieldPosition }),

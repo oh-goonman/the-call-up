@@ -1,7 +1,7 @@
 import { fromRole } from './news'
 import { ELIGIBLE_SKILL, type FieldPosition, type Player } from '../sim/types'
-import { ADJACENT_SKILL } from './generate'
-import { GOAL_POS, specialty, widenGoal, type Goal } from './goal'
+import { ADJACENT_SKILL, LEVEL_MEAN } from './generate'
+import { GOAL_NAME, GOAL_POS, specialty, widenGoal, type Goal } from './goal'
 import { hitterValue } from './overall'
 import { ABANDONED_SKILL, CONVERT_SKILL, EXPAND_START_CAP, POSITION_KO } from './rules'
 import { addNews, clubKey, clubOf, type World } from './world'
@@ -116,7 +116,30 @@ export function requestPosition(world: World, playerId: string, kind: 'change' |
   if (p.position === position) return { ok: false, reason: '이미 그 포지션입니다' }
   if (kind === 'expand' && p.posSkill[position] >= ELIGIBLE_SKILL) return { ok: false, reason: '이미 소화할 수 있는 포지션입니다' }
   if (p.posSkill[position] < MIN_REQUEST && !(p.position !== 'DH' && position in ADJACENT_SKILL[p.position])) return { ok: false, reason: '그 포지션에는 아직 기본기가 부족합니다' }
+  if (kind === 'change') { // 팀 사정: 그 자리에 나보다 나은 선수가 있으면 옮기지 않는다
+    const better = world.clubs[clubOf(world, playerId)].map(id => world.players[id])
+      .filter(q => q.id !== playerId && q.position === position && hitterValue(q) > hitterValue(p))
+      .sort((a, b) => hitterValue(b) - hitterValue(a))[0]
+    if (better) return { ok: false, reason: `그 자리에는 ${better.name} 선수가 있습니다` }
+  } else {
+    const { practice } = world.status[playerId]
+    if (practice.length >= GOAL_PRACTICE && !practice.includes(position)) return { ok: false, reason: `이미 새 자리 ${GOAL_PRACTICE}곳을 익히는 중입니다` }
+  }
   acceptCandidate(world, playerId, { kind, position, reason: 'opportunity' })
+  return { ok: true }
+}
+
+/** 비시즌의 선발/불펜 요청. 불펜은 늘 받고, 선발은 체력이 레벨 평균은 돼야 한다. 비시즌에 한 번 */
+export function requestRole(world: World, want: 'starter' | 'reliever'): { ok: boolean; reason?: string } {
+  const p = world.players[world.me.playerId]
+  if (p.position !== 'P') return { ok: false, reason: '보직 요청은 투수만 할 수 있습니다' }
+  if (world.phase !== 'offseason') return { ok: false, reason: '보직 요청은 비시즌에만 할 수 있습니다' }
+  if (world.me.roleAsked) return { ok: false, reason: '이번 비시즌에 이미 보직을 바꿨습니다' }
+  if (world.me.goal === want) return { ok: false, reason: '이미 그 보직입니다' }
+  if (want === 'starter' && p.pitch!.stamina < LEVEL_MEAN[world.me.level]) return { ok: false, reason: '체력이 선발로 던지기에 부족합니다' }
+  setGoal(world, want)
+  world.me.roleAsked = true
+  addNews(world, `${GOAL_NAME[want]} 보직 요청이 받아들여졌습니다`, 'mine', false, fromRole(world, 'manager'))
   return { ok: true }
 }
 
