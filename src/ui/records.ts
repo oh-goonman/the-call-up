@@ -46,6 +46,15 @@ const METRIC_TIPS: Record<string, string> = {
 /** WAR의 자리 보정(풀타임 600타석 기준 득점) */
 const POSITION_RUNS: Record<string, number> = { C: 12.5, SS: 7.5, '2B': 2.5, '3B': 2.5, CF: 2.5, LF: -7.5, RF: -7.5, '1B': -12.5, DH: -17.5 }
 
+/** 선수 정보 창의 대표 기록. 계산은 기록 탭의 열을 그대로 쓴다. 예전 저장에 없는 값은 0 */
+export function keyStats(s: StatLine, isPitcher: boolean): string[] {
+  const cols = isPitcher ? PITCHER : HITTER
+  const v = (key: string) => cols.find(c => c[0] === key)![1](s) ?? 0
+  return isPitcher
+    ? [`${v('W')}승`, `${v('L')}패`, `${v('SV')}세이브`, `${v('HLD')}홀드`, `평균자책점 ${v('ERA')}`, `WHIP ${v('WHIP')}`]
+    : [`타율 ${v('AVG')}`, `타점 ${v('RBI')}`, `출루율 ${v('OBP')}`, `장타율 ${v('SLG')}`, `홈런 ${v('HR')}`, `도루 ${v('SB')}`]
+}
+
 const DECISIONS = ['W', 'L', 'CG', 'SHO', 'SV', 'HLD']
 const PITCHER: [string, (s: StatLine) => string | number][] = [
   ['W', s => s.pitch.w], ['L', s => s.pitch.l], ['ERA', s => per(earnedRuns(s.pitch) * 27, s.pitch.outs)], ['G', s => s.g], ['GS', s => s.gs],

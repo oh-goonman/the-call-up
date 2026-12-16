@@ -2,20 +2,22 @@ import { expect, test } from 'vitest'
 import { TEAMS } from '../../src/data/teams'
 import { addNews, type Talk } from '../../src/career/world'
 import { LOGO_ID, TEAM_COLOR } from '../../src/ui/emblem'
-import { contractItems, dayRows, markRead, unread } from '../../src/ui/format'
+import { contractItems, dayRows, markRead, unread, unreadTabs } from '../../src/ui/format'
 import { newWorld } from '../career/fixtures'
 
-test('새 소식 수를 화면별로 세고, 본 화면의 것만 지운다', () => {
+test('새 소식 수를 탭별로 세고, 본 탭의 것만 지운다', () => {
   const w = newWorld(1)
-  markRead(w, 'inbox')
+  for (const tab of ['mine', 'market', 'office'] as const) markRead(w, 'inbox', tab)
   expect(unread(w)).toEqual({ inbox: 0, day: 0 })
   addNews(w, '전환점', undefined, true); addNews(w, '이적', 'transfer'); addNews(w, '부상', 'mine'); addNews(w, '통보', 'office'); addNews(w, '호수비를 펼쳤습니다')
-  expect(unread(w)).toEqual({ inbox: 4, day: 0 }) // 내 선수·이적시장·사무국이 한 곳에 센다. 일반 소식은 세지 않는다
-  expect(markRead(w, 'inbox')).toBe(true)
-  expect(unread(w)).toEqual({ inbox: 0, day: 0 })
-  expect(markRead(w, 'inbox')).toBe(false)
-  expect(markRead(w, 'market')).toBe(false) // 이적시장 화면에는 소식이 없다
-  expect(markRead(w, 'agent')).toBe(false)
+  expect(unread(w)).toEqual({ inbox: 4, day: 0 }) // 일반 소식은 세지 않는다
+  expect(unreadTabs(w)).toEqual({ mine: 2, market: 1, office: 1 })
+  expect(markRead(w, 'inbox', 'mine')).toBe(true)
+  expect(unreadTabs(w)).toEqual({ mine: 0, market: 1, office: 1 })
+  expect(unread(w).inbox).toBe(2)
+  expect(markRead(w, 'inbox', 'mine')).toBe(false)
+  expect(markRead(w, 'market', 'market')).toBe(false) // 이적시장 화면에는 소식이 없다
+  expect(markRead(w, 'agent', 'market')).toBe(false)
 })
 
 test('하루 뱃지는 답해야 하는 제안과 선택의 수', () => {

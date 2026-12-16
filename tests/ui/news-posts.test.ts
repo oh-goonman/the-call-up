@@ -2,7 +2,7 @@ import { expect, test } from 'vitest'
 import { announceAllStars, announceAwards, computeAwards } from '../../src/career/awards'
 import { dealText, postByClub, postMoves, snapMlb } from '../../src/career/news'
 import { opinionOf } from '../../src/career/opinion'
-import { clubKey } from '../../src/career/world'
+import { clubKey, emptyBat, emptyPitch } from '../../src/career/world'
 import { teamDisplayName } from '../../src/data/teams'
 import { authorOf, bodyOf, newsWhen, playerInfo, splitNames } from '../../src/ui/format'
 import { newWorld } from '../career/fixtures'
@@ -137,4 +137,15 @@ test('시즌 끝 로스터 축소(AAA로 복귀)도 콜업/강등 글에 들어�
   aaa.push(mlb.pop()!)
   postMoves(w, before)
   expect(w.news.at(-1)!.groups!.flatMap(g => g.lines).some(l => l.startsWith('강등: '))).toBe(true)
+})
+
+test('선수 정보의 최근 성적: 투수는 승·패·세이브·홀드·평균자책점·WHIP, 타자는 타율·타점·출루율·장타율·홈런·도루', () => {
+  const w = newWorld(1), ids = w.clubs[clubKey(other(w), 'MLB')]
+  const pid = ids.find(x => w.players[x].position === 'P')!, bid = ids.find(x => w.players[x].position !== 'P')!
+  const record = (id: string) => playerInfo(w, id)!.rows.find(r => r[0] === '최근 성적')![1]
+  const stat = () => ({ g: 20, gs: 0, bat: emptyBat(), pitch: emptyPitch(), field: 0 })
+  w.stats[pid] = stat(); Object.assign(w.stats[pid].pitch, { w: 3, l: 2, sv: 1, hld: 4, outs: 90, h: 24, bb: 6, r: 10 })
+  w.stats[bid] = stat(); Object.assign(w.stats[bid].bat, { pa: 45, ab: 40, h: 12, d: 2, hr: 3, rbi: 9, sb: 5, bb: 5 })
+  expect(record(pid)).toBe(`${w.year}년 20경기 · 3승 · 2패 · 1세이브 · 4홀드 · 평균자책점 3.00 · WHIP 1.00`)
+  expect(record(bid)).toBe(`${w.year}년 20경기 · 타율 .300 · 타점 9 · 출루율 .378 · 장타율 .575 · 홈런 3 · 도루 5`)
 })

@@ -58,7 +58,7 @@ export function mountApp(root: HTMLElement, store: KeyValueStore): void {
     else if (ui.screen === 'create') root.append(renderCreate(ctx))
     else if (world || ui.screen === 'settings') { // 설정은 월드 없이도 연다
       if (world) {
-        if (markRead(world, ui.screen)) void autosave()
+        if (markRead(world, ui.screen, ui.inboxTab ?? 'mine')) void autosave()
         const count: Partial<Record<Screen, number>> = unread(world)
         root.append(h('nav', {}, ...TABS.map(([s, label]) => h('button', { className: s === ui.screen ? 'tab on' : 'tab', disabled: ui.busy, onclick: () => go(s) }, label,
           count[s] ? h('span', { className: 'badge', 'aria-label': `새 알림 ${count[s]}건` }, count[s]! > 99 ? '99+' : String(count[s])) : null))))

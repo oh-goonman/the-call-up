@@ -3,7 +3,7 @@ import type { NewsGroup, NewsItem, World } from '../../career/world'
 import type { Ctx } from '../app'
 import { h } from '../dom'
 import { emblem, leagueAvatar } from '../emblem'
-import { authorOf, bodyOf, marketPosts, mineItems, newsWhen, officeItems, playerInfo, splitNames } from '../format'
+import { authorOf, bodyOf, marketPosts, mineItems, newsWhen, officeItems, playerInfo, splitNames, unreadTabs } from '../format'
 import { openDialog } from '../modal'
 
 /** 게시글 카드 하나 */
@@ -65,8 +65,10 @@ export function renderInbox(ctx: Ctx): HTMLElement {
   const w = ctx.world!
   const tab = ctx.ui.inboxTab ?? 'mine'
   const items = tab === 'mine' ? mineItems(w) : tab === 'market' ? marketPosts(w) : officeItems(w)
+  const count = unreadTabs(w)
   return h('main', {}, h('h2', {}, '소식함'),
     h('div', { className: 'row' }, ...TABS.map(([id, label]) => h('button', { className: tab === id ? 'on' : '', 'aria-pressed': String(tab === id),
-      onclick: () => { ctx.ui.inboxTab = id; ctx.refresh() } }, label))),
+      onclick: () => { ctx.ui.inboxTab = id; ctx.refresh() } }, label,
+      count[id] ? h('span', { className: 'badge', 'aria-label': `새 알림 ${count[id]}건` }, count[id] > 99 ? '99+' : String(count[id])) : null))),
     items.length ? h('div', { className: 'scroll' }, h('ul', { className: 'news' }, ...items.map(n => card(w, n)))) : h('p', {}, '소식이 없습니다.'))
 }

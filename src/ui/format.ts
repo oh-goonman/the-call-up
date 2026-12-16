@@ -1,3 +1,4 @@
+import { keyStats } from './records'
 import { trainablePositions } from '../career/training'
 import { PLAN_NAME, ROLE_NAME, type Plan, type Role } from '../career/role'
 import { GOAL_NAME, type Goal } from '../career/goal'
@@ -142,19 +143,23 @@ export function newsWhen(n: Pick<NewsItem, 'year' | 'dayIndex' | 'week' | 'weekd
 }
 
 /** 소식함에 쌓이는 모든 소식(안 읽은 표시용): 내 선수, 이적시장, 사무국 */
-const inboxAll = (world: World) => world.news.filter(n => isMine(n) || n.kind === 'transfer' || n.kind === 'office')
-const fresh = (world: World) => inboxAll(world).filter(n => !n.read)
+export type InboxTab = 'mine' | 'market' | 'office'
+const IN_TAB: Record<InboxTab, (n: NewsItem) => boolean> = { mine: n => isMine(n), market: n => n.kind === 'transfer', office: n => n.kind === 'office' }
+const fresh = (world: World, ...tabs: InboxTab[]) => world.news.filter(n => !n.read && tabs.some(t => IN_TAB[t](n)))
+
+/** 소식함 탭별 안 읽은 수 */
+export const unreadTabs = (world: World) => ({ mine: fresh(world, 'mine').length, market: fresh(world, 'market').length, office: fresh(world, 'office').length })
 
 /** 사이드바 뱃지 수. 하루는 소식이 아니라 답해야 하는 제안·선택을 센다. */
 export const unread = (world: World) => ({
-  inbox: fresh(world).length,
+  inbox: fresh(world, 'mine', 'market', 'office').length,
   day: world.me.retired ? 0 : world.me.talks.filter(t => t.state === 'open' || t.state === 'final').length + (world.me.choice ? 1 : 0),
 })
 
-/** 그 화면의 소식을 읽음으로 바꾼다. 바뀐 게 있으면 true. */
-export function markRead(world: World, screen: string): boolean {
+/** 소식함에서 보고 있는 탭의 소식을 읽음으로 바꾼다. 바뀐 게 있으면 true. */
+export function markRead(world: World, screen: string, tab: InboxTab): boolean {
   if (screen !== 'inbox') return false
-  const items = fresh(world)
+  const items = fresh(world, tab)
   for (const n of items) n.read = true
   return items.length > 0
 }
@@ -499,7 +504,7 @@ export function playerInfo(world: World, id: string): { name: string; rows: [str
   const deal = c && onForty && !c.minor ? `연봉 ${formatSalary(c.salaryK)} · ${c.yearsLeft}년 남음` : contractLine(world, id)
   const cur = world.stats[id], last = world.lastStats?.[id]
   const s = cur?.g ? { year: world.year, line: cur } : last ? { year: world.year - 1, line: last } : null
-  const record = s ? `${s.year}년 ${s.line.g}경기 ${p.position === 'P' ? formatPitchLine(s.line.pitch) : formatBatLine(s.line.bat)}` : '기록 없음'
+  const record = s ? [`${s.year}년 ${s.line.g}경기`, ...keyStats(s.line, p.position === 'P')].join(' · ') : '기록 없음'
   const health = st.injury ? `${st.il ? '부상자 명단 · ' : ''}${st.injury.name} (약 ${st.injury.daysLeft}일)` : st.il ? '부상자 명단' : '정상'
   return { name: p.name, rows: [
     ['포지션', p.position === 'P' ? '투수' : POSITION_KO[p.position]], ['나이', `${p.age}세`], ['국적', NATIONALITY_KO[p.nationality]],
