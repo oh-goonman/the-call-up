@@ -1,5 +1,3 @@
-import { queueChat } from './chat'
-import { coachProposal, styleOpinion } from './style-advice'
 import type { Position } from '../sim/types'
 import { createRng, hashSeed } from '../sim/rng'
 import { agentPerks, promoteAgent } from './agents'
@@ -274,7 +272,7 @@ function startNextSeason(world: World): void {
   if (world.aflTired) { world.status[world.me.playerId].fatigue = AFL.fatigue; delete world.aflTired }
   if (world.intlTired) { world.status[world.me.playerId].fatigue = INTL.wbcFatigue; delete world.intlTired }
   world.me.styleChanged = { s1: false, s2: false, s3: false }
-  delete world.me.roleAsked
+  delete world.me.roleAsked; delete world.me.posAsked; delete world.me.offMet
   world.me.talks = []
   delete world.me.spring
   markPpi(world)
@@ -398,12 +396,6 @@ export async function advanceWeek(world: World, decisions: Decisions): Promise<C
     if (candidates.length) {
       const r = await decisions.positionAdvice({ player: p, candidates })
       if (r.pick) { world.me.pendingOffer = r.pick; remember(world, 'manager', '포지션 변경·확대를 권함'); note('positionOffer', r.line || '감독이 포지션 변경을 권합니다') }
-    }
-    const style = !isFreeAgent(world) && !world.me.styleChanged.s1 ? coachProposal(world) : null
-    if (style) {
-      const name = ((p.position === 'P' ? PITCHER_STYLES : BATTER_STYLES).s1 as Record<string, { nameKo: string }>)[style].nameKo
-      const chat = queueChat(world, 'coach.style', `코치가 유형을 ${name}(으)로 바꿔 보자고 합니다. ${styleOpinion(world, 's1', style).line}`, { style })
-      events.push({ kind: 'chat', text: chat.facts, from: 'coach', chat: chat.id })
     }
     market()
     const signed = runIntlSigning(world).filter(x => x.teamId === world.me.teamId).length

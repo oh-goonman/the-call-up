@@ -15,13 +15,11 @@ import { serviceYears } from './roster'
 import { ARB_MIN_SERVICE, MID_REVIEW, TALK } from './rules'
 import { addBoost } from './training'
 import { addNews, clubKey, type ClubKey, type Rating, type World } from './world'
-// 순환 import가 있어 맨 끝에 둔다. 앞에 두면 로드 순서가 바뀌어 mid-review 테스트의 perf 모킹이 빠진다
-import { changeStyle } from './style-change'
 
 export type TopicId =
   | 'usage.bench' | 'usage.slot'
   | 'form.shortCold' | 'form.shortHot' | 'form.longCold' | 'form.longHot'
-  | 'coach.direction' | 'coach.tech' | 'coach.position' | 'coach.style'
+  | 'coach.direction' | 'coach.tech' | 'coach.position'
   | 'media.interview' | 'media.controversy'
   | 'medical.injury' | 'medical.rehab' | 'medical.fatigue' | 'medical.checkup'
   | 'front.notice' | 'front.review' | 'front.trade'
@@ -187,11 +185,6 @@ export const TOPICS: Record<TopicId, Topic> = {
       w.me.posMark = { ...w.me.posMark, [pos]: w.players[w.me.playerId].posSkill![pos] }
     },
   },
-  'coach.style': {
-    role: 'coach', title: '코칭', light: false, cool: null,
-    options: opts(['stay', '지금 방식을 이어 가겠습니다.', true], ['accept', '바꿔 보겠습니다.']),
-    apply(w, { ctx }, id) { if (id === 'accept') changeStyle(w, 's1', String(ctx.style)) },
-  },
   'media.interview': {
     role: 'media', title: '인터뷰', light: true, cool: TALK.cool.interview,
     // good이 없는 예전 저장의 대화는 호재로 본다
@@ -304,6 +297,7 @@ export function queueChat(world: World, topic: TopicId, facts: string, ctx: Chat
 
 /** 대화를 건 클럽을 떠났다(FA 포함). club이 없는 옛 저장의 대화는 그대로 둔다 */
 export const chatGone = (world: World, chat: Chat): boolean =>
+  !(chat.topic in TOPICS) || // 없앤 주제(coach.style)가 남은 저장
   chat.role !== 'medical' && !chat.ctx?.intl && chat.club !== undefined && (world.me.freeAgent || chat.club !== clubKey(world.me.teamId, world.me.level))
 
 export function answerChat(world: World, chatId: string, optionId: string): void {

@@ -16,7 +16,7 @@ const clear = (w: World) => {
 }
 
 test('비시즌에도 일정이 열리고, 마지막 항목은 이번 주다', async () => {
-  const w = offseason()
+  const w = offseason(); w.me.offMet = true // 비시즌 면담은 off-meeting.test.ts
   expect(needsOpenDay(w)).toBe(true)
   const a = await openDay(w, D)
   expect(a.items.map(i => i.kind)).toEqual(['week'])
@@ -41,10 +41,11 @@ test('진행하면 한 주가 넘어가고 20주를 지나면 다음 시즌이�
   }
   expect(w.phase).toBe('season')
   expect(w.year).toBe(year + 1)
+  expect(w.me.offMet).toBeUndefined() // 다음 비시즌에 다시 면담한다
 })
 
 test('기다리는 선택은 이번 주보다 먼저 답해야 한다', async () => {
-  const w = offseason()
+  const w = offseason(); w.me.offMet = true // 비시즌 면담은 off-meeting.test.ts
   w.me.pendingOffer = { kind: 'expand', position: '2B', reason: 'opportunity' }
   const a = await openDay(w, D)
   expect(a.items.map(i => i.kind)).toEqual(['position', 'week'])

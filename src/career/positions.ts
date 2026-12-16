@@ -113,6 +113,7 @@ export function requestPosition(world: World, playerId: string, kind: 'change' |
   const p = world.players[playerId]
   if (world.phase !== 'offseason') return { ok: false, reason: '포지션 요청은 비시즌에만 할 수 있습니다' }
   if (p.position === 'P' || !p.posSkill) return { ok: false, reason: '투수는 포지션을 바꿀 수 없습니다' }
+  if (world.me.posAsked) return { ok: false, reason: '이번 비시즌에 이미 포지션을 요청했습니다' }
   if (p.position === position) return { ok: false, reason: '이미 그 포지션입니다' }
   if (kind === 'expand' && p.posSkill[position] >= ELIGIBLE_SKILL) return { ok: false, reason: '이미 소화할 수 있는 포지션입니다' }
   if (p.posSkill[position] < MIN_REQUEST && !(p.position !== 'DH' && position in ADJACENT_SKILL[p.position])) return { ok: false, reason: '그 포지션에는 아직 기본기가 부족합니다' }
@@ -126,6 +127,7 @@ export function requestPosition(world: World, playerId: string, kind: 'change' |
     if (practice.length >= GOAL_PRACTICE && !practice.includes(position)) return { ok: false, reason: `이미 새 자리 ${GOAL_PRACTICE}곳을 익히는 중입니다` }
   }
   acceptCandidate(world, playerId, { kind, position, reason: 'opportunity' })
+  world.me.posAsked = true
   return { ok: true }
 }
 

@@ -21,7 +21,7 @@ import { respondTrade } from './trade'
 import { applyAction, validateAction } from './training'
 import type { Choice, MyAction, Talk, World } from './world'
 
-export type AgendaKind = 'meeting' | 'training' | 'game' | 'notice' | 'position' | 'consent' | 'trade' | 'choice' | 'talk' | 'chat' | 'week' | 'announce'
+export type AgendaKind = 'meeting' | 'training' | 'game' | 'notice' | 'position' | 'consent' | 'trade' | 'choice' | 'talk' | 'chat' | 'week' | 'announce' | 'offmeet'
 export type AgendaItem = { id: string; kind: AgendaKind; from?: NpcRole; title: string; text: string; done: boolean; ref?: string; roster?: RosterLine[] }
 export type Agenda = {
   year: number; dayIndex: number; stage: 'morning' | 'evening'; planned: boolean; items: AgendaItem[]
@@ -31,7 +31,7 @@ export type Agenda = {
 }
 
 const TITLE: Record<AgendaKind, string> = {
-  meeting: '팀 미팅', training: '훈련', game: '경기', notice: '', position: '기용', consent: '통보', trade: '이적', choice: '계약', talk: '계약', chat: '대화', week: '비시즌', announce: '명단 발표',
+  meeting: '팀 미팅', training: '훈련', game: '경기', notice: '', position: '기용', consent: '통보', trade: '이적', choice: '계약', talk: '계약', chat: '대화', week: '비시즌', announce: '명단 발표', offmeet: '비시즌 면담',
 }
 const WEEK_TEXT: Record<number, string> = {
   0: '시상식을 마무리합니다', 1: '선수들이 한 살을 먹고 계약을 정산합니다', 2: '구단이 선수단을 다시 짭니다',
@@ -188,6 +188,9 @@ function startWeek(world: World): Agenda {
   const items: AgendaItem[] = []
   addPending(world, items)
   if (me.pendingOffer) pend(world, items, 'position', 'manager')
+  // 스타일·보직·포지션은 비시즌을 여는 면담에서 한 번 정한다
+  if (week === 0 && !me.offMet && !isFreeAgent(world))
+    add(items, 'offmeet', '올겨울에 바꾸고 싶은 것이 있으면 말해 주세요. 면담을 마치면 다음 비시즌까지는 바꿀 수 없습니다.', { from: 'manager' })
   add(items, 'week', weekText(world), { title: `비시즌 ${week + 1}/${OFFSEASON.weeks}주 · ${weekDate(week)}` })
   return { year: world.year, dayIndex: world.dayIndex, stage: 'morning', planned: true, items, action: null, call: null, side: null, report: null, week }
 }
@@ -312,6 +315,7 @@ export function resolveItem(world: World, id: string, answer: string): void {
     const t = liveTalk(world, item)!
     ;(world.me.seenTalks ??= []).push(talkRef(world, t))
   }
+  else if (kind === 'offmeet') world.me.offMet = true
   item.done = true
 }
 
@@ -373,7 +377,7 @@ export async function advanceEmptyDay(world: World, decisions: Decisions): Promi
 export async function fastAgenda(world: World, mode: FastMode, decisions: Decisions): Promise<{ days: number; stoppedFor: CareerEvent['kind'] | 'done'; events: CareerEvent[] }> {
   if (world.agenda?.stage === 'evening' && currentItem(world)) throw new Error('저녁 일정을 먼저 끝내야 합니다')
   const morning = world.agenda
-  if (world.me.debut || morning?.items.some(i => isWelcome(i) && !isDone(world, i))) throw new Error('입단식과 감독 면담을 먼저 끝내야 합니다')
+  if (world.me.debut || morning?.items.some(i => (isWelcome(i) || i.kind === 'offmeet') && !isDone(world, i))) throw new Error('입단식과 감독 면담을 먼저 끝내야 합니다')
   delete world.agenda
   let r
   try { r = await fastForward(world, mode, decisions) } catch (e) { if (morning) world.agenda = morning; throw e } // 고른 코치 찾아가기를 다시 부르지 않게

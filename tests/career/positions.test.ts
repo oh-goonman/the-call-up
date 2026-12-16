@@ -97,6 +97,7 @@ test('requestPosition은 시즌 중 거부, 비시즌에 posSkill 40 미만 거�
   expect(requestPosition(w, me.id, 'expand', '2B').ok).toBe(false)   // 이미 가능
   expect(requestPosition(w, me.id, 'expand', 'LF')).toEqual({ ok: true })
   expect(w.status[me.id].practice).toEqual(['LF'])
+  delete w.me.posAsked // 다음 비시즌
   expect(requestPosition(w, me.id, 'change', 'LF').ok).toBe(true)
   expect(me.position).toBe('LF')
 })

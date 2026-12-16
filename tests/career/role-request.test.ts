@@ -1,13 +1,9 @@
 import { expect, test } from 'vitest'
-import { answerChat } from '../../src/career/chat'
-import { advanceWeek } from '../../src/career/career'
-import { ruleDecisions } from '../../src/career/decisions'
 import { queueMeeting } from '../../src/career/debut'
 import { LEVEL_MEAN } from '../../src/career/generate'
 import { aimsFor, type Goal } from '../../src/career/goal'
 import { rotationOf } from '../../src/career/lineup'
 import { requestPosition, requestRole } from '../../src/career/positions'
-import { OFFSEASON } from '../../src/career/rules'
 import { coachProposal, styleOpinion } from '../../src/career/style-advice'
 import { clubKey, type World } from '../../src/career/world'
 import type { Position } from '../../src/sim/types'
@@ -107,6 +103,15 @@ test('포지션 요청은 팀 사정을 본다: 그 자리에 나보다 나은 �
   expect(requestPosition(w, w.me.playerId, 'expand', 'LF').reason).toContain('2곳')
 })
 
+test('포지션 요청은 비시즌에 한 번. 거절된 요청은 세지 않는다', () => {
+  const w = newWorld(1); offseason(w)
+  me(w).posSkill!.LF = 10; me(w).posSkill!.RF = 45
+  expect(requestPosition(w, w.me.playerId, 'expand', 'LF').reason).toContain('기본기')
+  expect(requestPosition(w, w.me.playerId, 'expand', 'RF')).toEqual({ ok: true })
+  me(w).posSkill!['2B'] = 45
+  expect(requestPosition(w, w.me.playerId, 'expand', '2B').reason).toContain('이번 비시즌')
+})
+
 test('코치 의견: 핵심 능력이 내 평균보다 3 이상 높으면 잘 맞음, 낮으면 우려', () => {
   const w = newWorld(1)
   Object.assign(me(w).bat, { contact: 40, power: 60, eye: 50, speed: 50, fielding: 50, arm: 50 })
@@ -116,16 +121,9 @@ test('코치 의견: 핵심 능력이 내 평균보다 3 이상 높으면 잘 �
   expect(styleOpinion(w, 's5', 'balanced').tone).toBe('ok')
 })
 
-test('윈터미팅 주에 1축이 우려이고 잘 맞는 것이 있으면 코치가 권하고, 받아들이면 바뀐다', async () => {
-  const w = newWorld(1); offseason(w)
+test('1축이 우려이고 잘 맞는 것이 있으면 코치가 권한다', () => {
+  const w = newWorld(1)
   Object.assign(me(w).bat, { contact: 30, power: 70, eye: 50, speed: 50, fielding: 50, arm: 50 })
   me(w).batStyles = { ...me(w).batStyles, s1: 'contact' }
   expect(coachProposal(w)).toBe('power')
-  w.offseasonWeek = OFFSEASON.winter
-  const events = await advanceWeek(w, ruleDecisions)
-  const chat = w.me.chats!.find(c => c.topic === 'coach.style')!
-  expect(events.some(e => e.chat === chat.id && e.from === 'coach')).toBe(true)
-  answerChat(w, chat.id, 'accept')
-  expect(me(w).batStyles.s1).toBe('power')
-  expect(w.me.styleChanged.s1).toBe(true)
 })

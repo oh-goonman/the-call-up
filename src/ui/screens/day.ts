@@ -10,7 +10,7 @@ import { chatLine, TOPICS, type Chat } from '../../career/chat'
 import { changeStyle, dayBrief, requestRetire, type FastMode } from '../../career/career'
 import { faOffers, isFreeAgent, mustDecide } from '../../career/my-contract'
 import { requestPosition, requestRole } from '../../career/positions'
-import { styleOpinion } from '../../career/style-advice'
+import { coachProposal, styleOpinion } from '../../career/style-advice'
 import { OFFSEASON, POSITION_KO } from '../../career/rules'
 import { validateAction } from '../../career/training'
 import type { DayReport, MyGameReport } from '../../career/day'
@@ -69,6 +69,16 @@ function actOf(ctx: Ctx) {
 /** 비시즌 '이번 주' 항목에서 할 수 있는 일 */
 function weekControls(ctx: Ctx): HTMLElement {
   const doIt = actOf(ctx)
+  const w = ctx.world!, train = offTraining(w)
+  return h('div', {},
+    h('div', { className: 'row' }, '이번 주 훈련: ', ...TRAIN.map(k => h('button', { className: train.kind === k ? 'on' : '', disabled: ctx.ui.busy || validateAction(w, dayAction(k)) !== null, 'data-action': k, 'aria-pressed': String(train.kind === k),
+      onclick: () => { w.me.offTraining = dayAction(k); ctx.refresh() } }, ACTION_KO[k]))),
+    h('button', { className: 'danger', onclick: async () => { if (await ask('정말 은퇴할까요? 되돌릴 수 없습니다.', '은퇴')) doIt(() => { requestRetire(w); return '' }) } }, '은퇴'))
+}
+
+/** 비시즌 면담에서 요청하는 것. 누르지 않으면 지금 그대로고, 이미 쓴 칸은 '완료'로 잠근다 */
+function meetingControls(ctx: Ctx): HTMLElement {
+  const doIt = actOf(ctx)
   const w = ctx.world!, me = w.players[w.me.playerId]
   const isP = me.position === 'P'
   const axes = { ...AXIS_KO, s5: AXIS5_KO[isP ? 'pitch' : 'bat'] }
@@ -76,36 +86,45 @@ function weekControls(ctx: Ctx): HTMLElement {
   const table = { ...(isP ? PITCHER_STYLES : BATTER_STYLES), s4: MENTAL_STYLES } as unknown as Record<Axis, Record<string, { nameKo: string; descKo: string }>>
   // 옛 저장에서 고른 적 없는 4축과 투수 5축은 빈 값: '선택하세요'로 보인다(야수 5축의 빈 값은 밸런스형)
   const cur = { ...(isP ? me.pitchStyles! : me.batStyles), s4: w.me.careerStyle && w.me.careerStyle in MENTAL_STYLES ? w.me.careerStyle : '', s5: isP ? me.pitchStyles!.s5 ?? '' : me.batStyles.s5 ?? 'balanced' } as Record<Axis, string>
-  let axis: Axis = 's1', value = cur.s1, kind: 'change' | 'expand' = 'expand', pos: FieldPosition = 'C'
+  let axis: Axis = 's1', value = cur.s1, kind: 'keep' | 'change' | 'expand' = 'keep', pos: FieldPosition = 'C'
+  let role: 'starter' | 'reliever' = w.me.goal === 'reliever' ? 'reliever' : 'starter'
+  const current = role
   const sel = (name: string, opts: [string, string][], v: string, on: (x: string) => void) =>
     dropdown(name, opts.map(([value, label]) => ({ value, label })), v, on)
-  // 축을 바꾸면 값 목록만 갈아 끼운다
+  const button = (label: string, done: boolean, onclick: () => void) => h('button', { disabled: ctx.ui.busy || done, onclick }, done ? '완료' : label) as HTMLButtonElement
   // 고른 값에 대한 코치의 한마디. 멘탈은 말하지 않는다
   const opinion = h('p', { className: 'note' })
-  const say = () => { opinion.textContent = axis === 's4' ? '' : `코치: ${styleOpinion(w, axis, value).line}` }
+  const change = h('button', { onclick: () => doIt(() => { const r = changeStyle(w, axis, value); return r.ok ? axis === 's4' ? '멘탈을 바꿨습니다.' : '스타일을 바꿨습니다. 다음 시즌 초반 30일은 적응 기간입니다.' : r.reason ?? '바꿀 수 없습니다' }) }) as HTMLButtonElement
+  const say = () => {
+    opinion.textContent = axis === 's4' ? '' : `코치: ${styleOpinion(w, axis, value).line}`
+    const done = !!w.me.styleChanged[axis]
+    change.disabled = ctx.ui.busy || done; change.textContent = done ? '완료' : '바꾸기'
+  }
+  // 축을 바꾸면 값 목록만 갈아 끼운다
   const valueList = (): HTMLElement => dropdown('바꿀 스타일', Object.entries(table[axis]).map(([k, v]) => ({ value: k, label: v.nameKo, desc: v.descKo })), value = cur[axis], v => { value = v; say() })
-  let role: 'starter' | 'reliever' = w.me.goal === 'reliever' ? 'starter' : 'reliever'
   let valueSel = valueList()
   const axisSel = dropdown('바꿀 축', Object.keys(axes).map(k => ({ value: k, label: axes[k as Axis] })), axis, v => {
     axis = v as Axis
     const next = valueList(); valueSel.replaceWith(next); valueSel = next; say()
   })
   say()
-  const train = offTraining(w)
+  const roleButton = button('요청', !!w.me.roleAsked, () => doIt(() => { const r = requestRole(w, role); return r.ok ? '요청이 받아들여졌습니다.' : r.reason ?? '요청할 수 없습니다' }))
+  const posButton = button('요청', !!w.me.posAsked, () => doIt(() => { if (kind === 'keep') return ''; const r = requestPosition(w, w.me.playerId, kind, pos); return r.ok ? '요청이 받아들여졌습니다.' : r.reason ?? '요청할 수 없습니다' }))
+  roleButton.disabled ||= role === current
+  posButton.disabled = true
+  // 코치가 권할 만한 것이 있으면 먼저 말한다
+  const proposal = w.me.styleChanged.s1 ? null : coachProposal(w)
+  const named = proposal && (table.s1[proposal] as { nameKo: string }).nameKo
   return h('div', {},
-    h('div', { className: 'row' }, '이번 주 훈련: ', ...TRAIN.map(k => h('button', { className: train.kind === k ? 'on' : '', disabled: ctx.ui.busy || validateAction(w, dayAction(k)) !== null, 'data-action': k, 'aria-pressed': String(train.kind === k),
-      onclick: () => { w.me.offTraining = dayAction(k); ctx.refresh() } }, ACTION_KO[k]))),
-    w.offseasonWeek < OFFSEASON.camp ? h('div', { className: 'row styles' }, '플레이스타일 변경: ', axisSel, valueSel,
-      h('button', { onclick: () => doIt(() => { const r = changeStyle(w, axis, value); return r.ok ? axis === 's4' ? '멘탈을 바꿨습니다.' : '스타일을 바꿨습니다. 다음 시즌 초반 30일은 적응 기간입니다.' : r.reason ?? '바꿀 수 없습니다' }) }, '바꾸기')) : null,
-    w.offseasonWeek < OFFSEASON.camp ? opinion : null,
-    isP ? h('div', { className: 'row' }, '보직 요청: ',
-      sel('요청 보직', [['starter', '선발 투수'], ['reliever', '불펜 투수']], role, v => { role = v as typeof role }),
-      h('button', { onclick: () => doIt(() => { const r = requestRole(w, role); return r.ok ? '요청이 받아들여졌습니다.' : r.reason ?? '요청할 수 없습니다' }) }, '요청')) : null,
-    !isP ? h('div', { className: 'row' }, '포지션 요청: ',
-      sel('포지션 요청 종류', [['expand', '확대(연습)'], ['change', '변경']], kind, v => { kind = v as typeof kind }),
+    isP ? h('div', { className: 'row' }, '보직: ',
+      sel('요청 보직', [['starter', '선발 투수'], ['reliever', '불펜 투수']], role, v => { role = v as typeof role; roleButton.disabled = ctx.ui.busy || !!w.me.roleAsked || role === current }),
+      roleButton) : h('div', { className: 'row' }, '포지션: ',
+      sel('포지션 요청 종류', [['keep', '유지'], ['expand', '확대(연습)'], ['change', '변경']], kind, v => { kind = v as typeof kind; posButton.disabled = ctx.ui.busy || !!w.me.posAsked || kind === 'keep' }),
       sel('요청 포지션', FIELD.map(p => [p, POSITION_KO[p]]), pos, v => { pos = v as FieldPosition }),
-      h('button', { onclick: () => doIt(() => { const r = requestPosition(w, w.me.playerId, kind, pos); return r.ok ? '요청이 받아들여졌습니다.' : r.reason ?? '요청할 수 없습니다' }) }, '요청')) : null,
-    h('button', { className: 'danger', onclick: async () => { if (await ask('정말 은퇴할까요? 되돌릴 수 없습니다.', '은퇴')) doIt(() => { requestRetire(w); return '' }) } }, '은퇴'))
+      posButton),
+    named ? h('p', { className: 'note' }, `코치: ${AXIS_KO.s1}을(를) ${named}(으)로 바꿔 보는 것을 권합니다.`) : null,
+    h('div', { className: 'row styles' }, '플레이스타일: ', axisSel, valueSel, change),
+    opinion)
 }
 
 /** 지금 항목(또는 다시 읽는 끝난 항목)의 말하는 사람·내용·버튼 */
@@ -127,6 +146,7 @@ function itemPanel(ctx: Ctx, a: Agenda, item: AgendaItem): HTMLElement {
       case 'choice': return [answer(choice!.yes, 'yes', 'secondary'), answer('거절', 'no'), answer('나중에', 'later')]
       // 시즌 중 FA의 기한 마지막 날에는 넘길 수 없다
       case 'talk': return [mustDecide(w) ? null : answer('나중에', 'later')]
+      case 'offmeet': return [answer('면담 마치기', 'ok', 'secondary')]
       default: return [answer('확인', 'ok', 'secondary')]
     }
   }
@@ -145,6 +165,7 @@ function itemPanel(ctx: Ctx, a: Agenda, item: AgendaItem): HTMLElement {
     item.kind === 'training' && !current && a.action ? h('p', { className: 'note' }, `선택: ${ACTION_KO[a.action.kind]}`) : null,
     current && item.kind === 'training' ? trainingPicker(ctx, a) : null,
     current && item.kind === 'week' ? weekControls(ctx) : null,
+    current && item.kind === 'offmeet' ? meetingControls(ctx) : null,
     current ? h('div', { className: item.kind === 'chat' ? 'row list' : 'row' }, ...buttons()) : null)
 }
 

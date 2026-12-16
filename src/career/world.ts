@@ -119,6 +119,8 @@ export type MyState = {
   splits?: SeasonLine[]                    // 내 기록을 연도·구단·레벨별로 나눈 것(예전 저장에는 없음)
   aim?: Goal                                // 새 게임에서 고른 육성 지망. 첫 면담에서 감독이 따져 본다
   roleAsked?: true                          // 이번 비시즌에 보직 요청이 받아들여졌다
+  posAsked?: true                           // 이번 비시즌에 포지션 요청이 받아들여졌다
+  offMet?: true                             // 이번 비시즌의 면담을 마쳤다
   offTraining?: MyAction                   // 비시즌에 매주 하는 훈련
   spring?: StatLine                        // 올 스프링캠프 시범경기 내 기록
   intl?: IntlRecord[]                      // 참가한 국제전 성적(시즌·통산 기록에 넣지 않는다)

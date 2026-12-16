@@ -5,7 +5,6 @@ import { OFFSEASON } from './rules'
 import { MENTAL_STYLES } from './style'
 import { worldRng, type CareerStyle, type World } from './world'
 
-// chat.ts가 import한다. perf까지 도는 순환이 생기지 않게 가벼운 모듈만 가져온다
 export function changeStyle(world: World, axis: 's1' | 's2' | 's3' | 's4' | 's5', value: string): { ok: boolean; reason?: string } {
   if (world.phase !== 'offseason' || world.offseasonWeek >= OFFSEASON.camp) return { ok: false, reason: '플레이스타일은 스프링캠프 시작 전까지만 바꿀 수 있습니다' }
   if (world.me.styleChanged[axis]) return { ok: false, reason: '이번 비시즌에 이미 이 축을 바꿨습니다' }
