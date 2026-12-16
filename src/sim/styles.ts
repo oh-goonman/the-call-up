@@ -26,9 +26,9 @@ export const BATTER_STYLES: Table<BatterStyles> = {
     power: { nameKo: '장타형', descKo: '큰 스윙으로 담장을 노리는 타자', originalKo: '장타·배럴 생산형', ratings: { power: 8, contact: -8 },
       dist: { GB: 0.37, LD: 0.2, FB: 0.33, PU: 0.1, pull: 0.48 } },
     contact: { nameKo: '컨택형', descKo: '공을 정확히 맞혀 사방으로 보내는 타자', originalKo: '컨택·스프레이 히터형', ratings: { contact: 8, power: -8 },
-      dist: { GB: 0.45, LD: 0.24, FB: 0.24, PU: 0.07, pull: 0.32 } },
+      dist: { GB: 0.45, LD: 0.24, FB: 0.24, PU: 0.07, pull: 0.32 }, pa: { bb: 0.93 } },
     eye: { nameKo: '선구안형', descKo: '공을 끝까지 보고 고르는 타자', originalKo: '선구안·커트 특화형', ratings: { eye: 8, power: -4, speed: -4 },
-      pa: { bb: 1.15, k: 0.95, pitches: 1.1 } },
+      pa: { bb: 1.2, k: 0.95, pitches: 1.1 } },
     gap: { nameKo: '갭히터', descKo: '낮고 빠른 타구로 외야 사이를 가르는 타자', originalKo: '라인드라이브·갭 히터형', ratings: { contact: -1, power: -1, eye: -1, speed: 8, fielding: -3, arm: -2 },
       dist: { GB: 0.41, LD: 0.25, FB: 0.27, PU: 0.07, pull: 0.38 }, pa: { hr: 0.95 } },
     glove: { nameKo: '수비요정', descKo: '타격보다 철벽 수비로 팀을 지킵니다', originalKo: '수비·어깨 특화형', ratings: { fielding: 3, arm: 1, power: -2, contact: -1, eye: -1 },
@@ -59,9 +59,9 @@ export const BATTER_STYLES: Table<BatterStyles> = {
 
 export const PITCHER_STYLES: Table<PitcherStyles> = {
   s1: {
-    power: { nameKo: '파워피처', descKo: '강속구로 타자를 힘으로 누릅니다', originalKo: '강속구 압도형', ratings: { velocity: 8, stuff: 4, control: -8, movement: -4 },
+    power: { nameKo: '파워피처', descKo: '강속구로 타자를 힘으로 누릅니다', originalKo: '강속구 압도형', ratings: { velocity: 8, stuff: 4, control: -8, movement: -4 }, pa: { bb: 1.05 },
       dist: { GB: 0.37, LD: 0.21, FB: 0.32, PU: 0.1, pull: 0.4 } },
-    command: { nameKo: '제구파', descKo: '원하는 곳에 던지는 투수', originalKo: '무브먼트·제구형', ratings: { control: 8, movement: 8, velocity: -8, stamina: -8 } },
+    command: { nameKo: '제구파', descKo: '원하는 곳에 던지는 투수', originalKo: '무브먼트·제구형', ratings: { control: 8, movement: 8, velocity: -8, stamina: -8 }, pa: { bb: 0.93 } },
     funky: { nameKo: '변칙파', descKo: '낯선 폼과 타이밍으로 타자를 흔듭니다', originalKo: '변칙·타이밍 뺏기형', ratings: { movement: 4, velocity: -4 }, pa: { weak: 1.2 } },
     groundball: { nameKo: '땅볼형', descKo: '낮게 던져 땅볼을 끌어냅니다', originalKo: '땅볼 유도형', ratings: { movement: 8, stuff: -4, velocity: -4 },
       dist: { GB: 0.51, LD: 0.2, FB: 0.22, PU: 0.07, pull: 0.4 }, pa: { hr: 0.9, weak: 1.1 } },
@@ -85,7 +85,7 @@ export const PITCHER_STYLES: Table<PitcherStyles> = {
     calculated: { nameKo: '계산형', descKo: '실점을 줄이는 길을 따져 가며 던집니다', originalKo: '최소 실점·계산적 승부형', clutch: { bb: 1.1, hr: 0.9, hard: 0.95 } },
   },
   s5: {
-    fastball: { nameKo: '패스트볼 계열', descKo: '직구와 그 변형을 주무기로 삼습니다', originalKo: '삼진↑ · 피홈런↑', pa: { k: 1.07, hr: 1.1 } },
+    fastball: { nameKo: '패스트볼 계열', descKo: '직구와 그 변형을 주무기로 삼습니다', originalKo: '삼진↑ · 피홈런↑', pa: { k: 1.07, hr: 1.12 } },
     breaking: { nameKo: '브레이킹볼 계열', descKo: '슬라이더·커브 같은 휘는 공을 주무기로 삼습니다', originalKo: '승부처 삼진↑ · 볼넷과 부상↑', pa: { bb: 1.11 }, clutch: { k: 1.12 }, injury: 1.15 },
     offspeed: { nameKo: '오프스피드 계열', descKo: '체인지업 같은 느린 공을 주무기로 삼습니다', originalKo: '빗맞은 타구↑ 타순이 돌아도 강함 · 삼진↓', pa: { weak: 1.12, k: 0.93 } },
     sinker: { nameKo: '싱커·스플리터 계열', descKo: '홈플레이트 앞에서 뚝 떨어지는 공을 주무기로 삼습니다', originalKo: '빗맞은 타구↑ · 피홈런↓ · 볼넷과 부상↑', pa: { weak: 1.06, hr: 0.9, bb: 1.06 }, injury: 1.1 },

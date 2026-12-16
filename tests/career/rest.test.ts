@@ -46,5 +46,5 @@ test('빠르게 넘길 때 피로가 70 이상이면 훈련 대신 쉰다', asyn
   w.me.routine = { gameDay: { kind: 'batting' }, offDay: { kind: 'batting' } }
   st.fatigue = 80
   await fastForward(w, 'nextGame', ruleDecisions)
-  expect(st.fatigue).toBeLessThan(55)
+  expect(st.fatigue).toBeLessThan(60) // 쉬지 않고 훈련했으면 80을 넘는다
 })

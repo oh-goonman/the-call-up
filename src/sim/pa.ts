@@ -68,8 +68,12 @@ export function resolvePa(ctx: PaContext, rng: Rng): PaResult {
   const inPlay = Math.min(0.95, (1 - k - bb - hbp) * mult('inPlay'))
   const scale = (1 - hbp - inPlay) / (k + bb)
   k *= scale; bb *= scale
+  // 구속은 구위와 묶인 몫에 더해 삼진에 한 번 더 작게 얹는다. 늘어난 만큼은 인플레이에서 뺀다
+  const heat = Math.min(k * Math.exp((pit('velocity') - 50) / 400), 1 - hbp - bb)
+  const bip = inPlay + k - heat
+  k = heat
 
-  const first = draw(rng, { K: k, BB: bb, HBP: hbp, BIP: inPlay })
+  const first = draw(rng, { K: k, BB: bb, HBP: hbp, BIP: bip })
   if (first !== 'BIP') return { outcome: first, bbType: null, quality: null, pitches: pitches(PITCHES_BY_OUTCOME[first]) }
 
   // 2단계: 타구 종류
@@ -78,7 +82,9 @@ export function resolvePa(ctx: PaContext, rng: Rng): PaResult {
     [t, (ctx.batter.dist[t] * ctx.pitcher.dist[t]) / LEAGUE.dist[t]])) as Record<BattedBallType, number>)
 
   // 3단계: 타구 질
-  const edge = Math.exp((bat('power') - (pit('stuff') + pit('movement')) / 2) / 50)
+  // 파워는 강한 타구(안타)보다 홈런 쪽에 크게 건다
+  const edge = Math.exp((bat('power') - 50) / 100 - ((pit('stuff') + pit('movement')) / 2 - 50) / 50)
+  const longBall = Math.exp((bat('power') - 50) / 45)
   let weakMult = mult('weak')
   if (ctx.pitcher.pitchStyles!.s1 === 'funky' && ctx.timesFaced >= 3) weakMult = (weakMult / 1.2) * 1.05
   let hardMult = mult('hard')
@@ -92,9 +98,9 @@ export function resolvePa(ctx: PaContext, rng: Rng): PaResult {
   // 결과
   const cell = HIT_TABLE[bbType][quality]
   const result = (outcome: PaOutcome): PaResult => ({ outcome, bbType, quality, pitches: pitches(PITCHES_BY_OUTCOME.BIP) })
-  if (rng.next() < cell.hr * hrMultiplier(ctx.weather) * mult('hr') * env.hr) return result('HR')
-  let hitP = cell.hit * (1 - 0.003 * (ctx.defenseFielding - 50)) * mult('hit') * env.hit
-  if (bbType === 'GB' && (quality === 'weak' || quality === 'medium') && bat('speed') >= 60) hitP += (bat('speed') - 60) * 0.004
+  if (rng.next() < cell.hr * longBall * hrMultiplier(ctx.weather) * mult('hr') * env.hr) return result('HR')
+  let hitP = cell.hit * (1 - 0.003 * (ctx.defenseFielding - 50)) * (1 + 0.0032 * (bat('contact') - 50)) * mult('hit') * env.hit
+  if (bbType === 'GB' && (quality === 'weak' || quality === 'medium')) hitP += (bat('speed') - 50) * 0.002 // 내야 안타
   if (rng.next() >= hitP) return result('OUT')
   if (rng.next() >= Math.min(1, cell.xbh * env.xbh)) return result('1B')
   return result(rng.next() < cell.triple ? '3B' : '2B')

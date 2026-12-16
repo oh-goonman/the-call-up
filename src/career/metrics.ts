@@ -97,7 +97,7 @@ export function metricSheet(s: StatLine, pitcher: boolean, base: Baseline, pos =
     ['ISO', rate(totalBases(b) - b.h, b.ab)], ['BABIP', rate(b.h - b.hr, b.ab - b.k - b.hr + b.sf)], ['BB%', pct(b.bb, b.pa)], ['K%', pct(b.k, b.pa)], ['BB/K', per(b.bb, b.k)],
     ['SB%', pct(b.sb, b.sb + b.cs)], ['wOBA', obpDen(b) ? f3(w) : '-'], ['wRC+', b.pa ? Math.round(Math.max(0, ((w - base.woba) / 1.25 + 0.115) / 0.115 * 100)) : '-'],
     ['Hard%', pct(n(b.hard), types)], ['GB%', pct(n(b.gb), types)], ['LD%', pct(n(b.ld), types)],
-    ['RISP', rate(n(b.rh), n(b.rab))], ['vsL', rate(n(b.lh), n(b.lab))], ['vsR', rate(b.h - n(b.lh), n(b.lab) ? b.ab - n(b.lab) : 0)], ['GIDP', n(b.gidp)], ['E', n(b.e)], ['FPCT', rate(s.field - n(b.e), s.field)],
+    ['RISP', rate(n(b.rh), n(b.rab))], ['vsL', rate(n(b.lh), n(b.lab))], ['vsR', rate(b.h - n(b.lh), n(b.lab) ? b.ab - n(b.lab) : 0)], ['GIDP', n(b.gidp)], ['E', n(b.e)], ['FPCT', rate(s.field - n(b.e), s.field)], ['AST', n(b.ast)], ['RTO%', rate(n(b.csA), n(b.csA) + n(b.sbA))],
     ['WAR', war(s, false, base, pos).toFixed(1)],
   ]
 }
