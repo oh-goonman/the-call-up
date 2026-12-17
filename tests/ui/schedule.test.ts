@@ -93,7 +93,7 @@ test('결과: 내 팀 점수가 앞, 점수를 남기지 않은 옛 기록은 �
 })
 test('치른 경기는 점수를 내 팀 기준으로 남긴다', async () => {
   const w = world()
-  for (let i = 0; i < 5 && !w.me.log?.length; i++) await stepDay(w, { kind: 'rest' }, ruleDecisions, { fast: true })
-  const [mine, theirs] = w.me.log![0].score!
+  for (let i = 0; i < 10 && !w.me.log?.some(l => l.score); i++) await stepDay(w, { kind: 'rest' }, ruleDecisions, { fast: true })
+  const [mine, theirs] = w.me.log!.find(l => l.score)!.score!
   expect(mine).not.toBe(theirs)
 })

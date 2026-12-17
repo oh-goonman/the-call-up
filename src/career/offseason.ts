@@ -265,8 +265,8 @@ function startNextSeason(world: World): void {
   const rng = worldRng(world)
   world.year++; world.dayIndex = 0; world.phase = 'season'; world.offseasonWeek = 0
   world.scheduleSeed = Math.floor(rng.next() * 2 ** 32) >>> 0
-  world.calendar = 2
-  world.schedule = buildSchedule(createRng(world.scheduleSeed), 2, world.year)
+  world.calendar = 3
+  world.schedule = buildSchedule(createRng(world.scheduleSeed), 3, world.year)
   for (const k of Object.keys(world.standings)) world.standings[k] = { w: 0, l: 0, rs: 0, ra: 0 }
   // 지난 시즌 점수는 다음 시즌 평가에 30% 섞는다
   const scores: Record<string, number> = {}

@@ -196,7 +196,7 @@ export type World = {
   stats: Record<string, StatLine>
   makeups: Record<number, ScheduledGame[]>
   madeUp?: Record<number, ScheduledGame[]> // 올해 치른 순연·이어하기 경기(일정 화면용)
-  calendar?: 2                             // 일정·우천 규칙. 옛 저장은 다음 시즌부터 붙는다
+  calendar?: 2 | 3                          // 일정·우천 규칙. 옛 저장은 다음 시즌부터 붙는다
   me: MyState
   draftOrder: string[]                     // 30개 팀 id, 지명 순서
   freeAgents: string[]                     // 자유계약 풀(어느 클럽에도 속하지 않은 선수 id)
@@ -388,7 +388,7 @@ export function createWorld(input: { seed: number; me: MyPlayerInput; teamId?: s
       metTeam: team.id, peak: level, agent, talks: [], entry, earningsK: Math.round(entry.bonusK * (1 - agent.feePct / 100)), payments: [], seasonContract: null, extensionAsked: 0, freeAgent: false, choice: null,
     },
     draftOrder, freeAgents: [], waivers: [], npcs: {}, postseason: null, allStars: null, lastAwards: null, extraPicks: [], cbtPenalty: [], qoK: 0, news: [],
-    calendar: 2, schedule: buildSchedule(createRng(scheduleSeed), 2, 2027),
+    calendar: 3, schedule: buildSchedule(createRng(scheduleSeed), 3, 2027),
   }
   const club = teamDisplayName(team.id, level)
   addNews(world, entry.kind === 'draft' ? `${club}에 전체 ${entry.pick}순위(${entry.round}라운드)로 지명되어 입단했습니다`

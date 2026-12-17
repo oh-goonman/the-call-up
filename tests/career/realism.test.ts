@@ -52,7 +52,7 @@ test('새 일정의 마이너 순연은 같은 상대를 다시 만나는 날에
 
 test('저장을 불러와도 새 일정이 같다', () => {
   const w = newWorld(1)
-  expect(w.calendar).toBe(2)
+  expect(w.calendar).toBe(3)
   const r = fromJson(toJson(w))
   expect(r.ok && r.world.schedule).toEqual(w.schedule)
 })
