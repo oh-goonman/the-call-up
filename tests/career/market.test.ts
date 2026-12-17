@@ -2,7 +2,7 @@ import { TEAMS } from '../../src/data/teams'
 import { marketValue, payroll, cbtTax, payrollRoom, salaryOf, teamBudget } from '../../src/career/market'
 import { overall } from '../../src/career/overall'
 import { isUtility } from '../../src/career/generate'
-import { AGE_DECLINE_PER_YEAR, AGE_DECLINE_START, MARKET_BASE_OVERALL, MARKET_CAP_K, MARKET_K, MINOR_LEVEL_SALARY_K, MIN_SALARY_K, TEAM_BUDGET_BASE_K, TEAM_BUDGET_SPREAD, UTILITY_BONUS } from '../../src/career/rules'
+import { AGE_DECLINE_PER_YEAR, AGE_DECLINE_START, MARKET_BASE_OVERALL, MARKET_CAP_K, MARKET_EXP, MARKET_K, MINOR_LEVEL_SALARY_K, MIN_SALARY_K, TEAM_BUDGET_BASE_K, TEAM_BUDGET_SPREAD, UTILITY_BONUS } from '../../src/career/rules'
 import { newWorld } from './fixtures'
 import { clubOf, type World } from '../../src/career/world'
 import type { Level } from '../../src/data/teams'
@@ -18,13 +18,13 @@ function forge(w: W, r: number, age: number, util = false): string {
   return id
 }
 const expected = (s: number, age: number) =>
-  Math.round(Math.min(MARKET_CAP_K, MIN_SALARY_K + MARKET_K * Math.max(0, s) ** 2) * Math.max(0.2, 1 - AGE_DECLINE_PER_YEAR * Math.max(0, age - AGE_DECLINE_START)))
+  Math.round(Math.min(MARKET_CAP_K, MIN_SALARY_K + MARKET_K * Math.max(0, s) ** MARKET_EXP) * Math.max(0.2, 1 - AGE_DECLINE_PER_YEAR * Math.max(0, age - AGE_DECLINE_START)))
 
 describe('marketValue', () => {
-  it('overall 70 선수는 공식값(56,420)이고 범위 50,000~65,000 안', () => {
+  it('overall 70 선수는 공식값(약 56,000)이고 범위 50,000~65,000 안', () => {
     const w = newWorld(), id = forge(w, 70, 28)
     expect(overall(w.players[id])).toBeCloseTo(70)
-    expect(marketValue(w, id)).toBe(MIN_SALARY_K + MARKET_K * (70 - MARKET_BASE_OVERALL) ** 2)
+    expect(marketValue(w, id)).toBe(Math.round(MIN_SALARY_K + MARKET_K * (70 - MARKET_BASE_OVERALL) ** MARKET_EXP))
     expect(marketValue(w, id)).toBeGreaterThan(50000)
     expect(marketValue(w, id)).toBeLessThan(65000)
   })
@@ -53,7 +53,7 @@ describe('marketValue', () => {
     expect(at(AGE_DECLINE_START + 1)).toBeLessThan(at(AGE_DECLINE_START))
     expect(at(38)).toBe(expected(22, 38))
     expect(at(38)).toBeLessThan(at(28))
-    const base = MIN_SALARY_K + MARKET_K * 22 ** 2
+    const base = MIN_SALARY_K + MARKET_K * 22 ** MARKET_EXP
     expect(at(80)).toBe(Math.round(base * 0.2))
     expect(at(120)).toBe(Math.round(base * 0.2))
   })

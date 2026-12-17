@@ -5,7 +5,7 @@ import { isUtility } from './generate'
 import { perfBonus } from './perf'
 import { overall } from './overall'
 import {
-  AGE_DECLINE_PER_YEAR, AGE_DECLINE_START, CBT_TAX_RATE, CBT_THRESHOLD_K, MARKET_BASE_OVERALL, MARKET_CAP_K, MARKET_K, MINOR_LEVEL_SALARY_K, MINOR_SALARY_K, MIN_SALARY_K,
+  AGE_DECLINE_PER_YEAR, AGE_DECLINE_START, CBT_TAX_RATE, CBT_THRESHOLD_K, MARKET_BASE_OVERALL, MARKET_CAP_K, MARKET_EXP, MARKET_K, MINOR_LEVEL_SALARY_K, MINOR_SALARY_K, MIN_SALARY_K,
   TEAM_BUDGET_BASE_K, TEAM_BUDGET_SPREAD, UTILITY_BONUS,
 } from './rules'
 import { clubKey, type World } from './world'
@@ -25,7 +25,7 @@ export function salaryOf(world: World, id: string): number {
 export function marketValue(world: World, id: string): number {
   const p = world.players[id]
   const s = overall(p) + perfBonus(world, id) + (isUtility(p) ? UTILITY_BONUS : 0) - MARKET_BASE_OVERALL
-  const base = MIN_SALARY_K + MARKET_K * Math.max(0, s) ** 2
+  const base = MIN_SALARY_K + MARKET_K * Math.max(0, s) ** MARKET_EXP
   const age = Math.max(0.2, 1 - AGE_DECLINE_PER_YEAR * Math.max(0, p.age - AGE_DECLINE_START))
   return Math.max(MIN_SALARY_K, Math.round(Math.min(MARKET_CAP_K, base) * age))
 }

@@ -72,7 +72,7 @@ describe('teamCap 예산', () => {
   it('예산을 넘긴 팀은 평범한 선수에게 FA 제안이 없고(현 소속 포함), 최상급에게는 넘겨서라도 제안한다', () => {
     const { w, me, t } = setup(1, 'fa')
     overBudget(w)
-    expect(teamCap(w, t, 'fa')!.salaryK).toBeGreaterThanOrEqual(marketValue(w, me) * 0.7)
+    expect(teamCap(w, t, 'fa')!.salaryK).toBeGreaterThanOrEqual(Math.floor(marketValue(w, me) * 0.7))
     const bat = w.players[me].bat
     for (const k of Object.keys(bat) as (keyof typeof bat)[]) bat[k] = 58
     expect(marketValue(w, me)).toBeLessThan(FA_STAR_VALUE_K)
@@ -83,7 +83,7 @@ describe('teamCap 예산', () => {
     const { w, me, t } = setup(1, 'fa')
     w.players[me].position = 'DH'
     const cap = teamCap(w, t === 'NYY' ? 'BOS' : 'NYY', 'fa')!
-    expect(cap.salaryK).toBeGreaterThanOrEqual(marketValue(w, me) * 0.7)
+    expect(cap.salaryK).toBeGreaterThanOrEqual(Math.floor(marketValue(w, me) * 0.7))
   })
 })
 

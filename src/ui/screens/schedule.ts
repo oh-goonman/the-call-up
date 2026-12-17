@@ -22,7 +22,7 @@ export function renderSchedule(ctx: Ctx): HTMLElement {
   const box = table(['날짜', '상대', '장소', '결과', '출전', '기록'], rows.map(r => [
     r.today ? `${r.date} 오늘` : r.date,
     r.opponents.length ? each(r, o => withEmblem(o.teamId, name(o.teamId))) : r.note,
-    each(r, o => `${o.home ? '홈' : '원정'}${o.rain ? '(우천 순연)' : o.suspended ? '(서스펜디드)' : o.resume ? '(이어하기)' : o.makeup ? '(순연 경기)' : ''}`),
+    each(r, o => `${o.home ? '홈' : '원정'}${o.tie ? ` · ${o.tie}` : ''}${o.rain ? '(우천 순연)' : o.suspended ? '(서스펜디드)' : o.resume ? '(이어하기)' : o.makeup ? '(순연 경기)' : ''}`),
     r.result, r.appearance, r.record,
   ]))
   const today = box.querySelectorAll('tbody tr')[rows.findIndex(r => r.today)] as HTMLElement | undefined

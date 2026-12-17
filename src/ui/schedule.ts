@@ -1,18 +1,23 @@
 import { pastRainouts } from '../career/day'
 import { dateOfDay, weatherFor, type ScheduledGame } from '../career/schedule'
 import { POSITION_KO } from '../career/rules'
-import type { Level } from '../data/teams'
+import { teamById, type Level } from '../data/teams'
 import type { GameEntry, World } from '../career/world'
 import { formatBatLine, formatPitchLine } from './format'
 
 export type ScheduleRow = {
   day: number; date: string; past: boolean; today: boolean
-  opponents: { teamId: string; home: boolean; makeup: boolean; rain: boolean; suspended: boolean; resume: boolean }[]
+  opponents: { teamId: string; home: boolean; makeup: boolean; rain: boolean; suspended: boolean; resume: boolean; tie: '' | '지구' | '리그' | '인터리그' }[]
   note: string                // 상대가 없는 날의 설명
   appearance: string; record: string; result: string
 }
 
 const WEEKDAY = '일월화수목금토'
+
+const tieOf = (mine: string, other: string): '지구' | '리그' | '인터리그' => {
+  const a = teamById(mine), b = teamById(other)
+  return a.league !== b.league ? '인터리그' : a.division === b.division ? '지구' : '리그'
+}
 
 const result = ([mine, theirs]: [number, number]): string => `${mine > theirs ? '승' : mine < theirs ? '패' : '무'} ${mine}:${theirs}`
 
@@ -44,7 +49,7 @@ export function scheduleRows(world: World, month: number): ScheduleRow[] {
     const weekday = WEEKDAY[new Date(Date.UTC(world.year, d.month - 1, d.dom)).getUTCDay()]
     return [{
       day, date: `${d.month}월 ${d.dom}일 (${weekday})`, past, today: world.phase === 'season' && day === world.dayIndex,
-      opponents: games.map(({ g, makeup, rain, suspended }) => ({ teamId: g.home === teamId ? g.away : g.home, home: g.home === teamId, makeup, rain, suspended, resume: !!g.resume })),
+      opponents: games.map(({ g, makeup, rain, suspended }) => ({ teamId: g.home === teamId ? g.away : g.home, home: g.home === teamId, makeup, rain, suspended, resume: !!g.resume, tie: level === 'MLB' ? tieOf(teamId, g.home === teamId ? g.away : g.home) : '' })),
       note: games.length ? '' : d.kind === 'allstar' ? '올스타 휴식' : world.calendar && level !== 'MLB' ? '휴식일' : d.kind === 'off' ? '이동일' : '경기 없음',
       appearance: log.map(appearance).join(' / '),
       result: log.flatMap(e => e.score ? [result(e.score)] : []).join(' / '),

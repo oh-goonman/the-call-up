@@ -5,7 +5,7 @@ import { entryFor } from './draft'
 import { LEVEL_MEAN } from './generate'
 import { teamBudget } from './market'
 import { overall } from './overall'
-import { INTL_BONUS_MAX_K, INTL_BONUS_MIN_K, MARKET_BASE_OVERALL, MARKET_CAP_K, MARKET_K, MIN_SALARY_K, postingYears, TEAM_BUDGET_BASE_K, TEAM_BUDGET_SPREAD } from './rules'
+import { INTL_BONUS_MAX_K, INTL_BONUS_MIN_K, MARKET_BASE_OVERALL, MARKET_CAP_K, MARKET_EXP, MARKET_K, MIN_SALARY_K, postingYears, TEAM_BUDGET_BASE_K, TEAM_BUDGET_SPREAD } from './rules'
 import type { MyPlayerInput } from './generate'
 import { buildLeague, clubKey, type ClubKey, type Entry, type World } from './world'
 import { clamp } from '../util'
@@ -50,7 +50,7 @@ export function offersFor(seed: number, me: Player, entry: Entry, level: Level, 
     const worth = (1 + 0.25 * t.money) * (1 + 0.1 * t.need) * (0.9 + 0.2 * rng.next())
     const major = posting && Math.round(overall(me)) >= (t.rival ?? 0)
     const bonusK = major ? 0 : entry.bonusK && Math.round(clamp(entry.bonusK * worth, INTL_BONUS_MIN_K, INTL_BONUS_MAX_K))
-    const salary = MIN_SALARY_K + MARKET_K * Math.max(0, overall(me) - MARKET_BASE_OVERALL) ** 2
+    const salary = MIN_SALARY_K + MARKET_K * Math.max(0, overall(me) - MARKET_BASE_OVERALL) ** MARKET_EXP
     const terms = !posting ? {} : major ? { level: 'MLB' as const, salaryK: Math.round(clamp(salary * worth, MIN_SALARY_K, MARKET_CAP_K)), years: postingYears(me.age) } : { level: 'AAA' as const }
     out.push({ ...terms, teamId: t.teamId, bonusK, rank: ranked.indexOf(t.teamId) + 1, bat: Math.round(bats.get(t.teamId)!), arm: Math.round(arms.get(t.teamId)!), rival: t.rival })
   }
