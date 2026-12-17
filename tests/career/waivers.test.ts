@@ -119,7 +119,8 @@ describe('resolveWaivers', () => {
     const to = r.claimed[0].to
     expect(clubOf(w, id)).toBe(clubKey(to, 'AAA'))
     expect(w.forty[to]).toContain(id)
-    expect(clubOf(w, so)).toBe(clubKey('NYY', 'AAA'))
+    expect(w.freeAgents).toContain(so) // 청구 팀이 밀려난 약한 선수를 방출한다
+    expect(w.status[so].faFrom).toBe(to)
     expect(rosterProblems(w)).toEqual([])
   })
   it('청구 없음 -> outright', () => {

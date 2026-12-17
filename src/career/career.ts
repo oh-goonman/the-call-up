@@ -340,6 +340,7 @@ export async function stepDay(world: World, action: MyAction, decisions: Decisio
     const tax = cbtTax(world, me.teamId)
     if (tax > 0) { note('news', `사치세: ${Math.round(tax / 10)}만 달러`); notMine(events) }
     settleSeason(world)
+    world.cash = {}; world.retained = (world.retained ?? []).filter(id => world.status[id]?.contract?.retained)
     world.draftOrder = nextDraftOrder(world)
     note('phase', '시즌이 모두 끝났습니다. 비시즌에 들어갑니다')
   }

@@ -36,14 +36,27 @@ export function teamBudget(world: World, teamId: string): number {
   return TEAM_BUDGET_BASE_K * (1 + TEAM_BUDGET_SPREAD * u)
 }
 
-export const payroll = (world: World, teamId: string): number => world.forty[teamId].reduce((s, id) => s + salaryOf(world, id), 0)
+/** 팀이 그 선수의 연봉에서 내는 비율. 다른 팀이 일부를 부담하면 그만큼 준다. */
+const shareOf = (world: World, teamId: string, id: string): number => {
+  const r = world.status[id].contract?.retained
+  return r && r.teamId !== teamId ? 1 - r.pct : 1
+}
+
+/** 트레이드로 보내고도 계속 내는 연봉(K$). 선수가 지금 그 팀 40인에 있으면 이미 전액이 잡혀 있다. */
+const retainedPaid = (world: World, teamId: string): number => (world.retained ?? []).reduce((s, id) => {
+  const c = world.status[id]?.contract
+  return c?.retained?.teamId === teamId && c.yearsLeft > 0 && !world.forty[teamId].includes(id) ? s + Math.round(c.salaryK * c.retained.pct) : s
+}, 0)
+
+export const payroll = (world: World, teamId: string): number => world.forty[teamId].reduce((s, id) => s + Math.round(salaryOf(world, id) * shareOf(world, teamId, id)), 0) + retainedPaid(world, teamId)
 
 /** 사치세 기준 총액: 지급 유예분은 현재 가치로 센다. */
 export const cbtPayroll = (world: World, teamId: string): number => Math.round(world.forty[teamId].reduce((s, id) => {
   const c = world.status[id].contract
-  return s + salaryOf(world, id) * (c?.deferPct ? 1 - c.deferPct * (1 - deferDiscount(c.yearsLeft)) : 1)
-}, 0))
+  return s + salaryOf(world, id) * shareOf(world, teamId, id) * (c?.deferPct ? 1 - c.deferPct * (1 - deferDiscount(c.yearsLeft)) : 1)
+}, 0) + retainedPaid(world, teamId))
 
 export const cbtTax = (world: World, teamId: string): number => Math.round(Math.max(0, cbtPayroll(world, teamId) - CBT_THRESHOLD_K) * CBT_TAX_RATE)
 
-export const payrollRoom = (world: World, teamId: string): number => teamBudget(world, teamId) - payroll(world, teamId) - cbtTax(world, teamId)
+/** 예산 여유. 트레이드로 받은 현금은 더하고 준 현금은 뺀다. */
+export const payrollRoom = (world: World, teamId: string): number => teamBudget(world, teamId) - payroll(world, teamId) - cbtTax(world, teamId) + (world.cash?.[teamId] ?? 0)

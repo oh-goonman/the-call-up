@@ -87,8 +87,12 @@ describe('runTrades', () => {
     expect(new Set(teams).size).toBe(teams.length)
     for (const { a, b } of r) {
       const x = teamOf(before, a), y = teamOf(before, b)
-      expect(teamValue(before, x, b) - teamValue(before, x, a)).toBeGreaterThanOrEqual(TRADE_MARGIN)
-      if (!Object.keys(w.pickOwners ?? {}).length) expect(teamValue(before, y, a) - teamValue(before, y, b)).toBeGreaterThanOrEqual(TRADE_MARGIN) // 지명권이 얹히면 pick-trade.test가 본다
+      // 지명권·연봉 분담·현금·유망주가 얹힌 거래는 선수 값만으로 마진을 보지 않는다(pick-trade·package-trade 테스트가 본다)
+      const extras = Object.keys(w.pickOwners ?? {}).length > 0 || (w.retained ?? []).length > 0 || Object.keys(w.cash ?? {}).length > 0 || w.news.some(n => n.text.includes('유망주'))
+      if (!extras) {
+        expect(teamValue(before, x, b) - teamValue(before, x, a)).toBeGreaterThanOrEqual(TRADE_MARGIN)
+        expect(teamValue(before, y, a) - teamValue(before, y, b)).toBeGreaterThanOrEqual(TRADE_MARGIN)
+      }
       expect(teamOf(w, a)).toBe(y); expect(teamOf(w, b)).toBe(x)
     }
     expect(rosterProblems(w)).toEqual([])

@@ -26,7 +26,7 @@ export function releaseToPool(world: World, teamId: string, id: string): void {
   if (id === world.me.playerId) throw new Error('내 선수는 방출할 수 없습니다')
   const lv = LEVELS.findIndex(l => world.clubs[clubKey(teamId, l)].includes(id))
   if (lv < 0) throw new Error(`${teamId} 클럽에 없는 선수입니다: ${id}`)
-  const p = world.players[id], st = world.status[id], pitcher = p.position === 'P'
+  const p = world.players[id], st = world.status[id]
   const wasIl = st.il !== null
   const club = world.clubs[clubKey(teamId, LEVELS[lv])]
   club.splice(club.indexOf(id), 1)
@@ -35,11 +35,15 @@ export function releaseToPool(world: World, teamId: string, id: string): void {
   st.il = null; st.contract = null; delete st.rule5
   st.faFrom = teamId; delete st.faTo
   world.freeAgents.push(id)
-  if (wasIl) return // IL 자리는 현역 26명에 영향이 없다
-  const rng = worldRng(world)
+  if (!wasIl) fillHole(world, teamId, lv, p.position) // IL 자리는 현역 26명에 영향이 없다
+}
+
+/** 레벨 `lv` 클럽에 생긴 빈 자리를 아래 레벨에서 연쇄로 메운다(맨 아래는 ROK 신인). */
+export function fillHole(world: World, teamId: string, lv: number, position: string): void {
+  const pitcher = position === 'P', rng = worldRng(world)
   for (let to = lv; to >= 0; ) {
-    if (to === 0) { addRookie(world, rng, teamId, p.position); return }
-    const up = bestBelow(world, teamId, to, pitcher, p.position)
+    if (to === 0) { addRookie(world, rng, teamId, position as never); return }
+    const up = bestBelow(world, teamId, to, pitcher, position)
     if (!up) throw new Error(`연쇄로 올릴 선수가 없습니다: ${teamId}`)
     const from = world.clubs[clubKey(teamId, LEVELS[up.level])]
     from.splice(from.indexOf(up.id), 1)
@@ -48,6 +52,36 @@ export function releaseToPool(world: World, teamId: string, id: string): void {
     to = up.level
   }
 }
+
+/**
+ * 선수 한 명을 다른 팀으로 보낸다(웨이버 청구·다대다 트레이드의 바탕). 선수는 자기 레벨 그대로 받는 팀에 들어가고,
+ * 받는 팀은 같은 레벨·같은 종류의 `out`(기본은 가장 약한 선수)을 방출해 FA 풀로 보낸다. 보내는 팀의 빈 자리는 아래에서 메운다.
+ * 칸 수는 두 팀 모두 그대로다.
+ */
+export function giftPlayer(world: World, from: string, id: string, to: string, out?: string, onForty?: boolean): string {
+  const lv = LEVELS.findIndex(l => world.clubs[clubKey(from, l)].includes(id))
+  if (lv < 0 || world.status[id].il) throw new Error('보낼 수 없는 선수입니다')
+  const level = LEVELS[lv], p = world.players[id]
+  const gone = out ?? replaceable(world, to, p.position, level)
+  const target = world.clubs[clubKey(to, level)], i = gone ? target.indexOf(gone) : -1
+  if (!gone || i < 0 || gone === world.me.playerId) throw new Error('받을 자리가 없습니다')
+  const src = world.clubs[clubKey(from, level)], wasForty = world.forty[from].includes(id)
+  src.splice(src.indexOf(id), 1)
+  removeFromForty(world, from, id)
+  fillHole(world, from, lv, p.position)
+  target[i] = id
+  removeFromForty(world, to, gone)
+  const so = world.status[gone]
+  so.il = null; so.contract = null; delete so.rule5; so.faFrom = to; delete so.faTo
+  world.waivers = world.waivers.filter(w => w.id !== gone)
+  world.freeAgents.push(gone)
+  if (onForty ?? (wasForty || level === 'MLB')) addToForty(world, to, id) // 40인 선수와 메이저 선수는 받는 팀의 40인에 들어간다
+  if (world.me.playerId === id) { world.me.teamId = to; world.me.teamSince = world.year + (world.phase === 'offseason' ? 1 : 0); world.me.pendingTrade = null }
+  return gone
+}
+
+/** 웨이버 청구: 청구 팀이 같은 종류의 약한 AAA 선수 `out`을 방출하고 그 자리에 `id`를 넣는다. */
+export const claimPlayer = (world: World, from: string, id: string, claimant: string, out: string): void => { giftPlayer(world, from, id, claimant, out, true) }
 
 /** 영입으로 나갈 선수: 같은 종류(야수는 같은 포지션) 비IL·비내 선수 중 평가(merit) 최저(동률 id). `level`을 주면 그 레벨 클럽에서만 찾는다. */
 export function replaceable(world: World, teamId: string, position: string, level?: Level, skip: Set<string> = new Set()): string | null {

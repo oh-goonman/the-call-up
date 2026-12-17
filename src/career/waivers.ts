@@ -2,7 +2,8 @@ import { merit } from './perf'
 import { teamDisplayName } from '../data/teams'
 import { retarget } from './my-contract'
 import { CLAIM_MARGIN, DFA_DAYS, OUTRIGHT_REFUSE_SERVICE } from './rules'
-import { addToForty, bestMinor, exchangeMlbAaa, isActiveMlb, removeFromForty, serviceYears, swapPlayers } from './roster'
+import { claimPlayer } from './freeagents'
+import { bestMinor, exchangeMlbAaa, isActiveMlb, removeFromForty, serviceYears } from './roster'
 import type { CareerEvent } from './events'
 import { addNews, clubKey, type Waiver, type World } from './world'
 import { refsOf } from './news'
@@ -46,8 +47,7 @@ export function resolveWaivers(world: World, o: { all?: boolean } = {}): { claim
     if (!world.players[w.id]) continue
     const c = claimants(world, w)
     if (c) {
-      swapPlayers(world, w.id, c.swapOut)
-      addToForty(world, c.claimant, w.id)
+      claimPlayer(world, w.teamId, w.id, c.claimant, c.swapOut)
       claimed.push({ id: w.id, to: c.claimant })
       if (w.id === world.me.playerId) { world.me.pendingOffer = null; world.me.pendingConsent = null; retarget(world) }
       else addNews(world, `웨이버 영입: ${teamDisplayName(w.teamId, 'MLB')} → ${teamDisplayName(c.claimant, 'MLB')} — ${world.players[w.id].name}`, 'transfer', false, { tag: '웨이버 영입', refs: refsOf(world, [w.id]) })

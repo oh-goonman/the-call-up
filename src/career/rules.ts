@@ -65,6 +65,13 @@ export const GM_SWAP_MARGIN = 3
 export const GM_DFA_MARGIN = 6
 export const CLAIM_MARGIN = 2
 export const TRADE_MARGIN = 1.5
+export const CASH_PER_POINT = 2000          // 트레이드 가치 1점 = 200만 달러(K$)
+export const RETAIN_PCTS = [0.25, 0.5, 0.75] as const // 연봉 분담 비율 후보
+export const RETAIN_MIN_SALARY_K = 2000    // 이 연봉 이상일 때만 분담
+export const PACKAGE_CHANCE = 0.4          // 파트너마다 유망주 패키지를 먼저 볼 확률
+export const PROSPECT_BASE = 48            // 유망주 값은 예상 능력치가 이 점수를 넘는 만큼
+export const PROSPECT_WEIGHT = 0.5
+export const PROSPECT_AGE_END = 28        // 이 나이면 더 클 여지가 없다
 export const PICK_TRADE_ROUNDS = 5           // 트레이드로 주고받는 지명권은 1~5라운드
 export const PICK_VALUE = [3, 1.6, 1, 0.7, 0.5] // 라운드별 지명권 값(능력치 점수 단위)
 export const PICK_REBUILD_MULT = 1.4         // 리빌딩 팀은 지명권을 더 치고, 우승을 노리는 팀은 덜 친다

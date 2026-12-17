@@ -91,6 +91,7 @@ export type Clauses = {
 export type Terms = Clauses & { years: number; salaryK: number; minor?: boolean }
 export type Contract = Omit<Clauses, 'optOutAfter'> & {
   salaryK: number; yearsLeft: number; minor?: boolean
+  retained?: { teamId: string; pct: number }                                // 트레이드로 보낸 팀이 연봉의 pct를 계약이 끝날 때까지 부담
   optOutAt?: number                                                         // 정산 뒤 yearsLeft가 이 값이면 옵트아웃 가능
 }
 export type Choice = { kind: 'option' | 'optout' | 'outright' | 'minorOptout' | 'minorFA' | 'qo' }          // 선수의 답을 기다리는 선택
@@ -212,6 +213,8 @@ export type World = {
   lastStats?: Record<string, StatLine>     // 지난 시즌 MLB·AAA 기록(선수 정보 창용). 시즌이 넘어갈 때 덮어쓴다
   lastAwards: AwardResult[] | null         // 지난 시즌 시상 결과
   extraPicks: { teamId: string; kind: 'ppi' | 'comp' }[]   // 다음 드래프트의 추가 지명권
+  cash?: Record<string, number>                            // 트레이드로 주고받은 현금(K$). 시즌이 끝나면 지운다
+  retained?: string[]                                      // 연봉 분담 계약이 있는 선수 id(연봉 총액 계산용)
   pickOwners?: Record<string, string>                      // 트레이드로 넘어간 정규 지명권: `연도:라운드:원 구단` → 가진 구단
   cbtPenalty: string[]                     // 사치세 기준을 크게 넘긴 팀(1라운드 순번 하락)
   expandedOut?: Record<string, string>     // 확장 콜업 선수 → 그 때문에 40인에서 밀린 선수
