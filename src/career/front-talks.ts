@@ -10,15 +10,20 @@ import { clubKey, type World } from './world'
 
 const T = TALK.trade
 
-/** 트레이드를 요청할지 묻는 조건. 판정만 한다 */
-export function tradeTalk(world: World): Pending | null {
+/** 트레이드를 요청할 만한 까닭. 없으면 null */
+export function tradeFacts(world: World): string | null {
   const { me } = world, st = world.status[me.playerId]
-  if (me.tradeRequest || !canTradeMe(world) || isCool(world, 'front.trade', world.dayIndex)) return null
   const run = world.players[me.playerId].position === 'P' ? 0 : benchStreak(world)
   const { w, l } = world.standings[clubKey(me.teamId, 'MLB')]
-  const facts = run >= T.bench ? `${run}경기 연속 선발에서 빠졌습니다.`
+  return run >= T.bench ? `${run}경기 연속 선발에서 빠졌습니다.`
     : me.level !== 'MLB' ? (st.proSeasons >= T.proSeasons ? `프로에서 ${st.proSeasons}시즌을 보냈지만 아직 마이너에 있습니다.` : null)
     : w + l >= T.games && w / (w + l) < T.pct && serviceYears(st) >= T.service ? `팀 성적이 ${w}승 ${l}패입니다.` : null
+}
+
+/** 트레이드를 요청할지 묻는 조건. 판정만 한다 */
+export function tradeTalk(world: World): Pending | null {
+  if (world.me.tradeRequest || !canTradeMe(world) || isCool(world, 'front.trade', world.dayIndex)) return null
+  const facts = tradeFacts(world)
   return facts ? { topic: 'front.trade', facts, p: T.p } : null
 }
 

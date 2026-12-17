@@ -126,6 +126,21 @@ export const isWelcome = (i: AgendaItem): boolean => i.ref === 'debut' || /:(deb
  * 오늘 아침 일정. 이적·통보·계약 선택이 남아 있으면 그것(과 협상)만 담고 planned가 false다.
  * 그 항목들을 끝낸 뒤 다시 부르면 그때의 팀으로 나머지를 붙인다.
  */
+/**
+ * 아침에 짠 오늘 라인업을 다시 짠다. 경기 전에 출전·타순·불펜 보직을 바꾸는 요청이 받아들여졌을 때 쓴다.
+ * 이미 경기를 치렀거나 그날 일정이 아니면 아무것도 하지 않는다(그 요청은 다음 경기부터 적용된다).
+ */
+export async function refreshLineup(world: World, decisions: Decisions): Promise<void> {
+  const a = world.agenda
+  if (!a || a.stage !== 'morning' || !a.side || a.report || a.dayIndex !== world.dayIndex) return
+  const l = await askLineup(world, decisions)
+  if (!l) return
+  a.call = l.call; a.side = snapshotSide(l.side)
+  if (l.second) a.side2 = snapshotSide(l.second); else delete a.side2
+  const meeting = a.items.find(i => i.kind === 'meeting') // 둘째 줄부터(상대·날씨)는 그대로 둔다
+  if (meeting) meeting.text = `${l.event.text}${meeting.text.includes('\n') ? meeting.text.slice(meeting.text.indexOf('\n')) : ''}`
+}
+
 export async function openDay(world: World, decisions: Decisions): Promise<Agenda> {
   const old = world.agenda
   if (invitePending(world)) {

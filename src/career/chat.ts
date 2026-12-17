@@ -8,7 +8,7 @@ import { addUsage, nextGameDay } from './lineup'
 import type { Plan } from './role'
 import type { Goal } from './goal'
 import { setGoal } from './positions'
-import { addRisk } from './medical'
+import { addRisk, hurt, rushReturn } from './medical'
 import { capPraise } from './perf'
 import { openTalk } from './negotiation'
 import { addPopularity } from './style'
@@ -50,11 +50,6 @@ const move = (w: World, delta: number) => addUsage(w, { order: { delta, until: u
 const boost = (w: World, rating: Rating | 'all', days?: number) => addBoost(w, { rating, mult: TALK.trainingMult, until: until(w, days) })
 /** 타자는 타순을 내리고 투수는 불펜으로 */
 const demote = (w: World) => isPitcher(w) ? addUsage(w, { pen: until(w) }) : move(w, N.order)
-/** 대답하기 전에 부상이 끝났으면 null */
-const hurt = (w: World) => {
-  const injury = mine(w).injury, care = w.me.health?.injury
-  return injury && care ? { injury, care } : null
-}
 
 /** 육성 계획의 효과. 실전 투입은 라인업이 출전을 늘려 주니 여기서는 할 일이 없다 */
 function startPlan(w: World, plan: Plan, ctx: Chat['ctx']): void {
@@ -213,13 +208,7 @@ export const TOPICS: Record<TopicId, Topic> = {
     role: 'medical', title: '부상', light: false, cool: null,
     options: opts(['full', '완전히 낫고 돌아오겠습니다. 서두르다가 다시 다치고 싶지는 않습니다.', true], ['rush', '빨리 복귀하겠습니다. 조금 이르더라도 팀에 힘이 되고 싶습니다.']),
     apply(w, _, id) {
-      const h = hurt(w)
-      if (!h || id !== 'rush') return
-      const { injury, care } = h
-      const days = Math.max(injury.spec.minDays, Math.round(injury.daysLeft * M.rush.mult))
-      if (days >= injury.daysLeft) return
-      injury.daysLeft = days
-      care.rushed = true
+      if (id === 'rush') rushReturn(w)
     },
   },
   'medical.rehab': {

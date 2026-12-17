@@ -36,6 +36,13 @@
       button.danger:not(:disabled) { background: var(--red-50); color: var(--red-ink) }
       button[data-action] { border-radius: 9999px; background: #fff; border-color: var(--gray-200); color: var(--gray-600) }
       button[data-action].on, main.market button[aria-pressed="true"], .tabs button[aria-pressed="true"], .offers > button[aria-pressed="true"] { background: var(--blue-50); border-color: var(--blue-500); color: var(--blue-700) }
+      button[data-action].boost { border-color: var(--green-ink); box-shadow: inset 0 0 0 1px var(--green-ink) }
+      .asks { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px }
+      .asks button { min-height: 32px; padding: 3px 10px; font-size: 14px; line-height: 22px; border-radius: 9999px; background: #fff; border-color: var(--gray-200); color: var(--gray-800) }
+      ul.asks-list { list-style: none; padding: 0; margin: 0 0 8px } ul.asks-list li { margin: 0 0 8px }
+      ul.asks-list button { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; height: auto; text-align: left; background: #fff; border-color: var(--gray-200); font-weight: 400 }
+      ul.asks-list button b { font-weight: 600 } ul.asks-list button span { font-size: 14px; line-height: 20px; color: var(--gray-600) }
+      ul.asks-list button.off, ul.asks-list button.off span { color: var(--gray-400); cursor: default }
       button[data-action]:disabled { background: var(--gray-100); border-color: transparent; color: var(--gray-400) }
 
       input:not([type=checkbox]) { font: inherit; color: var(--gray-800); min-height: 44px; max-width: 100%; padding: 8px 12px; border: 1px solid transparent; border-radius: 14px; background: var(--gray-100) }

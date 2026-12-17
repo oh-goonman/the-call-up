@@ -12,7 +12,7 @@ import { requestPosition, requestRole } from '../../career/positions'
 import { campDays } from '../../career/spring'
 import { coachProposal, styleOpinion } from '../../career/style-advice'
 import { OFFSEASON, POSITION_KO, posKo } from '../../career/rules'
-import { validateAction } from '../../career/training'
+import { boostedKinds, validateAction } from '../../career/training'
 import type { DayReport, MyGameReport } from '../../career/day'
 import type { MyAction, NewsGroup } from '../../career/world'
 import { npcOf, ROLE_KO } from '../../npc/state'
@@ -26,6 +26,9 @@ import { aflEmblem, emblem, nationEmblem } from '../emblem'
 import { ACTION_KO, AXIS5_KO, AXIS_KO, choiceView, contractItems, dayRows, dayAction, dayHeader, fieldingOptions, formatBatLine, formatDate, formatNpcRows, formatPitchLine, intlHeader, NATIONALITY_KO, nationalTeam, nationalTeamName, needsOpenDay, routineKinds, serviceLabel, contractLine, dayNotices, roleChips } from '../format'
 import { shownRole } from '../../career/role'
 import { chipRow } from '../chips'
+import { asksFor } from '../../career/requests'
+import { openAsk } from '../ask-dialog'
+import type { NpcRole } from '../../npc/state'
 import { keysOf } from '../../util'
 import { FIELD_POSITIONS as FIELD } from '../../career/generate'
 
@@ -65,7 +68,7 @@ function lastResult(r: DayReport | null | undefined, date: string | undefined, n
 function weekControls(ctx: Ctx): HTMLElement {
   const w = ctx.world!, train = offTraining(w)
   return h('div', {},
-    h('div', { className: 'row' }, '이번 주 훈련: ', ...TRAIN.map(k => h('button', { className: train.kind === k ? 'on' : '', disabled: ctx.ui.busy || validateAction(w, dayAction(k)) !== null, 'data-action': k, 'aria-pressed': String(train.kind === k),
+    h('div', { className: 'row' }, '이번 주 훈련: ', ...TRAIN.map(k => h('button', { className: [train.kind === k ? 'on' : '', boostedKinds(w).includes(k) ? 'boost' : ''].join(' ').trim(), disabled: ctx.ui.busy || validateAction(w, dayAction(k)) !== null, 'data-action': k, 'aria-pressed': String(train.kind === k),
       onclick: () => { w.me.offTraining = dayAction(k); ctx.refresh() } }, ACTION_KO[k]))),
     h('button', { className: 'danger', onclick: async () => { if (await ask('정말 은퇴할까요? 되돌릴 수 없습니다.', '은퇴')) act(ctx, () => { requestRetire(w); return '' }) } }, '은퇴'))
 }
@@ -178,6 +181,10 @@ function versus({ ctx, facts }: Chat): HTMLElement {
     h('p', {}, facts.split('\n').at(-1)!))
 }
 
+/** 사람들 박스의 요청 버튼 하나. 누르면 요청 목록이 창으로 뜬다 */
+const askButton = (ctx: Ctx, role: NpcRole): HTMLElement | null =>
+  asksFor(ctx.world!, role).length ? h('div', { className: 'asks' }, h('button', { disabled: ctx.ui.busy, onclick: () => openAsk(ctx, role) }, '요청')) : null
+
 function trainingPicker(ctx: Ctx, a: Agenda): HTMLElement {
   const w = ctx.world!, busy = ctx.ui.busy
   const act = (k: MyAction['kind']): MyAction => dayAction(k, ctx.ui.fieldingPos)
@@ -185,8 +192,9 @@ function trainingPicker(ctx: Ctx, a: Agenda): HTMLElement {
   const routine = a.items.some(i => i.kind === 'game') ? w.me.routine.gameDay : w.me.routine.offDay
   const picked = (ctx.ui.selected ?? routine).kind
   const chosen = act(usable(picked) ? picked : 'rest')
+  const boosted = boostedKinds(w)
   return h('div', {},
-    h('div', { className: 'row' }, ...KINDS.map(k => h('button', { className: chosen.kind === k ? 'on' : '', disabled: !usable(k) || busy, 'data-action': k, 'aria-pressed': String(chosen.kind === k),
+    h('div', { className: 'row' }, ...KINDS.map(k => h('button', { className: [chosen.kind === k ? 'on' : '', boosted.includes(k) ? 'boost' : ''].join(' ').trim(), disabled: !usable(k) || busy, 'data-action': k, 'aria-pressed': String(chosen.kind === k),
       onclick: () => { ctx.ui.selected = act(k); ctx.refresh() } }, ACTION_KO[k]))),
     chosen.kind === 'fielding' ? h('div', { className: 'field' }, h('span', {}, '훈련 포지션'),
       dropdown('훈련 포지션', fieldingOptions(w.players[w.me.playerId], w.status[w.me.playerId].practice).map(([value, label]) => ({ value, label })), ctx.ui.fieldingPos ?? w.players[w.me.playerId].position,
@@ -340,7 +348,8 @@ export function renderDay(ctx: Ctx): HTMLElement {
     // 사람들의 대사는 접지 않고 늘 보여 준다
     h('section', {}, h('h3', {}, '사람들'), h('ul', { className: 'people day' }, ...formatNpcRows(w).map(n => h('li', {},
       h('div', {}, h('b', {}, `${n.role} ${n.name}`), h('span', {}, `신뢰도 ${n.trust}`)),
-      h('p', {}, `“${n.opinion}”`))))),
+      h('p', {}, `“${n.opinion}”`),
+      askButton(ctx, n.key))))),
     offseason ? null : h('details', { className: 'fast', open: fastOpen, ontoggle: (e: Event) => { fastOpen = (e.currentTarget as HTMLDetailsElement).open } },
       h('summary', {}, '빠르게 넘기기 · 루틴'),
       h('div', { className: 'row' }, ...FAST.map(([m, t]) => h('button', { disabled: ctx.ui.busy || pendingFa || unfinished, onclick: () => ctx.fast(m) }, t))),

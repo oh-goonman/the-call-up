@@ -26,6 +26,16 @@ function effect(isPitcher: boolean, a: MyAction): { exp: Partial<Record<Rating, 
   }
 }
 
+/** 이 훈련이 경험치를 주는 능력치들(휴식은 없다) */
+export const trainedRatings = (isPitcher: boolean, kind: MyAction['kind']): Rating[] => Object.keys(effect(isPitcher, { kind }).exp) as Rating[]
+
+/** 지금 훈련 배율이 붙어 있는 훈련 종류 */
+export function boostedKinds(world: World): MyAction['kind'][] {
+  const today = absDay(world), isP = me(world).position === 'P'
+  const on = (world.me.boosts ?? []).filter(b => b.until >= today && b.uses !== 0 && b.mult > 1)
+  return (['batting', 'fielding', 'conditioning', 'pitching', 'allround'] as const).filter(k => trainedRatings(isP, k).some(r => on.some(b => b.rating === r || b.rating === 'all')))
+}
+
 export function addBoost(world: World, b: Boost): void {
   world.me.boosts = [...(world.me.boosts ?? []), b]
 }
@@ -45,6 +55,7 @@ export function pruneEffects(world: World): void {
   if (u.start !== undefined && u.start < today) delete u.start
   if (u.pen !== undefined && u.pen < today) delete u.pen
   if (u.order && u.order.until < today) delete u.order
+  if (u.bullpen && u.bullpen.until < today) delete u.bullpen
   if (u.club !== clubKey(me.teamId, me.level) || Object.keys(u).length === 1) delete me.usage // 1 = club만 남음
 }
 

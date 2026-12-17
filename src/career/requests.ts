@@ -1,0 +1,290 @@
+import { addNews, clubKey, type MyAction, type PenRole, type World } from './world'
+import { adjustTrust, npcOf, remember, ROLE_KO, type NpcRole } from '../npc/state'
+import { REQUEST_LINES } from './request-lines'
+import { absDay, benchStreak, roll, startedRecently } from './form'
+import { addUsage, nextGameDay, rotationOf } from './lineup'
+import { addRisk, delayReturn, hurt, rushReturn } from './medical'
+import { findTalk, openTalk } from './negotiation'
+import { fromRole } from './news'
+import { levelPerfBonus } from './perf'
+import { serviceYears } from './roster'
+import { ARB_MIN_SERVICE, ASK, TALK } from './rules'
+import { tradeFacts } from './front-talks'
+import { canTradeMe } from './trade'
+import { isFreeAgent } from './my-contract'
+import { addBoost, trainedRatings, validateAction } from './training'
+import { clamp } from '../util'
+
+export type RequestId = 'mgr.start' | 'mgr.role' | 'mgr.slot' | 'mgr.rotation' | 'mgr.rest' | 'coach.focus' | 'front.trade' | 'front.extend' | 'med.rush' | 'med.delay' | 'med.program'
+export type FocusKind = Exclude<MyAction['kind'], 'rest'>
+export type { PenRole }
+/** 요청에 딸린 선택값: 집중 훈련 종류, 타순 방향, 불펜 보직 */
+export type Arg = FocusKind | 'up' | 'down' | PenRole
+/** why가 null이면 지금 할 수 있다. 할 수 없으면 사람이 읽을 이유 */
+export type Ask = { id: RequestId; role: NpcRole; label: string; arg?: Arg; why: string | null }
+export type AskResult = { id: RequestId; role: NpcRole; label: string; ok: boolean; key: string; effect: string }
+
+const FOCUS_KO: Record<FocusKind, string> = { batting: '타격', fielding: '수비', conditioning: '컨디셔닝', pitching: '투구', allround: '종합' }
+const PEN_KO: Record<PenRole, string> = { closer: '마무리', setup: '필승조', middle: '중간 계투', long: '패전조(롱릴리프)' }
+const PEN_ORDER: PenRole[] = ['closer', 'setup', 'middle', 'long']
+
+/** 내 불펜 순위(0이 가장 위)와 지금 보직. 기본 계획이 구위+제구 순으로 정하는 방식을 따른다 */
+function penStanding(w: World): { rank: number; role: PenRole } {
+  const ids = w.clubs[clubKey(w.me.teamId, w.me.level)] ?? [], rot = new Set(rotationOf(w, ids).map(p => p.id))
+  const pool = ids.filter(id => w.players[id].position === 'P' && !rot.has(id) && !w.status[id].injury)
+    .sort((a, b) => (w.players[b].pitch!.stuff + w.players[b].pitch!.control) - (w.players[a].pitch!.stuff + w.players[a].pitch!.control))
+  const rank = Math.max(0, pool.indexOf(w.me.playerId))
+  const set = w.me.usage?.bullpen
+  const role: PenRole = set && set.until >= absDay(w) ? set.role : rank === 0 ? 'closer' : rank <= 2 ? 'setup' : pool.length > 3 && rank === pool.length - 1 ? 'long' : 'middle'
+  return { rank, role }
+}
+const N = TALK.answer, M = TALK.medical
+const T = (w: World, role: NpcRole) => npcOf(w, role).trust
+const me = (w: World) => w.players[w.me.playerId]
+const st = (w: World) => w.status[w.me.playerId]
+const inSeason = (w: World) => w.phase === 'season' || w.phase === 'postseason'
+const isP = (w: World) => me(w).position === 'P'
+/** 투수가 지금 선발 로테이션에 있는지 */
+const inRotation = (w: World) => rotationOf(w, w.clubs[clubKey(w.me.teamId, w.me.level)] ?? []).some(p => p.id === w.me.playerId)
+
+type Def = {
+  role: NpcRole; label: string; cool: [number, number]; penalty: number
+  lines?: RequestId // 대사 템플릿을 빌려 쓸 요청
+  /** 이 선수에게 해당하는 요청인지(타자·선발·불펜에 따라 다르다) */
+  applies(w: World): boolean
+  /** 고를 값이 있는 요청의 선택지(훈련 종류, 타순 방향, 보직). 없으면 요청 하나 */
+  options?(w: World): { arg: Arg; label: string }[]
+  /** 할 수 없는 이유. 지금 할 수 있으면 null */
+  why(w: World, arg?: Arg): string | null
+  /** 수락 확률과 이유, 효과 */
+  decide(w: World, arg?: Arg): { p: number; yes: string; no: string }
+  apply(w: World, arg?: Arg): string | null   // 효과 문구. null이면 적용 실패(거절로 바꾼다)
+}
+
+const DEFS: Record<RequestId, Def> = {
+  'mgr.start': {
+    role: 'manager', label: '선발 기회를 주세요', cool: ASK.start.cool as [number, number], penalty: ASK.start.penalty, applies: w => !isP(w),
+    why(w) {
+      if (!inSeason(w)) return '시즌 중에만 할 수 있습니다'
+      if ((w.me.usage?.start ?? -1) >= absDay(w)) return '이미 선발이 보장돼 있습니다'
+      if (benchStreak(w) < 1 && startedRecently(w, 5) >= 4) return '이미 주전으로 뛰고 있습니다'
+      return null
+    },
+    decide(w) {
+      const t = T(w, 'manager'), perf = levelPerfBonus(w, w.me.playerId)
+      return { p: t < 20 ? 0 : clamp(0.2 + (t - 50) / 160 + perf * 0.12, 0.03, 0.9), yes: perf >= 1 ? 'form' : t >= 60 ? 'trust' : 'chance', no: t < 35 ? 'lowTrust' : perf <= -1 ? 'slump' : 'depth' }
+    },
+    apply(w) { addUsage(w, { start: absDay(w) + ASK.start.days }); return `${ASK.start.days}일 동안 선발이 보장됩니다` },
+  },
+  'mgr.slot': {
+    role: 'manager', label: '타순을 변경해 주세요', cool: ASK.slot.cool as [number, number], penalty: ASK.slot.penalty, applies: w => !isP(w),
+    why(w) {
+      if (!inSeason(w)) return '시즌 중에만 할 수 있습니다'
+      if (w.me.usage?.order && w.me.usage.order.until >= absDay(w)) return '이미 타순을 바꾸기로 했습니다'
+      return null
+    },
+    options: () => [{ arg: 'up', label: '타순을 올려 주세요' }, { arg: 'down', label: '타순을 내려 주세요' }],
+    decide(w, arg) {
+      const t = T(w, 'manager'), perf = levelPerfBonus(w, w.me.playerId)
+      if (arg === 'down') return { p: 0.85, yes: 'down', no: 'down' } // 부담을 덜겠다는 요청은 대체로 받아 준다
+      return { p: t < 20 ? 0 : clamp(0.1 + (t - 50) / 150 + perf * 0.15, 0.03, 0.85), yes: perf >= 1 ? 'form' : 'trust', no: t < 35 ? 'lowTrust' : perf <= -1 ? 'slump' : 'depth' }
+    },
+    apply(w, arg) {
+      const delta = (arg === 'down' ? 1 : -1) * N.order
+      addUsage(w, { order: { delta, until: absDay(w) + TALK.effectDays } })
+      return `${TALK.effectDays}일 동안 타순이 ${arg === 'down' ? '내려갑니다' : '올라갑니다'}`
+    },
+  },
+  'mgr.role': {
+    role: 'manager', label: '보직을 변경해 주세요', cool: ASK.role.cool as [number, number], penalty: ASK.role.penalty, applies: w => isP(w) && !inRotation(w),
+    options: w => { const cur = penStanding(w).role; return PEN_ORDER.filter(r => r !== cur).map(r => ({ arg: r, label: `${PEN_KO[r]}로 옮겨 주세요` })) },
+    why(w) {
+      if (!inSeason(w)) return '시즌 중에만 할 수 있습니다'
+      return null
+    },
+    decide(w, arg) {
+      const t = T(w, 'manager'), perf = levelPerfBonus(w, w.me.playerId), { rank, role } = penStanding(w), want = arg as PenRole
+      if (PEN_ORDER.indexOf(want) > PEN_ORDER.indexOf(role)) return { p: 0.8, yes: 'down', no: 'depth' } // 덜 중요한 자리로 옮기는 요청은 대체로 받아 준다
+      const gate = want === 'closer' ? rank <= 2 : want === 'setup' ? rank <= 4 : true // 기량 순위가 너무 낮으면 맡기지 않는다
+      return { p: !gate || t < 20 ? 0 : clamp(0.2 + (t - 50) / 160 + perf * 0.12, 0.03, 0.9), yes: perf >= 1 ? 'form' : t >= 60 ? 'trust' : 'chance', no: !gate ? 'depth' : t < 35 ? 'lowTrust' : perf <= -1 ? 'slump' : 'depth' }
+    },
+    apply(w, arg) { addUsage(w, { bullpen: { role: arg as PenRole, until: absDay(w) + ASK.role.days } }); return `${ASK.role.days}일 동안 ${PEN_KO[arg as PenRole]} 보직을 맡습니다` },
+  },
+  'mgr.rotation': {
+    role: 'manager', label: '로테이션을 변경해 주세요', cool: ASK.rest.cool as [number, number], penalty: ASK.rest.penalty, applies: w => isP(w) && inRotation(w),
+    why(w) {
+      if (!inSeason(w)) return '시즌 중에만 할 수 있습니다'
+      const next = absDay(w, nextGameDay(w))
+      if (w.me.usage?.sit?.some(d => d >= next)) return '이미 다음 등판을 거르기로 했습니다'
+      return null
+    },
+    decide: w => { const d = DEFS['mgr.rest'].decide(w); return d },
+    apply(w) {
+      const first = nextGameDay(w)
+      addUsage(w, { sit: Array.from({ length: ASK.rotation.games }, (_, i) => absDay(w, first + i)) })
+      st(w).fatigue = clamp(st(w).fatigue + N.restFatigue, 0, 100)
+      return '다음 등판을 한 번 거릅니다'
+    },
+  },
+  'mgr.rest': {
+    role: 'manager', label: '하루 쉬게 해 주세요', cool: ASK.rest.cool as [number, number], penalty: ASK.rest.penalty, applies: () => true,
+    why(w) {
+      if (!inSeason(w)) return '시즌 중에만 할 수 있습니다'
+      if (w.me.usage?.sit?.includes(absDay(w, nextGameDay(w)))) return '이미 다음 경기를 쉬기로 했습니다'
+      return null
+    },
+    decide(w) {
+      const t = T(w, 'manager'), perf = levelPerfBonus(w, w.me.playerId), f = st(w).fatigue
+      return { p: clamp(0.4 + (t - 50) / 200 + f / 250 - perf * 0.1, 0.1, 0.9), yes: f >= 60 ? 'tired' : t >= 60 ? 'trust' : 'ok', no: perf >= 1 ? 'hot' : t < 40 ? 'lowTrust' : 'need' }
+    },
+    apply(w) {
+      addUsage(w, { sit: [absDay(w, nextGameDay(w))] })
+      st(w).fatigue = clamp(st(w).fatigue + N.restFatigue, 0, 100)
+      return '다음 경기를 쉽니다'
+    },
+  },
+  'coach.focus': {
+    role: 'coach', label: '집중 훈련', cool: ASK.focus.cool as [number, number], penalty: ASK.focus.penalty, applies: () => true,
+    options: w => FOCUS.filter(k => validateAction(w, { kind: k }) === null).map(k => ({ arg: k, label: `${FOCUS_KO[k]} 집중 훈련을 하고 싶습니다` })),
+    why(w, arg) {
+      const kind = arg as FocusKind | undefined
+      if (!kind) return '훈련을 고르세요'
+      const bad = validateAction(w, { kind })
+      if (bad) return bad
+      const today = absDay(w), isP = me(w).position === 'P'
+      const on = (w.me.boosts ?? []).some(b => b.until >= today && b.uses !== 0 && b.mult > 1 && trainedRatings(isP, kind).includes(b.rating as never))
+      return on ? '이미 그 훈련에 배율이 붙어 있습니다' : null
+    },
+    decide(w) { const t = T(w, 'coach'); return { p: clamp(0.45 + (t - 50) / 120, 0.1, 0.92), yes: t >= 60 ? 'trust' : 'plan', no: t < 40 ? 'lowTrust' : 'plan' } },
+    apply(w, arg) {
+      const kind = arg as FocusKind
+      for (const rating of trainedRatings(me(w).position === 'P', kind)) addBoost(w, { rating, mult: TALK.trainingMult, until: absDay(w) + ASK.focus.days })
+      return `${FOCUS_KO[kind]} 훈련에 ${ASK.focus.days}일 동안 배율이 붙습니다`
+    },
+  },
+  'front.trade': {
+    role: 'front', label: '트레이드를 요청드립니다', cool: ASK.trade.cool as [number, number], penalty: ASK.trade.penalty, applies: () => true,
+    why(w) {
+      const req = w.me.tradeRequest
+      if (req && req.until >= absDay(w)) return `이적 요청 중 · 남은 ${req.until - absDay(w)}일`
+      if (!canTradeMe(w)) return '지금은 트레이드를 할 수 없습니다(기간 밖이거나 부상 중)'
+      return null
+    },
+    decide(w) {
+      const t = T(w, 'front')
+      return { p: tradeFacts(w) ? clamp(0.5 + (t - 50) / 150, 0.3, 0.85) : 0, yes: 'ok', no: tradeFacts(w) ? 'declined' : 'noReason' }
+    },
+    apply(w) {
+      w.me.tradeRequest = { club: clubKey(w.me.teamId, w.me.level), until: absDay(w) + TALK.trade.days }
+      adjustTrust(w, 'front', TALK.trade.front)
+      adjustTrust(w, 'manager', TALK.trade.manager)
+      return `${TALK.trade.days}일 동안 이적을 알아봅니다. 성사되지 않을 수 있습니다`
+    },
+  },
+  'front.extend': {
+    role: 'front', label: '연장 계약을 문의드립니다', cool: ASK.extend.cool as [number, number], penalty: ASK.extend.penalty, applies: () => true,
+    why(w) {
+      if (isFreeAgent(w) || w.me.retired) return '소속 팀이 없습니다'
+      const c = st(w).contract
+      if (!c || serviceYears(st(w)) < ARB_MIN_SERVICE || c.yearsLeft > 2) return `서비스 타임 ${ARB_MIN_SERVICE}년 이상, 남은 계약 2년 이하일 때 할 수 있습니다`
+      const s = findTalk(w, w.me.teamId)?.state
+      if (s === 'open' || s === 'final') return '이미 협상 중입니다'
+      return null
+    },
+    decide(w) {
+      const t = T(w, 'front'), perf = levelPerfBonus(w, w.me.playerId)
+      return { p: clamp(TALK.review.p + (t - 50) / 200 + perf * 0.1, 0.1, 0.9), yes: perf >= 1 ? 'perf' : 'trust', no: perf <= -1 ? 'perf' : t < 40 ? 'lowTrust' : 'closed' }
+    },
+    apply(w) {
+      if (!openTalk(w, 'extension', w.me.teamId, null)) return null
+      addNews(w, '구단이 연장 협상을 제안했습니다', 'mine', false, { ...fromRole(w, 'front'), bio: '' })
+      return '구단이 연장 협상을 제안했습니다'
+    },
+  },
+  'med.rush': {
+    role: 'medical', label: '복귀를 앞당겨 주세요', cool: [0, 3], penalty: ASK.rush.penalty, applies: () => true,
+    why(w) {
+      const h = hurt(w)
+      if (!h) return '부상 중에만 할 수 있습니다'
+      if (h.care.rushed || h.care.delayed) return '이미 복귀 일정을 조정했습니다'
+      return null
+    },
+    decide(w) {
+      const sev = hurt(w)!.injury.spec.severity, t = T(w, 'medical')
+      return { p: clamp({ minor: 0.9, moderate: 0.6, major: 0.25 }[sev] + (t - 50) / 200, 0.05, 0.95), yes: sev === 'minor' ? 'safe' : 'trust', no: sev === 'major' || t >= 45 ? 'severe' : 'lowTrust' }
+    },
+    apply(w) { return rushReturn(w) ? `복귀가 앞당겨졌습니다. 남은 일수 ${hurt(w)!.injury.daysLeft}일` : null },
+  },
+  'med.delay': {
+    role: 'medical', label: '복귀를 미뤄 주세요', cool: [0, 3], penalty: 0, applies: () => true,
+    why(w) {
+      const h = hurt(w)
+      if (!h) return '부상 중에만 할 수 있습니다'
+      if (h.care.rushed || h.care.delayed) return '이미 복귀 일정을 조정했습니다'
+      if (h.injury.daysLeft >= h.injury.spec.maxDays) return '더 미룰 수 없습니다'
+      return null
+    },
+    decide() { return { p: 0.85, yes: 'ok', no: 'need' } },
+    apply(w) { return delayReturn(w) ? `복귀가 미뤄졌습니다. 남은 일수 ${hurt(w)!.injury.daysLeft}일` : null },
+  },
+  'med.program': {
+    role: 'medical', label: '관리 프로그램을 받고 싶습니다', cool: ASK.program.cool as [number, number], penalty: ASK.program.penalty, applies: () => true,
+    why(w) { return st(w).injury ? '부상 중에는 할 수 없습니다' : null },
+    decide(w) { const t = T(w, 'medical'); return { p: clamp(0.8 + (t - 50) / 250, 0.3, 0.95), yes: st(w).fatigue >= 60 ? 'tired' : 'ok', no: 'busy' } },
+    apply(w) {
+      const { train, risk, days } = M.checkup
+      addBoost(w, { rating: 'all', mult: train, until: absDay(w) + days })
+      addRisk(w, risk, days)
+      return `${days}일 동안 관리 프로그램을 받습니다`
+    },
+  },
+}
+
+const ORDER: RequestId[] = ['mgr.start', 'mgr.role', 'mgr.slot', 'mgr.rotation', 'mgr.rest', 'coach.focus', 'front.trade', 'front.extend', 'med.rush', 'med.delay', 'med.program']
+const FOCUS: FocusKind[] = ['batting', 'fielding', 'conditioning', 'pitching', 'allround']
+
+/** 다시 할 수 있기까지 남은 일수. 0이면 지금 가능 */
+const waitDays = (w: World, key: string): number => Math.max(0, (w.me.askUntil?.[key] ?? 0) - absDay(w))
+const keyOf = (id: RequestId, arg?: Arg) => arg ? `${id}.${arg}` : id
+
+function whyNot(w: World, id: RequestId, arg?: Arg): string | null {
+  if (w.me.retired) return '은퇴했습니다'
+  if (!DEFS[id].applies(w)) return '이 선수에게는 해당하지 않는 요청입니다'
+  if (w.me.freeAgent && DEFS[id].role !== 'medical') return '소속 팀이 없습니다'
+  const wait = waitDays(w, keyOf(id, arg))
+  return DEFS[id].why(w, arg) ?? (wait > 0 ? `${wait}일 뒤에 다시 할 수 있습니다` : null)
+}
+
+/** 이 역할에게 할 수 있는 요청 목록(지금 못 하는 것도 이유와 함께). 집중 훈련은 훈련 종류별로 하나씩 */
+export function asksFor(world: World, role: NpcRole): Ask[] {
+  return ORDER.filter(id => DEFS[id].role === role && DEFS[id].applies(world)).flatMap((id): Ask[] => {
+    const d = DEFS[id]
+    if (!d.options) return [{ id, role, label: d.label, why: whyNot(world, id) }]
+    return d.options(world).map(o => ({ id, role, label: o.label, arg: o.arg, why: whyNot(world, id, o.arg) }))
+  })
+}
+
+/** 요청한다. 할 수 없으면 던진다(화면은 asksFor의 why를 먼저 본다) */
+export function ask(world: World, id: RequestId, arg?: Arg): AskResult {
+  const why = whyNot(world, id, arg)
+  if (why) throw new Error(why)
+  const d = DEFS[id], { p, yes, no } = d.decide(world, arg)
+  let ok = roll(world, `ask.${id}`, world.dayIndex) < p, reason = ok ? yes : no, effect: string | null = null
+  if (ok) { effect = d.apply(world, arg); if (effect === null) { ok = false; reason = no } }
+  if (!ok) adjustTrust(world, d.role, d.penalty)
+  world.me.askUntil = { ...world.me.askUntil, [keyOf(id, arg)]: absDay(world) + d.cool[ok ? 0 : 1] }
+  const label = arg ? d.options?.(world).find(o => o.arg === arg)?.label ?? d.label : d.label
+  remember(world, d.role, `요청: ${label} → ${ok ? '수락' : '거절'}`)
+  addNews(world, `${ROLE_KO[d.role]}에게 요청: ${label} → ${ok ? '수락' : '거절'}`)
+  return { id, role: d.role, label, ok, key: `${d.lines ?? id}.${ok ? 'yes' : 'no'}.${reason}`, effect: ok ? effect! : d.penalty ? `${ROLE_KO[d.role]} 신뢰 ${d.penalty}` : '' }
+}
+
+/** 이 결과에 쓸 수 있는 대답 후보(따뜻한 말투부터) */
+export const linesOf = (r: AskResult): string[] => REQUEST_LINES[r.key]
+
+/** LLM 없이 고른다: 신뢰가 높을수록 앞쪽(따뜻한 말투). 같은 날 같은 결과면 같은 문장 */
+export function ruleLine(world: World, r: AskResult): string {
+  const list = linesOf(r), t = npcOf(world, r.role).trust
+  const jitter = (roll(world, `ask.line.${r.key}`, world.dayIndex) - 0.5) * 2
+  return list[clamp(Math.round((1 - t / 100) * (list.length - 1) + jitter), 0, list.length - 1)]
+}

@@ -1,5 +1,5 @@
 import type { FieldPosition } from '../sim/types'
-import { chooseTraining, fastAgenda, nextDay, openDay, resolveItem, runDay, skipWeeks, finishQuietDay, advanceEmptyDay } from '../career/agenda'
+import { chooseTraining, fastAgenda, nextDay, openDay, refreshLineup, resolveItem, runDay, skipWeeks, finishQuietDay, advanceEmptyDay } from '../career/agenda'
 import { type FastMode } from '../career/career'
 import type { CareerEvent } from '../career/events'
 import { createNpcDecisions } from '../npc/decisions'
@@ -34,6 +34,8 @@ export type Ctx = {
   /** 하루 진행 같은 비동기 동작: 중복 클릭을 막고, 끝나면 자동 저장하고 다시 그린다. */
   run(fn: () => Promise<void>): Promise<void>
   settings: LlmSettings; setSettings(s: LlmSettings): void; router: Router
+  /** 요청을 마친 뒤 저장하고 다시 그린다. relineup이면 오늘 라인업도 다시 짠다 */
+  afterRequest(relineup: boolean): Promise<void>
   openDay(): Promise<void>; chooseTraining(action: MyAction): Promise<void>; resolve(id: string, answer: string): Promise<void>
   play(wholeWeek?: boolean): Promise<void>; nextDay(): Promise<void>; skipWeeks(): Promise<void>; fast(mode: FastMode): Promise<void>
   intl(join: boolean): Promise<void>; finishIntl(): Promise<void>
@@ -93,6 +95,7 @@ export function mountApp(root: HTMLElement, store: KeyValueStore): void {
     setWorld: w => { world = w; if (w && !w.me.role && !w.me.debut) w.me.review = true; take(); ui.fieldingPos = undefined },
     run,
     // 화면이 자동으로 부른다. 직전 진행의 요약·이벤트는 남긴다
+    afterRequest: relineup => run(async () => { if (relineup) await refreshLineup(world!, decide()) }),
     openDay: () => run(open),
     chooseTraining: action => run(async () => { await chooseTraining(world!, action); ui.selected = null; ui.viewing = undefined; ui.contract = undefined; await endQuiet() }),
     resolve: (id, answer) => run(async () => {

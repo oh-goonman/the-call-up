@@ -11,7 +11,7 @@ import { levelOf, perfBonus, recentBonus, merit } from './perf'
 import { activeRole, type Role } from './role'
 import { hitterValue, pitcherValue } from './overall'
 import { BACKUP_GAP, DECLINED_BENCH_EVERY, GAME_SKILL_CAP, REPS_EVERY, ROTATION_SIZE, TRUST_BONUS_MAX, LINEUP_FORM_WEIGHT, REST, REST_PLAN } from './rules'
-import { clubKey, type ClubKey, type UsageMod, type World } from './world'
+import { clubKey, type ClubKey, type PenRole, type UsageMod, type World } from './world'
 import { isObj } from '../util'
 
 export const REST_FATIGUE = 90
@@ -118,7 +118,20 @@ export function usageOn(world: World, ids: string[], teamId: string, day: number
   return {
     sit, start: !sit && d <= (u?.start ?? 0), pen: d <= (u?.pen ?? 0),
     delta: u?.order && d <= u.order.until ? u.order.delta : 0,
+    penRole: u?.bullpen && d <= u.bullpen.until ? u.bullpen.role : undefined,
   }
+}
+
+/** 내 투수를 원하는 불펜 보직으로 옮긴 계획. 불펜 명단에 없으면 그대로 */
+export function withPenRole(plan: GamePlan, myId: string, role: PenRole | undefined, rel: string[]): GamePlan {
+  if (!role || !rel.includes(myId)) return plan
+  const rest = (ids: string[]) => ids.filter(id => id !== myId)
+  const others = rel.filter(id => id !== myId)
+  let closerId = plan.closerId === myId ? others[0] ?? null : plan.closerId, setupIds = rest(plan.setupIds), longReliefIds = rest(plan.longReliefIds)
+  if (role === 'closer') { if (closerId) setupIds = [closerId, ...setupIds].slice(0, 2); closerId = myId }
+  else if (role === 'setup') setupIds = [myId, ...setupIds].slice(0, 2)
+  else if (role === 'long') longReliefIds = [myId, ...longReliefIds]
+  return { ...plan, closerId, setupIds, longReliefIds }
 }
 
 /** 내 선수를 to번 자리로 옮기고 나머지 순서는 유지한다 */
@@ -226,7 +239,7 @@ export function buildSideFrom(world: World, ids: string[], teamId: string, day: 
   if (myPen && !bullpen.includes(myPen)) bullpen[BULLPEN_MAX - 1] = myPen // 불펜으로 보냈거나 기회를 주기로 했으면 정원에서 밀리지 않는다
 
   const plan = defaultPlan({ lineupIds: lineup.map(s => s.player.id), benchIds: bench.map(p => p.id), availableRelieverIds: bullpen.map(p => p.id) }, players)
-  return { teamId, lineup, bench, startingPitcher: starter, bullpen, plan }
+  return { teamId, lineup, bench, startingPitcher: starter, bullpen, plan: withPenRole(plan, myId, use.penRole, bullpen.map(p => p.id)) }
 }
 
 /** order가 라인업 선수 id의 순열이면 그 순서로 타순만 바꾼 새 side를, 아니면 null을 돌려준다. */
@@ -330,7 +343,7 @@ export function applyManagerCall(world: World, side: TeamGameSide, day: number, 
 
   const roster = { lineupIds: lineup.map(s => s.player.id), benchIds: bench.map(p => p.id), availableRelieverIds: side.bullpen.map(p => p.id) }
   const players = new Map([...lineup.map(s => s.player), ...bench, ...side.bullpen].map(p => [p.id, p]))
-  const next = { ...side, lineup, bench, startingPitcher, plan: validatePlan(trimPlan(call.plan, roster), roster) ?? defaultPlan(roster, players) }
+  const next = { ...side, lineup, bench, startingPitcher, plan: withPenRole(validatePlan(trimPlan(call.plan, roster), roster) ?? defaultPlan(roster, players), myId, use.penRole, roster.availableRelieverIds) }
   const reordered = reorderLineup(next, call.order)
   if (!reordered) return next
   const mySlot = side.lineup.findIndex(s => s.player.id === myId) // 타순 조정 중이면 감독도 내 자리는 못 바꾼다

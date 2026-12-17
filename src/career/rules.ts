@@ -221,6 +221,21 @@ export const TALK = {
   },
 }
 
+/** 면담에서 하는 요청. cool은 [수락, 거절] 뒤 다시 하기까지의 일수, penalty는 거절당했을 때 깎이는 신뢰 */
+export const ASK = {
+  start: { cool: [7, 7], penalty: -2, days: 7 },                  // 선발 보장 기간
+  slot: { cool: [14, 10], penalty: -2 },
+  rest: { cool: [7, 4], penalty: -1 },
+  role: { cool: [14, 10], penalty: -2, days: 14 },                 // 불펜 보직을 바꿔 맡는 기간
+  rotation: { games: 5 },                                          // 등판을 거르는 팀 경기 수(로테이션 한 바퀴)
+  focus: { cool: [14, 7], penalty: -1, days: 14 },
+  trade: { cool: [90, 30], penalty: -2 },
+  extend: { cool: [90, 45], penalty: -2 },
+  rush: { penalty: -1 },
+  delay: { mult: 1.25, risk: 0.8, days: 21 },                     // 복귀를 미루면 남은 일수가 늘고, 복귀 뒤 한동안 위험이 낮다
+  program: { cool: [30, 14], penalty: -1 },
+}
+
 // ---- 비시즌 (주 번호는 0부터) ----
 export const OFFSEASON = {
   weeks: 20, meetings: 4, winter: 10, camp: 14, rules: 13,       // 윈터미팅, 1월, 스프링캠프 시작 주, 사무국의 규칙 변경 통보 주(캠프 바로 앞)

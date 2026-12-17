@@ -49,7 +49,7 @@ export function counterAt(cap: Terms, round: number): Terms {
   return { salaryK: Math.max(MIN_SALARY_K, Math.round(cap.salaryK * NEG_COUNTER[round - 1])), years: cap.years }
 }
 
-const findTalk = (world: World, teamId: string): Talk | undefined => world.me.talks.find(t => t.teamId === teamId)
+export const findTalk = (world: World, teamId: string): Talk | undefined => world.me.talks.find(t => t.teamId === teamId)
 
 /** 팀당 협상은 하나. 열렸거나 final인 협상이 있거나 팀이 관심 없으면 null. */
 export function openTalk(world: World, kind: Talk['kind'], teamId: string, deadlineWeek: number | null): Talk | null {

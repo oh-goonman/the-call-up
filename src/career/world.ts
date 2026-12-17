@@ -114,7 +114,9 @@ export type UsageMod = {                          // 날짜는 모두 absDay
   start?: number                                   // 이 날까지 선발 보장
   order?: { delta: number; until: number }         // 타순 delta칸 이동(양수=뒤로)
   pen?: number                                     // 이 날까지 불펜(로테이션 제외)
+  bullpen?: { role: PenRole; until: number }       // 이 날까지 불펜 보직(마무리·필승조·중간·패전조)
 }
+export type PenRole = 'closer' | 'setup' | 'middle' | 'long'
 export type Boost = { rating: Rating | 'all'; mult: number; until: number; uses?: number }
 export type CareerStyle = 'steady' | 'streaky' | 'rebound' | 'bigGame'
 export type MyState = {
@@ -172,11 +174,12 @@ export type MyState = {
   boosts?: Boost[]                         // 훈련 효과
   health?: {                               // until은 absDay
     risk?: { mult: number; until: number }[]
-    injury?: { total: number; rehab?: true; slow?: true; rushed?: true }
+    injury?: { total: number; rehab?: true; slow?: true; rushed?: true; delayed?: true }
   }
   chats?: Chat[]                           // 대답을 기다리는 대화
   tradeRequest?: { club: ClubKey; until: number }  // until은 absDay
   cool?: Partial<Record<TopicId, number>>  // 주제별 마지막 발생 absDay
+  askUntil?: Record<string, number>        // 면담 요청별로 다시 할 수 있게 되는 absDay
   posMark?: Partial<Record<FieldPosition, number>>  // 포지션 점검 때 본 숙련도
 }
 export type Waiver = { id: string; teamId: string; sinceDay: number }

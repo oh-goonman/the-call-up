@@ -1,7 +1,7 @@
 import { isCool } from './chat'
 import type { DayReport } from './day'
 import { absDay, roll } from './form'
-import { IL_LONG_DAYS, TALK } from './rules'
+import { ASK, IL_LONG_DAYS, TALK } from './rules'
 import type { Pending } from './talks'
 import type { World } from './world'
 
@@ -32,10 +32,40 @@ export function onRecovery(world: World): void {
   if (!care) return
   const { rush, longDays, rust } = TALK.medical
   if (care.rushed) addRisk(world, rush.risk, rush.days)
+  if (care.delayed) addRisk(world, ASK.delay.risk, ASK.delay.days)
   const st = world.status[world.me.playerId]
   if (care.total >= longDays) st.adaptDays = Math.max(st.adaptDays, care.slow ? rust.slow : rust.normal)
   if (care.total >= longDays) world.me.setback = 'injury'
   delete world.me.health!.injury
+}
+
+/** 부상 중이면 그 부상과 관리 기록. 아니면 null */
+export const hurt = (world: World) => {
+  const injury = world.status[world.me.playerId].injury, care = world.me.health?.injury
+  return injury && care ? { injury, care } : null
+}
+
+/** 복귀를 앞당긴다. 이미 앞당겼거나 일수가 줄지 않으면 false */
+export function rushReturn(world: World): boolean {
+  const h = hurt(world)
+  if (!h || h.care.rushed || h.care.delayed) return false
+  const days = Math.max(h.injury.spec.minDays, Math.round(h.injury.daysLeft * TALK.medical.rush.mult))
+  if (days >= h.injury.daysLeft) return false
+  h.injury.daysLeft = days
+  h.care.rushed = true
+  return true
+}
+
+/** 복귀를 미룬다(최대 일수까지). 이미 미뤘거나 앞당겼거나 더 늘릴 수 없으면 false */
+export function delayReturn(world: World): boolean {
+  const h = hurt(world)
+  if (!h || h.care.rushed || h.care.delayed) return false
+  const days = Math.min(h.injury.spec.maxDays, Math.ceil(h.injury.daysLeft * ASK.delay.mult))
+  if (days <= h.injury.daysLeft) return false
+  h.injury.daysLeft = days
+  h.care.delayed = true
+  h.care.slow = true // 적응 기간이 짧아진다
+  return true
 }
 
 /** 긴 부상의 절반이 지나면 한 번 */
