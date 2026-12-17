@@ -151,7 +151,9 @@ export function playScheduledGame(world: World, g: ScheduledGame, day: number, o
   }
   const weather = weatherFor(world.seed, world.year, day, g, o.makeup, world.calendar)
   const before = g.resume && new Set(g.resume.appeared) // 이어하기: 앞부분에 이미 나온 선수는 경기 수를 다시 세지 않는다
-  const result = simulateGame({ home, away, weather, postseason: o.postseason, condition, streak, consec, starterScale: g.level === 'MLB' ? undefined : MINOR_STARTER, running: g.level === 'MLB' ? undefined : { speed: LEVEL_MEAN[g.level] }, env: envFor(world.seed, world.year, g.level, g.home), innings: g.resume?.innings ?? o.innings, stopAfter: o.stopAfter, resume: g.resume, boost: boostOf(world, g, o.postseason), hurt: inGameHurt(world, day, rng.getState()) }, rng)
+  const result = simulateGame({ home, away, weather, postseason: o.postseason, condition, streak, consec, starterScale: g.level === 'MLB' ? undefined : MINOR_STARTER,
+    running: g.level === 'MLB' ? undefined : { speed: LEVEL_MEAN[g.level] }, env: envFor(world.seed, world.year, g.level, g.home), innings: g.resume?.innings ?? o.innings,
+    stopAfter: o.stopAfter, resume: g.resume, boost: boostOf(world, g, o.postseason), hurt: inGameHurt(world, day, rng.getState()) }, rng)
 
   const starters = new Set([...home.lineup, ...away.lineup].map(s => s.player.id).concat(home.startingPitcher.id, away.startingPitcher.id))
   const starterPitchers = new Set([home.startingPitcher.id, away.startingPitcher.id])
@@ -246,7 +248,8 @@ function addExtraMen(world: World, day: number, games: ScheduledGame[]): () => v
     const ready = (id: string) => world.status[id].availableFromDay <= day
     const extra = world.clubs[aaa]
       .filter(id => id !== world.me.playerId && forty.has(id) && !world.status[id].injury && world.status[id].il === null)
-      .sort((a, b) => Number(world.players[b].position === 'P') - Number(world.players[a].position === 'P') || Number(ready(b)) - Number(ready(a)) || merit(world, b, 'MLB') - merit(world, a, 'MLB'))[0]
+      .sort((a, b) => Number(world.players[b].position === 'P') - Number(world.players[a].position === 'P') || Number(ready(b)) - Number(ready(a)) || merit(world, b,
+        'MLB') - merit(world, a, 'MLB'))[0]
     if (!extra) continue
     saved.push([mlb, world.clubs[mlb]], [aaa, world.clubs[aaa]])
     world.clubs[mlb] = [...world.clubs[mlb], extra]
@@ -273,14 +276,16 @@ export function playDay(world: World, o: { call?: ManagerCall; mySide?: SideSnap
     const stop = world.calendar && !makeup && !series ? stopInning(world.seed, world.year, day, g) : null
     const to = stop === null ? null : makeupDayFor(world, day, g)
     const my = mine(g) ? ++nth : 0
-    const out = playScheduledGame(world, g, day, { makeup, postseason: !!series, call: my ? o.call : undefined, mySide: my === 1 ? o.mySide : undefined, planned: my === 2 ? o.mySide2 : undefined, innings, stopAfter: to === null ? undefined : stop! })
+    const out = playScheduledGame(world, g, day, { makeup, postseason: !!series, call: my ? o.call : undefined, mySide: my === 1 ? o.mySide : undefined,
+      planned: my === 2 ? o.mySide2 : undefined, innings, stopAfter: to === null ? undefined : stop! })
     if (!out) return
     report.games++
     for (const id of appeared(out.result)) played.add(id)
     if (series) recordMinor(world, series, out.result.homeRuns > out.result.awayRuns)
     if (out.result.halted === 'suspended') {
       const r = out.result
-      ;(world.makeups[to!] ??= []).push({ ...g, from: day, resume: { inning: r.innings, home: r.homeRuns, away: r.awayRuns, winner: r.winnerId, loser: r.loserId, innings: innings ?? 9, appeared: [...appeared(r)] } })
+      ;(world.makeups[to!] ??= []).push({ ...g, from: day, resume: { inning: r.innings, home: r.homeRuns, away: r.awayRuns, winner: r.winnerId, loser: r.loserId,
+        innings: innings ?? 9, appeared: [...appeared(r)] } })
     }
     if (mine(g)) {
       const r = out.result
@@ -321,7 +326,8 @@ export function playDay(world: World, o: { call?: ManagerCall; mySide?: SideSnap
     const to = makeupDayFor(world, day, g)
     if (to !== null) (world.makeups[to] ??= []).push({ ...g, from: day })
     if (mine(g) && !report.myGame)
-      report.myGame = { level: g.level, home: g.home, away: g.away, homeRuns: 0, awayRuns: 0, innings: 0, weather, postponed: true, played: false, bat: null, pitch: null, started: false, slot: null, role: null, unavailable: false }
+      report.myGame = { level: g.level, home: g.home, away: g.away, homeRuns: 0, awayRuns: 0, innings: 0, weather, postponed: true, played: false, bat: null, pitch: null,
+        started: false, slot: null, role: null, unavailable: false }
   }
 
   for (const { s, g } of minorGames(world)) if (!weatherFor(world.seed, world.year, day, g, false, world.calendar).rain) run(g, false, s)

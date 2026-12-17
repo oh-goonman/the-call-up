@@ -21,7 +21,8 @@ import { overall } from './overall'
 import { acceptCandidate, declineCandidate, positionCandidates } from './positions'
 import { clubLog, stintLog } from './form'
 import { buildSideFrom, rotationOf } from './lineup'
-import { CORE_SLOTS, EXTRA_SLOTS, HITTER_SLOTS, INFIELD, OUTFIELD, MIN_SALARY_K, MOVE_MIN_GAMES, IDLE_DEMOTE, PITCHER_COUNT, PROMOTE_MIN_GAMES, MLB_PROMOTE_MARGIN, AFL, INTL, OFFSEASON, TRADE_OPEN_WEEK, TRADES_PER_CHECK, UNPLAYED_TRADE_P, SAME_YEAR_TRADE_P, TALK } from './rules'
+import { CORE_SLOTS, EXTRA_SLOTS, HITTER_SLOTS, INFIELD, OUTFIELD, MIN_SALARY_K, MOVE_MIN_GAMES, IDLE_DEMOTE, PITCHER_COUNT, PROMOTE_MIN_GAMES, MLB_PROMOTE_MARGIN, AFL, INTL,
+  OFFSEASON, TRADE_OPEN_WEEK, TRADES_PER_CHECK, UNPLAYED_TRADE_P, SAME_YEAR_TRADE_P, TALK } from './rules'
 import { ruleNews, ruleOf } from './env'
 import { buildSchedule } from './schedule'
 import { finishCampWeek, majorRival, openCamp, openingRoster } from './spring'
@@ -122,7 +123,8 @@ export function frontTradeAllowed(world: World): boolean {
 }
 
 /** 프런트 결정을 내 선수에게 적용한다. 강등이 막히면 동의 요청이나 소식으로 돌린다. */
-export function applyFront(world: World, move: 'promote' | 'demote' | 'hold' | 'trade', line: string, note: (kind: CareerEvent['kind'], text: string, from?: CareerEvent['from'], veto?: true) => void): void {
+export function applyFront(world: World, move: 'promote' | 'demote' | 'hold' | 'trade', line: string,
+  note: (kind: CareerEvent['kind'], text: string, from?: CareerEvent['from'], veto?: true) => void): void {
   if (world.status[world.me.playerId].il || world.waivers.some(w => w.id === world.me.playerId)) return
   // 거의 못 뛰는 선수는 자리만 차지하므로 내려보낸다. 옵션이 없거나 룰5라 잃게 되는 경우는 두고 본다
   let benched = false
@@ -172,7 +174,8 @@ export function respondConsent(world: World, accept: boolean): void {
   if (!accept) { adjustTrust(world, 'front', -1); remember(world, 'front', '마이너행 요청을 거절함'); addNews(world, '마이너행 요청을 거절했습니다', 'mine', false, { ...fromRole(world, 'front'), bio: '' }); return }
   if (world.me.level !== 'MLB' || world.status[world.me.playerId].il) return // 그 사이 상황이 바뀌었으면 무효
   const st = world.status[world.me.playerId]
-  if (world.forty[world.me.teamId].includes(world.me.playerId) && (optionsLeft(st) <= 0 || optionLimitReached(world, world.me.playerId))) { addNews(world, optionLimitReached(world, world.me.playerId) ? '시즌 옵션 5회 한도에 도달해 강등할 수 없습니다' : '옵션이 남지 않아 강등할 수 없습니다', 'mine', false, { ...fromRole(world, 'front'), bio: '' }); return }
+  if (world.forty[world.me.teamId].includes(world.me.playerId) && (optionsLeft(st) <= 0 || optionLimitReached(world, world.me.playerId))) { addNews(world,
+    optionLimitReached(world, world.me.playerId) ? '시즌 옵션 5회 한도에 도달해 강등할 수 없습니다' : '옵션이 남지 않아 강등할 수 없습니다', 'mine', false, { ...fromRole(world, 'front'), bio: '' }); return }
   if (!moveMe(world, c.to, true)) return
   noteFront(world, 'demote')
   addNews(world, moveNews(world, 'demotion', ''), undefined, true, { bio: '' })
@@ -319,20 +322,21 @@ function noteRule5(world: World, note: (kind: CareerEvent['kind'], text: string)
   }
 }
 
-/** 비시즌 한 주(0~19). 협상 마감·웨이버·시장은 매주, 정해진 일은 그 주에 돈다. */
-export async function advanceWeek(world: World, decisions: Decisions, train?: () => void): Promise<CareerEvent[]> {
-  if (world.me.retired || world.phase !== 'offseason') return []
-  if (world.intl || world.afl) return [] // 대회·AFL이 끝나기 전에는 주를 넘기지 않는다
-  const events: CareerEvent[] = []
-  const note = noteInto(world, events)
-  // 시즌이 끝나면 첫 주 앞에 애리조나 가을 리그 명단이 나온다
-  if (world.offseasonWeek === 0 && world.aflDone !== world.year) {
-    const picks = selectAfl(world), mine = picks[world.me.teamId]
-    postByClub(world, 'AFL 차출 명단', Object.entries(picks).flatMap(([teamId, ids]) => ids.map(id => ({ id, teamId, text: playerLabel(world, id) }))))
-    if (!world.me.freeAgent && mine.includes(world.me.playerId)) { createAfl(world, picks); return [{ kind: 'news', text: 'AFL 명단에 뽑혔습니다' }] }
-    world.aflDone = world.year
-    events.push({ kind: 'news', text: 'AFL에 보낼 유망주를 발표했습니다', from: 'front', title: 'AFL 명단 발표', roster: rosterLines(world, mine) })
-  }
+type Note = (kind: CareerEvent['kind'], text: string, from?: CareerEvent['from'], veto?: true) => void
+
+
+/** 시즌이 끝나면 첫 주 앞에 애리조나 가을 리그 명단이 나온다. 내가 뽑히면 주를 멈추고 그 이벤트를 돌려준다 */
+function aflNotice(world: World, events: CareerEvent[]): CareerEvent[] | null {
+  const picks = selectAfl(world), mine = picks[world.me.teamId]
+  postByClub(world, 'AFL 차출 명단', Object.entries(picks).flatMap(([teamId, ids]) => ids.map(id => ({ id, teamId, text: playerLabel(world, id) }))))
+  if (!world.me.freeAgent && mine.includes(world.me.playerId)) { createAfl(world, picks); return [{ kind: 'news', text: 'AFL 명단에 뽑혔습니다' }] }
+  world.aflDone = world.year
+  events.push({ kind: 'news', text: 'AFL에 보낼 유망주를 발표했습니다', from: 'front', title: 'AFL 명단 발표', roster: rosterLines(world, mine) })
+  return null
+}
+
+/** 이번 주에 열리는 국제 대회가 있으면 명단을 내고 처리한다. 내가 발탁되면 주를 멈추고 그 이벤트를 돌려준다 */
+function internationalNotice(world: World, note: Note, events: CareerEvent[]): CareerEvent[] | null {
   const due = dueTournament(world)
   if (due) {
     const { rosters } = createTournament(world, due)
@@ -350,6 +354,101 @@ export async function advanceWeek(world: World, decisions: Decisions, train?: ()
     events.push({ kind: 'news', text: `${TOURNAMENT_KO[due]} 대표팀 명단이 발표됐습니다`, from: 'front', title: `${TOURNAMENT_KO[due]} 명단 발표`, roster: rosterLines(world, intlSideIds(world)) })
     events.push(...concludeIntl(world))
   }
+  return null
+}
+
+/** 시장: 4주차부터 FA 영입, 윈터미팅부터 트레이드(윈터미팅 주만 여러 건) */
+function market(world: World, week: number): void {
+  if (week >= TRADE_OPEN_WEEK) runTrades(world, week === OFFSEASON.meetings ? TRADES_PER_CHECK : 1)
+  withdrawOffers(world, runFreeAgency(world).signed)
+}
+
+/** 1주차: 선수 성장, 은퇴, 계약 정산 */
+function weekContracts(world: World, note: Note, events: CareerEvent[]): void {
+  growWorld(world)
+  if (forceRetire(me(world))) { world.me.retired = true; world.me.talks = []; world.me.choice = null; payOutstanding(world); note('retired', '더 이상 선수 생활을 이어가기 어렵습니다. 은퇴합니다') }
+  const c = settleContracts(world)
+  if (world.me.choice?.kind === 'option' || world.me.choice?.kind === 'optout') note('offer', world.me.choice.kind === 'option' ? '옵션을 행사할지 정해야 합니다. 다음 주까지 답하지 않으면 옵션 연봉이 시장 가치 이상일 때만 행사합니다'
+    : '옵트아웃으로 FA가 될 수 있습니다. 다음 주까지 답하지 않으면 계약을 유지합니다')
+  if (world.me.choice?.kind === 'qo') note('offer', '구단이 퀄리파잉 오퍼를 제시했습니다. 다음 주까지 답하지 않으면 거절합니다')
+  if (world.me.talks.some(t => t.kind === 'arbitration' && t.state === 'open')) note('offer', '구단이 연봉 조정 금액을 제출했습니다')
+  if (isFreeAgent(world)) { note('news', 'FA 자격을 얻었습니다'); tagTransfer(world, 'FA 자격'); world.news.at(-1)!.turning = true }
+  if (!world.me.retired) { note('news', `계약 정산: 재계약 ${c.renewed.length}명, 연봉 조정 ${c.arbitrated.length}명, 논텐더 ${c.nonTendered.length}명, FA ${c.freeAgents.length}명`); tagTransfer(world, '계약 정산'); notMine(events) }
+}
+
+/** 3주차: 나이 든 선수 방출, 조직 재편, FA 제안이나 프런트 면담 */
+async function weekReorg(world: World, decisions: Decisions, note: Note): Promise<void> {
+  releaseAged(world)
+  for (const t of TEAMS) rebalanceOrg(world, t.id)
+  const p = me(world)
+  if (isFreeAgent(world)) {
+    const n = openFreeAgency(world).length
+    if (n) note('offer', `${n}개 구단이 FA 계약을 제안했습니다`)
+  } else if (!world.status[p.id].il) {
+    const r = await decisions.front({ player: p, level: world.me.level, perfBonus: moveBonus(world), age: p.age, canTrade: canTradeMe(world), day: world.year })
+    applyFront(world, r.move, r.line, note)
+  }
+}
+
+/** 윈터미팅 주: 마이너 FA, 룰5, 시장 */
+function weekMeetings(world: World, note: Note, events: CareerEvent[], week: number): void {
+  protectProspects(world)
+  const { moved } = runMinorFa(world)
+  note('news', `마이너 FA: ${moved}명이 팀을 옮겼습니다`); tagTransfer(world, '마이너 FA'); notMine(events)
+  if (!world.me.freeAgent && !world.me.retired && !world.me.choice && minorFaEligible(world, world.me.playerId)) {
+    world.me.choice = { kind: 'minorFA' }
+    note('consent', '마이너 FA 자격이 생겼습니다. 답하지 않으면 팀에 남습니다')
+  }
+  noteRule5(world, note, events) // 3주차 조직 재편 뒤라야 룰5 선수가 MLB에 남는다
+  market(world, week)
+}
+
+/** 겨울 주: 포지션 권유, 시장, 국제 계약, 연장 제안, 마지막 FA 제안 */
+async function weekWinter(world: World, decisions: Decisions, note: Note, events: CareerEvent[], week: number, last: number): Promise<void> {
+  const p = me(world)
+  const candidates = p.position === 'P' || world.me.pendingOffer ? [] : positionCandidates(world, p.id)
+  if (candidates.length) {
+    const r = await decisions.positionAdvice({ player: p, candidates })
+    if (r.pick) { world.me.pendingOffer = r.pick; remember(world, 'manager', '포지션 변경·확대를 권함'); note('positionOffer', r.line || '감독이 포지션 변경을 권합니다') }
+  }
+  market(world, week)
+  const signed = runIntlSigning(world).filter(x => x.teamId === world.me.teamId).length
+  note('news', `국제 계약: ${teamDisplayName(world.me.teamId, 'MLB')}가 신인 ${signed}명과 계약했습니다`); tagTransfer(world, '국제 계약'); notMine(events) // 구단 이름은 모두 모음으로 끝난다
+  if (offerExtension(world)) note('offer', '구단이 연장 계약을 제안했습니다')
+  if (isFreeAgent(world)) {
+    openFreeAgency(world, last)
+    const n = faOffers(world).length // 이미 열린 제안은 openFreeAgency가 돌려주지 않는다
+    note('offer', n ? `아직 계약하지 않았습니다. ${n}개 구단이 마지막 FA 제안을 보냈습니다. 개막까지 서명하지 않으면 연봉이 가장 높은 제안과 계약합니다`
+      : '지금 관심을 보이는 구단이 없습니다. 이대로 계약하지 못하면 선수 생활이 끝날 수 있습니다')
+  }
+}
+
+/** 마지막 주: 내 FA 확정, AI 마지막 라운드, 개막 로스터, 다음 시즌 시작 */
+function weekOpening(world: World, note: Note, events: CareerEvent[]): void {
+  // 내 FA를 먼저 정한다. AI의 마지막 라운드가 자리와 예산을 채우면 부르는 팀이 없어진다
+  if (isFreeAgent(world)) settleFreeAgent(world, note, events)
+  withdrawOffers(world, runFreeAgency(world, { final: true }).signed)
+  if (world.me.retired) return
+  if (openingRoster(world) && moveMe(world, 'MLB')) { noteFront(world, 'promote'); note('promotion', '스프링캠프 성적으로 개막 로스터에 들었습니다', 'front') }
+  startNextSeason(world)
+  note('phase', `${world.year}년 시즌이 시작됩니다`); notMine(events) // 일정이 이미 알린다. 소식함에만 남긴다
+  offerMinorOptout(world, note)
+}
+
+
+/** 비시즌 한 주(0~19). 협상 마감·웨이버·시장은 매주, 정해진 일은 그 주에 돈다. */
+export async function advanceWeek(world: World, decisions: Decisions, train?: () => void): Promise<CareerEvent[]> {
+  if (world.me.retired || world.phase !== 'offseason') return []
+  if (world.intl || world.afl) return [] // 대회·AFL이 끝나기 전에는 주를 넘기지 않는다
+  const events: CareerEvent[] = []
+  const note = noteInto(world, events)
+  // 시즌이 끝나면 첫 주 앞에 애리조나 가을 리그 명단이 나온다
+  if (world.offseasonWeek === 0 && world.aflDone !== world.year) {
+    const aflStop = aflNotice(world, events)
+    if (aflStop) return aflStop
+  }
+  const early = internationalNotice(world, note, events)
+  if (early) return early
   const week = world.offseasonWeek, last = OFFSEASON.weeks - 1
   train?.() // 이번 주 훈련이 이번 주 성장에 들어간다. 대회·AFL로 주가 멈추면 여기까지 오지 않는다
   growWeek(world)
@@ -362,78 +461,27 @@ export async function advanceWeek(world: World, decisions: Decisions, train?: ()
     if (week === 2 && !had && arbOpen()) note('offer', '구단이 연봉 조정 금액을 제출했습니다')
   }
   settleWaivers(world, note, { all: true }) // 지난주 DFA를 결판낸다(성장·은퇴·시즌 시작 전에 대기열이 빈다)
-  if (week === OFFSEASON.rules) { const e = ruleOf(world.seed, world.year + 1).event; if (e) { const text = ruleNews(e, world.year + 1); addNews(world, text, 'office', false, { title: `${world.year + 1}시즌 경기 환경 지침 통보` }); events.push({ kind: 'news', text }) } } // 다음 시즌부터 적용된다
+  if (week === OFFSEASON.rules) { const e = ruleOf(world.seed, world.year + 1).event; if (e) { const text = ruleNews(e, world.year + 1); addNews(world, text, 'office', false,
+    { title: `${world.year + 1}시즌 경기 환경 지침 통보` }); events.push({ kind: 'news', text }) } } // 다음 시즌부터 적용된다
   if (week === OFFSEASON.camp && !world.me.campDay) openCamp(world)
   finishCampWeek(world) // 하루씩 치르지 않고 남은 경기(경기 결과는 일정에서 보여 주니 알림은 없다)
-  /** 시장: 4주차부터 FA 영입, 윈터미팅부터 트레이드(윈터미팅 주만 여러 건) */
-  const market = () => {
-    if (week >= TRADE_OPEN_WEEK) runTrades(world, week === OFFSEASON.meetings ? TRADES_PER_CHECK : 1)
-    withdrawOffers(world, runFreeAgency(world).signed)
-  }
 
   if (week === 0) {
     note('news', `${world.year}년 시상식이 끝났습니다`); notMine(events)
     if (!world.me.retired && promoteAgent(world)) note('news', `처음 뵙겠습니다, ${world.me.agent.name}입니다. 이제부터 제가 ${agentPerks(world).title} 에이전트로 계약을 맡겠습니다.`, 'agent')
   }
   else if (week === 1) {
-    growWorld(world)
-    if (forceRetire(me(world))) { world.me.retired = true; world.me.talks = []; world.me.choice = null; payOutstanding(world); note('retired', '더 이상 선수 생활을 이어가기 어렵습니다. 은퇴합니다') }
-    const c = settleContracts(world)
-    if (world.me.choice?.kind === 'option' || world.me.choice?.kind === 'optout') note('offer', world.me.choice.kind === 'option' ? '옵션을 행사할지 정해야 합니다. 다음 주까지 답하지 않으면 옵션 연봉이 시장 가치 이상일 때만 행사합니다'
-      : '옵트아웃으로 FA가 될 수 있습니다. 다음 주까지 답하지 않으면 계약을 유지합니다')
-    if (world.me.choice?.kind === 'qo') note('offer', '구단이 퀄리파잉 오퍼를 제시했습니다. 다음 주까지 답하지 않으면 거절합니다')
-    if (world.me.talks.some(t => t.kind === 'arbitration' && t.state === 'open')) note('offer', '구단이 연봉 조정 금액을 제출했습니다')
-    if (isFreeAgent(world)) { note('news', 'FA 자격을 얻었습니다'); tagTransfer(world, 'FA 자격'); world.news.at(-1)!.turning = true }
-    if (!world.me.retired) { note('news', `계약 정산: 재계약 ${c.renewed.length}명, 연봉 조정 ${c.arbitrated.length}명, 논텐더 ${c.nonTendered.length}명, FA ${c.freeAgents.length}명`); tagTransfer(world, '계약 정산'); notMine(events) }
+    weekContracts(world, note, events)
   } else if (week === 2) {
-    releaseAged(world)
-    for (const t of TEAMS) rebalanceOrg(world, t.id)
-    const p = me(world)
-    if (isFreeAgent(world)) {
-      const n = openFreeAgency(world).length
-      if (n) note('offer', `${n}개 구단이 FA 계약을 제안했습니다`)
-    } else if (!world.status[p.id].il) {
-      const r = await decisions.front({ player: p, level: world.me.level, perfBonus: moveBonus(world), age: p.age, canTrade: canTradeMe(world), day: world.year })
-      applyFront(world, r.move, r.line, note)
-    }
+    await weekReorg(world, decisions, note)
   } else if (week === OFFSEASON.meetings) {
-    protectProspects(world)
-    const { moved } = runMinorFa(world)
-    note('news', `마이너 FA: ${moved}명이 팀을 옮겼습니다`); tagTransfer(world, '마이너 FA'); notMine(events)
-    if (!world.me.freeAgent && !world.me.retired && !world.me.choice && minorFaEligible(world, world.me.playerId)) {
-      world.me.choice = { kind: 'minorFA' }
-      note('consent', '마이너 FA 자격이 생겼습니다. 답하지 않으면 팀에 남습니다')
-    }
-    noteRule5(world, note, events) // 3주차 조직 재편 뒤라야 룰5 선수가 MLB에 남는다
-    market()
+    weekMeetings(world, note, events, week)
   } else if (week === OFFSEASON.winter) {
-    const p = me(world)
-    const candidates = p.position === 'P' || world.me.pendingOffer ? [] : positionCandidates(world, p.id)
-    if (candidates.length) {
-      const r = await decisions.positionAdvice({ player: p, candidates })
-      if (r.pick) { world.me.pendingOffer = r.pick; remember(world, 'manager', '포지션 변경·확대를 권함'); note('positionOffer', r.line || '감독이 포지션 변경을 권합니다') }
-    }
-    market()
-    const signed = runIntlSigning(world).filter(x => x.teamId === world.me.teamId).length
-    note('news', `국제 계약: ${teamDisplayName(world.me.teamId, 'MLB')}가 신인 ${signed}명과 계약했습니다`); tagTransfer(world, '국제 계약'); notMine(events) // 구단 이름은 모두 모음으로 끝난다
-    if (offerExtension(world)) note('offer', '구단이 연장 계약을 제안했습니다')
-    if (isFreeAgent(world)) {
-      openFreeAgency(world, last)
-      const n = faOffers(world).length // 이미 열린 제안은 openFreeAgency가 돌려주지 않는다
-      note('offer', n ? `아직 계약하지 않았습니다. ${n}개 구단이 마지막 FA 제안을 보냈습니다. 개막까지 서명하지 않으면 연봉이 가장 높은 제안과 계약합니다`
-        : '지금 관심을 보이는 구단이 없습니다. 이대로 계약하지 못하면 선수 생활이 끝날 수 있습니다')
-    }
+    await weekWinter(world, decisions, note, events, week, last)
   } else if (week === last) {
-    // 내 FA를 먼저 정한다. AI의 마지막 라운드가 자리와 예산을 채우면 부르는 팀이 없어진다
-    if (isFreeAgent(world)) settleFreeAgent(world, note, events)
-    withdrawOffers(world, runFreeAgency(world, { final: true }).signed)
-    if (world.me.retired) return events
-    if (openingRoster(world) && moveMe(world, 'MLB')) { noteFront(world, 'promote'); note('promotion', '스프링캠프 성적으로 개막 로스터에 들었습니다', 'front') }
-    startNextSeason(world)
-    note('phase', `${world.year}년 시즌이 시작됩니다`); notMine(events) // 일정이 이미 알린다. 소식함에만 남긴다
-    offerMinorOptout(world, note)
+    weekOpening(world, note, events)
     return events
-  } else if (week > 2) market()
+  } else if (week > 2) market(world, week)
   world.offseasonWeek++
   announceAwards(world, world.offseasonWeek)
   return events

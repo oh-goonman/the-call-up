@@ -24,7 +24,8 @@ import { cell, h } from '../dom'
 import { act, choiceBody, talkBody } from '../talk-panel'
 import { dropdown } from '../dropdown'
 import { aflEmblem, emblem, nationEmblem } from '../emblem'
-import { ACTION_KO, AXIS5_KO, AXIS_KO, choiceView, contractItems, dayRows, dayAction, dayHeader, fieldingOptions, formatBatLine, formatDate, formatNpcRows, formatPitchLine, intlHeader, NATIONALITY_KO, nationalTeam, nationalTeamName, needsOpenDay, routineKinds, serviceLabel, contractLine, dayNotices, roleChips } from '../format'
+import { ACTION_KO, AXIS5_KO, AXIS_KO, choiceView, contractItems, dayRows, dayAction, dayHeader, fieldingOptions, formatBatLine, formatDate, formatNpcRows, formatPitchLine,
+  intlHeader, NATIONALITY_KO, nationalTeam, nationalTeamName, needsOpenDay, routineKinds, serviceLabel, contractLine, dayNotices, roleChips } from '../format'
 import { shownRole } from '../../career/role'
 import { chipRow } from '../chips'
 import { asksFor } from '../../career/requests'
@@ -69,7 +70,8 @@ function lastResult(r: DayReport | null | undefined, date: string | undefined, n
 function weekControls(ctx: Ctx): HTMLElement {
   const w = ctx.world!, train = offTraining(w)
   return h('div', {},
-    h('div', { className: 'row' }, '이번 주 훈련: ', ...TRAIN.map(k => h('button', { className: [train.kind === k ? 'on' : '', boostedKinds(w).includes(k) ? 'boost' : ''].join(' ').trim(), disabled: ctx.ui.busy || validateAction(w, dayAction(k)) !== null, 'data-action': k, 'aria-pressed': String(train.kind === k),
+    h('div', { className: 'row' }, '이번 주 훈련: ', ...TRAIN.map(k => h('button', { className: [train.kind === k ? 'on' : '',
+      boostedKinds(w).includes(k) ? 'boost' : ''].join(' ').trim(), disabled: ctx.ui.busy || validateAction(w, dayAction(k)) !== null, 'data-action': k, 'aria-pressed': String(train.kind === k),
       onclick: () => { w.me.offTraining = dayAction(k); ctx.refresh() } }, ACTION_KO[k]))),
     h('button', { className: 'danger', onclick: async () => { if (await ask('정말 은퇴할까요? 되돌릴 수 없습니다.', '은퇴')) act(ctx, () => { requestRetire(w); return '' }) } }, '은퇴'))
 }
@@ -82,7 +84,8 @@ function meetingControls(ctx: Ctx): HTMLElement {
   type Axis = keyof typeof axes
   const table = { ...(isP ? PITCHER_STYLES : BATTER_STYLES), s4: MENTAL_STYLES } as unknown as Record<Axis, Record<string, { nameKo: string; descKo: string }>>
   // 옛 저장에서 고른 적 없는 4축과 투수 5축은 빈 값: '선택하세요'로 보인다(야수 5축의 빈 값은 밸런스형)
-  const cur = { ...(isP ? me.pitchStyles! : me.batStyles), s4: w.me.careerStyle && w.me.careerStyle in MENTAL_STYLES ? w.me.careerStyle : '', s5: isP ? me.pitchStyles!.s5 ?? '' : me.batStyles.s5 ?? 'balanced' } as Record<Axis, string>
+  const cur = { ...(isP ? me.pitchStyles! : me.batStyles), s4: w.me.careerStyle && w.me.careerStyle in MENTAL_STYLES ? w.me.careerStyle : '',
+    s5: isP ? me.pitchStyles!.s5 ?? '' : me.batStyles.s5 ?? 'balanced' } as Record<Axis, string>
   let axis: Axis = 's1', value = cur.s1, kind: 'keep' | 'change' | 'expand' = 'keep', pos: FieldPosition = 'C'
   let role: 'starter' | 'reliever' = w.me.goal === 'reliever' ? 'reliever' : 'starter'
   const current = role
@@ -91,14 +94,16 @@ function meetingControls(ctx: Ctx): HTMLElement {
   const button = (label: string, done: boolean, onclick: () => void) => h('button', { disabled: ctx.ui.busy || done, onclick }, done ? '완료' : label) as HTMLButtonElement
   // 고른 값에 대한 코치의 한마디. 멘탈은 말하지 않는다
   const opinion = h('p', { className: 'note' })
-  const change = h('button', { onclick: () => act(ctx, () => { const r = changeStyle(w, axis, value); return r.ok ? axis === 's4' ? '멘탈을 바꿨습니다.' : '스타일을 바꿨습니다. 다음 시즌 초반 30일은 적응 기간입니다.' : r.reason ?? '바꿀 수 없습니다' }) }) as HTMLButtonElement
+  const change = h('button', { onclick: () => act(ctx, () => { const r = changeStyle(w, axis,
+    value); return r.ok ? axis === 's4' ? '멘탈을 바꿨습니다.' : '스타일을 바꿨습니다. 다음 시즌 초반 30일은 적응 기간입니다.' : r.reason ?? '바꿀 수 없습니다' }) }) as HTMLButtonElement
   const say = () => {
     opinion.textContent = axis === 's4' ? '' : `코치: ${styleOpinion(w, axis, value).line}`
     const done = !!w.me.styleChanged[axis]
     change.disabled = ctx.ui.busy || done; change.textContent = done ? '완료' : '바꾸기'
   }
   // 축을 바꾸면 값 목록만 갈아 끼운다
-  const valueList = (): HTMLElement => dropdown('바꿀 스타일', Object.entries(table[axis]).filter(([k, v]) => !(v as { legacy?: true }).legacy || k === cur[axis]).map(([k, v]) => ({ value: k, label: v.nameKo, desc: v.descKo })), value = cur[axis], v => { value = v; say() })
+  const valueList = (): HTMLElement => dropdown('바꿀 스타일', Object.entries(table[axis]).filter(([k, v]) => !(v as { legacy?: true }).legacy || k === cur[axis]).map(([k,
+    v]) => ({ value: k, label: v.nameKo, desc: v.descKo })), value = cur[axis], v => { value = v; say() })
   let valueSel = valueList()
   const axisSel = dropdown('바꿀 축', Object.keys(axes).map(k => ({ value: k, label: axes[k as Axis] })), axis, v => {
     axis = v as Axis
@@ -106,7 +111,8 @@ function meetingControls(ctx: Ctx): HTMLElement {
   })
   say()
   const roleButton = button('요청', !!w.me.roleAsked, () => act(ctx, () => { const r = requestRole(w, role); return r.ok ? '요청이 받아들여졌습니다.' : r.reason ?? '요청할 수 없습니다' }))
-  const posButton = button('요청', !!w.me.posAsked, () => act(ctx, () => { if (kind === 'keep') return ''; const r = requestPosition(w, w.me.playerId, kind, pos); return r.ok ? '요청이 받아들여졌습니다.' : r.reason ?? '요청할 수 없습니다' }))
+  const posButton = button('요청', !!w.me.posAsked, () => act(ctx, () => { if (kind === 'keep') return ''; const r = requestPosition(w, w.me.playerId, kind,
+    pos); return r.ok ? '요청이 받아들여졌습니다.' : r.reason ?? '요청할 수 없습니다' }))
   roleButton.disabled ||= role === current
   posButton.disabled = true
   // 코치가 권할 만한 것이 있으면 먼저 말한다
@@ -155,7 +161,8 @@ function itemPanel(ctx: Ctx, a: Agenda, item: AgendaItem): HTMLElement {
     choice ? h('p', {}, h('strong', {}, choice.title)) : null,
     chat?.ctx.me ? versus(chat) : h('p', { className: 'agenda-text' }, choice ? choice.text : liveText(w, item)),
     // 그날 경기 결과와 내 성적은 경기 일정에서만 보여 준다
-    item.kind === 'game' ? lastResult(a.report, a.intl === undefined ? undefined : intlHeader(w, a.intl)?.split(' · ')[0], a.items.filter(i => i.kind === 'game').indexOf(item), [w.me.teamId, `intl-${w.players[w.me.playerId].nationality}`, ...(w.afl ? [aflTeamId(w.afl.mine)] : [])]) : null,
+    item.kind === 'game' ? lastResult(a.report, a.intl === undefined ? undefined : intlHeader(w, a.intl)?.split(' · ')[0], a.items.filter(i => i.kind === 'game').indexOf(item),
+      [w.me.teamId, `intl-${w.players[w.me.playerId].nationality}`, ...(w.afl ? [aflTeamId(w.afl.mine)] : [])]) : null,
     chat ? h('p', {}, `“${chatLine(chat)}”`) : null,
     chat?.topic === 'meet.team' ? chipRow(roleChips(chat.ctx)) : null,
     item.roster ? rosterTable(item.roster) : null,
@@ -195,10 +202,12 @@ function trainingPicker(ctx: Ctx, a: Agenda): HTMLElement {
   const chosen = act(usable(picked) ? picked : 'rest')
   const boosted = boostedKinds(w)
   return h('div', {},
-    h('div', { className: 'row' }, ...KINDS.map(k => h('button', { className: [chosen.kind === k ? 'on' : '', boosted.includes(k) ? 'boost' : ''].join(' ').trim(), disabled: !usable(k) || busy, 'data-action': k, 'aria-pressed': String(chosen.kind === k),
+    h('div', { className: 'row' }, ...KINDS.map(k => h('button', { className: [chosen.kind === k ? 'on' : '', boosted.includes(k) ? 'boost' : ''].join(' ').trim(),
+      disabled: !usable(k) || busy, 'data-action': k, 'aria-pressed': String(chosen.kind === k),
       onclick: () => { ctx.ui.selected = act(k); ctx.refresh() } }, ACTION_KO[k]))),
     chosen.kind === 'fielding' ? h('div', { className: 'field' }, h('span', {}, '훈련 포지션'),
-      dropdown('훈련 포지션', fieldingOptions(w.players[w.me.playerId], w.status[w.me.playerId].practice).map(([value, label]) => ({ value, label })), ctx.ui.fieldingPos ?? w.players[w.me.playerId].position,
+      dropdown('훈련 포지션', fieldingOptions(w.players[w.me.playerId], w.status[w.me.playerId].practice).map(([value, label]) => ({ value, label })),
+        ctx.ui.fieldingPos ?? w.players[w.me.playerId].position,
         v => { ctx.ui.fieldingPos = v as FieldPosition; ctx.ui.selected = act('fielding'); ctx.refresh() }, busy)) : null,
     h('button', { id: 'decide', className: 'primary', disabled: busy, onclick: () => ctx.chooseTraining(chosen) }, '결정'))
 }
@@ -231,7 +240,8 @@ function agendaView(ctx: Ctx, a: Agenda, mustSign: boolean, notices: HTMLElement
   const picked = told || unseen ? null : contractPanel(ctx)
   const panel = picked ?? (told ? h('section', { className: 'offer' }, h('h4', {}, '알림'), ...notices,
         h('div', { className: 'row' }, h('button', { id: 'seen', className: 'secondary', disabled: busy, onclick: () => { ctx.ui.lastEvents = []; ctx.ui.stopNote = ''; ctx.refresh() } }, '확인')))
-        : shown ? itemPanel(ctx, a, shown) : h('section', { className: 'offer' }, h('p', { className: 'note' }, a.week !== undefined ? '이번 주 일정을 모두 마쳤습니다.' : a.items.length ? '오늘 일정을 모두 마쳤습니다.' : '오늘은 일정이 없습니다.')))
+        : shown ? itemPanel(ctx, a, shown) : h('section', { className: 'offer' }, h('p', { className: 'note' },
+          a.week !== undefined ? '이번 주 일정을 모두 마쳤습니다.' : a.items.length ? '오늘 일정을 모두 마쳤습니다.' : '오늘은 일정이 없습니다.')))
   // 진행 버튼도 내용 상자 안 맨 아래에 둔다
   const foot = unseen ? [h('button', { id: 'seen-result', className: 'primary', disabled: busy, onclick: () => {
     // 더블헤더면 두 번째 경기 결과도 이어서 보여 준다
@@ -243,7 +253,8 @@ function agendaView(ctx: Ctx, a: Agenda, mustSign: boolean, notices: HTMLElement
       ctx.ui.message && a.stage === 'morning' && !a.planned && !current ? retryOpen(ctx) : null,
       !told && canPlay(w) ? (() => {
         const camp = a.week !== undefined ? campDays(w) - (w.me.campDay ?? 0) : 0 // 남은 캠프 경기
-        const play = h('button', { id: 'play', className: 'primary', disabled: busy || mustSign, onclick: () => ctx.play() }, camp > 0 ? '경기 진행' : a.week !== undefined ? '1주 진행' : a.items.some(i => i.kind === 'game') ? '경기 진행' : '다음 날')
+        const play = h('button', { id: 'play', className: 'primary', disabled: busy || mustSign, onclick: () => ctx.play() },
+          camp > 0 ? '경기 진행' : a.week !== undefined ? '1주 진행' : a.items.some(i => i.kind === 'game') ? '경기 진행' : '다음 날')
         if (camp > 1) return h('div', { className: 'row pair' }, play, h('button', { id: 'play-week', disabled: busy || mustSign, onclick: () => ctx.play(true) }, '이번 주 한 번에'))
         return a.week !== undefined && a.items.length === 1 && a.week < OFFSEASON.camp - 1
           ? h('div', { className: 'row pair' }, play, h('button', { id: 'skip-weeks', disabled: busy, onclick: () => ctx.skipWeeks() }, '다음 일정까지')) : play
@@ -317,9 +328,11 @@ export function renderDay(ctx: Ctx): HTMLElement {
   }
   const status = [
     h('dl', { className: 'summary day' },
-      isFreeAgent(w) && !nation && !offseason ? cell('소속', '없음 (FA)') : cell('소속', ...(afl ? [aflEmblem(w.afl!.mine), afl] : [nation ? nationEmblem(nation) : emblem(b.teamId), nation ? nationalTeamName(nation) : teamDisplayName(b.teamId, b.level)])),
+      isFreeAgent(w) && !nation && !offseason ? cell('소속', '없음 (FA)') : cell('소속', ...(afl ? [aflEmblem(w.afl!.mine), afl] : [nation ? nationEmblem(nation) : emblem(b.teamId),
+        nation ? nationalTeamName(nation) : teamDisplayName(b.teamId, b.level)])),
       cell('피로', `${Math.round(b.fatigue)}/100`, b.injury ? ` · 부상: ${b.injury} (${w.status[me.id].injury!.daysLeft}일 남음)` : ''),
-      cell('계약', serviceLabel(w.status[me.id]), ' · ', isFreeAgent(w) ? 'FA' : contractLine(w, me.id), il ? ` · 부상자 명단(${Math.max(1, w.dayIndex - il.sinceDay)}일째)` : '', recallLine(w, me.id) ? ` · ${recallLine(w, me.id)}` : ''),
+      cell('계약', serviceLabel(w.status[me.id]), ' · ', isFreeAgent(w) ? 'FA' : contractLine(w, me.id), il ? ` · 부상자 명단(${Math.max(1, w.dayIndex - il.sinceDay)}일째)` : '',
+        recallLine(w, me.id) ? ` · ${recallLine(w, me.id)}` : ''),
       cell('오늘 경기', ...todayGame())),
   ]
   const notices = [

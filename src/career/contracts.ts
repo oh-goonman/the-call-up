@@ -12,94 +12,102 @@ import { refsOf } from './news'
 
 export interface ContractResult { renewed: string[]; arbitrated: string[]; nonTendered: string[]; freeAgents: string[] }
 
+type Out = { id: string; salary: number; text: string }
+const teamOf = (world: World, id: string) => TEAMS.find(t => world.forty[t.id].includes(id))?.id
+
+function myNews(world: World, id: string): void {
+  if (world.me.retired) return
+  const c = world.status[id].contract!
+  addNews(world, `${world.players[id].name} 선수가 연봉 ${Math.round(c.salaryK / 10)}만 달러에 ${c.yearsLeft}년 계약했습니다`, 'transfer', true,
+    { tag: '재계약', bio: `재계약 (${c.yearsLeft}년, 연 ${Math.round(c.salaryK / 10)}만 달러)` })
+}
+
+function release(world: World, r: ContractResult, out: Out[], id: string, team: string, salary: number, kind: string): void {
+  releaseToPool(world, team, id)
+  r.freeAgents.push(id)
+  out.push({ id, salary, text: `방출: ${teamDisplayName(team, 'MLB')} — ${world.players[id].name} (${kind})` })
+}
+
+/** 내 선수는 40인 밖이어도 정산한다. 옵트아웃·옵션은 선택지가 된다. */
+function settleMine(world: World, r: ContractResult, id: string): void {
+  const st = world.status[id], c = st.contract!
+  if (--c.yearsLeft > 0) {
+    if (c.yearsLeft === c.optOutAt && !world.me.retired) world.me.choice ??= { kind: 'optout' } // 웨이버 정산의 outright 선택이 먼저다
+    return
+  }
+  const option = world.me.retired ? undefined : c.option
+  // 구단 옵션·상호 옵션은 시장 가치가 옵션 연봉 이상일 때만 구단이 원한다
+  if (option && (option.by === 'player' || marketValue(world, id) >= option.salaryK)) {
+    const kept = { ...(c.noTrade && { noTrade: true }), ...(c.noDemotion && { noDemotion: true }) }
+    if (option.by === 'club') { st.contract = { salaryK: option.salaryK, yearsLeft: 1, ...kept }; myNews(world, id) }
+    else {
+      const pending = world.me.choice
+      st.contract = { salaryK: c.salaryK, yearsLeft: 1, option, ...kept }; world.me.choice = { kind: 'option' }
+      // outright 답을 기다리는 중이면 옵션은 바로 기본값으로 끝내고 outright 선택을 남긴다(FA가 되면 사라진다)
+      if (pending) { defaultChoice(world); if (!world.me.freeAgent) world.me.choice = pending }
+    }
+    return
+  }
+  const team = teamOf(world, id), wasFree = world.me.freeAgent
+  const how = expireMine(world)
+  // 내 퀄리파잉 오퍼. qoFrom은 제시할 때 달아, 답하지 않고 서명해도 거절과 같다
+  if (how === 'freeAgent' && !wasFree && !world.me.retired && team && serviceYears(st) >= FA_SERVICE_YEARS && !st.qoUsed && marketValue(world, id) >= world.qoK * QO_OFFER_RATIO) {
+    st.qoUsed = true; st.qoFrom = team
+    world.me.choice = { kind: 'qo' }
+  }
+  if (how === 'renewed') { r.renewed.push(id); myNews(world, id) }
+  else if (how === 'arbitration') r.arbitrated.push(id)
+}
+
+/** 40인 선수 한 명의 계약을 한 해 줄이고, 만료되면 서비스 연차에 따라 갱신·조정·논텐더·FA로 처리한다 */
+function settleOne(world: World, r: ContractResult, out: Out[], id: string, team: string, superTwo: number): void {
+  const st = world.status[id], mine = id === world.me.playerId, svc = serviceYears(st)
+  const set = (salaryK: number, yearsLeft: number) => { st.contract = { salaryK, yearsLeft } }
+  if (!st.contract || !arbEligible(world, id, superTwo)) {
+    const expired = !!st.contract // 계약 없이 채워지는 경우는 재계약이 아니다
+    if (st.contract && --st.contract.yearsLeft > 0) return
+    set(MIN_SALARY_K + 40 * svc, 1)
+    if (expired) r.renewed.push(id)
+    if (mine) myNews(world, id)
+    return
+  }
+  if (--st.contract.yearsLeft > 0) return
+  const old = st.contract.salaryK, mv = marketValue(world, id)
+  if (svc < FA_SERVICE_YEARS) {
+    if (mv < old * 0.5) { r.nonTendered.push(id); release(world, r, out, id, team, old, '논텐더'); return }
+    set(Math.max(old, Math.min(ARB_MAX_K, Math.round(mv * ARB_FACTOR[Math.max(0, svc - ARB_MIN_SERVICE)]))), 1); r.arbitrated.push(id)
+    return
+  }
+  const pitcher = world.players[id].position === 'P'
+  const mates = world.clubs[clubKey(team, 'MLB')].filter(q => (world.players[q].position === 'P') === pitcher)
+  const better = mates.filter(q => merit(world, q) > merit(world, id)).length
+  const rng = createRng(hashSeed(world.seed, 'resign', id, world.year))
+  if (rng.next() < (better < mates.length / 2 ? 0.7 : 0.25)) { set(mv, 1 + Math.floor(rng.next() * 5)); r.renewed.push(id); return }
+  const offer = !st.qoUsed && mv >= world.qoK * QO_OFFER_RATIO
+  if (offer) st.qoUsed = true
+  if (offer && mv < world.qoK * QO_ACCEPT_RATIO) { set(world.qoK, 1); r.renewed.push(id); return }
+  release(world, r, out, id, team, old, 'FA')
+  if (offer) st.qoFrom = team
+}
+
 /** 40인 선수의 계약을 한 해 줄이고, 만료되면 서비스 연차에 따라 갱신·조정·논텐더·FA로 처리한다(내 선수는 방출 없음). */
 export function settleContracts(world: World): ContractResult {
   world.qoK = qoAmount(world) // 계약을 바꾸기 전의 연봉으로 정한다
   for (const st of Object.values(world.status)) delete st.faTo // 새 FA 시장: 지난 계약은 표에서 내린다
   const r: ContractResult = { renewed: [], arbitrated: [], nonTendered: [], freeAgents: [] }
-  const out: { id: string; salary: number; text: string }[] = []
+  const out: Out[] = []
   const done = new Set<string>()
-  const teamOf = (id: string) => TEAMS.find(t => world.forty[t.id].includes(id))?.id
   const pending = () => TEAMS.flatMap(t => world.forty[t.id]).filter(id => !done.has(id)).sort()
-  const myNews = (id: string) => {
-    if (world.me.retired) return
-    const c = world.status[id].contract!
-    addNews(world, `${world.players[id].name} 선수가 연봉 ${Math.round(c.salaryK / 10)}만 달러에 ${c.yearsLeft}년 계약했습니다`, 'transfer', true, { tag: '재계약', bio: `재계약 (${c.yearsLeft}년, 연 ${Math.round(c.salaryK / 10)}만 달러)` })
-  }
-  const release = (id: string, team: string, salary: number, kind: string) => {
-    releaseToPool(world, team, id)
-    r.freeAgents.push(id)
-    out.push({ id, salary, text: `방출: ${teamDisplayName(team, 'MLB')} — ${world.players[id].name} (${kind})` })
-  }
-
-  /** 내 선수는 40인 밖이어도 정산한다. 옵트아웃·옵션은 선택지가 된다. */
-  const settleMine = (id: string) => {
-    const st = world.status[id], c = st.contract!
-    if (--c.yearsLeft > 0) {
-      if (c.yearsLeft === c.optOutAt && !world.me.retired) world.me.choice ??= { kind: 'optout' } // 웨이버 정산의 outright 선택이 먼저다
-      return
-    }
-    const option = world.me.retired ? undefined : c.option
-    // 구단 옵션·상호 옵션은 시장 가치가 옵션 연봉 이상일 때만 구단이 원한다
-    if (option && (option.by === 'player' || marketValue(world, id) >= option.salaryK)) {
-      const kept = { ...(c.noTrade && { noTrade: true }), ...(c.noDemotion && { noDemotion: true }) }
-      if (option.by === 'club') { st.contract = { salaryK: option.salaryK, yearsLeft: 1, ...kept }; myNews(id) }
-      else {
-        const pending = world.me.choice
-        st.contract = { salaryK: c.salaryK, yearsLeft: 1, option, ...kept }; world.me.choice = { kind: 'option' }
-        // outright 답을 기다리는 중이면 옵션은 바로 기본값으로 끝내고 outright 선택을 남긴다(FA가 되면 사라진다)
-        if (pending) { defaultChoice(world); if (!world.me.freeAgent) world.me.choice = pending }
-      }
-      return
-    }
-    const team = teamOf(id), wasFree = world.me.freeAgent
-    const how = expireMine(world)
-    // 내 퀄리파잉 오퍼. qoFrom은 제시할 때 달아, 답하지 않고 서명해도 거절과 같다
-    if (how === 'freeAgent' && !wasFree && !world.me.retired && team && serviceYears(st) >= FA_SERVICE_YEARS && !st.qoUsed && marketValue(world, id) >= world.qoK * QO_OFFER_RATIO) {
-      st.qoUsed = true; st.qoFrom = team
-      world.me.choice = { kind: 'qo' }
-    }
-    if (how === 'renewed') { r.renewed.push(id); myNews(id) }
-    else if (how === 'arbitration') r.arbitrated.push(id)
-  }
   const superTwo = superTwoCutoff(world) // 방출로 40인이 바뀌기 전에 한 번만
   const myId = world.me.playerId
-  if (world.status[myId].contract) { done.add(myId); settleMine(myId) }
+  if (world.status[myId].contract) { done.add(myId); settleMine(world, r, myId) }
 
   for (let ids = pending(); ids.length; ids = pending()) {
     for (const id of ids) {
       done.add(id)
-      const team = teamOf(id)
+      const team = teamOf(world, id)
       if (!team) continue // 앞선 방출 연쇄로 이미 40인에서 빠짐
-      const st = world.status[id], mine = id === world.me.playerId, svc = serviceYears(st)
-      const set = (salaryK: number, yearsLeft: number) => { st.contract = { salaryK, yearsLeft } }
-      if (!st.contract || !arbEligible(world, id, superTwo)) {
-        const expired = !!st.contract // 계약 없이 채워지는 경우는 재계약이 아니다
-        if (st.contract && --st.contract.yearsLeft > 0) continue
-        set(MIN_SALARY_K + 40 * svc, 1)
-        if (expired) r.renewed.push(id)
-        if (mine) myNews(id)
-        continue
-      }
-      if (--st.contract.yearsLeft > 0) continue
-      const old = st.contract.salaryK, mv = marketValue(world, id)
-      if (svc < FA_SERVICE_YEARS) {
-        if (mv < old * 0.5) { r.nonTendered.push(id); release(id, team, old, '논텐더'); continue }
-        set(Math.max(old, Math.min(ARB_MAX_K, Math.round(mv * ARB_FACTOR[Math.max(0, svc - ARB_MIN_SERVICE)]))), 1); r.arbitrated.push(id)
-      } else {
-        const pitcher = world.players[id].position === 'P'
-        const mates = world.clubs[clubKey(team, 'MLB')].filter(q => (world.players[q].position === 'P') === pitcher)
-        const better = mates.filter(q => merit(world, q) > merit(world, id)).length
-        const rng = createRng(hashSeed(world.seed, 'resign', id, world.year))
-        if (rng.next() < (better < mates.length / 2 ? 0.7 : 0.25)) { set(mv, 1 + Math.floor(rng.next() * 5)); r.renewed.push(id) }
-        else {
-          const offer = !st.qoUsed && mv >= world.qoK * QO_OFFER_RATIO
-          if (offer) st.qoUsed = true
-          if (offer && mv < world.qoK * QO_ACCEPT_RATIO) { set(world.qoK, 1); r.renewed.push(id); continue }
-          release(id, team, old, 'FA')
-          if (offer) st.qoFrom = team
-        }
-      }
+      settleOne(world, r, out, id, team, superTwo)
     }
   }
   out.sort((a, b) => a.salary - b.salary || (a.id < b.id ? -1 : 1)) // 화면은 최신이 위라 고액 선수가 맨 위에 온다

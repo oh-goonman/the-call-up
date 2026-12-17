@@ -93,9 +93,11 @@ export function renderCreate(ctx: Ctx): HTMLElement {
 
   const body = (): (Node | null)[] => {
     if (d.step === 0) return [
-      field('이름', h('input', { type: 'text', maxLength: 30, 'aria-label': '이름', value: i.name, placeholder: '예: Jake Smith', oninput: (e: Event) => { i.name = (e.target as HTMLInputElement).value } })),
+      field('이름', h('input', { type: 'text', maxLength: 30, 'aria-label': '이름', value: i.name, placeholder: '예: Jake Smith',
+        oninput: (e: Event) => { i.name = (e.target as HTMLInputElement).value } })),
       select('국적', CREATABLE_NATIONS.map(n => [n, NATIONALITY_KO[n]]), i.nationality, v => set({ nationality: v as Nationality, ...(!POSTING_MEAN[v as Nationality] && { route: undefined }) })),
-      POSTING_MEAN[i.nationality] ? select('진출 경로', [['', '아마추어 직행'], ['posting', '포스팅']], i.route ?? '', v => set(v ? { route: 'posting', age: Math.max(i.age, POSTING_MIN_AGE) } : { route: undefined })) : null,
+      POSTING_MEAN[i.nationality] ? select('진출 경로', [['', '아마추어 직행'], ['posting', '포스팅']], i.route ?? '',
+        v => set(v ? { route: 'posting', age: Math.max(i.age, POSTING_MIN_AGE) } : { route: undefined })) : null,
       num('age', '나이', i.route ? POSTING_MIN_AGE : 16, 40), num('heightCm', '키(cm)', 150, 220), num('weightKg', '몸무게(kg)', 45, 170),
     ]
     if (d.step === 1) return [

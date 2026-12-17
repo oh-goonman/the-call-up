@@ -277,7 +277,8 @@ export function rosterRows(world: World, teamId: string): RosterRow[] {
   return world.forty[teamId].map(id => {
     const p = world.players[id], st = world.status[id], lv = levelOf(id)
     const status: RosterRow['status'] = st.il ? 'IL' : lv === 'MLB' ? '현역' : '40인(마이너)'
-    return { id, o: overall(p), row: { name: p.name, position: posKo(p.position), age: p.age, level: lv ? teamDisplayName(teamId, lv) : '-', status, serviceYears: serviceYears(st), optionsLeft: optionsLeft(st) } }
+    return { id, o: overall(p), row: { name: p.name, position: posKo(p.position), age: p.age, level: lv ? teamDisplayName(teamId, lv) : '-', status, serviceYears: serviceYears(st),
+      optionsLeft: optionsLeft(st) } }
   }).sort((a, b) => rank[a.row.status] - rank[b.row.status] || b.o - a.o || (a.id < b.id ? -1 : 1)).map(x => x.row)
 }
 
@@ -333,7 +334,8 @@ export function faRows(world: World, limit: number): { id: string; name: string;
   const signed = Object.keys(world.status).filter(id => world.status[id].faTo)
   return [...new Set([...world.freeAgents, ...signed])].map(id => ({ id, ask: marketValue(world, id) }))
     .sort((a, b) => b.ask - a.ask || (a.id < b.id ? -1 : 1)).slice(0, limit)
-    .map(({ id, ask }) => { const p = world.players[id]; return { id, name: p.name, position: posKo(p.position), age: p.age, ovr: Math.round(overall(p)), ask, from: world.status[id].faFrom ?? null, to: world.status[id].faTo ?? null } })
+    .map(({ id, ask }) => { const p = world.players[id]; return { id, name: p.name, position: posKo(p.position), age: p.age, ovr: Math.round(overall(p)), ask,
+      from: world.status[id].faFrom ?? null, to: world.status[id].faTo ?? null } })
 }
 
 export const OPTION_KO = { club: '구단 옵션', player: '선수 옵션', mutual: '상호 옵션' } as const

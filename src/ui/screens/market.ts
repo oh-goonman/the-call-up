@@ -22,7 +22,8 @@ function mine(ctx: Ctx): HTMLElement {
       me.payments.length ? cell('앞으로 받을 돈(계약금·유예분, 수수료 떼기 전)', formatSalary(me.payments.reduce((n, p) => n + p.amountK, 0))) : null,
       cell('에이전트', `${me.agent.name} (수수료 ${me.agent.feePct}%)`),
       me.retired ? null : estimate(w)),
-    !me.retired && w.phase === 'season' ? h('button', { disabled: ctx.ui.busy, onclick: () => act(ctx, () => { const r = requestExtension(w); return r.ok ? '구단이 연장 협상에 응했습니다. 하루 화면에서 협상하세요.' : r.reason ?? '요청할 수 없습니다' }) }, '연장 요청') : null)
+    !me.retired && w.phase === 'season' ? h('button', { disabled: ctx.ui.busy, onclick: () => act(ctx,
+      () => { const r = requestExtension(w); return r.ok ? '구단이 연장 협상에 응했습니다. 하루 화면에서 협상하세요.' : r.reason ?? '요청할 수 없습니다' }) }, '연장 요청') : null)
 }
 
 const TABS = [['mine', '내 계약'], ['fa', 'FA 시장'], ['payroll', '구단 연봉']] as const
@@ -34,9 +35,11 @@ export function renderMarket(ctx: Ctx): HTMLElement {
   const team = (id: string | null, none: string) => (id ? withEmblem(id, name(id)) : none)
   const fa = () => {
     const rows = faRows(w, 15)
-    return rows.length ? table(['이름', '포지션', '나이', '종합', '희망 연봉', '원 소속', '계약 팀'], rows.map(r => [r.name, r.position, r.age, r.ovr, formatSalary(r.ask), team(r.from, '-'), team(r.to, '미계약')])) : h('p', {}, '지금은 FA 선수가 없습니다.')
+    return rows.length ? table(['이름', '포지션', '나이', '종합', '희망 연봉', '원 소속', '계약 팀'], rows.map(r => [r.name, r.position, r.age, r.ovr, formatSalary(r.ask), team(r.from, '-'),
+      team(r.to, '미계약')])) : h('p', {}, '지금은 FA 선수가 없습니다.')
   }
-  const payroll = () => table(['팀', '총액', '예산', '사치세', '여유'], payrollRows(w).map(r => [withEmblem(r.teamId, (r.teamId === w.me.teamId ? '★ ' : '') + name(r.teamId)), formatSalary(r.payroll), formatSalary(r.budget), formatSalary(r.tax), formatSalary(r.room)]))
+  const payroll = () => table(['팀', '총액', '예산', '사치세', '여유'], payrollRows(w).map(r => [withEmblem(r.teamId, (r.teamId === w.me.teamId ? '★ ' : '') + name(r.teamId)),
+    formatSalary(r.payroll), formatSalary(r.budget), formatSalary(r.tax), formatSalary(r.room)]))
   return h('main', { className: 'market' },
     h('h2', {}, '이적시장'),
     h('div', { className: 'row' }, ...TABS.map(([id, label]) => h('button', { className: tab === id ? 'on' : '', 'aria-pressed': String(tab === id),

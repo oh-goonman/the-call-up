@@ -50,7 +50,8 @@ export function resolveWaivers(world: World, o: { all?: boolean } = {}): { claim
       claimPlayer(world, w.teamId, w.id, c.claimant, c.swapOut)
       claimed.push({ id: w.id, to: c.claimant })
       if (w.id === world.me.playerId) { world.me.pendingOffer = null; world.me.pendingConsent = null; retarget(world) }
-      else addNews(world, `웨이버 영입: ${teamDisplayName(w.teamId, 'MLB')} → ${teamDisplayName(c.claimant, 'MLB')} — ${world.players[w.id].name}`, 'transfer', false, { tag: '웨이버 영입', refs: refsOf(world, [w.id]) })
+      else addNews(world, `웨이버 영입: ${teamDisplayName(w.teamId, 'MLB')} → ${teamDisplayName(c.claimant, 'MLB')} — ${world.players[w.id].name}`, 'transfer', false,
+        { tag: '웨이버 영입', refs: refsOf(world, [w.id]) })
     } else { world.status[w.id].outrighted = true; outrighted.push(w.id) }
   }
   return { claimed, outrighted }

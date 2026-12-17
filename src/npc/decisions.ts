@@ -22,7 +22,8 @@ export function createNpcDecisions(world: World, router: Router, o: { fast?: boo
     async negotiate(ctx) {
       const rule = await ruleDecisions.negotiate(ctx)
       const { teamId, kind, round, demand, cap, trust } = ctx
-      const r = await router.ask('front', buildRequest(world, 'front', { kind, round, demand, cap, trust, stats: statSheet(world, world.me.playerId) }, '선수의 요구(demand)를 cap을 넘지 않게 수락(accept) 또는 역제안(counter)하세요. salaryK는 연봉(천 달러 단위)입니다. ', negotiationSchema, teamId), parseNegotiation, { fast })
+      const r = await router.ask('front', buildRequest(world, 'front', { kind, round, demand, cap, trust, stats: statSheet(world, world.me.playerId) },
+        '선수의 요구(demand)를 cap을 넘지 않게 수락(accept) 또는 역제안(counter)하세요. salaryK는 연봉(천 달러 단위)입니다. ', negotiationSchema, teamId), parseNegotiation, { fast })
       if (!r) return rule
       // 한도 밖 답은 negotiation.ts가 숫자를 잘라내 대사와 어긋나므로 통째로 버린다.
       const within = (t: { salaryK: number; years: number }) => t.salaryK <= cap.salaryK && t.years <= cap.years
@@ -33,12 +34,14 @@ export function createNpcDecisions(world: World, router: Router, o: { fast?: boo
     async medical(ctx) {
       const rule = await ruleDecisions.medical(ctx)
       const s = ctx.injury
-      const r = await router.ask('medical', buildRequest(world, 'medical', { injury: s, fatigue: ctx.fatigue }, `회복 일수를 ${s.minDays}~${s.maxDays}일 안에서 정하세요.`, medicalSchema(s)), parseMedical(s), { fast })
+      const r = await router.ask('medical', buildRequest(world, 'medical', { injury: s, fatigue: ctx.fatigue }, `회복 일수를 ${s.minDays}~${s.maxDays}일 안에서 정하세요.`, medicalSchema(s)),
+        parseMedical(s), { fast })
       return r ? { ...r, line: lines.medical(ctx.injury.name, r.recoveryDays, ctx.day) } : rule
     },
     async front(ctx) {
       const rule = await ruleDecisions.front(ctx)
-      const r = await router.ask('front', buildRequest(world, 'front', { player: playerBrief(ctx.player), stats: statSheet(world, ctx.player.id), level: ctx.level, perfBonus: ctx.perfBonus, age: ctx.age, canTrade: ctx.canTrade }, `이 선수를 승격, 강등, 유지${ctx.canTrade ? ', 트레이드(trade)' : ''} 중 어떻게 할지 정하세요.${ctx.canTrade ? ' 트레이드는 드문 일이니 뚜렷한 까닭(성적 부진, 출전 기회 부족, 약팀의 계약 마지막 해)이 없으면 고르지 마세요.' : ''} 트레이드 가능 여부: ${ctx.canTrade ? '가능' : '불가'}.`, frontSchema), parseFront(ctx.level, ctx.canTrade), { fast })
+      const r = await router.ask('front', buildRequest(world, 'front', { player: playerBrief(ctx.player), stats: statSheet(world, ctx.player.id), level: ctx.level,
+        perfBonus: ctx.perfBonus, age: ctx.age, canTrade: ctx.canTrade }, `이 선수를 승격, 강등, 유지${ctx.canTrade ? ', 트레이드(trade)' : ''} 중 어떻게 할지 정하세요.${ctx.canTrade ? ' 트레이드는 드문 일이니 뚜렷한 까닭(성적 부진, 출전 기회 부족, 약팀의 계약 마지막 해)이 없으면 고르지 마세요.' : ''} 트레이드 가능 여부: ${ctx.canTrade ? '가능' : '불가'}.`, frontSchema), parseFront(ctx.level, ctx.canTrade), { fast })
       // 규칙이 정한 방향과 반대(승격↔강등)로 가는 LLM 답은 쓰지 않는다. 이름 등으로 승격을 유도하지 못하게 규칙을 한계로 둔다.
       if (r && ((r.move === 'promote' && rule.move === 'demote') || (r.move === 'demote' && rule.move === 'promote'))) return rule
       return r ? { ...r, line: lines.front(r.move, ctx.day) } : rule
@@ -47,19 +50,22 @@ export function createNpcDecisions(world: World, router: Router, o: { fast?: boo
       const rule = await ruleDecisions.positionAdvice(ctx)
       if (!ctx.candidates.length) return rule
       const cands = ctx.candidates.map((c, i) => ({ index: i, ...c }))
-      const r = await router.ask('manager', buildRequest(world, 'manager', { player: playerBrief(ctx.player), candidates: cands }, '후보 중 하나를 권하거나(index) 권하지 않으면 -1을 고르세요.', positionSchema(cands.length)), parsePosition(ctx.candidates), { fast })
+      const r = await router.ask('manager', buildRequest(world, 'manager', { player: playerBrief(ctx.player), candidates: cands }, '후보 중 하나를 권하거나(index) 권하지 않으면 -1을 고르세요.',
+        positionSchema(cands.length)), parsePosition(ctx.candidates), { fast })
       return r ? { ...r, line: r.pick ? lines.position(r.pick) : '' } : rule
     },
     async lineup(ctx) {
       const rule = await ruleDecisions.lineup(ctx)
       if (ctx.order.length !== 9) return rule
       const { npcTeam, ...state } = ctx
-      const r = await router.ask('manager', buildRequest(world, 'manager', withStats(world, state), '오늘 선발 타순(1~9번, id)을 정하세요. 필요하면 벤치 선수로 교체(swaps, canPlay 포지션만)하고, 선발 투수와 작전 계획(plan)도 정하세요. 불펜·대타·대주자·대수비는 목록에 있는 id만 쓰세요. 대타·대주자·대수비 목록은 교체(swaps) 뒤의 벤치에서 고르고, 마무리는 필승조(setupIds)와 롱릴리프(longReliefIds)에 중복해서 넣지 마세요.', lineupSchema(ctx), npcTeam), parseLineup(ctx), { fast })
+      const r = await router.ask('manager', buildRequest(world, 'manager', withStats(world, state),
+        '오늘 선발 타순(1~9번, id)을 정하세요. 필요하면 벤치 선수로 교체(swaps, canPlay 포지션만)하고, 선발 투수와 작전 계획(plan)도 정하세요. 불펜·대타·대주자·대수비는 목록에 있는 id만 쓰세요. 대타·대주자·대수비 목록은 교체(swaps) 뒤의 벤치에서 고르고, 마무리는 필승조(setupIds)와 롱릴리프(longReliefIds)에 중복해서 넣지 마세요.', lineupSchema(ctx), npcTeam), parseLineup(ctx), { fast })
       return r ?? rule
     },
     async media(ctx) {
       const rule = await ruleDecisions.media(ctx)
-      const r = await router.ask('media', buildRequest(world, 'media', { tone: ctx.tone, summary: ctx.summary, season: statSheet(world, world.me.playerId) }, `이 경기 기록에 대한 인기도 변화를 정하세요. ${ctx.tone === 'bad' ? '부진이므로 -5~0' : '활약이므로 0~5'} 사이 정수입니다.`, mediaSchema(ctx.tone)), parseMedia(ctx.tone), { fast })
+      const r = await router.ask('media', buildRequest(world, 'media', { tone: ctx.tone, summary: ctx.summary, season: statSheet(world, world.me.playerId) },
+        `이 경기 기록에 대한 인기도 변화를 정하세요. ${ctx.tone === 'bad' ? '부진이므로 -5~0' : '활약이므로 0~5'} 사이 정수입니다.`, mediaSchema(ctx.tone)), parseMedia(ctx.tone), { fast })
       return r ? { ...rule, popularityDelta: r.popularityDelta } : rule
     },
   }

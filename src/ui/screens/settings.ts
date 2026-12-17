@@ -48,7 +48,8 @@ export function renderSettings(ctx: Ctx): HTMLElement {
     } })
   return h('main', {}, h('h2', {}, '설정'),
     h('div', { className: 'row' },
-      w && h('button', { disabled: ctx.ui.busy, onclick: async () => { try { await saveWorld(ctx.store, w); ctx.say('저장했습니다') } catch (e) { ctx.say(e instanceof Error ? e.message : '저장하지 못했습니다') } } }, '지금 저장'),
+      w && h('button', { disabled: ctx.ui.busy, onclick: async () => { try { await saveWorld(ctx.store,
+        w); ctx.say('저장했습니다') } catch (e) { ctx.say(e instanceof Error ? e.message : '저장하지 못했습니다') } } }, '지금 저장'),
       w && h('button', { id: 'export', disabled: ctx.ui.busy, onclick: () => {
         const url = URL.createObjectURL(new Blob([toJson(w)], { type: 'application/json' }))
         const a = h('a', { href: url, download: `baseball-career-${w.year}.json` })

@@ -32,7 +32,8 @@ export type Agenda = {
 }
 
 const TITLE: Record<AgendaKind, string> = {
-  meeting: '팀 미팅', training: '훈련', game: '경기', notice: '', position: '기용', consent: '통보', trade: '이적', choice: '계약', talk: '계약', chat: '대화', week: '비시즌', announce: '명단 발표', offmeet: '비시즌 면담', award: '시상식', camp: '경기 결과',
+  meeting: '팀 미팅', training: '훈련', game: '경기', notice: '', position: '기용', consent: '통보', trade: '이적', choice: '계약', talk: '계약', chat: '대화', week: '비시즌', announce: '명단 발표',
+    offmeet: '비시즌 면담', award: '시상식', camp: '경기 결과',
 }
 const WEEK_TEXT: Record<number, string> = {
   0: '비시즌이 시작됐습니다', 1: '선수들이 한 살을 먹고 계약을 정산합니다', 2: '구단이 선수단을 다시 짭니다',

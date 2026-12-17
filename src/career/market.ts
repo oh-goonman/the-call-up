@@ -48,7 +48,8 @@ const retainedPaid = (world: World, teamId: string): number => (world.retained ?
   return c?.retained?.teamId === teamId && c.yearsLeft > 0 && !world.forty[teamId].includes(id) ? s + Math.round(c.salaryK * c.retained.pct) : s
 }, 0)
 
-export const payroll = (world: World, teamId: string): number => world.forty[teamId].reduce((s, id) => s + Math.round(salaryOf(world, id) * shareOf(world, teamId, id)), 0) + retainedPaid(world, teamId)
+export const payroll = (world: World, teamId: string): number => world.forty[teamId].reduce((s, id) => s + Math.round(salaryOf(world, id) * shareOf(world, teamId, id)),
+  0) + retainedPaid(world, teamId)
 
 /** 사치세 기준 총액: 지급 유예분은 현재 가치로 센다. */
 export const cbtPayroll = (world: World, teamId: string): number => Math.round(world.forty[teamId].reduce((s, id) => {

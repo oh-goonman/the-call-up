@@ -20,7 +20,8 @@ import type { PostseasonState } from './postseason'
 import type { PositionCandidate } from './positions'
 import type { NpcRole, NpcState } from '../npc/state'
 import type { Agenda } from './agenda'
-import { ARB_MIN_SERVICE, CONTRACT_MAX_YEARS, CORE_SLOTS, EXTRA_SLOTS, INFIELD, OUTFIELD, FA_SERVICE_YEARS, HITTER_SLOTS, MIN_SALARY_K, OPTION_YEARS, PITCHER_COUNT, ROSTER_FORTY, SERVICE_DAYS_PER_YEAR, OFFSEASON } from './rules'
+import { ARB_MIN_SERVICE, CONTRACT_MAX_YEARS, CORE_SLOTS, EXTRA_SLOTS, INFIELD, OUTFIELD, FA_SERVICE_YEARS, HITTER_SLOTS, MIN_SALARY_K, OPTION_YEARS, PITCHER_COUNT, ROSTER_FORTY,
+  SERVICE_DAYS_PER_YEAR, OFFSEASON } from './rules'
 import type { IntlRecord, IntlState } from './intl/tournament'
 import { buildSchedule, type ScheduleDay, type ScheduledGame } from './schedule'
 
@@ -235,8 +236,10 @@ export type World = {
 
 const NEWS_LIMIT = 1500
 
-export const emptyBat = (): BattingLine => ({ pa: 0, ab: 0, h: 0, d: 0, t: 0, hr: 0, r: 0, rbi: 0, bb: 0, hbp: 0, k: 0, sb: 0, cs: 0, sh: 0, sf: 0, ph: 0, rab: 0, rh: 0, lab: 0, lh: 0, gb: 0, ld: 0, fb: 0, hard: 0, gidp: 0, e: 0, ast: 0, sbA: 0, csA: 0 })
-export const emptyPitch = (): PitchingLine => ({ outs: 0, h: 0, r: 0, bb: 0, k: 0, hr: 0, hbp: 0, pitches: 0, bf: 0, w: 0, l: 0, sv: 0, hld: 0, cg: 0, sho: 0, rab: 0, rh: 0, lab: 0, lh: 0, gb: 0, ld: 0, fb: 0, hard: 0, qs: 0, ir: 0, irs: 0, ur: 0, wp: 0 })
+export const emptyBat = (): BattingLine => ({ pa: 0, ab: 0, h: 0, d: 0, t: 0, hr: 0, r: 0, rbi: 0, bb: 0, hbp: 0, k: 0, sb: 0, cs: 0, sh: 0, sf: 0, ph: 0, rab: 0, rh: 0, lab: 0,
+  lh: 0, gb: 0, ld: 0, fb: 0, hard: 0, gidp: 0, e: 0, ast: 0, sbA: 0, csA: 0 })
+export const emptyPitch = (): PitchingLine => ({ outs: 0, h: 0, r: 0, bb: 0, k: 0, hr: 0, hbp: 0, pitches: 0, bf: 0, w: 0, l: 0, sv: 0, hld: 0, cg: 0, sho: 0, rab: 0, rh: 0,
+  lab: 0, lh: 0, gb: 0, ld: 0, fb: 0, hard: 0, qs: 0, ir: 0, irs: 0, ur: 0, wp: 0 })
 export const emptyStat = (): StatLine => ({ g: 0, gs: 0, bat: emptyBat(), pitch: emptyPitch(), field: 0 })
 export const freshStatus = (): PlayerStatus => ({
   fatigue: 0, injury: null, exp: {}, availableFromDay: -99, lastStartDay: -99, practice: [], adaptDays: 0, mlbSeasons: 0, proSeasons: 0,
@@ -388,10 +391,12 @@ export function createWorld(input: { seed: number; me: MyPlayerInput; teamId?: s
     year: 2027, dayIndex: 0, phase: 'season', offseasonWeek: 0, offseasonWeeks: OFFSEASON.weeks,
     players, status, forty, clubs, standings, stats: {}, lg: {}, makeups: {}, madeUp: {}, parks: {}, // lg는 저장 순서가 같도록 처음부터 둔다
     me: {
-      playerId: me.id, teamId: team.id, level, careerStyle: input.me.careerStyle, ...(input.me.aim && { aim: input.me.aim }), popularity: 20, teamSince: 2027, pendingTrade: null, seasons: [], awards: [],
+      playerId: me.id, teamId: team.id, level, careerStyle: input.me.careerStyle, ...(input.me.aim && { aim: input.me.aim }), popularity: 20, teamSince: 2027, pendingTrade: null,
+        seasons: [], awards: [],
       routine: { gameDay: isP ? { kind: 'pitching' } : { kind: 'batting' }, offDay: { kind: 'rest' } },
       pendingOffer: null, pendingConsent: null, retired: false, styleChanged: { s1: false, s2: false, s3: false },
-      metTeam: team.id, peak: level, agent, talks: [], entry, earningsK: Math.round(entry.bonusK * (1 - agent.feePct / 100)), payments: [], seasonContract: null, extensionAsked: 0, freeAgent: false, choice: null,
+      metTeam: team.id, peak: level, agent, talks: [], entry, earningsK: Math.round(entry.bonusK * (1 - agent.feePct / 100)), payments: [], seasonContract: null, extensionAsked: 0,
+        freeAgent: false, choice: null,
     },
     draftOrder, freeAgents: [], waivers: [], npcs: {}, postseason: null, allStars: null, lastAwards: null, extraPicks: [], cbtPenalty: [], qoK: 0, news: [],
     calendar: 3, schedule: buildSchedule(createRng(scheduleSeed), 3, 2027),

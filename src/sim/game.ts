@@ -1,5 +1,5 @@
 import { pick, type Rng } from './rng'
-import { ELIGIBLE_SKILL, type BattedBallType, type FieldPosition, type PitcherStyles, type Player, type Position } from './types'
+import { ELIGIBLE_SKILL, type BatterStyles, type BattedBallType, type FieldPosition, type PitcherStyles, type Player, type Position } from './types'
 import { BATTER_STYLES, DEFENSE_RUN, PITCHER_STYLES } from './styles'
 import type { GamePlan } from './plan'
 import { resolvePa } from './pa'
@@ -129,78 +129,109 @@ export function withForm(p: Player, cond: Record<string, number> | undefined, st
   return { ...p, bat: adj(p.bat, pitcher ? [] : BAT_FORM), pitch: p.pitch && adj(p.pitch, pitcher ? PITCH_FORM : []) }
 }
 
-export function simulateGame(input: GameInput, rng: Rng): GameResult {
-  const batting: Record<string, BattingLine> = {}
-  const pitching: Record<string, PitchingLine> = {}
-  const fieldingChances: Record<string, number> = {}
-  const great: string[] = []
-  const bl = (p: Player) => (batting[p.id] ??= { pa: 0, ab: 0, h: 0, d: 0, t: 0, hr: 0, r: 0, rbi: 0, bb: 0, hbp: 0, k: 0, sb: 0, cs: 0, sh: 0, sf: 0, ph: 0 })
-  const pl = (p: Player) => (pitching[p.id] ??= { outs: 0, h: 0, r: 0, bb: 0, k: 0, hr: 0, hbp: 0, pitches: 0, bf: 0, w: 0, l: 0, sv: 0, hld: 0, cg: 0, sho: 0 })
+const s2Mod = (p: Player, key: 'steal' | 'tactic' | 'advance' | 'dp') => BATTER_STYLES.s2[p.batStyles.s2].pa?.[key] ?? 1
+const adv = (base: number, runner: Player, extra = 1) => clamp((base + (runner.bat.speed - 50) * 0.004) * s2Mod(runner, 'advance') * extra, 0, 0.98)
+const defenseRun = (p: Player) => DEFENSE_RUN[p.batStyles.s5 ?? 'balanced']
 
-  const makeSide = (s: TeamGameSide): Side => {
-    const c = (p: Player) => withForm(p, input.condition, input.streak)
+type PaOutcome = ReturnType<typeof resolvePa>['outcome'] | 'E'
+/** 한 타석의 결과와 그 타석에서 쓰는 값들 */
+type PaCtx = {
+  batter: Player; line: BattingLine; pline: PitchingLine; res: ReturnType<typeof resolvePa>; hitAndRun: boolean
+  b3: (typeof BATTER_STYLES.s3)[BatterStyles['s3']]['clutch'] | undefined
+  p3: (typeof PITCHER_STYLES.s3)[PitcherStyles['s3']]['clutch'] | undefined
+  fielder: Player | undefined
+}
+/** 한 번의 공격(초 또는 말)의 상태 */
+type Half = {
+  b: Side; f: Side; isBottom: boolean; outs: number; bases: (Player | null)[]
+  onMound: Player // 주자를 두고 올라온 투수를 가려낸다
+  // 비자책 판정: 실책으로 나간 주자, 실책 때의 득점, 실책이 없었으면 끝났을 뒤의 득점
+  onError: Set<string>; errs: number; errorPlay: boolean
+}
+
+class GameSim {
+  batting: Record<string, BattingLine> = {}
+  pitching: Record<string, PitchingLine> = {}
+  fieldingChances: Record<string, number> = {}
+  great: string[] = []
+  home: Side; away: Side
+  batIdx: Map<Side, number>
+  faced = new Map<string, number>()
+  charged = new Map<string, Player>() // 주자 id → 그 주자를 내보낸 투수
+  usedPitchers: Set<string>
+  guess = new Map<string, PitcherStyles['s1']>()
+  reg: number; early: number // 작전·투수 교체의 이닝 기준은 9이닝 경기에 맞춰져 있다
+  inning = 1
+  halted: GameResult['halted']
+  gameOver = false
+  walkOffKind: GameResult['walkOff'] = null
+  homerPlay = false // 끝내기 홈런이면 나머지 주자 득점도 인정
+  winner: string | null = null; loser: string | null = null // 마지막으로 앞선 시점의 투수 id
+  shift: number
+  starterScale: number
+  h!: Half
+
+  constructor(private input: GameInput, private rng: Rng) {
+    this.home = this.makeSide(input.home); this.away = this.makeSide(input.away)
+    this.batIdx = new Map<Side, number>([[this.home, 0], [this.away, 0]])
+    this.usedPitchers = new Set<string>([this.home.pitcher.id, this.away.pitcher.id])
+    const s1Keys = keysOf(PITCHER_STYLES.s1)
+    for (const p of [...this.home.order, ...this.home.bench, ...this.away.order, ...this.away.bench])
+      if (p.batStyles.s2 === 'guess') this.guess.set(p.id, pick(rng, s1Keys))
+    this.reg = input.innings ?? 9; this.early = 9 - this.reg
+    if (input.resume) {
+      const r = input.resume
+      this.inning = r.inning + 1; this.home.runs = r.home; this.away.runs = r.away; this.winner = r.winner; this.loser = r.loser
+    }
+    this.shift = 50 - (input.running?.speed ?? 50) // 체력·어깨는 그 리그의 보통 능력치를 메이저의 50에 맞춰 본다
+    this.starterScale = input.starterScale ?? 1
+  }
+
+  bl(p: Player): BattingLine { return (this.batting[p.id] ??= { pa: 0, ab: 0, h: 0, d: 0, t: 0, hr: 0, r: 0, rbi: 0, bb: 0, hbp: 0, k: 0, sb: 0, cs: 0, sh: 0, sf: 0, ph: 0 }) }
+  pl(p: Player): PitchingLine { return (this.pitching[p.id] ??= { outs: 0, h: 0, r: 0, bb: 0, k: 0, hr: 0, hbp: 0, pitches: 0, bf: 0, w: 0, l: 0, sv: 0, hld: 0, cg: 0, sho: 0 }) }
+
+  makeSide(s: TeamGameSide): Side {
+    const c = (p: Player) => withForm(p, this.input.condition, this.input.streak)
     const starter = c(s.startingPitcher)
-    pl(starter)
+    this.pl(starter)
     return {
       plan: s.plan, order: s.lineup.map(x => c(x.player)), positions: s.lineup.map(x => x.position),
       bench: s.bench.map(c), bullpen: s.bullpen.map(c), pitcher: starter, isStarter: true,
       pitcherPitches: 0, pitcherRuns: 0, runs: 0, used: [{ p: starter, lead: 0, runners: 0, leftAhead: false }],
     }
   }
-  const home = makeSide(input.home), away = makeSide(input.away)
-  const batIdx = new Map<Side, number>([[home, 0], [away, 0]])
-  const faced = new Map<string, number>()
-  const charged = new Map<string, Player>() // 주자 id → 그 주자를 내보낸 투수
-  const usedPitchers = new Set<string>([home.pitcher.id, away.pitcher.id])
-  const s1Keys = keysOf(PITCHER_STYLES.s1)
-  const guess = new Map<string, PitcherStyles['s1']>()
-  for (const p of [...home.order, ...home.bench, ...away.order, ...away.bench])
-    if (p.batStyles.s2 === 'guess') guess.set(p.id, pick(rng, s1Keys))
 
-  const reg = input.innings ?? 9, early = 9 - reg // 작전·투수 교체의 이닝 기준은 9이닝 경기에 맞춰져 있다
-  let inning = 1
-  let halted: GameResult['halted']
-  let gameOver = false
-  let walkOffKind: GameResult['walkOff'] = null
-  let homerPlay = false // 끝내기 홈런이면 나머지 주자 득점도 인정
-  let winner: string | null = null, loser: string | null = null // 마지막으로 앞선 시점의 투수 id
-  if (input.resume) {
-    const r = input.resume
-    inning = r.inning + 1; home.runs = r.home; away.runs = r.away; winner = r.winner; loser = r.loser
-  }
   // 이어하기의 승패투수는 이번에 안 나왔을 수 있다. 그때는 줄을 만들지 않고 winnerId·loserId로만 알린다(줄이 있으면 출전이다)
-  const credit = (id: string, k: 'w' | 'l') => { const line = pitching[id]; if (line) line[k] = 1 }
+  credit(id: string, k: 'w' | 'l'): void { const line = this.pitching[id]; if (line) line[k] = 1 }
 
-  // 체력·어깨는 그 리그의 보통 능력치를 메이저의 50에 맞춰 본다
-  const shift = 50 - (input.running?.speed ?? 50)
-  const level = (rating: number) => clamp(rating + shift, 0, 100)
-  const legs = (rating: number) => clamp(rating + shift * 0.6, 0, 100) // 체력은 덜 맞춘다: 마이너 선발 이닝이 늘지 않게
-  const starterScale = input.starterScale ?? 1
-  const pitchLimit = (s: Side) =>
-    s.isStarter ? Math.min(s.plan.starterPitchLimit, 110, 50 + legs(s.pitcher.pitch!.stamina) * 0.9) * starterScale : 30
+  level(rating: number): number { return clamp(rating + this.shift, 0, 100) }
+  legs(rating: number): number { return clamp(rating + this.shift * 0.6, 0, 100) } // 체력은 덜 맞춘다: 마이너 선발 이닝이 늘지 않게
+  pitchLimit(s: Side): number {
+    return s.isStarter ? Math.min(s.plan.starterPitchLimit, 110, 50 + this.legs(s.pitcher.pitch!.stamina) * 0.9) * this.starterScale : 30
+  }
   /** 쌩쌩한 투구 수를 넘긴 만큼 구속·구위·무브먼트·제구가 떨어진다 */
-  const tired = (s: Side) => {
-    const st = legs(s.pitcher.pitch!.stamina)
-    const fresh = s.isStarter ? (40 + st * 0.9) * starterScale : 10 + st * 0.3
+  tired(s: Side): number {
+    const st = this.legs(s.pitcher.pitch!.stamina)
+    const fresh = s.isStarter ? (40 + st * 0.9) * this.starterScale : 10 + st * 0.3
     return Math.max(0, s.pitcherPitches - fresh) * 0.4
   }
+  consec(p: Player): number { return this.input.consec?.[p.id] ?? 0 }
+  worn(p: Player): number { return WORN[Math.min(this.consec(p), 2)] }
 
-  const consec = (p: Player) => input.consec?.[p.id] ?? 0
-  const worn = (p: Player) => WORN[Math.min(consec(p), 2)]
-
-  function changePitcher(f: Side, lead: number, ahead: number, runners: number) {
+  changePitcher(f: Side, lead: number, ahead: number, runners: number): void {
+    const { input, usedPitchers, reg, early, inning } = this
     if (input.exhibition) {
-      const next = pl(f.pitcher).outs >= (f.isStarter ? 6 : 3) || f.mustPull ? f.bullpen.find(p => !usedPitchers.has(p.id)) : undefined
-      if (next) bringIn(f, next, ahead, runners)
+      const next = this.pl(f.pitcher).outs >= (f.isStarter ? 6 : 3) || f.mustPull ? f.bullpen.find(p => !usedPitchers.has(p.id)) : undefined
+      if (next) this.bringIn(f, next, ahead, runners)
       return
     }
-    const needsChange = f.mustPull || f.pitcherPitches >= pitchLimit(f) || (f.isStarter && f.pitcherRuns >= f.plan.starterRunLimit)
+    const needsChange = f.mustPull || f.pitcherPitches >= this.pitchLimit(f) || (f.isStarter && f.pitcherRuns >= f.plan.starterRunLimit)
     if (!needsChange) return
     const avail = (id: string | null) => (id ? f.bullpen.find(p => p.id === id && !usedPitchers.has(p.id)) : undefined)
     /** 3일째인 투수는 3점 차 이내의 필승조·마무리만 낸다. 필승조는 이틀째인 투수보다 쉰 투수가 먼저다 */
     const choose = (ids: string[], late = false) => {
-      const c = ids.map(avail).filter((p): p is Player => !!p && (consec(p) < 2 || (late && Math.abs(lead) <= 3)))
-      return (late ? c.find(p => !consec(p)) : undefined) ?? c[0]
+      const c = ids.map(avail).filter((p): p is Player => !!p && (this.consec(p) < 2 || (late && Math.abs(lead) <= 3)))
+      return (late ? c.find(p => !this.consec(p)) : undefined) ?? c[0]
     }
     let next: Player | undefined
     if (inning >= reg && lead > 0 && lead <= 3) next = avail(f.plan.closerId)
@@ -209,33 +240,96 @@ export function simulateGame(input: GameInput, rng: Rng): GameResult {
     if (!next) next = choose(f.plan.bullpenOrder.filter(id => id !== f.plan.closerId))
     if (!next) next = f.bullpen.find(p => !usedPitchers.has(p.id))
     if (!next) return // 남은 투수가 없으면 현재 투수가 계속 던진다
-    bringIn(f, next, ahead, runners)
+    this.bringIn(f, next, ahead, runners)
   }
 
-  function bringIn(f: Side, next: Player, ahead: number, runners: number) {
+  bringIn(f: Side, next: Player, ahead: number, runners: number): void {
     f.used.at(-1)!.leftAhead = ahead > 0
     f.used.push({ p: next, lead: ahead, runners, leftAhead: false })
-    usedPitchers.add(next.id)
-    pl(next)
+    this.usedPitchers.add(next.id)
+    this.pl(next)
     f.mustPull = false
     Object.assign(f, { pitcher: next, isStarter: false, pitcherPitches: 0, pitcherRuns: 0 })
   }
 
-  function playHalf(b: Side, f: Side, isBottom: boolean) {
-    let outs = 0
-    const bases: (Player | null)[] = [null, null, null]
-    let onMound = f.pitcher // 주자를 두고 올라온 투수를 가려낸다
-    // 비자책 판정: 실책으로 나간 주자, 실책 때의 득점, 실책이 없었으면 끝났을 뒤의 득점
-    const onError = new Set<string>()
-    let errs = 0, errorPlay = false
-    const diff = () => b.runs - f.runs
-    const walkOff = () => isBottom && inning >= reg && home.runs > away.runs
+  // ---- 한 번의 공격 안에서 쓰는 조각들 ----
+  diff(): number { return this.h.b.runs - this.h.f.runs }
+  walkOff(): boolean { return this.h.isBottom && this.inning >= this.reg && this.home.runs > this.away.runs }
+  recordOut(n = 1): void { this.h.outs += n; this.pl(this.h.f.pitcher).outs += n }
 
+  score(runner: Player, batter: Player | null): void {
+    const { b, f, onError } = this.h
+    if (this.gameOver && !this.homerPlay) return // 끝내기 뒤 추가 득점 없음
+    b.runs++
+    const resp = chargedPitcher(this.charged, runner, f.pitcher)
+    if (resp.id === f.pitcher.id) f.pitcherRuns++
+    else bump(this.pl(f.pitcher), 'irs')
+    this.bl(runner).r++
+    if (batter) this.bl(batter).rbi++
+    this.pl(resp).r++
+    if (this.h.errorPlay || onError.has(runner.id) || this.h.outs + this.h.errs >= 3) bump(this.pl(resp), 'ur')
+    if (this.diff() === 0) this.winner = this.loser = null
+    else if (this.diff() === 1) { this.winner = b.pitcher.id; this.loser = resp.id } // 이 점수로 앞섰다
+    if (this.walkOff() && !this.gameOver) { this.gameOver = true; this.walkOffKind = this.homerPlay ? 'HR' : 'other' }
+  }
+
+  armOf(p: Player | undefined): number { return p ? this.level(p.bat.arm) - 50 : 0 }
+  outfielder(): Player { const f = this.h.f; return f.order[f.positions.indexOf(pick(this.rng, ['LF', 'CF', 'RF'] as const))] }
+  /** 안타 때의 추가 진루. 도박형만 잡혀 죽을 수 있다 */
+  extra(base: number, runner: Player, of: Player | undefined): 'go' | 'stay' | 'out' {
+    const style = defenseRun(runner), rng = this.rng
+    const p = clamp(adv(base, runner) + (style?.extraBase ?? 0) - this.armOf(of) * 0.004, 0, 0.98)
+    const u = rng.next()
+    const nailed = (): 'out' => { if (of) bump(this.bl(of), 'ast'); return 'out' }
+    // 뛰어도 외야수의 송구에 잡힐 수 있다
+    if (u < p) return !this.gameOver && rng.next() < clamp(0.015 + this.armOf(of) * 0.001, 0, 0.06) ? nailed() : 'go'
+    if (!style?.thrownOut || this.gameOver) return 'stay'
+    const out = Math.max(style.minOut, style.thrownOut - (runner.bat.speed - 50) * style.outPerSpeed)
+    return u >= 1 - Math.min(1 - p, out) ? nailed() : 'stay'
+  }
+  stealSuccess(runner: Player): boolean {
+    const f = this.h.f
+    const catcher: Player | undefined = f.order[f.positions.indexOf('C')]
+    const safe = this.rng.next() < clamp(0.78 + (runner.bat.speed - (catcher?.bat.arm ?? 50)) * 0.006, 0.5, 0.95)
+    if (catcher) bump(this.bl(catcher), safe ? 'sbA' : 'csA')
+    return safe
+  }
+  /** 루상의 주자를 바꾼다. 실점 책임과 비자책 표시를 넘겨받는다 */
+  takeBase(bi: number, next: Player): void {
+    const { bases, onError, f } = this.h
+    const runner = bases[bi]!
+    bases[bi] = next
+    this.charged.set(next.id, chargedPitcher(this.charged, runner, f.pitcher))
+    if (onError.has(runner.id)) onError.add(next.id); else onError.delete(next.id)
+  }
+  injuries(batter: Player, idx: number, pitches: number): void {
+    const { input, usedPitchers, inning } = this, { b, f, bases } = this.h
+    if (!input.hurt || this.gameOver) return
+    if (!f.mustPull && f.bullpen.some(p => !usedPitchers.has(p.id)) && input.hurt(f.pitcher, true, pitches, inning, false)) f.mustPull = true
+    const sub = b.bench.find(p => canPlayAt(p, b.positions[idx]))
+    if (!sub) return
+    const bi = bases.findIndex(r => r?.id === batter.id)
+    if (!input.hurt(batter, false, 0, inning, bi >= 0)) return
+    b.order[idx] = sub; b.bench = b.bench.filter(p => p !== sub)
+    this.bl(sub) // 타석이 없어도 출전 기록에 잡히게
+    if (bi >= 0) this.takeBase(bi, sub)
+  }
+
+  pickWeighted(t: BattedBallType): FieldPosition {
+    const entries = Object.entries(CHANCE_WEIGHTS[t]) as [FieldPosition, number][]
+    let x = this.rng.next() * entries.reduce((a, [, v]) => a + v, 0)
+    for (const [k, v] of entries) if ((x -= v) < 0) return k
+    return entries[entries.length - 1][0]
+  }
+
+  /** 공격 시작 전: 마무리 투입, 올스타 벤치 교체, 연장 자동 주자 */
+  startHalf(): void {
+    const { b, f, bases } = this.h, { input, reg, inning } = this
     // 세이브 상황 9회 이후: 지치지 않았어도 마무리 투입
     const lead0 = f.runs - b.runs
     const closer = !input.exhibition && inning >= reg && lead0 >= 1 && lead0 <= 3 && f.plan.closerId
-      ? f.bullpen.find(p => p.id === f.plan.closerId && !usedPitchers.has(p.id)) : undefined
-    if (closer) bringIn(f, closer, lead0, inning > reg ? 1 : 0)
+      ? f.bullpen.find(p => p.id === f.plan.closerId && !this.usedPitchers.has(p.id)) : undefined
+    if (closer) this.bringIn(f, closer, lead0, inning > reg ? 1 : 0)
 
     // 올스타: 6회에 벤치가 모두 주전과 바뀐다. 같은 포지션, 그 자리를 볼 수 있는 곳, 아무 자리 순
     if (input.exhibition && !b.rotated && inning >= 6) {
@@ -246,350 +340,326 @@ export function simulateGame(input: GameInput, rng: Rng): GameResult {
         const at = open.find(i => b.positions[i] === p.position) ?? open.find(i => canPlayAt(p, b.positions[i])) ?? open[0]
         if (at === undefined) break
         b.order[at] = p
-        bl(p)
+        this.bl(p)
       }
       b.bench = []
     }
 
     if (inning > reg && !input.postseason) {
-      const prev = (batIdx.get(b)! + 8) % 9
+      const prev = (this.batIdx.get(b)! + 8) % 9
       bases[1] = b.order[prev] // 연장 자동 주자: 직전 타순 타자
-      charged.set(bases[1].id, f.pitcher)
-      onError.add(bases[1].id) // 자동 주자의 득점은 실점이지만 자책점이 아니다
+      this.charged.set(bases[1].id, f.pitcher)
+      this.h.onError.add(bases[1].id) // 자동 주자의 득점은 실점이지만 자책점이 아니다
     }
+  }
 
-    const score = (runner: Player, batter: Player | null) => {
-      if (gameOver && !homerPlay) return // 끝내기 뒤 추가 득점 없음
-      b.runs++
-      const resp = chargedPitcher(charged, runner, f.pitcher)
-      if (resp.id === f.pitcher.id) f.pitcherRuns++
-      else bump(pl(f.pitcher), 'irs')
-      bl(runner).r++
-      if (batter) bl(batter).rbi++
-      pl(resp).r++
-      if (errorPlay || onError.has(runner.id) || outs + errs >= 3) bump(pl(resp), 'ur')
-      if (diff() === 0) winner = loser = null
-      else if (diff() === 1) { winner = b.pitcher.id; loser = resp.id } // 이 점수로 앞섰다
-      if (walkOff() && !gameOver) { gameOver = true; walkOffKind = homerPlay ? 'HR' : 'other' }
+  /** 타석 앞의 대타·대주자·대수비 */
+  substitutions(idx: number, lead: number): void {
+    const { b, f, bases } = this.h, { inning, early } = this
+    const pinchOk = inning + early >= b.plan.pinch.fromInning && Math.abs(this.diff()) <= b.plan.pinch.maxRunDiff
+    // 대타
+    if (pinchOk) {
+      const cur = b.order[idx]
+      const hitters = b.plan.pinch.hitterIds.map(id => b.bench.find(p => p.id === id)).filter((p): p is Player => !!p && canPlayAt(p, b.positions[idx]))
+      let ph = hitters.find(p => avgBat(p) >= avgBat(cur) + 8)
+      // 벤치에도 타석이 돌아가게, 6~9번 가운데 가장 약한 타자 때는 비슷한 선수 중 하나를 돌아가며 낸다
+      if (!ph && !b.benchPh && idx >= 5 && avgBat(cur) <= Math.min(...b.order.slice(5).map(avgBat))) {
+        const near = hitters.filter(p => avgBat(p) >= avgBat(cur) - PINCH_MARGIN)
+        if (near.length) { ph = pick(this.rng, near); b.benchPh = true }
+      }
+      if (ph) { b.order[idx] = ph; this.bl(ph).ph++; b.bench = b.bench.filter(p => p !== ph) }
+      // 대주자
+      for (const bi of [1, 2]) {
+        const runner = bases[bi]
+        if (!runner) continue
+        const pr = b.plan.pinch.runnerIds.map(id => b.bench.find(p => p.id === id)).find(p => p && p.bat.speed >= runner.bat.speed + 15)
+        if (!pr) continue
+        this.takeBase(bi, pr)
+        const slot = b.order.indexOf(runner)
+        if (slot >= 0) b.order[slot] = pr
+        b.bench = b.bench.filter(p => p !== pr)
+        this.bl(pr) // 타석이 없어도 출전 기록(경기 수·피로)에 잡히게
+      }
     }
-    const s2Mod = (p: Player, key: 'steal' | 'tactic' | 'advance' | 'dp') => BATTER_STYLES.s2[p.batStyles.s2].pa?.[key] ?? 1
-    const adv = (base: number, runner: Player, extra = 1) => clamp((base + (runner.bat.speed - 50) * 0.004) * s2Mod(runner, 'advance') * extra, 0, 0.98)
-    const defenseRun = (p: Player) => DEFENSE_RUN[p.batStyles.s5 ?? 'balanced']
-    /** 안타 때의 추가 진루. 도박형만 잡혀 죽을 수 있다 */
-    const outfielder = () => f.order[f.positions.indexOf(pick(rng, ['LF', 'CF', 'RF'] as const))]
-    const armOf = (p: Player | undefined) => (p ? level(p.bat.arm) - 50 : 0)
-    const extra = (base: number, runner: Player, of: Player | undefined): 'go' | 'stay' | 'out' => {
-      const style = defenseRun(runner)
-      const p = clamp(adv(base, runner) + (style?.extraBase ?? 0) - armOf(of) * 0.004, 0, 0.98)
-      const u = rng.next()
-      const nailed = (): 'out' => { if (of) bump(bl(of), 'ast'); return 'out' }
-      // 뛰어도 외야수의 송구에 잡힐 수 있다
-      if (u < p) return !gameOver && rng.next() < clamp(0.015 + armOf(of) * 0.001, 0, 0.06) ? nailed() : 'go'
-      if (!style?.thrownOut || gameOver) return 'stay'
-      const out = Math.max(style.minOut, style.thrownOut - (runner.bat.speed - 50) * style.outPerSpeed)
-      return u >= 1 - Math.min(1 - p, out) ? nailed() : 'stay'
+    // 대수비
+    if (inning + early >= f.plan.pinch.fromInning && lead > 0 && lead <= f.plan.pinch.maxRunDiff) {
+      for (const sub of f.plan.pinch.defenseSubs) {
+        const slot = f.order.findIndex(p => p.id === sub.outId)
+        const inP = f.bench.find(p => p.id === sub.inId)
+        if (slot >= 0 && inP && canPlayAt(inP, f.positions[slot])) { f.order[slot] = inP; f.bench = f.bench.filter(p => p !== inP); this.bl(inP) }
+      }
     }
-    const stealSuccess = (runner: Player) => {
-      const catcher: Player | undefined = f.order[f.positions.indexOf('C')]
-      const safe = rng.next() < clamp(0.78 + (runner.bat.speed - (catcher?.bat.arm ?? 50)) * 0.006, 0.5, 0.95)
-      if (catcher) bump(bl(catcher), safe ? 'sbA' : 'csA')
-      return safe
+  }
+
+  /** 도루 시도. 시도했고 그 때문에 3아웃이 되면 true */
+  trySteal(): boolean {
+    const { b, bases } = this.h, { input, rng } = this
+    if (!bases[0] || bases[1]) return false
+    const runner = bases[0]
+    const eager = 2 ** ((runner.bat.speed - (input.running?.speed ?? STEAL.speed)) / STEAL.double) * s2Mod(runner, 'steal') * (BATTER_STYLES.s5[runner.batStyles.s5 ?? 'balanced'].pa?.steal ?? 1)
+    const sb = input.env?.sb ?? 1
+    const attempt = Math.min(STEAL.max, (STEAL.base + (b.plan.stealAggression / 100) * STEAL.aggr) * eager * sb)
+    if (!(rng.next() < attempt)) return false
+    bases[0] = null
+    if (this.stealSuccess(runner)) { bases[1] = runner; this.bl(runner).sb++ } else { this.bl(runner).cs++; this.recordOut() }
+    return this.h.outs >= 3
+  }
+
+  /** 폭투·포일·보크: 주자가 한 베이스씩 나간다. 포일로 나간 주자의 득점은 비자책이다. 끝내기가 나오면 true */
+  tryWildPitch(): boolean {
+    const { f, bases, onError } = this.h, { input, rng } = this
+    if (!(bases.some(Boolean) && rng.next() < WILD.base * 2 ** ((50 - f.pitcher.pitch!.control) / WILD.double) * (input.env?.wp ?? 1))) return false
+    const passed = rng.next() < WILD.pb
+    bump(this.pl(f.pitcher), 'wp')
+    if (bases[2]) { const r = bases[2]; bases[2] = null; if (passed) onError.add(r.id); this.score(r, null) }
+    if (bases[1]) { if (passed) onError.add(bases[1].id); bases[2] = bases[1]; bases[1] = null }
+    if (bases[0]) { if (passed) onError.add(bases[0].id); bases[1] = bases[0]; bases[0] = null }
+    return this.gameOver
+  }
+
+  /** 번트. 시도했으면 true(그 타석은 끝난다) */
+  tryBunt(batter: Player, idx: number, lateClose: boolean): boolean {
+    const { b, f, bases } = this.h
+    const buntPolicyOn = b.plan.buntPolicy === 'aggressive' || (b.plan.buntPolicy === 'lateClose' && lateClose)
+    if (!(buntPolicyOn && this.h.outs < 2 && bases[0] && !bases[2] &&
+      (b.plan.buntBatterIds.includes(batter.id) || avgBat(batter) < 40))) return false
+    const succ = Math.min(0.9, 0.7 * s2Mod(batter, 'tactic'))
+    const u = this.rng.next()
+    const line = this.bl(batter)
+    line.pa++; this.pl(f.pitcher).bf++; this.pl(f.pitcher).pitches += 2; f.pitcherPitches += 2
+    if (u < succ) {
+      line.sh++; this.recordOut()
+      if (bases[1]) { bases[2] = bases[1] }
+      bases[1] = bases[0]; bases[0] = null
+    } else if (u < succ + (1 - succ) * 0.833) {
+      line.ab++; this.recordOut()
+    } else {
+      line.ab++; bases[0] = null; this.recordOut(2)
     }
-    const recordOut = (n = 1) => { outs += n; pl(f.pitcher).outs += n }
-    /** 루상의 주자를 바꾼다. 실점 책임과 비자책 표시를 넘겨받는다 */
-    const takeBase = (bi: number, next: Player) => {
-      const runner = bases[bi]!
-      bases[bi] = next
-      charged.set(next.id, chargedPitcher(charged, runner, f.pitcher))
-      if (onError.has(runner.id)) onError.add(next.id); else onError.delete(next.id)
+    this.injuries(batter, idx, 2)
+    this.batIdx.set(b, (idx + 1) % 9)
+    return true
+  }
+
+  /** 도박형·안정형 야수에게 간 타구는 결과가 바뀔 수 있다. 그런 야수가 없으면 난수를 더 뽑지 않는다. 처리 못 한 타구의 수비수·실책도 여기서 정한다 */
+  fieldBall(res: ReturnType<typeof resolvePa>): { outcome: PaOutcome; fielder: Player | undefined } {
+    const { f } = this.h, rng = this.rng, input = this.input
+    let outcome: PaOutcome = res.outcome, ballAt: FieldPosition | undefined, robbed = false
+    if (res.bbType && outcome !== 'HR' && f.order.some((p, i) => f.positions[i] !== 'DH' && defenseRun(p))) {
+      ballAt = this.pickWeighted(res.bbType)
+      const i = f.positions.indexOf(ballAt), man = f.order[i], style = man && defenseRun(man)
+      if (style && outcome !== 'OUT') {
+        const reach = style.catch && Math.max(0, style.catch + (effectiveFielding(man, ballAt) - 50) * style.catchPerFielding)
+        if (reach && rng.next() < reach) { outcome = 'OUT'; robbed = true; this.great.push(man.id) }
+        else if (style.stretch && outcome !== '3B' && rng.next() < style.stretch) outcome = outcome === '1B' ? '2B' : '3B'
+        else if (style.cut && outcome !== '1B' && rng.next() < style.cut) outcome = outcome === '3B' ? '2B' : '1B'
+      } else if (style?.drop && rng.next() < style.drop) outcome = 'E'
     }
-    const injuries = (batter: Player, idx: number, pitches: number) => {
-      if (!input.hurt || gameOver) return
-      if (!f.mustPull && f.bullpen.some(p => !usedPitchers.has(p.id)) && input.hurt(f.pitcher, true, pitches, inning, false)) f.mustPull = true
-      const sub = b.bench.find(p => canPlayAt(p, b.positions[idx]))
-      if (!sub) return
-      const bi = bases.findIndex(r => r?.id === batter.id)
-      if (!input.hurt(batter, false, 0, inning, bi >= 0)) return
-      b.order[idx] = sub; b.bench = b.bench.filter(p => p !== sub)
-      bl(sub) // 타석이 없어도 출전 기록에 잡히게
-      if (bi >= 0) takeBase(bi, sub)
+    let fielder: Player | undefined
+    if (outcome === 'OUT' || outcome === 'E') {
+      ballAt ??= this.pickWeighted(res.bbType!)
+      fielder = f.order[f.positions.indexOf(ballAt)]
+      if (fielder) {
+        this.fieldingChances[fielder.id] = (this.fieldingChances[fielder.id] ?? 0) + 1
+        if (outcome === 'OUT' && !robbed && rng.next() < errorChance(effectiveFielding(fielder, ballAt as Exclude<Position, 'P'>)) * (input.env?.err ?? 1)) outcome = 'E'
+      }
     }
+    return { outcome, fielder }
+  }
 
-    while (outs < 3 && !gameOver) {
-      const idx = batIdx.get(b)!
-      const lead = f.runs - b.runs
-      changePitcher(f, lead, -diff(), bases.filter(Boolean).length)
-
-      const pinchOk = inning + early >= b.plan.pinch.fromInning && Math.abs(diff()) <= b.plan.pinch.maxRunDiff
-      // 대타
-      if (pinchOk) {
-        const cur = b.order[idx]
-        const hitters = b.plan.pinch.hitterIds.map(id => b.bench.find(p => p.id === id)).filter((p): p is Player => !!p && canPlayAt(p, b.positions[idx]))
-        let ph = hitters.find(p => avgBat(p) >= avgBat(cur) + 8)
-        // 벤치에도 타석이 돌아가게, 6~9번 가운데 가장 약한 타자 때는 비슷한 선수 중 하나를 돌아가며 낸다
-        if (!ph && !b.benchPh && idx >= 5 && avgBat(cur) <= Math.min(...b.order.slice(5).map(avgBat))) {
-          const near = hitters.filter(p => avgBat(p) >= avgBat(cur) - PINCH_MARGIN)
-          if (near.length) { ph = pick(rng, near); b.benchPh = true }
+  /** 타석 결과를 주자·기록에 반영한다 */
+  applyOutcome(outcome: PaOutcome, pa: PaCtx): void {
+    const { f, bases } = this.h, { batter, line, pline, res, hitAndRun, b3, p3, fielder } = pa
+    const { rng, charged } = this, score = (r: Player, bt: Player | null) => this.score(r, bt)
+    switch (outcome) {
+      case 'K': {
+        line.ab++; line.k++; pline.k++; this.recordOut()
+        if (hitAndRun && this.h.outs < 3 && bases[0]) {
+          const runner = bases[0]; bases[0] = null
+          if (this.stealSuccess(runner)) { bases[1] = runner; this.bl(runner).sb++ } else { this.bl(runner).cs++; this.recordOut() }
         }
-        if (ph) { b.order[idx] = ph; bl(ph).ph++; b.bench = b.bench.filter(p => p !== ph) }
-        // 대주자
-        for (const bi of [1, 2]) {
-          const runner = bases[bi]
-          if (!runner) continue
-          const pr = b.plan.pinch.runnerIds.map(id => b.bench.find(p => p.id === id)).find(p => p && p.bat.speed >= runner.bat.speed + 15)
-          if (!pr) continue
-          takeBase(bi, pr)
-          const slot = b.order.indexOf(runner)
-          if (slot >= 0) b.order[slot] = pr
-          b.bench = b.bench.filter(p => p !== pr)
-          bl(pr) // 타석이 없어도 출전 기록(경기 수·피로)에 잡히게
+        break
+      }
+      case 'BB': case 'HBP': {
+        if (res.outcome === 'BB') { line.bb++; pline.bb++ } else { line.hbp++; pline.hbp++ }
+        if (bases[0]) {
+          if (bases[1]) { if (bases[2]) score(bases[2], batter); bases[2] = bases[1] }
+          bases[1] = bases[0]
         }
+        bases[0] = batter
+        charged.set(batter.id, f.pitcher)
+        break
       }
-      // 대수비
-      if (inning + early >= f.plan.pinch.fromInning && lead > 0 && lead <= f.plan.pinch.maxRunDiff) {
-        for (const sub of f.plan.pinch.defenseSubs) {
-          const slot = f.order.findIndex(p => p.id === sub.outId)
-          const inP = f.bench.find(p => p.id === sub.inId)
-          if (slot >= 0 && inP && canPlayAt(inP, f.positions[slot])) { f.order[slot] = inP; f.bench = f.bench.filter(p => p !== inP); bl(inP) }
+      case 'HR': {
+        line.ab++; line.h++; line.hr++; pline.h++; pline.hr++
+        this.homerPlay = true
+        for (const r of bases) if (r) score(r, batter)
+        bases.fill(null)
+        charged.set(batter.id, f.pitcher) // 앞 타석의 출루 기록이 남아 있으면 이전 투수에게 실점이 간다
+        score(batter, batter)
+        this.homerPlay = false
+        break
+      }
+      case '3B': {
+        line.ab++; line.h++; line.t++; pline.h++
+        for (const r of bases) if (r) score(r, batter)
+        bases.fill(null); bases[2] = batter
+        charged.set(batter.id, f.pitcher)
+        break
+      }
+      case '2B': {
+        line.ab++; line.h++; line.d++; pline.h++
+        const [r1, r2, r3] = bases
+        bases.fill(null)
+        if (r3) score(r3, batter)
+        if (r2) score(r2, batter)
+        if (r1) {
+          const go = hitAndRun ? 'go' : this.extra(0.45, r1, this.outfielder())
+          if (go === 'go') score(r1, batter); else if (go === 'stay') bases[2] = r1; else this.recordOut()
         }
+        bases[1] = batter
+        charged.set(batter.id, f.pitcher)
+        break
       }
-
-      const batter = b.order[idx]
-      onError.delete(batter.id)
-      if (f.pitcher !== onMound) { bump(pl(f.pitcher), 'ir', bases.filter(Boolean).length); onMound = f.pitcher }
-      const lateClose = inning >= reg - 2 && Math.abs(diff()) <= 2
-
-      // 도루
-      if (bases[0] && !bases[1]) {
-        const runner = bases[0]
-        const eager = 2 ** ((runner.bat.speed - (input.running?.speed ?? STEAL.speed)) / STEAL.double) * s2Mod(runner, 'steal') * (BATTER_STYLES.s5[runner.batStyles.s5 ?? 'balanced'].pa?.steal ?? 1)
-        const sb = input.env?.sb ?? 1
-        const attempt = Math.min(STEAL.max, (STEAL.base + (b.plan.stealAggression / 100) * STEAL.aggr) * eager * sb)
-        if (rng.next() < attempt) {
-          bases[0] = null
-          if (stealSuccess(runner)) { bases[1] = runner; bl(runner).sb++ } else { bl(runner).cs++; recordOut() }
-          if (outs >= 3) break
+      case '1B': {
+        line.ab++; line.h++; pline.h++
+        const [r1, r2, r3] = bases
+        bases.fill(null)
+        const of = this.outfielder()
+        if (r3) score(r3, batter)
+        if (r2) {
+          const go = this.extra(0.62, r2, of)
+          if (go === 'go') score(r2, batter); else if (go === 'stay') bases[2] = r2; else this.recordOut()
         }
-      }
-
-      // 폭투·포일·보크: 주자가 한 베이스씩 나간다. 포일로 나간 주자의 득점은 비자책이다
-      if (bases.some(Boolean) && rng.next() < WILD.base * 2 ** ((50 - f.pitcher.pitch!.control) / WILD.double) * (input.env?.wp ?? 1)) {
-        const passed = rng.next() < WILD.pb
-        bump(pl(f.pitcher), 'wp')
-        if (bases[2]) { const r = bases[2]; bases[2] = null; if (passed) onError.add(r.id); score(r, null) }
-        if (bases[1]) { if (passed) onError.add(bases[1].id); bases[2] = bases[1]; bases[1] = null }
-        if (bases[0]) { if (passed) onError.add(bases[0].id); bases[1] = bases[0]; bases[0] = null }
-        if (gameOver) break
-      }
-
-      // 번트
-      const buntPolicyOn = b.plan.buntPolicy === 'aggressive' || (b.plan.buntPolicy === 'lateClose' && lateClose)
-      if (buntPolicyOn && outs < 2 && bases[0] && !bases[2] &&
-        (b.plan.buntBatterIds.includes(batter.id) || avgBat(batter) < 40)) {
-        const succ = Math.min(0.9, 0.7 * s2Mod(batter, 'tactic'))
-        const u = rng.next()
-        const line = bl(batter)
-        line.pa++; pl(f.pitcher).bf++; pl(f.pitcher).pitches += 2; f.pitcherPitches += 2
-        if (u < succ) {
-          line.sh++; recordOut()
-          if (bases[1]) { bases[2] = bases[1] }
-          bases[1] = bases[0]; bases[0] = null
-        } else if (u < succ + (1 - succ) * 0.833) {
-          line.ab++; recordOut()
-        } else {
-          line.ab++; bases[0] = null; recordOut(2)
+        if (r1 && this.h.outs < 3) { // 앞 주자가 세 번째 아웃이면 끝
+          const go = bases[2] ? 'stay' : hitAndRun ? 'go' : this.extra(0.3, r1, of)
+          if (go === 'go') bases[2] = r1; else if (go === 'stay') bases[1] = r1; else this.recordOut()
         }
-        injuries(batter, idx, 2)
-        batIdx.set(b, (idx + 1) % 9)
-        continue
+        bases[0] = batter
+        charged.set(batter.id, f.pitcher)
+        break
       }
-
-      // 히트앤드런
-      const hitAndRun = !!bases[0] && !bases[1] && !bases[2] && outs < 2 && batter.bat.contact >= 55 &&
-        rng.next() < (b.plan.hitAndRunAggression / 100) * 0.15
-
-      // 타석
-      const clutch = !!(bases[1] || bases[2]) || lateClose
-      const key = `${f.pitcher.id}|${batter.id}`
-      const timesFaced = (faced.get(key) ?? 0) + 1
-      faced.set(key, timesFaced)
-      const defense = f.order.map((p, i) => effectiveFielding(p, f.positions[i])).filter((_, i) => f.positions[i] !== 'DH')
-      const res = resolvePa({
-        batter, pitcher: f.pitcher, defenseFielding: defense.reduce((a, x) => a + x, 0) / defense.length,
-        weather: input.weather, clutch, timesFaced, guessTarget: guess.get(batter.id) ?? null, postseason: input.postseason, env: input.env,
-        batterBoost: input.boost?.id === batter.id ? input.boost.amount : 0, pitcherBoost: (input.boost?.id === f.pitcher.id ? input.boost.amount : 0) - tired(f) - worn(f.pitcher),
-      }, rng)
-
-      const line = bl(batter), pline = pl(f.pitcher)
-      const risp = !!(bases[1] || bases[2]), ab0 = line.ab, h0 = line.h
-      const leftArm = f.pitcher.throws === 'L', leftBat = batter.bats === 'L' || (batter.bats === 'S' && !leftArm)
-      if (res.bbType && res.bbType !== 'PU') for (const l of [line, pline]) bump(l, res.bbType === 'GB' ? 'gb' : res.bbType === 'LD' ? 'ld' : 'fb')
-      if (res.quality === 'hard' || res.quality === 'barrel') for (const l of [line, pline]) bump(l, 'hard')
-      line.pa++; pline.bf++; pline.pitches += res.pitches; f.pitcherPitches += res.pitches
-      const b3 = clutch ? BATTER_STYLES.s3[batter.batStyles.s3].clutch : undefined
-      const p3 = clutch ? PITCHER_STYLES.s3[f.pitcher.pitchStyles!.s3].clutch : undefined
-
-      // 도박형·안정형 야수에게 간 타구는 결과가 바뀔 수 있다. 그런 야수가 없으면 난수를 더 뽑지 않는다
-      let outcome: typeof res.outcome | 'E' = res.outcome, ballAt: FieldPosition | undefined, robbed = false
-      if (res.bbType && outcome !== 'HR' && f.order.some((p, i) => f.positions[i] !== 'DH' && defenseRun(p))) {
-        ballAt = pickWeighted(res.bbType)
-        const i = f.positions.indexOf(ballAt), man = f.order[i], style = man && defenseRun(man)
-        if (style && outcome !== 'OUT') {
-          const reach = style.catch && Math.max(0, style.catch + (effectiveFielding(man, ballAt) - 50) * style.catchPerFielding)
-          if (reach && rng.next() < reach) { outcome = 'OUT'; robbed = true; great.push(man.id) }
-          else if (style.stretch && outcome !== '3B' && rng.next() < style.stretch) outcome = outcome === '1B' ? '2B' : '3B'
-          else if (style.cut && outcome !== '1B' && rng.next() < style.cut) outcome = outcome === '3B' ? '2B' : '1B'
-        } else if (style?.drop && rng.next() < style.drop) outcome = 'E'
+      case 'E': { // 타자는 1루, 주자는 한 베이스씩. 안타도 타점도 아니다
+        line.ab++; this.h.errs++; this.h.errorPlay = true
+        if (fielder) bump(this.bl(fielder), 'e')
+        const [r1, r2, r3] = bases
+        if (r3) score(r3, null)
+        bases.splice(0, 3, batter, r1, r2)
+        charged.set(batter.id, f.pitcher); this.h.onError.add(batter.id)
+        this.h.errorPlay = false
+        break
       }
-
-      let fielder: Player | undefined
-      if (outcome === 'OUT' || outcome === 'E') {
-        ballAt ??= pickWeighted(res.bbType!)
-        fielder = f.order[f.positions.indexOf(ballAt)]
-        if (fielder) {
-          fieldingChances[fielder.id] = (fieldingChances[fielder.id] ?? 0) + 1
-          if (outcome === 'OUT' && !robbed && rng.next() < errorChance(effectiveFielding(fielder, ballAt as Exclude<Position, 'P'>)) * (input.env?.err ?? 1)) outcome = 'E'
-        }
-      }
-
-      switch (outcome) {
-        case 'K': {
-          line.ab++; line.k++; pline.k++; recordOut()
-          if (hitAndRun && outs < 3 && bases[0]) {
-            const runner = bases[0]; bases[0] = null
-            if (stealSuccess(runner)) { bases[1] = runner; bl(runner).sb++ } else { bl(runner).cs++; recordOut() }
-          }
+      case 'OUT': {
+        const before = this.h.outs
+        if (res.bbType === 'FB' && bases[2] && before < 2 &&
+          rng.next() < clamp((0.7 + (bases[2].bat.speed - 50) * 0.004 - this.armOf(this.outfielder()) * 0.005) * (b3?.sacFly ?? 1), 0, 0.98)) {
+          line.sf++; this.recordOut()
+          const r3 = bases[2]; bases[2] = null
+          score(r3, batter)
           break
         }
-        case 'BB': case 'HBP': {
-          if (res.outcome === 'BB') { line.bb++; pline.bb++ } else { line.hbp++; pline.hbp++ }
-          if (bases[0]) {
-            if (bases[1]) { if (bases[2]) score(bases[2], batter); bases[2] = bases[1] }
-            bases[1] = bases[0]
-          }
-          bases[0] = batter
-          charged.set(batter.id, f.pitcher)
-          break
-        }
-        case 'HR': {
-          line.ab++; line.h++; line.hr++; pline.h++; pline.hr++
-          homerPlay = true
-          for (const r of bases) if (r) score(r, batter)
-          bases.fill(null)
-          charged.set(batter.id, f.pitcher) // 앞 타석의 출루 기록이 남아 있으면 이전 투수에게 실점이 간다
-          score(batter, batter)
-          homerPlay = false
-          break
-        }
-        case '3B': {
-          line.ab++; line.h++; line.t++; pline.h++
-          for (const r of bases) if (r) score(r, batter)
-          bases.fill(null); bases[2] = batter
-          charged.set(batter.id, f.pitcher)
-          break
-        }
-        case '2B': {
-          line.ab++; line.h++; line.d++; pline.h++
-          const [r1, r2, r3] = bases
-          bases.fill(null)
-          if (r3) score(r3, batter)
-          if (r2) score(r2, batter)
-          if (r1) {
-            const go = hitAndRun ? 'go' : extra(0.45, r1, outfielder())
-            if (go === 'go') score(r1, batter); else if (go === 'stay') bases[2] = r1; else recordOut()
-          }
-          bases[1] = batter
-          charged.set(batter.id, f.pitcher)
-          break
-        }
-        case '1B': {
-          line.ab++; line.h++; pline.h++
-          const [r1, r2, r3] = bases
-          bases.fill(null)
-          const of = outfielder()
-          if (r3) score(r3, batter)
-          if (r2) {
-            const go = extra(0.62, r2, of)
-            if (go === 'go') score(r2, batter); else if (go === 'stay') bases[2] = r2; else recordOut()
-          }
-          if (r1 && outs < 3) { // 앞 주자가 세 번째 아웃이면 끝
-            const go = bases[2] ? 'stay' : hitAndRun ? 'go' : extra(0.3, r1, of)
-            if (go === 'go') bases[2] = r1; else if (go === 'stay') bases[1] = r1; else recordOut()
-          }
-          bases[0] = batter
-          charged.set(batter.id, f.pitcher)
-          break
-        }
-        case 'E': { // 타자는 1루, 주자는 한 베이스씩. 안타도 타점도 아니다
-          line.ab++; errs++; errorPlay = true
-          if (fielder) bump(bl(fielder), 'e')
-          const [r1, r2, r3] = bases
-          if (r3) score(r3, null)
-          bases.splice(0, 3, batter, r1, r2)
-          charged.set(batter.id, f.pitcher); onError.add(batter.id)
-          errorPlay = false
-          break
-        }
-        case 'OUT': {
-          const before = outs
-          if (res.bbType === 'FB' && bases[2] && before < 2 &&
-            rng.next() < clamp((0.7 + (bases[2].bat.speed - 50) * 0.004 - armOf(outfielder()) * 0.005) * (b3?.sacFly ?? 1), 0, 0.98)) {
-            line.sf++; recordOut()
-            const r3 = bases[2]; bases[2] = null
-            score(r3, batter)
+        line.ab++
+        if (res.bbType === 'GB' && bases[0] && before < 2 && !hitAndRun) {
+          const keystone = f.order.filter((_, i) => f.positions[i] === '2B' || f.positions[i] === 'SS')
+          const turn = 1 + keystone.reduce((a, p) => a + this.armOf(p), 0) / (keystone.length || 1) * 0.006
+          const dpP = 0.35 * turn * s2Mod(batter, 'dp') * (b3?.dp ?? 1) * (p3?.dp ?? 1) * (1 - (batter.bat.speed - 50) * 0.006)
+          if (rng.next() < dpP) {
+            bases[0] = null; this.recordOut(2); bump(line, 'gidp')
+            if (this.h.outs < 3) {
+              if (bases[2]) { const r3 = bases[2]; bases[2] = null; score(r3, null) }
+              if (bases[1]) { bases[2] = bases[1]; bases[1] = null }
+            }
             break
           }
-          line.ab++
-          if (res.bbType === 'GB' && bases[0] && before < 2 && !hitAndRun) {
-            const keystone = f.order.filter((_, i) => f.positions[i] === '2B' || f.positions[i] === 'SS')
-            const turn = 1 + keystone.reduce((a, p) => a + armOf(p), 0) / (keystone.length || 1) * 0.006
-            const dpP = 0.35 * turn * s2Mod(batter, 'dp') * (b3?.dp ?? 1) * (p3?.dp ?? 1) * (1 - (batter.bat.speed - 50) * 0.006)
-            if (rng.next() < dpP) {
-              bases[0] = null; recordOut(2); bump(line, 'gidp')
-              if (outs < 3) {
-                if (bases[2]) { const r3 = bases[2]; bases[2] = null; score(r3, null) }
-                if (bases[1]) { bases[2] = bases[1]; bases[1] = null }
-              }
-              break
-            }
-          }
-          recordOut()
-          if (outs < 3 && res.bbType === 'GB') {
-            const moved = advanceOnGroundOut(bases, rng, r => adv(0.5, r, b3?.advance ?? 1))
-            bases.splice(0, 3, ...moved.bases)
-            for (const r of moved.scored) score(r, batter)
-          }
-          // 뜬공 태그업: 2루 주자 3루 진루
-          if (outs < 3 && res.bbType === 'FB' && bases[1] && !bases[2]) {
-            const go = extra(0.3, bases[1], outfielder())
-            if (go === 'go') bases[2] = bases[1]
-            if (go !== 'stay') bases[1] = null
-            if (go === 'out') recordOut()
-          }
-          break
         }
+        this.recordOut()
+        if (this.h.outs < 3 && res.bbType === 'GB') {
+          const moved = advanceOnGroundOut(bases, rng, r => adv(0.5, r, b3?.advance ?? 1))
+          bases.splice(0, 3, ...moved.bases)
+          for (const r of moved.scored) score(r, batter)
+        }
+        // 뜬공 태그업: 2루 주자 3루 진루
+        if (this.h.outs < 3 && res.bbType === 'FB' && bases[1] && !bases[2]) {
+          const go = this.extra(0.3, bases[1], this.outfielder())
+          if (go === 'go') bases[2] = bases[1]
+          if (go !== 'stay') bases[1] = null
+          if (go === 'out') this.recordOut()
+        }
+        break
       }
-      for (const [l, lefty] of [[line, leftArm], [pline, leftBat]] as const) {
-        const ab = line.ab - ab0, h = line.h - h0
-        if (risp) { bump(l, 'rab', ab); bump(l, 'rh', h) }
-        if (lefty) { bump(l, 'lab', ab); bump(l, 'lh', h) }
-      }
-      injuries(batter, idx, res.pitches)
-      batIdx.set(b, (idx + 1) % 9)
+    }
+  }
+
+  /** 한 타석: 히트앤드런·결과 계산·기록·주자 처리 */
+  plateAppearance(batter: Player, idx: number, lateClose: boolean): void {
+    const { b, f, bases } = this.h, { input, rng } = this
+    // 히트앤드런
+    const hitAndRun = !!bases[0] && !bases[1] && !bases[2] && this.h.outs < 2 && batter.bat.contact >= 55 &&
+      rng.next() < (b.plan.hitAndRunAggression / 100) * 0.15
+
+    const clutch = !!(bases[1] || bases[2]) || lateClose
+    const key = `${f.pitcher.id}|${batter.id}`
+    const timesFaced = (this.faced.get(key) ?? 0) + 1
+    this.faced.set(key, timesFaced)
+    const defense = f.order.map((p, i) => effectiveFielding(p, f.positions[i])).filter((_, i) => f.positions[i] !== 'DH')
+    const res = resolvePa({
+      batter, pitcher: f.pitcher, defenseFielding: defense.reduce((a, x) => a + x, 0) / defense.length,
+      weather: input.weather, clutch, timesFaced, guessTarget: this.guess.get(batter.id) ?? null, postseason: input.postseason, env: input.env,
+      batterBoost: input.boost?.id === batter.id ? input.boost.amount : 0, pitcherBoost: (input.boost?.id === f.pitcher.id ? input.boost.amount : 0) - this.tired(f) - this.worn(f.pitcher),
+    }, rng)
+
+    const line = this.bl(batter), pline = this.pl(f.pitcher)
+    const risp = !!(bases[1] || bases[2]), ab0 = line.ab, h0 = line.h
+    const leftArm = f.pitcher.throws === 'L', leftBat = batter.bats === 'L' || (batter.bats === 'S' && !leftArm)
+    if (res.bbType && res.bbType !== 'PU') for (const l of [line, pline]) bump(l, res.bbType === 'GB' ? 'gb' : res.bbType === 'LD' ? 'ld' : 'fb')
+    if (res.quality === 'hard' || res.quality === 'barrel') for (const l of [line, pline]) bump(l, 'hard')
+    line.pa++; pline.bf++; pline.pitches += res.pitches; f.pitcherPitches += res.pitches
+    const b3 = clutch ? BATTER_STYLES.s3[batter.batStyles.s3].clutch : undefined
+    const p3 = clutch ? PITCHER_STYLES.s3[f.pitcher.pitchStyles!.s3].clutch : undefined
+
+    const { outcome, fielder } = this.fieldBall(res)
+    this.applyOutcome(outcome, { batter, line, pline, res, hitAndRun, b3, p3, fielder })
+    for (const [l, lefty] of [[line, leftArm], [pline, leftBat]] as const) {
+      const ab = line.ab - ab0, h = line.h - h0
+      if (risp) { bump(l, 'rab', ab); bump(l, 'rh', h) }
+      if (lefty) { bump(l, 'lab', ab); bump(l, 'lh', h) }
+    }
+    this.injuries(batter, idx, res.pitches)
+    this.batIdx.set(b, (idx + 1) % 9)
+  }
+
+  playHalf(b: Side, f: Side, isBottom: boolean): void {
+    this.h = { b, f, isBottom, outs: 0, bases: [null, null, null], onMound: f.pitcher, onError: new Set<string>(), errs: 0, errorPlay: false }
+    const h = this.h
+    this.startHalf()
+    while (h.outs < 3 && !this.gameOver) {
+      const idx = this.batIdx.get(b)!
+      const lead = f.runs - b.runs
+      this.changePitcher(f, lead, -this.diff(), h.bases.filter(Boolean).length)
+      this.substitutions(idx, lead)
+      const batter = b.order[idx]
+      h.onError.delete(batter.id)
+      if (f.pitcher !== h.onMound) { bump(this.pl(f.pitcher), 'ir', h.bases.filter(Boolean).length); h.onMound = f.pitcher }
+      const lateClose = this.inning >= this.reg - 2 && Math.abs(this.diff()) <= 2
+      if (this.trySteal()) break
+      if (this.tryWildPitch()) break
+      if (this.tryBunt(batter, idx, lateClose)) continue
+      this.plateAppearance(batter, idx, lateClose)
     }
   }
 
   /** MLB 기록 규칙의 승·패·세이브·홀드·완투·완봉. 블론세이브는 적지 않는다 */
-  function decide(s: Side, other: Side) {
+  decide(s: Side, other: Side): void {
+    const pl = (p: Player) => this.pl(p), reg = this.reg
     const starter = s.used[0].p, last = s.used.at(-1)!
     if (pl(starter).outs >= 18 && earnedRuns(pl(starter)) <= 3) pl(starter).qs = 1
-    if (s.used.length === 1 && !input.resume) { pl(starter).cg = 1; if (other.runs === 0) pl(starter).sho = 1 }
-    if (s.runs < other.runs) { credit(loser!, 'l'); return }
+    if (s.used.length === 1 && !this.input.resume) { pl(starter).cg = 1; if (other.runs === 0) pl(starter).sho = 1 }
+    if (s.runs < other.runs) { this.credit(this.loser!, 'l'); return }
     // 선발은 5이닝(7이닝 경기는 4이닝)을 채워야 승리. 못 채우면 가장 오래 던진 구원 투수
-    const won = winner === starter.id && pl(starter).outs < (reg === 9 ? 15 : 12) && s.used.length > 1
-      ? s.used.slice(1).reduce((a, x) => (pl(x.p).outs > pl(a.p).outs ? x : a)).p.id : winner!
-    winner = won
-    credit(won, 'w')
+    const won = this.winner === starter.id && pl(starter).outs < (reg === 9 ? 15 : 12) && s.used.length > 1
+      ? s.used.slice(1).reduce((a, x) => (pl(x.p).outs > pl(a.p).outs ? x : a)).p.id : this.winner!
+    this.winner = won
+    this.credit(won, 'w')
     const close = (x: Side['used'][number]) => x.lead > 0 && (x.lead <= 3 || x.lead <= x.runners + 2)
     for (const x of s.used.slice(1)) {
       const l = pl(x.p)
@@ -599,22 +669,22 @@ export function simulateGame(input: GameInput, rng: Rng): GameResult {
     }
   }
 
-  function pickWeighted(t: BattedBallType): FieldPosition {
-    const w = CHANCE_WEIGHTS[t]
-    const entries = Object.entries(w) as [FieldPosition, number][]
-    let x = rng.next() * entries.reduce((a, [, v]) => a + v, 0)
-    for (const [k, v] of entries) if ((x -= v) < 0) return k
-    return entries[entries.length - 1][0]
+  run(): GameResult {
+    const { home, away, reg, input } = this
+    while (!this.gameOver) {
+      this.playHalf(away, home, false)
+      if (!(this.inning >= reg && home.runs > away.runs)) this.playHalf(home, away, true)
+      if (this.inning >= reg && home.runs !== away.runs) break
+      if (this.inning === input.stopAfter) { this.halted = this.inning >= 5 && home.runs !== away.runs ? 'called' : 'suspended'; break }
+      this.inning++
+    }
+    if (this.halted !== 'suspended') { this.decide(home, away); this.decide(away, home) }
+    const halted = this.halted
+    return { homeRuns: home.runs, awayRuns: away.runs, innings: this.inning, batting: this.batting, pitching: this.pitching, fieldingChances: this.fieldingChances,
+      great: this.great, walkOff: this.walkOffKind, ...(halted && { halted }), winnerId: this.winner, loserId: this.loser }
   }
+}
 
-  while (!gameOver) {
-    playHalf(away, home, false)
-    if (!(inning >= reg && home.runs > away.runs)) playHalf(home, away, true)
-    if (inning >= reg && home.runs !== away.runs) break
-    if (inning === input.stopAfter) { halted = inning >= 5 && home.runs !== away.runs ? 'called' : 'suspended'; break }
-    inning++
-  }
-
-  if (halted !== 'suspended') { decide(home, away); decide(away, home) }
-  return { homeRuns: home.runs, awayRuns: away.runs, innings: inning, batting, pitching, fieldingChances, great, walkOff: walkOffKind, ...(halted && { halted }), winnerId: winner, loserId: loser }
+export function simulateGame(input: GameInput, rng: Rng): GameResult {
+  return new GameSim(input, rng).run()
 }

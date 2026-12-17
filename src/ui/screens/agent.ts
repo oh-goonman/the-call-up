@@ -23,7 +23,8 @@ function delegatedPanel(ctx: Ctx): HTMLElement {
     h('h4', {}, `${rows[n].team} · ${rows[n].kind}`),
     h('p', {}, `구단 제시: ${rows[n].terms} · ${rows[n].state}`, talk.state === 'open' || talk.state === 'final' ? ` · ${rows[n].deadline}` : ''),
     historyList(talk),
-    talk.state === 'open' || talk.state === 'final' ? h('button', { className: 'secondary', disabled: ctx.ui.busy, onclick: () => { ctx.ui.contract = `talk:${talk.teamId}`; ctx.go('day') } }, '하루 화면에서 보기') : null)] : [])
+    talk.state === 'open' || talk.state === 'final' ? h('button', { className: 'secondary', disabled: ctx.ui.busy,
+      onclick: () => { ctx.ui.contract = `talk:${talk.teamId}`; ctx.go('day') } }, '하루 화면에서 보기') : null)] : [])
   return h('div', {}, h('h3', {}, '협상 위임 현황'), ...(list.length ? list : [h('p', {}, '맡긴 협상이 없습니다')]))
 }
 

@@ -41,7 +41,8 @@ export type Ctx = {
   intl(join: boolean): Promise<void>; finishIntl(): Promise<void>
 }
 
-const TABS: [Screen, string][] = [['day', '하루'], ['schedule', '일정'], ['records', '기록'], ['league', '순위'], ['roster', '선수단'], ['market', '이적시장'], ['agent', '에이전트'], ['inbox', '소식함'], ['settings', '설정']]
+const TABS: [Screen, string][] = [['day', '하루'], ['schedule', '일정'], ['records', '기록'], ['league', '순위'], ['roster', '선수단'], ['market', '이적시장'], ['agent', '에이전트'],
+  ['inbox', '소식함'], ['settings', '설정']]
 
 export function mountApp(root: HTMLElement, store: KeyValueStore): void {
   installTips()
@@ -65,7 +66,8 @@ export function mountApp(root: HTMLElement, store: KeyValueStore): void {
         root.append(h('nav', {}, ...TABS.map(([s, label]) => h('button', { className: s === ui.screen ? 'tab on' : 'tab', disabled: ui.busy, onclick: () => go(s) }, label,
           count[s] ? h('span', { className: 'badge', 'aria-label': `새 알림 ${count[s]}건` }, count[s]! > 99 ? '99+' : String(count[s])) : null))))
       }
-      const body = { day: renderDay, schedule: renderSchedule, records: renderRecords, league: renderLeague, roster: renderRoster, market: renderMarket, agent: renderAgent, inbox: renderInbox, settings: renderSettings }[ui.screen]
+      const body = { day: renderDay, schedule: renderSchedule, records: renderRecords, league: renderLeague, roster: renderRoster, market: renderMarket, agent: renderAgent,
+        inbox: renderInbox, settings: renderSettings }[ui.screen]
       root.append(body(ctx))
     }
     if (ui.message) root.append(h('p', { className: 'msg', role: 'status' }, ui.message))

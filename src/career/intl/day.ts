@@ -20,7 +20,8 @@ export async function stepIntlDay(world: World, action: MyAction, decisions: Dec
   const why = validateAction(world, action)
   if (why) throw new Error(why)
   const me = world.me, events: CareerEvent[] = []
-  const note = (kind: CareerEvent['kind'], text: string, from?: CareerEvent['from']) => { addNews(world, text, from === 'media' ? 'media' : undefined); if (from === 'media') world.news.at(-1)!.by = { name: npcOf(world, 'media').name, team: world.me.teamId }; events.push({ kind, text, from }) }
+  const note = (kind: CareerEvent['kind'], text: string, from?: CareerEvent['from']) => { addNews(world, text,
+    from === 'media' ? 'media' : undefined); if (from === 'media') world.news.at(-1)!.by = { name: npcOf(world, 'media').name, team: world.me.teamId }; events.push({ kind, text, from }) }
   const hadInjury = world.status[me.playerId].injury !== null
   applyAction(world, action)
   trainingHurt(world, action, eventDay(world))

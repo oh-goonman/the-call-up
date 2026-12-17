@@ -138,7 +138,8 @@ export const TOPICS: Record<TopicId, Topic> = {
   'form.longCold': {
     role: 'manager', title: '성적', light: true, cool: TALK.cool.long,
     // 신뢰가 낮으면 버티는 쪽이 더 나빠서 자동 대답은 낮춘다
-    options: w => { const high = trustHigh(w, 'manager') || undefined; return opts(['stay', '지금 자리에서 버티겠습니다. 결과로 이겨 내 보이겠습니다.', high], ['lower', '역할을 낮춰 다시 시작하겠습니다. 부담을 덜고 처음부터 다시 만들겠습니다.', high ? undefined : true])() },
+    options: w => { const high = trustHigh(w, 'manager') || undefined; return opts(['stay', '지금 자리에서 버티겠습니다. 결과로 이겨 내 보이겠습니다.', high],
+      ['lower', '역할을 낮춰 다시 시작하겠습니다. 부담을 덜고 처음부터 다시 만들겠습니다.', high ? undefined : true])() },
     apply(w, _, id) {
       if (id === 'lower') { adjustTrust(w, 'manager', N.lower); demote(w); boost(w, 'all') }
       else if (!trustHigh(w, 'manager')) {

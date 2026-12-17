@@ -36,5 +36,6 @@ export function renderRecords(ctx: Ctx): HTMLElement {
     h('h3', {}, '수상'), w.me.awards.length ? h('ul', {}, ...w.me.awards.map(a => h('li', {}, a))) : h('p', {}, '아직 수상 기록이 없습니다.'),
     h('h3', {}, '부상 이력'), w.me.injuries?.length ? table(['날짜', '부상', '결장', '부상자 명단'], injuryRows(w)) : h('p', {}, '아직 부상 기록이 없습니다.')
     ), h('div', {},
-    h('h3', {}, '능력치'), h('p', {}, '경기력', h('span', { className: `form-chip ${form.tone}` }, form.label)), chipRow(roleChips(shownRole(w) ?? {})), table(['능력치', '값', '지난 시즌 대비', '입단 대비', '다음 1점'], ratingRows(w)))))
+    h('h3', {}, '능력치'), h('p', {}, '경기력', h('span', { className: `form-chip ${form.tone}` }, form.label)), chipRow(roleChips(shownRole(w) ?? {})),
+      table(['능력치', '값', '지난 시즌 대비', '입단 대비', '다음 1점'], ratingRows(w)))))
 }

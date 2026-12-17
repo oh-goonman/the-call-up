@@ -75,7 +75,8 @@ export function talkBody(ctx: Ctx, talk: Talk): (Node | null)[] {
   const accept = () => act(ctx, () => { if (talk.kind === 'fa') signWith(w, id); else acceptTalk(w, id); return '계약이 확정됐습니다.' })
   const reject = () => act(ctx, () => { rejectTalk(w, id); return talk.kind === 'arbitration' ? '청문회에서 연봉이 정해졌습니다.' : '제안을 거절했습니다.' })
 
-  const d = (drafts[`${w.seed}:${w.year}:${id}:${talk.kind}:${talk.round}:${talk.terms.salaryK}:${talk.terms.years}`] ??= { years: String(talk.terms.years), salary: String(Math.round(talk.terms.salaryK / 10)), open: Object.keys(clausesOf(talk.terms)).length > 0, clauses: clauseDraft(talk.terms) })
+  const d = (drafts[`${w.seed}:${w.year}:${id}:${talk.kind}:${talk.round}:${talk.terms.salaryK}:${talk.terms.years}`] ??= { years: String(talk.terms.years),
+    salary: String(Math.round(talk.terms.salaryK / 10)), open: Object.keys(clausesOf(talk.terms)).length > 0, clauses: clauseDraft(talk.terms) })
   const maxYears = talk.kind === 'arbitration' ? 1 : CONTRACT_MAX_YEARS
   const years = dropdown('계약 연수', Array.from({ length: maxYears }, (_, n) => ({ value: String(n + 1), label: `${n + 1}년` })), d.years, v => { d.years = v })
   const salary = stepper('요구 연봉(만 달러)', d.salary, { min: 0, step: 10 }, v => { d.salary = v })

@@ -37,7 +37,8 @@ export function reviewTalk(world: World, when: 'mid' | 'end'): Pending | null {
   const score = levelPerfBonus(world, me.playerId) // 프런트 한마디(opinion.ts)와 같은 성적 기준
   const verdict = score >= 1 ? '기대 이상' : score <= -1 ? '기대 이하' : '기대 수준'
   const basis = headline(world, me.playerId)
-  return { topic: 'front.review', facts: `시즌 ${when === 'mid' ? '중간' : '종료'} 평가: ${verdict}${basis ? ` (${basis})` : ''}`, ctx: { good: score >= 1 ? 1 : 0, ...(Math.abs(score) < 1 && { even: 1 }) }, p: 1 }
+  return { topic: 'front.review', facts: `시즌 ${when === 'mid' ? '중간' : '종료'} 평가: ${verdict}${basis ? ` (${basis})` : ''}`,
+    ctx: { good: score >= 1 ? 1 : 0, ...(Math.abs(score) < 1 && { even: 1 }) }, p: 1 }
 }
 
 /** 요청이 살아 있으면 트레이드를 알아본다. 받겠다는 팀이 없으면 아무 소식도 남기지 않는다 */

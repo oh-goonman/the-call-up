@@ -41,7 +41,8 @@ const badge = (teamId: string): HTMLElement =>
 /** 리그 전체 소식의 프로필. 구단 로고처럼 받아 오고, 못 받으면 글자로 바꾼다. */
 export function leagueAvatar(): HTMLElement {
   const fallback = () => h('span', { className: 'avatar', 'aria-hidden': 'true' }, 'MLB')
-  const img = h('img', { className: 'avatar league', src: 'https://www.mlbstatic.com/team-logos/league-on-light/1.svg', alt: '', referrerPolicy: 'no-referrer', onerror: () => img.replaceWith(fallback()) })
+  const img = h('img', { className: 'avatar league', src: 'https://www.mlbstatic.com/team-logos/league-on-light/1.svg', alt: '', referrerPolicy: 'no-referrer',
+    onerror: () => img.replaceWith(fallback()) })
   return img
 }
 

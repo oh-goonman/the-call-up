@@ -101,7 +101,8 @@ export function renderIntlSchedule(ctx: Ctx): HTMLElement {
   const w = ctx.world!
   const rows = intlScheduleRows(w)
   const box = table(['날짜', '라운드', '상대', '장소', '결과'], rows.map(r => [
-    r.today ? `${r.date} 오늘` : r.date, r.round, r.nation ? nationLabel(r.nation) : r.opponent ? aflLabel(AFL_TEAMS.indexOf(r.opponent)) : r.result ? '-' : '대진 미정', r.opponent ? (r.home ? '홈' : '원정') : '', r.result]))
+    r.today ? `${r.date} 오늘` : r.date, r.round, r.nation ? nationLabel(r.nation) : r.opponent ? aflLabel(AFL_TEAMS.indexOf(r.opponent)) : r.result ? '-' : '대진 미정',
+      r.opponent ? (r.home ? '홈' : '원정') : '', r.result]))
   box.querySelectorAll('tbody tr')[rows.findIndex(r => r.today)]?.classList.add('today')
   return h('main', {}, h('h2', {}, '일정'), intlTabs(ctx), title(w), box)
 }

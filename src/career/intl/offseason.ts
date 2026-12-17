@@ -8,7 +8,8 @@ import { endTournament, intlResult, intlSideIds, myNation, playIntlDay } from '.
 
 export const TOURNAMENT_KO: Record<Tournament, string> = { wbc: 'WBC', premier12: '프리미어12' }
 
-const tell = (world: World, text: string, turning?: boolean, kind?: 'mine' | 'office', bio?: string): CareerEvent => { addNews(world, text, kind, turning, bio === undefined ? undefined : { bio }); return { kind: 'news', text } }
+const tell = (world: World, text: string, turning?: boolean, kind?: 'mine' | 'office', bio?: string): CareerEvent => { addNews(world, text, kind, turning,
+  bio === undefined ? undefined : { bio }); return { kind: 'news', text } }
 
 /** 발탁에 답한다. 거절하면 내 선수를 빼고 대회를 화면 뒤에서 끝낸다. */
 export function respondIntl(world: World, join: boolean): CareerEvent[] {

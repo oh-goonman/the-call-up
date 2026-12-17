@@ -232,7 +232,8 @@ export function buildSideFrom(world: World, ids: string[], teamId: string, day: 
     : pit.reduce((a, b) => (st(b).injury!.daysLeft < st(a).injury!.daysLeft ? b : a))
   const record = standingOf(world, ids), played = record ? record.w + record.l : 0
   const overworked = (p: Player) => played > 0 && (world.stats[p.id]?.g ?? 0) >= played * 0.47 + 3
-  const relief = sortBy(fit.filter(p => !rotation.includes(p) && p !== starter && st(p).availableFromDay <= day && penStreak(st(p), day) < 3 && !overworked(p)), pitcherValue) // 4일 연속과 시즌 80경기 넘는 페이스는 안 낸다
+  const relief = sortBy(fit.filter(p => !rotation.includes(p) && p !== starter && st(p).availableFromDay <= day && penStreak(st(p), day) < 3 && !overworked(p)),
+    pitcherValue) // 4일 연속과 시즌 80경기 넘는 페이스는 안 낸다
   const bullpen = relief.slice(0, BULLPEN_MAX)
   const state = myRole(world, ids)
   const myPen = use.pen || state?.role === 'prospect' || state?.plan === 'play' ? relief.find(p => p.id === myId) : undefined
@@ -343,7 +344,8 @@ export function applyManagerCall(world: World, side: TeamGameSide, day: number, 
 
   const roster = { lineupIds: lineup.map(s => s.player.id), benchIds: bench.map(p => p.id), availableRelieverIds: side.bullpen.map(p => p.id) }
   const players = new Map([...lineup.map(s => s.player), ...bench, ...side.bullpen].map(p => [p.id, p]))
-  const next = { ...side, lineup, bench, startingPitcher, plan: withPenRole(validatePlan(trimPlan(call.plan, roster), roster) ?? defaultPlan(roster, players), myId, use.penRole, roster.availableRelieverIds) }
+  const next = { ...side, lineup, bench, startingPitcher, plan: withPenRole(validatePlan(trimPlan(call.plan, roster), roster) ?? defaultPlan(roster, players), myId, use.penRole,
+    roster.availableRelieverIds) }
   const reordered = reorderLineup(next, call.order)
   if (!reordered) return next
   const mySlot = side.lineup.findIndex(s => s.player.id === myId) // 타순 조정 중이면 감독도 내 자리는 못 바꾼다

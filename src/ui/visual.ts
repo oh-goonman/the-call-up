@@ -31,7 +31,8 @@ export function guideVisual(kind: GuideVisual): HTMLElement {
     case 'scale': return vis(
       meter(20, 80, [{ from: 20, to: 50, cls: 'z-gray' }, { from: 50, to: 60, cls: 'z-warn' }, { from: 60, to: 80, cls: 'z-ok' }],
         [{ at: 50, label: '50 메이저 평균' }, { at: 60, label: '60 다섯 명 중 한 명', up: true }, { at: 70, label: '70 정상급' }, { at: 80, label: '80 최고' , up: true }]),
-      h('div', { className: 'bars' }, ...LEVELS.map(l => h('div', { className: l === 'MLB' ? 'on' : '' }, h('span', {}, `${name(l)} 종합`), h('i', { style: `width:${(LEVEL_MEAN[l] / 60) * 100}%` }), h('span', {}, String(LEVEL_MEAN[l]))))))
+      h('div', { className: 'bars' }, ...LEVELS.map(l => h('div', { className: l === 'MLB' ? 'on' : '' }, h('span', {}, `${name(l)} 종합`),
+        h('i', { style: `width:${(LEVEL_MEAN[l] / 60) * 100}%` }), h('span', {}, String(LEVEL_MEAN[l]))))))
     case 'fatigue': return vis(
       meter(0, 100, [{ from: 0, to: 50, cls: 'z-ok' }, { from: 50, to: 80, cls: 'z-warn' }, { from: 80, to: 100, cls: 'z-bad' }],
         [{ at: 50, label: '50 능력 하락' }, { at: REST.from, label: `${REST.from} 감독이 쉬게 함`, up: true }, { at: 80, label: '80 메디컬 면담' }, { at: 90, label: '90 반드시 휴식', up: true }]),

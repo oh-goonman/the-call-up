@@ -126,7 +126,8 @@ export function statSheet(world: World, id: string): Record<string, string | num
   if (!s || !s.g) return {}
   const isP = world.players[id].position === 'P', b = s.bat, p = s.pitch
   const basic: [string, string | number][] = isP
-    ? [['G', s.g], ['GS', s.gs], ['W', p.w], ['L', p.l], ['SV', p.sv], ['HLD', p.hld], ['IP', Math.round(p.outs / 3 * 10) / 10], ['ERA', p.outs ? era(p).toFixed(2) : '-'], ['SO', p.k], ['BB', p.bb], ['HR', p.hr]]
+    ? [['G', s.g], ['GS', s.gs], ['W', p.w], ['L', p.l], ['SV', p.sv], ['HLD', p.hld], ['IP', Math.round(p.outs / 3 * 10) / 10], ['ERA', p.outs ? era(p).toFixed(2) : '-'],
+      ['SO', p.k], ['BB', p.bb], ['HR', p.hr]]
     : [['G', s.g], ['PA', b.pa], ['AVG', b.ab ? (b.h / b.ab).toFixed(3) : '-'], ['OPS', b.ab ? ((b.h + b.bb + b.hbp) / (b.ab + b.bb + b.hbp + b.sf) + totalBases(b) / b.ab).toFixed(3) : '-'], ['HR', b.hr], ['RBI', b.rbi], ['SB', b.sb], ['BB', b.bb], ['SO', b.k]]
   return Object.fromEntries([...basic, ...metricSheet(s, isP, baseOf(world, levelOf(world, id)))])
 }

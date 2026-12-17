@@ -152,7 +152,8 @@ function close(world: World): void {
   delete world.afl
 }
 
-const tell = (world: World, text: string, turning?: boolean, kind?: 'mine' | 'office', bio?: string): CareerEvent => { addNews(world, text, kind, turning, bio === undefined ? undefined : { bio }); return { kind: 'news', text } }
+const tell = (world: World, text: string, turning?: boolean, kind?: 'mine' | 'office', bio?: string): CareerEvent => { addNews(world, text, kind, turning,
+  bio === undefined ? undefined : { bio }); return { kind: 'news', text } }
 
 /** 참가 여부를 답한다. 거절하면 프런트의 신뢰가 조금 내려간다. */
 export function respondAfl(world: World, join: boolean): CareerEvent[] {

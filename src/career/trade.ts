@@ -9,7 +9,8 @@ import { bestMinor, serviceYears, swapPlayers } from './roster'
 import { payrollRoom } from './market'
 import { giftPlayer, replaceable } from './freeagents'
 import { LEVEL_MEAN } from './generate'
-import { NEG_TRUST_VETO, PICK_CONTEND_MULT, PICK_REBUILD_MULT, PICK_TRADE_ROUNDS, PICK_VALUE, TRADE_DEADLINE, TRADE_OPEN_WEEK, TRADE_MARGIN, TRADES_PER_CHECK, CASH_PER_POINT, PACKAGE_CHANCE, PROSPECT_BASE, RETAIN_MIN_SALARY_K, RETAIN_PCTS, PROSPECT_WEIGHT, PROSPECT_AGE_END, VETO_SERVICE, VETO_TEAM_YEARS } from './rules'
+import { NEG_TRUST_VETO, PICK_CONTEND_MULT, PICK_REBUILD_MULT, PICK_TRADE_ROUNDS, PICK_VALUE, TRADE_DEADLINE, TRADE_OPEN_WEEK, TRADE_MARGIN, TRADES_PER_CHECK, CASH_PER_POINT,
+  PACKAGE_CHANCE, PROSPECT_BASE, RETAIN_MIN_SALARY_K, RETAIN_PCTS, PROSPECT_WEIGHT, PROSPECT_AGE_END, VETO_SERVICE, VETO_TEAM_YEARS } from './rules'
 import { dateOfDay } from './schedule'
 import { addNews, clubKey, clubOf, worldRng, type TradeSweet, type World } from './world'
 import { refsOf } from './news'
@@ -160,7 +161,8 @@ export function runTrades(world: World, max = TRADES_PER_CHECK): { a: string; b:
           if (a) swapPlayers(world, a, b)
           else giftPlayer(world, y, b, x)
           giftPlayer(world, x, p, y)
-          addNews(world, `${teamDisplayName(x, 'MLB')} ↔ ${teamDisplayName(y, 'MLB')}: ${pa ? `${pa.name} 외 ` : ''}유망주 ${world.players[p].name} ↔ ${world.players[b].name}`, 'transfer', false, { tag: '트레이드', refs: refsOf(world, [a ?? p, b, p]) })
+          addNews(world, `${teamDisplayName(x, 'MLB')} ↔ ${teamDisplayName(y, 'MLB')}: ${pa ? `${pa.name} 외 ` : ''}유망주 ${world.players[p].name} ↔ ${world.players[b].name}`,
+            'transfer', false, { tag: '트레이드', refs: refsOf(world, [a ?? p, b, p]) })
           done.push({ a: a ?? p, b }); used.add(x); used.add(y); hit = true
           break
         }
@@ -209,7 +211,8 @@ function moveByTrade(world: World, swapped: string, to: string, sweet?: Sweet): 
   leaving(world, world.me.playerId, from); leaving(world, swapped, to)
   const extra = sweet ? applySweet(world, from, to, world.me.playerId, sweet) : ''
   swapPlayers(world, world.me.playerId, swapped)
-  if (extra) addNews(world, `${teamDisplayName(from, 'MLB')} ↔ ${teamDisplayName(to, 'MLB')}: ${world.players[world.me.playerId].name} ↔ ${world.players[swapped].name}${extra}`, 'transfer', false, { tag: '트레이드', refs: refsOf(world, [world.me.playerId, swapped]) })
+  if (extra) addNews(world, `${teamDisplayName(from, 'MLB')} ↔ ${teamDisplayName(to, 'MLB')}: ${world.players[world.me.playerId].name} ↔ ${world.players[swapped].name}${extra}`,
+    'transfer', false, { tag: '트레이드', refs: refsOf(world, [world.me.playerId, swapped]) })
   world.me.pendingConsent = null; world.me.pendingOffer = null
   retarget(world)
 }

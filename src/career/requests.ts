@@ -106,7 +106,8 @@ const DEFS: Record<RequestId, Def> = {
       const t = T(w, 'manager'), perf = levelPerfBonus(w, w.me.playerId), { rank, role } = penStanding(w), want = arg as PenRole
       if (PEN_ORDER.indexOf(want) > PEN_ORDER.indexOf(role)) return { p: 0.8, yes: 'down', no: 'depth' } // 덜 중요한 자리로 옮기는 요청은 대체로 받아 준다
       const gate = want === 'closer' ? rank <= 2 : want === 'setup' ? rank <= 4 : true // 기량 순위가 너무 낮으면 맡기지 않는다
-      return { p: !gate || t < 20 ? 0 : clamp(0.2 + (t - 50) / 160 + perf * 0.12, 0.03, 0.9), yes: perf >= 1 ? 'form' : t >= 60 ? 'trust' : 'chance', no: !gate ? 'depth' : t < 35 ? 'lowTrust' : perf <= -1 ? 'slump' : 'depth' }
+      return { p: !gate || t < 20 ? 0 : clamp(0.2 + (t - 50) / 160 + perf * 0.12, 0.03, 0.9), yes: perf >= 1 ? 'form' : t >= 60 ? 'trust' : 'chance',
+        no: !gate ? 'depth' : t < 35 ? 'lowTrust' : perf <= -1 ? 'slump' : 'depth' }
     },
     apply(w, arg) { addUsage(w, { bullpen: { role: arg as PenRole, until: absDay(w) + ASK.role.days } }); return `${ASK.role.days}일 동안 ${PEN_KO[arg as PenRole]} 보직을 맡습니다` },
   },

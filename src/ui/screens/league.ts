@@ -25,8 +25,10 @@ export function renderLeague(ctx: Ctx): HTMLElement {
   const standings = table(['팀', '승', '패', '승률'], rows.map(r => [withEmblem(r.teamId, r.team), r.w, r.l, r.pct]))
   standings.querySelectorAll('tbody tr')[rows.findIndex(r => r.teamId === w.me.teamId)]?.classList.add('mine')
   const tab = (label: string, on: boolean, pick: () => void) => h('button', { className: on ? 'on' : '', 'aria-pressed': String(on), onclick: () => { pick(); ctx.refresh() } }, label)
-  const filters = [sel('레벨', LEVELS.map(l => [l, l]), lv, v => { level = v as Level; ctx.refresh() }), sel('리그', [['AL', '아메리칸리그'], ['NL', '내셔널리그']], lg, v => { league = v as 'AL' | 'NL'; ctx.refresh() })]
-  const head = [h('h2', {}, '순위'), intlTabs(ctx), h('div', { className: 'row tabs' }, tab('팀 순위', view === 'team', () => { view = 'team' }), tab('선수 순위', view === 'player', () => { view = 'player' }))]
+  const filters = [sel('레벨', LEVELS.map(l => [l, l]), lv, v => { level = v as Level; ctx.refresh() }),
+    sel('리그', [['AL', '아메리칸리그'], ['NL', '내셔널리그']], lg, v => { league = v as 'AL' | 'NL'; ctx.refresh() })]
+  const head = [h('h2', {}, '순위'), intlTabs(ctx), h('div', { className: 'row tabs' }, tab('팀 순위', view === 'team', () => { view = 'team' }),
+    tab('선수 순위', view === 'player', () => { view = 'player' }))]
   if (view === 'player') {
     const arms = pitching ?? w.players[w.me.playerId].position === 'P'
     const board = leaderBoards(w, lv, lg, arms).map(b => {
@@ -44,9 +46,11 @@ export function renderLeague(ctx: Ctx): HTMLElement {
     standings,
     ), h('div', {},
     ps ? h('section', {}, h('h3', {}, `포스트시즌 — ${ROUND_KO[ps.round]}`),
-      table(['라운드', '대진', '결과'], ps.series.map(s => [ROUND_KO[s.round], h('span', {}, withEmblem(s.high, name(s.high)), ' vs ', withEmblem(s.low!, name(s.low!))), `${s.wins.high}-${s.wins.low}${s.winner ? ` · ${name(s.winner)} 승` : ''}`])),
+      table(['라운드', '대진', '결과'], ps.series.map(s => [ROUND_KO[s.round], h('span', {}, withEmblem(s.high, name(s.high)), ' vs ', withEmblem(s.low!, name(s.low!))),
+        `${s.wins.high}-${s.wins.low}${s.winner ? ` · ${name(s.winner)} 승` : ''}`])),
       ps.champion ? h('p', {}, `${w.year}년 우승: ${name(ps.champion)}`) : null)
       : mp && mp.level === lv ? h('section', {}, h('h3', {}, `${lv} 포스트시즌`),
-        table(['라운드', '대진', '결과'], mp.series.map(s => [s.round === 'SF' ? '준결승' : '결승', h('span', {}, withEmblem(s.high, name(s.high)), ' vs ', withEmblem(s.low, name(s.low))), `${s.wins.high}-${s.wins.low}${s.winner ? ` · ${name(s.winner)} 승` : ''}`])),
+        table(['라운드', '대진', '결과'], mp.series.map(s => [s.round === 'SF' ? '준결승' : '결승', h('span', {}, withEmblem(s.high, name(s.high)), ' vs ', withEmblem(s.low, name(s.low))),
+          `${s.wins.high}-${s.wins.low}${s.winner ? ` · ${name(s.winner)} 승` : ''}`])),
         mp.champion ? h('p', {}, `${w.year}년 우승: ${name(mp.champion)}`) : null) : null)))
 }
