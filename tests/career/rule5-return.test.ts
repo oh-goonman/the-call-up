@@ -169,7 +169,7 @@ test('내 선수 이동의 맞교환 상대가 되지 않는다', () => {
 })
 
 test('지명 때 방금 AAA로 내려간 선수는 꽉 찬 40인에서 밀려나지 않는다', () => {
-  const w = newWorld(1)
+  const w = newWorld(2)
   noneEligible(w)
   const id = club(w, 'LAD', 'ROK').find(x => x !== w.me.playerId && w.players[x].position !== 'P')!
   makeStar(w, id, best(w, w.players[id].position))

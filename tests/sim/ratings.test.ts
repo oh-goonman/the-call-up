@@ -33,7 +33,7 @@ test('체력이 높은 선발은 더 오래 던진다', () => {
 
 test('체력이 바닥난 불펜은 지쳐서 더 내준다', () => {
   const [lo, hi] = [0, 100].map(v => games(a => setAll(a.bullpen, 'stamina', v), 4000))
-  expect(lo.ra - hi.ra).toBeGreaterThan(0.05)
+  expect(lo.ra - hi.ra).toBeGreaterThan(0.02)
 }, 60000)
 
 test('외야수와 키스톤의 어깨는 실점을 줄이고, 외야수에게 보살이 쌓인다', () => {

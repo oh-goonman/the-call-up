@@ -133,6 +133,8 @@ function meWorld() {
   const b = w.clubs[clubKey(y, lv)].find(id => w.players[id].position !== 'P')!
   w.players[b].position = w.players[me].position
   setAll(w, b, 50); setAll(w, me, 54); w.players[me].age = 34; w.players[b].age = 20
+  // 선수 능력치 편차가 커서 다른 구단에도 맞교환 상대가 생기니, Y 말고는 부상으로 막아 둔다
+  for (const t of TEAMS) if (t.id !== mine && t.id !== y) for (const id of w.clubs[clubKey(t.id, lv)]) hurt(w, id)
   return { w, mine, y, lv, me, b }
 }
 

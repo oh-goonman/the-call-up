@@ -135,7 +135,7 @@ test('대타로 들어가면 ph가 1', () => {
 })
 
 test('타석 없이 나온 대주자·대수비도 타자 기록이 남는다', () => {
-  const r = createRng(71)
+  const r = createRng(72)
   const side = makeSide(r, 'LAD')
   side.lineup = side.lineup.map(s => ({ ...s, player: { ...s.player, bat: { ...s.player.bat, speed: 1 } } }))
   const [runner, glove] = side.bench

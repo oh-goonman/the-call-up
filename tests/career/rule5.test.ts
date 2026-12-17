@@ -22,7 +22,7 @@ test('보호: 좋은 자격자는 40인에 들어가고 40인 크기는 40 이�
   const w = newWorld(1)
   noneEligible(w)
   const id = w.clubs[clubKey('LAD', 'ROK')].find(x => x !== w.me.playerId)!
-  makeStar(w, id, w.clubs[clubKey('LAD', 'MLB')][0])
+  makeStar(w, id, w.clubs[clubKey('LAD', 'MLB')].reduce((a, b) => (ov(w, b) > ov(w, a) ? b : a)))
   protectProspects(w)
   expect(w.forty.LAD).toContain(id)
   for (const t of TEAMS) expect(w.forty[t.id].length).toBeLessThanOrEqual(ROSTER_FORTY)

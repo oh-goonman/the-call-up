@@ -27,7 +27,7 @@ function checkSide(w: World, team: string, day = 0) {
 }
 
 test('건강한 구단: 9명, 모두 가능 포지션, 선발은 로테이션 안, validatePlan 통과', () => {
-  const w = newWorld(1)
+  const w = newWorld(2)
   const side = checkSide(w, 'LAD')
   for (const s of side.lineup) expect(s.position === 'C' ? canPlayAt(s.player, 'C') : canPlayAt(s.player, s.position)).toBe(true)
   const rotation = pitchers(w, 'LAD').sort((a, b) => w.players[b].pitch!.stamina - w.players[a].pitch!.stamina).slice(0, 5)

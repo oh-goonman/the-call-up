@@ -7,8 +7,8 @@ import { INTL } from '../../src/career/rules'
 import { newWorld, strongMe } from './fixtures'
 import { ruleDecisions } from '../../src/career/decisions'
 
-const wbc = (seed: number, age = 24) => {
-  const w = newWorld(seed, { age })
+const wbc = (seed: number, age = 24, nationality?: 'USA') => {
+  const w = newWorld(seed, { age, ...(nationality && { nationality }) })
   Object.assign(w, { phase: 'offseason', year: 2029, offseasonWeek: INTL.wbcWeek, dayIndex: 200 })
   return w
 }
@@ -26,7 +26,9 @@ test('대표팀 발탁: 일정에 명단 발표 항목이 뜨고 내 이름이 �
 })
 
 test('뽑히지 않아도 명단 발표 항목이 뜬다(확인만)', async () => {
-  const w = wbc(4, 19) // 시드 1은 이 능력치로 발탁된다(선수 생성이 바뀌면 시드를 다시 고른다)
+  const w = wbc(4, 19, 'USA') // 선수가 많은 나라라 능력이 낮은 내 선수는 뽑히지 않는다
+  const me = w.players[w.me.playerId]
+  for (const k of Object.keys(me.bat) as (keyof typeof me.bat)[]) me.bat[k] = 20 // 확실히 뽑히지 않게
   const events = await advanceWeek(w, ruleDecisions)
   const items = itemsFromEvents(w, events)
   const item = items.find(i => i.kind === 'announce')!

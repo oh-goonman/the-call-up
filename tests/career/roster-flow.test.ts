@@ -9,6 +9,7 @@ import { moveMe, rebalanceOrg, respondConsent } from '../../src/career/offseason
 import { positionCandidates } from '../../src/career/positions'
 import { growWorld } from '../../src/career/growth'
 import { overall } from '../../src/career/overall'
+import { merit } from '../../src/career/perf'
 import { TEAMS } from '../../src/data/teams'
 import { ruleDecisions } from '../../src/career/decisions'
 import { OPTION_MINOR_DAYS, OPTION_YEARS, SERVICE_DAYS_PER_YEAR } from '../../src/career/rules'
@@ -144,8 +145,9 @@ test('복귀: injury가 없어지고 minDays가 지나야 복귀하고, 가장 �
   expect(processIL(w).activated).toEqual([])                 // minDays 전
   expect(w.status[h].il).not.toBeNull()
   w.dayIndex = since + 10
-  const low = kind(w, false, 'MLB').filter(id => id !== h && w.status[id].il === null)
-    .reduce((a, b) => (overall(w.players[b]) < overall(w.players[a]) ? b : a))
+  // 내려보낼 수 있는 선수(옵션이 남고 룰5가 아닌) 가운데 가치가 가장 낮은 선수
+  const low = kind(w, false, 'MLB').filter(id => id !== h && w.status[id].il === null && !w.status[id].rule5 && canSendDown(w, id).ok)
+    .reduce((a, b) => (merit(w, b) < merit(w, a) ? b : a))
   expect(processIL(w).activated).toEqual([h])
   expect(w.status[h].il).toBeNull()
   expect(w.clubs[clubKey(T, 'AAA')]).toContain(low)

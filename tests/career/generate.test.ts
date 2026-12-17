@@ -2,6 +2,7 @@ import { createRng, pick } from '../../src/sim/rng'
 import { LEVELS, type Level } from '../../src/data/teams'
 import type { BatterStyles, FieldPosition } from '../../src/sim/types'
 import { generatePlayer, createMyPlayer, eligiblePositions, isUtility, type MyPlayerInput } from '../../src/career/generate'
+import { overall } from '../../src/career/overall'
 
 test('능력치는 항상 20~80, 타구 분포 합은 1이고 각 0.02 이상', () => {
   const r = createRng(1)
@@ -103,4 +104,13 @@ test('내 선수는 다시 뽑아도 나이대 평균 근처에서만 바뀐다'
     for (const r of [...young, ...older]) expect(r.width).toBeLessThanOrEqual(10)
     expect(older.every((r, i) => r.mean > young[i].mean)).toBe(true)
   }
+})
+
+test('같은 레벨 선수끼리 종합 능력치 편차가 충분하다(재능이 모든 능력치에 같이 얹힌다)', () => {
+  const r = createRng(7)
+  const ovr = Array.from({ length: 1500 }, () => overall(generatePlayer(r, { level: 'MLB', position: 'SS' })))
+  const m = ovr.reduce((s, x) => s + x, 0) / ovr.length
+  const sd = Math.sqrt(ovr.reduce((s, x) => s + (x - m) ** 2, 0) / ovr.length)
+  expect(sd).toBeGreaterThan(4.3); expect(sd).toBeLessThan(6.2)
+  expect(m).toBeGreaterThan(50); expect(m).toBeLessThan(54)
 })
