@@ -11,7 +11,7 @@ const bat = (s1: BatterStyles['s1'], s5: BatterStyles['s5']) =>
 test('장타형 + 준족형은 파워와 주력이 함께 오른다', () => {
   const plain = bat('gap', 'balanced'), both = bat('power', 'runner')
   const diff = Object.fromEntries(Object.entries(both).map(([k, v]) => [k, v - plain[k as keyof typeof plain]]))
-  expect(diff).toEqual({ contact: -8, power: 8, eye: 0, speed: 8, fielding: -4, arm: -4 })
+  expect(diff).toEqual({ contact: -9, power: 9, eye: 0, speed: 8, fielding: -4, arm: -4 })
 })
 
 test('1축은 컨택·파워·선구, 5축은 주력·수비·어깨 안에서만 주고받는다', () => {

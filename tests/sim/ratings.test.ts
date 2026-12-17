@@ -51,9 +51,9 @@ const batter = (key: string, v: number) => { const p = styledBatter('gap'); setA
 const line = (b: Player, p = styledPitcher('command')) => paLine(b, p, 100000, 5)
 const flatPitcher = (key: string, v: number) => { const p = styledPitcher('command'); for (const k of Object.keys(p.pitch!)) setAll([p], k, 50); setAll([p], key, v); return p }
 
-test('컨택 10점은 타율 약 1푼 8리', () => {
+test('컨택 10점은 타율 약 2푼 4리', () => {
   const d = line(batter('contact', 70)).avg - line(batter('contact', 30)).avg
-  expect(d).toBeGreaterThan(0.06); expect(d).toBeLessThan(0.085)
+  expect(d).toBeGreaterThan(0.08); expect(d).toBeLessThan(0.11)
 })
 test('파워는 홈런을 크게 가른다', () => {
   const lo = line(batter('power', 30)).hrRate, hi = line(batter('power', 70)).hrRate

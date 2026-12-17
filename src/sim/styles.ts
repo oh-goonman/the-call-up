@@ -27,9 +27,9 @@ type Table<S> = { [K in keyof S]-?: Record<NonNullable<S[K]> & string, StyleEffe
 
 export const BATTER_STYLES: Table<BatterStyles> = {
   s1: {
-    power: { nameKo: '장타형', descKo: '큰 스윙으로 담장을 노리는 타자', originalKo: '장타·배럴 생산형', ratings: { power: 8, contact: -8 },
+    power: { nameKo: '장타형', descKo: '큰 스윙으로 담장을 노리는 타자', originalKo: '장타·배럴 생산형', ratings: { power: 9, contact: -9 },
       dist: { GB: 0.37, LD: 0.2, FB: 0.33, PU: 0.1, pull: 0.48 } },
-    contact: { nameKo: '컨택형', descKo: '공을 정확히 맞혀 사방으로 보내는 타자', originalKo: '컨택·스프레이 히터형', ratings: { contact: 8, power: -8 },
+    contact: { nameKo: '컨택형', descKo: '공을 정확히 맞혀 사방으로 보내는 타자', originalKo: '컨택·스프레이 히터형', ratings: { contact: 5, power: -5 },
       dist: { GB: 0.45, LD: 0.24, FB: 0.24, PU: 0.07, pull: 0.32 }, pa: { bb: 0.86 } },
     eye: { nameKo: '선구안형', descKo: '공을 끝까지 보고 고르는 타자', originalKo: '선구안·커트 특화형', ratings: { eye: 8, power: -4, contact: -4 },
       pa: { bb: 1.2, k: 0.95, pitches: 1.1 } },
