@@ -27,7 +27,7 @@ import { renderStart } from './screens/start'
 import { hideTip, installTips } from './tooltip'
 
 export type Screen = 'start' | 'create' | 'day' | 'schedule' | 'records' | 'league' | 'roster' | 'market' | 'agent' | 'inbox' | 'onboard' | 'settings'
-export type UiState = { screen: Screen; message: string; busy: boolean; lastEvents: CareerEvent[]; stopNote: string; selected: MyAction | null; viewing?: string; unseen?: string; marketTab?: 'mine' | 'fa' | 'payroll'; inboxTab?: 'mine' | 'market' | 'office'; contract?: string; clubView?: boolean; fieldingPos?: FieldPosition }
+export type UiState = { screen: Screen; message: string; busy: boolean; lastEvents: CareerEvent[]; stopNote: string; selected: MyAction | null; viewing?: string; unseen?: string; marketTab?: 'mine' | 'fa' | 'payroll'; inboxTab?: 'mine' | 'market' | 'office'; rosterTab?: 'mine' | 'forty'; rosterSort?: { col: number; dir: 1 | -1 }; contract?: string; clubView?: boolean; fieldingPos?: FieldPosition }
 export type Ctx = {
   world: World | null; store: KeyValueStore; ui: UiState
   go(screen: Screen): void; refresh(): void; say(message: string): void; setWorld(w: World | null): void

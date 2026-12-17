@@ -1,3 +1,4 @@
+import { fixNumbers } from '../../src/career/numbers'
 import { describe, expect, it } from 'vitest'
 import { fastForward, stepDay } from '../../src/career/career'
 import { respondChoice } from '../../src/career/choices'
@@ -95,6 +96,7 @@ describe('계약 조항 시즌 통합', () => {
     const store: KeyValueStore = { getItem: k => data.get(k) ?? null, setItem: (k, v) => { data.set(k, v) }, removeItem: k => { data.delete(k) } }
     for (const [kind, make] of Object.entries(cases)) for (const yes of [true, false]) {
       const w = make()
+      fixNumbers(w) // 불러올 때 번호를 정리하니 저장 전에도 정리해 둔다
       expect(w.me.choice).toEqual({ kind })
       await saveWorld(store, w)
       const r = await loadWorld(store)

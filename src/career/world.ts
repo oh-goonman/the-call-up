@@ -23,6 +23,7 @@ import type { Agenda } from './agenda'
 import { ARB_MIN_SERVICE, CONTRACT_MAX_YEARS, CORE_SLOTS, EXTRA_SLOTS, INFIELD, OUTFIELD, FA_SERVICE_YEARS, HITTER_SLOTS, MIN_SALARY_K, OPTION_YEARS, PITCHER_COUNT, ROSTER_FORTY,
   SERVICE_DAYS_PER_YEAR, OFFSEASON } from './rules'
 import type { IntlRecord, IntlState } from './intl/tournament'
+import { fixNumbers } from './numbers'
 import { buildSchedule, type ScheduleDay, type ScheduledGame } from './schedule'
 
 export const SAVE_VERSION = 10
@@ -34,6 +35,8 @@ export type PlayerStatus = {
   minorContract?: { entryYear: number; entryAge: number; seasons: number; seasonsLeft: number; bonusK: number; fortyYear?: number; settledYear?: number }
   optionAssignment?: { year: number; count: number; day: number }
   fatigue: number                          // 0~100
+  number?: number                          // 등번호(클럽 안에서 겹치지 않는다)
+  numberClub?: string                      // 그 번호를 받은 클럽
   injury: { name: string; daysLeft: number; spec: InjurySpec; how?: string } | null
   exp: Partial<Record<Rating, number>>
   prog?: Partial<Record<Rating, number>>   // 다음 1점까지 쌓인 값(-1~1). 음수는 내려가는 중
@@ -167,7 +170,10 @@ export type MyState = {
   due?: { role: Role; plan: Plan; why: Why; line: string }   // 다음 아침에 할 재평가 면담
   goal?: Goal                               // 육성 목표. 면담에서 받는다
   review?: true                             // 방침이 없는 예전 저장: 다음 아침에 면담한다
-  number?: number                           // 등번호
+  number?: number                           // (예전 저장) 착용식에서 정한 등번호. status.number로 옮긴다
+  numberAsk?: 'debut' | 'moved'             // 등번호를 고를 차례(입단·이적)
+  numberClub?: string                       // 번호를 마지막으로 확인한 클럽(구단 이동 감지)
+  prefNumber?: number                       // 마지막으로 고른 번호. 새 구단에서 먼저 시도
   entry: Entry
   payments: { year: number; amountK: number }[]   // 앞으로 받을 계약금·유예분(수수료 떼기 전)
   seasonContract: Contract | null          // 시즌 중 연장했을 때 올해 적용되는 옛 계약
@@ -410,6 +416,7 @@ export function createWorld(input: { seed: number; me: MyPlayerInput; teamId?: s
   initializeMinorContracts(world)
   world.rngState = rng.getState()
   markPpi(world)
+  fixNumbers(world)
   return world
 }
 

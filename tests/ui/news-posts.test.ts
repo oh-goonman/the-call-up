@@ -82,7 +82,7 @@ test('선수 이름 링크: 긴 이름부터 나누고, 정보 창은 기록이 
   const w = newWorld(1)
   const id = w.clubs[clubKey(other(w), 'MLB')].find(x => w.players[x].position === 'P')!
   const info = playerInfo(w, id)!
-  expect(info.rows.map(r => r[0])).toEqual(['포지션', '나이', '국적', '소속', '계약', '서비스', '최근 성적', '상태'])
+  expect(info.rows.map(r => r[0])).toEqual(['등번호', '포지션', '나이', '국적', '소속', '계약', '서비스', '최근 성적', '상태'])
   expect(info.rows.find(r => r[0] === '최근 성적')![1]).toBe('기록 없음')
   w.lastStats = { [id]: { ...(w.stats[id] ?? { g: 3, gs: 3, bat: w.players[id] && ({} as never), pitch: { outs: 9, h: 1, r: 0, bb: 0, k: 5, hr: 0, hbp: 0 } as never, field: 0 }) } }
   expect(playerInfo(w, id)!.rows.find(r => r[0] === '최근 성적')![1]).toMatch(new RegExp(`^${w.year - 1}년 3경기`))

@@ -24,7 +24,7 @@ export type TopicId =
   | 'media.interview' | 'media.controversy'
   | 'medical.injury' | 'medical.rehab' | 'medical.fatigue' | 'medical.checkup'
   | 'front.notice' | 'front.review' | 'front.trade'
-  | 'debut.number' | 'debut.hello' | 'debut.strength' | 'debut.goal' | 'meet.team'
+  | 'debut.hello' | 'debut.strength' | 'debut.goal' | 'meet.team'
 export type Chat = { id: string; topic: TopicId; role: NpcRole; title: string; facts: string; line: string | null; ctx: Record<string, number | string>; club?: ClubKey }
 export type ChatOption = { id: string; label: string; auto?: true }
 type Topic = {
@@ -72,11 +72,6 @@ const press = (humble: string, confident: string, team: string, effect: Record<'
 })
 
 export const TOPICS: Record<TopicId, Topic> = {
-  'debut.number': {
-    role: 'front', title: '착용식', light: false, cool: null,
-    options: (_, { ctx }) => opts(['n0', `${ctx.n0}번`, true], ['n1', `${ctx.n1}번`], ['n2', `${ctx.n2}번`])(),
-    apply(w, { ctx }, id) { w.me.number = Number(ctx[id] ?? 1) },
-  },
   'debut.hello': press('아직 모든 것이 새롭습니다. 하나씩 배우겠습니다.', '준비는 끝났습니다. 빨리 보여 드리고 싶습니다.', '좋은 동료들과 함께하게 돼 기쁩니다.',
     { humble: { pop: 1, manager: 1 }, confident: { pop: 3, manager: -1 }, team: { manager: 1, front: 1 } }),
   'debut.strength': press('내세우기보다 훈련으로 증명하겠습니다.', '제 장점은 누구에게도 뒤지지 않는다고 생각합니다.', '팀이 필요로 하는 일을 할 줄 안다는 점입니다.',

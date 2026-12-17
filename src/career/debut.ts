@@ -1,7 +1,7 @@
-import { LEVELS, TEAMS, teamDisplayName } from '../data/teams'
+import { LEVELS, teamDisplayName } from '../data/teams'
 import { NAMES } from '../data/names'
 import { npcOf } from '../npc/state'
-import { createRng, hashSeed, pick, randInt } from '../sim/rng'
+import { createRng, hashSeed, pick } from '../sim/rng'
 import { queueChat, type Chat } from './chat'
 import { lines, RATING_KO } from './decisions'
 import { absDay } from './form'
@@ -216,18 +216,14 @@ function welcome(world: World): string {
   ].join('\n')
 }
 
-/** 착용식과 기자회견. 등번호는 영구 결번 42를 빼고 셋을 고른다 */
+/** 입단 기자회견 */
 function queueCeremony(world: World): Chat[] {
-  const rng = createRng(hashSeed(world.seed, 'number')), picks = new Set<number>()
-  while (picks.size < 3) { const n = randInt(rng, 1, 99); if (n !== 42) picks.add(n) }
-  const [n0, n1, n2] = [...picks]
-  const ask = (topic: 'debut.number' | 'debut.hello' | 'debut.strength' | 'debut.goal', facts: string, line: string, ctx: Chat['ctx'] = {}) => {
+  const ask = (topic: 'debut.hello' | 'debut.strength' | 'debut.goal', facts: string, line: string, ctx: Chat['ctx'] = {}) => {
     const chat = queueChat(world, topic, facts, ctx)
     chat.line = line
     return chat
   }
   return [
-    ask('debut.number', `유니폼·모자 착용식: ${TEAMS.find(t => t.id === world.me.teamId) ? teamDisplayName(world.me.teamId, 'MLB') : ''}의 등번호를 고릅니다`, '유니폼과 모자를 준비했습니다. 번호를 골라 주세요.', { n0, n1, n2 }),
     ask('debut.hello', '입단 기자회견 (1/3)', '프로에 첫발을 내디뎠습니다. 소감이 어떻습니까?'),
     ask('debut.strength', '입단 기자회견 (2/3)', '본인의 가장 큰 강점은 뭐라고 생각합니까?'),
     ask('debut.goal', '입단 기자회견 (3/3)', '올해 목표를 말씀해 주시겠습니까?'),
@@ -243,7 +239,7 @@ export type Welcome = { notice?: string; chats: Chat[] }
 export function welcomeOf(world: World): Welcome | null {
   const { me } = world
   if (me.debut) {
-    delete me.debut; me.metTeam = me.teamId
+    delete me.debut; me.metTeam = me.teamId; me.numberAsk = 'debut'
     const notice = welcome(world)
     return { notice, chats: [...queueCeremony(world), ...queueMeeting(world, 'debut', '반갑습니다.')] }
   }

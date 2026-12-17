@@ -28,7 +28,7 @@ async function toDay(w: World, want: (b: ReturnType<typeof dayBrief>) => boolean
 /** 구단을 옮긴 아침의 감독 면담을 끝내고 그날 일정을 연다 */
 async function meet(w: World, d: Decisions = D): Promise<void> {
   await openDay(w, d)
-  for (let i = currentItem(w); i && isWelcome(i); i = currentItem(w)) resolveItem(w, i.id, TOPICS[chatOf(w, i)!.topic].options(w, chatOf(w, i)!)[0].id)
+  for (let i = currentItem(w); i && isWelcome(i); i = currentItem(w)) resolveItem(w, i.id, i.kind === 'number' ? 'ok' : TOPICS[chatOf(w, i)!.topic].options(w, chatOf(w, i)!)[0].id)
   await openDay(w, d)
 }
 const gameDay = (w: World) => toDay(w, b => !!b.game && !b.game.weather?.rain && !b.injury)

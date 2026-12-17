@@ -1,3 +1,4 @@
+import { fixNumbers } from './numbers'
 import type { Position } from '../sim/types'
 import { createRng, hashSeed } from '../sim/rng'
 import { agentPerks, promoteAgent } from './agents'
@@ -438,6 +439,12 @@ function weekOpening(world: World, note: Note, events: CareerEvent[]): void {
 
 /** 비시즌 한 주(0~19). 협상 마감·웨이버·시장은 매주, 정해진 일은 그 주에 돈다. */
 export async function advanceWeek(world: World, decisions: Decisions, train?: () => void): Promise<CareerEvent[]> {
+  const events = await advanceWeekInner(world, decisions, train)
+  fixNumbers(world)
+  return events
+}
+
+async function advanceWeekInner(world: World, decisions: Decisions, train?: () => void): Promise<CareerEvent[]> {
   if (world.me.retired || world.phase !== 'offseason') return []
   if (world.intl || world.afl) return [] // 대회·AFL이 끝나기 전에는 주를 넘기지 않는다
   const events: CareerEvent[] = []

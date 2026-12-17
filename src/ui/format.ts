@@ -269,7 +269,7 @@ export const STOP_KO: Record<CareerEvent['kind'] | 'done', string> = {
   phase: '시즌 단계 변경', positionOffer: '포지션 제안', consent: '동의 요청', retired: '은퇴', news: '소식', npc: 'NPC 대사', offer: '계약 제안', usage: '기용', chat: '대화', done: '요청한 만큼 진행했습니다',
 }
 
-export type RosterRow = { name: string; position: string; age: number; level: string; status: '현역' | 'IL' | '40인(마이너)'; serviceYears: number; optionsLeft: number }
+export type RosterRow = { id: string; name: string; position: string; age: number; level: string; status: '현역' | 'IL' | '40인(마이너)'; serviceYears: number; optionsLeft: number }
 /** 소속 팀 40인 명단 전부. 현역 → IL → 마이너 순, 같은 그룹 안에서는 overall 내림차순. */
 export function rosterRows(world: World, teamId: string): RosterRow[] {
   const levelOf = (id: string) => LEVELS.find(l => world.clubs[clubKey(teamId, l)]?.includes(id))
@@ -277,9 +277,20 @@ export function rosterRows(world: World, teamId: string): RosterRow[] {
   return world.forty[teamId].map(id => {
     const p = world.players[id], st = world.status[id], lv = levelOf(id)
     const status: RosterRow['status'] = st.il ? 'IL' : lv === 'MLB' ? '현역' : '40인(마이너)'
-    return { id, o: overall(p), row: { name: p.name, position: posKo(p.position), age: p.age, level: lv ? teamDisplayName(teamId, lv) : '-', status, serviceYears: serviceYears(st),
+    return { id, o: overall(p), row: { id, name: p.name, position: posKo(p.position), age: p.age, level: lv ? teamDisplayName(teamId, lv) : '-', status, serviceYears: serviceYears(st),
       optionsLeft: optionsLeft(st) } }
   }).sort((a, b) => rank[a.row.status] - rank[b.row.status] || b.o - a.o || (a.id < b.id ? -1 : 1)).map(x => x.row)
+}
+
+/** 선수단 화면 한 줄. 키·몸무게는 보여 주지 않는다 */
+export type SquadPlayer = { id: string; number: number; name: string; nation: string; hand: string; position: string; age: number; ovr: number; health: string; deal: string }
+export function squadPlayer(world: World, id: string): SquadPlayer {
+  const p = world.players[id], st = world.status[id], c = st.contract
+  const inForty = TEAMS.some(t => world.forty[t.id].includes(id))
+  const hand = `${p.throws === 'R' ? '우' : '좌'}투${p.bats === 'R' ? '우' : p.bats === 'L' ? '좌' : '양'}타`
+  const health = st.injury ? `${st.il ? 'IL · ' : ''}${st.injury.name} ${st.injury.daysLeft}일` : st.il ? 'IL' : ''
+  const deal = inForty ? `${formatSalary(c?.salaryK ?? salaryOf(world, id))} · ${c?.yearsLeft ?? 1}년 남음` : `마이너 · ${minorContractOf(world, id).seasonsLeft}시즌 남음`
+  return { id, number: st.number ?? 0, name: p.name, nation: NATIONALITY_KO[p.nationality], hand, position: posKo(p.position), age: p.age, ovr: Math.round(overall(p)), health, deal }
 }
 
 export function serviceLabel(st: PlayerStatus): string {
@@ -526,7 +537,7 @@ export function playerInfo(world: World, id: string): { name: string; rows: [str
   const record = s ? [`${s.year}년 ${s.line.g}경기`, ...keyStats(s.line, p.position === 'P')].join(' · ') : '기록 없음'
   const health = st.injury ? `${st.il ? '부상자 명단 · ' : ''}${st.injury.name} (약 ${st.injury.daysLeft}일)` : st.il ? '부상자 명단' : '정상'
   return { name: p.name, rows: [
-    ['포지션', posKo(p.position)], ['나이', `${p.age}세`], ['국적', NATIONALITY_KO[p.nationality]],
+    ['등번호', st.number ? `${st.number}번` : '-'], ['포지션', posKo(p.position)], ['나이', `${p.age}세`], ['국적', NATIONALITY_KO[p.nationality]],
     ['소속', team], ['계약', deal], ['서비스', `${serviceYears(st)}년`], ['최근 성적', record], ['상태', health],
   ] }
 }

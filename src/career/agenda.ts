@@ -18,11 +18,12 @@ import { faOffers, isFreeAgent, mustDecide } from './my-contract'
 import { advanceWeek, respondConsent, respondPosition } from './offseason'
 import { OFFSEASON, POSITION_KO } from './rules'
 import { campDays, campOf, playCampDay } from './spring'
+import { fixNumbers, keepMyNumber, setMyNumber } from './numbers'
 import { respondTrade } from './trade'
 import { applyAction, validateAction } from './training'
 import type { Choice, MyAction, NewsGroup, NewsItem, Talk, World } from './world'
 
-export type AgendaKind = 'meeting' | 'training' | 'game' | 'notice' | 'position' | 'consent' | 'trade' | 'choice' | 'talk' | 'chat' | 'week' | 'announce' | 'offmeet' | 'award' | 'camp'
+export type AgendaKind = 'meeting' | 'training' | 'game' | 'notice' | 'position' | 'consent' | 'trade' | 'choice' | 'talk' | 'chat' | 'week' | 'announce' | 'offmeet' | 'award' | 'camp' | 'number'
 export type AgendaItem = { id: string; kind: AgendaKind; from?: NpcRole; title: string; text: string; done: boolean; ref?: string; roster?: RosterLine[]; groups?: NewsGroup[] }
 export type Agenda = {
   year: number; dayIndex: number; stage: 'morning' | 'evening'; planned: boolean; items: AgendaItem[]
@@ -33,7 +34,7 @@ export type Agenda = {
 
 const TITLE: Record<AgendaKind, string> = {
   meeting: '팀 미팅', training: '훈련', game: '경기', notice: '', position: '기용', consent: '통보', trade: '이적', choice: '계약', talk: '계약', chat: '대화', week: '비시즌', announce: '명단 발표',
-    offmeet: '비시즌 면담', award: '시상식', camp: '경기 결과',
+    offmeet: '비시즌 면담', award: '시상식', camp: '경기 결과', number: '등번호',
 }
 const WEEK_TEXT: Record<number, string> = {
   0: '비시즌이 시작됐습니다', 1: '선수들이 한 살을 먹고 계약을 정산합니다', 2: '구단이 선수단을 다시 짭니다',
@@ -94,6 +95,15 @@ function add(items: AgendaItem[], kind: AgendaKind, text: string, o: Extra = {})
   items.push({ id: `${kind}:${items.length}`, kind, title: TITLE[kind], text, done: false, ...o })
 }
 
+/** 등번호를 고를 차례면 일정에 올린다. 첫 입단은 착용식이다 */
+function addNumber(world: World, items: AgendaItem[]): void {
+  const ask = world.me.numberAsk
+  if (!ask || items.some(i => i.kind === 'number')) return
+  const club = teamDisplayName(world.me.teamId, world.me.level)
+  add(items, 'number', ask === 'debut' ? '유니폼과 모자를 준비했습니다. 등번호를 골라 주세요.' : `${club}에서 쓸 등번호를 고릅니다`,
+    { from: 'front', title: ask === 'debut' ? '착용식' : '등번호', ref: 'number' })
+}
+
 const talkRef = (w: World, t: Talk) => `${w.year}:${t.teamId}:${t.kind}:${t.round}`
 const live = (t: Talk) => t.state === 'open' || t.state === 'final'
 
@@ -121,7 +131,7 @@ function pendingText(world: World, kind: 'position' | 'consent' | 'trade' | 'cho
 const choiceKey = (w: World) => `${w.year}:${w.me.choice!.kind}`
 const BLOCKING: AgendaKind[] = ['trade', 'consent', 'choice']
 /** 입단식·착용식·기자회견·감독 면담. 끝내야 그날 라인업을 짠다 */
-export const isWelcome = (i: AgendaItem): boolean => i.ref === 'debut' || /:(debut|meet)\./.test(i.ref ?? '')
+export const isWelcome = (i: AgendaItem): boolean => i.kind === 'number' || i.ref === 'debut' || /:(debut|meet)\./.test(i.ref ?? '')
 
 /**
  * 오늘 아침 일정. 이적·통보·계약 선택이 남아 있으면 그것(과 협상)만 담고 planned가 false다.
@@ -143,6 +153,7 @@ export async function refreshLineup(world: World, decisions: Decisions): Promise
 }
 
 export async function openDay(world: World, decisions: Decisions): Promise<Agenda> {
+  fixNumbers(world)
   const old = world.agenda
   if (invitePending(world)) {
     if (old && (old.stage === 'evening' || old.items.some(i => i.ref === 'invite'))) return old
@@ -206,6 +217,7 @@ function startWeek(world: World): Agenda {
   if (me.retired) throw new Error('일정을 만들 수 없는 때입니다')
   const items: AgendaItem[] = []
   addPending(world, items)
+  addNumber(world, items)
   if (me.pendingOffer) pend(world, items, 'position', 'manager')
   for (const c of ceremonyCards(world, week)) add(items, 'award', c.text, { title: c.title, groups: c.groups })
   // 스타일·보직·포지션은 비시즌을 여는 면담에서 한 번 정한다
@@ -245,10 +257,12 @@ async function planDay(world: World, a: Agenda, decisions: Decisions): Promise<v
   }
   const hello = welcomeOf(world)
   if (hello) {
-    if (hello.notice) add(items, 'notice', hello.notice, { title: '입단식', ref: 'debut' })
+    if (hello.notice) { add(items, 'notice', hello.notice, { title: '입단식', ref: 'debut' }); addNumber(world, items) }
     for (const c of hello.chats) add(items, 'chat', c.facts, { from: c.role, title: c.title, ref: c.id })
+    addNumber(world, items) // 이적은 면담 뒤
     return // planned가 아니다. 끝낸 뒤 다시 부르면 그날 일정을 짠다
   }
+  addNumber(world, items)
   const { games, injury } = dayBrief(world)
   const playing = injury ? [] : games.filter(g => !g.weather?.rain) // 더블헤더면 둘
   // 부상 중에도 감독을 불러야 plain stepDay와 같은 라인업이 된다. 미팅·경기 항목만 뺀다
@@ -325,6 +339,12 @@ export function resolveItem(world: World, id: string, answer: string): void {
     items.splice(items.indexOf(item) + 1, 0, ...next)
     return
   }
+  if (kind === 'number' && /^pick:\d+$/.test(answer)) {
+    const why = setMyNumber(world, Number(answer.slice(5)))
+    if (why) throw new Error(why)
+    item.done = true
+    return
+  }
   const allowed = kind === 'position' || kind === 'consent' || kind === 'trade' ? ['yes', 'no']
     : kind === 'choice' ? ['yes', 'no', 'later']
     : kind === 'talk' ? (mustDecide(world) ? [] : ['ok', 'later']) // 시즌 중 FA의 기한 마지막 날에는 미룰 수 없다
@@ -341,6 +361,7 @@ export function resolveItem(world: World, id: string, answer: string): void {
     ;(world.me.seenTalks ??= []).push(talkRef(world, t))
   }
   else if (kind === 'offmeet') world.me.offMet = true
+  else if (kind === 'number') keepMyNumber(world)
   item.done = true
 }
 
@@ -427,7 +448,7 @@ export async function advanceEmptyDay(world: World, decisions: Decisions): Promi
 export async function fastAgenda(world: World, mode: FastMode, decisions: Decisions): Promise<{ days: number; stoppedFor: CareerEvent['kind'] | 'done'; events: CareerEvent[]; told: string[] }> {
   if (world.agenda?.stage === 'evening' && currentItem(world)) throw new Error('저녁 일정을 먼저 끝내야 합니다')
   const morning = world.agenda
-  if (world.me.debut || morning?.items.some(i => (isWelcome(i) || i.kind === 'offmeet') && !isDone(world, i))) throw new Error('입단식과 감독 면담을 먼저 끝내야 합니다')
+  if (world.me.debut || morning?.items.some(i => (isWelcome(i) || i.kind === 'offmeet') && !isDone(world, i))) throw new Error('입단식·감독 면담·등번호를 먼저 끝내야 합니다')
   delete world.agenda
   const before = new Set(world.news)
   let r

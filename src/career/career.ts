@@ -28,6 +28,7 @@ import { growWeek } from './growth'
 import { tickForm } from './streak'
 import { settleWaivers } from './waivers'
 import { absDay } from './form'
+import { fixNumbers } from './numbers'
 import { POSITION_OFFER_GAP } from './rules'
 import { positionCandidates } from './positions'
 import { inMinorPost, minorGames, minorOutcome, seedMinorPost } from './minor-post'
@@ -298,7 +299,14 @@ function endPostseason(world: World, note: Note, events: CareerEvent[]): void {
 }
 
 
+/** 하루를 진행하고, 이동한 선수의 등번호를 정리한다 */
 export async function stepDay(world: World, action: MyAction, decisions: Decisions, o: { fast?: boolean; prepared?: Prepared } = {}): Promise<StepResult> {
+  const r = await stepDayInner(world, action, decisions, o)
+  fixNumbers(world)
+  return r
+}
+
+async function stepDayInner(world: World, action: MyAction, decisions: Decisions, o: { fast?: boolean; prepared?: Prepared }): Promise<StepResult> {
   const events: CareerEvent[] = []
   const me = world.me
   if (me.retired) return { report: null, events }

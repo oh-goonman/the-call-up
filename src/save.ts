@@ -1,6 +1,7 @@
 import { SAVE_VERSION, type World } from './career/world'
 import { myAgent } from './career/agents'
 import { initializeMinorContracts } from './career/minor-contract'
+import { fixNumbers } from './career/numbers'
 import { OFFSEASON } from './career/rules'
 import { buildSchedule } from './career/schedule'
 import { createRng } from './sim/rng'
@@ -47,6 +48,7 @@ export function fromJson(text: string): LoadResult {
   initializeMinorContracts(world)
   if (world.offseasonWeeks !== OFFSEASON.weeks) toWeekly(world)
   if (world.me.chats) world.me.chats = world.me.chats.filter(c => !['meet.role', 'meet.plan'].includes(c.topic as string)) // 둘로 나뉘어 있던 옛 면담
+  fixNumbers(world)
   world.me.metTeam ??= world.me.teamId // 예전 저장은 지금 감독을 이미 만난 것으로 본다
   world.me.agent = { ...myAgent(0, world.me.agent.tier ?? 0), name: world.me.agent.name } // 에이전트를 고르던 저장도 지금 조건으로
   // 코치 찾아가기를 골라 둔 저장은 종합 훈련으로

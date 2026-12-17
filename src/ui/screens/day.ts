@@ -32,6 +32,7 @@ import { asksFor } from '../../career/requests'
 import { openAsk } from '../ask-dialog'
 import type { NpcRole } from '../../npc/state'
 import { keysOf } from '../../util'
+import { MAX_NUMBER, numberOwners, RETIRED_NUMBERS } from '../../career/numbers'
 import { FIELD_POSITIONS as FIELD } from '../../career/generate'
 
 const KINDS = keysOf(ACTION_KO)
@@ -131,6 +132,18 @@ function meetingControls(ctx: Ctx): HTMLElement {
 }
 
 /** 지금 항목(또는 다시 읽는 끝난 항목)의 말하는 사람·내용·버튼 */
+/** 등번호 1~99. 주인이 있거나 영구 결번이면 고를 수 없다 */
+let pickedNumber: number | undefined
+function numberPicker(ctx: Ctx): HTMLElement {
+  const w = ctx.world!, owners = numberOwners(w), mine = w.status[w.me.playerId].number
+  const cell = (n: number) => {
+    const who = RETIRED_NUMBERS.includes(n) ? '영구 결번' : n !== mine ? owners.get(n)?.name : undefined
+    return h('button', { type: 'button', className: n === (pickedNumber ?? mine) ? 'on' : '', disabled: ctx.ui.busy || !!who, title: who ?? (n === mine ? '지금 배정된 번호' : ''),
+      onclick: () => { pickedNumber = n; ctx.refresh() } }, String(n))
+  }
+  return h('div', { className: 'numgrid' }, ...Array.from({ length: MAX_NUMBER }, (_, i) => cell(i + 1)))
+}
+
 function itemPanel(ctx: Ctx, a: Agenda, item: AgendaItem): HTMLElement {
   const w = ctx.world!, busy = ctx.ui.busy
   const current = item === currentItem(w)
@@ -150,6 +163,8 @@ function itemPanel(ctx: Ctx, a: Agenda, item: AgendaItem): HTMLElement {
       // 시즌 중 FA의 기한 마지막 날에는 넘길 수 없다
       case 'talk': return [mustDecide(w) ? null : answer('나중에', 'later')]
       case 'offmeet': return [answer('면담 마치기', 'ok', 'secondary')]
+      case 'number': return [button('이 번호로 정하기', () => { const n = pickedNumber; pickedNumber = undefined; void ctx.resolve(item.id, `pick:${n}`) }, 'secondary', pickedNumber === undefined),
+        button('배정된 번호 그대로', () => { pickedNumber = undefined; void ctx.resolve(item.id, 'ok') })]
       default: return [answer('확인', 'ok', 'secondary')]
     }
   }
@@ -171,6 +186,7 @@ function itemPanel(ctx: Ctx, a: Agenda, item: AgendaItem): HTMLElement {
     current && item.kind === 'training' ? trainingPicker(ctx, a) : null,
     current && item.kind === 'week' ? weekControls(ctx) : null,
     current && item.kind === 'offmeet' ? meetingControls(ctx) : null,
+    current && item.kind === 'number' ? numberPicker(ctx) : null,
     current ? h('div', { className: item.kind === 'chat' ? 'row list' : 'row' }, ...buttons()) : null)
 }
 

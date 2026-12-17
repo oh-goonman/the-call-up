@@ -21,14 +21,14 @@ async function finish(w: W): Promise<void> {
 test('첫날은 입단식, 착용식, 기자회견 셋, 면담을 끝내야 나머지 일정이 붙는다', async () => {
   const w = debutant()
   await openDay(w, ruleDecisions)
-  expect(topics(w)).toEqual(['debut', 'debut.number', 'debut.hello', 'debut.strength', 'debut.goal', 'meet.team'])
+  expect(topics(w)).toEqual(['debut', 'number', 'debut.hello', 'debut.strength', 'debut.goal', 'meet.team'])
   expect(w.agenda!.planned).toBe(false); expect(canPlay(w)).toBe(false)
   const text = w.agenda!.items[0].text
   expect(text).toContain('단장'); expect(text).toContain('스카우트'); expect(text).toContain('잘 부탁'); expect(text).toContain(npcOf(w, 'manager').name)
   for (const c of w.me.chats!) expect(chatLine(c).length).toBeGreaterThan(0)
   await finish(w)
   expect(w.agenda!.planned).toBe(true); expect(topics(w)).toContain('training')
-  expect(w.me.number).toBeGreaterThan(0); expect(w.me.debut).toBeUndefined()
+  expect(w.status[w.me.playerId].number).toBeGreaterThan(0); expect(w.me.debut).toBeUndefined()
   expect(rosterRows(w, w.me.teamId).map(r => r.name).join()).not.toContain('undefined')
 })
 test('끝내기 전에는 빠른 진행을 할 수 없다', async () => {
@@ -46,7 +46,7 @@ test('새 게임 표시가 없는 저장은 입단식이 없고, 구단이 바�
   swapPlayers(w, w.me.playerId, w.clubs[other].find(id => w.players[id].position === me.position)!)
   delete w.agenda
   await openDay(w, ruleDecisions)
-  expect(topics(w)).toEqual(['meet.team'])
+  expect(topics(w)).toEqual(['meet.team', 'number'])
   await finish(w)
   delete w.agenda
   await openDay(w, ruleDecisions)

@@ -137,7 +137,7 @@ describe('답변 기한 2일', () => {
     expect(w.agenda).toBeUndefined()
     // 새 구단이라 감독 면담이 먼저다
     for (let a = await openDay(w, ruleDecisions); !a.planned; a = await openDay(w, ruleDecisions))
-      for (const i of a.items.filter(x => !x.done)) { const c = w.me.chats!.find(x => x.id === i.ref)!; resolveItem(w, i.id, TOPICS[c.topic].options(w, c)[0].id) }
+      for (const i of a.items.filter(x => !x.done)) { const c = w.me.chats!.find(x => x.id === i.ref); resolveItem(w, i.id, c ? TOPICS[c.topic].options(w, c)[0].id : 'ok') }
     expect(w.agenda!.items.some(i => i.kind === 'game')).toBe(true)
   })
   it('기한이 없는 옛 저장의 제안은 바로 답해야 한다', () => {
