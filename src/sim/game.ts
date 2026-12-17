@@ -213,7 +213,7 @@ class GameSim {
   tired(s: Side): number {
     const st = this.legs(s.pitcher.pitch!.stamina)
     const fresh = s.isStarter ? (40 + st * 0.9) * this.starterScale : 10 + st * 0.3
-    return Math.max(0, s.pitcherPitches - fresh) * 0.4
+    return Math.min(40, Math.max(0, s.pitcherPitches - fresh) * 0.4) // 끝없이 떨어지면 몇 천 타자까지 끝나지 않는 경기가 생긴다
   }
   consec(p: Player): number { return this.input.consec?.[p.id] ?? 0 }
   worn(p: Player): number { return WORN[Math.min(this.consec(p), 2)] }

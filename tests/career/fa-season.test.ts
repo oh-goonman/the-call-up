@@ -64,7 +64,7 @@ test('계약·FA 세 시즌(내 선수 40인): 계약 부여, 풀 정리, 예산
       if (first && wk === 3) { const r = fromJson(toJson(w)); expect(r.ok).toBe(true); if (r.ok) { copy = r.world; copyWeeks = 0 } }
       await nextWeek(w, ruleDecisions)
       if (first && copy) { await nextWeek(copy, ruleDecisions); copyWeeks++ }
-      for (const l of faLog) if (l.after > l.before) expect(l.after).toBeLessThanOrEqual(l.budget) // FA 영입으로 지출을 늘린 구단은 예산 안에서만(기존 초과분은 허용)
+      for (const l of faLog) if (l.after > l.before) expect(l.after).toBeLessThanOrEqual(l.budget + (w.cash?.[l.teamId] ?? 0)) // FA 영입으로 지출을 늘린 구단은 예산(트레이드로 받은 현금 포함) 안에서만(기존 초과분은 허용)
       if (wk >= 3) expect(faLog.length).toBeGreaterThan(0)
       faLog.length = 0
       if (wk >= 2) expect(rosterProblems(w)).toEqual([])
