@@ -231,12 +231,12 @@ const frontSays = (move: 'promote' | 'demote' | 'hold') => ({ ...ruleDecisions, 
 const dayBeforeCheck = (w: World) => { playedLog(w, 20); w.phase = 'season'; w.dayIndex = 13 }
 const front = (w: World) => npcOf(w, 'front').trust
 
-test('canSendDown: 40인 밖 ok, 서비스 경계 859 ok·860 service, 옵션 소진 option, noDemotion clause, 우선순위', () => {
+test('canSendDown: 40인 밖 ok, 서비스 연차는 상관없음, 옵션 소진 option, noDemotion clause, 우선순위', () => {
   const w = newWorld(1)
   const id = toMlb(w), st = w.status[id]
   expect(canSendDown(w, id)).toEqual({ ok: true })
   st.mlbDays = 859; expect(canSendDown(w, id)).toEqual({ ok: true })
-  st.mlbDays = 860; expect(canSendDown(w, id)).toEqual({ ok: false, reason: 'service' })
+  st.mlbDays = 860; expect(canSendDown(w, id)).toEqual({ ok: true }) // 옵션이 남으면 서비스 연차와 상관없이 내릴 수 있다
   st.optionsUsed = OPTION_YEARS; expect(canSendDown(w, id)).toEqual({ ok: false, reason: 'option' })
   st.contract = { salaryK: 1000, yearsLeft: 1, noDemotion: true }; expect(canSendDown(w, id)).toEqual({ ok: false, reason: 'clause' })
   const out = w.clubs[clubKey(T, 'AAA')].find(x => !w.forty[T].includes(x))!
@@ -260,20 +260,20 @@ test('moveMe 승격: 40인 밖 선수가 40인에 들어가고, 꽉 찼으면 ML
 test('moveMe 강등: canSendDown 불가면 Error, 가능하면 올라온 상대가 40인에 들어간다', () => {
   const w = newWorld(1)
   const id = toMlb(w)
-  w.status[id].mlbDays = 860
+  w.status[id].contract = { salaryK: 1000, yearsLeft: 1, noDemotion: true }
   expect(() => moveMe(w, 'AAA')).toThrow()
-  w.status[id].mlbDays = 0
+  w.status[id].contract = null
   moveMe(w, 'AAA')
   expect(w.me.level).toBe('AAA')
   expect(rosterProblems(w)).toEqual([])
 })
 
-test('프런트 demote + service 불가: pendingConsent, 선수 그대로, consent 이벤트로 멈춘다', async () => {
+test('프런트 demote + 강등 금지 조항: pendingConsent, 선수 그대로, consent 이벤트로 멈춘다', async () => {
   const w = newWorld(1)
-  const id = toMlb(w); w.status[id].mlbDays = 860; dayBeforeCheck(w)
+  const id = toMlb(w); w.status[id].contract = { salaryK: 1000, yearsLeft: 1, noDemotion: true }; dayBeforeCheck(w)
   const r = await fastForward(w, 'seasonEnd', frontSays('demote'))
   expect(w.me.level).toBe('MLB')
-  expect(w.me.pendingConsent).toEqual({ to: 'AAA', reason: 'service' })
+  expect(w.me.pendingConsent).toEqual({ to: 'AAA', reason: 'clause' })
   expect(r.stoppedFor).toBe('consent')
 })
 
@@ -303,10 +303,10 @@ test('프런트 demote + 옵션 소진: DFA — 웨이버 대기, AAA로, 40인 
 })
 
 test('프런트 demote + 서비스 5년·조항: DFA가 아니라 동의 요청', async () => {
-  for (const reason of ['service', 'clause'] as const) {
+  for (const reason of ['clause'] as const) {
     const w = newWorld(1)
     const id = toMlb(w); dayBeforeCheck(w)
-    if (reason === 'service') w.status[id].mlbDays = 860; else w.status[id].contract = { salaryK: 1000, yearsLeft: 1, noDemotion: true }
+    w.status[id].contract = { salaryK: 1000, yearsLeft: 1, noDemotion: true }
     const ev = (await stepDay(w, { kind: 'rest' }, frontSays('demote'))).events
     expect(w.waivers).toEqual([])
     expect(w.me.pendingConsent).toMatchObject({ reason })

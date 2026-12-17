@@ -3,8 +3,8 @@ import { createRng, hashSeed } from '../sim/rng'
 import { TEAMS } from '../data/teams'
 import { replaceable, signFreeAgent } from './freeagents'
 import { marketValue, payrollRoom, salaryOf } from './market'
-import { exchangeMlbAaa, optionsLeft, serviceYears, recallWait, optionLimitReached } from './roster'
-import { CONSENT_SERVICE_YEARS, FA_ASK_SPREAD, FA_POOL_MAX, FA_RETIRE_AGE, FA_SIGN_MARGIN, FA_SIGN_PER_WEEK, GM_DFA_MARGIN, GM_SWAP_MARGIN, MIN_SALARY_K, RULE5_MARGIN } from './rules'
+import { exchangeMlbAaa, optionsLeft, recallWait, optionLimitReached } from './roster'
+import { FA_ASK_SPREAD, FA_POOL_MAX, FA_RETIRE_AGE, FA_SIGN_MARGIN, FA_SIGN_PER_WEEK, GM_DFA_MARGIN, GM_SWAP_MARGIN, MIN_SALARY_K, RULE5_MARGIN } from './rules'
 import { returnRule5 } from './rule5'
 import { dfa } from './waivers'
 import { clubKey, worldRng, type World } from './world'
@@ -35,7 +35,7 @@ export function runGmCheck(world: World): { promoted: string[]; demoted: string[
         if (ov(c) >= ov(m) + GM_SWAP_MARGIN + RULE5_MARGIN && returnRule5(world, m)) n++
         continue
       }
-      if (optionsLeft(st) > 0 && !optionLimitReached(world, m) && serviceYears(st) < CONSENT_SERVICE_YEARS) {
+      if (optionsLeft(st) > 0 && !optionLimitReached(world, m)) {
         exchangeMlbAaa(world, t.id, m, c); out.promoted.push(c); out.demoted.push(m)
       } else if ((optionsLeft(st) <= 0 || optionLimitReached(world, m)) && ov(c) >= ov(m) + GM_DFA_MARGIN) {
         out.promoted.push(dfa(world, t.id, m).replacement); out.dfa.push(m)

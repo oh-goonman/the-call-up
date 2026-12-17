@@ -2,7 +2,7 @@ import { merit } from './perf'
 import { minorContractOf } from './minor-contract'
 import { OPTION_ASSIGNMENTS_MAX, OPTION_RECALL_DAYS } from './rules'
 import { LEVELS, TEAMS } from '../data/teams'
-import { ACTIVE_SIZE, ARB_MIN_SERVICE, CONSENT_SERVICE_YEARS, IL_LONG_DAYS, IL_MIN_DAYS, OPTION_MINOR_DAYS, OPTION_YEARS, PITCHER_COUNT, ROSTER_FORTY, SERVICE_DAYS_PER_YEAR, SUPER_TWO_SHARE } from './rules'
+import { ACTIVE_SIZE, ARB_MIN_SERVICE, IL_LONG_DAYS, IL_MIN_DAYS, OPTION_MINOR_DAYS, OPTION_YEARS, PITCHER_COUNT, ROSTER_FORTY, SERVICE_DAYS_PER_YEAR, SUPER_TWO_SHARE } from './rules'
 import { clubKey, clubOf, type PlayerStatus, type World } from './world'
 import { byId } from '../util'
 
@@ -60,7 +60,7 @@ export function addToForty(world: World, teamId: string, id: string): string | n
   return out
 }
 
-export type DemoteCheck = { ok: true } | { ok: false; reason: 'option' | 'service' | 'clause' | 'rule5' }
+export type DemoteCheck = { ok: true } | { ok: false; reason: 'option' | 'clause' | 'rule5' }
 
 /** 내 선수를 마이너로 내릴 수 있는지. 40인 소속의 MLB 선수에게만 규칙이 적용된다. */
 export function canSendDown(world: World, id: string): DemoteCheck {
@@ -70,7 +70,6 @@ export function canSendDown(world: World, id: string): DemoteCheck {
   const st = world.status[id]
   if (st.contract?.noDemotion) return { ok: false, reason: 'clause' }
   if (optionsLeft(st) <= 0 || optionLimitReached(world, id)) return { ok: false, reason: 'option' }
-  if (serviceYears(st) >= CONSENT_SERVICE_YEARS) return { ok: false, reason: 'service' }
   return { ok: true }
 }
 

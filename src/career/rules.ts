@@ -32,7 +32,6 @@ export const OPTION_YEARS = 3
 export const OPTION_MINOR_DAYS = 20           // 한 해 이 일수 이상 마이너 = 옵션 1년분 소진
 export const OPTION_ASSIGNMENTS_MAX = 5
 export const OPTION_RECALL_DAYS = { hitter: 10, pitcher: 15 } as const
-export const CONSENT_SERVICE_YEARS = 5        // 서비스 연차가 이 이상이면 마이너 강등에 본인 동의 필요
 export const HITTER_SLOTS: Position[] = ['C', 'C', '1B', '2B', '3B', 'SS', 'LF', 'CF', 'RF', 'DH', 'SS', 'CF', '3B']
 export const PITCHER_COUNT = 13
 export const INFIELD: Position[] = ['1B', '2B', '3B', 'SS']

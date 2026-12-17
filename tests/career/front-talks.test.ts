@@ -48,7 +48,7 @@ test('각오를 다지면 프런트 신뢰 +2, 납득하지 못하면 -3', async
 test('동의 요청은 대화 없이 그대로', async () => {
   const w = newWorld(1)
   moveMe(w, 'MLB')
-  w.status[w.me.playerId].mlbDays = 860
+  w.status[w.me.playerId].contract = { salaryK: 1000, yearsLeft: 1, noDemotion: true } // 강등 금지 조항이면 동의가 필요하다
   const events = await checkDay(w, 'demote')
   const consent = events.find(e => e.kind === 'consent')!
   expect(consent.from).toBe('front')
