@@ -1,4 +1,6 @@
 import { merit } from './perf'
+import { minorContractOf } from './minor-contract'
+import { OPTION_ASSIGNMENTS_MAX, OPTION_RECALL_DAYS } from './rules'
 import { LEVELS, TEAMS } from '../data/teams'
 import { ACTIVE_SIZE, ARB_MIN_SERVICE, CONSENT_SERVICE_YEARS, IL_LONG_DAYS, IL_MIN_DAYS, OPTION_MINOR_DAYS, OPTION_YEARS, PITCHER_COUNT, ROSTER_FORTY, SERVICE_DAYS_PER_YEAR, SUPER_TWO_SHARE } from './rules'
 import { clubKey, clubOf, type PlayerStatus, type World } from './world'
@@ -20,11 +22,29 @@ export function arbEligible(world: World, id: string, cutoff = superTwoCutoff(wo
 
 export const optionsLeft = (st: PlayerStatus): number => OPTION_YEARS - st.optionsUsed
 
+export function recallWait(world: World, id: string): number {
+  const a = world.status[id].optionAssignment
+  if (world.phase !== 'season' || !a || a.year !== world.year) return 0
+  return Math.max(0, OPTION_RECALL_DAYS[world.players[id].position === 'P' ? 'pitcher' : 'hitter'] - (world.dayIndex - a.day))
+}
+
+export function recordOption(world: World, teamId: string, id: string): void {
+  if (world.phase !== 'season' || !world.forty[teamId].includes(id)) return
+  const a = world.status[id].optionAssignment
+  world.status[id].optionAssignment = { year: world.year, count: (a?.year === world.year ? a.count : 0) + 1, day: world.dayIndex }
+}
+
+export function optionLimitReached(world: World, id: string): boolean {
+  const a = world.status[id].optionAssignment
+  return world.phase === 'season' && a?.year === world.year && a.count >= OPTION_ASSIGNMENTS_MAX
+}
+
 export const isActiveMlb = (world: World, id: string): boolean =>
   world.status[id].il === null && TEAMS.some(t => world.clubs[clubKey(t.id, 'MLB')].includes(id))
 
 /** 40인에 넣는다. 꽉 찼으면 (MLB 클럽 소속 아님·내 선수 아님·평가(merit) 최저, 동률은 id 오름차순) 선수를 빼고 그 id를 돌려준다. */
 export function addToForty(world: World, teamId: string, id: string): string | null {
+  if (world.phase === 'season') minorContractOf(world, id).fortyYear = world.year
   const f = world.forty[teamId]
   if (f.includes(id)) return null
   let out: string | null = null
@@ -49,7 +69,7 @@ export function canSendDown(world: World, id: string): DemoteCheck {
   if (!t || !world.forty[t.id].includes(id)) return { ok: true }
   const st = world.status[id]
   if (st.contract?.noDemotion) return { ok: false, reason: 'clause' }
-  if (optionsLeft(st) === 0) return { ok: false, reason: 'option' }
+  if (optionsLeft(st) <= 0 || optionLimitReached(world, id)) return { ok: false, reason: 'option' }
   if (serviceYears(st) >= CONSENT_SERVICE_YEARS) return { ok: false, reason: 'service' }
   return { ok: true }
 }
@@ -62,7 +82,10 @@ export function syncForty(world: World, teamId: string): void {
 
 export function removeFromForty(world: World, teamId: string, id: string): void {
   const f = world.forty[teamId], i = f.indexOf(id)
-  if (i >= 0) f.splice(i, 1)
+  if (i >= 0) {
+    if (world.phase === 'season' && world.players[id]) minorContractOf(world, id).fortyYear = world.year
+    f.splice(i, 1)
+  }
 }
 
 /** 같은 레벨·같은 종류(야수는 포지션도 같음, anyPosition이면 무관)의 IL 아닌 두 선수의 자리를 맞바꾼다. */
@@ -88,9 +111,12 @@ export function swapPlayers(world: World, a: string, b: string, anyPosition = fa
 
 /** 같은 구단의 MLB 선수 `down`과 AAA 선수 `up`의 자리를 맞바꾸고 `up`을 40인에 넣는다(`down`의 40인 소속은 그대로). */
 export function exchangeMlbAaa(world: World, teamId: string, down: string, up: string): void {
+  if (recallWait(world, up) > 0) throw new Error('마이너 체류 기간이 남아 있습니다')
+  if (world.forty[teamId].includes(down) && optionLimitReached(world, down)) throw new Error('시즌 옵션 5회 한도에 도달했습니다')
   const mlb = world.clubs[clubKey(teamId, 'MLB')], aaa = world.clubs[clubKey(teamId, 'AAA')]
   addToForty(world, teamId, up) // 슬롯 교환 전에 넣어야 꽉 찼을 때 down이 밀려나지 않는다
   mlb[mlb.indexOf(down)] = up; aaa[aaa.indexOf(up)] = down
+  recordOption(world, teamId, down)
   if (world.me.playerId === down) { world.me.level = 'AAA'; world.me.pendingConsent = null }
 }
 
@@ -131,6 +157,7 @@ export function accrueDay(world: World): void {
     const f = new Set(world.forty[t.id])
     for (const lv of LEVELS) for (const id of world.clubs[clubKey(t.id, lv)]) {
       const st = world.status[id]
+      if (f.has(id)) minorContractOf(world, id).fortyYear = world.year
       if (lv === 'MLB') { if (st.seasonMlbDays < SERVICE_DAYS_PER_YEAR) { st.mlbDays++; st.seasonMlbDays++ } }
       else if (f.has(id)) st.minorDays++
     }
@@ -150,13 +177,13 @@ export function settleSeason(world: World): void {
 const isP = (world: World, id: string): boolean => world.players[id].position === 'P'
 
 /** 같은 종류의 부상 없는 마이너 최고 선수(웨이버 대기자 제외, 내 선수는 includeMe일 때 AAA에 있으면 포함)와 그 클럽. AAA부터 아래로(aaaOnly면 AAA만) 찾고, 야수는 `position`이 있으면 같은 포지션을 먼저 찾는다. */
-export function bestMinor(world: World, teamId: string, pitcher: boolean, position?: string, aaaOnly = false, includeMe = false): { id: string; club: string[] } | null {
+export function bestMinor(world: World, teamId: string, pitcher: boolean, position?: string, aaaOnly = false, includeMe = false, injuryReplacement = false): { id: string; club: string[] } | null {
   const wait = new Set(world.waivers.map(w => w.id))
   for (const pos of position && !pitcher ? [position, null] : [null]) {
     for (const lv of [...LEVELS].reverse().slice(1, aaaOnly ? 2 : undefined)) {
       const club = world.clubs[clubKey(teamId, lv)]
       const cands = club.filter(id => isP(world, id) === pitcher && (!pos || world.players[id].position === pos)
-        && (id !== world.me.playerId || (includeMe && lv === 'AAA')) && !wait.has(id) && world.status[id].injury === null)
+        && (id !== world.me.playerId || (includeMe && lv === 'AAA')) && !wait.has(id) && world.status[id].injury === null && (injuryReplacement || recallWait(world, id) === 0))
       if (cands.length) return { id: cands.reduce((a, b) => (merit(world, b, 'MLB') > merit(world, a, 'MLB') ? b : a)), club }
     }
   }
@@ -205,7 +232,7 @@ export function shrinkRosters(world: World): void {
 
 /** 같은 종류의 부상 없는 마이너 최고 선수를 MLB 클럽으로 올리고 40인에 넣는다. */
 function callUp(world: World, teamId: string, pitcher: boolean): void {
-  const best = bestMinor(world, teamId, pitcher)
+  const best = bestMinor(world, teamId, pitcher, undefined, false, false, true)
   if (!best) throw new Error(`대체 콜업할 선수가 없습니다: ${teamId}`)
   best.club.splice(best.club.indexOf(best.id), 1); world.clubs[clubKey(teamId, 'MLB')].push(best.id)
   addToForty(world, teamId, best.id)
@@ -215,9 +242,13 @@ function callUp(world: World, teamId: string, pitcher: boolean): void {
 function sendDown(world: World, teamId: string, back: string): void {
   const mlb = world.clubs[clubKey(teamId, 'MLB')], myId = world.me.playerId
   const same = mlb.filter(id => id !== back && world.status[id].il === null && isP(world, id) === isP(world, back))
-  const free = same.filter(id => !world.status[id].rule5), cands = free.filter(id => id !== myId)
+  const free = same.filter(id => !world.status[id].rule5 && (id !== myId || canSendDown(world, id).ok)), cands = free.filter(id => id !== myId && canSendDown(world, id).ok)
   const low = (cands.length ? cands : free.length ? free : same).reduce((a, b) => (merit(world, b) < merit(world, a) ? b : a))
   mlb.splice(mlb.indexOf(low), 1); world.clubs[clubKey(teamId, 'AAA')].push(low)
+  if (optionsLeft(world.status[low]) <= 0 || optionLimitReached(world, low)) {
+    removeFromForty(world, teamId, low)
+    world.waivers.push({ id: low, teamId, sinceDay: world.dayIndex })
+  } else recordOption(world, teamId, low)
   if (low === myId) world.me.level = 'AAA'
 }
 

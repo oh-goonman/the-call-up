@@ -1,13 +1,12 @@
 import { LEVELS } from '../data/teams'
 import { hashSeed } from '../sim/rng'
-import { serviceYears } from './roster'
-import { MINOR_FA_MOVE_PCT, MINOR_FA_SEASONS } from './rules'
+import { minorContractOf, renewMinorContract } from './minor-contract'
+import { MINOR_FA_MOVE_PCT } from './rules'
 import { clubKey, offForty, type World } from './world'
 
 export function minorFaEligible(world: World, id: string): boolean {
   const s = world.status[id]
-  // 새 월드의 베테랑은 mlbSeasons가 0이라 서비스 연차로도 뺀다
-  return offForty(world, id) && s.il === null && s.proSeasons - Math.max(s.mlbSeasons, serviceYears(s)) >= MINOR_FA_SEASONS
+  return offForty(world, id) && s.il === null && minorContractOf(world, id).seasonsLeft === 0 && (!s.contract?.minor || s.contract.yearsLeft <= 0)
 }
 
 /** 같은 (레벨, 포지션) 대상자 일부가 서로의 자리를 한 칸씩 돌려 팀을 옮긴다. 내 선수는 뺀다. */
@@ -33,6 +32,7 @@ export function runMinorFa(world: World): { moved: number } {
       if (to.split(':')[0] === x.club.split(':')[0]) return
       world.status[x.id].contract = null; moved++
     })
+    for (const x of group) renewMinorContract(world, x.id, 1)
   }
   return { moved }
 }

@@ -1,20 +1,24 @@
 import { createRng, hashSeed } from '../sim/rng'
 import { deferDiscount } from './clauses'
-import { TEAMS } from '../data/teams'
+import { LEVELS, TEAMS } from '../data/teams'
 import { isUtility } from './generate'
 import { perfBonus } from './perf'
 import { overall } from './overall'
 import {
-  AGE_DECLINE_PER_YEAR, AGE_DECLINE_START, CBT_TAX_RATE, CBT_THRESHOLD_K, MARKET_BASE_OVERALL, MARKET_CAP_K, MARKET_K, MINOR_SALARY_K, MIN_SALARY_K,
+  AGE_DECLINE_PER_YEAR, AGE_DECLINE_START, CBT_TAX_RATE, CBT_THRESHOLD_K, MARKET_BASE_OVERALL, MARKET_CAP_K, MARKET_K, MINOR_LEVEL_SALARY_K, MINOR_SALARY_K, MIN_SALARY_K,
   TEAM_BUDGET_BASE_K, TEAM_BUDGET_SPREAD, UTILITY_BONUS,
 } from './rules'
-import type { World } from './world'
+import { clubKey, type World } from './world'
 
 /** 현재 연봉. 계약이 없으면 40인은 최저, 그 밖은 마이너 연봉. */
 export function salaryOf(world: World, id: string): number {
   const c = world.status[id].contract
   if (c) return c.salaryK
-  return TEAMS.some(t => world.forty[t.id].includes(id)) ? MIN_SALARY_K : MINOR_SALARY_K
+  const inForty = TEAMS.some(t => world.forty[t.id].includes(id))
+  if (TEAMS.some(t => world.clubs[clubKey(t.id, 'MLB')].includes(id))) return MIN_SALARY_K
+  if (inForty) return MINOR_SALARY_K
+  const level = LEVELS.find(l => l !== 'MLB' && TEAMS.some(t => world.clubs[clubKey(t.id, l)].includes(id)))
+  return level && level !== 'MLB' ? MINOR_LEVEL_SALARY_K[level] : MINOR_LEVEL_SALARY_K.AAA
 }
 
 /** 연 적정 연봉(K$). 능력치의 제곱에 비례하고 노령 감가가 붙는다. */

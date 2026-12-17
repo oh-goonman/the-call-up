@@ -1,8 +1,9 @@
+import { renewMinorContract } from './minor-contract'
 import { merit } from './perf'
 import { LEVELS, teamDisplayName, type Level } from '../data/teams'
 import { addRookie } from './growth'
 import { settleQo } from './qo'
-import { addToForty, removeFromForty } from './roster'
+import { addToForty, removeFromForty, recallWait } from './roster'
 import { addNews, clubKey, worldRng, type Contract, type World } from './world'
 import { dealText, refsOf } from './news'
 
@@ -12,7 +13,7 @@ const isP = (world: World, id: string): boolean => world.players[id].position ==
 function bestBelow(world: World, teamId: string, lv: number, pitcher: boolean, position: string): { id: string; level: number } | null {
   const wait = new Set(world.waivers.map(w => w.id))
   for (let l = lv - 1; l >= 0; l--) {
-    const ok = world.clubs[clubKey(teamId, LEVELS[l])].filter(id => isP(world, id) === pitcher && id !== world.me.playerId && !wait.has(id) && world.status[id].injury === null)
+    const ok = world.clubs[clubKey(teamId, LEVELS[l])].filter(id => isP(world, id) === pitcher && id !== world.me.playerId && !wait.has(id) && world.status[id].injury === null && (LEVELS[lv] !== 'MLB' || recallWait(world, id) === 0))
     for (const c of pitcher ? [ok] : [ok.filter(id => world.players[id].position === position), ok]) {
       if (c.length) return { id: c.reduce((a, b) => (merit(world, b, LEVELS[lv]) > merit(world, a, LEVELS[lv]) ? b : a)), level: l }
     }
@@ -72,6 +73,7 @@ export function signFreeAgent(world: World, teamId: string, faId: string, contra
   world.freeAgents.splice(world.freeAgents.indexOf(faId), 1); world.freeAgents.push(out)
   const so = world.status[out], sf = world.status[faId]
   so.contract = null; sf.contract = contract; sf.outrighted = false
+  if (!contract || contract.minor) renewMinorContract(world, faId, contract?.yearsLeft ?? 1)
   so.faFrom = teamId; delete so.faTo; sf.faTo = teamId
   if (contract) { // 마이너 흡수는 소식도 보상도 없다
     addNews(world, `FA 계약: ${teamDisplayName(teamId, 'MLB')} — ${world.players[faId].name} (${dealText(contract.yearsLeft, contract)})`, 'transfer', false, { tag: 'FA 계약', refs: refsOf(world, [faId]) })

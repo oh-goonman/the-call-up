@@ -206,7 +206,7 @@ describe('offerTerms', () => {
   })
   it('열려 있지 않은 협상·잘못된 요구·은퇴는 throw', async () => {
     const { w, t } = setup(), cap = teamCap(w, t, 'extension')!
-    for (const bad of [{ salaryK: 1000, years: 0 }, { salaryK: 1000, years: 8 }, { salaryK: 1000.5, years: 1 }, { salaryK: MIN_SALARY_K - 1, years: 1 }, { salaryK: NaN, years: 1 }])
+    for (const bad of [{ salaryK: 1000, years: 0 }, { salaryK: 1000, years: 16 }, { salaryK: 1000.5, years: 1 }, { salaryK: MIN_SALARY_K - 1, years: 1 }, { salaryK: NaN, years: 1 }])
       await expect(offerTerms(w, t, bad, ruleDecisions)).rejects.toThrow()
     expect(talk(w).round).toBe(0)
     w.me.retired = true

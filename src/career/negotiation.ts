@@ -10,7 +10,7 @@ import { marketValue, payrollRoom, salaryOf } from './market'
 import { addSigningBonus } from './money'
 import { serviceYears } from './roster'
 import {
-  ARB_CAP_RATIO, ARB_FACTOR, ARB_FILING, ARB_MAX_K, ARB_MIN_SERVICE, CONTRACT_MAX_YEARS, FA_SIGN_MARGIN, FA_STAR_VALUE_K, MAX_AGE_FOR_YEARS,
+  AI_CONTRACT_MAX_YEARS, ARB_CAP_RATIO, ARB_FACTOR, ARB_FILING, ARB_MAX_K, ARB_MIN_SERVICE, CONTRACT_MAX_YEARS, FA_SIGN_MARGIN, FA_STAR_VALUE_K, MAX_AGE_FOR_YEARS,
   MIN_SALARY_K, NEG_AFFORD_FLOOR, NEG_BREAK_MAX, NEG_BREAK_ROUND, NEG_BREAK_SLOPE, NEG_COUNTER, NEG_NEED_BONUS, NEG_PUSH_RATIO,
   NEG_ROUNDS, NEG_TRUST_BREAK, NEG_TRUST_DIVISOR, NEG_TRUST_PUSH,
 } from './rules'
@@ -46,7 +46,7 @@ export function teamCap(world: World, teamId: string, kind: Talk['kind']): Terms
 
 /** 규칙 역제안. round는 1~NEG_ROUNDS. */
 export function counterAt(cap: Terms, round: number): Terms {
-  return { salaryK: Math.max(MIN_SALARY_K, Math.round(cap.salaryK * NEG_COUNTER[round - 1])), years: cap.years }
+  return { salaryK: Math.max(MIN_SALARY_K, Math.round(cap.salaryK * NEG_COUNTER[round - 1])), years: Math.min(AI_CONTRACT_MAX_YEARS, cap.years) }
 }
 
 export const findTalk = (world: World, teamId: string): Talk | undefined => world.me.talks.find(t => t.teamId === teamId)

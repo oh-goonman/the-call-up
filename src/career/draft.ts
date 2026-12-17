@@ -1,10 +1,11 @@
 import { merit } from './perf'
+import { minorContractOf } from './minor-contract'
 import { NATIONALITY_WEIGHTS, TEAMS, type Level, type Nationality } from '../data/teams'
 import type { Player } from '../sim/types'
 import { createRng, hashSeed, pickWeighted, randInt, type Rng } from '../sim/rng'
 import { generatePlayer, LEVEL_MEAN } from './generate'
 import { overall } from './overall'
-import { CBT_PICK_DROP, DRAFT_AGE, DRAFT_LAST_BONUS, DRAFT_ROUNDS, DRAFT_SCORE_SD, DRAFT_SLOT_POINTS, DRAFT_TOP_BONUS, INTAKE_AGE_WEIGHT, INTL_AGE, INTL_AGE_NEW, INTL_BONUS_MAX_K, INTL_BONUS_MIN_K, INTL_MEAN_BONUS, POSTING_BONUS_K } from './rules'
+import { CBT_PICK_DROP, DRAFT_LOTTERY_ODDS, DRAFT_LOTTERY_PICKS, DRAFT_AGE, DRAFT_LAST_BONUS, DRAFT_ROUNDS, DRAFT_SCORE_SD, DRAFT_SLOT_POINTS, DRAFT_TOP_BONUS, INTAKE_AGE_WEIGHT, INTL_AGE, INTL_AGE_NEW, INTL_BONUS_MAX_K, INTL_BONUS_MIN_K, INTL_MEAN_BONUS, POSTING_BONUS_K } from './rules'
 import { clubKey, freshStatus, type Entry, type World } from './world'
 import { byId } from '../util'
 import { mlbPct } from './standings'
@@ -43,10 +44,23 @@ export function initialDraftOrder(seed: number, strength?: (teamId: string) => n
 
 /** 다음 지명 순서: MLB 승률이 낮은 팀부터, 같으면 id순. */
 export function nextDraftOrder(world: World): string[] {
-  return TEAMS.map(t => t.id).sort((a, b) => mlbPct(world, a) - mlbPct(world, b) || byId(a, b))
+  const byRecord = (a: string, b: string) => mlbPct(world, a) - mlbPct(world, b) || byId(a, b)
+  const seeds = world.postseason?.seeds
+  const playoff = new Set(seeds ? [...seeds.AL, ...seeds.NL] : [])
+  const rest = TEAMS.map(t => t.id).filter(id => !playoff.has(id)).sort(byRecord)
+  // 플레이오프에 못 간 팀끼리 상위 DRAFT_LOTTERY_PICKS픽을 추첨한다(성적이 나쁠수록 확률이 높다)
+  const rng = createRng(hashSeed(world.seed, 'draftLottery', world.year))
+  const pool = rest.map((id, i) => ({ id, w: DRAFT_LOTTERY_ODDS[Math.min(i, DRAFT_LOTTERY_ODDS.length - 1)] }))
+  const top: string[] = []
+  while (top.length < DRAFT_LOTTERY_PICKS && pool.length) {
+    let r = rng.next() * pool.reduce((n, x) => n + x.w, 0), k = 0
+    while (k < pool.length - 1 && (r -= pool[k].w) >= 0) k++
+    top.push(pool.splice(k, 1)[0].id)
+  }
+  return [...top, ...pool.map(x => x.id), ...TEAMS.map(t => t.id).filter(id => playoff.has(id)).sort(byRecord)]
 }
 
-export type Prospect = { nationality: Nationality; age: number; mean: number }
+export type Prospect = { nationality: Nationality; age: number; mean: number; bonusK?: number }
 
 /** 신인을 구단 ROK의 최저 평가(나이 많으면 더 낮게 친다) 선수 자리에 같은 포지션으로 넣고 추가된 id를 돌려준다. 자리보다 많은 신인은 버린다. */
 export function intake(world: World, rng: Rng, teamId: string, prospects: Prospect[], usedNames: Set<string>): string[] {
@@ -63,6 +77,9 @@ export function intake(world: World, rng: Rng, teamId: string, prospects: Prospe
     club[club.indexOf(out)] = id
     delete world.players[out]; delete world.status[out]; delete world.stats[out]
     world.players[id] = { ...rookie, id, age: p.age }; world.status[id] = freshStatus()
+    const contract = minorContractOf(world, id)
+    contract.entryYear = world.year + (world.phase === 'offseason' ? 1 : 0)
+    contract.bonusK = p.bonusK ?? 0
     return id
   })
 }
@@ -91,7 +108,7 @@ export function runAmateurDraft(world: World): { teamId: string; id: string; pic
   return world.draftOrder.flatMap(teamId => {
     const picks = sequence.flatMap((id, i) => id === teamId ? [i + 1] : [])
     const prospects = picks.map((pick): Prospect => ({
-      nationality: pickWeighted(rng, domestic), age: randInt(rng, ...DRAFT_AGE),
+      nationality: pickWeighted(rng, domestic), age: randInt(rng, ...DRAFT_AGE), bonusK: slotBonusK(pick),
       mean: LEVEL_MEAN.ROK + DRAFT_TOP_BONUS + (DRAFT_LAST_BONUS - DRAFT_TOP_BONUS) * (pick - 1) / (total - 1),
     }))
     return intake(world, rng, teamId, prospects, usedNames).map((id, r) => ({ teamId, id, pick: picks[r] }))
@@ -103,7 +120,8 @@ export function runIntlSigning(world: World): { teamId: string; id: string }[] {
   const weights = weightsOf(false)
   return world.draftOrder.flatMap(teamId => {
     const prospects = INTL_MEAN_BONUS.map((bonus): Prospect =>
-      ({ nationality: pickWeighted(rng, weights), age: randInt(rng, ...INTL_AGE_NEW), mean: LEVEL_MEAN.ROK + bonus }))
+      ({ nationality: pickWeighted(rng, weights), age: randInt(rng, ...INTL_AGE_NEW), mean: LEVEL_MEAN.ROK + bonus,
+        bonusK: Math.round(INTL_BONUS_MAX_K * (INTL_BONUS_MIN_K / INTL_BONUS_MAX_K) ** Math.min(1, Math.max(0, 0.5 - 0.4 * bonus / DRAFT_SCORE_SD))) }))
     return intake(world, rng, teamId, prospects, usedNames).map(id => ({ teamId, id }))
   })
 }

@@ -1,3 +1,4 @@
+import { MIN_SALARY_K } from '../../src/career/rules'
 import { releaseToPool, signFreeAgent } from '../../src/career/freeagents'
 import { settleContracts } from '../../src/career/contracts'
 import { agendaLabel, choiceView, ratingRows, STOP_KO, dayAction, fieldingOptions, formatBatLine, formatDate, formatPitchLine, ratingLabel, contractLine, faRows, formatEntry, formatSalary, payrollRows, rosterRows, serviceLabel, standingsRows } from '../../src/ui/format'
@@ -103,30 +104,31 @@ test('contractLine 세 경우', () => {
   const w = newWorld(1)
   const f = w.forty[w.me.teamId][0]
   w.status[f].contract = { salaryK: 29040, yearsLeft: 3 }
-  expect(contractLine(w, f)).toBe('연봉 2904만 달러 · 3년 남음')
+  expect(contractLine(w, f)).toBe('MLB 계약 · 연봉 2904만 달러 · 3년 남음')
   w.status[f].contract = null
-  expect(contractLine(w, f)).toBe('최저 연봉 76만 달러')
+  expect(contractLine(w, f)).toBe('MLB 계약 · 최저 연봉 78만 달러')
   const minor = Object.keys(w.players).find(id => !TEAMS.some(t => w.forty[t.id].includes(id)))!
-  expect(contractLine(w, minor)).toBe('마이너 계약')
+  const line = contractLine(w, minor)
+  expect(line).toMatch(/^마이너 계약(?: 만료| · \d+년까지 \(남은 \d+시즌\))$/)
   w.status[minor].contract = { salaryK: 5000, yearsLeft: 2 } // 40인에서 빠진 선수에 남은 옛 계약
-  expect(contractLine(w, minor)).toBe('마이너 계약')
+  expect(contractLine(w, minor)).toBe(line)
 })
 test('contractLine: 룰5 선수 표시', () => {
   const w = newWorld(1)
   const f = w.forty[w.me.teamId][0]
   w.status[f].contract = null
   w.status[f].rule5 = { from: 'LAD' }
-  expect(contractLine(w, f)).toBe('최저 연봉 76만 달러 · 룰5 지명(시즌 내내 MLB)')
+  expect(contractLine(w, f)).toBe('MLB 계약 · 최저 연봉 78만 달러 · 룰5 지명(시즌 내내 MLB)')
   w.status[f].contract = { salaryK: 1000, yearsLeft: 1 }
-  expect(contractLine(w, f)).toBe('연봉 100만 달러 · 1년 남음 · 룰5 지명(시즌 내내 MLB)')
+  expect(contractLine(w, f)).toBe('MLB 계약 · 연봉 100만 달러 · 1년 남음 · 룰5 지명(시즌 내내 MLB)')
 })
 test('contractLine: 40인 밖이어도 내 다년 계약은 그대로 보여준다', () => {
   const w = newWorld(1), id = w.me.playerId
   expect(TEAMS.some(t => w.forty[t.id].includes(id))).toBe(false)
   w.status[id].contract = { salaryK: 5000, yearsLeft: 2 }
-  expect(contractLine(w, id)).toBe('연봉 500만 달러 · 2년 남음')
+  expect(contractLine(w, id)).toBe('MLB 계약 · 연봉 500만 달러 · 2년 남음')
   w.status[id].contract = null
-  expect(contractLine(w, id)).toBe('마이너 계약')
+  expect(contractLine(w, id)).toBe('마이너 계약 · 2032년까지 (남은 6시즌)')
 })
 test('payrollRows: 30개, 내림차순, 합이 payroll과 같다', () => {
   const w = newWorld(1)
@@ -134,7 +136,7 @@ test('payrollRows: 30개, 내림차순, 합이 payroll과 같다', () => {
   expect(rows).toHaveLength(30)
   expect(rows.map(r => r.payroll)).toEqual(rows.map(r => r.payroll).sort((a, b) => b - a))
   for (const r of rows) {
-    expect(r.payroll).toBe(w.forty[r.teamId].reduce((s, id) => s + (w.status[id].contract?.salaryK ?? 760), 0))
+    expect(r.payroll).toBe(w.forty[r.teamId].reduce((s, id) => s + (w.status[id].contract?.salaryK ?? MIN_SALARY_K), 0))
     expect(r.room).toBe(r.budget - r.payroll - r.tax)
   }
 })
@@ -193,9 +195,9 @@ test('contractLine: 조항과 마이너 계약', () => {
   const w = newWorld(1)
   const f = w.forty[w.me.teamId][0]
   w.status[f].contract = { salaryK: 10_000, yearsLeft: 4, optOutAt: 2, noTrade: true, option: { by: 'player', salaryK: 10_000 } }
-  expect(contractLine(w, f)).toBe('연봉 1000만 달러 · 4년 남음 · 선수 옵션 · 옵트아웃(2년 뒤) · 트레이드 거부권')
+  expect(contractLine(w, f)).toBe('MLB 계약 · 연봉 1000만 달러 · 4년 남음 · 선수 옵션 · 옵트아웃(2년 뒤) · 트레이드 거부권')
   w.status[f].contract = { salaryK: 1000, yearsLeft: 1, minor: true }
-  expect(contractLine(w, f)).toBe('연봉 100만 달러 · 1년 남음 · 마이너 계약')
+  expect(contractLine(w, f)).toBe('MLB 계약 · 연봉 100만 달러 · 1년 남음')
 })
 test('clauseDraft: 역제안의 한도 초과 조항은 clauseError가 없는 값으로 채운다', () => {
   const bad = { years: 2, salaryK: 1004, bonusK: 9000, incentive: { kind: 'pa' as const, target: 500, bonusK: 5000 }, deferPct: 0.3, noTrade: true }
@@ -216,9 +218,9 @@ test('talkRows: 마이너 제안', () => {
   expect(talkRows(w)[0].terms).toContain('마이너 계약')
 })
 test('formatEntry: 드래프트·국제 계약·마이너 계약, 금액은 만 달러', () => {
-  expect(formatEntry({ kind: 'draft', round: 3, pick: 74, bonusK: 1100 })).toBe('드래프트 3라운드(전체 74순위) · 계약금 110만 달러')
-  expect(formatEntry({ kind: 'intl', round: 0, pick: 0, bonusK: 450 })).toBe('국제 계약 · 계약금 45만 달러')
-  expect(formatEntry({ kind: 'free', round: 0, pick: 0, bonusK: 0 })).toBe('마이너 계약 입단')
+  expect(formatEntry({ kind: 'draft', round: 3, pick: 74, bonusK: 1100 })).toBe('드래프트 3라운드(전체 74순위) · 계약금 110만 달러 · 6시즌')
+  expect(formatEntry({ kind: 'intl', round: 0, pick: 0, bonusK: 450 })).toBe('국제 계약 · 계약금 45만 달러 · 6시즌')
+  expect(formatEntry({ kind: 'free', round: 0, pick: 0, bonusK: 0 })).toBe('마이너 계약 입단 · 6시즌')
 })
 test('dayAction: 수비 훈련에만 포지션이 붙는다', () => {
   expect(dayAction('fielding', '2B')).toEqual({ kind: 'fielding', position: '2B' })

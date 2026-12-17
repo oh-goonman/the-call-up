@@ -17,7 +17,7 @@ const sizes = (w: World) => Object.fromEntries(Object.entries(w.clubs).map(([k, 
 function mine() {
   const w = newWorld(1), me = w.me.playerId
   for (const t of TEAMS) removeFromForty(w, t.id, me)
-  w.status[me].proSeasons = 9
+  w.status[me].proSeasons = 9; w.status[me].minorContract!.seasonsLeft = 0
   w.phase = 'offseason'; w.offseasonWeek = 4
   return { w, me, club: clubOf(w, me) }
 }
@@ -26,7 +26,7 @@ test('대상자 일부가 팀을 옮기고 인원·rosterProblems 불변, 내 �
   const { w, me, club } = mine()
   const eligible = Object.keys(w.players).filter(id => id !== me && minorFaEligible(w, id))
   const before = Object.fromEntries(eligible.map(id => [id, clubOf(w, id)])), shape = sizes(w), rng = w.rngState
-  for (const id of eligible) w.status[id].contract = { salaryK: 100, yearsLeft: 1, minor: true }
+  for (const id of eligible) w.status[id].contract = { salaryK: 100, yearsLeft: 0, minor: true }
   const { moved } = runMinorFa(w)
   const gone = eligible.filter(id => clubOf(w, id) !== before[id])
   expect(moved).toBeGreaterThan(0)

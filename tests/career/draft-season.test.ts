@@ -53,17 +53,19 @@ test('드래프트 날 저장→불러오기 후 다음 날에는 다시 열리�
   expect(draftNews(loaded)).toHaveLength(2)
 })
 
-test('시즌 종료 뒤 draftOrder 첫 팀이 승률 최저 팀', async () => {
+test('시즌 종료 뒤 draftOrder: 탈락 팀 추첨 뒤 플레이오프 팀이 뒤로, 최저 승률 팀은 상위 6픽 안', async () => {
   const w = newWorld()
   TEAMS.forEach((t, i) => { w.standings[clubKey(t.id, 'MLB')] = { w: 60 + i, l: 102 - i, rs: 0, ra: 0 } })
   const worst = TEAMS[7].id
   w.standings[clubKey(worst, 'MLB')] = { w: 1, l: 161, rs: 0, ra: 0 }
   w.standings[clubKey(TEAMS[0].id, 'MLB')] = { ...w.standings[clubKey(TEAMS[1].id, 'MLB')] }
-  const order = nextDraftOrder(w)
-  expect(order[0]).toBe(worst)
-  expect(order.slice(1, 3)).toEqual([TEAMS[0].id, TEAMS[1].id].sort()) // 동률은 id
   w.phase = 'postseason'
   w.postseason = { ...seedPostseason(w), round: 'done' }
+  const order = nextDraftOrder(w), playoff = [...w.postseason.seeds.AL, ...w.postseason.seeds.NL]
+  expect(new Set(order).size).toBe(TEAMS.length)
+  expect(order.slice(-playoff.length).sort()).toEqual([...playoff].sort())
+  expect(order.slice(0, 6)).toContain(worst === order[0] || !playoff.includes(worst) ? worst : order[0])
+  expect(nextDraftOrder(w)).toEqual(order)
   await step(w)
   expect(w.phase).toBe('offseason')
   expect(w.draftOrder).toEqual(order)

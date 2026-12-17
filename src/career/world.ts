@@ -7,6 +7,7 @@ import type { BatRating, FieldPosition, PitchRating, Player } from '../sim/types
 import type { BattingLine, PitchingLine } from '../sim/game'
 import { createMyPlayer, extraPlayers, generatePlayer, type MyPlayerInput } from './generate'
 import { overall } from './overall'
+import { initializeMinorContracts } from './minor-contract'
 import { myAgent } from './agents'
 import { entryFor, initialDraftOrder } from './draft'
 import { offersFor, teamStrength } from './offers'
@@ -29,6 +30,8 @@ export const clubKey = (teamId: string, level: Level): ClubKey => `${teamId}:${l
 export type Rating = BatRating | PitchRating
 export type InjurySpec = { name: string; severity: 'minor' | 'moderate' | 'major'; minDays: number; maxDays: number }
 export type PlayerStatus = {
+  minorContract?: { entryYear: number; entryAge: number; seasons: number; seasonsLeft: number; bonusK: number; fortyYear?: number; settledYear?: number }
+  optionAssignment?: { year: number; count: number; day: number }
   fatigue: number                          // 0~100
   injury: { name: string; daysLeft: number; spec: InjurySpec; how?: string } | null
   exp: Partial<Record<Rating, number>>
@@ -393,6 +396,7 @@ export function createWorld(input: { seed: number; me: MyPlayerInput; teamId?: s
     : entry.kind === 'posting' ? `${club}에 포스팅으로 입단했습니다`
     : `${club}에 입단했습니다`, undefined, true, { bio: entry.kind === 'posting' ? `포스팅으로 ${club} 입단` : `${club} 입단${entry.kind === 'draft' ? ` (${entry.round}라운드 전체 ${entry.pick}순위)` : entry.kind === 'intl' ? ' (국제 계약)' : ''}` })
   world.me.startRatings = myRatings(world)
+  initializeMinorContracts(world)
   world.rngState = rng.getState()
   markPpi(world)
   return world

@@ -1,3 +1,4 @@
+import { recallLine } from '../format'
 import { teamDisplayName, TEAMS, type Nationality } from '../../data/teams'
 import { aflTeamId, AFL_TEAMS } from '../../career/afl'
 import { eventGame, inEvent, invitePending } from '../../career/event-day'
@@ -318,7 +319,7 @@ export function renderDay(ctx: Ctx): HTMLElement {
     h('dl', { className: 'summary day' },
       isFreeAgent(w) && !nation && !offseason ? cell('소속', '없음 (FA)') : cell('소속', ...(afl ? [aflEmblem(w.afl!.mine), afl] : [nation ? nationEmblem(nation) : emblem(b.teamId), nation ? nationalTeamName(nation) : teamDisplayName(b.teamId, b.level)])),
       cell('피로', `${Math.round(b.fatigue)}/100`, b.injury ? ` · 부상: ${b.injury} (${w.status[me.id].injury!.daysLeft}일 남음)` : ''),
-      cell('계약', serviceLabel(w.status[me.id]), ' · ', isFreeAgent(w) ? 'FA' : contractLine(w, me.id), il ? ` · 부상자 명단(${Math.max(1, w.dayIndex - il.sinceDay)}일째)` : ''),
+      cell('계약', serviceLabel(w.status[me.id]), ' · ', isFreeAgent(w) ? 'FA' : contractLine(w, me.id), il ? ` · 부상자 명단(${Math.max(1, w.dayIndex - il.sinceDay)}일째)` : '', recallLine(w, me.id) ? ` · ${recallLine(w, me.id)}` : ''),
       cell('오늘 경기', ...todayGame())),
   ]
   const notices = [

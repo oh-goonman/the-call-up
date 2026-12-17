@@ -9,7 +9,7 @@ import { absDay } from '../../src/career/form'
 import { mustDecide, openFreeAgency, rejectTalk, requestExtension, signWith } from '../../src/career/my-contract'
 import { moveMe } from '../../src/career/offseason'
 import { addToForty, removeFromForty, rosterProblems, swapPlayers } from '../../src/career/roster'
-import { MINOR_OFFERS, MINOR_SALARY_K, MIN_SALARY_K, SERVICE_DAYS_PER_YEAR } from '../../src/career/rules'
+import { MINOR_OFFERS, MINOR_LEVEL_SALARY_K, MINOR_SALARY_K, MIN_SALARY_K, SERVICE_DAYS_PER_YEAR } from '../../src/career/rules'
 import { validateAction } from '../../src/career/training'
 import { settleWaivers } from '../../src/career/waivers'
 import { clubKey, clubOf, type Contract, type World } from '../../src/career/world'
@@ -157,12 +157,12 @@ describe('마이너 계약 FA', () => {
       if (from === 'MLB') { w.me.freeAgent = true; openFreeAgency(w) } else respondChoice(w, true)
       const offers = faTalks(w)
       expect(offers).toHaveLength(MINOR_OFFERS)
-      expect(offers.every(t => t.state === 'final' && t.terms.minor && t.terms.salaryK === MINOR_SALARY_K && t.terms.years === 1)).toBe(true)
+      expect(offers.every(t => t.state === 'final' && t.terms.minor && t.terms.salaryK === MINOR_LEVEL_SALARY_K.AAA && [1, 2].includes(t.terms.years))).toBe(true)
       const team = offers.find(t => t.teamId !== w.me.teamId)!.teamId
       signWith(w, team)
       expect(w.me.teamId).toBe(team); expect(w.me.level).toBe('AAA'); expect(clubOf(w, s.id)).toBe(clubKey(team, 'AAA'))
       expect(inForty(w)).toBe(false)
-      expect(c()).toEqual({ salaryK: MINOR_SALARY_K, yearsLeft: 1, minor: true })
+      expect(c()).toEqual({ salaryK: MINOR_LEVEL_SALARY_K.AAA, yearsLeft: offers.find(t => t.teamId === team)!.terms.years, minor: true })
       expect(rosterProblems(w)).toEqual([])
     }
   })

@@ -7,7 +7,7 @@ import { salaryOf } from '../../src/career/market'
 import { fromJson, toJson } from '../../src/save'
 import { TEAMS } from '../../src/data/teams'
 import { ruleDecisions } from '../../src/career/decisions'
-import { FA_POOL_MAX, MIN_SALARY_K, SERVICE_DAYS_PER_YEAR } from '../../src/career/rules'
+import { FA_POOL_MAX, MINOR_SALARY_K, MIN_SALARY_K, SERVICE_DAYS_PER_YEAR } from '../../src/career/rules'
 
 // FA 영입 단계만 떼어 구단별 연봉 총액 변화를 기록한다(같은 주의 트레이드가 비교를 흐리지 않게).
 const faLog: { teamId: string; before: number; after: number; budget: number }[] = []
@@ -68,7 +68,7 @@ test('계약·FA 세 시즌(내 선수 40인): 계약 부여, 풀 정리, 예산
       if (wk >= 3) expect(faLog.length).toBeGreaterThan(0)
       faLog.length = 0
       if (wk >= 2) expect(rosterProblems(w)).toEqual([])
-      for (const t of TEAMS) for (const id of w.forty[t.id]) expect(salaryOf(w, id)).toBeGreaterThanOrEqual(MIN_SALARY_K)
+      for (const t of TEAMS) for (const id of w.forty[t.id]) expect(salaryOf(w, id)).toBeGreaterThanOrEqual(w.clubs[clubKey(t.id, 'MLB')].includes(id) ? MIN_SALARY_K : MINOR_SALARY_K)
       expect(w.freeAgents).not.toContain(me)
       expect(w.players[me]).toBeDefined()
     }

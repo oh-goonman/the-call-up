@@ -1,4 +1,5 @@
 import { keyStats } from './records'
+import { minorContractOf } from '../career/minor-contract'
 import { trainablePositions } from '../career/training'
 import { PLAN_NAME, ROLE_NAME, type Plan, type Role } from '../career/role'
 import { GOAL_NAME, type Goal } from '../career/goal'
@@ -12,8 +13,8 @@ import { aflDate } from '../career/afl'
 import { inEvent, invitePending } from '../career/event-day'
 import { absDay, inningsText } from '../career/form'
 import { overall } from '../career/overall'
-import { MIN_SALARY_K, POSITION_KO, SERVICE_DAYS_PER_YEAR, OFFSEASON } from '../career/rules'
-import { optionsLeft, serviceYears } from '../career/roster'
+import { MINOR_FA_SEASONS, OPTION_RECALL_DAYS, POSITION_KO, SERVICE_DAYS_PER_YEAR, OFFSEASON } from '../career/rules'
+import { optionsLeft, recallWait, serviceYears } from '../career/roster'
 import { validateAction } from '../career/training'
 import type { CareerEvent } from '../career/events'
 import { currentItem, weekDate, type AgendaItem } from '../career/agenda'
@@ -23,7 +24,7 @@ import { RATING_KO } from '../career/decisions'
 import { dateOfDay } from '../career/schedule'
 import type { LlmSettings } from '../llm/settings'
 import { npcOf, ROLE_KO, type NpcRole } from '../npc/state'
-import { cbtTax, marketValue, payroll, payrollRoom, teamBudget } from '../career/market'
+import { cbtTax, marketValue, payroll, payrollRoom, salaryOf, teamBudget } from '../career/market'
 import { clubKey, myRatings, type Clauses, type Entry, type Incentive, type MyAction, type NewsItem, type PlayerStatus, type Rating, type Talk, type Terms, type World } from '../career/world'
 import { winPct } from '../career/standings'
 import { keysOf } from '../util'
@@ -286,23 +287,36 @@ export function serviceLabel(st: PlayerStatus): string {
 
 export const formatSalary = (k: number): string => `${+(k / 10).toFixed(1)}만 달러`
 
+export function recallLine(world: World, id: string): string {
+  if (TEAMS.some(t => world.clubs[clubKey(t.id, 'MLB')].includes(id))) return ''
+  const remaining = recallWait(world, id)
+  if (!remaining) return ''
+  const days = OPTION_RECALL_DAYS[world.players[id].position === 'P' ? 'pitcher' : 'hitter']
+  return `MLB 승격 불가: 마이너 체류 ${days}일 필요 · ${remaining}일 남음`
+}
+
 export function formatEntry(e: Entry): string {
-  if (e.kind === 'free') return '마이너 계약 입단'
+  if (e.kind === 'free') return `마이너 계약 입단 · ${MINOR_FA_SEASONS}시즌`
   if (e.kind === 'posting') return e.bonusK ? `포스팅 · 계약금 ${formatSalary(e.bonusK)}` : '포스팅 · 메이저 계약'
   const bonus = `계약금 ${formatSalary(e.bonusK)}`
-  return `${e.kind === 'draft' ? `드래프트 ${e.round}라운드(전체 ${e.pick}순위)` : '국제 계약'} · ${bonus}`
+  return `${e.kind === 'draft' ? `드래프트 ${e.round}라운드(전체 ${e.pick}순위)` : '국제 계약'} · ${bonus} · ${MINOR_FA_SEASONS}시즌`
 }
 
 export function contractLine(world: World, id: string): string {
   const { contract: c, rule5 } = world.status[id]
   const tail = rule5 ? ['룰5 지명(시즌 내내 MLB)'] : []
-  if (id !== world.me.playerId && !TEAMS.some(t => world.forty[t.id].includes(id))) return '마이너 계약' // 40인에서 빠진 선수의 옛 계약은 무시
+  const inForty = TEAMS.some(t => world.forty[t.id].includes(id))
+  if (!inForty && !c?.minor && (id !== world.me.playerId || !c)) {
+    const mc = minorContractOf(world, id)
+    const year = world.year + (world.phase === 'offseason' || mc.fortyYear === world.year ? 1 : 0) + mc.seasonsLeft - 1
+    return mc.seasonsLeft ? `마이너 계약 · ${year}년까지 (남은 ${mc.seasonsLeft}시즌)` : '마이너 계약 만료'
+  }
   if (c) {
     const { optOutAt, salaryK, yearsLeft, minor, ...clauses } = c
     const optOutAfter = optOutAt === undefined ? 0 : yearsLeft - optOutAt
-    return [`연봉 ${formatSalary(salaryK)}`, `${yearsLeft}년 남음`, ...clauseParts({ ...clauses, optOutAfter }), ...(minor ? ['마이너 계약'] : []), ...tail].join(' · ')
+    return [inForty || !minor ? 'MLB 계약' : '마이너 계약', `연봉 ${formatSalary(salaryK)}`, `${yearsLeft}년 남음`, ...clauseParts({ ...clauses, optOutAfter }), ...tail].join(' · ')
   }
-  return TEAMS.some(t => world.forty[t.id].includes(id)) ? [`최저 연봉 ${formatSalary(MIN_SALARY_K)}`, ...tail].join(' · ') : '마이너 계약'
+  return ['MLB 계약', `최저 연봉 ${formatSalary(salaryOf(world, id))}`, ...tail].join(' · ')
 }
 
 /** 30개 구단의 연봉 총액·예산·사치세·여유. 총액 내림차순. */
@@ -501,7 +515,7 @@ export function playerInfo(world: World, id: string): { name: string; rows: [str
   const club = Object.entries(world.clubs).find(([, ids]) => ids.includes(id))?.[0]
   const team = club ? (([t, l]) => teamDisplayName(t, l as Level))(club.split(':') as [string, string]) : world.freeAgents.includes(id) ? '무소속(FA)' : '무소속'
   const c = st.contract, onForty = TEAMS.some(t => world.forty[t.id].includes(id))
-  const deal = c && onForty && !c.minor ? `연봉 ${formatSalary(c.salaryK)} · ${c.yearsLeft}년 남음` : contractLine(world, id)
+  const deal = c && onForty && !c.minor ? `MLB 계약 · 연봉 ${formatSalary(c.salaryK)} · ${c.yearsLeft}년 남음` : contractLine(world, id)
   const cur = world.stats[id], last = world.lastStats?.[id]
   const s = cur?.g ? { year: world.year, line: cur } : last ? { year: world.year - 1, line: last } : null
   const record = s ? [`${s.year}년 ${s.line.g}경기`, ...keyStats(s.line, p.position === 'P')].join(' · ') : '기록 없음'

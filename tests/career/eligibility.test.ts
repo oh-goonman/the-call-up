@@ -11,6 +11,7 @@ import { newWorld } from './fixtures'
 const prospect = (w: World) => w.clubs[clubKey('LAD', 'ROK')].find(id => id !== w.me.playerId)!
 const set = (w: World, id: string, age: number, proSeasons: number, mlbSeasons = 0) => {
   w.players[id].age = age; Object.assign(w.status[id], { proSeasons, mlbSeasons })
+  delete w.status[id].minorContract // 예전 저장의 연차에서 입단 계약을 보정하는 사례
 }
 
 test('룰5: 18세 이하 입단은 5시즌, 19세 이상 입단은 4시즌', () => {
@@ -32,7 +33,7 @@ test('룰5·마이너 FA: 40인 소속이나 클럽이 없는 선수는 제외',
   expect(rule5Eligible(w, id)).toBe(false); expect(minorFaEligible(w, id)).toBe(false)
 })
 
-test('마이너 FA: MLB 시즌을 뺀 6시즌부터, IL이면 제외', () => {
+test('예전 저장 보정: MLB 시즌을 뺀 6시즌이면 계약 만료, IL이면 제외', () => {
   const w = newWorld(1), id = prospect(w)
   set(w, id, 25, 5); expect(minorFaEligible(w, id)).toBe(false)
   set(w, id, 25, 6); expect(minorFaEligible(w, id)).toBe(true)
@@ -75,5 +76,6 @@ test('마이너 FA: MLB 서비스 연차가 있는 베테랑은 그만큼 뺀다
   set(w, id, 30, 11); w.status[id].mlbDays = 6 * SERVICE_DAYS_PER_YEAR
   expect(minorFaEligible(w, id)).toBe(false)
   w.status[id].mlbDays = 5 * SERVICE_DAYS_PER_YEAR
+  delete w.status[id].minorContract
   expect(minorFaEligible(w, id)).toBe(true)
 })

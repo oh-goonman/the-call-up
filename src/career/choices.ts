@@ -1,4 +1,5 @@
 import { fromRole } from './news'
+import { renewMinorContract } from './minor-contract'
 import { TEAMS } from '../data/teams'
 import { marketValue, salaryOf } from './market'
 import { openArbitration, openFreeAgency } from './my-contract'
@@ -55,6 +56,7 @@ export function respondChoice(world: World, yes: boolean): void {
   if (!choice) return
   world.me.choice = null
   const id = world.me.playerId, st = world.status[id]
+  if (choice.kind === 'minorFA' && !yes) renewMinorContract(world, id, 1)
   // '아니오'는 옵션·QO만 계약이 달라진다
   addNews(world, OUTCOME[choice.kind][yes ? 0 : 1], 'mine', yes || choice.kind === 'option' || choice.kind === 'qo', { ...fromRole(world, 'front'), bio: yes ? OUTCOME[choice.kind][2] : '' })
   if (choice.kind === 'option') {

@@ -32,9 +32,10 @@ import { canTradeMe, runTrades, tradeMe } from './trade'
 import { settleContracts } from './contracts'
 import { closeTalks, faOffers, isFreeAgent, offerExtension, openFreeAgency, signWith, withdrawOffers } from './my-contract'
 import { minorFaEligible, runMinorFa } from './minorfa'
+import { minorContractOf } from './minor-contract'
 import { protectProspects, returnRule5, runRule5 } from './rule5'
 import { dfa, settleWaivers } from './waivers'
-import { addToForty, canSendDown, optionsLeft, syncForty } from './roster'
+import { addToForty, canSendDown, optionsLeft, syncForty, recallWait, recordOption, optionLimitReached } from './roster'
 import { announceAwards } from './awards'
 import { fromRole, noteInto, moveNews, ownerMap, playerLabel, postByClub } from './news'
 import { addNews, clubKey, freshStatus, worldRng, type World } from './world'
@@ -43,29 +44,34 @@ export { perfBonus }
 const me = (w: World): Player => w.players[w.me.playerId]
 
 /** 내 선수를 같은 구단의 다른 레벨로 옮긴다. 목표 레벨에서 같은 종류 중 overall이 가장 낮은 선수와 자리를 맞바꾼다. */
-export function moveMe(world: World, to: Level, consented = false): void {
+export function moveMe(world: World, to: Level, consented = false): boolean {
   const id = world.me.playerId
   if (world.status[id].il) throw new Error('부상자 명단 중에는 이동할 수 없습니다')
   const wasMlb = world.me.level === 'MLB'
+  if (to === 'MLB' && !wasMlb && recallWait(world, id) > 0) throw new Error('마이너 체류 기간이 남아 있습니다')
   if (LEVELS.indexOf(to) < LEVELS.indexOf(world.me.level)) {
     const c = canSendDown(world, id)
     // 옵션 소진은 동의로도 우회할 수 없다(canSendDown의 사유 순서와 무관하게 직접 확인)
-    const noOption = wasMlb && world.forty[world.me.teamId].includes(id) && optionsLeft(world.status[id]) === 0
+    const noOption = wasMlb && world.forty[world.me.teamId].includes(id) && (optionsLeft(world.status[id]) <= 0 || optionLimitReached(world, id))
     if (!c.ok && (!consented || noOption)) throw new Error('마이너로 내릴 수 없습니다')
   }
   const from = clubKey(world.me.teamId, world.me.level), target = clubKey(world.me.teamId, to)
   const isP = world.players[id].position === 'P'
-  const pool = world.clubs[target].filter(x => x !== id && !world.status[x].rule5 && !world.waivers.some(w => w.id === x) && (world.players[x].position === 'P') === isP && world.status[x].il === null)
+  const pool = world.clubs[target].filter(x => x !== id && !world.status[x].rule5 && !world.waivers.some(w => w.id === x) && (world.players[x].position === 'P') === isP && world.status[x].il === null
+    && (to !== 'MLB' || canSendDown(world, x).ok) && (!wasMlb || recallWait(world, x) === 0))
+  if (!pool.length) return false
   const swap = pool.reduce((a, b) => (merit(world, b) < merit(world, a) ? b : a))
   world.clubs[from][world.clubs[from].indexOf(id)] = swap
   world.clubs[target][world.clubs[target].indexOf(swap)] = id
   world.me.level = to
   // 40인 불변식: MLB로 오른 쪽(나 또는 맞바꾼 상대)을 40인에 넣는다. 내려간 쪽의 소속은 그대로.
   if (to === 'MLB') {
+    recordOption(world, world.me.teamId, swap)
     addToForty(world, world.me.teamId, id)
     if (world.status[id].contract?.minor) world.status[id].contract = { salaryK: MIN_SALARY_K, yearsLeft: 1 }
     if (world.me.choice?.kind === 'outright' || world.me.choice?.kind === 'minorOptout' || world.me.choice?.kind === 'minorFA') world.me.choice = null // MLB 계약을 지난 거부권으로 버리지 못하게
-  } else if (wasMlb) addToForty(world, world.me.teamId, swap)
+  } else if (wasMlb) { recordOption(world, world.me.teamId, id); addToForty(world, world.me.teamId, swap) }
+  return true
 }
 
 /** 방금 남긴 소식을 이적시장 화면으로 보낸다. */
@@ -133,17 +139,17 @@ export function applyFront(world: World, move: 'promote' | 'demote' | 'hold' | '
       // 같은 레벨에서 지난 해에 뛴 경험도 센다
       const career = (world.me.splits ?? []).filter(s => s.level === world.me.level).reduce((n, s) => n + s.stat.g, 0)
       if (Math.max(here, career) < PROMOTE_MIN_GAMES[kind][world.me.level]) return
-      if (world.me.level === 'AAA' && !beatsMajorLeaguer(world)) return
+      if (world.me.level === 'AAA' && (recallWait(world, world.me.playerId) > 0 || !beatsMajorLeaguer(world))) return
       const next = LEVELS[LEVELS.indexOf(world.me.level) + 1]
       if (next && !hasSpot(world, next)) return
     }
   }
   const i = LEVELS.indexOf(world.me.level)
   const shown = () => teamDisplayName(world.me.teamId, world.me.level)
-  if (move === 'promote' && i < LEVELS.length - 1) { moveMe(world, LEVELS[i + 1]); noteFront(world, 'promote'); note('promotion', `${shown()}로 승격했습니다. ${line}`, 'front') }
+  if (move === 'promote' && i < LEVELS.length - 1) { if (!moveMe(world, LEVELS[i + 1])) return; noteFront(world, 'promote'); note('promotion', `${shown()}로 승격했습니다. ${line}`, 'front') }
   else if (move === 'demote' && i > 0) {
     const c = canSendDown(world, world.me.playerId)
-    if (c.ok) { moveMe(world, LEVELS[i - 1]); noteFront(world, 'demote'); note('demotion', `${shown()}로 내려갑니다. ${line}`, 'front') }
+    if (c.ok) { if (!moveMe(world, LEVELS[i - 1])) return; noteFront(world, 'demote'); note('demotion', `${shown()}로 내려갑니다. ${line}`, 'front') }
     else if (c.reason === 'rule5') {
       const from = world.status[world.me.playerId].rule5!.from
       if (returnRule5(world, world.me.playerId)) note('demotion', `룰5 의무를 채우지 못해 ${teamDisplayName(from, 'MLB')}로 돌아갑니다`, 'front')
@@ -166,8 +172,9 @@ export function respondConsent(world: World, accept: boolean): void {
   if (!accept) { adjustTrust(world, 'front', -1); remember(world, 'front', '마이너행 요청을 거절함'); addNews(world, '마이너행 요청을 거절했습니다', 'mine', false, { ...fromRole(world, 'front'), bio: '' }); return }
   if (world.me.level !== 'MLB' || world.status[world.me.playerId].il) return // 그 사이 상황이 바뀌었으면 무효
   const st = world.status[world.me.playerId]
-  if (world.forty[world.me.teamId].includes(world.me.playerId) && optionsLeft(st) === 0) { addNews(world, '옵션이 남지 않아 강등할 수 없습니다', 'mine', false, { ...fromRole(world, 'front'), bio: '' }); return }
-  moveMe(world, c.to, true); noteFront(world, 'demote')
+  if (world.forty[world.me.teamId].includes(world.me.playerId) && (optionsLeft(st) <= 0 || optionLimitReached(world, world.me.playerId))) { addNews(world, optionLimitReached(world, world.me.playerId) ? '시즌 옵션 5회 한도에 도달해 강등할 수 없습니다' : '옵션이 남지 않아 강등할 수 없습니다', 'mine', false, { ...fromRole(world, 'front'), bio: '' }); return }
+  if (!moveMe(world, c.to, true)) return
+  noteFront(world, 'demote')
   addNews(world, moveNews(world, 'demotion', ''), undefined, true, { bio: '' })
 }
 
@@ -200,6 +207,7 @@ function fillOrg(world: World, teamId: string): void {
       let id = p.id, n = 1
       while (world.players[id]) id = `${p.id}-${n++}`
       world.players[id] = { ...p, id }; world.status[id] = { ...freshStatus(), proSeasons: Math.max(0, p.age - 19) }
+      minorContractOf(world, id)
       world.clubs[clubKey(teamId, level)].push(id)
     }
   }
@@ -420,7 +428,7 @@ export async function advanceWeek(world: World, decisions: Decisions, train?: ()
     if (isFreeAgent(world)) settleFreeAgent(world, note, events)
     withdrawOffers(world, runFreeAgency(world, { final: true }).signed)
     if (world.me.retired) return events
-    if (openingRoster(world)) { moveMe(world, 'MLB'); noteFront(world, 'promote'); note('promotion', '스프링캠프 성적으로 개막 로스터에 들었습니다', 'front') }
+    if (openingRoster(world) && moveMe(world, 'MLB')) { noteFront(world, 'promote'); note('promotion', '스프링캠프 성적으로 개막 로스터에 들었습니다', 'front') }
     startNextSeason(world)
     note('phase', `${world.year}년 시즌이 시작됩니다`); notMine(events) // 일정이 이미 알린다. 소식함에만 남긴다
     offerMinorOptout(world, note)

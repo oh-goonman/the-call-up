@@ -3,7 +3,7 @@ import { createRng, hashSeed } from '../sim/rng'
 import { TEAMS } from '../data/teams'
 import { replaceable, signFreeAgent } from './freeagents'
 import { marketValue, payrollRoom, salaryOf } from './market'
-import { exchangeMlbAaa, optionsLeft, serviceYears } from './roster'
+import { exchangeMlbAaa, optionsLeft, serviceYears, recallWait, optionLimitReached } from './roster'
 import { CONSENT_SERVICE_YEARS, FA_ASK_SPREAD, FA_POOL_MAX, FA_RETIRE_AGE, FA_SIGN_MARGIN, FA_SIGN_PER_WEEK, GM_DFA_MARGIN, GM_SWAP_MARGIN, MIN_SALARY_K, RULE5_MARGIN } from './rules'
 import { returnRule5 } from './rule5'
 import { dfa } from './waivers'
@@ -19,7 +19,7 @@ export function runGmCheck(world: World): { promoted: string[]; demoted: string[
   for (const t of [...TEAMS].sort((a, b) => byId(a.id, b.id))) {
     const mlbClub = world.clubs[clubKey(t.id, 'MLB')], aaaClub = world.clubs[clubKey(t.id, 'AAA')]
     const isP = (id: string) => world.players[id].position === 'P'
-    const bestAaa = (pred: (id: string) => boolean) => aaaClub.filter(id => free(id) && world.status[id].injury === null && pred(id))
+    const bestAaa = (pred: (id: string) => boolean) => aaaClub.filter(id => free(id) && world.status[id].injury === null && recallWait(world, id) === 0 && pred(id))
       .reduce<string | null>((a, b) => (!a || ov(b) > ov(a) || (ov(b) === ov(a) && b < a) ? b : a), null)
     const lowP = mlbClub.filter(id => free(id) && isP(id) && !world.status[id].rule5).reduce<string | null>((a, b) => (!a || ov(b) < ov(a) || (ov(b) === ov(a) && b < a) ? b : a), null)
     const targets = [...mlbClub.filter(id => free(id) && !isP(id)).sort(byId), ...(lowP ? [lowP] : []),
@@ -35,9 +35,9 @@ export function runGmCheck(world: World): { promoted: string[]; demoted: string[
         if (ov(c) >= ov(m) + GM_SWAP_MARGIN + RULE5_MARGIN && returnRule5(world, m)) n++
         continue
       }
-      if (optionsLeft(st) > 0 && serviceYears(st) < CONSENT_SERVICE_YEARS) {
+      if (optionsLeft(st) > 0 && !optionLimitReached(world, m) && serviceYears(st) < CONSENT_SERVICE_YEARS) {
         exchangeMlbAaa(world, t.id, m, c); out.promoted.push(c); out.demoted.push(m)
-      } else if (optionsLeft(st) === 0 && ov(c) >= ov(m) + GM_DFA_MARGIN) {
+      } else if ((optionsLeft(st) <= 0 || optionLimitReached(world, m)) && ov(c) >= ov(m) + GM_DFA_MARGIN) {
         out.promoted.push(dfa(world, t.id, m).replacement); out.dfa.push(m)
       } else continue
       n++

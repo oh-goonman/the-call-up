@@ -1,4 +1,5 @@
 import { merit } from './perf'
+import { minorContractOf } from './minor-contract'
 import { aflBonus } from './afl'
 import { LEVELS, TEAMS, teamDisplayName } from '../data/teams'
 import { retarget } from './my-contract'
@@ -10,7 +11,7 @@ import { refsOf } from './news'
 export function rule5Eligible(world: World, id: string): boolean {
   if (!offForty(world, id)) return false
   const n = world.status[id].proSeasons
-  return n >= (world.players[id].age - n <= RULE5_YOUNG_AGE ? RULE5_YEARS_YOUNG : RULE5_YEARS_OLD)
+  return n >= (minorContractOf(world, id).entryAge <= RULE5_YOUNG_AGE ? RULE5_YEARS_YOUNG : RULE5_YEARS_OLD)
 }
 
 /** 자격자(IL·웨이버 대기·FA나 은퇴한 내 선수 제외), 평가(merit) 내림차순(동률 id). */

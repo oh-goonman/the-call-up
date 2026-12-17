@@ -7,7 +7,7 @@ import { signWith } from '../../src/career/my-contract'
 import { sign } from '../../src/career/negotiation'
 import { moveMe } from '../../src/career/offseason'
 import { addToForty, removeFromForty, rosterProblems } from '../../src/career/roster'
-import { MINOR_SALARY_K, SERVICE_DAYS_PER_YEAR } from '../../src/career/rules'
+import { MINOR_LEVEL_SALARY_K, MINOR_SALARY_K, SERVICE_DAYS_PER_YEAR } from '../../src/career/rules'
 import { settleWaivers } from '../../src/career/waivers'
 import { clubKey, type Contract, type Terms, type World } from '../../src/career/world'
 import { loadWorld, saveWorld, toJson, type KeyValueStore } from '../../src/save'
@@ -123,7 +123,7 @@ describe('계약 조항 시즌 통합', () => {
       signWith(w, team)
       expect(w.me.freeAgent).toBe(false)
       expect(w.clubs[clubKey(team, 'AAA')]).toContain(id)
-      expect(w.status[id].contract).toEqual({ salaryK: MINOR_SALARY_K, yearsLeft: 1, minor: true })
+      expect(w.status[id].contract).toEqual({ salaryK: MINOR_LEVEL_SALARY_K.AAA, yearsLeft: offers.find(t => t.teamId === team)!.terms.years, minor: true })
       expect(rosterProblems(w)).toEqual([])
     }
     respondChoice(w, true)

@@ -1,4 +1,6 @@
 import { merit } from './perf'
+import { renewMinorContract } from './minor-contract'
+import { MINOR_LEVEL_SALARY_K } from './rules'
 import { createRng, hashSeed } from '../sim/rng'
 import { TEAMS } from '../data/teams'
 import { agentPerks, marketEstimate } from './agents'
@@ -12,7 +14,7 @@ import { settleQo } from './qo'
 import { arbFair, arbFiling, counterAt, hearing, offerTerms, openTalk, sign, teamCap } from './negotiation'
 import { moveMe } from './offseason'
 import { addToForty, removeFromForty, serviceYears, swapPlayers } from './roster'
-import { AGENT_ASK, ARB_MIN_SERVICE, FA_OFFERS_MAX, FA_REPLY_DAYS, FA_RETIRE_AGE, MIN_SALARY_K, MINOR_OFFER_MARGIN, MINOR_OFFERS, MINOR_SALARY_K, OFFSEASON } from './rules'
+import { AGENT_ASK, ARB_MIN_SERVICE, FA_OFFERS_MAX, FA_REPLY_DAYS, FA_RETIRE_AGE, MIN_SALARY_K, MINOR_OFFER_MARGIN, MINOR_OFFERS, OFFSEASON } from './rules'
 import { addNews, clubKey, type Talk, type World } from './world'
 
 /** 서비스 3~5년 만료: 구단 제출액을 첫 제시로 하는 연봉 조정. */
@@ -116,7 +118,11 @@ function minorOffers(world: World, deadline: (teamId: string) => number | null):
   if (p.age >= FA_RETIRE_AGE || merit(world, p.id) < LEVEL_MEAN.AAA - MINOR_OFFER_MARGIN) return []
   const key = (t: string) => hashSeed(world.seed, 'minorOffer', world.year, t)
   const talks = TEAMS.map(t => t.id).sort((a, b) => key(a) - key(b) || (a < b ? -1 : 1)).slice(0, MINOR_OFFERS)
-    .map((teamId): Talk => ({ kind: 'fa', teamId, round: 0, state: 'final', terms: { years: 1, salaryK: MINOR_SALARY_K, minor: true }, history: [], deadlineWeek: deadline(teamId) }))
+    .map((teamId): Talk => {
+      const chance = Math.max(0.1, Math.min(0.8, 0.35 + (26 - p.age) * 0.035 + (merit(world, p.id) - LEVEL_MEAN.AAA) * 0.025))
+      const years = createRng(hashSeed(world.seed, 'minorOfferYears', world.year, p.id, teamId)).next() < chance ? 2 : 1
+      return { kind: 'fa', teamId, round: 0, state: 'final', terms: { years, salaryK: MINOR_LEVEL_SALARY_K.AAA, minor: true }, history: [], deadlineWeek: deadline(teamId) }
+    })
   world.me.talks = [...world.me.talks.filter(t => !talks.some(m => m.teamId === t.teamId)), ...talks]
   return talks
 }
@@ -173,7 +179,7 @@ export function signWith(world: World, teamId: string): void {
   if (world.phase !== 'offseason') me.seasonContract = null // 시즌 중 FA: 버린 계약은 무효, 새 계약이 올해 지급된다
   me.talks = me.talks.filter(t => t.kind !== 'fa' || t === talk)
   sign(world, talk, talk.terms, 'FA 계약')
-  if (minor) world.status[id].contract!.minor = true // sign은 조항만 옮긴다
+  if (minor) { world.status[id].contract!.minor = true; renewMinorContract(world, id, talk.terms.years) }
   // 소속팀 없이 만든 아침 일정은 버리고 새 팀 기준으로 다시 만든다
   if (world.phase !== 'offseason' && world.agenda?.stage === 'morning') delete world.agenda
 }

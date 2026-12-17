@@ -1,3 +1,4 @@
+import { settleMinorContracts } from './minor-contract'
 import { LEVEL_NAME_KO, TEAMS, teamDisplayName, type Level } from '../data/teams'
 import { midReview } from './debut'
 import { canPlayAt } from '../sim/game'
@@ -327,6 +328,7 @@ export async function stepDay(world: World, action: MyAction, decisions: Decisio
     if (awardPpi(world, computeAwards(world)).includes(me.teamId)) { note('news', '유망주 승격 보상: 드래프트 지명권을 받았습니다'); notMine(events) }
     me.seasons.push({ year: world.year, teamId: me.teamId, level: me.level, stat: structuredClone(statOf(world, me.playerId)), ratings: myRatings(world) })
     for (const t of TEAMS) for (const id of world.clubs[clubKey(t.id, 'MLB')]) if ((world.stats[id]?.g ?? 0) > 0) world.status[id].mlbSeasons++
+    settleMinorContracts(world)
     for (const s of Object.values(world.status)) s.proSeasons++
     world.phase = 'offseason'; world.offseasonWeek = 0; me.pendingTrade = null
     announceAwards(world, 0)

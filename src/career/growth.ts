@@ -2,6 +2,7 @@ import { createRng, hashSeed, normal, type Rng } from '../sim/rng'
 import type { Player, Position } from '../sim/types'
 import { clampRating, generatePlayer, RATING_MAX, RATING_MIN } from './generate'
 import { overall } from './overall'
+import { minorContractOf } from './minor-contract'
 import { removeFromForty } from './roster'
 import { GROWTH_WEEKS, MINOR_AGE_CAP } from './rules'
 import { clubKey, freshStatus, worldRng, type Rating, type World } from './world'
@@ -55,6 +56,7 @@ export function addRookie(world: World, rng: Rng, teamId: string, position: Posi
   let rid = rookie.id, n = 1
   while (world.players[rid]) rid = `${rookie.id}-${n++}`
   world.players[rid] = { ...rookie, id: rid }; world.status[rid] = freshStatus()
+  minorContractOf(world, rid)
   world.clubs[clubKey(teamId, 'ROK')].push(rid)
   return rid
 }
