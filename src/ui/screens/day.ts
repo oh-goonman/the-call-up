@@ -138,10 +138,11 @@ function numberPicker(ctx: Ctx): HTMLElement {
   const w = ctx.world!, owners = numberOwners(w), mine = w.status[w.me.playerId].number
   const cell = (n: number) => {
     const who = RETIRED_NUMBERS.includes(n) ? '영구 결번' : n !== mine ? owners.get(n)?.name : undefined
-    return h('button', { type: 'button', className: n === (pickedNumber ?? mine) ? 'on' : '', disabled: ctx.ui.busy || !!who, title: who ?? (n === mine ? '지금 배정된 번호' : ''),
-      onclick: () => { pickedNumber = n; ctx.refresh() } }, String(n))
+    return h('button', { type: 'button', className: n === (pickedNumber ?? mine) ? 'on' : '', 'aria-disabled': String(!!who), 'data-tip': who ?? (n === mine ? '지금 배정된 번호' : null), // disabled 버튼은 Firefox에서 말풍선이 안 떠서 aria-disabled로 막는다
+      onclick: () => { if (who || ctx.ui.busy) return; pickedNumber = n; ctx.refresh() } }, String(n))
   }
-  return h('div', { className: 'numgrid' }, ...Array.from({ length: MAX_NUMBER }, (_, i) => cell(i + 1)))
+  return h('div', {}, h('p', {}, pickedNumber === undefined || pickedNumber === mine ? `지금 배정된 번호: ${mine}번` : `선택한 번호: ${pickedNumber}번`),
+    h('div', { className: 'numgrid' }, ...Array.from({ length: MAX_NUMBER }, (_, i) => cell(i + 1))))
 }
 
 function itemPanel(ctx: Ctx, a: Agenda, item: AgendaItem): HTMLElement {

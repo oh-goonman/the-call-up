@@ -242,6 +242,8 @@
       .versus p { margin: 2px 0 }
       .numgrid { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 4px; margin: 8px 0 }
       .numgrid button { padding: 6px 0 }
+      .numgrid button.on { background: var(--blue-600); border-color: var(--blue-600); color: #fff; font-weight: 700 }
+      .numgrid button[aria-disabled=true] { opacity: .4; cursor: not-allowed }
       .badge { display: inline-block; min-width: 20px; margin-left: 6px; padding: 0 5px; border-radius: 10px; background: var(--red-ink); color: #fff; font-size: 12px; font-weight: 700; line-height: 20px; text-align: center }
       .msg, .error { color: var(--red-ink) } .note { color: var(--gray-600); font-size: 15px; line-height: 23px }
       .event { padding: 8px 12px; border-radius: 10px; background: var(--gray-50) }
