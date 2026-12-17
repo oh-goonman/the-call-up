@@ -258,8 +258,8 @@ export const AXIS5_KO = { bat: '5축 · 운동 능력', pitch: '5축 · 결정�
 export const dayNotices = (events: CareerEvent[]): CareerEvent[] => events.filter(e => !e.other && !(e.kind === 'news' && e.from === 'media'))
 
 /** 빠르게 넘긴 뒤의 알림: 그동안 생긴 큰 일(소식함에 남는 것) 5건과 마지막 날 이벤트. 면담 대답·리그 소식은 뺀다. */
-export const fastNotices = (world: World, before: ReadonlySet<NewsItem>, events: CareerEvent[]): CareerEvent[] => {
-  const news: CareerEvent[] = world.news.filter(n => n.turning && n.kind !== 'media' && !before.has(n)).slice(-5).map(n => ({ kind: 'news', text: n.text }))
+export const fastNotices = (world: World, before: ReadonlySet<NewsItem>, events: CareerEvent[], told: string[] = []): CareerEvent[] => {
+  const news: CareerEvent[] = world.news.filter(n => n.turning && n.kind !== 'media' && !before.has(n) && !told.includes(n.text)).slice(-5).map(n => ({ kind: 'news', text: n.text }))
   return [...news, ...events.filter(e => !news.some(n => n.text === (e.news ?? e.text)))]
 }
 

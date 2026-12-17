@@ -422,11 +422,10 @@ export async function advanceWeek(world: World, decisions: Decisions, train?: ()
     if (world.me.retired) return events
     if (openingRoster(world)) { moveMe(world, 'MLB'); noteFront(world, 'promote'); note('promotion', '스프링캠프 성적으로 개막 로스터에 들었습니다', 'front') }
     startNextSeason(world)
-    note('phase', `${world.year}년 시즌이 시작됩니다`)
+    note('phase', `${world.year}년 시즌이 시작됩니다`); notMine(events) // 일정이 이미 알린다. 소식함에만 남긴다
     offerMinorOptout(world, note)
     return events
   } else if (week > 2) market()
-  if (week === OFFSEASON.camp - 1) note('news', '다음 주에 스프링캠프가 시작됩니다. 플레이스타일을 바꿀 수 있는 마지막 주입니다')
   world.offseasonWeek++
   announceAwards(world, world.offseasonWeek)
   return events

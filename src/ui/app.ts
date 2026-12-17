@@ -118,7 +118,7 @@ export function mountApp(root: HTMLElement, store: KeyValueStore): void {
     fast: mode => run(async () => {
       const before = new Set(world!.news)
       const r = await fastAgenda(world!, mode, decide(true))
-      take(fastNotices(world!, before, r.events), `${r.days}일 진행 · ${STOP_KO[r.stoppedFor]}`)
+      take(fastNotices(world!, before, r.events, r.told), `${r.days}일 진행 · ${STOP_KO[r.stoppedFor]}`)
     }),
     intl: join => run(async () => {
       take(joinEvent(world!, join))

@@ -408,7 +408,7 @@ export async function advanceEmptyDay(world: World, decisions: Decisions): Promi
 }
 
 /** 빠르게 넘기고, 이벤트 때문에 멈췄으면 그날의 저녁 일정을 띄운다. */
-export async function fastAgenda(world: World, mode: FastMode, decisions: Decisions): Promise<{ days: number; stoppedFor: CareerEvent['kind'] | 'done'; events: CareerEvent[] }> {
+export async function fastAgenda(world: World, mode: FastMode, decisions: Decisions): Promise<{ days: number; stoppedFor: CareerEvent['kind'] | 'done'; events: CareerEvent[]; told: string[] }> {
   if (world.agenda?.stage === 'evening' && currentItem(world)) throw new Error('저녁 일정을 먼저 끝내야 합니다')
   const morning = world.agenda
   if (world.me.debut || morning?.items.some(i => (isWelcome(i) || i.kind === 'offmeet') && !isDone(world, i))) throw new Error('입단식과 감독 면담을 먼저 끝내야 합니다')
@@ -420,7 +420,8 @@ export async function fastAgenda(world: World, mode: FastMode, decisions: Decisi
   const all = withTold(world, before, events) // 건너뛴 날에 온 통보도 남긴다
   const items = stopEvent(events) || all.length > events.length ? itemsFromEvents(world, all) : []
   if (items.length) world.agenda = { year: world.year, dayIndex: world.dayIndex - 1, stage: 'evening', planned: true, items, action: null, call: null, side: null, report: null }
-  return { days, stoppedFor, events: items.length ? all.filter(e => !isItemEvent(e)) : events }
+  // told: 일정 항목이 일러 주는 일. 같은 소식을 알림에 또 띄우지 않는다
+  return { days, stoppedFor, events: items.length ? all.filter(e => !isItemEvent(e)) : events, told: items.length ? all.filter(isItemEvent).map(e => e.news ?? e.text) : [] }
 }
 
 // 기사(media 소식)는 읽을거리라 일정에 넣지 않고 소식함에만 둔다

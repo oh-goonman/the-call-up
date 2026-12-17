@@ -83,13 +83,13 @@ export function announceAllStars(world: World): void {
     text: `${lg} ${isPitcher(world, id) ? '투수' : s.starters.has(id) ? '선발' : '후보'}: ${playerLabel(world, id)}`,
   })))
   postByClub(world, '올스타전 선정 명단', entries)
+  if (s.AL.concat(s.NL).includes(world.me.playerId)) addNews(world, '올스타에 선정됐습니다', undefined, true, { ...fromRole(world, 'manager'), bio: '올스타 선정' })
 }
 
 /** 발표한 올스타(없으면 지금 뽑아)로 한 경기를 한다. 스탯·순위는 건드리지 않는다. mine은 내 선수가 뽑혀 뛸 수 있었을 때의 결과 */
 export function playAllStarGame(world: World): { alRuns: number; nlRuns: number; mine: MyGameReport | null } {
   const stars = world.allStars ?? selectAllStars(world)
   world.allStars = stars
-  if (stars.AL.concat(stars.NL).includes(world.me.playerId)) addNews(world, '올스타에 선정됐습니다', undefined, true, { ...fromRole(world, 'manager'), bio: '올스타 선정' })
   const id = world.me.playerId
   // 투수는 모두 한 번씩 나오게 불펜에 넣고, 내 선수를 맨 앞에 둔다
   const side = (ids: string[], name: string) => {

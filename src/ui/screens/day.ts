@@ -317,11 +317,8 @@ export function renderDay(ctx: Ctx): HTMLElement {
     ctx.ui.stopNote ? h('p', { className: 'note' }, ctx.ui.stopNote) : null,
     ...dayNotices(ctx.ui.lastEvents).map(e => h('p', { className: `event ${e.kind}` }, e.text)),
   ].flatMap(x => x ?? [])
-  // 답을 기다리는 일 안내. 상자가 밀리지 않게 아래에 둔다
-  const reminders = [
-    !isFreeAgent(w) && w.me.talks.some(t => t.state === 'open' || t.state === 'final') ? h('p', { className: 'note' }, '답을 기다리는 계약 제안이 있습니다. 일정 목록에서 확인하세요.') : null,
-    w.me.choice || isFreeAgent(w) ? h('p', { className: 'note' }, `${w.me.choice ? '답을 기다리는 선택이 있습니다.' : mustSign ? 'FA 상태입니다. 오늘 제안에 답해야 합니다.' : pendingFa ? 'FA 상태입니다. 답변 기한이 남아 있습니다.' : 'FA 상태입니다.'} 일정 목록에서 결정하세요.`) : null,
-  ]
+  // FA의 답변 기한 안내. 상자가 밀리지 않게 아래에 둔다
+  const reminder = isFreeAgent(w) ? h('p', { className: 'note' }, `${mustSign ? 'FA 상태입니다. 오늘 제안에 답해야 합니다.' : pendingFa ? 'FA 상태입니다. 답변 기한이 남아 있습니다.' : 'FA 상태입니다.'} 일정 목록에서 결정하세요.`) : null
 
   // 일정이 없는 때에도 계약은 고를 수 있다
   const idle = (): HTMLElement => {
@@ -339,7 +336,7 @@ export function renderDay(ctx: Ctx): HTMLElement {
     playing ? h('div', { className: 'row' }, h('button', { id: 'finish-intl', disabled: ctx.ui.busy || unfinished, onclick: () => ctx.finishIntl() }, w.afl ? 'AFL 끝까지' : '대회 끝까지')) : null,
     agenda ? agendaView(ctx, agenda, mustSign, notices) : idle(),
     !agenda && !invitePending(w) && ctx.ui.message ? retryOpen(ctx) : null,
-    ...reminders,
+    reminder,
     // 사람들의 대사는 접지 않고 늘 보여 준다
     h('section', {}, h('h3', {}, '사람들'), h('ul', { className: 'people day' }, ...formatNpcRows(w).map(n => h('li', {},
       h('div', {}, h('b', {}, `${n.role} ${n.name}`), h('span', {}, `신뢰도 ${n.trust}`)),
