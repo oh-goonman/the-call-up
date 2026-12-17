@@ -302,6 +302,9 @@ export function formatEntry(e: Entry): string {
   return `${e.kind === 'draft' ? `드래프트 ${e.round}라운드(전체 ${e.pick}순위)` : '국제 계약'} · ${bonus} · ${MINOR_FA_SEASONS}시즌`
 }
 
+const retainedText = (c: { retained?: { teamId: string; pct: number } }): string[] =>
+  c.retained ? [`${teamDisplayName(c.retained.teamId, 'MLB')}가 연봉의 ${Math.round(c.retained.pct * 100)}% 부담`] : []
+
 export function contractLine(world: World, id: string): string {
   const { contract: c, rule5 } = world.status[id]
   const tail = rule5 ? ['룰5 지명(시즌 내내 MLB)'] : []
@@ -312,9 +315,9 @@ export function contractLine(world: World, id: string): string {
     return mc.seasonsLeft ? `마이너 계약 · ${year}년까지 (남은 ${mc.seasonsLeft}시즌)` : '마이너 계약 만료'
   }
   if (c) {
-    const { optOutAt, salaryK, yearsLeft, minor, ...clauses } = c
+    const { optOutAt, salaryK, yearsLeft, minor, retained, ...clauses } = c
     const optOutAfter = optOutAt === undefined ? 0 : yearsLeft - optOutAt
-    return [inForty || !minor ? 'MLB 계약' : '마이너 계약', `연봉 ${formatSalary(salaryK)}`, `${yearsLeft}년 남음`, ...clauseParts({ ...clauses, optOutAfter }), ...tail].join(' · ')
+    return [inForty || !minor ? 'MLB 계약' : '마이너 계약', `연봉 ${formatSalary(salaryK)}`, `${yearsLeft}년 남음`, ...clauseParts({ ...clauses, optOutAfter }), ...retainedText(c), ...tail].join(' · ')
   }
   return ['MLB 계약', `최저 연봉 ${formatSalary(salaryOf(world, id))}`, ...tail].join(' · ')
 }
@@ -515,7 +518,7 @@ export function playerInfo(world: World, id: string): { name: string; rows: [str
   const club = Object.entries(world.clubs).find(([, ids]) => ids.includes(id))?.[0]
   const team = club ? (([t, l]) => teamDisplayName(t, l as Level))(club.split(':') as [string, string]) : world.freeAgents.includes(id) ? '무소속(FA)' : '무소속'
   const c = st.contract, onForty = TEAMS.some(t => world.forty[t.id].includes(id))
-  const deal = c && onForty && !c.minor ? `MLB 계약 · 연봉 ${formatSalary(c.salaryK)} · ${c.yearsLeft}년 남음` : contractLine(world, id)
+  const deal = c && onForty && !c.minor ? [`MLB 계약 · 연봉 ${formatSalary(c.salaryK)} · ${c.yearsLeft}년 남음`, ...retainedText(c)].join(' · ') : contractLine(world, id)
   const cur = world.stats[id], last = world.lastStats?.[id]
   const s = cur?.g ? { year: world.year, line: cur } : last ? { year: world.year - 1, line: last } : null
   const record = s ? [`${s.year}년 ${s.line.g}경기`, ...keyStats(s.line, p.position === 'P')].join(' · ') : '기록 없음'

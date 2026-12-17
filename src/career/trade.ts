@@ -11,7 +11,7 @@ import { giftPlayer, replaceable } from './freeagents'
 import { LEVEL_MEAN } from './generate'
 import { NEG_TRUST_VETO, PICK_CONTEND_MULT, PICK_REBUILD_MULT, PICK_TRADE_ROUNDS, PICK_VALUE, TRADE_DEADLINE, TRADE_OPEN_WEEK, TRADE_MARGIN, TRADES_PER_CHECK, CASH_PER_POINT, PACKAGE_CHANCE, PROSPECT_BASE, RETAIN_MIN_SALARY_K, RETAIN_PCTS, PROSPECT_WEIGHT, PROSPECT_AGE_END, VETO_SERVICE, VETO_TEAM_YEARS } from './rules'
 import { dateOfDay } from './schedule'
-import { addNews, clubKey, clubOf, worldRng, type World } from './world'
+import { addNews, clubKey, clubOf, worldRng, type TradeSweet, type World } from './world'
 import { refsOf } from './news'
 import { byId } from '../util'
 import { mlbPct } from './standings'
@@ -59,7 +59,7 @@ export function prospectValue(world: World, teamId: string, id: string, lv: Leve
   return Math.max(0, proj - PROSPECT_BASE) * PROSPECT_WEIGHT * (teamMode(world, teamId) === 'rebuild' ? PICK_REBUILD_MULT : PICK_CONTEND_MULT)
 }
 
-type Sweet = { kind: 'pick'; pick: Pick } | { kind: 'retain'; pct: number } | { kind: 'cash'; amountK: number }
+type Sweet = TradeSweet
 
 /**
  * 받는 팀 y의 부족분(deficit)을 x가 메울 수 있는 방법들. 모두 같은 단위(능력치 점수)로 치러서,
@@ -77,6 +77,18 @@ function sweeteners(world: World, x: string, y: string, a: string, lv: Level, de
   const amountK = Math.ceil((deficit * CASH_PER_POINT) / 100) * 100
   if (amountK / CASH_PER_POINT <= room && payrollRoom(world, x) >= amountK * 2) out.push({ kind: 'cash', amountK })
   return out
+}
+
+/** 얹는 것을 실제로 치르고, 소식에 붙일 문구를 돌려준다. x가 보내는 팀, y가 받는 팀, a는 x가 내보내는 선수. */
+function applySweet(world: World, x: string, y: string, a: string, sweet: Sweet): string {
+  const X = teamDisplayName(x, 'MLB'), Y = teamDisplayName(y, 'MLB')
+  if (sweet.kind === 'pick') { (world.pickOwners ??= {})[pickKey(sweet.pick.year, sweet.pick.round, sweet.pick.orig)] = y; return ` + ${pickText(sweet.pick)}(${X} → ${Y})` }
+  if (sweet.kind === 'retain') {
+    world.status[a].contract!.retained = { teamId: x, pct: sweet.pct }; (world.retained ??= []).push(a)
+    return ` (${X}가 ${world.players[a].name} 연봉의 ${Math.round(sweet.pct * 100)}% 부담)`
+  }
+  const cash = world.cash ??= {}; cash[x] = (cash[x] ?? 0) - sweet.amountK; cash[y] = (cash[y] ?? 0) + sweet.amountK
+  return ` + 현금 ${Math.round(sweet.amountK / 10)}만 달러(${X} → ${Y})`
 }
 
 const FARM: Level[] = ['AAA', 'AA', 'A+', 'A']
@@ -172,15 +184,7 @@ export function runTrades(world: World, max = TRADES_PER_CHECK): { a: string; b:
           leaving(world, a, x); leaving(world, b, y)
           swapPlayers(world, a, b)
           const X = teamDisplayName(x, 'MLB'), Y = teamDisplayName(y, 'MLB')
-          let extra = ''
-          if (sweet?.kind === 'pick') { (world.pickOwners ??= {})[pickKey(sweet.pick.year, sweet.pick.round, sweet.pick.orig)] = y; extra = ` + ${pickText(sweet.pick)}(${X} → ${Y})` }
-          else if (sweet?.kind === 'retain') {
-            world.status[a].contract!.retained = { teamId: x, pct: sweet.pct }; (world.retained ??= []).push(a)
-            extra = ` (${X}가 ${pa.name} 연봉의 ${Math.round(sweet.pct * 100)}% 부담)`
-          } else if (sweet?.kind === 'cash') {
-            const cash = world.cash ??= {}; cash[x] = (cash[x] ?? 0) - sweet.amountK; cash[y] = (cash[y] ?? 0) + sweet.amountK
-            extra = ` + 현금 ${Math.round(sweet.amountK / 10)}만 달러(${X} → ${Y})`
-          }
+          const extra = sweet ? applySweet(world, x, y, a, sweet) : ''
           addNews(world, `${X} ↔ ${Y}: ${pa.name} ↔ ${world.players[b].name}${extra}`, 'transfer', false, { tag: '트레이드', refs: refsOf(world, [a, b]) })
           done.push({ a, b }); used.add(x); used.add(y); hit = true
           break
@@ -200,9 +204,12 @@ export function hasVeto(world: World): boolean {
   return !!st.contract?.noTrade || (serviceYears(st) >= VETO_SERVICE && world.year - world.me.teamSince >= VETO_TEAM_YEARS)
 }
 
-function moveByTrade(world: World, swapped: string, to: string): void {
-  leaving(world, world.me.playerId, world.me.teamId); leaving(world, swapped, to)
+function moveByTrade(world: World, swapped: string, to: string, sweet?: Sweet): void {
+  const from = world.me.teamId
+  leaving(world, world.me.playerId, from); leaving(world, swapped, to)
+  const extra = sweet ? applySweet(world, from, to, world.me.playerId, sweet) : ''
   swapPlayers(world, world.me.playerId, swapped)
+  if (extra) addNews(world, `${teamDisplayName(from, 'MLB')} ↔ ${teamDisplayName(to, 'MLB')}: ${world.players[world.me.playerId].name} ↔ ${world.players[swapped].name}${extra}`, 'transfer', false, { tag: '트레이드', refs: refsOf(world, [world.me.playerId, swapped]) })
   world.me.pendingConsent = null; world.me.pendingOffer = null
   retarget(world)
 }
@@ -220,10 +227,19 @@ export function tradeMe(world: World): { to: string; swapped: string; pending?: 
     // 값이 비슷하면(TRADE_MARGIN 안) 맞바꾼다
     const bs = world.clubs[clubKey(y, lv)].filter(b => idle(world, b) && world.status[b].injury === null && sameKind(me, world.players[b]) && !barred(world, b, mine)
       && gap(b) <= TRADE_MARGIN && teamValue(world, mine, b, lv) - teamValue(world, mine, id, lv) >= -TRADE_MARGIN)
-    if (!bs.length) continue
-    const b = bs.reduce((a, c) => (gap(c) > gap(a) || (gap(c) === gap(a) && byId(c, a) < 0) ? c : a))
-    if (hasVeto(world)) { world.me.pendingTrade = { to: y, swapped: b }; return { to: y, swapped: b, pending: true } }
-    moveByTrade(world, b, y)
+    let b: string | undefined, sweet: Sweet | undefined
+    if (bs.length) b = bs.reduce((a, c) => (gap(c) > gap(a) || (gap(c) === gap(a) && byId(c, a) < 0) ? c : a))
+    else { // 상대가 모자라게 보면 내 구단이 지명권·연봉 분담·현금을 얹는다
+      for (const c of world.clubs[clubKey(y, lv)].filter(c => idle(world, c) && world.status[c].injury === null && sameKind(me, world.players[c]) && !barred(world, c, mine)).sort(byId)) {
+        const mineGain = teamValue(world, mine, c, lv) - teamValue(world, mine, id, lv)
+        if (gap(c) <= TRADE_MARGIN) continue
+        const options = sweeteners(world, mine, y, id, lv, gap(c) - TRADE_MARGIN, mineGain + TRADE_MARGIN)
+        if (options.length) { b = c; sweet = options[0]; break }
+      }
+    }
+    if (!b) continue
+    if (hasVeto(world)) { world.me.pendingTrade = { to: y, swapped: b, ...(sweet && { sweet }) }; return { to: y, swapped: b, pending: true } }
+    moveByTrade(world, b, y, sweet)
     return { to: y, swapped: b }
   }
   return null
@@ -237,13 +253,15 @@ export function respondTrade(world: World, accept: boolean): boolean {
   const id = world.me.playerId, lv = world.me.level
   const ok = !world.me.retired && canTradeMe(world) && world.clubs[clubKey(t.to, lv)].includes(t.swapped)
     && idle(world, t.swapped) && world.status[t.swapped].injury === null && sameKind(world.players[id], world.players[t.swapped])
+    && (t.sweet?.kind !== 'pick' || pickOwner(world, t.sweet.pick.year, t.sweet.pick.round, t.sweet.pick.orig) === world.me.teamId)
+    && (t.sweet?.kind !== 'retain' || !world.status[id].contract?.retained)
   // 이미 무산된 트레이드는 거절해도 신뢰를 잃지 않는다
   if (!ok) { addNews(world, '상황이 바뀌어 트레이드가 무산됐습니다', 'transfer', false, { tag: '트레이드' }); return false }
   if (!accept) {
     adjustTrust(world, 'front', NEG_TRUST_VETO); remember(world, 'front', '트레이드를 거부함'); addNews(world, '트레이드를 거부했습니다', 'transfer', false, { tag: '트레이드' })
     return false
   }
-  moveByTrade(world, t.swapped, t.to)
+  moveByTrade(world, t.swapped, t.to, t.sweet)
   addNews(world, `${teamDisplayName(t.to, lv)}로 트레이드됐습니다. 동의했습니다`, 'transfer', true, { tag: '트레이드', bio: `${teamDisplayName(t.to, lv)}로 트레이드` })
   return true
 }

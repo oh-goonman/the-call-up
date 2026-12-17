@@ -120,6 +120,8 @@ export type UsageMod = {                          // 날짜는 모두 absDay
   pen?: number                                     // 이 날까지 불펜(로테이션 제외)
   bullpen?: { role: PenRole; until: number }       // 이 날까지 불펜 보직(마무리·필승조·중간·패전조)
 }
+/** 트레이드에 얹는 것: 지명권·연봉 분담·현금 중 하나 */
+export type TradeSweet = { kind: 'pick'; pick: { year: number; round: number; orig: string } } | { kind: 'retain'; pct: number } | { kind: 'cash'; amountK: number }
 export type PenRole = 'closer' | 'setup' | 'middle' | 'long'
 export type Boost = { rating: Rating | 'all'; mult: number; until: number; uses?: number }
 export type CareerStyle = 'steady' | 'streaky' | 'rebound' | 'bigGame'
@@ -127,7 +129,7 @@ export type MyState = {
   careerStyle?: CareerStyle                // 4축 멘탈. 없거나 옛 값이면 보정 없음(예전 저장)
   playerId: string; teamId: string; level: Level; popularity: number      // 0~100
   teamSince: number                        // 지금 구단에 온 해(10-5 거부권)
-  pendingTrade: { to: string; swapped: string } | null   // 거부권 때문에 동의를 기다리는 트레이드
+  pendingTrade: { to: string; swapped: string; sweet?: TradeSweet } | null   // 거부권 때문에 동의를 기다리는 트레이드
   seasons: SeasonLine[]; awards: string[]
   splits?: SeasonLine[]                    // 내 기록을 연도·구단·레벨별로 나눈 것(예전 저장에는 없음)
   aim?: Goal                                // 새 게임에서 고른 육성 지망. 첫 면담에서 감독이 따져 본다
