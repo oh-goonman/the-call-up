@@ -26,19 +26,19 @@ test('(RF5) 투수에게 타격 훈련, 야수에게 투구 훈련, 부상 중 �
   expect(validateAction(h, { kind: 'rest' })).toBeNull(); expect(validateAction(h, { kind: 'allround' })).toContain('휴식만')
   expect(validateAction(h, { kind: 'fielding', position: 'DH' as never })).not.toBeNull()
 })
-test('타격 훈련: exp contact 4, power 4, eye 3, 피로 +10', () => {
+test('타격 훈련: exp contact 4, power 4, eye 3, 피로 +7', () => {
   const w = newWorld(1)
   applyAction(w, { kind: 'batting' })
-  expect(st(w).exp).toEqual({ contact: 4, power: 4, eye: 3 }); expect(st(w).fatigue).toBe(10)
+  expect(st(w).exp).toEqual({ contact: 4, power: 4, eye: 3 }); expect(st(w).fatigue).toBe(7)
 })
 test('투구·컨디셔닝 훈련 값', () => {
   const p = newWorld(1, pitcherInput)
   applyAction(p, { kind: 'pitching' })
-  expect(st(p).exp).toEqual({ velocity: 3, stuff: 3, movement: 3, control: 3 }); expect(st(p).fatigue).toBe(10)
+  expect(st(p).exp).toEqual({ velocity: 3, stuff: 3, movement: 3, control: 3 }); expect(st(p).fatigue).toBe(7)
   applyAction(p, { kind: 'conditioning' })
-  expect(st(p).exp.stamina).toBe(4); expect(st(p).fatigue).toBe(22)
+  expect(st(p).exp.stamina).toBe(4); expect(st(p).fatigue).toBe(15)
   const h = newWorld(1)
-  applyAction(h, { kind: 'conditioning' }); expect(st(h).exp).toEqual({ speed: 4 }); expect(st(h).fatigue).toBe(12)
+  applyAction(h, { kind: 'conditioning' }); expect(st(h).exp).toEqual({ speed: 4 }); expect(st(h).fatigue).toBe(8)
 })
 test('휴식은 피로 −30, 0 아래로 내려가지 않는다. 피로 상한 100', () => {
   const w = newWorld(1)
@@ -49,7 +49,7 @@ test('수비 훈련은 연습 포지션 숙련도를 올리고 70이 되면 연�
   const w = newWorld(1)
   me(w).posSkill!['2B'] = 69.5; st(w).practice = ['2B']
   applyAction(w, { kind: 'fielding' })
-  expect(st(w).exp).toEqual({ fielding: 4, arm: 2 }); expect(st(w).fatigue).toBe(8)
+  expect(st(w).exp).toEqual({ fielding: 4, arm: 2 }); expect(st(w).fatigue).toBe(6)
   expect(me(w).posSkill!['2B']).toBe(71); expect(st(w).practice).toEqual([])
   expect(w.news.at(-1)!.text).toContain('2루수 포지션 가능')
   st(w).practice = ['LF']

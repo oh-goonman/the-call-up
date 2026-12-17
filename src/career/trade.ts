@@ -102,7 +102,7 @@ function tryPackage(world: World, x: string, y: string): { a: string | null; b: 
   if (teamMode(world, x) !== 'contend' || teamMode(world, y) !== 'rebuild') return null // 우승을 노리는 팀이 리빌딩 팀에서 베테랑을 사 온다
   const free = (id: string) => id !== world.me.playerId && idle(world, id) && world.status[id].injury === null
   const mlbX = world.clubs[clubKey(x, 'MLB')].filter(free).sort(byId), mlbY = world.clubs[clubKey(y, 'MLB')].filter(free).sort(byId)
-  const farm = FARM.flatMap(lv => world.clubs[clubKey(x, lv)].filter(free).map(id => ({ id, cx: prospectValue(world, x, id, lv), cy: prospectValue(world, y, id, lv) })))
+  const farm = FARM.flatMap(lv => world.clubs[clubKey(x, lv)].filter(free).map(id => ({ id, lv, cx: prospectValue(world, x, id, lv), cy: prospectValue(world, y, id, lv) })))
     .filter(f => !barred(world, f.id, y)).sort((s, t) => byId(s.id, t.id))
   if (!farm.length) return null
   const maxCy = Math.max(...farm.map(f => f.cy))
@@ -125,6 +125,8 @@ function tryPackage(world: World, x: string, y: string): { a: string | null; b: 
       if (valX < TRADE_MARGIN || valY + maxCy < TRADE_MARGIN) continue
       for (const f of farm) {
         if (valX - f.cx < TRADE_MARGIN || valY + f.cy < TRADE_MARGIN) continue
+        // 받는 팀 그 레벨에 내보낼 같은 포지션 선수가 있어야 한다
+        if (!replaceable(world, y, world.players[f.id].position, f.lv)) continue
         return { a, b, p: f.id }
       }
     }

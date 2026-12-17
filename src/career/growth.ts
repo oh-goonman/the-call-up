@@ -10,11 +10,11 @@ import { clamp } from '../util'
 
 export const TRAIN_EXP_PER_POINT = 200
 /** 훈련으로 느는 폭은 나이가 들수록 준다. 실제 MLB는 20대 후반이 정점이고 30대에 내려온다. */
-const trainScale = (age: number): number => (age <= 24 ? 1 : age <= 27 ? 0.6 : age <= 30 ? 0.3 : 0.1)
+const trainScale = (age: number): number => (age <= 24 ? 1 : age <= 27 ? 0.8 : age <= 30 ? 0.55 : 0.3)
 
 /** 한 해의 나이 효과(능력치 점수). 30세 이상은 주력·체력·구속이 1.5배 빨리 줄어든다. */
 export function ageDrift(age: number, r: Rating): number {
-  const base = age <= 21 ? 2.0 : age <= 24 ? 1.2 : age <= 27 ? 0.4 : age <= 30 ? -0.2 : age <= 33 ? -1.0 : -2.0
+  const base = age <= 21 ? 2.0 : age <= 24 ? 1.2 : age <= 27 ? 0.4 : age <= 30 ? -0.2 : age <= 33 ? -0.7 : -1.5
   return age >= 30 && (r === 'speed' || r === 'stamina' || r === 'velocity') ? base * 1.5 : base
 }
 

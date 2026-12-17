@@ -31,7 +31,7 @@ test('훈련만 열심히 해도 리그를 압도하지 않고, 30대 중반에�
   const mean = (a: number[]) => a.reduce((s, x) => s + x, 0) / a.length
   expect(mean(peaks)).toBeGreaterThan(58)
   expect(mean(peaks)).toBeLessThan(75)
-  expect(mean(peaks) - mean(late)).toBeGreaterThan(4)
+  expect(mean(peaks) - mean(late)).toBeGreaterThan(2.5)
 })
 
 test('시장 가치와 조정 연봉에는 실제 기록만큼의 상한이 있다', () => {

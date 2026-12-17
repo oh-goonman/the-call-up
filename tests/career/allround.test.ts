@@ -6,11 +6,11 @@ import { newWorld, pitcherInput } from './fixtures'
 
 const st = (w: World) => w.status[w.me.playerId]
 
-test('종합 훈련: 야수는 여섯 능력에 1.5씩, 투수는 다섯 능력에 2씩. 피로 +10', () => {
+test('종합 훈련: 야수는 여섯 능력에 1.5씩, 투수는 다섯 능력에 2씩. 피로 +7', () => {
   const h = newWorld(1)
   applyAction(h, { kind: 'allround' })
   expect(st(h).exp).toEqual({ contact: 1.5, power: 1.5, eye: 1.5, speed: 1.5, fielding: 1.5, arm: 1.5 })
-  expect(st(h).fatigue).toBe(10)
+  expect(st(h).fatigue).toBe(7)
   const p = newWorld(1, pitcherInput)
   applyAction(p, { kind: 'allround' })
   expect(st(p).exp).toEqual({ velocity: 2, stuff: 2, movement: 2, control: 2, stamina: 2 })

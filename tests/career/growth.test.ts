@@ -8,10 +8,10 @@ import { newWorld, pitcherInput, clubPitchers } from './fixtures'
 const fixed = (x: number): Rng => ({ next: () => x, getState: () => 0 })
 
 test('ageDrift: 어릴수록 크고 나이 들수록 음수, 30세 이상 speed는 더 빨리 감소', () => {
-  expect([18, 21, 22, 24, 25, 27, 28, 30, 31, 33, 34, 40].map(a => ageDrift(a, 'contact'))).toEqual([2, 2, 1.2, 1.2, 0.4, 0.4, -0.2, -0.2, -1, -1, -2, -2])
+  expect([18, 21, 22, 24, 25, 27, 28, 30, 31, 33, 34, 40].map(a => ageDrift(a, 'contact'))).toEqual([2, 2, 1.2, 1.2, 0.4, 0.4, -0.2, -0.2, -0.7, -0.7, -1.5, -1.5])
   expect(ageDrift(29, 'speed')).toBe(-0.2)
-  expect(ageDrift(30, 'speed')).toBeCloseTo(-0.3); expect(ageDrift(31, 'stamina')).toBe(-1.5); expect(ageDrift(36, 'velocity')).toBe(-3)
-  expect(ageDrift(36, 'power')).toBe(-2)
+  expect(ageDrift(30, 'speed')).toBeCloseTo(-0.3); expect(ageDrift(31, 'stamina')).toBeCloseTo(-1.05); expect(ageDrift(36, 'velocity')).toBeCloseTo(-2.25)
+  expect(ageDrift(36, 'power')).toBe(-1.5)
   expect(ageDrift(20, 'speed')).toBe(2)
 })
 test('젊을 때 훈련 경험치 300 → 능력치 +1(노이즈 평균), 모든 능력치 20~80', () => {
