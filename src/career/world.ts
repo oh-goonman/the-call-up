@@ -212,6 +212,7 @@ export type World = {
   lastStats?: Record<string, StatLine>     // 지난 시즌 MLB·AAA 기록(선수 정보 창용). 시즌이 넘어갈 때 덮어쓴다
   lastAwards: AwardResult[] | null         // 지난 시즌 시상 결과
   extraPicks: { teamId: string; kind: 'ppi' | 'comp' }[]   // 다음 드래프트의 추가 지명권
+  pickOwners?: Record<string, string>                      // 트레이드로 넘어간 정규 지명권: `연도:라운드:원 구단` → 가진 구단
   cbtPenalty: string[]                     // 사치세 기준을 크게 넘긴 팀(1라운드 순번 하락)
   expandedOut?: Record<string, string>     // 확장 콜업 선수 → 그 때문에 40인에서 밀린 선수
   parks?: Record<string, string>           // 구단별 마지막 MLB 경기장(이동 피로)

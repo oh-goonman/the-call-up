@@ -21,7 +21,7 @@ import { overall } from './overall'
 import { acceptCandidate, declineCandidate, positionCandidates } from './positions'
 import { clubLog, stintLog } from './form'
 import { buildSideFrom, rotationOf } from './lineup'
-import { CORE_SLOTS, EXTRA_SLOTS, HITTER_SLOTS, INFIELD, OUTFIELD, MIN_SALARY_K, MOVE_MIN_GAMES, IDLE_DEMOTE, PITCHER_COUNT, PROMOTE_MIN_GAMES, MLB_PROMOTE_MARGIN, AFL, INTL, OFFSEASON, TRADES_PER_CHECK, UNPLAYED_TRADE_P, SAME_YEAR_TRADE_P, TALK } from './rules'
+import { CORE_SLOTS, EXTRA_SLOTS, HITTER_SLOTS, INFIELD, OUTFIELD, MIN_SALARY_K, MOVE_MIN_GAMES, IDLE_DEMOTE, PITCHER_COUNT, PROMOTE_MIN_GAMES, MLB_PROMOTE_MARGIN, AFL, INTL, OFFSEASON, TRADE_OPEN_WEEK, TRADES_PER_CHECK, UNPLAYED_TRADE_P, SAME_YEAR_TRADE_P, TALK } from './rules'
 import { ruleNews, ruleOf } from './env'
 import { buildSchedule } from './schedule'
 import { finishCampWeek, majorRival, openCamp, openingRoster } from './spring'
@@ -367,7 +367,7 @@ export async function advanceWeek(world: World, decisions: Decisions, train?: ()
   finishCampWeek(world) // 하루씩 치르지 않고 남은 경기(경기 결과는 일정에서 보여 주니 알림은 없다)
   /** 시장: 4주차부터 FA 영입, 윈터미팅부터 트레이드(윈터미팅 주만 여러 건) */
   const market = () => {
-    if (week >= OFFSEASON.meetings) runTrades(world, week === OFFSEASON.meetings ? TRADES_PER_CHECK : 1)
+    if (week >= TRADE_OPEN_WEEK) runTrades(world, week === OFFSEASON.meetings ? TRADES_PER_CHECK : 1)
     withdrawOffers(world, runFreeAgency(world).signed)
   }
 

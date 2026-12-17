@@ -86,8 +86,31 @@ export function intake(world: World, rng: Rng, teamId: string, prospects: Prospe
 
 const namesOf = (world: World): Set<string> => new Set(Object.values(world.players).map(p => p.name))
 
-/** 전체 지명 순번별 팀 id: 1라운드(사치세 팀 하락) → PPI → 보상 → 2라운드부터. */
+export const pickKey = (year: number, round: number, orig: string): string => `${year}:${round}:${orig}`
+export const pickOwner = (world: World, year: number, round: number, orig: string): string => world.pickOwners?.[pickKey(year, round, orig)] ?? orig
+
+/** 다음에 열리는 드래프트의 해. 드래프트는 올스타 휴식 때 열린다(비시즌이면 다음 시즌 7월). */
+export function nextDraftYear(world: World): number {
+  if (world.phase !== 'season') return world.year + 1
+  const allstar = world.schedule.findIndex(d => d.kind === 'allstar')
+  return allstar >= 0 && world.dayIndex >= allstar - 1 ? world.year + 1 : world.year
+}
+
+/** 전체 지명 순번별 팀 id: 1라운드(사치세 팀 하락) → PPI → 보상 → 2라운드부터. 트레이드된 지명권은 가진 팀 이름으로 바뀐다. */
 export function draftSequence(world: World): string[] {
+  const seq = baseSequence(world), order = world.draftOrder
+  const first = [...order].sort((a, b) => key0(world, a) - key0(world, b)), extra = world.extraPicks.length
+  for (const [k, owner] of Object.entries(world.pickOwners ?? {})) {
+    const [y, r, orig] = k.split(':'), round = Number(r)
+    if (Number(y) !== world.year || !order.includes(orig)) continue
+    seq[round === 1 ? first.indexOf(orig) : first.length + extra + (round - 2) * order.length + order.indexOf(orig)] = owner
+  }
+  return seq
+}
+
+const key0 = (world: World, id: string): number => world.draftOrder.indexOf(id) + (world.cbtPenalty.includes(id) ? CBT_PICK_DROP + 0.5 : 0)
+
+function baseSequence(world: World): string[] {
   const order = world.draftOrder
   // +0.5: 내려간 자리에 원래 있던 팀 바로 뒤
   const key = (id: string) => order.indexOf(id) + (world.cbtPenalty.includes(id) ? CBT_PICK_DROP + 0.5 : 0)
@@ -104,6 +127,7 @@ export function runAmateurDraft(world: World): { teamId: string; id: string; pic
   const rng = createRng(hashSeed(world.seed, 'draft', world.year)), usedNames = namesOf(world)
   const sequence = draftSequence(world), total = sequence.length
   world.extraPicks = []; world.cbtPenalty = []
+  for (const k of Object.keys(world.pickOwners ?? {})) if (Number(k.split(':')[0]) <= world.year) delete world.pickOwners![k] // 쓴 지명권은 지운다
   const domestic = weightsOf(true)
   return world.draftOrder.flatMap(teamId => {
     const picks = sequence.flatMap((id, i) => id === teamId ? [i + 1] : [])

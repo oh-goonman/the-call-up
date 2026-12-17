@@ -6,12 +6,13 @@ import { overall } from './overall'
 import { absDay } from './form'
 import { levelPerfBonus, perfBonus } from './perf'
 import { serviceYears, swapPlayers } from './roster'
-import { NEG_TRUST_VETO, OFFSEASON, TRADE_DEADLINE, TRADE_MARGIN, TRADES_PER_CHECK, VETO_SERVICE, VETO_TEAM_YEARS } from './rules'
+import { NEG_TRUST_VETO, PICK_CONTEND_MULT, PICK_REBUILD_MULT, PICK_TRADE_ROUNDS, PICK_VALUE, TRADE_DEADLINE, TRADE_OPEN_WEEK, TRADE_MARGIN, TRADES_PER_CHECK, VETO_SERVICE, VETO_TEAM_YEARS } from './rules'
 import { dateOfDay } from './schedule'
 import { addNews, clubKey, clubOf, worldRng, type World } from './world'
 import { refsOf } from './news'
 import { byId } from '../util'
 import { mlbPct } from './standings'
+import { nextDraftYear, pickKey, pickOwner } from './draft'
 
 const PARTNERS = 3
 const sameKind = (a: Player, b: Player) => (a.position === 'P') === (b.position === 'P') && (a.position === 'P' || a.position === b.position)
@@ -35,8 +36,21 @@ const barred = (world: World, id: string, teamId: string): boolean => {
 }
 const leaving = (world: World, id: string, teamId: string) => { world.status[id].tradedFrom = { team: teamId, at: absDay(world) } }
 
+/** 그 팀이 보는 지명권 값(능력치 점수 단위). 리빌딩 팀은 더 높게 친다. */
+export const pickValue = (world: World, teamId: string, round: number): number =>
+  PICK_VALUE[round - 1] * (teamMode(world, teamId) === 'rebuild' ? PICK_REBUILD_MULT : PICK_CONTEND_MULT)
+
+export type Pick = { year: number; round: number; orig: string }
+/** 팀이 가진 거래 가능한 지명권: 다음 두 번의 드래프트, 1~PICK_TRADE_ROUNDS라운드. */
+export function tradablePicks(world: World, teamId: string): Pick[] {
+  const y0 = nextDraftYear(world)
+  return [y0, y0 + 1].flatMap(year => Array.from({ length: PICK_TRADE_ROUNDS }, (_, i) => i + 1).flatMap(round =>
+    TEAMS.filter(t => pickOwner(world, year, round, t.id) === teamId).map((t): Pick => ({ year, round, orig: t.id }))))
+}
+export const pickText = (p: Pick): string => `${p.year}년 ${p.round}라운드 지명권(${teamDisplayName(p.orig, 'MLB')} 원 소속)`
+
 export function isTradeWindow(world: World): boolean {
-  if (world.phase === 'offseason') return world.offseasonWeek >= OFFSEASON.meetings
+  if (world.phase === 'offseason') return world.offseasonWeek >= TRADE_OPEN_WEEK
   if (world.phase !== 'season') return false
   const d = dateOfDay(world.dayIndex)
   return d.month < TRADE_DEADLINE.month || (d.month === TRADE_DEADLINE.month && d.dom <= TRADE_DEADLINE.day)
@@ -60,15 +74,24 @@ export function runTrades(world: World, max = TRADES_PER_CHECK): { a: string; b:
         const ys = cands(y, lv)
         for (const a of cands(x, lv)) {
           const pa = world.players[a]
-          const b = ys.find(id => {
-            const pb = world.players[id]
-            return sameKind(pa, pb) && !barred(world, a, y) && !barred(world, id, x)
-              && teamValue(world, x, id, lv) - teamValue(world, x, a, lv) >= TRADE_MARGIN && teamValue(world, y, a, lv) - teamValue(world, y, id, lv) >= TRADE_MARGIN
-          })
+          const okPair = (id: string) => sameKind(pa, world.players[id]) && !barred(world, a, y) && !barred(world, id, x)
+          const gainX = (id: string) => teamValue(world, x, id, lv) - teamValue(world, x, a, lv), gainY = (id: string) => teamValue(world, y, a, lv) - teamValue(world, y, id, lv)
+          let pick: Pick | undefined
+          let b = ys.find(id => okPair(id) && gainX(id) >= TRADE_MARGIN && gainY(id) >= TRADE_MARGIN)
+          if (!b) { // 받는 쪽(y)이 모자라면 x가 지명권을 얹는다. x는 선수에서 얻는 이득이 지명권 값보다 TRADE_MARGIN 이상 커야 한다
+            const mine = tradablePicks(world, x)
+            for (const id of ys) {
+              if (!okPair(id) || gainY(id) >= TRADE_MARGIN) continue
+              const enough = mine.filter(p => pickValue(world, y, p.round) >= TRADE_MARGIN - gainY(id) && gainX(id) - pickValue(world, x, p.round) >= TRADE_MARGIN)
+                .sort((p, q) => pickValue(world, y, p.round) - pickValue(world, y, q.round) || p.year - q.year || byId(p.orig, q.orig))
+              if (enough.length) { b = id; pick = enough[0]; break }
+            }
+          }
           if (!b) continue
           leaving(world, a, x); leaving(world, b, y)
           swapPlayers(world, a, b)
-          addNews(world, `${teamDisplayName(x, 'MLB')} ↔ ${teamDisplayName(y, 'MLB')}: ${pa.name} ↔ ${world.players[b].name}`, 'transfer', false, { tag: '트레이드', refs: refsOf(world, [a, b]) })
+          if (pick) (world.pickOwners ??= {})[pickKey(pick.year, pick.round, pick.orig)] = y
+          addNews(world, `${teamDisplayName(x, 'MLB')} ↔ ${teamDisplayName(y, 'MLB')}: ${pa.name} ↔ ${world.players[b].name}${pick ? ` + ${pickText(pick)}(${teamDisplayName(x, 'MLB')} → ${teamDisplayName(y, 'MLB')})` : ''}`, 'transfer', false, { tag: '트레이드', refs: refsOf(world, [a, b]) })
           done.push({ a, b }); used.add(x); used.add(y); hit = true
           break
         }

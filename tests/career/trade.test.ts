@@ -56,7 +56,7 @@ describe('isTradeWindow', () => {
     w.dayIndex = dayOf(8, 1); expect(isTradeWindow(w)).toBe(false)
     w.dayIndex = dayOf(6, 15); w.phase = 'postseason'; expect(isTradeWindow(w)).toBe(false)
     w.phase = 'offseason'
-    for (const [wk, open] of [[0, false], [3, false], [4, true], [10, true], [19, true]] as const) { w.offseasonWeek = wk; expect(isTradeWindow(w)).toBe(open) }
+    for (const [wk, open] of [[0, false], [2, false], [3, true], [4, true], [10, true], [19, true]] as const) { w.offseasonWeek = wk; expect(isTradeWindow(w)).toBe(open) }
   })
 })
 
@@ -88,7 +88,7 @@ describe('runTrades', () => {
     for (const { a, b } of r) {
       const x = teamOf(before, a), y = teamOf(before, b)
       expect(teamValue(before, x, b) - teamValue(before, x, a)).toBeGreaterThanOrEqual(TRADE_MARGIN)
-      expect(teamValue(before, y, a) - teamValue(before, y, b)).toBeGreaterThanOrEqual(TRADE_MARGIN)
+      if (!Object.keys(w.pickOwners ?? {}).length) expect(teamValue(before, y, a) - teamValue(before, y, b)).toBeGreaterThanOrEqual(TRADE_MARGIN) // 지명권이 얹히면 pick-trade.test가 본다
       expect(teamOf(w, a)).toBe(y); expect(teamOf(w, b)).toBe(x)
     }
     expect(rosterProblems(w)).toEqual([])

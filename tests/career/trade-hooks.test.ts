@@ -11,8 +11,8 @@ vi.mock('../../src/career/trade', async orig => {
 beforeEach(() => { calls.n = 0 })
 
 describe('runTrades 호출 지점', () => {
-  it('비시즌에는 윈터미팅 주부터 매주 부른다', async () => {
-    const w = newWorld(); w.phase = 'offseason'; w.offseasonWeek = 3
+  it('비시즌에는 트레이드 창이 열리는 주(3주차)부터 매주 부른다', async () => {
+    const w = newWorld(); w.phase = 'offseason'; w.offseasonWeek = 2
     await nextWeek(w, ruleDecisions); expect(calls.n).toBe(0)
     await nextWeek(w, ruleDecisions); expect(calls.n).toBe(1)
     await nextWeek(w, ruleDecisions); expect(calls.n).toBe(2)

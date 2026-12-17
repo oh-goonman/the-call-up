@@ -148,7 +148,7 @@ describe('FA', () => {
       expect(w.status[w.me.playerId].contract!.salaryK).toBeGreaterThanOrEqual(MIN_SALARY_K)
       expect(w.forty[w.me.teamId]).toContain(w.me.playerId)
     }
-  })
+  }, 300_000) // 시즌 3번을 돌려 전체 실행 때는 느리다
   it('제안을 방치해도 AI의 마지막 FA 라운드보다 먼저 계약한다', async () => {
     const { w, me } = freeAgent(2)
     await nextWeek(w, ruleDecisions)

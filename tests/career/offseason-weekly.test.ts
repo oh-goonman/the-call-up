@@ -3,7 +3,7 @@ import { openDay, resolveItem, runDay } from '../../src/career/agenda'
 import { ruleDecisions } from '../../src/career/decisions'
 import { changeStyle } from '../../src/career/career'
 import { isTradeWindow } from '../../src/career/trade'
-import { OFFSEASON } from '../../src/career/rules'
+import { OFFSEASON, TRADE_OPEN_WEEK } from '../../src/career/rules'
 import { fromJson, toJson } from '../../src/save'
 import type { World } from '../../src/career/world'
 import { newWorld, nextWeek } from './fixtures'
@@ -22,8 +22,8 @@ test('비시즌은 20주이고 한 번에 한 주씩 간다', async () => {
 
 test('트레이드는 윈터미팅 주부터, 스타일은 캠프 전까지', () => {
   const w = offseason()
-  w.offseasonWeek = OFFSEASON.meetings - 1; expect(isTradeWindow(w)).toBe(false)
-  w.offseasonWeek = OFFSEASON.meetings; expect(isTradeWindow(w)).toBe(true)
+  w.offseasonWeek = TRADE_OPEN_WEEK - 1; expect(isTradeWindow(w)).toBe(false)
+  w.offseasonWeek = TRADE_OPEN_WEEK; expect(isTradeWindow(w)).toBe(true)
   w.offseasonWeek = OFFSEASON.camp - 1; expect(changeStyle(w, 's1', 'power').ok).toBe(true)
   w.offseasonWeek = OFFSEASON.camp; expect(changeStyle(w, 's2', 'power').reason).toContain('스프링캠프')
 })

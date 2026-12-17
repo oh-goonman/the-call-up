@@ -66,6 +66,10 @@ export const GM_SWAP_MARGIN = 3
 export const GM_DFA_MARGIN = 6
 export const CLAIM_MARGIN = 2
 export const TRADE_MARGIN = 1.5
+export const PICK_TRADE_ROUNDS = 5           // 트레이드로 주고받는 지명권은 1~5라운드
+export const PICK_VALUE = [3, 1.6, 1, 0.7, 0.5] // 라운드별 지명권 값(능력치 점수 단위)
+export const PICK_REBUILD_MULT = 1.4         // 리빌딩 팀은 지명권을 더 치고, 우승을 노리는 팀은 덜 친다
+export const PICK_CONTEND_MULT = 0.8
 export const TRADES_PER_CHECK = 6
 export const MIN_SALARY_K = 780             // 천 달러 단위. 2022–2026 MLB 노사협약의 2026년 최저 연봉
 export const MINOR_SALARY_K = 60
@@ -244,6 +248,7 @@ export const ASK = {
 }
 
 // ---- 비시즌 (주 번호는 0부터) ----
+export const TRADE_OPEN_WEEK = 3 // 비시즌 트레이드 시작 주: 답 없는 선택이 확정된 다음 주(FA 시장 직전). 현실은 월드시리즈 직후
 export const OFFSEASON = {
   weeks: 20, meetings: 4, winter: 10, camp: 14, rules: 13,       // 윈터미팅, 1월, 스프링캠프 시작 주, 사무국의 규칙 변경 통보 주(캠프 바로 앞)
   faDue: [6, 9] as const,                              // FA 첫 제안의 마감 주
