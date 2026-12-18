@@ -9,7 +9,7 @@ import type { LlmSettings } from '../../llm/settings'
 import { keysOf } from '../../util'
 
 const TASK_KO: Record<TaskKind, string> = { manager: '감독', front: '프런트', medical: '메디컬', media: '미디어·팬' }
-const WHO_KO: Record<Provider | 'rules', string> = { gemini: 'Gemini', local: '로컬 7B', rules: '규칙' }
+const WHO_KO: Record<Provider | 'rules', string> = { gemini: 'Gemini', local: '로컬 모델', rules: '규칙' }
 
 let draft: LlmSettings | null = null
 function llmPanel(ctx: Ctx): HTMLElement {
@@ -17,7 +17,14 @@ function llmPanel(ctx: Ctx): HTMLElement {
   const status = h('p', { className: 'note' })
   const text = (label: string, get: () => string, set: (v: string) => void, type = 'text') =>
     h('label', { className: 'field' }, h('span', {}, label), h('input', { type, value: get(), autocomplete: 'off', oninput: (e: Event) => set((e.target as HTMLInputElement).value) }))
-  const ping = (p: Provider) => async () => { status.textContent = '확인 중…'; status.textContent = (await ctx.router.ping(p)) ?? `${WHO_KO[p]}: 연결됐습니다` }
+  let checking = false
+  const ping = (p: Provider) => async () => {
+    if (checking) return
+    checking = true
+    status.textContent = p === 'local' ? '로컬 모델의 추론 응답을 확인 중… 첫 로딩과 추론으로 최대 3분 걸릴 수 있습니다.' : '확인 중…'
+    try { status.textContent = (await ctx.router.ping(p)) ?? `${WHO_KO[p]}: 연결됐습니다` }
+    finally { checking = false }
+  }
   return h('section', {}, h('h3', {}, 'LLM'),
     h('label', {}, h('input', { type: 'checkbox', checked: d.enabled, onchange: (e: Event) => { d.enabled = (e.target as HTMLInputElement).checked } }), ' LLM 사용(끄면 모든 결정이 규칙으로 처리됩니다)'),
     ...TASKS.map(t => h('div', { className: 'field' }, h('span', {}, `${TASK_KO[t]} 담당`),

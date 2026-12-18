@@ -134,6 +134,20 @@ ollama serve
 
 게임 설정에서 **Ollama 주소**를 `http://localhost:11434`로, **Ollama 모델**을 준비한 모델 이름으로 지정합니다. 설정을 저장한 뒤 **로컬 연결 확인(저장한 설정)**으로 확인합니다.
 
+로컬 요청은 추론을 켜서 실행하며, 연결 확인도 실제 모델 응답을 기다립니다. 첫 모델 로딩과 추론을 포함해 최대 3분을 허용합니다.
+
+Intel Arc 내장 GPU가 있어도 Ollama가 기본 설정에서 이를 제외하고 CPU로만 실행할 수 있습니다. 응답이 느리면 `ollama ps`의 `PROCESSOR` 열을 확인하세요. CPU로 표시된다면 Ollama 트레이 앱을 완전히 종료한 뒤 PowerShell에서 아래 설정으로 다시 실행합니다.
+
+```powershell
+[Environment]::SetEnvironmentVariable('OLLAMA_IGPU_ENABLE', '1', 'User')
+$env:OLLAMA_IGPU_ENABLE = '1'
+$env:OLLAMA_VULKAN = '1'
+$env:OLLAMA_ORIGINS = 'http://localhost:5173'
+ollama serve
+```
+
+첫 요청 후 `ollama ps`에서 GPU 사용을 확인합니다. 이미 실행 중인 서버에는 환경 변수 변경이 적용되지 않으므로 반드시 재시작해야 합니다.
+
 Gemini 담당 작업은 호출 실패나 응답 검증 실패 시 로컬 모델을 시도하고, 사용할 수 있는 모델 응답이 없으면 규칙 기반 처리로 이어집니다.
 
 ## 저장과 백업
