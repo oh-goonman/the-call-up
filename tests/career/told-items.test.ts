@@ -38,3 +38,17 @@ test('빠르게 넘기는 동안 온 통보도 일정 항목으로 남는다', a
   await fastAgenda(w, 'week', D)
   expect(coachWord(w.agenda)).toHaveLength(1)
 })
+
+test('훈련을 고른 뒤 빠르게 넘겨도 그 훈련에서 나온 통보가 남는다', async () => {
+  const w = newWorld(1)
+  for (let i = 0; i < 150 && !(dayBrief(w).game && !dayBrief(w).injury); i++) await stepDay(w, { kind: 'rest' }, D, { fast: true })
+  for (const item of (await openDay(w, D)).items) if (isWelcome(item)) item.done = true
+  delete w.me.debut
+  delete w.agenda
+  nearly(w)
+  await openDay(w, D)
+  while (currentItem(w)!.kind !== 'training') resolveItem(w, currentItem(w)!.id, 'ok')
+  await chooseTraining(w, { kind: 'fielding', position: '3B' })
+  await fastAgenda(w, 'week', D)
+  expect(coachWord(w.agenda)).toHaveLength(1)
+})

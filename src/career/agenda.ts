@@ -27,6 +27,8 @@ export type AgendaKind = 'meeting' | 'training' | 'game' | 'notice' | 'position'
 export type AgendaItem = { id: string; kind: AgendaKind; from?: NpcRole; title: string; text: string; done: boolean; ref?: string; roster?: RosterLine[]; groups?: NewsGroup[] }
 export type Agenda = {
   year: number; dayIndex: number; stage: 'morning' | 'evening'; planned: boolean; items: AgendaItem[]
+  trained?: true // action의 훈련을 고를 때 이미 적용했다(피로가 바로 보이게). 하루를 진행할 때 다시 적용하지 않는다
+  told?: CareerEvent[] // 훈련을 미리 적용하면서 나온 통보. 하루를 마칠 때 저녁 일정에 넣는다
   action: MyAction | null; call: ManagerCall | null; side: SideSnapshot | null; side2?: SideSnapshot; report: DayReport | null
   intl?: number // 대표팀 대회·AFL 일정이면 며칠째(0부터)
   week?: number // 비시즌 일정이면 몇 주째(0부터)
@@ -317,10 +319,11 @@ export function currentItem(world: World): AgendaItem | null {
 export async function chooseTraining(world: World, action: MyAction): Promise<void> {
   const item = currentItem(world)
   if (item?.kind !== 'training') throw new Error('지금은 훈련을 고를 수 없습니다')
-  const why = validateAction(world, action)
-  if (why) throw new Error(why)
   const a = world.agenda!
-  a.action = action; item.done = true
+  const before = new Set(world.news)
+  applyAction(world, action) // 못 하는 훈련이면 여기서 던진다
+  a.told = withTold(world, before, [])
+  a.action = action; a.trained = true; item.done = true
 }
 
 export function resolveItem(world: World, id: string, answer: string): void {
@@ -409,12 +412,12 @@ export async function runDay(world: World, decisions: Decisions, wholeWeek = fal
     return dropEchoes(world, events.filter(e => !isItemEvent(e)))
   }
   const action: MyAction = a.action ?? { kind: 'rest' }
-  const { report, events: happened } = a.intl !== undefined ? await stepIntlDay(world, action, decisions, { call: a.call, mySide: a.side })
-    : await stepDay(world, action, decisions, { prepared: { call: a.call, mySide: a.side, mySide2: a.side2 } })
+  const { report, events: happened } = a.intl !== undefined ? await stepIntlDay(world, action, decisions, { call: a.call, mySide: a.side, trained: a.trained })
+    : await stepDay(world, action, decisions, { trained: a.trained, prepared: { call: a.call, mySide: a.side, mySide2: a.side2 } })
   a.stage = 'evening'; a.report = report
   // 저녁에 같은 종류의 대기 상태가 새로 생겨도 아침 항목이 되살아나지 않게
   for (const i of a.items) i.done = true
-  const events = withTold(world, before, happened)
+  const events = withTold(world, before, [...(a.told ?? []), ...happened])
   a.items.push(...itemsFromEvents(world, events))
   return events.filter(e => !isItemEvent(e))
 }
@@ -452,9 +455,9 @@ export async function fastAgenda(world: World, mode: FastMode, decisions: Decisi
   delete world.agenda
   const before = new Set(world.news)
   let r
-  try { r = await fastForward(world, mode, decisions) } catch (e) { if (morning) world.agenda = morning; throw e } // 실패하면 아침 일정을 되돌린다
+  try { r = await fastForward(world, mode, decisions, morning?.stage === 'morning' && morning.trained ? morning.action! : undefined) } catch (e) { if (morning) world.agenda = morning; throw e } // 실패하면 아침 일정을 되돌린다
   const { days, stoppedFor, events } = r
-  const all = withTold(world, before, events) // 건너뛴 날에 온 통보도 남긴다
+  const all = withTold(world, before, [...(morning?.stage === 'morning' ? morning.told ?? [] : []), ...events]) // 건너뛴 날에 온 통보도 남긴다
   const items = stopEvent(events) || all.length > events.length ? itemsFromEvents(world, all) : []
   if (items.length) world.agenda = { year: world.year, dayIndex: world.dayIndex - 1, stage: 'evening', planned: true, items, action: null, call: null, side: null, report: null }
   // told: 일정 항목이 일러 주는 일. 같은 소식을 알림에 또 띄우지 않는다

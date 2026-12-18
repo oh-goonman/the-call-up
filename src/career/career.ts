@@ -300,13 +300,13 @@ function endPostseason(world: World, note: Note, events: CareerEvent[]): void {
 
 
 /** 하루를 진행하고, 이동한 선수의 등번호를 정리한다 */
-export async function stepDay(world: World, action: MyAction, decisions: Decisions, o: { fast?: boolean; prepared?: Prepared } = {}): Promise<StepResult> {
+export async function stepDay(world: World, action: MyAction, decisions: Decisions, o: { fast?: boolean; prepared?: Prepared; trained?: boolean } = {}): Promise<StepResult> {
   const r = await stepDayInner(world, action, decisions, o)
   fixNumbers(world)
   return r
 }
 
-async function stepDayInner(world: World, action: MyAction, decisions: Decisions, o: { fast?: boolean; prepared?: Prepared }): Promise<StepResult> {
+async function stepDayInner(world: World, action: MyAction, decisions: Decisions, o: { fast?: boolean; prepared?: Prepared; trained?: boolean }): Promise<StepResult> {
   const events: CareerEvent[] = []
   const me = world.me
   if (me.retired) return { report: null, events }
@@ -323,7 +323,7 @@ async function stepDayInner(world: World, action: MyAction, decisions: Decisions
       return { report: null, events }
     }
   }
-  const why = validateAction(world, action)
+  const why = o.trained ? null : validateAction(world, action)
   if (why) throw new Error(why)
   const status = () => world.status[me.playerId]
   const startClub = clubKey(me.teamId, me.level)
@@ -334,7 +334,7 @@ async function stepDayInner(world: World, action: MyAction, decisions: Decisions
   else if (action.kind === 'rest') { if (!status().injury) adjustTrust(world, 'coach', -0.2) }
   else adjustTrust(world, 'coach', 0.2)
   const hadInjury = status().injury !== null
-  applyAction(world, action)
+  if (!o.trained) applyAction(world, action)
   if (!free) trainingHurt(world, action, world.dayIndex)
 
   let report: DayReport | null = null, halfTime = false, allStar: MyGameReport | null = null
@@ -400,7 +400,7 @@ async function stepDayInner(world: World, action: MyAction, decisions: Decisions
 }
 
 /** 한 번에 최대 400일. 매일의 행동은 routine(경기 있는 날 gameDay, 없는 날 offDay, 부상 중이면 휴식). */
-export async function fastForward(world: World, mode: FastMode, decisions: Decisions): Promise<{ days: number; stoppedFor: CareerEvent['kind'] | 'done'; events: CareerEvent[] }> {
+export async function fastForward(world: World, mode: FastMode, decisions: Decisions, trained?: MyAction): Promise<{ days: number; stoppedFor: CareerEvent['kind'] | 'done'; events: CareerEvent[] }> {
   let days = 0
   let events: CareerEvent[] = [] // 마지막으로 진행한 날의 것
   const startPhase = world.phase // seasonEnd: 정규시즌이면 포스트시즌 진입까지, 포스트시즌이면 비시즌까지
@@ -411,7 +411,9 @@ export async function fastForward(world: World, mode: FastMode, decisions: Decis
     const hasGame = todaysGame(world) !== null
     let action: MyAction = world.status[world.me.playerId].injury ? { kind: 'rest' } : hasGame ? world.me.routine.gameDay : world.me.routine.offDay
     if (world.status[world.me.playerId].fatigue >= AUTO_REST_FATIGUE || validateAction(world, action) !== null) action = { kind: 'rest' }
-    ;({ events } = await stepDay(world, action, decisions, { fast: true }))
+    // 첫날에 이미 고른 훈련이 있으면 그것을 한 번만 쓴다
+    const done = days === 0 && trained !== undefined
+    ;({ events } = await stepDay(world, done ? trained : action, decisions, { fast: true, trained: done }))
     days++
     if (days % 7 === 0) await new Promise(r => setTimeout(r)) // 브라우저가 화면을 그릴 틈을 준다
     const ev = stopEvent(events)
