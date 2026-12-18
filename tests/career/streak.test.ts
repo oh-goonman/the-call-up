@@ -33,6 +33,10 @@ test('잘 치면 오르고 못 치면 내린다. 기준은 리그가 아니라 �
   expect(after(season(30), bat(4, 1))).toBeGreaterThan(0)
   expect(after(season(80), bat(4, 1))).toBeLessThan(0)
 })
+test('잘 친 경기 하나(홈런 포함 2안타)만으로는 보통에서 벗어나지 않는다', () => {
+  expect(streakOf({ form: after(season(50), bat(4, 2, 1)) })).toBe(0)
+  expect(streakOf({ form: after(season(50), bat(4, 2, 1), after(season(50), bat(4, 2, 1))) })).toBeGreaterThan(0) // 이어지면 오른다
+})
 test('투수는 덜 맞으면 오르고 많이 맞으면 내린다', () => {
   expect(after(season(50, pitcherInput), pit(20, 1))).toBeGreaterThan(0)
   expect(after(season(50, pitcherInput), pit(20, 10, 2))).toBeLessThan(0)
