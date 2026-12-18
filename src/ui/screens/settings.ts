@@ -63,6 +63,7 @@ export function renderSettings(ctx: Ctx): HTMLElement {
         document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 10_000) // 바로 해제하면 일부 브라우저에서 다운로드가 취소된다
       } }, '파일로 내보내기'),
       h('button', { disabled: ctx.ui.busy, onclick: () => pick.click() }, '파일 불러오기'), pick,
+      w && h('button', { disabled: ctx.ui.busy, onclick: () => { w.me.tour = true; ctx.ui.tour = 0; ctx.refresh() } }, '화면 안내 다시 보기'),
       h('button', { disabled: ctx.ui.busy, onclick: () => ctx.go('start') }, '처음 화면으로')),
     llmPanel(ctx))
 }

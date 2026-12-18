@@ -25,9 +25,10 @@ import { renderRecords } from './screens/records'
 import { renderSettings } from './screens/settings'
 import { renderStart } from './screens/start'
 import { hideTip, installTips } from './tooltip'
+import { TOUR, tourBox } from './tour'
 
 export type Screen = 'start' | 'create' | 'day' | 'schedule' | 'records' | 'league' | 'roster' | 'market' | 'agent' | 'inbox' | 'onboard' | 'settings'
-export type UiState = { screen: Screen; message: string; busy: boolean; lastEvents: CareerEvent[]; stopNote: string; selected: MyAction | null; viewing?: string; unseen?: string; marketTab?: 'mine' | 'fa' | 'payroll'; inboxTab?: 'mine' | 'market' | 'office'; rosterTab?: 'mine' | 'forty'; rosterSort?: { col: number; dir: 1 | -1 }; contract?: string; clubView?: boolean; fieldingPos?: FieldPosition }
+export type UiState = { screen: Screen; message: string; busy: boolean; lastEvents: CareerEvent[]; stopNote: string; selected: MyAction | null; viewing?: string; unseen?: string; marketTab?: 'mine' | 'fa' | 'payroll'; inboxTab?: 'mine' | 'market' | 'office'; tour?: number; rosterTab?: 'mine' | 'forty'; rosterSort?: { col: number; dir: 1 | -1 }; contract?: string; clubView?: boolean; fieldingPos?: FieldPosition }
 export type Ctx = {
   world: World | null; store: KeyValueStore; ui: UiState
   go(screen: Screen): void; refresh(): void; say(message: string): void; setWorld(w: World | null): void
@@ -56,19 +57,27 @@ export function mountApp(root: HTMLElement, store: KeyValueStore): void {
     hideTip() // 가리키던 요소가 사라진다
     root.replaceChildren()
     const ctx = ctxOf()
+    // 화면 안내 중에는 안내하는 탭을 띄우고 화면 조작을 막는다
+    const touring = !!world?.me.tour && !['start', 'onboard', 'create'].includes(ui.screen), step = ui.tour ?? 0
+    if (touring) ui.screen = TOUR[step].screen
     if (ui.screen === 'start') root.append(renderStart(ctx))
     else if (ui.screen === 'onboard') root.append(renderOnboard(ctx))
     else if (ui.screen === 'create') root.append(renderCreate(ctx))
     else if (world || ui.screen === 'settings') { // 설정은 월드 없이도 연다
       if (world) {
-        if (markRead(world, ui.screen, ui.inboxTab ?? 'mine')) void autosave()
+        if (!touring && markRead(world, ui.screen, ui.inboxTab ?? 'mine')) void autosave() // 안내로 지나간 탭은 읽은 것으로 치지 않는다
         const count: Partial<Record<Screen, number>> = unread(world)
-        root.append(h('nav', {}, ...TABS.map(([s, label]) => h('button', { className: s === ui.screen ? 'tab on' : 'tab', disabled: ui.busy, onclick: () => go(s) }, label,
+        root.append(h('nav', {}, ...TABS.map(([s, label]) => h('button', { className: s === ui.screen ? 'tab on' : 'tab', disabled: ui.busy || touring, onclick: () => go(s) }, label,
           count[s] ? h('span', { className: 'badge', 'aria-label': `새 알림 ${count[s]}건` }, count[s]! > 99 ? '99+' : String(count[s])) : null))))
       }
       const body = { day: renderDay, schedule: renderSchedule, records: renderRecords, league: renderLeague, roster: renderRoster, market: renderMarket, agent: renderAgent,
         inbox: renderInbox, settings: renderSettings }[ui.screen]
-      root.append(body(ctx))
+      const main = body(ctx)
+      main.inert = touring
+      root.append(main)
+      if (touring) root.append(tourBox(step, n => { ui.tour = n; render() }, () => {
+        delete world!.me.tour; ui.tour = undefined; ui.screen = 'day'; render(); void autosave()
+      }))
     }
     if (ui.message) root.append(h('p', { className: 'msg', role: 'status' }, ui.message))
   }

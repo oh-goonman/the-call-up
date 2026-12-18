@@ -161,6 +161,7 @@ export type MyState = {
   talks: Talk[]
   earningsK: number
   debut?: true                              // 새 게임의 첫 아침: 입단식과 면담을 한다
+  tour?: true                               // 화면 안내를 아직 보지 않았다(입단식 전에 보여 준다)
   metTeam?: string                          // 감독 면담을 한 구단
   peak?: Level                             // 지금까지 가장 높이 오른 레벨(첫 승격만 약력에)
   injuries?: InjuryRecord[]                // 부상 이력(기록 화면)

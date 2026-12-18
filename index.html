@@ -241,6 +241,10 @@
       .versus h5 { margin: 0 0 6px; font-size: 14px }
       .versus p { margin: 2px 0 }
       .numgrid { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 4px; margin: 8px 0 }
+      .tour { position: fixed; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 20; width: min(560px, calc(100vw - 24px)); max-height: 45vh; overflow: auto; box-sizing: border-box; background: #fff; border: 2px solid var(--blue-600); border-radius: 12px; padding: 12px 16px; box-shadow: 0 8px 24px rgba(0,0,0,.25) }
+      .tour h3 { margin: 0 0 6px }
+      .tour p { margin: 4px 0 }
+      body:has(.tour) { padding-bottom: 45vh }
       .numgrid button { padding: 6px 0 }
       .numgrid button.on { background: var(--blue-600); border-color: var(--blue-600); color: #fff; font-weight: 700 }
       .numgrid button[aria-disabled=true] { opacity: .4; cursor: not-allowed }
