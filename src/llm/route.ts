@@ -24,7 +24,7 @@ const PING: LlmRequest = { system: '연결 확인입니다. 스키마대로 답�
 export function createRouter(settings: () => LlmSettings, deps: Deps = {}): Router {
   const now = deps.now ?? Date.now
   const sleep = deps.sleep ?? ((ms: number) => new Promise<void>(r => setTimeout(r, ms)))
-  const timeoutMs = deps.timeoutMs ?? 30_000
+  const timeoutFor = (p: Provider) => deps.timeoutMs ?? (p === 'local' ? 180_000 : 30_000)
   const fetchFn: FetchLike = deps.fetch ?? ((u, i) => globalThis.fetch(u, i) as ReturnType<FetchLike>)
   let lastGemini = -Infinity, geminiUntil = -Infinity
 
@@ -34,11 +34,11 @@ export function createRouter(settings: () => LlmSettings, deps: Deps = {}): Rout
     return deps.local ?? createOllama({ baseUrl: s.ollamaUrl, model: s.ollamaModel, fetch: fetchFn })
   }
 
-  /** 시간 제한을 걸어 부른다. 클라이언트가 signal을 무시해도 timeoutMs 뒤에는 끝난다. */
-  async function call(c: LlmClient, req: LlmRequest): Promise<unknown> {
+  /** 로컬 추론에는 최대 3분을 허용한다. signal을 무시하는 클라이언트도 제한한다. */
+  async function call(p: Provider, c: LlmClient, req: LlmRequest): Promise<unknown> {
     const ac = new AbortController()
     let timer: ReturnType<typeof setTimeout> | undefined
-    const limit = new Promise<never>((_, rej) => { timer = setTimeout(() => { ac.abort(); rej(new LlmError('timeout', '시간이 초과됐습니다')) }, timeoutMs) })
+    const limit = new Promise<never>((_, rej) => { timer = setTimeout(() => { ac.abort(); rej(new LlmError('timeout', '시간이 초과됐습니다')) }, timeoutFor(p)) })
     try { return await Promise.race([c(req, ac.signal), limit]) } finally { clearTimeout(timer) }
   }
 
@@ -48,7 +48,7 @@ export function createRouter(settings: () => LlmSettings, deps: Deps = {}): Rout
       if (wait > 0) await sleep(wait)
       lastGemini = now()
     }
-    try { return await call(c, req) } catch (e) {
+    try { return await call(p, c, req) } catch (e) {
       if (p === 'gemini' && e instanceof LlmError && e.kind === 'rate') geminiUntil = now() + (e.retryAfterMs ?? 60_000)
       throw e
     }
@@ -74,7 +74,7 @@ export function createRouter(settings: () => LlmSettings, deps: Deps = {}): Rout
     async ping(provider) {
       const c = client(provider)
       if (!c) return 'Gemini 키가 없습니다'
-      try { await call(c, PING); return null } catch (e) {
+      try { await call(provider, c, PING); return null } catch (e) {
         if (!(e instanceof LlmError)) return '알 수 없는 오류'
         return e.kind === 'bad' && e.message ? e.message : REASON[e.kind] // HTTP 상태 코드를 그대로 보여 준다
       }

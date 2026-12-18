@@ -1,3 +1,4 @@
+import { vi } from 'vitest'
 import { createRouter } from '../../src/llm/route'
 import { DEFAULT_SETTINGS, type LlmSettings } from '../../src/llm/settings'
 import { LlmError, type LlmClient, type LlmRequest } from '../../src/llm/types'
@@ -53,6 +54,26 @@ test('무응답은 timeoutMs 뒤 끊긴다', async () => {
   const hang: LlmClient = (_r, signal) => new Promise(() => { signal?.addEventListener('abort', () => { aborted = true }) })
   expect(await createRouter(() => S({ assign: { ...DEFAULT_SETTINGS.assign, front: 'local' } }), { local: hang, timeoutMs: 20 }).ask('front', req, parse)).toBeNull()
   expect(aborted).toBe(true)
+})
+
+test('로컬 추론은 30초가 지나도 기다리며 3분에 중단한다', async () => {
+  vi.useFakeTimers()
+  try {
+    let aborted = false, finished = false
+    const hang: LlmClient = (_r, signal) => new Promise(() => {
+      signal?.addEventListener('abort', () => { aborted = true })
+    })
+    const result = createRouter(() => S(), { local: hang }).ping('local').then(value => {
+      finished = true
+      return value
+    })
+    await vi.advanceTimersByTimeAsync(30_000)
+    expect(finished).toBe(false)
+    expect(aborted).toBe(false)
+    await vi.advanceTimersByTimeAsync(150_000)
+    expect(await result).toBe('시간이 초과됐습니다')
+    expect(aborted).toBe(true)
+  } finally { vi.useRealTimers() }
 })
 test('gemini 호출 간격이 geminiMinIntervalMs보다 짧으면 sleep한다', async () => {
   const c = clock(), slept: number[] = []
