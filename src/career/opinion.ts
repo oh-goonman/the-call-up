@@ -1,6 +1,6 @@
 import { npcOf, type NpcRole } from '../npc/state'
 import { absDay, benchStreak, clubLog } from './form'
-import { evalBonus, headline } from './perf'
+import { evalBonus } from './perf'
 import { RATING_KO } from './decisions'
 import { POSITION_KO, TALK } from './rules'
 import { optionsLeft } from './roster'
@@ -49,9 +49,9 @@ function usage(world: World): string {
   if (bench >= TALK.benched.streak) return `${bench}경기째 벤치에 두게 됐습니다. 준비는 해 두세요.`
   // 면담과 같은 기준을 써서 말이 어긋나지 않게 한다
   const form = formTalk(world)
-  if (form) return `${form.facts}. ${FORM[form.topic]}`
+  if (form) return FORM[form.topic]
   const tech = techTalk(world)
-  if (tech) return `${tech.facts}. ${TECH[String(tech.ctx!.rating)]}`
+  if (tech) return TECH[String(tech.ctx!.rating)]
   const pos = st.practice[0]
   if (pos) return `${POSITION_KO[pos]} 연습은 계속 지켜보고 있습니다.`
   const share = (ok: (e: (typeof log)[number]) => boolean) => log.filter(ok).length / log.length
@@ -83,9 +83,8 @@ function training(world: World): string {
   return `다음 과제는 ${RATING_KO[weak]}입니다.`
 }
 
-/** 프런트: FA, 이적 요청, 협상, 계약, 옵션, 올 시즌 성적(−4~4, 표본이 작으면 0), 인기 순 */
+/** 프런트: FA, 이적 요청, 협상, 계약, 옵션, 올 시즌 성적(−4~4, 표본이 작으면 0), 인기 순. 한마디에는 근거 기록을 붙이지 않는다 */
 function outlook(world: World): string {
-  const basis = headline(world, world.me.playerId), cite = (line: string) => (basis ? `${line} (${basis})` : line)
   const { me } = world, st = world.status[me.playerId]
   if (me.freeAgent) return '계약이 끝난 선수라 지금은 드릴 말씀이 없습니다.'
   if (me.tradeRequest && me.tradeRequest.until >= absDay(world)) return '이적 요청은 알고 있습니다. 조건이 맞는 곳을 살펴보겠습니다.'
@@ -93,10 +92,10 @@ function outlook(world: World): string {
   if (st.contract && !st.contract.minor && st.contract.yearsLeft === 1) return '계약 마지막 해입니다. 올해를 지켜보고 판단하겠습니다.'
   if (world.forty[me.teamId].includes(me.playerId) && optionsLeft(st) <= 1) return '옵션이 얼마 남지 않아 곧 자리를 정해야 합니다.'
   const score = evalBonus(world)
-  if (score >= 2) return cite(me.level === 'MLB' ? '성적은 몸값 이상을 해 주고 있습니다.' : '성적만 보면 위 레벨에서도 통할 수 있다고 봅니다.')
-  if (score >= 1) return cite('올 시즌 성적은 기대 이상입니다.')
-  if (score <= -2) return cite('지금 성적이 이어지면 자리를 장담하기 어렵습니다.')
-  if (score <= -1) return cite('성적이 기대에는 조금 못 미칩니다.')
+  if (score >= 2) return me.level === 'MLB' ? '성적은 몸값 이상을 해 주고 있습니다.' : '성적만 보면 위 레벨에서도 통할 수 있다고 봅니다.'
+  if (score >= 1) return '올 시즌 성적은 기대 이상입니다.'
+  if (score <= -2) return '지금 성적이 이어지면 자리를 장담하기 어렵습니다.'
+  if (score <= -1) return '성적이 기대에는 조금 못 미칩니다.'
   if (me.popularity >= POPULAR) return '팬들의 관심이 큰 선수라 구단도 신경 쓰고 있습니다.'
   return '성적은 지금 레벨에서 더 지켜보려 합니다.'
 }
