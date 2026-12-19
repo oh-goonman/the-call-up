@@ -41,6 +41,7 @@ import { protectProspects, returnRule5, runRule5 } from './rule5'
 import { dfa, settleWaivers } from './waivers'
 import { addToForty, canSendDown, optionsLeft, syncForty, recallWait, recordOption, optionLimitReached } from './roster'
 import { announceAwards } from './awards'
+import { bodyCheck } from './career'
 import { fromRole, noteInto, moveNews, ownerMap, playerLabel, postByClub, type Note } from './news'
 import { addNews, clubKey, freshStatus, worldRng, type World } from './world'
 
@@ -538,7 +539,9 @@ async function advanceWeekInner(world: World, decisions: Decisions, train?: () =
   if (week === OFFSEASON.rules) { const e = ruleOf(world.seed, world.year + 1).event; if (e) { const text = ruleNews(e, world.year + 1); addNews(world, text, 'office', false,
     { title: `${world.year + 1}시즌 경기 환경 지침 통보` }); events.push({ kind: 'news', text }) } } // 다음 시즌부터 적용된다
   if (week === OFFSEASON.camp && !world.me.campDay) openCamp(world)
+  const hurtBefore = !!world.status[world.me.playerId].injury
   finishCampWeek(world) // 하루씩 치르지 않고 남은 경기(경기 결과는 일정에서 보여 주니 알림은 없다)
+  await bodyCheck(world, decisions, hurtBefore, note, events)
 
   if (week === 0) {
     note('news', `${world.year}년 시상식이 끝났습니다`); notMine(events)

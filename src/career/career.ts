@@ -74,7 +74,7 @@ export function todaysGames(w: World): { g: ScheduledGame; makeup: boolean }[] {
   ]
   if (w.phase === 'postseason' && w.me.level === 'MLB' && w.postseason && w.postseason.round !== 'done') {
     const s = w.postseason.series.find(x => x.round === w.postseason!.round && x.winner === null && (x.high === w.me.teamId || x.low === w.me.teamId))
-    return s ? [{ g: { level: 'MLB', ...seriesGame(s) }, makeup: false }] : []
+    return s && !s.rest ? [{ g: { level: 'MLB', ...seriesGame(s) }, makeup: false }] : []
   }
   return []
 }

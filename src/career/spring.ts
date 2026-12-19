@@ -5,6 +5,7 @@ import { defaultPlan } from '../sim/plan'
 import type { Rng } from '../sim/rng'
 import type { Player } from '../sim/types'
 import { INDOOR } from '../sim/weather'
+import { aiCampHurt, inGameHurt } from './day'
 import { replaceable } from './freeagents'
 import { buildSide, rotationOf } from './lineup'
 import { hitterValue, overall, pitcherValue } from './overall'
@@ -26,8 +27,13 @@ export function majorRival(world: World): Player | null {
 
 /** 내가 뛰는 캠프. 40인과 실력이 비슷한 AA·AAA(초청선수)는 메이저 캠프. FA·부상이면 null */
 export function campOf(world: World): Level | null {
-  const id = world.me.playerId, st = world.status[id], level = world.me.level
-  if (world.me.retired || world.me.freeAgent || st.il || st.injury) return null
+  const st = world.status[world.me.playerId]
+  return world.me.retired || world.me.freeAgent || st.il || st.injury ? null : campSeat(world)
+}
+
+/** 몸 상태를 보지 않은 내 캠프 자리. 캠프 주 중간에 다쳐도 남은 경기를 치른다 */
+function campSeat(world: World): Level {
+  const id = world.me.playerId, level = world.me.level
   if (world.me.camp?.cut.includes(id)) return level === 'MLB' ? 'AAA' : level
   if (world.me.camp?.list.includes(id)) return 'MLB'
   if (level === 'MLB' || world.forty[world.me.teamId].includes(id)) return 'MLB'
@@ -119,8 +125,16 @@ function campGame(world: World, level: Level, squad: boolean, rng: Rng) {
   const [mineIds, otherIds] = squad ? squads(world, level) : [level === 'MLB' ? camp.list : [...new Set([...world.clubs[clubKey(team, level)], ...(camp.cut.includes(world.me.playerId) ? [world.me.playerId] : [])])], []]
   const mine = campSide(world, mineIds, team, camp.apps)
   const opp = squad ? campSide(world, otherIds, team, camp.apps) : buildSide(world, others[Math.floor(rng.next() * others.length)], level, day)
+  // 부상은 내 구단만 굴린다
+  const club = new Set(LEVELS.flatMap(l => world.clubs[clubKey(team, l)]))
+  const roll = inGameHurt(world, day, 'camp', g, level, rng.getState())
+  const hurt: typeof roll = (p, ...at) => {
+    if (!club.has(p.id) || !roll(p, ...at)) return false
+    world.status[p.id].injury!.camp = true
+    return true
+  }
   const result = simulateGame({ home: home ? mine : opp, away: home ? opp : mine, weather: { ...INDOOR }, postseason: false,
-    exhibition: true, starterOuts: starterOuts(world, rng) }, rng)
+    exhibition: true, starterOuts: starterOuts(world, rng), hurt }, rng)
   for (const id of squad ? [...mineIds, ...otherIds] : mineIds) {
     const bat = result.batting[id], pitch = result.pitching[id]
     if (!bat && !pitch) continue
@@ -134,10 +148,10 @@ function campGame(world: World, level: Level, squad: boolean, rng: Rng) {
   return { result, home, opp }
 }
 
-/** 캠프 경기 하루치. 순위·정규 기록·피로·부상은 건드리지 않는다. 내 시범경기 기록은 me.spring에도 쌓고 청백전은 보여 주기만 한다.
+/** 캠프 경기 하루치. 순위·정규 기록·피로는 건드리지 않는다. 내 시범경기 기록은 me.spring에도 쌓고 청백전은 보여 주기만 한다.
  *  내가 마이너 캠프에 있어도 메이저 시범경기는 함께 치른다 */
 export function playCampDay(world: World): { title: string; text: string; cutMe?: true } {
-  const level = campOf(world)!, g = world.me.campDay ?? 0, squad = world.offseasonWeek === OFFSEASON.camp - 1
+  const level = campSeat(world), g = world.me.campDay ?? 0, squad = world.offseasonWeek === OFFSEASON.camp - 1
   if (world.offseasonWeek === OFFSEASON.camp && g === 0) openCamp(world)
   const id = world.me.playerId, team = world.me.teamId
   const rng = worldRng(world)
@@ -166,6 +180,17 @@ export function playCampDay(world: World): { title: string; text: string; cutMe?
   return { title: `${squad ? '청백전' : '시범경기'} ${g + 1}`, text: lines.join('\n'), ...(cutMe && { cutMe }) }
 }
 
+/** 캠프에서 다친 선수는 캠프 한 주마다 7일씩 낫는다(비시즌에는 날짜가 따로 흐르지 않는다) */
+function healCamp(world: World): void {
+  for (const [id, st] of Object.entries(world.status)) {
+    if (!st.injury?.camp) continue
+    const record = id === world.me.playerId ? world.me.injuries?.at(-1) : undefined
+    if (record?.open) record.days += Math.min(7, st.injury.daysLeft)
+    st.injury.daysLeft -= 7
+    if (st.injury.daysLeft <= 0) st.injury = null
+  }
+}
+
 /** 남은 캠프 경기를 마저 치르고 다음 주를 위해 비운다 */
 export function finishCampWeek(world: World): void {
   // 내가 캠프에 못 가도(FA·부상) 메이저 시범경기와 말소는 치른다
@@ -174,4 +199,5 @@ export function finishCampWeek(world: World): void {
   }
   while ((world.me.campDay ?? 0) < campDays(world)) playCampDay(world)
   delete world.me.campDay
+  if (world.phase === 'offseason' && world.offseasonWeek >= OFFSEASON.camp - 1) { aiCampHurt(world); healCamp(world) }
 }

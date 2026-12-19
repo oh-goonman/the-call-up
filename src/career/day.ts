@@ -1,9 +1,9 @@
 import { merit } from './perf'
-import type { Level } from '../data/teams'
+import { TEAMS, type Level } from '../data/teams'
 import { simulateGame, type BattingLine, type GameInput, type GameResult, type PitchingLine, type TeamGameSide } from '../sim/game'
 import type { InjurySpec } from './world'
 import { LEVEL_MEAN } from './generate'
-import { GAME_SKILL_CAP, GAME_SKILL_GAIN, INJURY_SHARE, MINOR_STARTER } from './rules'
+import { GAME_SKILL_CAP, GAME_SKILL_GAIN, CAMP_AI_RISK, INJURY_SHARE, MINOR_STARTER } from './rules'
 import { envFor } from './env'
 import { gainPosSkill } from './training'
 import type { FieldPosition } from '../sim/types'
@@ -89,6 +89,16 @@ export function inGameHurt(world: World, day: number, ...key: (string | number)[
     const share = p.id === world.me.playerId ? INJURY_SHARE.game : INJURY_SHARE.aiGame
     return injure(world, rng, p.id, `${inning}회 ${pitching ? '투구' : onBase ? '주루' : '타석'} 중`,
       { moment: 'game', pitches: pitches * 20, risk: riskOf(world, p.id, day, pitching) * share / (pitching ? 12 : 2.3) })
+  }
+}
+
+/** 다른 구단의 캠프 부상. 그 구단들은 시범경기를 치르지 않아 캠프 한 주에 한 번 메이저·AAA 선수를 굴린다. 월드 RNG를 쓰지 않는다 */
+export function aiCampHurt(world: World): void {
+  for (const t of TEAMS) {
+    if (t.id === world.me.teamId) continue
+    const rng = createRng(hashSeed(world.seed, 'camphurt', world.year, world.offseasonWeek, t.id))
+    for (const id of [...world.clubs[clubKey(t.id, 'MLB')], ...world.clubs[clubKey(t.id, 'AAA')]])
+      if (injure(world, rng, id, '스프링캠프 중', { moment: 'game', pitches: 0, risk: CAMP_AI_RISK })) world.status[id].injury!.camp = true
   }
 }
 

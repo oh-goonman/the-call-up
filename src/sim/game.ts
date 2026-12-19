@@ -9,7 +9,9 @@ import { clamp } from '../util'
 import { keysOf } from '../util'
 
 /** 1루 주자가 타석마다 2루를 훔치려 들 확률. 주력이 double만큼 오를 때마다 두 배가 된다 */
-const STEAL = { base: 0.022, aggr: 0.1, double: 12, max: 0.33, speed: 50 }
+const STEAL = { base: 0.0195, aggr: 0.089, double: 12, max: 0.33, speed: 50, third: 0.55 } // third는 2루 도루에 견준 3루 도루 시도 비율
+/** 고의4구를 주는 타자의 타격(교타·장타 평균)과 다음 타자와의 차이 */
+const IBB = { bat: 58, gap: 8 }
 /** 주자가 있는 타석마다 폭투·포일·보크가 나올 확률. 제구가 double만큼 낮을 때마다 두 배가 되고, pb는 포일(비자책) 몫 */
 const WILD = { base: 0.024, double: 25, pb: 0.13 }
 
@@ -38,6 +40,7 @@ export type BattingLine = {
   // 세부 지표용(예전 저장에는 없다): 득점권 타수·안타, 좌투 상대 타수·안타, 타구 종류, 강한 타구, 병살
   rab?: number; rh?: number; lab?: number; lh?: number; gb?: number; ld?: number; fb?: number; hard?: number; gidp?: number
   e?: number   // 내 수비 실책
+  ibb?: number; sb3?: number // 고의4구(bb에도 든다), 3루 도루 성공(sb에도 든다)
   ast?: number; sbA?: number; csA?: number   // 외야수 보살, 포수의 도루 허용·저지
 }
 export type PitchingLine = { outs: number; h: number; r: number; bb: number; k: number; hr: number; hbp: number; pitches: number; bf: number; w: number; l: number; sv: number; hld: number; cg: number; sho: number
@@ -397,18 +400,32 @@ class GameSim {
     }
   }
 
-  /** 도루 시도. 시도했고 그 때문에 3아웃이 되면 true */
+  /** 도루 시도(2루, 또는 1루가 비었을 때 3루). 시도했고 그 때문에 3아웃이 되면 true */
   trySteal(): boolean {
     const { b, bases } = this.h, { input, rng } = this
-    if (!bases[0] || bases[1]) return false
-    const runner = bases[0]
+    const from = bases[0] && !bases[1] ? 0 : !bases[0] && bases[1] && !bases[2] && this.h.outs < 2 ? 1 : null
+    if (from === null) return false
+    const runner = bases[from]!
     const eager = 2 ** ((runner.bat.speed - (input.running?.speed ?? STEAL.speed)) / STEAL.double) * s2Mod(runner, 'steal') * (BATTER_STYLES.s5[runner.batStyles.s5 ?? 'balanced'].pa?.steal ?? 1)
     const sb = input.env?.sb ?? 1
     const attempt = Math.min(STEAL.max, (STEAL.base + (b.plan.stealAggression / 100) * STEAL.aggr) * eager * sb)
-    if (!(rng.next() < attempt)) return false
-    bases[0] = null
-    if (this.stealSuccess(runner)) { bases[1] = runner; this.bl(runner).sb++ } else { this.bl(runner).cs++; this.recordOut() }
+    if (!(rng.next() < attempt * (from ? STEAL.third : 1))) return false
+    bases[from] = null
+    if (this.stealSuccess(runner)) { bases[from + 1] = runner; this.bl(runner).sb++; if (from) bump(this.bl(runner), 'sb3') } else { this.bl(runner).cs++; this.recordOut() }
     return this.h.outs >= 3
+  }
+
+  /** 고의4구: 1루가 비고 득점권에 주자가 있는 접전 후반, 다음 타자보다 훨씬 센 타자를 거른다. 걸렀으면 true */
+  tryIntentionalWalk(batter: Player, idx: number): boolean {
+    const { b, f, bases } = this.h
+    if (this.input.exhibition || bases[0] || !(bases[1] || bases[2]) || this.inning < this.reg - 2 || Math.abs(this.diff()) > 2) return false
+    if (avgBat(batter) < IBB.bat || avgBat(batter) - avgBat(b.order[(idx + 1) % 9]) < IBB.gap) return false
+    const line = this.bl(batter), pline = this.pl(f.pitcher)
+    line.pa++; line.bb++; bump(line, 'ibb'); pline.bf++; pline.bb++
+    bases[0] = batter
+    this.charged.set(batter.id, f.pitcher)
+    this.batIdx.set(b, (idx + 1) % 9)
+    return true
   }
 
   /** 폭투·포일·보크: 주자가 한 베이스씩 나간다. 포일로 나간 주자의 득점은 비자책이다. 끝내기가 나오면 true */
@@ -649,6 +666,7 @@ class GameSim {
       const lateClose = this.inning >= this.reg - 2 && Math.abs(this.diff()) <= 2
       if (this.trySteal()) break
       if (this.tryWildPitch()) break
+      if (this.tryIntentionalWalk(batter, idx)) continue
       if (this.tryBunt(batter, idx, lateClose)) continue
       this.plateAppearance(batter, idx, lateClose)
     }

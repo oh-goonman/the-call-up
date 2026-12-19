@@ -126,7 +126,7 @@ function postseasonWorld(): World {
     farm[farm.indexOf(me)] = mlb[i]; mlb[i] = me; w.me.level = 'MLB'
   }
   w.phase = 'postseason'; w.dayIndex = w.schedule.length; w.postseason = seedPostseason(w)
-  w.postseason.series = [{ ...w.postseason.series[0], high: team, low: TEAMS.find(t => t.id !== team)!.id }]
+  w.postseason.series = [{ ...w.postseason.series[0], rest: 0, high: team, low: TEAMS.find(t => t.id !== team)!.id }]
   while (dayBrief(w).game!.weather?.rain) w.dayIndex++
   return w
 }

@@ -3,7 +3,8 @@ import { welcomeOf } from './debut'
 import { ceremonyCards } from './awards'
 import type { NpcRole } from '../npc/state'
 import { answerChat, chatGone, type Chat } from './chat'
-import { askLineup, dayBrief, fastForward, stepDay, type FastMode } from './career'
+import { askLineup, bodyCheck, dayBrief, fastForward, stepDay, type FastMode } from './career'
+import { noteInto } from './news'
 import { respondChoice } from './choices'
 import type { DayReport } from './day'
 import type { Decisions } from './decisions'
@@ -419,9 +420,12 @@ export async function runDay(world: World, decisions: Decisions, wholeWeek = fal
   if (a.week !== undefined) {
     const played: ReturnType<typeof playCampDay>[] = []
     const days = campDays(world)
+    const myStatus = world.status[world.me.playerId], hurtBefore = !!myStatus.injury
     while ((world.me.campDay ?? 0) < days) { played.push(playCampDay(world)); if (!wholeWeek) break }
+    const hurtEvents: CareerEvent[] = []
+    await bodyCheck(world, decisions, hurtBefore, noteInto(world, hurtEvents), hurtEvents)
     const over = (world.me.campDay ?? 0) >= days // 캠프 주는 마지막 경기까지 치러야 주를 넘긴다
-    const events = over ? withTold(world, before, await advanceWeek(world, decisions, () => trainWeek(world))) : []
+    const events = [...hurtEvents, ...(over ? withTold(world, before, await advanceWeek(world, decisions, () => trainWeek(world))) : [])]
     for (const i of a.items) i.done = true
     const added = itemsFromEvents(world, events)
     if (played.length) add(a.items, 'camp', played.map(x => `${x.title}\n${x.text}`).join('\n\n'), {})

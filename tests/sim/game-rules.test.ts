@@ -145,7 +145,7 @@ test('타석 없이 나온 대주자·대수비도 타자 기록이 남는다', 
   const out = side.lineup.find(s => s.position === 'SS')!.player
   side.plan = { ...side.plan, pinch: { fromInning: 1, maxRunDiff: 99, hitterIds: [], runnerIds: [fast.id], defenseSubs: [{ outId: out.id, inId: sub.id }] } }
   const idle = new Set<string>()
-  for (let i = 0; i < 300; i++) {
+  for (let i = 0; i < 1500; i++) {
     const g = simulateGame({ home: side, away: makeSide(r, 'SF'), weather: indoor, postseason: false }, r)
     for (const id of [fast.id, sub.id]) {
       const l = g.batting[id]

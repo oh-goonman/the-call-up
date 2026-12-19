@@ -26,6 +26,7 @@ export const SEPTEMBER = 9 // 9월부터 정규시즌 끝까지 투수·야수 1
 export const IL_MIN_DAYS = { hitter: 10, pitcher: 15 } as const
 /** 부상 확률을 시점별로 나눈 몫. 훈련하지 않는 AI 선수는 경기 중·경기 후 몫을 다 가진다 */
 export const INJURY_SHARE = { game: 0.45, after: 0.35, training: 0.15, aiGame: 0.6, aiAfter: 0.4 } as const
+export const CAMP_AI_RISK = 3                 // 다른 구단의 캠프 부상 배수. 구단당 한 주 0.4명(내 구단 캠프 경기의 실측)
 export const IL_LONG_DAYS = 60                // 남은 일수가 이 이상이면 60일 IL(40인에서 빠짐)
 export const SERVICE_DAYS_PER_YEAR = 172
 export const OPTION_YEARS = 3
