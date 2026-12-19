@@ -9,7 +9,7 @@ import { fromRole, ownerMap, playerLabel, postByClub, refsOf, type Entry } from 
 import { addPopularity } from './style'
 import { overall } from './overall'
 import { POSITION_KO, ROOKIE_MAX_DAYS } from './rules'
-import { addNews, clubKey, emptyStat, worldRng, type NewsGroup, type StatLine, type World } from './world'
+import { isPitcher, addNews, clubKey, emptyStat, worldRng, type NewsGroup, type StatLine, type World } from './world'
 import { FIELD_POSITIONS as FIELD } from './generate'
 
 export type LeagueId = 'AL' | 'NL'
@@ -19,7 +19,7 @@ export type AwardResult = {
   goldGlove: Record<string, string>      // 키: 'C','1B',...,'RF','UT'
   silverSlugger: Record<string, string>  // 키: 'C',...,'RF','DH','UT'
 }
-export const AWARD_KO = { mvp: 'MVP', cyYoung: '사이영상', roy: '신인왕', reliever: '올해의 구원투수', goldGlove: '골드글러브', silverSlugger: '실버슬러거' } as const
+const AWARD_KO = { mvp: 'MVP', cyYoung: '사이영상', roy: '신인왕', reliever: '올해의 구원투수', goldGlove: '골드글러브', silverSlugger: '실버슬러거' } as const
 
 const LEAGUES: LeagueId[] = ['AL', 'NL']
 
@@ -39,7 +39,6 @@ export function pitchValue(l: PitchingLine): number {
 }
 
 const statOf = (w: World, id: string): StatLine => w.stats[id] ?? emptyStat()
-const isPitcher = (w: World, id: string) => w.players[id].position === 'P'
 const value = (w: World, id: string) => (isPitcher(w, id) ? pitchValue(statOf(w, id).pitch) * 0.8 : batValue(statOf(w, id).bat))
 const popularity = (w: World, id: string) => (id === w.me.playerId ? w.me.popularity : (overall(w.players[id]) - 50) * 0.5)
 const starScore = (w: World, id: string) => value(w, id) + popularity(w, id)

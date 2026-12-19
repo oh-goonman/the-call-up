@@ -41,7 +41,7 @@ const barred = (world: World, id: string, teamId: string): boolean => {
 const leaving = (world: World, id: string, teamId: string) => { world.status[id].tradedFrom = { team: teamId, at: absDay(world) } }
 
 /** 그 팀이 보는 지명권 값(능력치 점수 단위). 리빌딩 팀은 더 높게 친다. */
-export const pickValue = (world: World, teamId: string, round: number): number =>
+const pickValue = (world: World, teamId: string, round: number): number =>
   PICK_VALUE[round - 1] * (teamMode(world, teamId) === 'rebuild' ? PICK_REBUILD_MULT : PICK_CONTEND_MULT)
 
 export type Pick = { year: number; round: number; orig: string }
@@ -51,10 +51,10 @@ export function tradablePicks(world: World, teamId: string): Pick[] {
   return [y0, y0 + 1].flatMap(year => Array.from({ length: PICK_TRADE_ROUNDS }, (_, i) => i + 1).flatMap(round =>
     TEAMS.filter(t => pickOwner(world, year, round, t.id) === teamId).map((t): Pick => ({ year, round, orig: t.id }))))
 }
-export const pickText = (p: Pick): string => `${p.year}년 ${p.round}라운드 지명권(${teamDisplayName(p.orig, 'MLB')} 원 소속)`
+const pickText = (p: Pick): string => `${p.year}년 ${p.round}라운드 지명권(${teamDisplayName(p.orig, 'MLB')} 원 소속)`
 
 /** 마이너 유망주의 값: 메이저 수준까지 클 여지(나이가 어릴수록)를 더해 기준 능력치 위의 만큼. 리빌딩 팀은 더 높게 친다. */
-export function prospectValue(world: World, teamId: string, id: string, lv: Level): number {
+function prospectValue(world: World, teamId: string, id: string, lv: Level): number {
   const p = world.players[id], room = Math.max(0, Math.min(1, (PROSPECT_AGE_END - p.age) / 8))
   const proj = overall(p) + (LEVEL_MEAN.MLB - LEVEL_MEAN[lv]) * room * 0.6
   return Math.max(0, proj - PROSPECT_BASE) * PROSPECT_WEIGHT * (teamMode(world, teamId) === 'rebuild' ? PICK_REBUILD_MULT : PICK_CONTEND_MULT)

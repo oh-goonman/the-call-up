@@ -15,7 +15,7 @@ import { addPopularity } from './style'
 import { serviceYears } from './roster'
 import { ARB_MIN_SERVICE, MID_REVIEW, TALK } from './rules'
 import { addBoost } from './training'
-import { addNews, clubKey, type ClubKey, type Rating, type World } from './world'
+import { isPitcher, addNews, clubKey, type ClubKey, type Rating, type World } from './world'
 
 export type TopicId =
   | 'usage.bench' | 'usage.slot'
@@ -41,7 +41,6 @@ const M = TALK.medical
 const opts = (...list: [id: string, label: string, auto?: true][]) => (): ChatOption[] =>
   list.map(([id, label, auto]) => ({ id, label, ...(auto && { auto }) }))
 
-const isPitcher = (w: World) => w.players[w.me.playerId].position === 'P'
 const mine = (w: World) => w.status[w.me.playerId]
 const until = (w: World, days = TALK.effectDays) => absDay(w) + days
 const nextGame = (w: World) => absDay(w, nextGameDay(w))
@@ -49,7 +48,7 @@ const tire = (w: World, d: number) => { mine(w).fatigue = Math.min(100, Math.max
 const move = (w: World, delta: number) => addUsage(w, { order: { delta, until: until(w) } })
 const boost = (w: World, rating: Rating | 'all', days?: number) => addBoost(w, { rating, mult: TALK.trainingMult, until: until(w, days) })
 /** 타자는 타순을 내리고 투수는 불펜으로 */
-const demote = (w: World) => isPitcher(w) ? addUsage(w, { pen: until(w) }) : move(w, N.order)
+const demote = (w: World) => isPitcher(w, w.me.playerId) ? addUsage(w, { pen: until(w) }) : move(w, N.order)
 
 /** 육성 계획의 효과. 실전 투입은 라인업이 출전을 늘려 주니 여기서는 할 일이 없다 */
 function startPlan(w: World, plan: Plan, ctx: Chat['ctx']): void {
@@ -110,7 +109,7 @@ export const TOPICS: Record<TopicId, Topic> = {
     apply(w, { ctx }, id) {
       if (id === 'accept') adjustTrust(w, 'manager', N.accept)
       else if (!trustHigh(w, 'manager')) adjustTrust(w, 'manager', N.refused)
-      else if (!isPitcher(w)) move(w, Number(ctx.oldSlot) - Number(ctx.newSlot))
+      else if (!isPitcher(w, w.me.playerId)) move(w, Number(ctx.oldSlot) - Number(ctx.newSlot))
       else addUsage(w, ctx.oldRole === 'SP' ? { start: until(w) } : { pen: until(w) })
     },
   },
@@ -139,7 +138,7 @@ export const TOPICS: Record<TopicId, Topic> = {
       if (id === 'lower') { adjustTrust(w, 'manager', N.lower); demote(w); boost(w, 'all') }
       else if (!trustHigh(w, 'manager')) {
         demote(w)
-        if (!isPitcher(w)) addUsage(w, { sit: [nextGame(w)] })
+        if (!isPitcher(w, w.me.playerId)) addUsage(w, { sit: [nextGame(w)] })
       }
     },
   },
@@ -149,7 +148,7 @@ export const TOPICS: Record<TopicId, Topic> = {
     apply(w, _, id) {
       if (id === 'same') adjustTrust(w, 'manager', N.accept)
       else if (!trustHigh(w, 'manager')) adjustTrust(w, 'manager', N.refused)
-      else if (isPitcher(w)) addUsage(w, { start: until(w) })
+      else if (isPitcher(w, w.me.playerId)) addUsage(w, { start: until(w) })
       else move(w, -N.order)
     },
   },

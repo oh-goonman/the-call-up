@@ -29,7 +29,7 @@ export function bioOf(world: World, kind: CareerEvent['kind'], text: string): st
 }
 
 /** 소식 제목에 쓰는 오늘 날짜. 시즌은 "2028년 6월 14일", 비시즌은 "2028년 11월 3주"(1~3월은 다음 해) */
-export function dateLabel(world: World): string {
+function dateLabel(world: World): string {
   if (world.phase === 'offseason') {
     const d = weekDate(world.offseasonWeek)
     return `${parseInt(d) < 4 ? world.year + 1 : world.year}년 ${d}`
@@ -117,7 +117,8 @@ export function postSeasonResult(world: World): void {
 }
 
 /** 내 선수의 일을 소식과 이벤트로 함께 남기는 함수. 트레이드·DFA·동의 요청은 이적 소식, 기사는 쓴 기자를 적는다 */
-export const noteInto = (world: World, events: CareerEvent[]) => (kind: CareerEvent['kind'], text: string, from?: CareerEvent['from'], veto?: true): void => {
+export type Note = (kind: CareerEvent['kind'], text: string, from?: CareerEvent['from'], veto?: true) => void
+export const noteInto = (world: World, events: CareerEvent[]): Note => (kind: CareerEvent['kind'], text: string, from?: CareerEvent['from'], veto?: true): void => {
   const news = moveNews(world, kind, text), bio = veto ? undefined : bioOf(world, kind, text), moved = kind === 'trade' || kind === 'dfa' || !!veto
   addNews(world, news, moved ? 'transfer' : from === 'media' ? 'media' : kind === 'recovered' ? 'mine' : undefined, !veto && isTurning(kind), {
     ...(moved ? { tag: kind === 'dfa' ? 'DFA' : '트레이드' } : kind === 'recovered' ? fromRole(world, 'medical') : undefined),

@@ -62,7 +62,7 @@ export async function delegate(world: World, teamId: string, decisions: Decision
 }
 
 function arbitrate(world: World, talk: Talk): void {
-  sign(world, talk, hearing(world, talk, { years: 1, salaryK: arbFair(world) }), '연봉 조정 청문회')
+  sign(world, talk, hearing(world, { years: 1, salaryK: arbFair(world) }), '연봉 조정 청문회')
 }
 
 /** 제시를 거절한다. 조정은 거절해도 계약해야 하므로 바로 청문회로 간다. */

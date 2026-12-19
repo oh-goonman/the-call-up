@@ -3,7 +3,7 @@ import { minorContractOf } from './minor-contract'
 import { OPTION_ASSIGNMENTS_MAX, OPTION_RECALL_DAYS } from './rules'
 import { LEVELS, TEAMS } from '../data/teams'
 import { ACTIVE_SIZE, ARB_MIN_SERVICE, IL_LONG_DAYS, IL_MIN_DAYS, OPTION_MINOR_DAYS, OPTION_YEARS, PITCHER_COUNT, ROSTER_FORTY, SERVICE_DAYS_PER_YEAR, SUPER_TWO_SHARE } from './rules'
-import { clubKey, clubOf, type PlayerStatus, type World } from './world'
+import { isPitcher, clubKey, clubOf, type PlayerStatus, type World } from './world'
 import { byId } from '../util'
 
 export const serviceYears = (st: PlayerStatus): number => Math.floor(st.mlbDays / SERVICE_DAYS_PER_YEAR)
@@ -173,7 +173,6 @@ export function settleSeason(world: World): void {
   for (const st of Object.values(world.status)) { st.seasonMlbDays = 0; st.minorDays = 0 }
 }
 
-const isP = (world: World, id: string): boolean => world.players[id].position === 'P'
 
 /** 같은 종류의 부상 없는 마이너 최고 선수(웨이버 대기자 제외, 내 선수는 includeMe일 때 AAA에 있으면 포함)와 그 클럽. AAA부터 아래로(aaaOnly면 AAA만) 찾고, 야수는 `position`이 있으면 같은 포지션을 먼저 찾는다. */
 export function bestMinor(world: World, teamId: string, pitcher: boolean, position?: string, aaaOnly = false, includeMe = false, injuryReplacement = false): { id: string; club: string[] } | null {
@@ -181,12 +180,16 @@ export function bestMinor(world: World, teamId: string, pitcher: boolean, positi
   for (const pos of position && !pitcher ? [position, null] : [null]) {
     for (const lv of [...LEVELS].reverse().slice(1, aaaOnly ? 2 : undefined)) {
       const club = world.clubs[clubKey(teamId, lv)]
-      const cands = club.filter(id => isP(world, id) === pitcher && (!pos || world.players[id].position === pos)
+      const cands = club.filter(id => isPitcher(world, id) === pitcher && (!pos || world.players[id].position === pos)
         && (id !== world.me.playerId || (includeMe && lv === 'AAA')) && !wait.has(id) && world.status[id].injury === null && (injuryReplacement || recallWait(world, id) === 0))
       if (cands.length) return { id: cands.reduce((a, b) => (merit(world, b, 'MLB') > merit(world, a, 'MLB') ? b : a)), club }
     }
   }
   return null
+}
+
+function moveClub(from: string[], to: string[], id: string): void {
+  from.splice(from.indexOf(id), 1); to.push(id)
 }
 
 /** 9월 확장 로스터: 구단마다 마이너 최고 투수·야수를 1명씩 올린다. 올린 id를 world.expanded에 남긴다. */
@@ -195,7 +198,7 @@ export function expandRosters(world: World): string[] {
   for (const t of TEAMS) for (const pitcher of [true, false]) {
     const best = bestMinor(world, t.id, pitcher, undefined, false, true)
     if (!best || (best.id === world.me.playerId && world.me.freeAgent)) continue
-    best.club.splice(best.club.indexOf(best.id), 1); world.clubs[clubKey(t.id, 'MLB')].push(best.id)
+    moveClub(best.club, world.clubs[clubKey(t.id, 'MLB')], best.id)
     const out = addToForty(world, t.id, best.id)
     if (out) (world.expandedOut ??= {})[best.id] = out
     if (best.id === world.me.playerId) world.me.level = 'MLB'
@@ -211,11 +214,11 @@ export function shrinkRosters(world: World): void {
   if (!up) return
   for (const t of TEAMS) for (const pitcher of [true, false]) {
     const mlb = world.clubs[clubKey(t.id, 'MLB')]
-    const same = mlb.filter(id => world.status[id].il === null && isP(world, id) === pitcher)
+    const same = mlb.filter(id => world.status[id].il === null && isPitcher(world, id) === pitcher)
     if (same.length <= (pitcher ? PITCHER_COUNT : ACTIVE_SIZE - PITCHER_COUNT)) continue // 올릴 선수가 없던 종류
     const rest = same.filter(id => id !== world.me.playerId && !world.status[id].rule5)
     const down = same.find(id => up.includes(id)) ?? rest.reduce((a, b) => (merit(world, b, 'MLB') < merit(world, a, 'MLB') ? b : a))
-    mlb.splice(mlb.indexOf(down), 1); world.clubs[clubKey(t.id, 'AAA')].push(down)
+    moveClub(mlb, world.clubs[clubKey(t.id, 'AAA')], down)
     if (down === world.me.playerId) { world.me.level = 'AAA'; world.me.pendingConsent = null }
   }
   // 콜업에 40인 자리를 내준 선수는, 콜업 선수가 마이너로 돌아갔으면 자리를 돌려받는다(내 선수의 40인 자리는 그대로)
@@ -233,17 +236,17 @@ export function shrinkRosters(world: World): void {
 function callUp(world: World, teamId: string, pitcher: boolean): void {
   const best = bestMinor(world, teamId, pitcher, undefined, false, false, true)
   if (!best) throw new Error(`대체 콜업할 선수가 없습니다: ${teamId}`)
-  best.club.splice(best.club.indexOf(best.id), 1); world.clubs[clubKey(teamId, 'MLB')].push(best.id)
+  moveClub(best.club, world.clubs[clubKey(teamId, 'MLB')], best.id)
   addToForty(world, teamId, best.id)
 }
 
 /** IL에서 돌아온 선수 대신 같은 종류의 비IL MLB 현역 중 평가(merit) 최저를 AAA로 보낸다(40인에는 남는다). */
 function sendDown(world: World, teamId: string, back: string): void {
   const mlb = world.clubs[clubKey(teamId, 'MLB')], myId = world.me.playerId
-  const same = mlb.filter(id => id !== back && world.status[id].il === null && isP(world, id) === isP(world, back))
+  const same = mlb.filter(id => id !== back && world.status[id].il === null && isPitcher(world, id) === isPitcher(world, back))
   const free = same.filter(id => !world.status[id].rule5 && (id !== myId || canSendDown(world, id).ok)), cands = free.filter(id => id !== myId && canSendDown(world, id).ok)
   const low = (cands.length ? cands : free.length ? free : same).reduce((a, b) => (merit(world, b) < merit(world, a) ? b : a))
-  mlb.splice(mlb.indexOf(low), 1); world.clubs[clubKey(teamId, 'AAA')].push(low)
+  moveClub(mlb, world.clubs[clubKey(teamId, 'AAA')], low)
   if (optionsLeft(world.status[low]) <= 0 || optionLimitReached(world, low)) {
     removeFromForty(world, teamId, low)
     world.waivers.push({ id: low, teamId, sinceDay: world.dayIndex })
@@ -265,11 +268,11 @@ export function processIL(world: World): { placed: string[]; activated: string[]
     const mlb = world.clubs[clubKey(t.id, 'MLB')]
     for (const id of [...mlb].sort(byId)) {
       const st = world.status[id]
-      const minDays = isP(world, id) ? IL_MIN_DAYS.pitcher : IL_MIN_DAYS.hitter
+      const minDays = isPitcher(world, id) ? IL_MIN_DAYS.pitcher : IL_MIN_DAYS.hitter
       if (st.il || !st.injury || st.injury.daysLeft < minDays) continue
       st.il = { sinceDay: world.dayIndex, minDays, long: st.injury.daysLeft >= IL_LONG_DAYS }
       if (st.il.long) removeFromForty(world, t.id, id)
-      callUp(world, t.id, isP(world, id))
+      callUp(world, t.id, isPitcher(world, id))
       placed.push(id)
     }
     for (const id of mlb.filter(x => world.status[x].il !== null).sort(byId)) {

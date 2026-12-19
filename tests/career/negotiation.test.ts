@@ -178,7 +178,7 @@ describe('offerTerms', () => {
     w.status[me].mlbDays = 4 * 172
     const cap = teamCap(w, t, 'arbitration')!, d = { salaryK: cap.salaryK * 3, years: 1 }
     talk(w).round = 2
-    const want = hearing(w, talk(w), d)
+    const want = hearing(w, d)
     expect(await offerTerms(w, t, d, ruleDecisions)).toBe('agreed')
     expect(talk(w)).toMatchObject({ state: 'agreed', terms: want })
     expect(w.status[me].contract).toEqual({ salaryK: want.salaryK, yearsLeft: 1 })
@@ -229,7 +229,7 @@ describe('acceptTalk · hearing', () => {
     const { w, me } = setup(1, 'arbitration')
     w.status[me].mlbDays = 4 * 172
     const fair = Math.max(3000, Math.min(ARB_MAX_K, Math.round(marketValue(w, me) * 0.6))), filing = Math.round(fair * 0.85)
-    expect(hearing(w, talk(w), { salaryK: fair, years: 1 })).toEqual({ salaryK: fair, years: 1 })
-    expect(hearing(w, talk(w), { salaryK: fair * 2, years: 1 })).toEqual({ salaryK: filing, years: 1 })
+    expect(hearing(w, { salaryK: fair, years: 1 })).toEqual({ salaryK: fair, years: 1 })
+    expect(hearing(w, { salaryK: fair * 2, years: 1 })).toEqual({ salaryK: filing, years: 1 })
   })
 })

@@ -235,7 +235,7 @@ export type World = {
   parks?: Record<string, string>           // 구단별 마지막 MLB 경기장(이동 피로)
   expanded?: string[]                      // 9월 확장 로스터로 올린 선수(포스트시즌 전에 지운다)
   qoK: number                              // 이번 비시즌 퀄리파잉 오퍼 금액, 정산 전에는 0
-  news: NewsItem[]                         // 최대 400개, 전환점이 아닌 오래된 것부터 버린다
+  news: NewsItem[]                         // 최대 NEWS_LIMIT개, 전환점이 아닌 오래된 것부터 버린다
   today?: number                           // stepDay가 도는 동안 치르는 날(소식 날짜용)
   schedule: ScheduleDay[]                  // 저장하지 않음(scheduleSeed로 다시 만든다)
   agenda?: Agenda                          // 진행 중인 오늘 일정
@@ -436,3 +436,5 @@ export function addBatting(to: BattingLine, from: BattingLine): void {
 export function addPitching(to: PitchingLine, from: PitchingLine): void {
   for (const k of Object.keys(emptyPitch()) as (keyof PitchingLine)[]) to[k] = (to[k] ?? 0) + (from[k] ?? 0) // 예전 저장에는 승패가 없다
 }
+
+export const isPitcher = (world: World, id: string): boolean => world.players[id].position === 'P'

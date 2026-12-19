@@ -73,7 +73,7 @@ const rate = (a: number, b: number) => (b ? f3(a / b) : '-')
 const per = (a: number, b: number, digits = 2) => (b ? (a / b).toFixed(digits) : '-')
 
 /** 대체 선수보다 더한 승수(약식). pos는 자리 보정(풀타임 600타석 기준 득점) */
-export function war(s: StatLine, pitcher: boolean, base: Baseline, pos = 0): number {
+function war(s: StatLine, pitcher: boolean, base: Baseline, pos = 0): number {
   if (pitcher) return ((base.era + 1 - fip(s.pitch, base)) * s.pitch.outs / 27) / 10
   const b = s.bat
   return ((woba(b) - base.woba) / 1.25 * b.pa + 0.2 * b.sb - 0.4 * b.cs + (20 + pos) * b.pa / 600) / 10

@@ -112,7 +112,7 @@ export async function offerTerms(world: World, teamId: string, demand: Terms, de
     adjustTrust(world, 'front', NEG_TRUST_BREAK * (1 - agentPerks(world).trustOff), teamId)
     reply(talk.terms, '협상은 여기까지입니다.')
     if (talk.kind !== 'arbitration') { talk.state = 'failed'; return 'broken' }
-    sign(world, talk, hearing(world, talk, mine), '연봉 조정 청문회')
+    sign(world, talk, hearing(world, mine), '연봉 조정 청문회')
     return 'agreed'
   }
   if (!cap) return fail() // 협상 중에 팀이 관심을 잃음(FA)
@@ -182,7 +182,7 @@ export function arbFair(world: World): number {
 export const arbFiling = (world: World): number => Math.max(MIN_SALARY_K, Math.round(arbFair(world) * ARB_FILING))
 
 /** 연봉 조정 청문회: 구단 제출액과 내 요구 중 기준액에 가까운 쪽. */
-export function hearing(world: World, _talk: Talk, demand: Terms): Terms {
+export function hearing(world: World, demand: Terms): Terms {
   const fair = arbFair(world), filing = arbFiling(world)
   return { salaryK: Math.abs(demand.salaryK - fair) < Math.abs(filing - fair) ? demand.salaryK : filing, years: 1 }
 }

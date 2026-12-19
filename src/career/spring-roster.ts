@@ -5,15 +5,14 @@ import type { Position } from '../sim/types'
 import { merit, springScore } from './perf'
 import { optionsLeft, removeFromForty } from './roster'
 import { ACTIVE_SIZE, CORE_SLOTS, IL_LONG_DAYS, IL_MIN_DAYS, INFIELD, OFFSEASON, OUTFIELD, PITCHER_COUNT, ROSTER_FORTY } from './rules'
-import { clubKey, type ClubKey, type World } from './world'
+import { isPitcher, clubKey, type ClubKey, type World } from './world'
 
-const isP = (world: World, id: string) => world.players[id].position === 'P'
 const locked = (world: World, id: string) => !!world.status[id].rule5 || !!world.status[id].contract?.noDemotion
 
 /** 캠프 경쟁의 평가: 능력치 + 지난 시즌 성적(±4) + 올봄 시범경기 성적(±4, 표본이 모자라면 0) */
 export function campValue(world: World, id: string): number {
   const s = world.me.camp?.stats[id]
-  return merit(world, id, 'MLB') + (id === world.me.playerId ? aflBonus(world) : 0) + (s ? springScore(isP(world, id), s) : 0)
+  return merit(world, id, 'MLB') + (id === world.me.playerId ? aflBonus(world) : 0) + (s ? springScore(isPitcher(world, id), s) : 0)
 }
 
 /** 시범경기 하루 뒤의 말소와 호출. 첫 주는 그대로 두고, 그 뒤로 남은 날에 고르게 나눠 campKeep명까지 줄인다. 다친 선수가 생기면 말소한 선수 중 가장 나은 선수를 부른다 */
@@ -24,21 +23,21 @@ export function cutCampDay(world: World): { cut: string[]; recalled: string[] } 
   for (const id of camp.list) {
     if (!world.status[id].injury || hurt.includes(id)) continue
     hurt.push(id)
-    const back = camp.cut.filter(x => isP(world, x) === isP(world, id) && !world.status[x].injury)
+    const back = camp.cut.filter(x => isPitcher(world, x) === isPitcher(world, id) && !world.status[x].injury)
       .sort((a, b) => campValue(world, b) - campValue(world, a))[0]
     if (!back) continue
     camp.cut.splice(camp.cut.indexOf(back), 1); camp.list.push(back); out.recalled.push(back)
   }
   if (week < 1) return out
   const all = [...camp.list, ...camp.cut]
-  const targetP = Math.min(17, Math.max(PITCHER_COUNT, Math.round(OFFSEASON.campKeep * all.filter(id => isP(world, id)).length / all.length)))
+  const targetP = Math.min(17, Math.max(PITCHER_COUNT, Math.round(OFFSEASON.campKeep * all.filter(id => isPitcher(world, id)).length / all.length)))
   const daysLeft = (OFFSEASON.weeks - world.offseasonWeek) * OFFSEASON.springGames - g
   const healthy = () => camp.list.filter(id => !world.status[id].injury)
   let n = Math.ceil(Math.max(0, healthy().length - OFFSEASON.campKeep) / Math.max(1, daysLeft))
   while (n-- > 0) {
-    const now = healthy(), P = now.filter(id => isP(world, id)), H = now.filter(id => !isP(world, id))
+    const now = healthy(), P = now.filter(id => isPitcher(world, id)), H = now.filter(id => !isPitcher(world, id))
     const need = (pos: Position) => CORE_SLOTS.filter(x => x === pos).length
-    const spare = (id: string) => isP(world, id) || H.filter(x => world.players[x].position === world.players[id].position).length > need(world.players[id].position)
+    const spare = (id: string) => isPitcher(world, id) || H.filter(x => world.players[x].position === world.players[id].position).length > need(world.players[id].position)
     const groups = P.length - targetP >= H.length - (OFFSEASON.campKeep - targetP) ? [P, H] : [H, P]
     let low: string | undefined
     for (const group of groups) {
@@ -54,8 +53,8 @@ export function cutCampDay(world: World): { cut: string[]; recalled: string[] } 
 /** ids에서 투수 13명과, 필수 자리를 채운 야수 13명을 고른다. keep은 평가와 상관없이 먼저 넣는다 */
 export function pickActive(world: World, ids: string[], value: (id: string) => number, keep: (id: string) => boolean = id => locked(world, id)): string[] {
   const sorted = [...ids].sort((a, b) => Number(keep(b)) - Number(keep(a)) || value(b) - value(a) || (a < b ? -1 : 1))
-  const pitchers = sorted.filter(id => isP(world, id)).slice(0, PITCHER_COUNT)
-  const left = sorted.filter(id => !isP(world, id))
+  const pitchers = sorted.filter(id => isPitcher(world, id)).slice(0, PITCHER_COUNT)
+  const left = sorted.filter(id => !isPitcher(world, id))
   const hitters = left.filter(keep).slice(0, ACTIVE_SIZE - PITCHER_COUNT)
   for (const id of hitters) left.splice(left.indexOf(id), 1)
   const open = [...hitters]
@@ -85,7 +84,7 @@ function waive(world: World, teamId: string, id: string, active: string[], value
   removeFromForty(world, teamId, id)
   const aaa = world.clubs[clubKey(teamId, 'AAA')]
   if (!aaa.includes(id)) {
-    const to = aaa.filter(x => x !== world.me.playerId && !active.includes(x) && !world.waivers.some(w => w.id === x) && isP(world, x) === isP(world, id) && !world.forty[teamId].includes(x))
+    const to = aaa.filter(x => x !== world.me.playerId && !active.includes(x) && !world.waivers.some(w => w.id === x) && isPitcher(world, x) === isPitcher(world, id) && !world.forty[teamId].includes(x))
       .sort((a, b) => value(a) - value(b))[0]
     if (to) swapSeats(world, teamId, id, to)
     else return // shortcut: AAA에 바꿀 자리가 없으면 40인에서만 빼고 그 레벨에 둔다
@@ -99,7 +98,7 @@ export function setActive(world: World, teamId: string, active: string[], value:
   const mlb = world.clubs[clubKey(teamId, 'MLB')], forty = () => world.forty[teamId], me = world.me.playerId
   const out = mlb.filter(id => !active.includes(id) && world.status[id].il === null)
   for (const id of active.filter(x => !mlb.includes(x))) {
-    const same = out.filter(x => mlb.includes(x) && isP(world, x) === isP(world, id))
+    const same = out.filter(x => mlb.includes(x) && isPitcher(world, x) === isPitcher(world, id))
     const at = same.find(x => world.players[x].position === world.players[id].position) ?? same.sort((a, b) => value(a) - value(b))[0]
     if (at) swapSeats(world, teamId, id, at)
   }
@@ -112,7 +111,7 @@ export function setActive(world: World, teamId: string, active: string[], value:
         removeFromForty(world, teamId, long)
         const key = seatOf(world, teamId, long)
         world.clubs[key].splice(world.clubs[key].indexOf(long), 1); world.clubs[clubKey(teamId, 'MLB')].push(long)
-        world.status[long].il = { sinceDay: 0, minDays: IL_MIN_DAYS[isP(world, long) ? 'pitcher' : 'hitter'], long: true }
+        world.status[long].il = { sinceDay: 0, minDays: IL_MIN_DAYS[isPitcher(world, long) ? 'pitcher' : 'hitter'], long: true }
       } else waive(world, teamId, rest.sort((a, b) => value(a) - value(b))[0], active, value)
     }
     forty().push(id)

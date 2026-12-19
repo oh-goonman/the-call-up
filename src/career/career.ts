@@ -22,7 +22,7 @@ import { applyFront, frontTradeAllowed, retireUnsigned, weekNotices } from './of
 import { settleSeasonMoney } from './money'
 import { awardPpi } from './ppi'
 import { clearIL, expandRosters, processIL, settleSeason, shrinkRosters } from './roster'
-import { fromRole, noteInto, postIl, postMoves, postSeasonResult, snapMlb } from './news'
+import { fromRole, noteInto, postIl, postMoves, postSeasonResult, snapMlb, type Note } from './news'
 import { runGmCheck } from './gm-ai'
 import { growWeek } from './growth'
 import { tickForm } from './streak'
@@ -51,7 +51,6 @@ export * from './events'
 export { changeStyle } from './style-change'
 export { advanceWeek, perfBonus, rebalanceOrg, requestRetire, respondConsent, respondPosition } from './offseason'
 
-type Note = ReturnType<typeof noteInto>
 export type StepResult = { report: DayReport | null; events: CareerEvent[] }
 /** 아침에 이미 정한 값: 다시 묻지 않는다 */
 export type Prepared = { call: ManagerCall | null; mySide: SideSnapshot | null; mySide2?: SideSnapshot }
@@ -155,7 +154,7 @@ export async function askLineup(world: World, decisions: Decisions): Promise<{ c
 }
 
 /** 경기 뒤 내 몸: 새 부상이면 메디컬 결정과 대화, 다 나았으면 복귀 처리 */
-export async function bodyCheck(world: World, decisions: Decisions, hadInjury: boolean, note: (kind: CareerEvent['kind'], text: string) => void, events: CareerEvent[]): Promise<void> {
+export async function bodyCheck(world: World, decisions: Decisions, hadInjury: boolean, note: Note, events: CareerEvent[]): Promise<void> {
   const status = () => world.status[world.me.playerId]
   const inj = status().injury
   if (inj && !hadInjury) {
@@ -234,7 +233,7 @@ function playToday(world: World, free: boolean, plan: { call?: ManagerCall; mySi
 /** 14일마다 프런트가 승격·강등·트레이드를 보고, 감독이 포지션을 권한다 */
 async function frontCheck(world: World, decisions: Decisions, free: boolean, note: Note, events: CareerEvent[]): Promise<void> {
   const me = world.me, player = () => world.players[me.playerId], status = () => world.status[me.playerId]
-  if (world.phase === 'season' && !free && world.dayIndex > 0 && world.dayIndex % 14 === 0 && !status().il && !world.waivers.some(w => w.id === me.playerId)) {
+  if (world.phase === 'season' && !free && world.dayIndex > 0 && world.dayIndex % GM_INTERVAL_DAYS === 0 && !status().il && !world.waivers.some(w => w.id === me.playerId)) {
     const p = player()
     const r = await decisions.front({ player: p, level: me.level, perfBonus: moveBonus(world), age: p.age, canTrade: canTradeMe(world), day: world.year + world.dayIndex })
     applyFront(world, r.move === 'trade' && !frontTradeAllowed(world) ? 'hold' : r.move, r.line, (kind, text, from, veto) => {

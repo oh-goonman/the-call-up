@@ -4,16 +4,15 @@ import { LEVELS, teamDisplayName, type Level } from '../data/teams'
 import { addRookie } from './growth'
 import { settleQo } from './qo'
 import { addToForty, removeFromForty, recallWait } from './roster'
-import { addNews, clubKey, worldRng, type Contract, type World } from './world'
+import { isPitcher, addNews, clubKey, worldRng, type Contract, type World } from './world'
 import { dealText, refsOf } from './news'
 
-const isP = (world: World, id: string): boolean => world.players[id].position === 'P'
 
 /** `lv`의 한 단계 아래부터 내려가며 같은 종류(야수는 같은 포지션 우선)의 부상 없는 최고 선수(내 선수·웨이버 대기자 제외)를 찾는다. */
 function bestBelow(world: World, teamId: string, lv: number, pitcher: boolean, position: string): { id: string; level: number } | null {
   const wait = new Set(world.waivers.map(w => w.id))
   for (let l = lv - 1; l >= 0; l--) {
-    const ok = world.clubs[clubKey(teamId, LEVELS[l])].filter(id => isP(world, id) === pitcher && id !== world.me.playerId && !wait.has(id) && world.status[id].injury === null && (LEVELS[lv] !== 'MLB' || recallWait(world, id) === 0))
+    const ok = world.clubs[clubKey(teamId, LEVELS[l])].filter(id => isPitcher(world, id) === pitcher && id !== world.me.playerId && !wait.has(id) && world.status[id].injury === null && (LEVELS[lv] !== 'MLB' || recallWait(world, id) === 0))
     for (const c of pitcher ? [ok] : [ok.filter(id => world.players[id].position === position), ok]) {
       if (c.length) return { id: c.reduce((a, b) => (merit(world, b, LEVELS[lv]) > merit(world, a, LEVELS[lv]) ? b : a)), level: l }
     }
@@ -39,7 +38,7 @@ export function releaseToPool(world: World, teamId: string, id: string): void {
 }
 
 /** 레벨 `lv` 클럽에 생긴 빈 자리를 아래 레벨에서 연쇄로 메운다(맨 아래는 ROK 신인). */
-export function fillHole(world: World, teamId: string, lv: number, position: string): void {
+function fillHole(world: World, teamId: string, lv: number, position: string): void {
   const pitcher = position === 'P', rng = worldRng(world)
   for (let to = lv; to >= 0; ) {
     if (to === 0) { addRookie(world, rng, teamId, position as never); return }

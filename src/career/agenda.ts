@@ -10,10 +10,9 @@ import type { Decisions } from './decisions'
 import { stopEvent, type CareerEvent } from './events'
 import { snapshotSide, type ManagerCall, type SideSnapshot } from './lineup'
 import { stepIntlDay } from './intl/day'
-import { concludeEvent, eventDay, eventGame, eventOver, inEvent, invitePending } from './event-day'
+import { concludeEvent, eventDay, eventGame, eventOver, eventSide, inEvent, invitePending } from './event-day'
 import { earlyCampKind, earlyCampWeek, type EarlyCampKind } from './early-camp'
 import { rosterLines, type RosterLine } from './roster-lines'
-import { eventSide } from './event-day'
 import { TOURNAMENT_KO } from './intl/offseason'
 import { faOffers, isFreeAgent, mustDecide } from './my-contract'
 import { advanceWeek, respondConsent, respondPosition } from './offseason'
@@ -141,10 +140,6 @@ const BLOCKING: AgendaKind[] = ['trade', 'consent', 'choice']
 export const isWelcome = (i: AgendaItem): boolean => i.kind === 'number' || i.ref === 'debut' || /:(debut|meet)\./.test(i.ref ?? '')
 
 /**
- * 오늘 아침 일정. 이적·통보·계약 선택이 남아 있으면 그것(과 협상)만 담고 planned가 false다.
- * 그 항목들을 끝낸 뒤 다시 부르면 그때의 팀으로 나머지를 붙인다.
- */
-/**
  * 아침에 짠 오늘 라인업을 다시 짠다. 경기 전에 출전·타순·불펜 보직을 바꾸는 요청이 받아들여졌을 때 쓴다.
  * 이미 경기를 치렀거나 그날 일정이 아니면 아무것도 하지 않는다(그 요청은 다음 경기부터 적용된다).
  */
@@ -159,6 +154,10 @@ export async function refreshLineup(world: World, decisions: Decisions): Promise
   if (meeting) meeting.text = `${l.event.text}${meeting.text.includes('\n') ? meeting.text.slice(meeting.text.indexOf('\n')) : ''}`
 }
 
+/**
+ * 오늘 아침 일정. 이적·통보·계약 선택이 남아 있으면 그것(과 협상)만 담고 planned가 false다.
+ * 그 항목들을 끝낸 뒤 다시 부르면 그때의 팀으로 나머지를 붙인다.
+ */
 export async function openDay(world: World, decisions: Decisions): Promise<Agenda> {
   fixNumbers(world)
   const old = world.agenda
@@ -180,27 +179,36 @@ export async function openDay(world: World, decisions: Decisions): Promise<Agend
 }
 
 /** 대회·AFL 발탁: 내 팀 명단을 보여 주고 참가할지 묻는다 */
+/** 빈 아침 일정. items는 뒤에 채워 넣어도 된다 */
+const morningOf = (world: World, planned: boolean, items: AgendaItem[], extra: Partial<Agenda> = {}): Agenda =>
+  ({ year: world.year, dayIndex: world.dayIndex, stage: 'morning', planned, items, action: null, call: null, side: null, report: null, ...extra })
+
+/** 훈련 항목. 다친 날은 휴식으로 정해 두고 메디컬 알림을 대신 올린다 */
+function addTraining(world: World, a: Agenda): void {
+  const injury = world.status[world.me.playerId].injury
+  if (!injury) return add(a.items, 'training', '오늘 할 훈련을 고릅니다')
+  a.action = { kind: 'rest' }
+  add(a.items, 'notice', `${injury.name}: ${injury.daysLeft}일 남았습니다`, { from: 'medical', title: ROLE_TITLE.medical })
+}
+
 function startInvite(world: World): Agenda {
   const items: AgendaItem[] = [], name = world.afl ? 'AFL' : TOURNAMENT_KO[world.intl!.kind]
   const ask = world.afl ? '애리조나 가을 리그에 참가할까요? 거절하면 프런트의 신뢰가 조금 내려갑니다.' : `대표팀에 발탁됐습니다. ${name}에 참가할까요? 참가하면 인기도가 오르고, 거절하면 내려갑니다.`
   add(items, 'announce', ask, { from: 'front', title: `${name} 명단 발표`, ref: 'invite', roster: rosterLines(world, eventSide(world).ids) })
-  return { year: world.year, dayIndex: world.dayIndex, stage: 'morning', planned: true, items, action: null, call: null, side: null, report: null }
+  return morningOf(world, true, items)
 }
 
 async function startEventDay(world: World, decisions: Decisions): Promise<Agenda> {
   const items: AgendaItem[] = []
-  const g = eventGame(world), injury = world.status[world.me.playerId].injury
-  const a: Agenda = { year: world.year, dayIndex: world.dayIndex, stage: 'morning', planned: true, items, action: null, call: null, side: null, report: null, intl: eventDay(world) }
+  const g = eventGame(world)
+  const a = morningOf(world, true, items, { intl: eventDay(world) })
   const opponent = g ? `${g.opponent} · ${g.home ? '홈' : '원정'}` : ''
   const l = await askLineup(world, decisions)
   if (l) {
     a.call = l.call; a.side = snapshotSide(l.side)
     add(items, 'meeting', `${l.event.text}\n${opponent}`)
   }
-  if (injury) {
-    a.action = { kind: 'rest' }
-    add(items, 'notice', `${injury.name}: ${injury.daysLeft}일 남았습니다`, { from: 'medical', title: ROLE_TITLE.medical })
-  } else add(items, 'training', '오늘 할 훈련을 고릅니다')
+  addTraining(world, a)
   if (g) add(items, 'game', opponent)
   return a
 }
@@ -246,7 +254,7 @@ function startWeek(world: World): Agenda {
   const days = campDays(world)
   const game = days ? ` · ${week === OFFSEASON.camp - 1 ? '청백전' : '시범경기'} ${(me.campDay ?? 0) + 1}/${days}` : ''
   add(items, 'week', weekText(world), { title: `비시즌 ${week + 1}/${OFFSEASON.weeks}주 · ${weekDate(week)}${game}` })
-  return { year: world.year, dayIndex: world.dayIndex, stage: 'morning', planned: true, items, action: null, call: null, side: null, report: null, week }
+  return morningOf(world, true, items, { week })
 }
 
 function startDay(world: World): Agenda {
@@ -254,7 +262,7 @@ function startDay(world: World): Agenda {
   if (me.retired || world.phase === 'offseason') throw new Error('일정을 만들 수 없는 때입니다')
   const items: AgendaItem[] = []
   if (!isFreeAgent(world)) addPending(world, items)
-  return { year: world.year, dayIndex: world.dayIndex, stage: 'morning', planned: false, items, action: null, call: null, side: null, report: null }
+  return morningOf(world, false, items)
 }
 
 async function planDay(world: World, a: Agenda, decisions: Decisions): Promise<void> {
@@ -265,13 +273,7 @@ async function planDay(world: World, a: Agenda, decisions: Decisions): Promise<v
     // 기한 전에는 처음 보는 제안만 일정에 올리고(본 것은 계약 줄에 있다) 훈련을 할 수 있다. 마지막 날에는 모두 답해야 한다
     const wait = !mustDecide(world)
     addTalks(world, items, faOffers(world).filter(t => !items.some(i => i.ref === talkRef(world, t)) && !(wait && me.seenTalks?.includes(talkRef(world, t)))))
-    if (wait) {
-      const injury = world.status[me.playerId].injury
-      if (injury) {
-        a.action = { kind: 'rest' }
-        add(items, 'notice', `${injury.name}: ${injury.daysLeft}일 남았습니다`, { from: 'medical', title: ROLE_TITLE.medical })
-      } else add(items, 'training', '오늘 할 훈련을 고릅니다')
-    }
+    if (wait) addTraining(world, a)
     a.planned = true
     return
   }
@@ -297,10 +299,7 @@ async function planDay(world: World, a: Agenda, decisions: Decisions): Promise<v
     }
   }
   if (me.pendingOffer) pend(world, items, 'position', 'manager')
-  if (injury) {
-    a.action = { kind: 'rest' }
-    add(items, 'notice', `${injury}: ${world.status[me.playerId].injury!.daysLeft}일 남았습니다`, { from: 'medical', title: ROLE_TITLE.medical })
-  } else add(items, 'training', '오늘 할 훈련을 고릅니다')
+  addTraining(world, a)
   const stars = world.phase === 'season' && world.schedule[world.dayIndex]?.kind === 'allstar' && !injury ? world.allStars : null
   const league = stars?.NL.includes(me.playerId) ? '내셔널리그' : stars?.AL.includes(me.playerId) ? '아메리칸리그' : null
   if (league) add(items, 'game', `올스타전 · ${league}`)

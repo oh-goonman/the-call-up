@@ -1,10 +1,9 @@
-import { fromRole } from './news'
+import { fromRole, type Note } from './news'
 import { renewMinorContract } from './minor-contract'
 import { TEAMS } from '../data/teams'
 import { marketValue, salaryOf } from './market'
 import { openArbitration, openFreeAgency } from './my-contract'
 import { arbEligible, serviceYears } from './roster'
-import type { CareerEvent } from './events'
 import { addNews, type Choice, type World } from './world'
 import { FA_SERVICE_YEARS, MIN_SALARY_K, MINOR_OPTOUT_DATES, MINOR_OPTOUT_SERVICE, OFFSEASON } from './rules'
 import { dateOfDay } from './schedule'
@@ -32,7 +31,7 @@ export function expireMine(world: World): 'freeAgent' | 'arbitration' | 'renewed
 }
 
 /** 옵트아웃 날짜에 서비스 연차가 찬 마이너 계약 선수에게 선택지를 낸다. */
-export function offerMinorOptout(world: World, note: (kind: CareerEvent['kind'], text: string) => void): void {
+export function offerMinorOptout(world: World, note: Note): void {
   const me = world.me, st = world.status[me.playerId], d = dateOfDay(world.dayIndex)
   if (me.retired || me.freeAgent || me.level === 'MLB' || (me.choice && me.choice.kind !== 'minorOptout')) return
   if (!st.contract?.minor || serviceYears(st) < MINOR_OPTOUT_SERVICE) return

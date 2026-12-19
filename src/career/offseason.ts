@@ -41,7 +41,7 @@ import { protectProspects, returnRule5, runRule5 } from './rule5'
 import { dfa, settleWaivers } from './waivers'
 import { addToForty, canSendDown, optionsLeft, syncForty, recallWait, recordOption, optionLimitReached } from './roster'
 import { announceAwards } from './awards'
-import { fromRole, noteInto, moveNews, ownerMap, playerLabel, postByClub } from './news'
+import { fromRole, noteInto, moveNews, ownerMap, playerLabel, postByClub, type Note } from './news'
 import { addNews, clubKey, freshStatus, worldRng, type World } from './world'
 
 export { perfBonus }
@@ -133,7 +133,7 @@ export function frontTradeAllowed(world: World): boolean {
 
 /** 프런트 결정을 내 선수에게 적용한다. 강등이 막히면 동의 요청이나 소식으로 돌린다. */
 export function applyFront(world: World, move: 'promote' | 'demote' | 'hold' | 'trade', line: string,
-  note: (kind: CareerEvent['kind'], text: string, from?: CareerEvent['from'], veto?: true) => void): void {
+  note: Note): void {
   if (world.status[world.me.playerId].il || world.waivers.some(w => w.id === world.me.playerId)) return
   // 거의 못 뛰는 선수는 자리만 차지하므로 내려보낸다. 옵션이 없거나 룰5라 잃게 되는 경우는 두고 본다
   let benched = false
@@ -197,9 +197,14 @@ export function respondPosition(world: World, accept: boolean): void {
   else { declineCandidate(world); adjustTrust(world, 'manager', -3); remember(world, 'manager', '포지션 권유를 거절함') }
 }
 
-export function requestRetire(world: World): void {
+/** 은퇴하면 걸려 있던 협상·선택·트레이드는 없던 일이 되고 남은 돈을 받는다 */
+function retire(world: World): void {
   world.me.retired = true; world.me.freeAgent = false; world.me.talks = []; world.me.choice = null; world.me.pendingTrade = null
   payOutstanding(world)
+}
+
+export function requestRetire(world: World): void {
+  retire(world)
   addNews(world, '은퇴를 선언했습니다', undefined, true, { bio: '현역 은퇴' })
 }
 
@@ -313,14 +318,13 @@ function startNextSeason(world: World): void {
 }
 
 /** 부르는 팀이 없는 FA는 은퇴한다. */
-export function retireUnsigned(world: World, note: (kind: CareerEvent['kind'], text: string) => void): void {
-  world.me.retired = true; world.me.freeAgent = false; world.me.talks = []
-  payOutstanding(world)
+export function retireUnsigned(world: World, note: Note): void {
+  retire(world)
   note('retired', '계약해 주는 팀이 없어 은퇴합니다')
 }
 
 /** 다음 시즌 전까지 FA로 남았으면 최고 연봉 제안을 받아들이고, 부르는 팀이 없으면 은퇴한다. */
-function settleFreeAgent(world: World, note: (kind: CareerEvent['kind'], text: string) => void, events: CareerEvent[]): void {
+function settleFreeAgent(world: World, note: Note, events: CareerEvent[]): void {
   if (!faOffers(world).length) openFreeAgency(world)
   const offers = faOffers(world)
   if (!offers.length) return retireUnsigned(world, note)
@@ -328,7 +332,7 @@ function settleFreeAgent(world: World, note: (kind: CareerEvent['kind'], text: s
   events.push({ kind: 'news', text: world.news[world.news.length - 1].text })
 }
 
-function noteRule5(world: World, note: (kind: CareerEvent['kind'], text: string) => void, events: CareerEvent[]): void {
+function noteRule5(world: World, note: Note, events: CareerEvent[]): void {
   const mine = world.me.teamId
   for (const { id, from, to } of runRule5(world)) {
     const name = world.players[id].name
@@ -337,8 +341,6 @@ function noteRule5(world: World, note: (kind: CareerEvent['kind'], text: string)
     else if (from === mine) { note('news', `룰5 지명 이탈: ${name} (${teamDisplayName(to, 'MLB')})`); tagTransfer(world, '룰5 지명'); notMine(events) }
   }
 }
-
-type Note = (kind: CareerEvent['kind'], text: string, from?: CareerEvent['from'], veto?: true) => void
 
 
 /** 시즌이 끝나면 첫 주 앞에 애리조나 가을 리그 명단이 나온다. 내가 뽑히면 true */
@@ -392,7 +394,7 @@ function market(world: World, week: number): void {
 /** 1주차: 선수 성장, 은퇴, 계약 정산 */
 function weekContracts(world: World, note: Note, events: CareerEvent[]): void {
   growWorld(world)
-  if (forceRetire(me(world))) { world.me.retired = true; world.me.talks = []; world.me.choice = null; payOutstanding(world); note('retired', '더 이상 선수 생활을 이어가기 어렵습니다. 은퇴합니다') }
+  if (forceRetire(me(world))) { retire(world); note('retired', '더 이상 선수 생활을 이어가기 어렵습니다. 은퇴합니다') }
   const c = settleContracts(world)
   if (world.me.choice?.kind === 'option' || world.me.choice?.kind === 'optout') note('offer', world.me.choice.kind === 'option' ? '옵션을 행사할지 정해야 합니다. 다음 주까지 답하지 않으면 옵션 연봉이 시장 가치 이상일 때만 행사합니다'
     : '옵트아웃으로 FA가 될 수 있습니다. 다음 주까지 답하지 않으면 계약을 유지합니다')

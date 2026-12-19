@@ -23,8 +23,9 @@ function savedInfo(ctx: Ctx): HTMLElement {
   return box
 }
 
-export function renderStart(ctx: Ctx): HTMLElement {
-  const pick = h('input', { type: 'file', accept: '.json,application/json', hidden: true,
+/** 저장 파일을 골라 게임을 되살리는 숨은 입력 칸 */
+export const savePicker = (ctx: Ctx): HTMLElement =>
+  h('input', { type: 'file', accept: '.json,application/json', hidden: true,
     onchange: async (e: Event) => {
       const file = (e.target as HTMLInputElement).files?.[0]
       if (!file) return
@@ -32,6 +33,9 @@ export function renderStart(ctx: Ctx): HTMLElement {
       if (!r.ok) return ctx.say(SAVE_MESSAGES[r.reason])
       ctx.setWorld(r.world); ctx.go('day')
     } })
+
+export function renderStart(ctx: Ctx): HTMLElement {
+  const pick = savePicker(ctx)
   return h('main', {},
     h('h1', {}, '콜업'),
     h('p', {}, '선수 한 명으로 입단부터 은퇴까지, 하루씩 시즌을 보냅니다.'),

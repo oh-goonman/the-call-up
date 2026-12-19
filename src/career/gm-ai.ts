@@ -7,7 +7,7 @@ import { exchangeMlbAaa, optionsLeft, recallWait, optionLimitReached } from './r
 import { FA_ASK_SPREAD, FA_POOL_MAX, FA_RETIRE_AGE, FA_SIGN_MARGIN, FA_SIGN_PER_WEEK, GM_DFA_MARGIN, GM_SWAP_MARGIN, MIN_SALARY_K, RULE5_MARGIN } from './rules'
 import { returnRule5 } from './rule5'
 import { dfa } from './waivers'
-import { clubKey, worldRng, type World } from './world'
+import { isPitcher, clubKey, worldRng, type World } from './world'
 import { byId } from '../util'
 
 
@@ -18,17 +18,16 @@ export function runGmCheck(world: World): { promoted: string[]; demoted: string[
   const free = (id: string) => id !== world.me.playerId && !world.waivers.some(w => w.id === id) && world.status[id].il === null
   for (const t of [...TEAMS].sort((a, b) => byId(a.id, b.id))) {
     const mlbClub = world.clubs[clubKey(t.id, 'MLB')], aaaClub = world.clubs[clubKey(t.id, 'AAA')]
-    const isP = (id: string) => world.players[id].position === 'P'
     const bestAaa = (pred: (id: string) => boolean) => aaaClub.filter(id => free(id) && world.status[id].injury === null && recallWait(world, id) === 0 && pred(id))
       .reduce<string | null>((a, b) => (!a || ov(b) > ov(a) || (ov(b) === ov(a) && b < a) ? b : a), null)
-    const lowP = mlbClub.filter(id => free(id) && isP(id) && !world.status[id].rule5).reduce<string | null>((a, b) => (!a || ov(b) < ov(a) || (ov(b) === ov(a) && b < a) ? b : a), null)
-    const targets = [...mlbClub.filter(id => free(id) && !isP(id)).sort(byId), ...(lowP ? [lowP] : []),
-      ...mlbClub.filter(id => free(id) && isP(id) && world.status[id].rule5).sort(byId)] // 룰5 투수는 따로 본다: 최저 자리를 차지해 교체를 막지 않게
+    const lowP = mlbClub.filter(id => free(id) && isPitcher(world, id) && !world.status[id].rule5).reduce<string | null>((a, b) => (!a || ov(b) < ov(a) || (ov(b) === ov(a) && b < a) ? b : a), null)
+    const targets = [...mlbClub.filter(id => free(id) && !isPitcher(world, id)).sort(byId), ...(lowP ? [lowP] : []),
+      ...mlbClub.filter(id => free(id) && isPitcher(world, id) && world.status[id].rule5).sort(byId)] // 룰5 투수는 따로 본다: 최저 자리를 차지해 교체를 막지 않게
     let n = 0
     for (const m of targets) {
       if (n >= 2) break
       const pos = world.players[m].position
-      const c = bestAaa(id => (pos === 'P' ? isP(id) : world.players[id].position === pos))
+      const c = bestAaa(id => (pos === 'P' ? isPitcher(world, id) : world.players[id].position === pos))
       if (!c || ov(c) < ov(m) + GM_SWAP_MARGIN) continue
       const st = world.status[m]
       if (st.rule5) {

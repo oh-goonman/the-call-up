@@ -4,9 +4,8 @@ import { retarget } from './my-contract'
 import { CLAIM_MARGIN, DFA_DAYS, OUTRIGHT_REFUSE_SERVICE } from './rules'
 import { claimPlayer } from './freeagents'
 import { bestMinor, exchangeMlbAaa, isActiveMlb, removeFromForty, serviceYears } from './roster'
-import type { CareerEvent } from './events'
 import { addNews, clubKey, type Waiver, type World } from './world'
-import { refsOf } from './news'
+import { refsOf, type Note } from './news'
 import { byId } from '../util'
 import { mlbPct } from './standings'
 
@@ -58,7 +57,7 @@ export function resolveWaivers(world: World, o: { all?: boolean } = {}): { claim
 }
 
 /** resolveWaivers 뒤 내 선수가 청구·아웃라이트됐으면 소식을 남긴다(시즌 중·비시즌 공용). */
-export function settleWaivers(world: World, note: (kind: CareerEvent['kind'], text: string, from?: CareerEvent['from']) => void, o: { all?: boolean } = {}): void {
+export function settleWaivers(world: World, note: Note, o: { all?: boolean } = {}): void {
   const st = world.status[world.me.playerId], again = st.outrighted
   const wv = resolveWaivers(world, o)
   if (wv.claimed.some(c => c.id === world.me.playerId) || wv.outrighted.includes(world.me.playerId)) world.me.setback = 'waiver'

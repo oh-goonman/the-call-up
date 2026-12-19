@@ -15,7 +15,7 @@ import { playTournamentDay } from './tournament-day'
 export const AFL_TEAMS = ['글렌데일 데저트도그스', '메사 솔라삭스', '피오리아 하벨리나스', '솔트리버 래프터스', '스코츠데일 스콜피언스', '서프라이즈 사와로스']
 
 /** AFL_TEAMS 순서대로 선수를 보내는 MLB 구단(2026년 발표 기준) */
-export const AFL_ORGS: readonly (readonly string[])[] = [
+const AFL_ORGS: readonly (readonly string[])[] = [
   ['ATL', 'LAD', 'MIA', 'PIT', 'CWS'], ['LAA', 'ATH', 'TOR', 'CHC', 'BOS'], ['STL', 'SEA', 'BAL', 'SD', 'CIN'],
   ['ARI', 'WSH', 'COL', 'MIN', 'NYY'], ['HOU', 'MIL', 'SF', 'TB', 'DET'], ['CLE', 'NYM', 'PHI', 'TEX', 'KC'],
 ]

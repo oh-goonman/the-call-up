@@ -14,11 +14,11 @@ import { POSTING_MEAN, POSTING_MIN_AGE } from './rules'
 
 export const LEVEL_MEAN: Record<Level, number> = { ROK: 30, A: 35, 'A+': 39, AA: 43, AAA: 47, MLB: 52 }
 // 능력치 하나의 전체 편차는 약 7로 두고, 그중 TALENT_SD만큼은 그 선수의 모든 능력치에 같이 얹히는 재능이다(종합 능력치의 폭이 넓어진다)
-export const TALENT_SD = 4.5
-export const RATING_SD = Math.sqrt(49 - TALENT_SD ** 2)
+const TALENT_SD = 4.5
+const RATING_SD = Math.sqrt(49 - TALENT_SD ** 2)
 // 내 선수는 다시 뽑아도 나이대 평균 ±MY_RATING_SPREAD 안에서만 바뀐다(스타일·체격 보정은 따로)
-export const MY_RATING_SD = 3
-export const MY_RATING_SPREAD = 5
+const MY_RATING_SD = 3
+const MY_RATING_SPREAD = 5
 export { ELIGIBLE_SKILL }
 
 export const FIELD_POSITIONS: readonly FieldPosition[] = ['C', '1B', '2B', '3B', 'SS', 'LF', 'CF', 'RF']

@@ -205,7 +205,7 @@ export function settingsErrors(s: LlmSettings): string[] {
   return out
 }
 
-export const PHASE_KO = { season: '정규시즌', postseason: '포스트시즌', offseason: '비시즌' } as const
+const PHASE_KO = { season: '정규시즌', postseason: '포스트시즌', offseason: '비시즌' } as const
 
 /** 오늘 일정이 아직 없거나 이어 붙여야 하면 true. 하루 화면이 버튼 없이 바로 연다. */
 export function needsOpenDay(world: World): boolean {

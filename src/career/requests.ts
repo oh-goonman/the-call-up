@@ -1,4 +1,4 @@
-import { addNews, clubKey, type MyAction, type PenRole, type World } from './world'
+import { isPitcher, addNews, clubKey, type MyAction, type PenRole, type World } from './world'
 import { adjustTrust, npcOf, remember, ROLE_KO, type NpcRole } from '../npc/state'
 import { REQUEST_LINES } from './request-lines'
 import { absDay, benchStreak, roll, startedRecently } from './form'
@@ -43,7 +43,6 @@ const T = (w: World, role: NpcRole) => npcOf(w, role).trust
 const me = (w: World) => w.players[w.me.playerId]
 const st = (w: World) => w.status[w.me.playerId]
 const inSeason = (w: World) => w.phase === 'season' || w.phase === 'postseason'
-const isP = (w: World) => me(w).position === 'P'
 /** 투수가 지금 선발 로테이션에 있는지 */
 const inRotation = (w: World) => rotationOf(w, w.clubs[clubKey(w.me.teamId, w.me.level)] ?? []).some(p => p.id === w.me.playerId)
 
@@ -63,7 +62,7 @@ type Def = {
 
 const DEFS: Record<RequestId, Def> = {
   'mgr.start': {
-    role: 'manager', label: '선발 기회를 주세요', cool: ASK.start.cool as [number, number], penalty: ASK.start.penalty, applies: w => !isP(w),
+    role: 'manager', label: '선발 기회를 주세요', cool: ASK.start.cool as [number, number], penalty: ASK.start.penalty, applies: w => !isPitcher(w, w.me.playerId),
     why(w) {
       if (!inSeason(w)) return '시즌 중에만 할 수 있습니다'
       if ((w.me.usage?.start ?? -1) >= absDay(w)) return '이미 선발이 보장돼 있습니다'
@@ -77,7 +76,7 @@ const DEFS: Record<RequestId, Def> = {
     apply(w) { addUsage(w, { start: absDay(w) + ASK.start.days }); return `${ASK.start.days}일 동안 선발이 보장됩니다` },
   },
   'mgr.slot': {
-    role: 'manager', label: '타순을 변경해 주세요', cool: ASK.slot.cool as [number, number], penalty: ASK.slot.penalty, applies: w => !isP(w),
+    role: 'manager', label: '타순을 변경해 주세요', cool: ASK.slot.cool as [number, number], penalty: ASK.slot.penalty, applies: w => !isPitcher(w, w.me.playerId),
     why(w) {
       if (!inSeason(w)) return '시즌 중에만 할 수 있습니다'
       if (w.me.usage?.order && w.me.usage.order.until >= absDay(w)) return '이미 타순을 바꾸기로 했습니다'
@@ -96,7 +95,7 @@ const DEFS: Record<RequestId, Def> = {
     },
   },
   'mgr.role': {
-    role: 'manager', label: '보직을 변경해 주세요', cool: ASK.role.cool as [number, number], penalty: ASK.role.penalty, applies: w => isP(w) && !inRotation(w),
+    role: 'manager', label: '보직을 변경해 주세요', cool: ASK.role.cool as [number, number], penalty: ASK.role.penalty, applies: w => isPitcher(w, w.me.playerId) && !inRotation(w),
     options: w => { const cur = penStanding(w).role; return PEN_ORDER.filter(r => r !== cur).map(r => ({ arg: r, label: `${PEN_KO[r]}로 옮겨 주세요` })) },
     why(w) {
       if (!inSeason(w)) return '시즌 중에만 할 수 있습니다'
@@ -112,7 +111,7 @@ const DEFS: Record<RequestId, Def> = {
     apply(w, arg) { addUsage(w, { bullpen: { role: arg as PenRole, until: absDay(w) + ASK.role.days } }); return `${ASK.role.days}일 동안 ${PEN_KO[arg as PenRole]} 보직을 맡습니다` },
   },
   'mgr.rotation': {
-    role: 'manager', label: '로테이션을 변경해 주세요', cool: ASK.rest.cool as [number, number], penalty: ASK.rest.penalty, applies: w => isP(w) && inRotation(w),
+    role: 'manager', label: '로테이션을 변경해 주세요', cool: ASK.rest.cool as [number, number], penalty: ASK.rest.penalty, applies: w => isPitcher(w, w.me.playerId) && inRotation(w),
     why(w) {
       if (!inSeason(w)) return '시즌 중에만 할 수 있습니다'
       const next = absDay(w, nextGameDay(w))

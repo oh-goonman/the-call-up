@@ -17,10 +17,10 @@ export type PaResult = { outcome: PaOutcome; bbType: BattedBallType | null; qual
 
 const toOdds = (p: number) => p / (1 - p)
 
-export const ratingToOdds = (rating: number, leagueRate: number): number =>
+const ratingToOdds = (rating: number, leagueRate: number): number =>
   toOdds(leagueRate) * Math.exp((RATING_BETA * (rating - 50)) / 50)
 
-export function log5(batterOdds: number, pitcherOdds: number, leagueRate: number): number {
+function log5(batterOdds: number, pitcherOdds: number, leagueRate: number): number {
   const o = (batterOdds * pitcherOdds) / toOdds(leagueRate)
   return o / (1 + o)
 }

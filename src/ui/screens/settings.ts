@@ -1,6 +1,7 @@
-import { fromJson, saveWorld, SAVE_MESSAGES, toJson } from '../../save'
+import { saveWorld, toJson } from '../../save'
 import type { Ctx } from '../app'
 import { h } from '../dom'
+import { savePicker } from './start'
 import { dropdown } from '../dropdown'
 import { TASKS } from '../../llm/settings'
 import type { Provider, TaskKind } from '../../llm/route'
@@ -45,14 +46,7 @@ function llmPanel(ctx: Ctx): HTMLElement {
 
 export function renderSettings(ctx: Ctx): HTMLElement {
   const w = ctx.world // 시작 화면에서 열면 null
-  const pick = h('input', { type: 'file', accept: '.json,application/json', hidden: true,
-    onchange: async (e: Event) => {
-      const file = (e.target as HTMLInputElement).files?.[0]
-      if (!file) return
-      const r = fromJson(await file.text())
-      if (!r.ok) return ctx.say(SAVE_MESSAGES[r.reason])
-      ctx.setWorld(r.world); ctx.go('day')
-    } })
+  const pick = savePicker(ctx)
   return h('main', {}, h('h2', {}, '설정'),
     h('div', { className: 'row' },
       w && h('button', { disabled: ctx.ui.busy, onclick: async () => { try { await saveWorld(ctx.store,

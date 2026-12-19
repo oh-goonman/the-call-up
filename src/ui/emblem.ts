@@ -33,7 +33,7 @@ export const LOGO_ID: Record<string, number> = {
   ATH: 133, HOU: 117, LAA: 108, SEA: 136, TEX: 140, ATL: 144, MIA: 146, NYM: 121, PHI: 143, WSH: 120,
   CHC: 112, CIN: 113, MIL: 158, PIT: 134, STL: 138, ARI: 109, COL: 115, LAD: 119, SD: 135, SF: 137,
 }
-export const logoUrl = (teamId: string): string => `https://www.mlbstatic.com/team-logos/${LOGO_ID[teamId]}.svg`
+const logoUrl = (teamId: string): string => `https://www.mlbstatic.com/team-logos/${LOGO_ID[teamId]}.svg`
 
 const badge = (teamId: string): HTMLElement =>
   h('span', { className: 'emblem', style: `background: ${TEAM_COLOR[teamId]}`, 'aria-hidden': 'true' }, teamId)
