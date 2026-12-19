@@ -8,7 +8,7 @@ import { inEvent, joinEvent } from '../career/event-day'
 import { createRouter, type Router } from '../llm/route'
 import { loadSettings, sanitizeSettings, saveSettings, type LlmSettings } from '../llm/settings'
 import type { MyAction, World } from '../career/world'
-import { saveWorld, type KeyValueStore } from '../save'
+import { loadWorld, saveWorld, type KeyValueStore } from '../save'
 import { h } from './dom'
 import { fastNotices, markRead, STOP_KO, unread } from './format'
 import { progressDone, progressStart } from './progress'
@@ -88,12 +88,18 @@ export function mountApp(root: HTMLElement, store: KeyValueStore): void {
     if (!world) return
     try { await saveWorld(store, world) } catch (e) { ui.message = e instanceof Error ? e.message : '저장하지 못했습니다' }
   }))
+  // 동작이 중간에 실패하면 반쯤 바뀐 상태를 버린다. 그대로 두면 다음 저장에 굳는다
+  const restore = async () => {
+    await saving
+    const r = await loadWorld(store)
+    if (r?.ok) { world = r.world; take() }
+  }
   const run = async (fn: () => Promise<void>) => {
     if (ui.busy) return
     ui.busy = true; ui.message = ''; render(); progressStart()
     // 시뮬레이션은 화면을 붙잡으므로 표시를 먼저 그리게 한 번 쉰다
     await new Promise(r => setTimeout(r, 30))
-    try { await fn(); await autosave(); progressDone(true) } catch (e) { ui.message = e instanceof Error ? e.message : String(e); progressDone(false) }
+    try { await fn(); await autosave(); progressDone(true) } catch (e) { await restore(); ui.message = e instanceof Error ? e.message : String(e); progressDone(false) }
     ui.busy = false; render()
   }
   const take = (events: CareerEvent[] = [], note = '') => {
@@ -103,7 +109,7 @@ export function mountApp(root: HTMLElement, store: KeyValueStore): void {
   const endQuiet = async () => { const events = await finishQuietDay(world!, decide()); if (events) take(events) }
   const ctxOf = (): Ctx => ({
     world, store, ui, settings, router, setSettings: s => { settings = sanitizeSettings(s); saveSettings(store, settings) }, go, refresh: render, say: m => { ui.message = m; render() },
-    setWorld: w => { world = w; if (w && !w.me.role && !w.me.debut) w.me.review = true; take(); ui.fieldingPos = undefined },
+    setWorld: w => { world = w; if (w && !w.me.role && !w.me.debut) w.me.review = true; take(); ui.fieldingPos = undefined; void autosave() }, // 새로 만들거나 불러온 게임은 바로 저장한다
     run,
     // 화면이 자동으로 부른다. 직전 진행의 요약·이벤트는 남긴다
     afterRequest: relineup => run(async () => { if (relineup) await refreshLineup(world!, decide()) }),

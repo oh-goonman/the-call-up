@@ -39,6 +39,18 @@ async function indexedDbBackend(): Promise<Backend> {
   }
 }
 
+/** 저장은 하나라 탭 둘이 열리면 서로 덮어쓴다. 먼저 연 탭만 시작하고, 둘째 탭은 그 탭이 닫히면 이어서 시작한다 */
+export function onlyTab(locks: Pick<LockManager, 'request'> | undefined, start: () => void, blocked: () => void): void {
+  if (!locks) return start()
+  const hold = () => { start(); return new Promise<never>(() => {}) } // 끝나지 않아야 탭이 닫힐 때까지 잠금을 쥔다
+  void locks.request('baseball-career', { ifAvailable: true }, lock => {
+    if (lock) return hold()
+    blocked()
+    void locks.request('baseball-career', hold)
+    return undefined
+  })
+}
+
 /** IndexedDB를 못 쓰는 환경이면 localStorage만 쓴다 */
 export const openStore = async (): Promise<KeyValueStore> => {
   try { return await bigStore(localStorage, await indexedDbBackend()) } catch { return localStorage }
