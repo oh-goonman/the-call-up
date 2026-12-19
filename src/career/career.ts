@@ -283,6 +283,7 @@ function endPostseason(world: World, note: Note, events: CareerEvent[]): void {
   settleMinorContracts(world)
   for (const s of Object.values(world.status)) s.proSeasons++
   world.phase = 'offseason'; world.offseasonWeek = 0; me.pendingTrade = null
+  delete me.faRejected // 겨울 시장은 새로 연다
   announceAwards(world, 0)
   settleSeasonMoney(world, me.awards.length - before)
   clearIL(world)

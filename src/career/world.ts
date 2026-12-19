@@ -186,6 +186,7 @@ export type MyState = {
   seasonContract: Contract | null          // 시즌 중 연장했을 때 올해 적용되는 옛 계약
   extensionAsked: number                   // 마지막으로 연장 요청한 해, 0=없음
   freeAgent: boolean
+  faRejected?: string[]                    // 이번 시즌(또는 이번 겨울)에 거절한 FA 제안 구단
   choice: Choice | null
   seenTalks?: string[]                     // 일정에서 확인한 협상 `연도:팀:종류:라운드`
   seenChoice?: string                      // 일정에서 나중에로 미룬 계약 선택 `연도:종류`

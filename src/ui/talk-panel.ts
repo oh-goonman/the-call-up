@@ -73,7 +73,7 @@ export function talkBody(ctx: Ctx, talk: Talk): (Node | null)[] {
   const w = ctx.world!, id = talk.teamId, busy = ctx.ui.busy
   const button = (label: string, onclick: () => void, className?: string) => h('button', { className, disabled: busy, onclick }, label)
   const accept = () => act(ctx, () => { if (talk.kind === 'fa') signWith(w, id); else acceptTalk(w, id); return '계약이 확정됐습니다.' })
-  const reject = () => act(ctx, () => { rejectTalk(w, id); return talk.kind === 'arbitration' ? '청문회에서 연봉이 정해졌습니다.' : '제안을 거절했습니다.' })
+  const reject = () => act(ctx, () => { rejectTalk(w, id); return talk.kind === 'arbitration' ? '청문회에서 연봉이 정해졌습니다.' : talk.kind === 'fa' ? '제안을 거절했습니다. 이 구단은 이번에는 다시 제안하지 않습니다.' : '제안을 거절했습니다.' })
 
   const d = (drafts[`${w.seed}:${w.year}:${id}:${talk.kind}:${talk.round}:${talk.terms.salaryK}:${talk.terms.years}`] ??= { years: String(talk.terms.years),
     salary: String(Math.round(talk.terms.salaryK / 10)), open: Object.keys(clausesOf(talk.terms)).length > 0, clauses: clauseDraft(talk.terms) })

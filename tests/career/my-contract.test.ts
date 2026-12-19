@@ -4,7 +4,7 @@ import { settleContracts } from '../../src/career/contracts'
 import { ruleDecisions } from '../../src/career/decisions'
 import { STOP_KINDS } from '../../src/career/events'
 import { salaryOf } from '../../src/career/market'
-import { closeTalks, delegate, offerExtension, openArbitration, rejectTalk, requestExtension, retarget } from '../../src/career/my-contract'
+import { closeTalks, delegate, offerExtension, openArbitration, openFreeAgency, rejectTalk, requestExtension, retarget } from '../../src/career/my-contract'
 import { acceptTalk, arbFair, counterAt, offerTerms, openTalk, teamCap } from '../../src/career/negotiation'
 import { requestRetire } from '../../src/career/offseason'
 import { addToForty, rosterProblems } from '../../src/career/roster'
@@ -75,6 +75,19 @@ describe('연봉 조정', () => {
     expect(contract(w)).toEqual({ salaryK: 1000, yearsLeft: 1 })
     expect(w.me.freeAgent).toBe(true)
     expect(w.me.talks).toEqual([])
+  })
+})
+
+describe('FA 거절', () => {
+  it('거절했거나 협상이 깨진 구단은 그 시즌에 다시 제안하지 않는다', () => {
+    const { w } = setup(7)
+    settleContracts(w)
+    const first = openFreeAgency(w).map(t => t.teamId)
+    expect(first.length).toBeGreaterThan(1)
+    w.me.talks.find(t => t.teamId === first[0])!.state = 'failed'
+    for (const id of first.slice(1)) rejectTalk(w, id)
+    const again = openFreeAgency(w).map(t => t.teamId)
+    expect(again.filter(id => first.includes(id))).toEqual([])
   })
 })
 

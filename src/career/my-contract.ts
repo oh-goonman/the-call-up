@@ -70,7 +70,10 @@ export function rejectTalk(world: World, teamId: string): void {
   const talk = world.me.talks.find(t => t.teamId === teamId)
   if (!talk || (talk.state !== 'open' && talk.state !== 'final') || world.me.retired) throw new Error(`거절할 제시가 없습니다: ${teamId}`)
   if (talk.kind === 'arbitration') arbitrate(world, talk)
-  else world.me.talks = world.me.talks.filter(t => t !== talk)
+  else {
+    if (talk.kind === 'fa') (world.me.faRejected ??= []).push(teamId)
+    world.me.talks = world.me.talks.filter(t => t !== talk)
+  }
 }
 
 /** 마감이 week 이하인 협상을 처리한다. 시즌 중 요청(마감 없음)은 비시즌 1주차에 닫는다. 합의한 협상은 남긴다. */
@@ -112,12 +115,16 @@ export const isFreeAgent = (world: World): boolean => world.me.freeAgent && !wor
 /** 서명할 수 있는 FA 제안. */
 export const faOffers = (world: World): Talk[] => world.me.talks.filter(t => t.kind === 'fa' && (t.state === 'open' || t.state === 'final'))
 
+/** 내가 거절했거나 협상이 깨진 구단은 다시 제안하지 않는다. */
+const refused = (world: World, teamId: string): boolean => !!world.me.faRejected?.includes(teamId)
+  || world.me.talks.some(t => t.kind === 'fa' && t.teamId === teamId && t.state === 'failed')
+
 /** MLB 제안을 보낼 팀이 없는 선수에게 오는 마이너 계약 제안. */
 function minorOffers(world: World, deadline: (teamId: string) => number | null): Talk[] {
   const p = world.players[world.me.playerId]
   if (p.age >= FA_RETIRE_AGE || merit(world, p.id) < LEVEL_MEAN.AAA - MINOR_OFFER_MARGIN) return []
   const key = (t: string) => hashSeed(world.seed, 'minorOffer', world.year, t)
-  const talks = TEAMS.map(t => t.id).sort((a, b) => key(a) - key(b) || (a < b ? -1 : 1)).slice(0, MINOR_OFFERS)
+  const talks = TEAMS.map(t => t.id).filter(t => !refused(world, t)).sort((a, b) => key(a) - key(b) || (a < b ? -1 : 1)).slice(0, MINOR_OFFERS)
     .map((teamId): Talk => {
       const chance = Math.max(0.1, Math.min(0.8, 0.35 + (26 - p.age) * 0.035 + (merit(world, p.id) - LEVEL_MEAN.AAA) * 0.025))
       const years = createRng(hashSeed(world.seed, 'minorOfferYears', world.year, p.id, teamId)).next() < chance ? 2 : 1
@@ -132,7 +139,7 @@ export function openFreeAgency(world: World, deadline?: number): Talk[] {
   const due = (teamId: string) => world.phase !== 'offseason' ? null
     : deadline ?? Math.min(OFFSEASON.weeks - 1, Math.max(world.offseasonWeek + 2, OFFSEASON.faDue[createRng(hashSeed(world.seed, 'faDeadline', world.year, teamId)).next() < 0.5 ? 0 : 1]))
   const mlb = TEAMS.map(t => ({ id: t.id, cap: teamCap(world, t.id, 'fa') }))
-    .filter(x => x.cap !== null)
+    .filter(x => x.cap !== null && !refused(world, x.id))
     .sort((a, b) => b.cap!.salaryK - a.cap!.salaryK || (a.id < b.id ? -1 : 1))
     .slice(0, FA_OFFERS_MAX + agentPerks(world).faOffers)
     .flatMap(x => openTalk(world, 'fa', x.id, due(x.id)) ?? [])
