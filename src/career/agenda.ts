@@ -11,19 +11,20 @@ import { stopEvent, type CareerEvent } from './events'
 import { snapshotSide, type ManagerCall, type SideSnapshot } from './lineup'
 import { stepIntlDay } from './intl/day'
 import { concludeEvent, eventDay, eventGame, eventOver, inEvent, invitePending } from './event-day'
+import { earlyCampKind, earlyCampWeek, type EarlyCampKind } from './early-camp'
 import { rosterLines, type RosterLine } from './roster-lines'
 import { eventSide } from './event-day'
 import { TOURNAMENT_KO } from './intl/offseason'
 import { faOffers, isFreeAgent, mustDecide } from './my-contract'
 import { advanceWeek, respondConsent, respondPosition } from './offseason'
-import { OFFSEASON, POSITION_KO } from './rules'
-import { campDays, campOf, playCampDay } from './spring'
+import { OFFSEASON, POSITION_KO, EARLY_CAMP } from './rules'
+import { campDays, campOf, campRoster, playCampDay } from './spring'
 import { fixNumbers, keepMyNumber, setMyNumber } from './numbers'
 import { respondTrade } from './trade'
 import { applyAction, validateAction } from './training'
 import type { Choice, MyAction, NewsGroup, NewsItem, Talk, World } from './world'
 
-export type AgendaKind = 'meeting' | 'training' | 'game' | 'notice' | 'position' | 'consent' | 'trade' | 'choice' | 'talk' | 'chat' | 'week' | 'announce' | 'offmeet' | 'award' | 'camp' | 'number'
+export type AgendaKind = 'meeting' | 'training' | 'game' | 'notice' | 'position' | 'consent' | 'trade' | 'choice' | 'talk' | 'chat' | 'week' | 'announce' | 'offmeet' | 'award' | 'camp' | 'number' | 'earlycamp'
 export type AgendaItem = { id: string; kind: AgendaKind; from?: NpcRole; title: string; text: string; done: boolean; ref?: string; roster?: RosterLine[]; groups?: NewsGroup[] }
 export type Agenda = {
   year: number; dayIndex: number; stage: 'morning' | 'evening'; planned: boolean; items: AgendaItem[]
@@ -36,7 +37,7 @@ export type Agenda = {
 
 const TITLE: Record<AgendaKind, string> = {
   meeting: '팀 미팅', training: '훈련', game: '경기', notice: '', position: '기용', consent: '통보', trade: '이적', choice: '계약', talk: '계약', chat: '대화', week: '비시즌', announce: '명단 발표',
-    offmeet: '비시즌 면담', award: '시상식', camp: '경기 결과', number: '등번호',
+    offmeet: '비시즌 면담', award: '시상식', camp: '경기 결과', number: '등번호', earlycamp: '조기 캠프',
 }
 const WEEK_TEXT: Record<number, string> = {
   0: '비시즌이 시작됐습니다', 1: '선수들이 한 살을 먹고 계약을 정산합니다', 2: '구단이 선수단을 다시 짭니다',
@@ -54,6 +55,8 @@ function weekText(world: World): string {
   const week = world.offseasonWeek
   if (week === OFFSEASON.camp - 1 && campDays(world)) return `스프링캠프를 앞두고 ${campOf(world) === 'MLB' ? '메이저' : campOf(world)} 캠프 선수끼리 청백전을 치릅니다`
   if (week < OFFSEASON.camp) return WEEK_TEXT[week] ?? '개인 훈련을 하는 주입니다'
+  const early = earlyCampWeek(world)
+  if (early) return `조기 집중 캠프 ${early}/${EARLY_CAMP.weeks}주차를 보냅니다`
   const camp = campOf(world)
   const name = camp === 'MLB' ? '메이저' : camp
   const text = !camp ? '스프링캠프 기간이지만 시범경기에 나가지 않습니다' : `${name} 캠프에서 시범경기를 치릅니다`
@@ -71,7 +74,9 @@ function trainWeek(world: World): void {
   const action = offTraining(world), st = world.status[world.me.playerId]
   if (validateAction(world, action)) return
   const fatigue = st.fatigue
-  for (let i = 0; i < OFFSEASON.trainDays; i++) applyAction(world, action)
+  const early = earlyCampWeek(world)
+  const days = OFFSEASON.trainDays * (early ? EARLY_CAMP.train[world.me.earlyCamp!.kind] : 1)
+  for (let i = 0; i < days; i++) applyAction(world, action)
   st.fatigue = fatigue
 }
 
@@ -213,6 +218,13 @@ function addPending(world: World, items: AgendaItem[]): void {
   addTalks(world, items, me.talks.filter(t => live(t) && !me.seenTalks?.includes(talkRef(world, t))))
 }
 
+/** 캠프 명단 발표와 함께 내가 어느 캠프로 가는지 알린다 */
+function campNotice(world: World): string {
+  const camp = campOf(world)
+  return `메이저리그 스프링캠프 명단이 발표됐습니다. ${camp === 'MLB' ? '메이저 캠프에 합류합니다.'
+    : camp ? `명단에 들지 못해 ${camp} 캠프로 합류합니다.` : '부상으로 캠프 경기에는 나가지 않습니다.'}`
+}
+
 /** 비시즌 한 주의 일정. 답할 것을 먼저 두고, 마지막 '이번 주' 항목에서 주를 넘긴다. */
 function startWeek(world: World): Agenda {
   const me = world.me, week = world.offseasonWeek
@@ -225,6 +237,12 @@ function startWeek(world: World): Agenda {
   // 스타일·보직·포지션은 비시즌을 여는 면담에서 한 번 정한다
   if (week === 0 && !me.offMet && !isFreeAgent(world))
     add(items, 'offmeet', '올겨울에 바꾸고 싶은 것이 있으면 말해 주세요. 면담을 마치면 다음 비시즌까지는 바꿀 수 없습니다.', { from: 'manager' })
+  const early = week === EARLY_CAMP.week && me.earlyCamp?.year !== world.year ? earlyCampKind(world) : null
+  if (early) add(items, 'earlycamp', early === 'rehab'
+    ? '스프링캠프 전에 2주 동안 재활 캠프를 엽니다. 부상 회복을 당기고, 마치면 시즌 초에 다칠 위험이 줄어듭니다. 대신 훈련량은 절반입니다. 참가할까요?'
+    : '스프링캠프 전에 2주 동안 유망주 집중 캠프를 엽니다. 훈련량이 두 배가 되지만, 시즌 초 3주는 다칠 위험이 조금 높아집니다. 참가할까요?',
+    { from: early === 'rehab' ? 'medical' : 'coach', ref: early })
+  if (week === OFFSEASON.camp - 1 && !me.campDay && !me.freeAgent) add(items, 'announce', campNotice(world), { from: 'front', title: '스프링캠프 명단 발표', roster: rosterLines(world, campRoster(world)) })
   const days = campDays(world)
   const game = days ? ` · ${week === OFFSEASON.camp - 1 ? '청백전' : '시범경기'} ${(me.campDay ?? 0) + 1}/${days}` : ''
   add(items, 'week', weekText(world), { title: `비시즌 ${week + 1}/${OFFSEASON.weeks}주 · ${weekDate(week)}${game}` })
@@ -351,6 +369,7 @@ export function resolveItem(world: World, id: string, answer: string): void {
   const allowed = kind === 'position' || kind === 'consent' || kind === 'trade' ? ['yes', 'no']
     : kind === 'choice' ? ['yes', 'no', 'later']
     : kind === 'talk' ? (mustDecide(world) ? [] : ['ok', 'later']) // 시즌 중 FA의 기한 마지막 날에는 미룰 수 없다
+    : kind === 'earlycamp' ? ['join', 'skip']
     : kind === 'training' || kind === 'game' || kind === 'week' || item.ref === 'invite' ? [] : ['ok']
   if (!allowed.includes(answer)) throw new Error(`할 수 없는 대답입니다: ${answer}`)
   const yes = answer === 'yes'
@@ -365,6 +384,7 @@ export function resolveItem(world: World, id: string, answer: string): void {
   }
   else if (kind === 'offmeet') world.me.offMet = true
   else if (kind === 'number') keepMyNumber(world)
+  else if (kind === 'earlycamp') world.me.earlyCamp = { year: world.year, kind: item.ref as EarlyCampKind, joined: answer === 'join' }
   item.done = true
 }
 

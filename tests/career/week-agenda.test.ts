@@ -9,7 +9,7 @@ import { newWorld } from './fixtures'
 const offseason = (): World => Object.assign(newWorld(1), { phase: 'offseason' as const, offseasonWeek: 0 })
 const clear = (w: World) => {
   for (let item = currentItem(w); item && item.kind !== 'week'; item = currentItem(w)) {
-    const options = item.kind === 'talk' ? ['later'] : ['ok', 'no', 'later', 'a', 'b', 'c']
+    const options = item.kind === 'talk' ? ['later'] : ['ok', 'no', 'later', 'skip', 'a', 'b', 'c']
     if (item.kind === 'chat') { item.done = true; continue }
     if (!options.some(o => { try { resolveItem(w, item!.id, o); return true } catch { return false } })) throw new Error(`못 넘긴 항목: ${item.kind}`)
   }

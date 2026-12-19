@@ -164,6 +164,7 @@ function itemPanel(ctx: Ctx, a: Agenda, item: AgendaItem): HTMLElement {
       // 시즌 중 FA의 기한 마지막 날에는 넘길 수 없다
       case 'talk': return [mustDecide(w) ? null : answer('나중에', 'later')]
       case 'offmeet': return [answer('면담 마치기', 'ok', 'secondary')]
+      case 'earlycamp': return [answer('참가하기', 'join', 'secondary'), answer('개인 훈련하기', 'skip')]
       case 'number': return [button('이 번호로 정하기', () => { const n = pickedNumber; pickedNumber = undefined; void ctx.resolve(item.id, `pick:${n}`) }, 'secondary', pickedNumber === undefined),
         button('배정된 번호 그대로', () => { pickedNumber = undefined; void ctx.resolve(item.id, 'ok') })]
       default: return [answer('확인', 'ok', 'secondary')]

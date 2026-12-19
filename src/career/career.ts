@@ -18,7 +18,7 @@ import { nextDraftOrder, runAmateurDraft } from './draft'
 import { faOffers, isFreeAgent, mustDecide, openFreeAgency, requestExtension } from './my-contract'
 import { cbtPayroll, cbtTax } from './market'
 import { moveBonus, perfBonus as formBonus, weeklyTrust } from './perf'
-import { applyFront, frontTradeAllowed, retireUnsigned } from './offseason'
+import { applyFront, frontTradeAllowed, retireUnsigned, weekNotices } from './offseason'
 import { settleSeasonMoney } from './money'
 import { awardPpi } from './ppi'
 import { clearIL, expandRosters, processIL, settleSeason, shrinkRosters } from './roster'
@@ -296,6 +296,7 @@ function endPostseason(world: World, note: Note, events: CareerEvent[]): void {
   world.cash = {}; world.retained = (world.retained ?? []).filter(id => world.status[id]?.contract?.retained)
   world.draftOrder = nextDraftOrder(world)
   note('phase', '시즌이 모두 끝났습니다. 비시즌에 들어갑니다')
+  weekNotices(world, note, events)
 }
 
 

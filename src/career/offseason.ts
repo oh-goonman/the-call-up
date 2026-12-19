@@ -15,6 +15,7 @@ import { clubRefusal, dueTournament } from './intl/roster'
 import { createTournament, intlSideIds } from './intl/tournament'
 import { notMine, type CareerEvent } from './events'
 import { runIntlSigning } from './draft'
+import { passEarlyCampWeek } from './early-camp'
 import { extraPlayers } from './generate'
 import { forceRetire, growWeek, growWorld, releaseAged } from './growth'
 import { seasonScore } from './perf'
@@ -326,18 +327,18 @@ function noteRule5(world: World, note: (kind: CareerEvent['kind'], text: string)
 type Note = (kind: CareerEvent['kind'], text: string, from?: CareerEvent['from'], veto?: true) => void
 
 
-/** 시즌이 끝나면 첫 주 앞에 애리조나 가을 리그 명단이 나온다. 내가 뽑히면 주를 멈추고 그 이벤트를 돌려준다 */
-function aflNotice(world: World, events: CareerEvent[]): CareerEvent[] | null {
+/** 시즌이 끝나면 첫 주 앞에 애리조나 가을 리그 명단이 나온다. 내가 뽑히면 true */
+function aflNotice(world: World, events: CareerEvent[]): boolean {
   const picks = selectAfl(world), mine = picks[world.me.teamId]
   postByClub(world, 'AFL 차출 명단', Object.entries(picks).flatMap(([teamId, ids]) => ids.map(id => ({ id, teamId, text: playerLabel(world, id) }))))
-  if (!world.me.freeAgent && mine.includes(world.me.playerId)) { createAfl(world, picks); return [{ kind: 'news', text: 'AFL 명단에 뽑혔습니다' }] }
+  if (!world.me.freeAgent && mine.includes(world.me.playerId)) { createAfl(world, picks); events.push({ kind: 'news', text: 'AFL 명단에 뽑혔습니다' }); return true }
   world.aflDone = world.year
   events.push({ kind: 'news', text: 'AFL에 보낼 유망주를 발표했습니다', from: 'front', title: 'AFL 명단 발표', roster: rosterLines(world, mine) })
-  return null
+  return false
 }
 
-/** 이번 주에 열리는 국제 대회가 있으면 명단을 내고 처리한다. 내가 발탁되면 주를 멈추고 그 이벤트를 돌려준다 */
-function internationalNotice(world: World, note: Note, events: CareerEvent[]): CareerEvent[] | null {
+/** 이번 주에 열리는 국제 대회가 있으면 명단을 내고 처리한다. 내가 발탁되면 true */
+function internationalNotice(world: World, note: Note, events: CareerEvent[]): boolean {
   const due = dueTournament(world)
   if (due) {
     const { rosters } = createTournament(world, due)
@@ -350,12 +351,22 @@ function internationalNotice(world: World, note: Note, events: CareerEvent[]): C
       if (at >= 0) ids.splice(at, 1)
       note('news', `구단이 ${TOURNAMENT_KO[due]} 대표팀 차출을 거부했습니다: ${why}`, 'front')
     }
-    if (intlSideIds(world).includes(world.me.playerId)) return [...events, { kind: 'news', text: '대표팀에 발탁됐습니다' }]
+    if (intlSideIds(world).includes(world.me.playerId)) { events.push({ kind: 'news', text: '대표팀에 발탁됐습니다' }); return true }
     // 뽑히지 않았어도 명단은 보여 준다(대회를 끝내면 임시 선수가 지워지니 먼저 적는다)
     events.push({ kind: 'news', text: `${TOURNAMENT_KO[due]} 대표팀 명단이 발표됐습니다`, from: 'front', title: `${TOURNAMENT_KO[due]} 명단 발표`, roster: rosterLines(world, intlSideIds(world)) })
     events.push(...concludeIntl(world))
   }
-  return null
+  return false
+}
+
+/**
+ * 새 비시즌 주의 화면이 뜨기 전에 AFL·대표팀 명단을 낸다. 주를 넘기는 도중에 내면 다녀온 뒤 같은 주가 다시 나온다.
+ * 내가 뽑혀 그 주를 미뤄야 하면 true
+ */
+export function weekNotices(world: World, note: Note, events: CareerEvent[]): boolean {
+  if (world.me.retired) return false
+  if (world.offseasonWeek === 0 && world.aflDone !== world.year && aflNotice(world, events)) return true
+  return internationalNotice(world, note, events)
 }
 
 /** 시장: 4주차부터 FA 영입, 윈터미팅부터 트레이드(윈터미팅 주만 여러 건) */
@@ -449,15 +460,10 @@ async function advanceWeekInner(world: World, decisions: Decisions, train?: () =
   if (world.intl || world.afl) return [] // 대회·AFL이 끝나기 전에는 주를 넘기지 않는다
   const events: CareerEvent[] = []
   const note = noteInto(world, events)
-  // 시즌이 끝나면 첫 주 앞에 애리조나 가을 리그 명단이 나온다
-  if (world.offseasonWeek === 0 && world.aflDone !== world.year) {
-    const aflStop = aflNotice(world, events)
-    if (aflStop) return aflStop
-  }
-  const early = internationalNotice(world, note, events)
-  if (early) return early
+  if (weekNotices(world, note, events)) return events // 예전 저장처럼 아직 안 낸 명단이 있을 때
   const week = world.offseasonWeek, last = OFFSEASON.weeks - 1
   train?.() // 이번 주 훈련이 이번 주 성장에 들어간다. 대회·AFL로 주가 멈추면 여기까지 오지 않는다
+  passEarlyCampWeek(world)
   growWeek(world)
   events.push(...closeTalks(world, week))
   // 답이 없는 선택은 3주차(FA 제안을 열기 전)와 마지막 주에 확정한다. 웨이버 정산 앞이라야 이번 주에 생긴 outright 선택이 남는다
@@ -491,5 +497,6 @@ async function advanceWeekInner(world: World, decisions: Decisions, train?: () =
   } else if (week > 2) market(world, week)
   world.offseasonWeek++
   announceAwards(world, world.offseasonWeek)
+  weekNotices(world, note, events)
   return events
 }

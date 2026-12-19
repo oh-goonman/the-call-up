@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { dropEchoes, nextDay, openDay, runDay } from '../../src/career/agenda'
+import { dropEchoes, nextDay, openDay, resolveItem, runDay } from '../../src/career/agenda'
 import { ruleDecisions as D } from '../../src/career/decisions'
 import { OFFSEASON } from '../../src/career/rules'
 import type { World } from '../../src/career/world'
@@ -14,6 +14,9 @@ test('캠프 전주에는 청백전을 하루에 한 경기씩 세 번 치르고
   for (let day = 1; day <= 3; day++) {
     await openDay(w, D)
     expect(weekItem(w).title).toContain(`청백전 ${day}/3`)
+    const notice = w.agenda!.items.find(i => i.title === '스프링캠프 명단 발표')
+    expect(!!notice).toBe(day === 1) // 발표는 첫날에만
+    if (notice) resolveItem(w, notice.id, 'ok')
     await runDay(w, D)
     expect(result(w).text).toContain('청팀')
     expect(result(w).text).toContain('내 기록: ')

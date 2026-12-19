@@ -495,6 +495,10 @@ const HANDLE: Record<NpcRole, string> = { manager: 'skipper', coach: 'coach', me
 export function authorOf(world: World, n: NewsItem): { name: string; handle: string; avatar: 'league' | 'team' | 'letter' } {
   if (n.kind === 'office') return { name: 'MLB 사무국', handle: '@mlb_office', avatar: 'league' }
   if (n.kind === 'transfer') return { name: '이적 속보', handle: '@transfer_wire', avatar: 'league' }
+  if (!n.from && n.by?.team.startsWith('intl-')) {
+    const nation = n.by.team.slice(5) as Nationality
+    return { name: `${NATIONALITY_KO[nation]} 야구 대표팀`, handle: `@${nation.toLowerCase()}_baseball`, avatar: 'letter' }
+  }
   if (n.kind === 'media') { const t = tweetOf(world, n); return { name: t.name, handle: t.handle, avatar: 'letter' } }
   if (n.from) {
     const who = n.by ?? { name: npcOf(world, n.from).name, team: world.me.teamId }

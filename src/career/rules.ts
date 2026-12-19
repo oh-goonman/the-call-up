@@ -263,6 +263,7 @@ export const OFFSEASON = {
   faDue: [6, 9] as const,                              // FA 첫 제안의 마감 주
   trainDays: 2,                                        // 비시즌 1주 훈련 = 시즌 중 훈련 며칠치
   squadGames: 3,                                       // 캠프 전주의 자체 청백전
+  invitees: 20,                                        // 메이저 캠프에 40인 말고 더 부르는 선수
   springGames: 5, inviteGap: 5, springTop: 2,          // 주당 시범경기, 초청선수 overall 여유, 개막 로스터 성적 점수(−4~4)
 }
 
@@ -308,3 +309,11 @@ export const POSTING_BONUS_K: [number, number] = [100, 1_000]   // 마이너 계
 export const postingYears = (age: number): number => (age <= 28 ? 3 : age <= 31 ? 2 : 1)
 
 export const posKo = (p: Position): string => (p === 'P' ? '투수' : POSITION_KO[p])
+
+/** 조기 집중 캠프: 스프링캠프 전 비시즌 11·12주차(0부터). 유망주는 훈련이 늘고, 재활은 부상 일수가 준다 */
+export const EARLY_CAMP = {
+  week: 11, weeks: 2, maxAge: 25, longDays: 30,
+  train: { prospect: 2, rehab: 0.5 },            // 평소 비시즌 훈련의 배수
+  healDays: 7,                                    // 재활 캠프 한 주에 더 주는 부상 일수
+  risk: { prospect: { mult: 1.15, days: 21 }, rehab: { mult: 0.8, days: 30 } }, // 다음 시즌 초의 부상 위험
+} as const

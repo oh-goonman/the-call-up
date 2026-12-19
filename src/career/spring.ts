@@ -32,6 +32,16 @@ export function campOf(world: World): Level | null {
   return !rival || merit(world, world.me.playerId) + aflBonus(world) >= merit(world, rival.id) - OFFSEASON.inviteGap ? 'MLB' : level
 }
 
+/** 메이저 캠프 명단: 40인과 AAA·AA에서 잘하는 순의 초청선수. 내 선수는 campOf가 메이저일 때만 초청선수에 든다 */
+export function campRoster(world: World): string[] {
+  const id = world.me.playerId, team = world.me.teamId, forty = world.forty[team]
+  const pool = (['AAA', 'AA'] as const).flatMap(l => world.clubs[clubKey(team, l)])
+    .filter(x => x !== id && !forty.includes(x) && !world.status[x].injury)
+    .sort((a, b) => merit(world, b, 'MLB') - merit(world, a, 'MLB') || (a < b ? -1 : 1))
+  const invited = !forty.includes(id) && campOf(world) === 'MLB' ? [id] : []
+  return [...forty, ...invited, ...pool.slice(0, OFFSEASON.invitees - invited.length)]
+}
+
 /** 캠프 첫 주: 지난 시즌의 피로와 등판 간격, 지난 캠프 기록을 지운다 */
 export function openCamp(world: World): void {
   for (const st of Object.values(world.status)) { st.fatigue = 0; st.availableFromDay = -99; st.lastStartDay = st.lastPitchDay = -99 }
