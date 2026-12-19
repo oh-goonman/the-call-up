@@ -27,8 +27,9 @@ import { CORE_SLOTS, EXTRA_SLOTS, HITTER_SLOTS, INFIELD, OUTFIELD, MIN_SALARY_K,
   OFFSEASON, TRADE_OPEN_WEEK, TRADES_PER_CHECK, UNPLAYED_TRADE_P, SAME_YEAR_TRADE_P, TALK } from './rules'
 import { ruleNews, ruleOf } from './env'
 import { buildSchedule } from './schedule'
-import { finishCampWeek, majorRival, openCamp, openingRoster } from './spring'
-import { runFreeAgency } from './gm-ai'
+import { campRoster, finishCampWeek, majorRival, openCamp } from './spring'
+import { campValue, pickActive, setActive } from './spring-roster'
+import { runFreeAgency, trimPool } from './gm-ai'
 import { payOutstanding } from './money'
 import { markPpi } from './ppi'
 import { canTradeMe, runTrades, tradeMe } from './trade'
@@ -71,10 +72,16 @@ export function moveMe(world: World, to: Level, consented = false): boolean {
   if (to === 'MLB') {
     recordOption(world, world.me.teamId, swap)
     addToForty(world, world.me.teamId, id)
-    if (world.status[id].contract?.minor) world.status[id].contract = { salaryK: MIN_SALARY_K, yearsLeft: 1 }
-    if (world.me.choice?.kind === 'outright' || world.me.choice?.kind === 'minorOptout' || world.me.choice?.kind === 'minorFA') world.me.choice = null // MLB 계약을 지난 거부권으로 버리지 못하게
+    signMajor(world)
   } else if (wasMlb) { recordOption(world, world.me.teamId, id); addToForty(world, world.me.teamId, swap) }
   return true
+}
+
+/** 메이저로 올라간 내 선수의 계약 */
+function signMajor(world: World): void {
+  const st = world.status[world.me.playerId], kind = world.me.choice?.kind
+  if (st.contract?.minor) st.contract = { salaryK: MIN_SALARY_K, yearsLeft: 1 }
+  if (kind === 'outright' || kind === 'minorOptout' || kind === 'minorFA') world.me.choice = null // MLB 계약을 지난 거부권으로 버리지 못하게
 }
 
 /** 방금 남긴 소식을 이적시장 화면으로 보낸다. */
@@ -219,32 +226,38 @@ function fillOrg(world: World, teamId: string): void {
 }
 
 /** 구단의 6개 클럽 선수를 다시 나눈다: 투수는 가치순으로 위 레벨부터, 야수는 포지션 슬롯별 최고. 내 선수는 자기 클럽에 그대로 있다. */
-export function rebalanceOrg(world: World, teamId: string): void {
+export function rebalanceOrg(world: World, teamId: string, fixed?: { mlb: string[]; myLevel?: Level }): void {
   fillOrg(world, teamId)
-  const myId = world.me.playerId
+  // fixed는 시즌 배정: 메이저 명단은 그대로 두고 나머지를 나눈다. myLevel이 없으면 내 선수도 평가대로 앉힌다
+  const free = !!fixed && !fixed.myLevel && !fixed.mlb.includes(world.me.playerId)
+  const myId = free ? '' : world.me.playerId
+  const myLevel = fixed?.mlb.includes(myId) ? 'MLB' : fixed?.myLevel ?? world.me.level
   const levels = [...LEVELS].reverse() // MLB → ROK
   const all = levels.flatMap(l => world.clubs[clubKey(teamId, l)])
   const pool = all.filter(id => id !== myId).map(id => world.players[id])
   // 레벨을 다시 나누는 값도 능력치와 성적(MLB 기준으로 맞춘다)
-  const value = new Map(pool.map(p => [p.id, merit(world, p.id, 'MLB')]))
+  const value = new Map(pool.map(p => [p.id, fixed ? campValue(world, p.id) : merit(world, p.id, 'MLB')]))
   const pit = pool.filter(p => p.position === 'P').sort((a, b) => value.get(b.id)! - value.get(a.id)!)
   const hit = pool.filter(p => p.position !== 'P')
   const mineHere = all.includes(myId)
   const myIsP = mineHere && world.players[myId].position === 'P'
-  const slotsP = (l: Level) => PITCHER_COUNT + EXTRA_SLOTS[l].pit - (mineHere && myIsP && l === world.me.level ? 1 : 0)
+  const slotsP = (l: Level) => PITCHER_COUNT + EXTRA_SLOTS[l].pit - (mineHere && myIsP && l === myLevel ? 1 : 0)
   // 필수 자리, 내야 1, 외야·지명타자 1, 나머지(null). 남는 자리는 구단이 가진 선수에 따라 팀마다 달라진다
   const myPos = mineHere ? world.players[myId].position : null
   const slotsH = (l: Level): (Position | Position[] | null)[] => {
     const list = [...CORE_SLOTS, INFIELD, OUTFIELD, ...Array<null>(HITTER_SLOTS.length + EXTRA_SLOTS[l].hit - CORE_SLOTS.length - 2).fill(null)]
     // 내 자리는 비운다. 포수면 포수 자리, 아니면 마지막 남는 자리
-    if (mineHere && !myIsP && l === world.me.level) list.splice(myPos === 'C' ? list.indexOf('C') : list.length - 1, 1)
+    if (mineHere && !myIsP && l === myLevel) list.splice(myPos === 'C' ? list.indexOf('C') : list.length - 1, 1)
     return list
   }
   const need = levels.reduce((n, l) => n + slotsP(l), 0)
   if (pit.length !== need || hit.length !== levels.reduce((n, l) => n + slotsH(l).length, 0)) throw new Error(`구단 선수 구성이 맞지 않습니다: ${teamId}`)
 
   const next: Record<string, string[]> = {}
+  const take = (from: Player[], id: string) => from.splice(from.findIndex(p => p.id === id), 1)
+  if (fixed) for (const id of fixed.mlb) if (id !== myId) take(world.players[id].position === 'P' ? pit : hit, id)
   for (const [i, l] of levels.entries()) {
+    if (fixed && l === 'MLB') { next[clubKey(teamId, l)] = [...fixed.mlb, ...world.clubs[clubKey(teamId, l)].filter(id => world.status[id].il !== null)]; continue }
     const ids = pit.splice(0, slotsP(l)).map(p => p.id)
     /** 아래 레벨의 필수 자리와 내야·외야 최소 인원(5명)에 남겨 둘 선수는 남는 자리에 쓰지 않는다 */
     const below = levels.length - 1 - i
@@ -259,7 +272,7 @@ export function rebalanceOrg(world: World, teamId: string): void {
       const best = from.reduce((a, b) => (value.get(b.id)! > value.get(a.id)! ? b : a))
       hit.splice(hit.indexOf(best), 1); ids.push(best.id)
     }
-    if (mineHere && l === world.me.level) ids.push(myId)
+    if (mineHere && l === myLevel) ids.push(myId)
     next[clubKey(teamId, l)] = ids
   }
   Object.assign(world.clubs, next)
@@ -295,6 +308,7 @@ function startNextSeason(world: World): void {
   delete world.me.roleAsked; delete world.me.posAsked; delete world.me.offMet
   world.me.talks = []
   delete world.me.spring
+  delete world.me.camp
   markPpi(world)
 }
 
@@ -435,13 +449,58 @@ async function weekWinter(world: World, decisions: Decisions, note: Note, events
   }
 }
 
+/** 개막 26인을 정하고 내 구단의 마이너를 다시 나눈다. 내 구단은 올봄 성적으로, 다른 구단은 평가에 무작위 봄 컨디션을 더해 고른다 */
+function openingDay(world: World, note: Note, events: CareerEvent[]): void {
+  const mine = world.me.teamId, id = world.me.playerId, from = world.me.level, rng = worldRng(world)
+  const camp = world.me.camp?.list ?? campRoster(world)
+  const away = world.me.freeAgent // FA면 명단에 남아 있어도 옮기지 않는다
+  for (const t of TEAMS) {
+    const club = (l: Level) => world.clubs[clubKey(t.id, l)]
+    const pool = [...new Set([...club('MLB'), ...world.forty[t.id], ...(t.id === mine ? camp : club('AAA'))])]
+      .filter(x => world.players[x] && world.status[x].il === null && LEVELS.some(l => club(l).includes(x)))
+    const all = LEVELS.flatMap(club)
+    const value = new Map(all.map(x => [x, t.id === mine ? campValue(world, x) : merit(world, x, 'MLB') + rng.next() * 8 - 4]))
+    const frozen = (x: string) => x === id && !!away
+    const picked = pickActive(world, pool.filter(x => !frozen(x) || club('MLB').includes(x)), x => value.get(x)!,
+      x => frozen(x) || !!world.status[x].rule5 || !!world.status[x].contract?.noDemotion)
+    setActive(world, t.id, picked, x => value.get(x)!)
+  }
+  settleWaivers(world, note, { all: true })
+  const org = world.me.teamId // 웨이버로 팀이 바뀔 수 있다
+  if (org !== mine) { rebalanceOrg(world, mine, { mlb: world.clubs[clubKey(mine, 'MLB')].filter(x => world.status[x].il === null) }); return }
+  const mlb = world.clubs[clubKey(org, 'MLB')].filter(x => world.status[x].il === null)
+  if (away || mlb.includes(id)) rebalanceOrg(world, org, { mlb, myLevel: world.me.level })
+  else {
+    // 먼저 평가대로 앉혀 보고, 내 선수는 지금에서 한 단계까지만 옮긴다
+    const clubs = { ...world.clubs }, forty = [...world.forty[org]]
+    rebalanceOrg(world, org, { mlb })
+    const to = LEVELS.findIndex(l => world.clubs[clubKey(org, l)].includes(id))
+    Object.assign(world.clubs, clubs); world.forty[org] = forty
+    const at = from === 'MLB' ? LEVELS.indexOf('AAA') : LEVELS.indexOf(from)
+    const level = LEVELS[Math.max(at - (from === 'MLB' ? 0 : 1), Math.min(at + (from === 'MLB' ? 0 : 1), LEVELS.indexOf('AAA'), to))]
+    world.me.level = level
+    rebalanceOrg(world, org, { mlb, myLevel: level })
+  }
+  if (away) return
+  const level = world.me.level, up = level === 'MLB'
+  if (up && from !== 'MLB') { signMajor(world); noteFront(world, 'promote') }
+  const push = (kind: CareerEvent['kind'], title: string, text: string, ids: string[]) => {
+    note(kind, text, 'front')
+    Object.assign(events.at(-1)!, { title, roster: rosterLines(world, ids) })
+  }
+  push(up === (from === 'MLB') ? 'news' : up ? 'promotion' : 'demotion', '개막 로스터 발표',
+    up ? '개막 로스터 26인이 발표됐습니다. 명단에 들었습니다.' : '개막 로스터 26인이 발표됐습니다. 명단에 들지 못했습니다.', mlb)
+  push('news', '시즌 배정 발표', `${teamDisplayName(org, level)}에서 시즌을 시작합니다.`, world.clubs[clubKey(org, level)])
+}
+
 /** 마지막 주: 내 FA 확정, AI 마지막 라운드, 개막 로스터, 다음 시즌 시작 */
 function weekOpening(world: World, note: Note, events: CareerEvent[]): void {
   // 내 FA를 먼저 정한다. AI의 마지막 라운드가 자리와 예산을 채우면 부르는 팀이 없어진다
   if (isFreeAgent(world)) settleFreeAgent(world, note, events)
   withdrawOffers(world, runFreeAgency(world, { final: true }).signed)
   if (world.me.retired) return
-  if (openingRoster(world) && moveMe(world, 'MLB')) { noteFront(world, 'promote'); note('promotion', '스프링캠프 성적으로 개막 로스터에 들었습니다', 'front') }
+  openingDay(world, note, events)
+  trimPool(world) // 개막 명단에서 웨이버로 밀려난 선수까지 풀 상한에 맞춘다
   startNextSeason(world)
   note('phase', `${world.year}년 시즌이 시작됩니다`); notMine(events) // 일정이 이미 알린다. 소식함에만 남긴다
   offerMinorOptout(world, note)

@@ -68,7 +68,7 @@ test('답하지 않고 5주차까지 넘기면 남고 choice null', async () => 
   while (w.phase === 'offseason') await nextWeek(w, ruleDecisions)
   expect(w.phase).toBe('season')
   expect(w.me).toMatchObject({ choice: null, freeAgent: false })
-  expect(clubOf(w, w.me.playerId)).toBe(club)
+  expect(clubOf(w, w.me.playerId).split(':')[0]).toBe(club.split(':')[0]) // 레벨은 시즌 배정에서 달라질 수 있다
 })
 
 test('3주차에 룰5·마이너 FA가 돌고 시즌이 시작된다', async () => {

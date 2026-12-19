@@ -88,7 +88,14 @@ export function runFreeAgency(world: World, o: { final?: boolean } = {}): { sign
       break
     }
   }
-  const low = [...world.freeAgents].sort((a, b) => ov(a) - ov(b) || byId(a, b))
-  for (const id of low.slice(0, Math.max(0, low.length - FA_POOL_MAX))) retire(id)
+  out.retired.push(...trimPool(world))
+  return out
+}
+
+/** FA 풀이 상한을 넘으면 약한 선수부터 은퇴시키고 그 id를 돌려준다 */
+export function trimPool(world: World): string[] {
+  const ov = (id: string) => merit(world, id, 'MLB')
+  const out = [...world.freeAgents].sort((a, b) => ov(a) - ov(b) || byId(a, b)).slice(0, Math.max(0, world.freeAgents.length - FA_POOL_MAX))
+  for (const id of out) { world.freeAgents.splice(world.freeAgents.indexOf(id), 1); delete world.players[id]; delete world.status[id] }
   return out
 }

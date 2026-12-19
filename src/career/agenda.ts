@@ -427,6 +427,7 @@ export async function runDay(world: World, decisions: Decisions, wholeWeek = fal
     const added = itemsFromEvents(world, events)
     if (played.length) add(a.items, 'camp', played.map(x => `${x.title}\n${x.text}`).join('\n\n'), {})
     if (played.length) a.items.at(-1)!.done = !added.length // 다른 알릴 것이 있으면 결과부터 확인한다
+    if (played.some(x => x.cutMe)) add(a.items, 'notice', '이번에는 마이너 캠프로 내려가서 준비하게. 개막까지 계속 지켜보겠네.', { from: 'manager', title: '감독' })
     // 보여 줄 것이 없으면 바로 다음 주 일정으로 넘어간다
     if (added.length || played.length) { a.stage = 'evening'; a.items.push(...added) } else delete world.agenda
     return dropEchoes(world, events.filter(e => !isItemEvent(e)))

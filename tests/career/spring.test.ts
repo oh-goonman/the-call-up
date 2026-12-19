@@ -1,9 +1,9 @@
 import { expect, test } from 'vitest'
 import { ruleDecisions } from '../../src/career/decisions'
-import { advanceWeek, moveMe } from '../../src/career/offseason'
+import { advanceWeek } from '../../src/career/offseason'
 import { OFFSEASON } from '../../src/career/rules'
-import { campDays, campOf, majorRival, openingRoster } from '../../src/career/spring'
-import { emptyStat, type World } from '../../src/career/world'
+import { campDays, campOf } from '../../src/career/spring'
+import { type World } from '../../src/career/world'
 import { newWorld } from './fixtures'
 
 const camp = (seed = 1): World => Object.assign(newWorld(seed), { phase: 'offseason' as const, offseasonWeek: OFFSEASON.camp })
@@ -26,13 +26,3 @@ test('40인은 메이저 캠프, 그 밖의 A 이하는 자기 레벨 캠프, FA
   w.me.freeAgent = true; expect([campOf(w), campDays(w)]).toEqual([null, 0])
 })
 
-test('AAA 선수가 캠프에서 잘하고 실력이 되면 개막 로스터에 든다', () => {
-  const w = camp()
-  for (const l of ['A', 'A+', 'AA', 'AAA'] as const) moveMe(w, l)
-  const p = w.players[w.me.playerId], rival = majorRival(w)!
-  for (const k of Object.keys(p.bat) as (keyof typeof p.bat)[]) p.bat[k] = Math.min(100, rival.bat[k] + 15)
-  w.me.spring = { ...emptyStat(), g: 18 }
-  Object.assign(w.me.spring.bat, { pa: 60, ab: 55, h: 22, hr: 4, bb: 5 })
-  expect(openingRoster(w)).toBe(true)
-  w.me.spring.bat.h = 8; w.me.spring.bat.hr = 0; expect(openingRoster(w)).toBe(false)
-})

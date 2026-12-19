@@ -264,7 +264,7 @@ export const OFFSEASON = {
   trainDays: 2,                                        // 비시즌 1주 훈련 = 시즌 중 훈련 며칠치
   squadGames: 3,                                       // 캠프 전주의 자체 청백전
   invitees: 20,                                        // 메이저 캠프에 40인 말고 더 부르는 선수
-  springGames: 5, inviteGap: 5, springTop: 2,          // 주당 시범경기, 초청선수 overall 여유, 개막 로스터 성적 점수(−4~4)
+  springGames: 5, inviteGap: 5, campKeep: 30,          // 주당 시범경기, 초청선수 overall 여유, 말소 뒤에 캠프에 남는 인원
 }
 
 // ---- 국제전 ----

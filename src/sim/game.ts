@@ -28,6 +28,7 @@ export type GameInput = {
   resume?: { inning: number; home: number; away: number; winner: string | null; loser: string | null } // 멈춘 곳부터 이어서
   boost?: { id: string; amount: number }   // 큰경기형: 이 선수의 능력치에 더한다
   exhibition?: boolean // 올스타 방식: 선발 2이닝·구원 1이닝씩 불펜 순서대로, 벤치 타자는 6회에 모두 교체
+  starterOuts?: number // exhibition에서 선발이 잡는 아웃 수. 없으면 6
   /** 타석이 끝날 때 타자와 투수를 다쳤는지 묻는다(바꿀 선수가 있을 때만). true면 교체한다 */
   hurt?: (p: Player, pitching: boolean, pitches: number, inning: number, onBase: boolean) => boolean
 }
@@ -221,7 +222,7 @@ class GameSim {
   changePitcher(f: Side, lead: number, ahead: number, runners: number): void {
     const { input, usedPitchers, reg, early, inning } = this
     if (input.exhibition) {
-      const next = this.pl(f.pitcher).outs >= (f.isStarter ? 6 : 3) || f.mustPull ? f.bullpen.find(p => !usedPitchers.has(p.id)) : undefined
+      const next = this.pl(f.pitcher).outs >= (f.isStarter ? input.starterOuts ?? 6 : 3) || f.mustPull ? f.bullpen.find(p => !usedPitchers.has(p.id)) : undefined
       if (next) this.bringIn(f, next, ahead, runners)
       return
     }

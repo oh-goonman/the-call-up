@@ -65,6 +65,8 @@ export type PlayerStatus = {
   contract: Contract | null                // null = 기본 계약(40인이면 최저 연봉, 아니면 마이너 연봉)
 }
 export type StatLine = { g: number; gs: number; bat: BattingLine; pitch: PitchingLine; field: number }
+/** list는 메이저 캠프 명단(시범경기 명단), cut은 말소된 선수, apps는 청백전·시범경기 출전 수, stats는 메이저 시범경기 성적 */
+export type CampState = { team: string; list: string[]; cut: string[]; hurt?: string[]; apps: Record<string, number>; stats: Record<string, StatLine> }
 export type Standing = { w: number; l: number; rs: number; ra: number }
 export type NewsGroup = { head: string; lines: string[] }
 /** transfer는 이적시장 탭, media(기사)·mine(내 선수 소식)·turning은 내 선수 탭, office(MLB 사무국 통보)는 MLB 탭.
@@ -143,6 +145,7 @@ export type MyState = {
   offTraining?: MyAction                   // 비시즌에 매주 하는 훈련
   spring?: StatLine                        // 올 스프링캠프 시범경기 내 기록
   campDay?: number                         // 이번 캠프 주(청백전 주 포함)에 치른 경기 수
+  camp?: CampState                         // 올 스프링캠프(내 구단)
   intl?: IntlRecord[]                      // 참가한 국제전 성적(시즌·통산 기록에 넣지 않는다)
   postSplits?: SeasonLine[]                // 포스트시즌 내 기록(정규시즌 기록과 섞지 않는다)
   minorTitles?: { year: number; teamId: string; level: Level }[]
