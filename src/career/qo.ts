@@ -16,5 +16,7 @@ export function settleQo(world: World, id: string, teamId: string): void {
   delete st.qoFrom
   if (!from || from === teamId) return
   world.extraPicks.push({ teamId: from, kind: 'comp' })
+  ;(world.forfeits ??= []).push(teamId) // 영입한 팀은 지명권을 잃는다
+  if (teamId === world.me.teamId) addNews(world, `${world.players[id].name} 선수를 영입해 2라운드 지명권을 잃었습니다`, 'transfer', false, { tag: '지명권 상실', refs: refsOf(world, [id]) })
   if (from === world.me.teamId) addNews(world, `${world.players[id].name} 선수의 이적 보상으로 드래프트 지명권을 받았습니다`, 'transfer', false, { tag: '이적 보상', refs: refsOf(world, [id]) })
 }

@@ -12,7 +12,7 @@ import { serviceYears } from './roster'
 import {
   AI_CONTRACT_MAX_YEARS, ARB_CAP_RATIO, ARB_FACTOR, ARB_FILING, ARB_MAX_K, ARB_MIN_SERVICE, CONTRACT_MAX_YEARS, FA_SIGN_MARGIN, FA_STAR_VALUE_K, MAX_AGE_FOR_YEARS,
   MIN_SALARY_K, NEG_AFFORD_FLOOR, NEG_BREAK_MAX, NEG_BREAK_ROUND, NEG_BREAK_SLOPE, NEG_COUNTER, NEG_NEED_BONUS, NEG_PUSH_RATIO,
-  NEG_ROUNDS, NEG_TRUST_BREAK, NEG_TRUST_DIVISOR, NEG_TRUST_PUSH,
+  NEG_ROUNDS, NEG_TRUST_BREAK, NEG_TRUST_DIVISOR, NEG_TRUST_PUSH, QO_SIGN_DISCOUNT,
 } from './rules'
 import { addNews, type Talk, type Terms, type World } from './world'
 import { clamp } from '../util'
@@ -29,6 +29,7 @@ export function teamCap(world: World, teamId: string, kind: Talk['kind']): Terms
   const need = gap !== null && gap >= FA_SIGN_MARGIN ? NEG_NEED_BONUS : 0
   const trust = npcOf(world, 'front', teamId).trust
   const mv = marketValue(world, id)
+  const qoFrom = world.status[id].qoFrom, forfeit = kind === 'fa' && qoFrom && qoFrom !== teamId ? QO_SIGN_DISCOUNT : 1
   const ask = Math.round(mv * (1 + need + (trust - 50) / NEG_TRUST_DIVISOR + agentPerks(world).cap))
   // 계약하면 비는 연봉: 조정·연장이거나 내가 이미 그 팀 40인이면 내 연봉, 아니면 밀려날 선수의 연봉
   const out = kind !== 'fa' || world.forty[teamId].includes(id) ? id : w
@@ -39,7 +40,7 @@ export function teamCap(world: World, teamId: string, kind: Talk['kind']): Terms
     affordable = Math.round(mv * NEG_AFFORD_FLOOR)
   }
   return {
-    salaryK: clamp(ask, MIN_SALARY_K, Math.max(MIN_SALARY_K, affordable)),
+    salaryK: Math.max(MIN_SALARY_K, Math.round(clamp(ask, MIN_SALARY_K, Math.max(MIN_SALARY_K, affordable)) * forfeit)),
     years: clamp(MAX_AGE_FOR_YEARS - me.age, 1, CONTRACT_MAX_YEARS),
   }
 }

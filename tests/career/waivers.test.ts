@@ -110,7 +110,7 @@ describe('resolveWaivers', () => {
     lowered(w, 'BOS')
     const so = claimants(w, w.waivers[0])!.swapOut
     w.dayIndex += 6
-    expect(resolveWaivers(w)).toEqual({ claimed: [], outrighted: [] })
+    expect(resolveWaivers(w)).toEqual({ claimed: [], traded: [], outrighted: [] })
     expect(w.waivers).toHaveLength(1)
     w.dayIndex += 1
     const r = resolveWaivers(w)
@@ -125,6 +125,7 @@ describe('resolveWaivers', () => {
   })
   it('청구 없음 -> outright', () => {
     const w = newWorld(), id = pick(w, 'NYY', true)
+    w.status[id].mlbDays = 0 // 5년 이상이면 방출한다
     dfa(w, 'NYY', id)
     for (const t of TEAMS) for (const x of aaa(w, t.id)) if (x !== id) w.status[x].il = { sinceDay: 0, minDays: 1, long: false }
     const n = w.forty.NYY.length

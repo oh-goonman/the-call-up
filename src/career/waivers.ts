@@ -1,10 +1,12 @@
 import { merit } from './perf'
 import { teamDisplayName } from '../data/teams'
 import { retarget } from './my-contract'
-import { CLAIM_MARGIN, DFA_DAYS, OUTRIGHT_REFUSE_SERVICE } from './rules'
-import { claimPlayer } from './freeagents'
-import { bestMinor, exchangeMlbAaa, isActiveMlb, removeFromForty, serviceYears } from './roster'
-import { addNews, clubKey, type Waiver, type World } from './world'
+import { CLAIM_MARGIN, DFA_DAYS, DFA_TRADE_CHANCE, OUTRIGHT_REFUSE_SERVICE } from './rules'
+import { claimPlayer, releaseToPool } from './freeagents'
+import { createRng, hashSeed } from '../sim/rng'
+import { hasVeto, isTradeWindow, teamMode } from './trade'
+import { addToForty, bestMinor, exchangeMlbAaa, isActiveMlb, mayRefuse, removeFromForty, serviceYears, swapPlayers } from './roster'
+import { addNews, clubKey, clubOf, type Waiver, type World } from './world'
 import { refsOf, type Note } from './news'
 import { byId } from '../util'
 import { mlbPct } from './standings'
@@ -22,9 +24,9 @@ export function dfa(world: World, teamId: string, id: string): { replacement: st
 }
 
 /** 승률 낮은 구단부터 첫 청구 구단과, 그 구단이 내놓을 AAA 선수. */
-export function claimants(world: World, w: Waiver): { claimant: string; swapOut: string } | null {
-  const p = world.players[w.id], wait = new Set(world.waivers.map(x => x.id)), teams = Object.keys(world.forty).filter(t => t !== w.teamId)
-    .sort((a, b) => mlbPct(world, a) - mlbPct(world, b) || byId(a, b))
+export function claimants(world: World, w: Waiver, teams = Object.keys(world.forty).filter(t => t !== w.teamId)
+  .sort((a, b) => mlbPct(world, a) - mlbPct(world, b) || byId(a, b))): { claimant: string; swapOut: string } | null {
+  const p = world.players[w.id], wait = new Set(world.waivers.map(x => x.id))
   for (const t of teams) {
     const cands = world.clubs[clubKey(t, 'AAA')].filter(id => {
       const q = world.players[id]
@@ -37,13 +39,33 @@ export function claimants(world: World, w: Waiver): { claimant: string; swapOut:
   return null
 }
 
-/** 7일 지난(all이면 전부) 웨이버를 id 순으로 결판: 청구되면 AAA끼리 교환, 아니면 outright. */
-export function resolveWaivers(world: World, o: { all?: boolean } = {}): { claimed: { id: string; to: string }[]; outrighted: string[] } {
-  const claimed: { id: string; to: string }[] = [], outrighted: string[] = []
+/** 청구 순번을 기다리지 않고 우승을 노리는 팀이 트레이드로 데려간다. 원 소속은 같은 자리의 AAA 선수를 받는다 */
+function dfaTrade(world: World, w: Waiver): string | null {
+  if (!isTradeWindow(world) || (w.id === world.me.playerId && hasVeto(world))) return null
+  if (createRng(hashSeed(world.seed, 'dfatrade', world.year, w.sinceDay, w.id)).next() >= DFA_TRADE_CHANCE) return null
+  const buyers = Object.keys(world.forty).filter(t => t !== w.teamId && teamMode(world, t) === 'contend').sort((a, b) => mlbPct(world, b) - mlbPct(world, a) || byId(a, b))
+  const c = claimants(world, w, buyers)
+  if (!c || clubOf(world, w.id) !== clubKey(w.teamId, 'AAA')) return null
+  swapPlayers(world, w.id, c.swapOut)
+  addToForty(world, c.claimant, w.id)
+  return c.claimant
+}
+
+/** 7일 지난(all이면 전부) 웨이버를 id 순으로 결판: 트레이드, 청구(AAA끼리 교환), 방출, 아웃라이트. */
+export function resolveWaivers(world: World, o: { all?: boolean } = {}): { claimed: { id: string; to: string }[]; traded: { id: string; to: string }[]; outrighted: string[] } {
+  const claimed: { id: string; to: string }[] = [], traded: { id: string; to: string }[] = [], outrighted: string[] = []
   const due = world.waivers.filter(w => o.all || world.dayIndex - w.sinceDay >= DFA_DAYS).sort((a, b) => (a.id < b.id ? -1 : 1))
   for (const w of due) {
     world.waivers.splice(world.waivers.indexOf(w), 1)
     if (!world.players[w.id]) continue
+    const buyer = dfaTrade(world, w)
+    if (buyer) {
+      traded.push({ id: w.id, to: buyer })
+      if (w.id === world.me.playerId) { world.me.pendingOffer = null; world.me.pendingConsent = null; retarget(world) }
+      else addNews(world, `DFA 트레이드: ${teamDisplayName(w.teamId, 'MLB')} → ${teamDisplayName(buyer, 'MLB')} — ${world.players[w.id].name}`, 'transfer', false,
+        { tag: '트레이드', refs: refsOf(world, [w.id]) })
+      continue
+    }
     const c = claimants(world, w)
     if (c) {
       claimPlayer(world, w.teamId, w.id, c.claimant, c.swapOut)
@@ -51,15 +73,19 @@ export function resolveWaivers(world: World, o: { all?: boolean } = {}): { claim
       if (w.id === world.me.playerId) { world.me.pendingOffer = null; world.me.pendingConsent = null; retarget(world) }
       else addNews(world, `웨이버 영입: ${teamDisplayName(w.teamId, 'MLB')} → ${teamDisplayName(c.claimant, 'MLB')} — ${world.players[w.id].name}`, 'transfer', false,
         { tag: '웨이버 영입', refs: refsOf(world, [w.id]) })
+    } else if (w.id !== world.me.playerId && mayRefuse(world.status[w.id])) { // 마이너행을 거부할 선수는 방출한다
+      releaseToPool(world, w.teamId, w.id)
+      addNews(world, `방출: ${teamDisplayName(w.teamId, 'MLB')} — ${world.players[w.id].name}`, 'transfer', false, { tag: '방출', refs: refsOf(world, [w.id]) })
     } else { world.status[w.id].outrighted = true; outrighted.push(w.id) }
   }
-  return { claimed, outrighted }
+  return { claimed, traded, outrighted }
 }
 
 /** resolveWaivers 뒤 내 선수가 청구·아웃라이트됐으면 소식을 남긴다(시즌 중·비시즌 공용). */
 export function settleWaivers(world: World, note: Note, o: { all?: boolean } = {}): void {
   const st = world.status[world.me.playerId], again = st.outrighted
   const wv = resolveWaivers(world, o)
+  if (wv.traded.some(c => c.id === world.me.playerId)) { world.me.setback = 'waiver'; note('trade', 'DFA 대기 중에 다른 구단으로 트레이드됐습니다', 'front') }
   if (wv.claimed.some(c => c.id === world.me.playerId) || wv.outrighted.includes(world.me.playerId)) world.me.setback = 'waiver'
   if (wv.claimed.some(c => c.id === world.me.playerId)) note('trade', '웨이버 청구로 다른 구단으로 옮겼습니다', 'front')
   if (!wv.outrighted.includes(world.me.playerId)) return

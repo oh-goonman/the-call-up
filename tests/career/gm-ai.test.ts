@@ -42,11 +42,11 @@ describe('runGmCheck', () => {
     expect(r.dfa).toContain(m); expect(w.waivers.filter(x => x.id === m)).toHaveLength(1)
     expect(rosterProblems(w)).toEqual([])
   })
-  it('서비스 5년이어도 옵션이 남았으면 동의 없이 마이너로 내릴 수 있다', () => {
+  it('서비스 5년 이상은 옵션이 남아도 마이너로 내리지 않는다', () => {
     const w = newWorld(), { m } = setup(w)
     w.status[m].mlbDays = 5 * 172; w.status[m].optionsUsed = 0
     runGmCheck(w)
-    expect(mlb(w, 'NYY')).not.toContain(m); expect(w.waivers.some(x => x.id === m)).toBe(false)
+    expect(mlb(w, 'NYY')).toContain(m); expect(w.waivers.some(x => x.id === m)).toBe(false)
   })
   it('차이가 마진보다 작으면 아무 일도 없다', () => {
     const w = newWorld(), { m, c } = setup(w)

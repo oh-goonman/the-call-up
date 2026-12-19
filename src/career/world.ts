@@ -228,6 +228,7 @@ export type World = {
   allStars: { AL: string[]; NL: string[] } | null
   lastStats?: Record<string, StatLine>     // 지난 시즌 MLB·AAA 기록(선수 정보 창용). 시즌이 넘어갈 때 덮어쓴다
   lastAwards: AwardResult[] | null         // 지난 시즌 시상 결과
+  forfeits?: string[]                                      // QO 선수를 영입해 지명권을 잃은 팀(한 명마다 하나)
   extraPicks: { teamId: string; kind: 'ppi' | 'comp' }[]   // 다음 드래프트의 추가 지명권
   cash?: Record<string, number>                            // 트레이드로 주고받은 현금(K$). 시즌이 끝나면 지운다
   retained?: string[]                                      // 연봉 분담 계약이 있는 선수 id(연봉 총액 계산용)

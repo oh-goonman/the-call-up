@@ -39,7 +39,7 @@ import { minorFaEligible, runMinorFa } from './minorfa'
 import { minorContractOf } from './minor-contract'
 import { protectProspects, returnRule5, runRule5 } from './rule5'
 import { dfa, settleWaivers } from './waivers'
-import { addToForty, canSendDown, optionsLeft, syncForty, recallWait, recordOption, optionLimitReached } from './roster'
+import { addToForty, badlyPlaying, canSendDown, mayRefuse, optionsLeft, syncForty, recallWait, recordOption, optionLimitReached } from './roster'
 import { announceAwards } from './awards'
 import { bodyCheck } from './career'
 import { fromRole, noteInto, moveNews, ownerMap, playerLabel, postByClub, type Note } from './news'
@@ -164,7 +164,8 @@ export function applyFront(world: World, move: 'promote' | 'demote' | 'hold' | '
     if (c.ok) { if (!moveMe(world, LEVELS[i - 1])) return; noteFront(world, 'demote'); note('demotion', `${shown()}로 내려갑니다. ${line}`, 'front') }
     else if (c.reason === 'rule5') {
       const from = world.status[world.me.playerId].rule5!.from
-      if (returnRule5(world, world.me.playerId)) note('demotion', `룰5 의무를 채우지 못해 ${teamDisplayName(from, 'MLB')}로 돌아갑니다`, 'front')
+      if (returnRule5(world, world.me.playerId)) note('demotion', world.me.teamId === from ? `룰5 의무를 채우지 못해 ${teamDisplayName(from, 'MLB')}로 돌아갑니다`
+        : `룰5 웨이버에서 ${teamDisplayName(world.me.teamId, 'MLB')}가 데려갔습니다`, 'front')
     }
     else if (c.reason === 'option') { dfa(world, world.me.teamId, world.me.playerId); note('dfa', `옵션이 남지 않아 40인에서 제외(DFA)됐습니다. ${line}`, 'front') }
     else if (!world.me.pendingConsent) { world.me.pendingConsent = { to: LEVELS[i - 1], reason: c.reason }; note('consent', '프런트가 마이너행을 요청합니다. 동의가 필요합니다', 'front') }
@@ -181,7 +182,16 @@ export function respondConsent(world: World, accept: boolean): void {
   const c = world.me.pendingConsent
   if (!c) return
   world.me.pendingConsent = null
-  if (!accept) { adjustTrust(world, 'front', -1); remember(world, 'front', '마이너행 요청을 거절함'); addNews(world, '마이너행 요청을 거절했습니다', 'mine', false, { ...fromRole(world, 'front'), bio: '' }); return }
+  if (!accept) {
+    adjustTrust(world, 'front', -1); remember(world, 'front', '마이너행 요청을 거절함'); addNews(world, '마이너행 요청을 거절했습니다', 'mine', false, { ...fromRole(world, 'front'), bio: '' })
+    // 거부권을 써도 성적이 아주 나쁘면 구단은 40인에서 뺀다
+    const me = world.me
+    if (c.reason === 'service' && me.level === 'MLB' && !world.status[me.playerId].il && badlyPlaying(world, me.playerId)) {
+      dfa(world, me.teamId, me.playerId)
+      addNews(world, '성적 부진으로 40인에서 제외(DFA)됐습니다', 'mine', true, { ...fromRole(world, 'front'), bio: 'DFA' })
+    }
+    return
+  }
   if (world.me.level !== 'MLB' || world.status[world.me.playerId].il) return // 그 사이 상황이 바뀌었으면 무효
   const st = world.status[world.me.playerId]
   if (world.forty[world.me.teamId].includes(world.me.playerId) && (optionsLeft(st) <= 0 || optionLimitReached(world, world.me.playerId))) { addNews(world,
@@ -465,7 +475,7 @@ function openingDay(world: World, note: Note, events: CareerEvent[]): void {
     const value = new Map(all.map(x => [x, t.id === mine ? campValue(world, x) : merit(world, x, 'MLB') + rng.next() * 8 - 4]))
     const frozen = (x: string) => x === id && !!away
     const picked = pickActive(world, pool.filter(x => !frozen(x) || club('MLB').includes(x)), x => value.get(x)!,
-      x => frozen(x) || !!world.status[x].rule5 || !!world.status[x].contract?.noDemotion)
+      x => frozen(x) || !!world.status[x].rule5 || !!world.status[x].contract?.noDemotion || (mayRefuse(world.status[x]) && !badlyPlaying(world, x)))
     setActive(world, t.id, picked, x => value.get(x)!)
   }
   settleWaivers(world, note, { all: true })

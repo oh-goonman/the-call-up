@@ -3,7 +3,7 @@ import { aflBonus } from './afl'
 import { LEVELS } from '../data/teams'
 import type { Position } from '../sim/types'
 import { merit, springScore } from './perf'
-import { optionsLeft, removeFromForty } from './roster'
+import { mayRefuse, optionsLeft, removeFromForty } from './roster'
 import { ACTIVE_SIZE, CORE_SLOTS, IL_LONG_DAYS, IL_MIN_DAYS, INFIELD, OFFSEASON, OUTFIELD, PITCHER_COUNT, ROSTER_FORTY } from './rules'
 import { isPitcher, clubKey, type ClubKey, type World } from './world'
 
@@ -116,5 +116,5 @@ export function setActive(world: World, teamId: string, active: string[], value:
     }
     forty().push(id)
   }
-  for (const id of out) if (!active.includes(id) && forty().includes(id) && optionsLeft(world.status[id]) <= 0) waive(world, teamId, id, active, value)
+  for (const id of out) if (!active.includes(id) && forty().includes(id) && (optionsLeft(world.status[id]) <= 0 || mayRefuse(world.status[id]))) waive(world, teamId, id, active, value)
 }

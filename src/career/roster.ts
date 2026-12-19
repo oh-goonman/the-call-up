@@ -1,8 +1,8 @@
-import { merit } from './perf'
+import { merit, perfBonus } from './perf'
 import { minorContractOf } from './minor-contract'
 import { OPTION_ASSIGNMENTS_MAX, OPTION_RECALL_DAYS } from './rules'
 import { LEVELS, TEAMS } from '../data/teams'
-import { ACTIVE_SIZE, ARB_MIN_SERVICE, IL_LONG_DAYS, IL_MIN_DAYS, OPTION_MINOR_DAYS, OPTION_YEARS, PITCHER_COUNT, ROSTER_FORTY, SERVICE_DAYS_PER_YEAR, SUPER_TWO_SHARE } from './rules'
+import { ACTIVE_SIZE, OPTION_CONSENT_SERVICE, VETERAN_DFA_PERF, ARB_MIN_SERVICE, IL_LONG_DAYS, IL_MIN_DAYS, OPTION_MINOR_DAYS, OPTION_YEARS, PITCHER_COUNT, ROSTER_FORTY, SERVICE_DAYS_PER_YEAR, SUPER_TWO_SHARE } from './rules'
 import { isPitcher, clubKey, clubOf, type PlayerStatus, type World } from './world'
 import { byId } from '../util'
 
@@ -60,7 +60,12 @@ export function addToForty(world: World, teamId: string, id: string): string | n
   return out
 }
 
-export type DemoteCheck = { ok: true } | { ok: false; reason: 'option' | 'clause' | 'rule5' }
+/** 서비스 연차가 차 마이너행을 거부할 수 있는 선수 */
+export const mayRefuse = (st: PlayerStatus): boolean => serviceYears(st) >= OPTION_CONSENT_SERVICE
+/** 거부하는 선수를 구단이 DFA할 만큼 성적이 나쁜가 */
+export const badlyPlaying = (world: World, id: string): boolean => perfBonus(world, id) <= VETERAN_DFA_PERF
+
+export type DemoteCheck = { ok: true } | { ok: false; reason: 'option' | 'clause' | 'rule5' | 'service' }
 
 /** 내 선수를 마이너로 내릴 수 있는지. 40인 소속의 MLB 선수에게만 규칙이 적용된다. */
 export function canSendDown(world: World, id: string): DemoteCheck {
@@ -70,6 +75,7 @@ export function canSendDown(world: World, id: string): DemoteCheck {
   const st = world.status[id]
   if (st.contract?.noDemotion) return { ok: false, reason: 'clause' }
   if (optionsLeft(st) <= 0 || optionLimitReached(world, id)) return { ok: false, reason: 'option' }
+  if (mayRefuse(st)) return { ok: false, reason: 'service' }
   return { ok: true }
 }
 
@@ -221,7 +227,8 @@ export function shrinkRosters(world: World): void {
     const mlb = world.clubs[clubKey(t.id, 'MLB')]
     const same = mlb.filter(id => world.status[id].il === null && isPitcher(world, id) === pitcher)
     if (same.length <= (pitcher ? PITCHER_COUNT : ACTIVE_SIZE - PITCHER_COUNT)) continue // 올릴 선수가 없던 종류
-    const rest = same.filter(id => id !== world.me.playerId && !world.status[id].rule5)
+    const others = same.filter(id => id !== world.me.playerId && !world.status[id].rule5)
+    const young = others.filter(id => !mayRefuse(world.status[id])), rest = young.length ? young : others
     const down = same.find(id => up.includes(id)) ?? rest.reduce((a, b) => (merit(world, b, 'MLB') < merit(world, a, 'MLB') ? b : a))
     moveClub(mlb, world.clubs[clubKey(t.id, 'AAA')], down)
     if (down === world.me.playerId) { world.me.level = 'AAA'; world.me.pendingConsent = null }
@@ -252,7 +259,7 @@ function sendDown(world: World, teamId: string, back: string): void {
   const free = same.filter(id => !world.status[id].rule5 && (id !== myId || canSendDown(world, id).ok)), cands = free.filter(id => id !== myId && canSendDown(world, id).ok)
   const low = (cands.length ? cands : free.length ? free : same).reduce((a, b) => (merit(world, b) < merit(world, a) ? b : a))
   moveClub(mlb, world.clubs[clubKey(teamId, 'AAA')], low)
-  if (optionsLeft(world.status[low]) <= 0 || optionLimitReached(world, low)) {
+  if (optionsLeft(world.status[low]) <= 0 || optionLimitReached(world, low) || mayRefuse(world.status[low])) {
     removeFromForty(world, teamId, low)
     world.waivers.push({ id: low, teamId, sinceDay: world.dayIndex })
   } else recordOption(world, teamId, low)

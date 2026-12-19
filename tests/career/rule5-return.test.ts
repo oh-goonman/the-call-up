@@ -40,6 +40,7 @@ function picked(mine = false) {
 
 test('returnRule5: 원소속 AAA로 돌아가고 인원 구성과 명단 규칙이 유지된다', () => {
   const { w, id, from, to } = picked()
+  setAll(w, id, 1) // 다른 구단이 웨이버로 데려가지 않게
   const before = kinds(w)
   expect(returnRule5(w, id)).toBe(true)
   expect(club(w, from, 'AAA')).toContain(id)
@@ -56,6 +57,7 @@ test('returnRule5: 바꿀 상대가 없으면 false, 상태 불변', () => {
   const b = picked()
   b.w.waivers = club(b.w, b.from, 'AAA').map(id => ({ id, teamId: b.from, sinceDay: 0 }))
   for (const { w, id } of [a, b]) {
+    setAll(w, id, 1)
     const before = structuredClone(w)
     expect(returnRule5(w, id)).toBe(false)
     expect(w).toEqual(before)
@@ -65,6 +67,7 @@ test('returnRule5: 바꿀 상대가 없으면 false, 상태 불변', () => {
 test('강등 불가 사유는 rule5, 프런트 강등은 원소속 반환', () => {
   const { w, id, from } = picked(true)
   expect(canSendDown(w, id)).toEqual({ ok: false, reason: 'rule5' })
+  setAll(w, id, 1)
   const notes: [string, string][] = []
   playedLog(w, 20)
   applyFront(w, 'demote', 'x', (k, t) => notes.push([k, t]))

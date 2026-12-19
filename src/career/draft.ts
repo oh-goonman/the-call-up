@@ -106,7 +106,13 @@ export function draftSequence(world: World): string[] {
     if (Number(y) !== world.year || !order.includes(orig)) continue
     seq[round === 1 ? first.indexOf(orig) : first.length + extra + (round - 2) * order.length + order.indexOf(orig)] = owner
   }
-  return seq
+  // QO 선수를 영입한 팀은 2라운드부터 한 명에 한 장씩 잃는다
+  const lost = new Set<number>(), taken: Record<string, number> = {}
+  for (const team of world.forfeits ?? []) {
+    const k = taken[team] = (taken[team] ?? 0) + 1
+    if (k < DRAFT_ROUNDS) lost.add(first.length + extra + (k - 1) * order.length + order.indexOf(team))
+  }
+  return seq.filter((_, i) => !lost.has(i))
 }
 
 const key0 = (world: World, id: string): number => world.draftOrder.indexOf(id) + (world.cbtPenalty.includes(id) ? CBT_PICK_DROP + 0.5 : 0)
@@ -127,7 +133,7 @@ const weightsOf = (domestic: boolean) => Object.fromEntries(Object.entries(NATIO
 export function runAmateurDraft(world: World): { teamId: string; id: string; pick: number }[] {
   const rng = createRng(hashSeed(world.seed, 'draft', world.year)), usedNames = namesOf(world)
   const sequence = draftSequence(world), total = sequence.length
-  world.extraPicks = []; world.cbtPenalty = []
+  world.extraPicks = []; world.cbtPenalty = []; delete world.forfeits
   for (const k of Object.keys(world.pickOwners ?? {})) if (Number(k.split(':')[0]) <= world.year) delete world.pickOwners![k] // 쓴 지명권은 지운다
   const domestic = weightsOf(true)
   return world.draftOrder.flatMap(teamId => {

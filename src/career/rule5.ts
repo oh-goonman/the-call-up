@@ -4,7 +4,9 @@ import { aflBonus } from './afl'
 import { LEVELS, TEAMS, teamDisplayName } from '../data/teams'
 import { retarget } from './my-contract'
 import { addToForty, bestMinor, canSendDown, removeFromForty } from './roster'
-import { RULE5_YEARS_OLD, RULE5_YEARS_YOUNG, RULE5_YOUNG_AGE } from './rules'
+import { byId } from '../util'
+import { mlbPct } from './standings'
+import { CLAIM_MARGIN, RULE5_YEARS_OLD, RULE5_YEARS_YOUNG, RULE5_YOUNG_AGE } from './rules'
 import { addNews, clubKey, clubOf, offForty, type World } from './world'
 import { refsOf } from './news'
 
@@ -74,10 +76,40 @@ export function runRule5(world: World): { id: string; from: string; to: string }
   return picks
 }
 
+/** 돌려보내기 전의 웨이버: 승률 낮은 팀부터, 메이저에서 쓸 만하면 룰5 의무째 데려간다. 밀린 선수는 AAA로, 그 팀 AAA 선수는 내보낸 팀으로 간다 */
+function claimRule5(world: World, id: string): boolean {
+  const from = world.status[id].rule5!.from, to = clubOf(world, id).split(':')[0], me = world.me
+  const pos = world.players[id].position, wait = new Set(world.waivers.map(w => w.id))
+  const ov = (x: string) => merit(world, x, 'MLB')
+  const mlb = world.clubs[clubKey(to, 'MLB')], aaa = world.clubs[clubKey(to, 'AAA')]
+  const up = bestMinor(world, to, pos === 'P', pos, true)
+  if (!mlb.includes(id) || !up) return false
+  const teams = TEAMS.map(t => t.id).filter(t => t !== from && t !== to).sort((a, b) => mlbPct(world, a) - mlbPct(world, b) || byId(a, b))
+  for (const t of teams) {
+    const lowest = (club: string[], ok: (x: string) => boolean) => club.filter(x => world.players[x].position === pos && x !== me.playerId && world.status[x].il === null && ok(x))
+      .sort((a, b) => ov(a) - ov(b) || byId(a, b))[0]
+    const theirs = world.clubs[clubKey(t, 'MLB')], farm = world.clubs[clubKey(t, 'AAA')]
+    const m = lowest(theirs, x => !world.status[x].rule5 && canSendDown(world, x).ok), q = lowest(farm, x => !wait.has(x))
+    if (!m || !q || ov(id) < ov(m) + CLAIM_MARGIN) continue
+    removeFromForty(world, to, id); removeFromForty(world, t, q)
+    addToForty(world, to, up.id); addToForty(world, t, id)
+    mlb[mlb.indexOf(id)] = up.id; aaa[aaa.indexOf(up.id)] = q
+    theirs[theirs.indexOf(m)] = id; farm[farm.indexOf(q)] = m
+    if (id === me.playerId) {
+      me.teamId = t; me.teamSince = world.year + (world.phase === 'offseason' ? 1 : 0)
+      me.pendingTrade = me.pendingConsent = me.pendingOffer = null
+      retarget(world)
+    } else addNews(world, `룰5 웨이버: ${teamDisplayName(to, 'MLB')} → ${teamDisplayName(t, 'MLB')} — ${world.players[id].name}`, 'transfer', false, { tag: '룰5 지명', refs: refsOf(world, [id]) })
+    return true
+  }
+  return false
+}
+
 /** 룰5 선수를 원소속 AAA로 돌려보낸다: 지금 팀은 AAA 선수를 올리고, 원소속의 AAA 최저 선수가 그 자리로 온다. 바꿀 선수가 없으면 false. */
 export function returnRule5(world: World, id: string): boolean {
   const st = world.status[id]
   if (!st.rule5 || st.il) return false
+  if (claimRule5(world, id)) return true
   const from = st.rule5.from, to = clubOf(world, id).split(':')[0], me = world.me
   const mlb = world.clubs[clubKey(to, 'MLB')], aaa = world.clubs[clubKey(to, 'AAA')], home = world.clubs[clubKey(from, 'AAA')]
   const pos = world.players[id].position, pitcher = pos === 'P', wait = new Set(world.waivers.map(w => w.id))
