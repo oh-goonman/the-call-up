@@ -34,11 +34,11 @@ test('MVP·사이영·신인왕·구원: 같은 리그의 최고 점수 선수',
   expect(al.cyYoung).toBe(p1); expect(al.reliever).toBe(r1)
   expect(w.lastAwards).toHaveLength(2)
 })
-test('신인왕은 mlbSeasons === 0인 선수만', () => {
+test('신인왕은 신인 자격이 있는 선수만', () => {
   const w = newWorld(1)
   const hs = hitters(w, 'NL')
-  for (const id of mlb(w, 'NL')) w.status[id].mlbSeasons = 4
-  star(w, hs[0], 1.5); star(w, hs[1], 1.1); w.status[hs[1]].mlbSeasons = 0; w.status[hs[1]].mlbDays = 0
+  for (const id of mlb(w, 'NL')) w.status[id].mlbDays = 500
+  star(w, hs[0], 1.5); star(w, hs[1], 1.1); w.status[hs[1]].mlbDays = 0
   expect(computeAwards(w).find(a => a.league === 'NL')!.roy).toBe(hs[1])
 })
 test('리그가 섞이지 않는다(AL 상은 AL 선수만)', () => {
@@ -62,7 +62,7 @@ test('골드글러브는 포지션별 1명, 유틸리티는 isUtility 선수만'
     if (pos === 'UT') expect(isUtility(w.players[id])).toBe(true)
     else expect(w.players[id].position).toBe(pos)
   }
-  expect(Object.keys(al.goldGlove).filter(k => k !== 'UT').sort()).toEqual(['1B', '2B', '3B', 'C', 'CF', 'LF', 'RF', 'SS'])
+  expect(Object.keys(al.goldGlove).filter(k => k !== 'UT').sort()).toEqual(['1B', '2B', '3B', 'C', 'CF', 'LF', 'RF', 'SS']) // 투수(P)는 이닝을 채워야 해서 여기선 없다
   expect(al.goldGlove.UT).toBeDefined()
   // 경기 수가 60 미만이면 후보가 아니다 → 칸이 비면 키를 만들지 않는다
   const w2 = newWorld(1)

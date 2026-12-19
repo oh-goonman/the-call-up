@@ -164,6 +164,10 @@ export function playScheduledGame(world: World, g: ScheduledGame, day: number, o
     for (const [id, l] of Object.entries(result.batting)) addBatting(statOf(world, id).bat, l)
     for (const [id, l] of Object.entries(result.pitching)) addPitching(statOf(world, id).pitch, l)
     for (const [id, n] of Object.entries(result.fieldingChances)) statOf(world, id).field += n
+    if (g.level === 'MLB') { // 신인 자격에 쓰는 메이저 타수·아웃
+      for (const [id, l] of Object.entries(result.batting)) world.status[id].seasonMlbAb = (world.status[id].seasonMlbAb ?? 0) + l.ab
+      for (const [id, l] of Object.entries(result.pitching)) world.status[id].seasonMlbOuts = (world.status[id].seasonMlbOuts ?? 0) + l.outs
+    }
     addSplit(world, (world.me.splits ??= []), g.level, result, starters, before?.has(world.me.playerId))
   }
   if (!o.postseason && result.halted !== 'suspended') {

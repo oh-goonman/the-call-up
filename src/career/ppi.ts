@@ -1,14 +1,14 @@
 import { TEAMS } from '../data/teams'
 import type { AwardResult } from './awards'
-import { PPI_MAX_AGE, ROOKIE_MAX_DAYS } from './rules'
-import { clubKey, clubOf, type World } from './world'
+import { PPI_MAX_AGE } from './rules'
+import { clubKey, clubOf, isRookie, type World } from './world'
 
 /** 개막 시점에 부른다: MLB 명단의 신인 유망주에게 지금 팀을 표시한다. */
 export function markPpi(world: World): void {
   for (const st of Object.values(world.status)) delete st.ppi
   for (const t of TEAMS) for (const id of world.clubs[clubKey(t.id, 'MLB')]) {
     const st = world.status[id]
-    if (st.mlbSeasons === 0 && st.mlbDays <= ROOKIE_MAX_DAYS && world.players[id].age <= PPI_MAX_AGE) st.ppi = t.id
+    if (isRookie(st) && world.players[id].age <= PPI_MAX_AGE) st.ppi = t.id
   }
 }
 

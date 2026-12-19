@@ -20,7 +20,7 @@ import type { PostseasonState } from './postseason'
 import type { PositionCandidate } from './positions'
 import type { NpcRole, NpcState } from '../npc/state'
 import type { Agenda } from './agenda'
-import { ARB_MIN_SERVICE, CONTRACT_MAX_YEARS, CORE_SLOTS, EXTRA_SLOTS, INFIELD, OUTFIELD, FA_SERVICE_YEARS, HITTER_SLOTS, MIN_SALARY_K, OPTION_YEARS, PITCHER_COUNT, ROSTER_FORTY,
+import { ARB_MIN_SERVICE, CONTRACT_MAX_YEARS, CORE_SLOTS, EXTRA_SLOTS, INFIELD, OUTFIELD, FA_SERVICE_YEARS, HITTER_SLOTS, MIN_SALARY_K, OPTION_YEARS, ROOKIE_MAX_AB, ROOKIE_MAX_DAYS, ROOKIE_MAX_OUTS, PITCHER_COUNT, ROSTER_FORTY,
   SERVICE_DAYS_PER_YEAR, OFFSEASON } from './rules'
 import type { IntlRecord, IntlState } from './intl/tournament'
 import { fixNumbers } from './numbers'
@@ -48,6 +48,8 @@ export type PlayerStatus = {
   adaptDays: number                        // 스타일 변경 적응 남은 일수
   form?: number   // 타격감·투구감(−5~5, 0은 지운다)
   mlbSeasons: number
+  mlbAb?: number; mlbOuts?: number             // 지난 시즌까지의 통산 MLB 타수·아웃(신인 자격)
+  seasonMlbAb?: number; seasonMlbOuts?: number // 이번 시즌분. 시즌이 끝나면 위에 더한다
   proSeasons: number                       // 끝난 프로 시즌 수
   rule5?: { from: string }                 // 룰5로 온 선수(그 시즌 동안)
   ppi?: string                             // 개막 때 유망주 승격 보상 대상이면 그 팀 id
@@ -126,8 +128,8 @@ export type UsageMod = {                          // 날짜는 모두 absDay
   pen?: number                                     // 이 날까지 불펜(로테이션 제외)
   bullpen?: { role: PenRole; until: number }       // 이 날까지 불펜 보직(마무리·필승조·중간·패전조)
 }
-/** 트레이드에 얹는 것: 지명권·연봉 분담·현금 중 하나 */
-export type TradeSweet = { kind: 'pick'; pick: { year: number; round: number; orig: string } } | { kind: 'retain'; pct: number } | { kind: 'cash'; amountK: number }
+/** 트레이드에 얹는 것: 연봉 분담·현금 중 하나 */
+export type TradeSweet = { kind: 'retain'; pct: number } | { kind: 'cash'; amountK: number }
 export type PenRole = 'closer' | 'setup' | 'middle' | 'long'
 export type Boost = { rating: Rating | 'all'; mult: number; until: number; uses?: number }
 export type CareerStyle = 'steady' | 'streaky' | 'rebound' | 'bigGame'
@@ -249,7 +251,7 @@ const NEWS_LIMIT = 1500
 
 export const emptyBat = (): BattingLine => ({ pa: 0, ab: 0, h: 0, d: 0, t: 0, hr: 0, r: 0, rbi: 0, bb: 0, hbp: 0, k: 0, sb: 0, cs: 0, sh: 0, sf: 0, ph: 0, rab: 0, rh: 0, lab: 0,
   lh: 0, gb: 0, ld: 0, fb: 0, hard: 0, gidp: 0, e: 0, ast: 0, sbA: 0, csA: 0 })
-export const emptyPitch = (): PitchingLine => ({ outs: 0, h: 0, r: 0, bb: 0, k: 0, hr: 0, hbp: 0, pitches: 0, bf: 0, w: 0, l: 0, sv: 0, hld: 0, cg: 0, sho: 0, rab: 0, rh: 0,
+export const emptyPitch = (): PitchingLine => ({ outs: 0, h: 0, r: 0, bb: 0, k: 0, hr: 0, hbp: 0, pitches: 0, bf: 0, w: 0, l: 0, sv: 0, hld: 0, cg: 0, sho: 0, bs: 0, rab: 0, rh: 0,
   lab: 0, lh: 0, gb: 0, ld: 0, fb: 0, hard: 0, qs: 0, ir: 0, irs: 0, ur: 0, wp: 0 })
 export const emptyStat = (): StatLine => ({ g: 0, gs: 0, bat: emptyBat(), pitch: emptyPitch(), field: 0 })
 export const freshStatus = (): PlayerStatus => ({
@@ -436,5 +438,8 @@ export function addBatting(to: BattingLine, from: BattingLine): void {
 export function addPitching(to: PitchingLine, from: PitchingLine): void {
   for (const k of Object.keys(emptyPitch()) as (keyof PitchingLine)[]) to[k] = (to[k] ?? 0) + (from[k] ?? 0) // 예전 저장에는 승패가 없다
 }
+
+/** 신인 자격: 지난 시즌까지 서비스 일수·타수·이닝이 모두 기준 이하 */
+export const isRookie = (st: PlayerStatus): boolean => st.mlbDays - st.seasonMlbDays <= ROOKIE_MAX_DAYS && (st.mlbAb ?? 0) <= ROOKIE_MAX_AB && (st.mlbOuts ?? 0) <= ROOKIE_MAX_OUTS
 
 export const isPitcher = (world: World, id: string): boolean => world.players[id].position === 'P'

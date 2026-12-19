@@ -24,7 +24,7 @@ test('새 월드의 ppi 선수는 모두 조건을 만족한다', () => {
 test('markPpi는 이전 표시를 지우고 다시 붙인다', () => {
   const w = newWorld(1)
   const [id] = marked(w)
-  w.status[id].mlbSeasons = 1
+  w.status[id].mlbAb = 131
   markPpi(w)
   expect(w.status[id].ppi).toBeUndefined()
 })

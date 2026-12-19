@@ -9,14 +9,13 @@ import { bestMinor, serviceYears, swapPlayers } from './roster'
 import { payrollRoom } from './market'
 import { giftPlayer, replaceable } from './freeagents'
 import { LEVEL_MEAN } from './generate'
-import { NEG_TRUST_VETO, PICK_CONTEND_MULT, PICK_REBUILD_MULT, PICK_TRADE_ROUNDS, PICK_VALUE, TRADE_DEADLINE, TRADE_OPEN_WEEK, TRADE_MARGIN, TRADES_PER_CHECK, CASH_PER_POINT,
+import { NEG_TRUST_VETO, PICK_CONTEND_MULT, PICK_REBUILD_MULT, TRADE_DEADLINE, TRADE_OPEN_WEEK, TRADE_MARGIN, TRADES_PER_CHECK, CASH_PER_POINT,
   PACKAGE_CHANCE, PROSPECT_BASE, RETAIN_MIN_SALARY_K, RETAIN_PCTS, PROSPECT_WEIGHT, PROSPECT_AGE_END, VETO_SERVICE, VETO_TEAM_YEARS } from './rules'
 import { dateOfDay } from './schedule'
 import { addNews, clubKey, clubOf, worldRng, type TradeSweet, type World } from './world'
 import { refsOf } from './news'
 import { byId } from '../util'
 import { mlbPct } from './standings'
-import { nextDraftYear, pickKey, pickOwner } from './draft'
 
 const PARTNERS = 3
 const sameKind = (a: Player, b: Player) => (a.position === 'P') === (b.position === 'P') && (a.position === 'P' || a.position === b.position)
@@ -40,19 +39,6 @@ const barred = (world: World, id: string, teamId: string): boolean => {
 }
 const leaving = (world: World, id: string, teamId: string) => { world.status[id].tradedFrom = { team: teamId, at: absDay(world) } }
 
-/** 그 팀이 보는 지명권 값(능력치 점수 단위). 리빌딩 팀은 더 높게 친다. */
-const pickValue = (world: World, teamId: string, round: number): number =>
-  PICK_VALUE[round - 1] * (teamMode(world, teamId) === 'rebuild' ? PICK_REBUILD_MULT : PICK_CONTEND_MULT)
-
-export type Pick = { year: number; round: number; orig: string }
-/** 팀이 가진 거래 가능한 지명권: 다음 두 번의 드래프트, 1~PICK_TRADE_ROUNDS라운드. */
-export function tradablePicks(world: World, teamId: string): Pick[] {
-  const y0 = nextDraftYear(world)
-  return [y0, y0 + 1].flatMap(year => Array.from({ length: PICK_TRADE_ROUNDS }, (_, i) => i + 1).flatMap(round =>
-    TEAMS.filter(t => pickOwner(world, year, round, t.id) === teamId).map((t): Pick => ({ year, round, orig: t.id }))))
-}
-const pickText = (p: Pick): string => `${p.year}년 ${p.round}라운드 지명권(${teamDisplayName(p.orig, 'MLB')} 원 소속)`
-
 /** 마이너 유망주의 값: 메이저 수준까지 클 여지(나이가 어릴수록)를 더해 기준 능력치 위의 만큼. 리빌딩 팀은 더 높게 친다. */
 function prospectValue(world: World, teamId: string, id: string, lv: Level): number {
   const p = world.players[id], room = Math.max(0, Math.min(1, (PROSPECT_AGE_END - p.age) / 8))
@@ -66,10 +52,8 @@ type Sweet = TradeSweet
  * 받는 팀 y의 부족분(deficit)을 x가 메울 수 있는 방법들. 모두 같은 단위(능력치 점수)로 치러서,
  * 값이 y에 deficit 이상이고 x의 남는 이득(room)을 넘지 않을 때만 나온다.
  */
-function sweeteners(world: World, x: string, y: string, a: string, lv: Level, deficit: number, room: number): Sweet[] {
+function sweeteners(world: World, x: string, a: string, lv: Level, deficit: number, room: number): Sweet[] {
   const out: Sweet[] = []
-  for (const p of tradablePicks(world, x))
-    if (pickValue(world, y, p.round) >= deficit && pickValue(world, x, p.round) <= room) out.push({ kind: 'pick', pick: p })
   const contract = world.status[a].contract
   if (lv === 'MLB' && contract && !contract.retained && contract.salaryK >= RETAIN_MIN_SALARY_K) {
     const pct = RETAIN_PCTS.find(q => (q * contract.salaryK) / CASH_PER_POINT >= deficit)
@@ -83,7 +67,6 @@ function sweeteners(world: World, x: string, y: string, a: string, lv: Level, de
 /** 얹는 것을 실제로 치르고, 소식에 붙일 문구를 돌려준다. x가 보내는 팀, y가 받는 팀, a는 x가 내보내는 선수. */
 function applySweet(world: World, x: string, y: string, a: string, sweet: Sweet): string {
   const X = teamDisplayName(x, 'MLB'), Y = teamDisplayName(y, 'MLB')
-  if (sweet.kind === 'pick') { (world.pickOwners ??= {})[pickKey(sweet.pick.year, sweet.pick.round, sweet.pick.orig)] = y; return ` + ${pickText(sweet.pick)}(${X} → ${Y})` }
   if (sweet.kind === 'retain') {
     world.status[a].contract!.retained = { teamId: x, pct: sweet.pct }; (world.retained ??= []).push(a)
     return ` (${X}가 ${world.players[a].name} 연봉의 ${Math.round(sweet.pct * 100)}% 부담)`
@@ -177,10 +160,10 @@ export function runTrades(world: World, max = TRADES_PER_CHECK): { a: string; b:
           const gainX = (id: string) => teamValue(world, x, id, lv) - teamValue(world, x, a, lv), gainY = (id: string) => teamValue(world, y, a, lv) - teamValue(world, y, id, lv)
           let sweet: Sweet | undefined
           let b = ys.find(id => okPair(id) && gainX(id) >= TRADE_MARGIN && gainY(id) >= TRADE_MARGIN)
-          if (!b) { // 받는 쪽(y)이 모자라면 x가 지명권·연봉 분담·현금 중 하나를 얹는다. x는 선수에서 얻는 이득이 그 값보다 TRADE_MARGIN 이상 커야 한다
+          if (!b) { // 받는 쪽(y)이 모자라면 x가 연봉 분담·현금 중 하나를 얹는다. x는 선수에서 얻는 이득이 그 값보다 TRADE_MARGIN 이상 커야 한다
             for (const id of ys) {
               if (!okPair(id) || gainY(id) >= TRADE_MARGIN) continue
-              const options = sweeteners(world, x, y, a, lv, TRADE_MARGIN - gainY(id), gainX(id) - TRADE_MARGIN)
+              const options = sweeteners(world, x, a, lv, TRADE_MARGIN - gainY(id), gainX(id) - TRADE_MARGIN)
               if (options.length) { b = id; sweet = options[Math.floor(rng.next() * options.length)]; break }
             }
           }
@@ -234,11 +217,11 @@ export function tradeMe(world: World): { to: string; swapped: string; pending?: 
       && gap(b) <= TRADE_MARGIN && teamValue(world, mine, b, lv) - teamValue(world, mine, id, lv) >= -TRADE_MARGIN)
     let b: string | undefined, sweet: Sweet | undefined
     if (bs.length) b = bs.reduce((a, c) => (gap(c) > gap(a) || (gap(c) === gap(a) && byId(c, a) < 0) ? c : a))
-    else { // 상대가 모자라게 보면 내 구단이 지명권·연봉 분담·현금을 얹는다
+    else { // 상대가 모자라게 보면 내 구단이 연봉 분담·현금을 얹는다
       for (const c of world.clubs[clubKey(y, lv)].filter(c => idle(world, c) && world.status[c].injury === null && sameKind(me, world.players[c]) && !barred(world, c, mine)).sort(byId)) {
         const mineGain = teamValue(world, mine, c, lv) - teamValue(world, mine, id, lv)
         if (gap(c) <= TRADE_MARGIN) continue
-        const options = sweeteners(world, mine, y, id, lv, gap(c) - TRADE_MARGIN, mineGain + TRADE_MARGIN)
+        const options = sweeteners(world, mine, id, lv, gap(c) - TRADE_MARGIN, mineGain + TRADE_MARGIN)
         if (options.length) { b = c; sweet = options[0]; break }
       }
     }
@@ -258,7 +241,6 @@ export function respondTrade(world: World, accept: boolean): boolean {
   const id = world.me.playerId, lv = world.me.level
   const ok = !world.me.retired && canTradeMe(world) && world.clubs[clubKey(t.to, lv)].includes(t.swapped)
     && idle(world, t.swapped) && world.status[t.swapped].injury === null && sameKind(world.players[id], world.players[t.swapped])
-    && (t.sweet?.kind !== 'pick' || pickOwner(world, t.sweet.pick.year, t.sweet.pick.round, t.sweet.pick.orig) === world.me.teamId)
     && (t.sweet?.kind !== 'retain' || !world.status[id].contract?.retained)
   // 이미 무산된 트레이드는 거절해도 신뢰를 잃지 않는다
   if (!ok) { addNews(world, '상황이 바뀌어 트레이드가 무산됐습니다', 'transfer', false, { tag: '트레이드' }); return false }

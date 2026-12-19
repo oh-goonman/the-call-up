@@ -31,7 +31,7 @@ const HITTER_TIPS: Record<string, string> = {
   AVG: '타율 (안타 ÷ 타수)', OBP: '출루율', SLG: '장타율', OPS: '출루율 + 장타율',
 }
 const PITCHER_TIPS: Record<string, string> = {
-  W: '승', L: '패', ERA: '평균자책점 (9이닝당 자책점)', G: '경기', GS: '선발 등판', CG: '완투', SHO: '완봉', SV: '세이브', HLD: '홀드',
+  W: '승', L: '패', ERA: '평균자책점 (9이닝당 자책점)', G: '경기', GS: '선발 등판', CG: '완투', SHO: '완봉', SV: '세이브', HLD: '홀드', BS: '블론 세이브 (세이브 상황에서 올라와 동점을 내줌)',
   IP: '투구 이닝 (소수점 뒤는 아웃 수)', H: '피안타', R: '실점', ER: '자책점', HR: '피홈런', BB: '볼넷 허용', HBP: '몸에 맞는 공', SO: '탈삼진',
   WHIP: '이닝당 출루 허용 (피안타 + 볼넷) ÷ 이닝', 'K/9': '9이닝당 탈삼진',
 }
@@ -55,10 +55,10 @@ export function keyStats(s: StatLine, isPitcher: boolean): string[] {
     : [`타율 ${v('AVG')}`, `타점 ${v('RBI')}`, `출루율 ${v('OBP')}`, `장타율 ${v('SLG')}`, `홈런 ${v('HR')}`, `도루 ${v('SB')}`]
 }
 
-const DECISIONS = ['W', 'L', 'CG', 'SHO', 'SV', 'HLD']
+const DECISIONS = ['W', 'L', 'CG', 'SHO', 'SV', 'HLD', 'BS']
 const PITCHER: [string, (s: StatLine) => string | number][] = [
   ['W', s => s.pitch.w], ['L', s => s.pitch.l], ['ERA', s => per(earnedRuns(s.pitch) * 27, s.pitch.outs)], ['G', s => s.g], ['GS', s => s.gs],
-  ['CG', s => s.pitch.cg], ['SHO', s => s.pitch.sho], ['SV', s => s.pitch.sv], ['HLD', s => s.pitch.hld],
+  ['CG', s => s.pitch.cg], ['SHO', s => s.pitch.sho], ['SV', s => s.pitch.sv], ['HLD', s => s.pitch.hld], ['BS', s => s.pitch.bs ?? 0],
   ['IP', s => `${Math.floor(s.pitch.outs / 3)}.${s.pitch.outs % 3}`], ['H', s => s.pitch.h], ['R', s => s.pitch.r], ['ER', s => earnedRuns(s.pitch)],
   ['HR', s => s.pitch.hr], ['BB', s => s.pitch.bb], ['HBP', s => s.pitch.hbp], ['SO', s => s.pitch.k],
   ['WHIP', s => per((s.pitch.h + s.pitch.bb) * 3, s.pitch.outs)], ['K/9', s => per(s.pitch.k * 27, s.pitch.outs)],

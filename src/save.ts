@@ -56,6 +56,7 @@ export function fromJson(text: string): LoadResult {
   if (world.me.offTraining) world.me.offTraining = swap(world.me.offTraining)
   if (world.me.routine) world.me.routine = { gameDay: swap(world.me.routine.gameDay), offDay: swap(world.me.routine.offDay) }
   if (world.agenda) world.agenda.action = swap(world.agenda.action)
+  if ((world.me.pendingTrade?.sweet?.kind as string) === 'pick') world.me.pendingTrade = null // 지명권 트레이드를 없애기 전 저장
   world.schedule = buildSchedule(createRng(world.scheduleSeed), world.calendar, world.year)
   return { ok: true, world }
 }

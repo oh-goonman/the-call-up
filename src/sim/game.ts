@@ -41,6 +41,7 @@ export type BattingLine = {
   ast?: number; sbA?: number; csA?: number   // 외야수 보살, 포수의 도루 허용·저지
 }
 export type PitchingLine = { outs: number; h: number; r: number; bb: number; k: number; hr: number; hbp: number; pitches: number; bf: number; w: number; l: number; sv: number; hld: number; cg: number; sho: number
+  bs?: number     // 블론 세이브(예전 저장에는 없다)
   // lab·lh는 좌타자 상대, ir·irs는 물려받은 주자와 그중 홈인
   rab?: number; rh?: number; lab?: number; lh?: number; gb?: number; ld?: number; fb?: number; hard?: number; qs?: number; ir?: number; irs?: number
   ur?: number     // 비자책 실점(자책점 = r − ur)
@@ -189,7 +190,7 @@ class GameSim {
   }
 
   bl(p: Player): BattingLine { return (this.batting[p.id] ??= { pa: 0, ab: 0, h: 0, d: 0, t: 0, hr: 0, r: 0, rbi: 0, bb: 0, hbp: 0, k: 0, sb: 0, cs: 0, sh: 0, sf: 0, ph: 0 }) }
-  pl(p: Player): PitchingLine { return (this.pitching[p.id] ??= { outs: 0, h: 0, r: 0, bb: 0, k: 0, hr: 0, hbp: 0, pitches: 0, bf: 0, w: 0, l: 0, sv: 0, hld: 0, cg: 0, sho: 0 }) }
+  pl(p: Player): PitchingLine { return (this.pitching[p.id] ??= { outs: 0, h: 0, r: 0, bb: 0, k: 0, hr: 0, hbp: 0, pitches: 0, bf: 0, w: 0, l: 0, sv: 0, hld: 0, cg: 0, sho: 0, bs: 0 }) }
 
   makeSide(s: TeamGameSide): Side {
     const c = (p: Player) => withForm(p, this.input.condition, this.input.streak)
@@ -269,7 +270,11 @@ class GameSim {
     if (batter) this.bl(batter).rbi++
     this.pl(resp).r++
     if (this.h.errorPlay || onError.has(runner.id) || this.h.outs + this.h.errs >= 3) bump(this.pl(resp), 'ur')
-    if (this.diff() === 0) this.winner = this.loser = null
+    if (this.diff() === 0) {
+      this.winner = this.loser = null
+      const x = f.used.at(-1)!
+      if (f.used.length > 1 && saveSituation(x)) this.pl(x.p).bs = 1 // 세이브 상황에서 올라온 구원이 동점을 내줬다
+    }
     else if (this.diff() === 1) { this.winner = b.pitcher.id; this.loser = resp.id } // 이 점수로 앞섰다
     if (this.walkOff() && !this.gameOver) { this.gameOver = true; this.walkOffKind = this.homerPlay ? 'HR' : 'other' }
   }
@@ -649,7 +654,7 @@ class GameSim {
     }
   }
 
-  /** MLB 기록 규칙의 승·패·세이브·홀드·완투·완봉. 블론세이브는 적지 않는다 */
+  /** MLB 기록 규칙의 승·패·세이브·홀드·완투·완봉. 블론 세이브는 score()가 적는다 */
   decide(s: Side, other: Side): void {
     const pl = (p: Player) => this.pl(p), reg = this.reg
     const starter = s.used[0].p, last = s.used.at(-1)!
@@ -661,12 +666,11 @@ class GameSim {
       ? s.used.slice(1).reduce((a, x) => (pl(x.p).outs > pl(a.p).outs ? x : a)).p.id : this.winner!
     this.winner = won
     this.credit(won, 'w')
-    const close = (x: Side['used'][number]) => x.lead > 0 && (x.lead <= 3 || x.lead <= x.runners + 2)
     for (const x of s.used.slice(1)) {
       const l = pl(x.p)
       if (x.p.id === won || l.outs === 0) continue
       if (x === last) { if (x.lead > 0 && ((x.lead <= 3 && l.outs >= 3) || x.lead <= x.runners + 2 || l.outs >= 9)) l.sv = 1 }
-      else if (close(x) && x.leftAhead) l.hld = 1
+      else if (saveSituation(x) && x.leftAhead) l.hld = 1
     }
   }
 
@@ -685,6 +689,9 @@ class GameSim {
       great: this.great, walkOff: this.walkOffKind, ...(halted && { halted }), winnerId: this.winner, loserId: this.loser }
   }
 }
+
+/** 앞선 채 3점 차 이내이거나 동점 주자가 타석까지 와 있을 때 올라왔는가 */
+const saveSituation = (x: { lead: number; runners: number }) => x.lead > 0 && (x.lead <= 3 || x.lead <= x.runners + 2)
 
 export function simulateGame(input: GameInput, rng: Rng): GameResult {
   return new GameSim(input, rng).run()

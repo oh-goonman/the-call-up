@@ -170,7 +170,12 @@ export function settleSeason(world: World): void {
     const st = world.status[id]
     if (st.minorDays >= OPTION_MINOR_DAYS) st.optionsUsed = Math.min(OPTION_YEARS, st.optionsUsed + 1)
   }
-  for (const st of Object.values(world.status)) { st.seasonMlbDays = 0; st.minorDays = 0 }
+  for (const st of Object.values(world.status)) {
+    st.seasonMlbDays = 0; st.minorDays = 0
+    if (st.seasonMlbAb) st.mlbAb = (st.mlbAb ?? 0) + st.seasonMlbAb
+    if (st.seasonMlbOuts) st.mlbOuts = (st.mlbOuts ?? 0) + st.seasonMlbOuts
+    delete st.seasonMlbAb; delete st.seasonMlbOuts
+  }
 }
 
 

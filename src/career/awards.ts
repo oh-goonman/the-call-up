@@ -1,25 +1,29 @@
 import { TEAMS, teamDisplayName } from '../data/teams'
 import { earnedRuns, simulateGame, type BattingLine, type PitchingLine } from '../sim/game'
 import { INDOOR } from '../sim/weather'
-import type { FieldPosition } from '../sim/types'
+import type { FieldPosition, Position } from '../sim/types'
 import { mySpot, type MyGameReport } from './day'
 import { eligiblePositions, isUtility } from './generate'
 import { buildSideFrom } from './lineup'
 import { fromRole, ownerMap, playerLabel, postByClub, refsOf, type Entry } from './news'
 import { addPopularity } from './style'
 import { overall } from './overall'
-import { POSITION_KO, ROOKIE_MAX_DAYS } from './rules'
-import { isPitcher, addNews, clubKey, emptyStat, worldRng, type NewsGroup, type StatLine, type World } from './world'
+import { posKo } from './rules'
+import { seasonScore } from './perf'
+import { mlbPct } from './standings'
+import { isRookie, isPitcher, addNews, clubKey, emptyStat, worldRng, type NewsGroup, type StatLine, type World } from './world'
 import { FIELD_POSITIONS as FIELD } from './generate'
 
 export type LeagueId = 'AL' | 'NL'
 export type AwardResult = {
   year: number; league: LeagueId
   mvp: string; cyYoung: string; roy: string; reliever: string
-  goldGlove: Record<string, string>      // 키: 'C','1B',...,'RF','UT'
+  goldGlove: Record<string, string>      // 키: 'P','C','1B',...,'RF','UT'
   silverSlugger: Record<string, string>  // 키: 'C',...,'RF','DH','UT'
+  comeback?: string                      // 지난 시즌 점수가 없는 첫해에는 없다
 }
-const AWARD_KO = { mvp: 'MVP', cyYoung: '사이영상', roy: '신인왕', reliever: '올해의 구원투수', goldGlove: '골드글러브', silverSlugger: '실버슬러거' } as const
+const posName = (k: string) => (k === 'UT' ? '유틸리티' : posKo(k as Position))
+const AWARD_KO = { mvp: 'MVP', cyYoung: '사이영상', roy: '신인왕', reliever: '올해의 구원투수', goldGlove: '골드글러브', silverSlugger: '실버슬러거', comeback: '재기상' } as const
 
 const LEAGUES: LeagueId[] = ['AL', 'NL']
 
@@ -40,6 +44,13 @@ export function pitchValue(l: PitchingLine): number {
 
 const statOf = (w: World, id: string): StatLine => w.stats[id] ?? emptyStat()
 const value = (w: World, id: string) => (isPitcher(w, id) ? pitchValue(statOf(w, id).pitch) * 0.8 : batValue(statOf(w, id).bat))
+/** MVP만 보는 값: 성적에 수비·주루·팀 성적을 조금 얹는다 */
+function mvpScore(w: World, id: string, teamPct: number): number {
+  const p = w.players[id], s = statOf(w, id)
+  const defense = p.position === 'P' || p.position === 'DH' ? 0 : (p.bat.fielding - 50) * 0.1 * Math.min(1, s.g / 150)
+  const running = p.position === 'P' ? 0 : s.bat.sb * 0.2 - s.bat.cs * 0.4
+  return value(w, id) + defense + running + Math.max(0, teamPct - 0.5) * 20
+}
 const popularity = (w: World, id: string) => (id === w.me.playerId ? w.me.popularity : (overall(w.players[id]) - 50) * 0.5)
 const starScore = (w: World, id: string) => value(w, id) + popularity(w, id)
 
@@ -97,23 +108,26 @@ export function playAllStarGame(world: World): { alRuns: number; nlRuns: number;
       .sort((a, b) => Number(b === id) - Number(a === id)).map(x => world.players[x])
     return { ...built, bullpen }
   }
-  const home = side(stars.NL, 'NL'), away = side(stars.AL, 'AL')
+  // 홈은 해마다 바뀐다(2027년은 내셔널리그)
+  const [homeLg, awayLg]: [LeagueId, LeagueId] = world.year % 2 ? ['NL', 'AL'] : ['AL', 'NL']
+  const home = side(stars[homeLg], homeLg), away = side(stars[awayLg], awayLg)
   const unavailable = world.status[id].injury !== null
   const g = simulateGame({ home, away, weather: INDOOR, postseason: false, exhibition: true }, worldRng(world))
+  const runs = { [homeLg]: g.homeRuns, [awayLg]: g.awayRuns } as Record<LeagueId, number>
   // 경기 MVP: 이 경기 기록으로 가장 값진 선수
   const score = (id: string) => (g.batting[id] ? batValue(g.batting[id]) : 0) + (g.pitching[id] ? pitchValue(g.pitching[id]) * 0.8 : 0)
   const mvp = [...new Set([...Object.keys(g.batting), ...Object.keys(g.pitching)])].reduce((a, b) => (score(b) > score(a) ? b : a))
   const owner = ownerMap(world).get(mvp)
-  addNews(world, `올스타전 결과: AL ${g.awayRuns} - NL ${g.homeRuns} · MVP ${playerLabel(world, mvp)}${owner ? ` — ${teamDisplayName(owner, 'MLB')}` : ''}`, 'office', false, { refs: refsOf(world, [mvp]) })
+  addNews(world, `올스타전 결과: AL ${runs.AL} - NL ${runs.NL} · MVP ${playerLabel(world, mvp)}${owner ? ` — ${teamDisplayName(owner, 'MLB')}` : ''}`, 'office', false, { refs: refsOf(world, [mvp]) })
   if (mvp === world.me.playerId) { addPopularity(world, 3); addNews(world, '올스타전 MVP에 뽑혔습니다', 'mine', true, { ...fromRole(world, 'media'), bio: '올스타전 MVP' }); addNews(world,
     '올스타전 MVP에 뽑혔습니다', undefined, false, { ...fromRole(world, 'manager'), bio: '' }) } // 둘째는 일정 항목용
-  const at = stars.NL.includes(id) ? 'home' : stars.AL.includes(id) ? 'away' : null
+  const at = stars[homeLg].includes(id) ? 'home' : stars[awayLg].includes(id) ? 'away' : null
   const mine: MyGameReport | null = at && !unavailable ? {
-    level: 'MLB', home: 'NL', away: 'AL', homeRuns: g.homeRuns, awayRuns: g.awayRuns, innings: g.innings, weather: INDOOR, scheduled: 9, allStar: at,
+    level: 'MLB', home: homeLg, away: awayLg, homeRuns: g.homeRuns, awayRuns: g.awayRuns, innings: g.innings, weather: INDOOR, scheduled: 9, allStar: at,
     postponed: false, played: id in g.batting || id in g.pitching, bat: g.batting[id] ?? null, pitch: g.pitching[id] ?? null,
     ...mySpot(world, at === 'home' ? home : away, g, false),
   } : null
-  return { alRuns: g.awayRuns, nlRuns: g.homeRuns, mine }
+  return { alRuns: runs.AL, nlRuns: runs.NL, mine }
 }
 
 export function computeAwards(world: World): AwardResult[] {
@@ -125,7 +139,13 @@ export function computeAwards(world: World): AwardResult[] {
     const pit = ids.filter(id => isPitcher(world, id))
     const st = (id: string) => statOf(world, id)
     const val = (id: string) => value(world, id)
-    const rookies = ids.filter(id => world.status[id].mlbSeasons === 0 && world.status[id].mlbDays - world.status[id].seasonMlbDays <= ROOKIE_MAX_DAYS)
+    const rookies = ids.filter(id => isRookie(world.status[id]))
+    const pct = new Map(TEAMS.filter(t => t.league === league).flatMap(t => world.clubs[clubKey(t.id, 'MLB')].map(id => [id, mlbPct(world, t.id)] as const)))
+    // 재기상: 뛴 적이 있는 선수 가운데 지난 시즌보다 가장 크게 오른 선수. 지난 점수가 없으면(부상·결장) -1로 본다
+    const gain = (id: string) => seasonScore(world, id) - (world.prev![id] ?? -1)
+    const bounced = Object.keys(world.prev ?? {}).length
+      ? ids.filter(id => world.status[id].mlbSeasons > 0 && (isPitcher(world, id) ? st(id).pitch.outs >= 150 : st(id).bat.pa >= 200) && seasonScore(world, id) > 0 && gain(id) >= 1)
+      : []
     const sp = pit.filter(id => st(id).gs >= 10)
     const sp2 = sp.length ? sp : pit.filter(id => st(id).gs >= 1)
     const rp = pit.filter(id => st(id).gs <= 3 && st(id).pitch.outs >= 60)
@@ -139,6 +159,8 @@ export function computeAwards(world: World): AwardResult[] {
     }
     const glove: Record<string, string> = {}, slug: Record<string, string> = {}
     const hit = ids.filter(id => !isPitcher(world, id))
+    const glovePit = best(pit.filter(id => st(id).pitch.outs >= 300), id => world.players[id].bat.fielding * 0.6 + st(id).pitch.outs * 0.03)
+    if (glovePit) glove.P = glovePit
     for (const pos of [...FIELD, 'UT'] as const) {
       const pool = hit.filter(id => (pos === 'UT' ? isUtility(world.players[id]) : world.players[id].position === pos) && st(id).g >= 60)
       const w = best(pool, id => gloveScore(id, pos))
@@ -153,13 +175,13 @@ export function computeAwards(world: World): AwardResult[] {
 
     const r: AwardResult = {
       year: world.year, league,
-      mvp: best(ids, val)!, cyYoung: best(sp2.length ? sp2 : pit, val)!,
+      mvp: best(ids, id => mvpScore(world, id, pct.get(id)!))!, cyYoung: best(sp2.length ? sp2 : pit, val)!,
       roy: best(rookies.length ? rookies : ids, val)!, reliever: best(rp2.length ? rp2 : pit, relieverScore)!,
-      goldGlove: glove, silverSlugger: slug,
+      goldGlove: glove, silverSlugger: slug, comeback: best(bounced, gain),
     }
     results.push(r)
     give(league, r.mvp, AWARD_KO.mvp); give(league, r.cyYoung, AWARD_KO.cyYoung); give(league, r.roy, AWARD_KO.roy); give(league, r.reliever, AWARD_KO.reliever)
-    const posName = (k: string) => (k === 'UT' ? '유틸리티' : POSITION_KO[k as FieldPosition | 'DH'])
+    if (r.comeback) give(league, r.comeback, AWARD_KO.comeback)
     for (const [k, id] of Object.entries(glove)) give(league, id, `${AWARD_KO.goldGlove}(${posName(k)})`)
     for (const [k, id] of Object.entries(slug)) give(league, id, `${AWARD_KO.silverSlugger}(${posName(k)})`)
   }
@@ -168,9 +190,9 @@ export function computeAwards(world: World): AwardResult[] {
 }
 
 /** 시상식 날짜. week는 비시즌 주(0 = 11월 1주), weekday는 0 = 일요일 */
-const CEREMONY: { week: number; weekday: number; cats: ('goldGlove' | 'silverSlugger' | 'roy' | 'reliever' | 'cyYoung' | 'mvp')[] }[] = [
+const CEREMONY: { week: number; weekday: number; cats: ('goldGlove' | 'silverSlugger' | 'comeback' | 'roy' | 'reliever' | 'cyYoung' | 'mvp')[] }[] = [
   { week: 0, weekday: 0, cats: ['goldGlove', 'silverSlugger'] },
-  { week: 1, weekday: 1, cats: ['roy'] },
+  { week: 1, weekday: 1, cats: ['comeback', 'roy'] },
   { week: 1, weekday: 3, cats: ['reliever', 'cyYoung'] },
   { week: 1, weekday: 4, cats: ['mvp'] },
 ]
@@ -178,13 +200,13 @@ const CEREMONY: { week: number; weekday: number; cats: ('goldGlove' | 'silverSlu
 /** 한 시상의 수상 줄. 줄과 ids는 같은 순서다 */
 function winners(world: World, owner: Map<string, string>, r: AwardResult, cat: (typeof CEREMONY)[number]['cats'][number]): { id: string; pos: string; line: string }[] {
   const win = r[cat]
-  const posName = (k: string) => (k === 'UT' ? '유틸리티' : POSITION_KO[k as FieldPosition | 'DH'])
-  const entries: [string, string][] = typeof win === 'string' ? [['', win]] : Object.entries(win).map(([k, id]) => [posName(k), id])
+  const entries: [string, string][] = !win ? [] : typeof win === 'string' ? [['', win]] : Object.entries(win).map(([k, id]) => [posName(k), id])
   return entries.map(([pos, id]) => ({ id, pos, line: `${playerLabel(world, id)}${owner.get(id) ? ` — ${teamDisplayName(owner.get(id)!, 'MLB')}` : ''}` }))
 }
 
 /** 올해 그 비시즌 주에 열리는 시상식. 결과가 없으면 빈 목록 */
-const ceremoniesOn = (world: World, week: number) => world.lastAwards?.[0]?.year === world.year ? CEREMONY.filter(c => c.week === week) : []
+const ceremoniesOn = (world: World, week: number) => world.lastAwards?.[0]?.year !== world.year ? [] : CEREMONY.filter(c => c.week === week)
+  .map(c => ({ ...c, cats: c.cats.filter(cat => world.lastAwards!.some(r => r[cat])) })) // 받은 사람이 없는 상(첫해의 재기상)은 뺀다
 
 /** 그 비시즌 주에 열리는 시상식 소식을 낸다. 시상마다 한 글이고 내 수상 소식도 이때 나온다. */
 export function announceAwards(world: World, week: number): void {
