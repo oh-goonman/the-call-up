@@ -316,7 +316,7 @@ export function clubOf(world: World, id: string): ClubKey {
  * 입단하는 내가 대신할 수 있는 선수. 투수는 투수, 포수는 포수. 야수는 같은 내야(외야·지명타자)에서 2명 이상인 포지션의 선수라
  * 필수 자리와 내·외야 인원이 그대로고 내 자리에 경쟁자가 남는다
  */
-function replacedBy(me: Player, club: Player[]): Player[] {
+export function replacedBy(me: Player, club: Player[]): Player[] {
   if (me.position === 'P' || me.position === 'C') return club.filter(p => p.position === me.position)
   const group = INFIELD.includes(me.position) ? INFIELD : OUTFIELD
   const doubled = club.filter(p => group.includes(p.position) && club.filter(x => x.position === p.position).length > 1)
@@ -360,8 +360,11 @@ export function buildLeague(input: { seed: number; me: MyPlayerInput }) {
   return { rng, players, status, clubs, standings, level, randomTeam, me }
 }
 
-/** teamId를 주면 그 구단의 제안을 받아들인다(국제 계약·자유계약). 없으면 무작위 */
-export function createWorld(input: { seed: number; me: MyPlayerInput; teamId?: string }): World {
+/**
+ * teamId를 주면 그 구단의 제안을 받아들인다(국제 계약·자유계약). 없으면 무작위.
+ * late면 드래프트 선수를 클럽에 넣지 않고 무소속으로 둔다(late-entry.ts가 리그를 진행한 뒤 넣는다)
+ */
+export function createWorld(input: { seed: number; me: MyPlayerInput; teamId?: string; late?: boolean }): World {
   const { rng, players, status, clubs, standings, level: base, randomTeam, me } = buildLeague(input)
   const entry = entryFor(me, base, input.me.route)
   const offers = entry.kind === 'draft' ? [] : offersFor(input.seed, me, entry, base, players, clubs)
@@ -377,9 +380,12 @@ export function createWorld(input: { seed: number; me: MyPlayerInput; teamId?: s
   const agent = myAgent(input.seed)
   const isP = me.position === 'P'
   const ids = clubs[key]
-  const out = replacedBy(me, ids.map(id => players[id])).reduce((x, y) => (overall(y) < overall(x) ? y : x)).id
-  ids[ids.indexOf(out)] = me.id
-  delete players[out]; delete status[out]
+  const absent = !!input.late && entry.kind === 'draft'
+  if (!absent) {
+    const out = replacedBy(me, ids.map(id => players[id])).reduce((x, y) => (overall(y) < overall(x) ? y : x)).id
+    ids[ids.indexOf(out)] = me.id
+    delete players[out]; delete status[out]
+  }
   players[me.id] = me; status[me.id] = freshStatus()
 
   // 40인: MLB 26명 + AAA·AA 상위 14명(투수·야수 각 최소 4명)
@@ -426,16 +432,12 @@ export function createWorld(input: { seed: number; me: MyPlayerInput; teamId?: s
       routine: { gameDay: isP ? { kind: 'pitching' } : { kind: 'batting' }, offDay: { kind: 'rest' } },
       pendingOffer: null, pendingConsent: null, retired: false, styleChanged: { s1: false, s2: false, s3: false },
       metTeam: team.id, peak: level, agent, talks: [], entry, earningsK: Math.round(entry.bonusK * (1 - agent.feePct / 100)), payments: [], seasonContract: null, extensionAsked: 0,
-        freeAgent: false, choice: null,
+        freeAgent: absent, choice: null,
     },
     draftOrder, freeAgents: [], waivers: [], npcs: {}, postseason: null, allStars: null, lastAwards: null, extraPicks: [], cbtPenalty: [], qoK: 0, news: [], openingTeam: {}, // 여기 두어야 저장을 열어도 키 순서가 같다
     calendar: 3, schedule: buildSchedule(createRng(scheduleSeed), 3, 2027),
   }
-  const club = teamDisplayName(team.id, level)
-  addNews(world, entry.kind === 'draft' ? `${club}에 전체 ${entry.pick}순위(${entry.round}라운드)로 지명되어 입단했습니다`
-    : entry.kind === 'intl' ? `${club} 구단과 국제 계약을 맺고 입단했습니다`
-    : entry.kind === 'posting' ? `${club}에 포스팅으로 입단했습니다`
-    : `${club}에 입단했습니다`, undefined, true, { bio: entry.kind === 'posting' ? `포스팅으로 ${club} 입단` : `${club} 입단${entry.kind === 'draft' ? ` (${entry.round}라운드 전체 ${entry.pick}순위)` : entry.kind === 'intl' ? ' (국제 계약)' : ''}` })
+  if (!absent) announceEntry(world)
   world.me.startRatings = myRatings(world)
   initializeMinorContracts(world)
   setInitialSalaries(world)
@@ -444,6 +446,15 @@ export function createWorld(input: { seed: number; me: MyPlayerInput; teamId?: s
   fixNumbers(world)
   markOpening(world)
   return world
+}
+
+/** 입단 소식 */
+export function announceEntry(world: World): void {
+  const { entry } = world.me, club = teamDisplayName(world.me.teamId, world.me.level)
+  addNews(world, entry.kind === 'draft' ? `${club}에 전체 ${entry.pick}순위(${entry.round}라운드)로 지명되어 입단했습니다`
+    : entry.kind === 'intl' ? `${club} 구단과 국제 계약을 맺고 입단했습니다`
+    : entry.kind === 'posting' ? `${club}에 포스팅으로 입단했습니다`
+    : `${club}에 입단했습니다`, undefined, true, { bio: entry.kind === 'posting' ? `포스팅으로 ${club} 입단` : `${club} 입단${entry.kind === 'draft' ? ` (${entry.round}라운드 전체 ${entry.pick}순위)` : entry.kind === 'intl' ? ' (국제 계약)' : ''}` })
 }
 
 export function myRatings(world: World): Partial<Record<Rating, number>> {

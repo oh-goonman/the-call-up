@@ -181,7 +181,7 @@ export async function bodyCheck(world: World, decisions: Decisions, hadInjury: b
 }
 
 /** 정규시즌의 하루 시작: 연장 요청, 올스타 발표와 드래프트, 올스타전 */
-function seasonDayStart(world: World, note: Note, events: CareerEvent[]): { halfTime: boolean; allStar: MyGameReport | null } {
+export function seasonDayStart(world: World, note: Note, events: CareerEvent[]): { halfTime: boolean; allStar: MyGameReport | null } {
   const me = world.me
   let halfTime = false, allStar: MyGameReport | null = null
   if (me.strategy === 'extend' && world.dayIndex >= AGENT_EXTEND_DAY && requestExtension(world).ok) note('offer', '에이전트가 구단에 연장 계약을 요청했습니다')

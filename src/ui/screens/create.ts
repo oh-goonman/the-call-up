@@ -1,10 +1,11 @@
 import { BATTER_STYLES, choices, PITCHER_STYLES, type StyleEffect } from '../../sim/styles'
 import { entryFor } from '../../career/draft'
+import { createCareer } from '../../career/late-entry'
 import { entryOffers, type Offer } from '../../career/offers'
 import { MENTAL_STYLES } from '../../career/style'
 import { createMyPlayer, type MyPlayerInput } from '../../career/generate'
 import { MINOR_FA_SEASONS, POSITION_KO, POSTING_MEAN, POSTING_MIN_AGE, posKo } from '../../career/rules'
-import { createWorld, myRng, startLevel, type CareerStyle } from '../../career/world'
+import { myRng, startLevel, type CareerStyle } from '../../career/world'
 import { LEVEL_NAME_KO, CREATABLE_NATIONS, TEAMS, type Nationality, teamById } from '../../data/teams'
 import type { Position } from '../../sim/types'
 import { freeSlot, useSlot } from '../../save'
@@ -72,7 +73,7 @@ export function renderCreate(ctx: Ctx): HTMLElement[] {
     const p = player()
     if (i.route) return [h('p', {}, '시작 레벨: 구단 제안에 따라 메이저리그 또는 트리플A'), h('p', {}, '예상 입단: 포스팅 · 마지막 단계에서 구단 제안 중 선택')]
     const e = entryFor(p, level)
-    const how = e.kind === 'draft' ? formatEntry(e) : `${e.kind === 'intl' ? '국제 계약' : '마이너 계약'} · ${MINOR_FA_SEASONS}시즌 · 마지막 단계에서 구단 제안 중 선택`
+    const how = e.kind === 'draft' ? `${formatEntry(e)} · 7월 드래프트 뒤에 합류` : `${e.kind === 'intl' ? '국제 계약' : '마이너 계약'} · ${MINOR_FA_SEASONS}시즌 · 마지막 단계에서 구단 제안 중 선택`
     return [h('p', {}, `시작 레벨: ${LEVEL_NAME_KO[level as 'ROK'] ?? '메이저리그'}`), h('p', {}, `예상 입단: ${how}`)]
   }
   // 리그를 만들어 봐야 알 수 있어 입력이 바뀔 때만 다시 계산한다
@@ -137,12 +138,16 @@ export function renderCreate(ctx: Ctx): HTMLElement[] {
     }
     go(d.step + 1)
   }
-  const start = () => {
-    try {
+  // 드래프트는 7월까지의 리그를 진행해야 해서 시간이 걸린다. 실패하면 run이 문구를 보인다
+  const start = async () => {
+    let made = false
+    await ctx.run(async () => {
       const list = offers()
-      if (list.length && !list.some(o => o.teamId === d.teamId)) return ctx.say('입단할 구단을 고르세요')
-      const w = createWorld({ seed: d.seed, me: { ...i, name: i.name.trim() }, teamId: list.length ? d.teamId : undefined }); w.me.debut = true; w.me.tour = true; useSlot(ctx.store, freeSlot(ctx.store)); ctx.setWorld(w); draft = null; ctx.go('day') }
-    catch (e) { ctx.say(e instanceof Error ? e.message : '선수를 만들 수 없습니다') }
+      if (list.length && !list.some(o => o.teamId === d.teamId)) throw new Error('입단할 구단을 고르세요')
+      const w = await createCareer({ seed: d.seed, me: { ...i, name: i.name.trim() }, teamId: list.length ? d.teamId : undefined })
+      w.me.debut = true; w.me.tour = true; useSlot(ctx.store, freeSlot(ctx.store)); ctx.setWorld(w); made = true
+    })
+    if (made) { draft = null; ctx.go('day') } // 처리 중에는 go가 무시된다
   }
 
   return [introNav(...STEPS.map((label, n) => navStep(`${n + 1}. ${label}`, n === d.step))), h('main', { className: 'intro create' },

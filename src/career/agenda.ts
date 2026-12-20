@@ -241,6 +241,12 @@ function startWeek(world: World): Agenda {
   const me = world.me, week = world.offseasonWeek
   if (me.retired) throw new Error('일정을 만들 수 없는 때입니다')
   const items: AgendaItem[] = []
+  // 1월에 시작한 새 게임의 첫 아침: 입단식과 면담
+  const hello = me.debut ? welcomeOf(world) : null
+  if (hello) {
+    add(items, 'notice', hello.notice!, { title: '입단식', ref: 'debut' }); addNumber(world, items)
+    for (const c of hello.chats) add(items, 'chat', c.facts, { from: c.role, title: c.title, ref: c.id })
+  }
   addPending(world, items)
   addNumber(world, items)
   if (me.pendingOffer) pend(world, items, 'position', 'manager')
