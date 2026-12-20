@@ -362,7 +362,7 @@ export function buildLeague(input: { seed: number; me: MyPlayerInput }) {
 
 /**
  * teamId를 주면 그 구단의 제안을 받아들인다(국제 계약·자유계약). 없으면 무작위.
- * late면 드래프트 선수를 클럽에 넣지 않고 무소속으로 둔다(late-entry.ts가 리그를 진행한 뒤 넣는다)
+ * late면 내 선수를 클럽에 넣지 않고 무소속으로 둔다(late-entry.ts가 입단 전까지의 리그를 진행한 뒤 넣는다)
  */
 export function createWorld(input: { seed: number; me: MyPlayerInput; teamId?: string; late?: boolean }): World {
   const { rng, players, status, clubs, standings, level: base, randomTeam, me } = buildLeague(input)
@@ -380,7 +380,7 @@ export function createWorld(input: { seed: number; me: MyPlayerInput; teamId?: s
   const agent = myAgent(input.seed)
   const isP = me.position === 'P'
   const ids = clubs[key]
-  const absent = !!input.late && entry.kind === 'draft'
+  const absent = !!input.late
   if (!absent) {
     const out = replacedBy(me, ids.map(id => players[id])).reduce((x, y) => (overall(y) < overall(x) ? y : x)).id
     ids[ids.indexOf(out)] = me.id

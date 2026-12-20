@@ -37,6 +37,14 @@ test.each([
   expect([w.year, w.phase, w.offseasonWeek]).toEqual([2026, 'offseason', OFFSEASON.winter + 1])
   expect(weekDate(w.offseasonWeek)).toBe('1월 4주')
   expect(w.news).toHaveLength(1); expect(w.news[0]).toMatchObject({ year: 2026, week: w.offseasonWeek })
+  // 입단 전의 겨울은 이미 지났다: FA 시장이 차 있고, 그동안 내 선수는 늙지도 바뀌지도 않는다
+  expect(w.freeAgents.length).toBeGreaterThan(10)
+  const myId = w.me.playerId, mine = w.clubs[clubKey(w.me.teamId, w.me.level)]
+  expect(w.players[myId].age).toBe(me.age)
+  expect(mine).toContain(myId); expect(mine).toHaveLength(clubSize(w.me.level))
+  expect(w.status[myId].minorContract!.entryYear).toBe(2027)
+  if (w.me.level === 'MLB') { expect(w.forty[w.me.teamId]).toContain(myId); expect(w.status[myId].contract!.yearsLeft).toBeGreaterThan(0) }
+  expect(w.forty[w.me.teamId].length).toBeLessThanOrEqual(40)
 
   w.me.debut = true // 만들기 화면이 켠다
   const morning = await openDay(w, ruleDecisions)

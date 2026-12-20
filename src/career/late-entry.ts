@@ -5,14 +5,15 @@ import { growWeek } from './growth'
 import { noteInto, postIl } from './news'
 import { fixNumbers } from './numbers'
 import { overall } from './overall'
-import { GM_INTERVAL_DAYS, OFFSEASON } from './rules'
+import { GM_INTERVAL_DAYS } from './rules'
 import { processIL } from './roster'
 import { tickForm } from './streak'
 import { runTrades } from './trade'
 import { pruneEffects } from './training'
 import { settleWaivers } from './waivers'
 import type { MyPlayerInput } from './generate'
-import { removeFromForty } from './roster'
+import { leagueWinter } from './offseason'
+import { addToForty, removeFromForty } from './roster'
 import { announceEntry, clubKey, createWorld, replacedBy, type World } from './world'
 
 /**
@@ -21,23 +22,21 @@ import { announceEntry, clubKey, createWorld, replacedBy, type World } from './w
  */
 export async function createCareer(input: { seed: number; me: MyPlayerInput; teamId?: string }): Promise<World> {
   const world = createWorld({ ...input, late: true })
-  if (!world.me.freeAgent) { startInJanuary(world); return world }
-  const id = world.me.playerId, me = structuredClone(world.players[id]), status = structuredClone(world.status[id])
-  const draftDay = world.schedule.findIndex(d => d.kind === 'allstar')
-  while (world.dayIndex <= draftDay) {
-    leagueDay(world)
-    if (world.dayIndex % 7 === 0) await new Promise(r => setTimeout(r)) // 브라우저가 화면을 그릴 틈을 준다
+  const id = world.me.playerId, me = structuredClone(world.players[id]), status = structuredClone(world.status[id]), mine = structuredClone(world.me)
+  if (mine.entry.kind === 'draft') {
+    const draftDay = world.schedule.findIndex(d => d.kind === 'allstar')
+    while (world.dayIndex <= draftDay) {
+      leagueDay(world)
+      if (world.dayIndex % 7 === 0) await new Promise(r => setTimeout(r)) // 브라우저가 화면을 그릴 틈을 준다
+    }
+  } else {
+    world.year--; world.phase = 'offseason'
+    await leagueWinter(world)
   }
-  // 진행하는 동안 내 선수는 없는 사람이다: 그사이 붙은 성장·피로·기록을 버린다
-  world.players[id] = me; world.status[id] = status; delete world.stats[id]
+  // 진행하는 동안 내 선수는 없는 사람이다: 그사이 붙은 성장·피로·기록·제안을 버린다
+  world.players[id] = me; world.status[id] = status; world.me = mine; delete world.stats[id]
   join(world)
   return world
-}
-
-/** 1월 4주. 계약 정산·조직 재편·국제 계약이 도는 주는 지났으니 지난 시즌이 없어도 처리할 것이 없다 */
-function startInJanuary(world: World): void {
-  world.year--; world.phase = 'offseason'; world.offseasonWeek = OFFSEASON.winter + 1
-  world.news = []; announceEntry(world) // 소식 날짜를 지금으로
 }
 
 /** 내 선수 없이 리그만 하루를 보낸다(stepDay에서 리그가 하는 일) */
@@ -65,6 +64,7 @@ function join(world: World): void {
   const out = replacedBy(world.players[id], healthy).reduce((x, y) => (overall(y) < overall(x) ? y : x)).id
   ids[ids.indexOf(out)] = id
   removeFromForty(world, teamId, out)
+  if (level === 'MLB') addToForty(world, teamId, id)
   world.waivers = world.waivers.filter(w => w.id !== out)
   Object.assign(world.status[out], { contract: null, faFrom: teamId })
   delete world.status[out].rule5; delete world.status[out].faTo

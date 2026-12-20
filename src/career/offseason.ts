@@ -474,6 +474,27 @@ async function weekWinter(world: World, decisions: Decisions, note: Note, events
   }
 }
 
+/**
+ * 새 게임에서 내 선수가 들어오기 전의 겨울(2주차 계약 정산부터 1월까지). advanceWeek에서 리그가 하는 일만 돈다.
+ * 시상·AFL(1주차)은 지난 시즌이 없어 건너뛴다. 끝나면 offseasonWeek는 겨울 주 다음이다
+ */
+export async function leagueWinter(world: World): Promise<void> {
+  const events: CareerEvent[] = [], note = noteInto(world, events)
+  for (let week = 1; week <= OFFSEASON.winter; week++) {
+    world.offseasonWeek = week
+    growWeek(world)
+    settleWaivers(world, note, { all: true })
+    if (week === 1) { growWorld(world); settleContracts(world) }
+    else if (week === 2) { releaseAged(world); for (const t of TEAMS) rebalanceOrg(world, t.id) }
+    else if (week === OFFSEASON.meetings) { protectProspects(world); runMinorFa(world); runRule5(world); market(world, week) }
+    else if (week === OFFSEASON.winter) { market(world, week); runIntlSigning(world) }
+    else if (week > 2) market(world, week)
+    fixNumbers(world)
+    await new Promise(r => setTimeout(r)) // 브라우저가 화면을 그릴 틈을 준다
+  }
+  world.offseasonWeek = OFFSEASON.winter + 1
+}
+
 /** 개막 26인을 정하고 내 구단의 마이너를 다시 나눈다. 내 구단은 올봄 성적으로, 다른 구단은 평가에 무작위 봄 컨디션을 더해 고른다 */
 function openingDay(world: World, note: Note, events: CareerEvent[]): void {
   const mine = world.me.teamId, id = world.me.playerId, from = world.me.level, rng = worldRng(world)
