@@ -1,4 +1,5 @@
 import { isPitcher, addNews, clubKey, type MyAction, type PenRole, type World } from './world'
+import { PEN_NAME } from './pen'
 import { penStreak } from './status'
 import { adjustTrust, npcOf, remember, ROLE_KO, type NpcRole } from '../npc/state'
 import { REQUEST_LINES } from './request-lines'
@@ -27,7 +28,7 @@ export type Ask = { id: RequestId; role: NpcRole; label: string; arg?: Arg; why:
 export type AskResult = { id: RequestId; role: NpcRole; label: string; ok: boolean; key: string; effect: string }
 
 const FOCUS_KO: Record<FocusKind, string> = { batting: '타격', fielding: '수비', conditioning: '컨디셔닝', pitching: '투구', allround: '종합' }
-const PEN_KO: Record<PenRole, string> = { closer: '클로저', setup: '셋업맨', middle: '중간계투', oneout: '원포인트', swing: '스윙맨', long: '롱릴리프', opener: '오프너', chase: '추격조', mopup: '패전조' }
+const PEN_KO = PEN_NAME
 const PEN_ORDER: PenRole[] = ['closer', 'setup', 'middle', 'long']
 
 /** 내 불펜 순위(0이 가장 위)와 지금 보직. 기본 계획이 구위+제구 순으로 정하는 방식을 따른다 */

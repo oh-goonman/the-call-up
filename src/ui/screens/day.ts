@@ -27,6 +27,7 @@ import { aflEmblem, emblem, nationEmblem } from '../emblem'
 import { ACTION_KO, AXIS5_KO, AXIS_KO, choiceView, contractItems, dayRows, dayAction, dayHeader, fieldingOptions, formatBatLine, formatDate, formatNpcRows, formatPitchLine,
   intlHeader, NATIONALITY_KO, ratingLabel, nationalTeam, needsOpenDay, routineKinds, serviceLabel, contractLine, dayNotices, roleChips } from '../format'
 import { shownRole } from '../../career/role'
+import { shownPenRole } from '../../career/pen'
 import { chipRow } from '../chips'
 import { asksFor } from '../../career/requests'
 import { openAsk } from '../ask-dialog'
@@ -413,5 +414,5 @@ export function renderDay(ctx: Ctx): HTMLElement {
         playing ? null : h('h3', {}, '최근 경기'), playing ? null : recentGames(w)),
       h('div', {}, h('h3', {}, '주변 사람'), table(['이름', '신뢰'], formatNpcRows(w).map(n => [
         h('button', { type: 'button', className: 'link', onclick: () => openPerson(ctx, n) }, `${n.role} ${n.name}`), n.trust])),
-        ...contract, chipRow(roleChips(shownRole(w) ?? {})))))
+        ...contract, chipRow(roleChips({ ...shownRole(w), pen: shownPenRole(w) })))))
 }

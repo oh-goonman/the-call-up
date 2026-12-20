@@ -13,12 +13,12 @@ import { capPraise } from './perf'
 import { openTalk } from './negotiation'
 import { addPopularity } from './style'
 import { serviceYears } from './roster'
-import { ARB_MIN_SERVICE, MID_REVIEW, TALK } from './rules'
+import { ARB_MIN_SERVICE, ASK, MID_REVIEW, TALK } from './rules'
 import { addBoost } from './training'
-import { isPitcher, addNews, clubKey, type ClubKey, type Rating, type World } from './world'
+import { isPitcher, addNews, clubKey, type ClubKey, type PenRole, type Rating, type World } from './world'
 
 export type TopicId =
-  | 'usage.bench' | 'usage.slot'
+  | 'usage.bench' | 'usage.slot' | 'usage.pen'
   | 'form.shortCold' | 'form.shortHot' | 'form.longCold' | 'form.longHot'
   | 'coach.direction' | 'coach.tech' | 'coach.position'
   | 'media.interview' | 'media.controversy'
@@ -111,6 +111,18 @@ export const TOPICS: Record<TopicId, Topic> = {
       else if (!trustHigh(w, 'manager')) adjustTrust(w, 'manager', N.refused)
       else if (!isPitcher(w, w.me.playerId)) move(w, Number(ctx.oldSlot) - Number(ctx.newSlot))
       else addUsage(w, ctx.oldRole === 'SP' ? { start: until(w) } : { pen: until(w) })
+    },
+  },
+  'usage.pen': {
+    role: 'manager', title: '보직', light: true, cool: null,
+    // 새로 맡은 보직은 확인만 한다. 보직이 바뀐 것은 이전 보직으로 되돌려 달라고 할 수 있다
+    options: (_, chat) => chat.ctx.oldRole
+      ? opts(['accept', '알겠습니다. 맡은 자리에서 최선을 다하겠습니다.', true], ['old', '전 보직이 더 맞는다고 생각합니다. 다시 생각해 주시면 좋겠습니다.'])()
+      : opts(['accept', '알겠습니다. 맡은 자리에서 최선을 다하겠습니다.', true])(),
+    apply(w, { ctx }, id) {
+      if (id !== 'old') return // 알려 준 것을 받아들이는 것으로는 신뢰가 오르지 않는다
+      if (!trustHigh(w, 'manager')) adjustTrust(w, 'manager', N.refused)
+      else addUsage(w, { bullpen: { role: ctx.oldRole as PenRole, until: until(w, ASK.role.days) } })
     },
   },
   'form.shortCold': {
@@ -315,6 +327,7 @@ const slotKey = (from: number, to: number) => to <= 2 ? 'slot.table' : to <= 5 ?
 /** 같은 주제라도 상황이 다르면 다른 틀을 쓴다 */
 function lineKey({ topic, ctx }: Chat): string {
   if (topic === 'usage.slot') return ctx.newRole ? (ctx.newRole === 'SP' ? 'slot.start' : 'slot.pen') : slotKey(Number(ctx.oldSlot), Number(ctx.newSlot))
+  if (topic === 'usage.pen') return ctx.move ? `pen.${ctx.move}` : topic
   if (topic === 'coach.tech') return ctx.rating ? `tech.${ctx.rating}` : topic
   if (topic === 'media.interview') return ctx.good === 0 ? 'interview.bad' : 'interview.good'
   if (topic === 'front.review') return ctx.good ? 'review.good' : ctx.even ? 'review.even' : 'review.bad'

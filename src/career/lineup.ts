@@ -10,6 +10,7 @@ import { absDay, clubLog } from './form'
 import { levelOf, perfBonus, recentBonus, merit } from './perf'
 import { activeRole, type Role } from './role'
 import { hitterValue, pitcherValue } from './overall'
+import { ensurePen } from './pen'
 import { PEN, BACKUP_GAP, DECLINED_BENCH_EVERY, GAME_SKILL_CAP, REPS_EVERY, ROTATION_SIZE, TRUST_BONUS_MAX, LINEUP_FORM_WEIGHT, REST, REST_PLAN } from './rules'
 import { clubKey, type ClubKey, type PenRole, type UsageMod, type World } from './world'
 import { isObj } from '../util'
@@ -205,6 +206,7 @@ export function addUsage(world: World, mod: Partial<UsageMod>): void {
 }
 
 export function buildSideFrom(world: World, ids: string[], teamId: string, day: number): TeamGameSide {
+  ensurePen(world)
   const players = new Map(ids.map(id => [id, world.players[id]]))
   const st = (p: Player) => world.status[p.id]
   const injured = (p: Player) => st(p).injury !== null

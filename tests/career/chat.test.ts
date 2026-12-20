@@ -159,7 +159,7 @@ test('답하면 me.chats에서 빠지고 기억과 소식에 남는다', () => {
   expect(() => answerChat(w, chat.id, 'accept')).toThrow()
 })
 const AUTO: Record<TopicId, string> = {
-  'usage.bench': 'accept', 'usage.slot': 'accept', 'debut.hello': 'humble', 'debut.strength': 'humble', 'debut.goal': 'humble', 'meet.team': 'follow',
+  'usage.bench': 'accept', 'usage.slot': 'accept', 'usage.pen': 'accept', 'debut.hello': 'humble', 'debut.strength': 'humble', 'debut.goal': 'humble', 'meet.team': 'follow',
   'form.shortCold': 'more', 'form.shortHot': 'team', 'form.longCold': 'stay', 'form.longHot': 'same',
   'coach.direction': 'weak', 'coach.tech': 'follow', 'coach.position': 'continue',
   'media.interview': 'quiet', 'media.controversy': 'quiet',

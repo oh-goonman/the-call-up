@@ -38,10 +38,10 @@ import { bodyTalks, onInjury, onRecovery } from './medical'
 import { pursueTrade, reviewTalk, tradeTalk } from './front-talks'
 import { queueChat } from './chat'
 import { eventGame, eventSide, inEvent } from './event-day'
-import { coachTalks, longSlump, managerTalks, mediaTalks, openTalks } from './talks'
+import { coachTalks, longSlump, managerTalks, mediaTalks, openTalks, penTalk } from './talks'
 import { rehabDown, withRehab } from './rehab'
-import { refreshPen } from './pen'
-import { AGENT_EXTEND_DAY, AUTO_REST_FATIGUE, CBT_HARD_OVER_K, DRAFT_LOTTERY_PICKS, CBT_THRESHOLD_K, GM_INTERVAL_DAYS, IL_LONG_DAYS, PEN, POSITION_KO, SEPTEMBER } from './rules'
+import { ensurePen } from './pen'
+import { AGENT_EXTEND_DAY, AUTO_REST_FATIGUE, CBT_HARD_OVER_K, DRAFT_LOTTERY_PICKS, CBT_THRESHOLD_K, GM_INTERVAL_DAYS, IL_LONG_DAYS, POSITION_KO, SEPTEMBER } from './rules'
 import { dateOfDay, weatherFor, type ScheduledGame } from './schedule'
 import { addPopularity } from './style'
 import { applyAction, pruneEffects, validateAction } from './training'
@@ -185,7 +185,7 @@ export async function bodyCheck(world: World, decisions: Decisions, hadInjury: b
 export function seasonDayStart(world: World, note: Note, events: CareerEvent[]): { halfTime: boolean; allStar: MyGameReport | null } {
   const me = world.me
   let halfTime = false, allStar: MyGameReport | null = null
-  if (!world.pen || world.dayIndex % PEN.days === 0) refreshPen(world) // 불펜 보직은 매주 첫날에 다시 정한다
+  ensurePen(world) // 불펜 보직은 매주 첫날에 다시 정한다
   if (me.strategy === 'extend' && world.dayIndex >= AGENT_EXTEND_DAY && requestExtension(world).ok) note('offer', '에이전트가 구단에 연장 계약을 요청했습니다')
   const kind = world.schedule[world.dayIndex]?.kind
   if (world.schedule[world.dayIndex + 1]?.kind === 'allstar') {
@@ -415,7 +415,7 @@ async function stepDayInner(world: World, action: MyAction, decisions: Decisions
   // 팀·레벨 이동까지 끝난 뒤에 연다. 기록은 옮기기 전 클럽의 것이라 옮긴 날은 판정하지 않는다
   if (report && !free && world.phase === 'season' && clubKey(me.teamId, me.level) === startClub)
     events.push(...openTalks(world, [...managerTalks(world, report), ...coachTalks(world, report), ...mediaTalks(world, report, t, longSlump(world)), ...bodyTalks(world, report),
-      ...[report.myGame ? reviewTalk(world, 'mid') : null, tradeTalk(world)].flatMap(p => p ?? [])], { fast: !!o.fast, day: report.dayIndex }))
+      ...[report.myGame ? reviewTalk(world, 'mid') : null, tradeTalk(world), penTalk(world)].flatMap(p => p ?? [])], { fast: !!o.fast, day: report.dayIndex }))
   // 기록·면담·인터뷰가 지나간 뒤에 넣는다: 올스타전은 보여 주기만 한다
   if (report && allStar) report.myGame = allStar
   delete world.today

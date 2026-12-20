@@ -2,6 +2,7 @@ import type { PitchRating, Player } from '../sim/types'
 import { openerInclined, rotationOf } from './lineup'
 import { perfBonus } from './perf'
 import { PEN, ROTATION_SIZE } from './rules'
+import { absDay } from './form'
 import { clubKey, isPitcher, type ClubKey, type PenRole, type World } from './world'
 
 /** 보직별로 능력치를 보는 비중(합 1). 원포인트·오프너는 체력을 거의 보지 않고, 스윙맨·롱릴리프는 체력이 중심이다 */
@@ -70,6 +71,23 @@ export function refreshPen(world: World): void {
   }
 }
 
+/** 시즌 중 그 주의 보직이 정해져 있게 한다. 아침 일정이 라인업을 먼저 짜는 날에도 하루 진행과 같은 보직을 쓰도록, 라인업을 짜기 전에도 부른다 */
+export function ensurePen(world: World): void {
+  if (world.phase !== 'season') return
+  const first = Object.values(world.pen ?? {})[0]
+  if (!first || first.year !== world.year || (world.dayIndex % PEN.days === 0 && first.day !== world.dayIndex)) refreshPen(world)
+}
+
 export const penRoleOf = (world: World, id: string, key: ClubKey): PenRole | undefined => world.pen?.[key]?.roles[id]
 /** 내 투수의 지금 보직. 불펜이 아니거나 아직 정해지지 않았으면 undefined */
 export const myPenRole = (world: World): PenRole | undefined => penRoleOf(world, world.me.playerId, clubKey(world.me.teamId, world.me.level))
+
+export const PEN_NAME: Record<PenRole, string> = { closer: '클로저', setup: '셋업맨', middle: '중간계투', oneout: '원포인트', swing: '스윙맨', long: '롱릴리프', opener: '오프너', chase: '추격조', mopup: '패전조' }
+/** 중요한 순서(0이 가장 중요). 보직이 바뀐 것이 올라간 것인지 내려간 것인지 가린다 */
+export const PEN_RANK: Record<PenRole, number> = { closer: 0, setup: 1, oneout: 2, middle: 2, chase: 3, opener: 3, swing: 3, long: 4, mopup: 5 }
+
+/** 화면에 보일 내 보직: 감독에게 요청해 바꿔 맡은 것이 있으면 그것, 없으면 주간 배정 */
+export function shownPenRole(world: World): PenRole | undefined {
+  const set = world.me.usage?.bullpen
+  return set && world.me.usage?.club === clubKey(world.me.teamId, world.me.level) && set.until >= absDay(world) ? set.role : myPenRole(world)
+}

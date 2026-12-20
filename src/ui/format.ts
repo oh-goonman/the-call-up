@@ -26,7 +26,8 @@ import { dateOfDay } from '../career/schedule'
 import type { LlmSettings } from '../llm/settings'
 import { npcOf, ROLE_KO, type NpcRole } from '../npc/state'
 import { cbtTax, marketValue, payroll, payrollRoom, salaryOf, teamBudget } from '../career/market'
-import { clubKey, myRatings, type Clauses, type Entry, type Incentive, type MyAction, type NewsItem, type PlayerStatus, type Rating, type Talk, type Terms, type World } from '../career/world'
+import { PEN_NAME } from '../career/pen'
+import { clubKey, myRatings, type PenRole, type Clauses, type Entry, type Incentive, type MyAction, type NewsItem, type PlayerStatus, type Rating, type Talk, type Terms, type World } from '../career/world'
 import { winPct } from '../career/standings'
 import { keysOf } from '../util'
 
@@ -494,10 +495,11 @@ type Chip = { title: string; label: string; tone: string }
 const ROLE_TONE: Record<Role, string> = { core: 'violet', ready: 'blue', prospect: 'green', specialist: 'gray' }
 const PLAN_TONE: Record<Plan, string> = { play: 'green', develop: 'blue', convert: 'orange', rebuild: 'red' }
 /** 기용 방침·육성 계획 칩 */
-export const roleChips = (state: { role?: unknown; plan?: unknown; goal?: unknown }): Chip[] => [
+export const roleChips = (state: { role?: unknown; plan?: unknown; goal?: unknown; pen?: PenRole }): Chip[] => [
   ...(state.role ? [{ title: '기용 방침', label: ROLE_NAME[state.role as Role], tone: ROLE_TONE[state.role as Role] }] : []),
   ...(state.plan ? [{ title: '육성 계획', label: PLAN_NAME[state.plan as Plan], tone: PLAN_TONE[state.plan as Plan] }] : []),
   ...(state.goal ? [{ title: '육성 목표', label: GOAL_NAME[state.goal as Goal], tone: 'gray' }] : []),
+  ...(state.pen ? [{ title: '불펜 보직', label: PEN_NAME[state.pen], tone: 'blue' }] : []),
 ]
 
 const HANDLE: Record<NpcRole, string> = { manager: 'skipper', coach: 'coach', medical: 'med', front: 'front', media: 'beat', agent: 'agent' }
