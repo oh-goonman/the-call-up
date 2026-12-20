@@ -356,8 +356,8 @@ export function faRows(world: World, limit: number): { id: string; name: string;
       from: world.status[id].faFrom ?? null, to: world.status[id].faTo ?? null, terms: faTerms(world.status[id]) } })
 }
 
-/** FA 시장에서 맺은 계약의 내용. 미계약이면 null */
-const faTerms = ({ faTo, contract }: World['status'][string]): string | null => faTo && contract ? termsLine({ ...contract, years: contract.yearsLeft }) : null
+/** FA 시장에서 맺은 계약의 내용. 미계약이면 null. 계약 객체 없이 팀만 있으면 마이너 계약이다 */
+const faTerms = ({ faTo, contract }: World['status'][string]): string | null => !faTo ? null : contract ? termsLine({ ...contract, years: contract.yearsLeft }) : '마이너 계약'
 
 export const OPTION_KO = { club: '구단 옵션', player: '선수 옵션', mutual: '상호 옵션' } as const
 export const INCENTIVE_KO: Record<Incentive['kind'], string> = { pa: '타석', ip: '이닝', g: '경기', allstar: '올스타', award: '수상' }

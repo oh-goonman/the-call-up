@@ -281,6 +281,8 @@ test('faRows: 원 소속팀을 적고, 계약한 선수도 계약한 팀과 함�
   expect([row().from, row().to, row().terms]).toEqual(['NYY', null, null])
   signFreeAgent(w, 'LAD', id, { salaryK: 5000, yearsLeft: 2 }, 'MLB')
   expect([row().from, row().to, row().terms]).toEqual(['NYY', 'LAD', '2년 · 연 500만 달러'])
+  w.status[id].contract = null // 남은 FA를 마이너 계약으로 데려간 경우
+  expect(row().terms).toBe('마이너 계약')
   settleContracts(w) // 새 시장이 열리면 지난 계약은 내린다
   expect(faRows(w, 999).filter(r => r.to === 'LAD' && r.id === id)).toEqual([])
 })
