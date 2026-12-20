@@ -386,7 +386,6 @@ async function stepDayInner(world: World, action: MyAction, decisions: Decisions
   if (world.phase === 'season' && !world.expanded && dateOfDay(world.dayIndex).month === SEPTEMBER && expandRosters(world).includes(me.playerId)) { signMajor(world); note('promotion', '확장 로스터로 콜업됐습니다') }
   settleWaivers(world, note)
   if (world.phase === 'season' && world.dayIndex > 0 && world.dayIndex % GM_INTERVAL_DAYS === 7) runGmCheck(world)
-  postMoves(world, rosterBefore)
 
   const t = tone(report)
   if (t) {
@@ -399,6 +398,7 @@ async function stepDayInner(world: World, action: MyAction, decisions: Decisions
   if (world.phase === 'season' && world.dayIndex > 0 && world.dayIndex % GM_INTERVAL_DAYS === 0) runTrades(world)
   if (world.phase === 'season' && !free) pursueTrade(world, note)
   await frontCheck(world, decisions, free, note, events)
+  postMoves(world, rosterBefore) // 프런트가 정한 승격·강등까지 끝난 뒤에 올린다
 
   if (world.phase === 'season' && !free) midReview(world, halfTime)
 

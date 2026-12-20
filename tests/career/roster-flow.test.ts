@@ -251,6 +251,16 @@ const frontSays = (move: 'promote' | 'demote' | 'hold') => ({ ...ruleDecisions, 
 const dayBeforeCheck = (w: World) => { playedLog(w, 20); w.phase = 'season'; w.dayIndex = 13 }
 const front = (w: World) => npcOf(w, 'front').trust
 
+test('프런트가 정한 내 강등도 그날 콜업/강등 글에 들어간다', async () => {
+  const w = newWorld(1, { age: 23 })
+  toMlb(w); dayBeforeCheck(w)
+  playedLog(w, 80)
+  await stepDay(w, { kind: 'rest' }, frontSays('demote'), { fast: true })
+  expect(w.me.level).toBe('AAA')
+  const posts = w.news.filter(n => n.title?.endsWith('콜업/강등'))
+  expect(posts.flatMap(n => n.groups![0]!.lines).join()).toContain(w.players[w.me.playerId].name)
+}, 60000)
+
 test('canSendDown: 40인 밖 ok, 서비스 5년 이상 service, 옵션 소진 option, noDemotion clause, 우선순위', () => {
   const w = newWorld(1)
   const id = toMlb(w), st = w.status[id]
