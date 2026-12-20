@@ -90,6 +90,8 @@ test('DFA 대기 중에 트레이드되기도 한다: 원 소속은 선수를 �
     dfa(w, t, id)
     const r = resolveWaivers(w, { all: true })
     traded += r.traded.length; claimed += r.claimed.length
+    // 소식에는 반대로 온 선수도 적는다
+    for (const x of r.traded) expect(w.news.at(-1)!.text).toContain(` ↔ ${w.players[x.back].name}`)
     expect(rosterProblems(w)).toEqual([])
   }
   expect(traded).toBeGreaterThan(0); expect(claimed).toBeGreaterThan(0)

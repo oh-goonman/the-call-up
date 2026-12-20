@@ -40,7 +40,7 @@ export function claimants(world: World, w: Waiver, teams = Object.keys(world.for
 }
 
 /** 청구 순번을 기다리지 않고 우승을 노리는 팀이 트레이드로 데려간다. 원 소속은 같은 자리의 AAA 선수를 받는다 */
-function dfaTrade(world: World, w: Waiver): string | null {
+function dfaTrade(world: World, w: Waiver): { to: string; back: string } | null {
   if (!isTradeWindow(world) || (w.id === world.me.playerId && hasVeto(world))) return null
   if (createRng(hashSeed(world.seed, 'dfatrade', world.year, w.sinceDay, w.id)).next() >= DFA_TRADE_CHANCE) return null
   const buyers = Object.keys(world.forty).filter(t => t !== w.teamId && teamMode(world, t) === 'contend').sort((a, b) => mlbPct(world, b) - mlbPct(world, a) || byId(a, b))
@@ -48,22 +48,23 @@ function dfaTrade(world: World, w: Waiver): string | null {
   if (!c || clubOf(world, w.id) !== clubKey(w.teamId, 'AAA')) return null
   swapPlayers(world, w.id, c.swapOut)
   addToForty(world, c.claimant, w.id)
-  return c.claimant
+  return { to: c.claimant, back: c.swapOut }
 }
 
 /** 7일 지난(all이면 전부) 웨이버를 id 순으로 결판: 트레이드, 청구(AAA끼리 교환), 방출, 아웃라이트. */
-export function resolveWaivers(world: World, o: { all?: boolean } = {}): { claimed: { id: string; to: string }[]; traded: { id: string; to: string }[]; outrighted: string[] } {
-  const claimed: { id: string; to: string }[] = [], traded: { id: string; to: string }[] = [], outrighted: string[] = []
+export function resolveWaivers(world: World, o: { all?: boolean } = {}): { claimed: { id: string; to: string }[]; traded: { id: string; to: string; back: string }[]; outrighted: string[] } {
+  const claimed: { id: string; to: string }[] = [], traded: { id: string; to: string; back: string }[] = [], outrighted: string[] = []
   const due = world.waivers.filter(w => o.all || world.dayIndex - w.sinceDay >= DFA_DAYS).sort((a, b) => (a.id < b.id ? -1 : 1))
   for (const w of due) {
     world.waivers.splice(world.waivers.indexOf(w), 1)
     if (!world.players[w.id]) continue
-    const buyer = dfaTrade(world, w)
-    if (buyer) {
-      traded.push({ id: w.id, to: buyer })
+    const deal = dfaTrade(world, w)
+    if (deal) {
+      const { to: buyer, back } = deal
+      traded.push({ id: w.id, ...deal })
       if (w.id === world.me.playerId) { world.me.pendingOffer = null; world.me.pendingConsent = null; retarget(world) }
-      else addNews(world, `DFA 트레이드: ${teamDisplayName(w.teamId, 'MLB')} → ${teamDisplayName(buyer, 'MLB')} — ${world.players[w.id].name}`, 'transfer', false,
-        { tag: '트레이드', refs: refsOf(world, [w.id]) })
+      else addNews(world, `DFA 트레이드 ${teamDisplayName(w.teamId, 'MLB')} ↔ ${teamDisplayName(buyer, 'MLB')}: ${world.players[w.id].name} ↔ ${world.players[back].name}`, 'transfer', false,
+        { tag: '트레이드', refs: refsOf(world, [w.id, back]) })
       continue
     }
     const c = claimants(world, w)
@@ -85,7 +86,8 @@ export function resolveWaivers(world: World, o: { all?: boolean } = {}): { claim
 export function settleWaivers(world: World, note: Note, o: { all?: boolean } = {}): void {
   const st = world.status[world.me.playerId], again = st.outrighted
   const wv = resolveWaivers(world, o)
-  if (wv.traded.some(c => c.id === world.me.playerId)) { world.me.setback = 'waiver'; note('trade', 'DFA 대기 중에 다른 구단으로 트레이드됐습니다', 'front') }
+  const mine = wv.traded.find(c => c.id === world.me.playerId)
+  if (mine) { world.me.setback = 'waiver'; note('trade', `DFA 대기 중에 다른 구단으로 트레이드됐습니다 (반대급부: ${world.players[mine.back].name})`, 'front') }
   if (wv.claimed.some(c => c.id === world.me.playerId) || wv.outrighted.includes(world.me.playerId)) world.me.setback = 'waiver'
   if (wv.claimed.some(c => c.id === world.me.playerId)) note('trade', '웨이버 청구로 다른 구단으로 옮겼습니다', 'front')
   if (!wv.outrighted.includes(world.me.playerId)) return
