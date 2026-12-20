@@ -1,3 +1,4 @@
+import { levelStats } from '../career/perf'
 import { LEVEL_NAME_KO, LEVELS, NATIONALITY_KO, TEAMS, type Level } from '../data/teams'
 import { AFL_TEAMS } from '../career/afl'
 import { TOURNAMENT_KO } from '../career/intl/offseason'
@@ -46,10 +47,11 @@ const METRIC_TIPS: Record<string, string> = {
 /** WAR의 자리 보정(풀타임 600타석 기준 득점) */
 const POSITION_RUNS: Record<string, number> = { C: 12.5, SS: 7.5, '2B': 2.5, '3B': 2.5, CF: 2.5, LF: -7.5, RF: -7.5, '1B': -12.5, DH: -17.5 }
 
-/** 하루 화면 맨 위의 올 시즌 성적 */
+/** 하루 화면 맨 위의 올 시즌 성적. 지금 뛰는 레벨 것만 */
 export function seasonLine(world: World): [string, string | number][] {
   const id = world.me.playerId, isPitcher = world.players[id].position === 'P'
-  const s = world.stats[id] ?? emptyStat(), cols = isPitcher ? PITCHER : HITTER
+  const levels = levelStats(world, id) // 나눈 기록이 없는 예전 저장은 전체 성적
+  const s = (levels.length ? levels.find(x => x.level === world.me.level)?.stat : world.stats[id]) ?? emptyStat(), cols = isPitcher ? PITCHER : HITTER
   const keys = isPitcher ? [['G', '경기'], ['W', '승'], ['L', '패'], ['SV', '세이브'], ['IP', '이닝'], ['SO', '탈삼진'], ['ERA', '평균자책'], ['WHIP', 'WHIP']]
     : [['G', '경기'], ['AB', '타수'], ['H', '안타'], ['HR', '홈런'], ['RBI', '타점'], ['SB', '도루'], ['AVG', '타율'], ['OBP', '출루율'], ['OPS', 'OPS']]
   return keys.map(([key, label]) => [label, cols.find(c => c[0] === key)![1](s)])

@@ -77,3 +77,14 @@ test('하루 화면의 시즌 성적 한 줄', () => {
   w.stats[w.me.playerId] = hitter()
   expect(Object.fromEntries(seasonLine(w))).toMatchObject({ 경기: 10, 타수: 40, 안타: 12, 홈런: 3, 타율: '.300' })
 })
+test('seasonLine: 지금 뛰는 레벨의 성적만 보여 준다', () => {
+  const w = newWorld(1, { age: 23 }), year = w.year, teamId = w.me.teamId
+  const at = (g: number) => ({ ...emptyStat(), g })
+  w.me.splits = [{ year, teamId, level: 'AA', stat: at(40) }, { year, teamId, level: 'AAA', stat: at(3) }]
+  w.stats[w.me.playerId] = at(43)
+  const games = () => seasonLine(w)[0]![1]
+  w.me.level = 'AAA'; expect(games()).toBe(3)
+  w.me.level = 'AA'; expect(games()).toBe(40)
+  w.me.level = 'MLB'; expect(games()).toBe(0)
+  w.me.splits = []; expect(games()).toBe(43)
+})

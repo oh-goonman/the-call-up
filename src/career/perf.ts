@@ -149,7 +149,7 @@ export function capPraise(world: World, say: () => void): void {
 }
 
 /** 내 선수가 올해 뛴 레벨별 기록(낮은 레벨부터). 레벨별 기록이 없는 선수·예전 저장은 빈 배열 */
-function levelStats(world: World, id: string): { level: Level; stat: StatLine }[] {
+export function levelStats(world: World, id: string): { level: Level; stat: StatLine }[] {
   if (id !== world.me.playerId) return []
   const splits = world.me.splits?.filter(s => s.year === world.year) ?? []
   return LEVELS.flatMap(level => {
