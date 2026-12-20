@@ -1,5 +1,5 @@
-import { evalBonus, headline, levelPerfBonus, moveBonus, statSheet, trustBonus } from '../../src/career/perf'
-import { clubKey, emptyStat, type World } from '../../src/career/world'
+import { evalBonus, levelPerfBonus, moveBonus, statSheet, trustBonus } from '../../src/career/perf'
+import { emptyStat, type World } from '../../src/career/world'
 import type { Level } from '../../src/data/teams'
 import { newWorld, pitcherInput, playedLog } from './fixtures'
 
@@ -31,15 +31,11 @@ test('최근 기록이 적으면 그만큼만 섞고, 시즌 중이 아니면 �
   w.phase = 'offseason'
   expect(evalBonus(w)).toBe(season)
 })
-test('인용하는 성적은 레벨별로 나누고, 시즌 중에는 최근 성적을 덧붙인다', () => {
+test('AI에는 지금 레벨 기록만 보낸다', () => {
   const w = newWorld(1, pitcherInput), id = w.me.playerId
   w.me.level = 'AA'
   const aaa = { ...emptyStat(), g: 10, gs: 10, pitch: pit(150, 40) }, aa = { ...emptyStat(), g: 10, gs: 10, pitch: pit(150, 8) }
   played(w, 'AAA', aaa); played(w, 'AA', aa)
   w.stats[id] = { ...emptyStat(), g: 20, gs: 20, pitch: pit(300, 48) }
-  expect(headline(w, id)).toMatch(/^AA ERA\+ \d+, AAA ERA\+ \d+$/)
-  w.me.log = Array.from({ length: 5 }, (_, d) => ({ y: w.year, d, club: clubKey(w.me.teamId, 'AA'), played: true, started: true, slot: null, role: 'SP', bat: null, pitch: pit(18, 3) })) as unknown as World['me']['log']
-  expect(headline(w, id)).toMatch(/^AA ERA\+ \d+, AAA ERA\+ \d+, 최근 ERA\+ \d+$/)
-  expect(headline(w, id, false)).not.toContain('최근')
-  expect(statSheet(w, id).IP).toBe(50) // AI에는 지금 레벨 기록만 보낸다
+  expect(statSheet(w, id).IP).toBe(50)
 })

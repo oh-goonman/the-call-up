@@ -113,7 +113,7 @@ test('평가는 능력치가 아니라 시즌 성적으로 세 단계로 갈리�
     if (line) w.stats[w.me.playerId] = { ...emptyStat(), g: 70, bat: { ...emptyStat().bat, pa: 300, ab: 270, ...lines[line] } }
     const talk = reviewTalk(w, 'end')!
     expect(talk.ctx).toEqual(ctx)
-    expect(talk.facts).toContain(`시즌 종료 평가: ${text}`)
+    expect(talk.facts).toBe(`시즌 종료 평가: ${text}`)
     w.dayIndex = 100
     expect(reviewTalk(w, 'mid')!.facts).toContain(`시즌 중간 평가: ${text}`)
   }

@@ -173,19 +173,3 @@ export function statSheet(world: World, id: string): Record<string, string | num
     : [['G', s.g], ['PA', b.pa], ['AVG', b.ab ? (b.h / b.ab).toFixed(3) : '-'], ['OPS', b.ab ? ((b.h + b.bb + b.hbp) / (b.ab + b.bb + b.hbp + b.sf) + totalBases(b) / b.ab).toFixed(3) : '-'], ['HR', b.hr], ['RBI', b.rbi], ['SB', b.sb], ['BB', b.bb], ['SO', b.k]]
   return Object.fromEntries([...basic, ...metricSheet(s, isP, baseOf(world, levelOf(world, id)))])
 }
-
-/** 면담에서 근거로 드는 지표. 내 선수는 뛴 레벨별로 나누고, recent면 최근 성적을 덧붙인다. 표본이 작으면 null */
-export function headline(world: World, id: string, recent = true): string | null {
-  const isP = world.players[id].position === 'P', name = isP ? 'ERA+' : 'wRC+'
-  const cite = (stat: StatLine, level: Level) => `${name} ${Object.fromEntries(metricSheet(stat, isP, baseOf(world, level)))[name]}`
-  const here = id === world.me.playerId ? world.me.level : levelOf(world, id), levels = levelStats(world, id)
-  const all = levels.length ? levels : world.stats[id] ? [{ level: here, stat: world.stats[id] }] : []
-  const shown = all.filter(x => sample(isP, x.stat) >= minSample(isP))
-  if (!shown.length) return null
-  const parts = shown.map(x => (shown.length === 1 && x.level === here ? '' : `${x.level} `) + cite(x.stat, x.level))
-  if (recent && id === world.me.playerId && world.phase === 'season') {
-    const last = recentStat(world, isP), n = sample(isP, last), now = shown.find(x => x.level === here)
-    if (n >= minSample(isP) && (!now || n < sample(isP, now.stat))) parts.push(`최근 ${cite(last, here)}`) // 지금 레벨 전체와 같으면 되풀이하지 않는다
-  }
-  return parts.join(', ')
-}

@@ -1,6 +1,6 @@
 import { isCool } from './chat'
 import { absDay, benchStreak, roll } from './form'
-import { headline, evalBonus, levelPerfBonus } from './perf'
+import { evalBonus, levelPerfBonus } from './perf'
 import { applyFront } from './offseason'
 import { serviceYears } from './roster'
 import { TALK } from './rules'
@@ -37,8 +37,7 @@ export function reviewTalk(world: World, when: 'mid' | 'end'): Pending | null {
   // 중간 평가는 프런트 한마디(opinion.ts)와 같은 기준, 종료 평가는 시즌 전체만 본다
   const score = when === 'mid' ? evalBonus(world) : levelPerfBonus(world, me.playerId)
   const verdict = score >= 1 ? '기대 이상' : score <= -1 ? '기대 이하' : '기대 수준'
-  const basis = headline(world, me.playerId, when === 'mid')
-  return { topic: 'front.review', facts: `시즌 ${when === 'mid' ? '중간' : '종료'} 평가: ${verdict}${basis ? ` (${basis})` : ''}`,
+  return { topic: 'front.review', facts: `시즌 ${when === 'mid' ? '중간' : '종료'} 평가: ${verdict}`,
     ctx: { good: score >= 1 ? 1 : 0, ...(Math.abs(score) < 1 && { even: 1 }) }, p: 1 }
 }
 

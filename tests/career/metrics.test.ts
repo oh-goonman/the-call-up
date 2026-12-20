@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import { DEFAULT_BASE, fip, hitterScore, levelBaselines, metricSheet, pitcherScore, woba } from '../../src/career/metrics'
-import { headline, perfBonus, statSheet } from '../../src/career/perf'
+import { perfBonus, statSheet } from '../../src/career/perf'
 import { recordTables } from '../../src/ui/records'
 import { emptyStat } from '../../src/career/world'
 import { newWorld, pitcherInput } from './fixtures'
@@ -66,5 +66,4 @@ test('기록실의 세부 지표 표와 AI에게 보내는 성적표', () => {
   expect(t.advanced.head.filter(h => !t.advanced.tips[h])).toEqual([])
   const p = newWorld(1, pitcherInput)
   expect(recordTables(p).advanced.head.filter(h => !recordTables(p).advanced.tips[h])).toEqual([])
-  expect(headline(w, id)).toMatch(/^wRC\+ \d+$/)
 })
