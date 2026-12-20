@@ -330,7 +330,7 @@ export function renderDay(ctx: Ctx): HTMLElement {
       const g = b.game
       if (!g) return [agenda?.items.some(i => i.kind === 'game') ? '올스타전' : '경기가 없습니다']
       const sky = g.weather ? `, ${g.weather.indoor ? '실내' : `${g.weather.tempC}°C${g.weather.rain ? ' 비' : ''}`}` : ''
-      return [...(opponent ? [emblem(opponent.id)] : []), `${g.opponent} (${g.home ? '홈' : '원정'})${sky}`]
+      return [...(b.rehab ? ['재활 경기: '] : []), ...(opponent ? [emblem(opponent.id)] : []), `${g.opponent} (${g.home ? '홈' : '원정'})${sky}`]
     }
     const g = evening.report?.myGame
     if (g?.allStar) return ['올스타전']
@@ -342,7 +342,7 @@ export function renderDay(ctx: Ctx): HTMLElement {
     if (!g) return [evening.report ? '경기가 없습니다' : '-'] // 빠르게 넘기다 멈춘 저녁에는 그날 기록이 없다
     const home = g.home === b.teamId || (!!nation && g.home === `intl-${me.nationality}`), id = home ? g.away : g.home
     const intl = id.startsWith('intl-') ? NATIONALITY_KO[id.slice(5) as Nationality] : null
-    return [...(intl ? [] : [emblem(id)]), `${intl ?? teamDisplayName(id, g.level)} (${home ? '홈' : '원정'})${g.postponed ? ', 우천 연기' : ''}`]
+    return [...(g.rehab ? ['재활 경기: '] : []), ...(intl ? [] : [emblem(id)]), `${intl ?? teamDisplayName(id, g.level)} (${home ? '홈' : '원정'})${g.postponed ? ', 우천 연기' : ''}`]
   }
   const status = [
     h('dl', { className: 'summary day' },

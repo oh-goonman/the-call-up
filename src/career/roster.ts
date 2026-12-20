@@ -270,6 +270,7 @@ function activate(world: World, teamId: string, id: string): void {
   const st = world.status[id]
   if (st.il!.long) addToForty(world, teamId, id)
   st.il = null
+  delete st.rehab
   sendDown(world, teamId, id)
 }
 
@@ -289,7 +290,7 @@ export function processIL(world: World): { placed: string[]; activated: string[]
     }
     for (const id of mlb.filter(x => world.status[x].il !== null).sort(byId)) {
       const st = world.status[id]
-      if (st.injury !== null || world.dayIndex - st.il!.sinceDay < st.il!.minDays) continue
+      if (st.injury !== null || st.rehab || world.dayIndex - st.il!.sinceDay < st.il!.minDays) continue
       activate(world, t.id, id)
       activated.push(id)
     }

@@ -17,14 +17,16 @@ import { levelBaselines } from './metrics'
 import { bigGameBoost } from './big-game'
 import { minorGames, recordMinor, snapshotHalf, type MinorSeries } from './minor-post'
 import { findMakeupDay, stopInning, travelHours, weatherFor, type ScheduledGame } from './schedule'
+import { lineOf, rehabDown, startRehab, tickRehab } from './rehab'
 import { accrueDay } from './roster'
 import { streakOf, updateForm } from './streak'
 import { conditionDelta, midpointDays, gameFatigue, penStreak, pitcherRest, rollInjury, type InjuryMoment } from './status'
-import { addBatting, addNews, addPitching, clubKey, emptyStat, statOf, worldRng, type ClubKey, type MyAction, type World, type SeasonLine } from './world'
+import { addBatting, addNews, addPitching, clubKey, emptyStat, worldRng, type ClubKey, type MyAction, type World, type SeasonLine } from './world'
 import { clamp } from '../util'
 
 export type MyGameReport = {
   allStar?: 'home' | 'away' // 올스타전: 내 리그 쪽. home·away는 'NL'·'AL'
+  rehab?: true           // 재활 경기: 시즌 기록에 넣지 않는다
   post?: true            // 마이너 포스트시즌 경기: 정규시즌 기록에 넣지 않는다
   level: Level; home: string; away: string; homeRuns: number; awayRuns: number; innings: number
   weather: Weather; postponed: boolean; played: boolean   // played: 내 선수가 출전
@@ -170,15 +172,15 @@ export function playScheduledGame(world: World, g: ScheduledGame, day: number, o
   updateForm(world, result, starterPitchers) // 평소 성적과 견주므로 시즌 기록에 더하기 전에
   if (o.postseason) addSplit(world, (world.me.postSplits ??= []), g.level, result, starters)
   if (!o.postseason) {
-    for (const id of appeared(result)) if (!before?.has(id)) { const s = statOf(world, id); s.g++; if (starters.has(id) && !g.resume) s.gs++ }
-    for (const [id, l] of Object.entries(result.batting)) addBatting(statOf(world, id).bat, l)
-    for (const [id, l] of Object.entries(result.pitching)) addPitching(statOf(world, id).pitch, l)
-    for (const [id, n] of Object.entries(result.fieldingChances)) statOf(world, id).field += n
+    for (const id of appeared(result)) if (!before?.has(id)) { const s = lineOf(world, id); s.g++; if (starters.has(id) && !g.resume) s.gs++ }
+    for (const [id, l] of Object.entries(result.batting)) addBatting(lineOf(world, id).bat, l)
+    for (const [id, l] of Object.entries(result.pitching)) addPitching(lineOf(world, id).pitch, l)
+    for (const [id, n] of Object.entries(result.fieldingChances)) lineOf(world, id).field += n
     if (g.level === 'MLB') { // 신인 자격에 쓰는 메이저 타수·아웃
       for (const [id, l] of Object.entries(result.batting)) world.status[id].seasonMlbAb = (world.status[id].seasonMlbAb ?? 0) + l.ab
       for (const [id, l] of Object.entries(result.pitching)) world.status[id].seasonMlbOuts = (world.status[id].seasonMlbOuts ?? 0) + l.outs
     }
-    addSplit(world, (world.me.splits ??= []), g.level, result, starters, before?.has(world.me.playerId))
+    if (!world.status[world.me.playerId].rehab) addSplit(world, (world.me.splits ??= []), g.level, result, starters, before?.has(world.me.playerId))
   }
   if (!o.postseason && result.halted !== 'suspended') {
     const hk = clubKey(g.home, g.level), ak = clubKey(g.away, g.level)
@@ -187,7 +189,7 @@ export function playScheduledGame(world: World, g: ScheduledGame, day: number, o
     if (result.homeRuns > result.awayRuns) { hs.w++; as.l++ } else { as.w++; hs.l++ }
   }
   if (!o.postseason && g.resume && result.halted !== 'suspended')
-    for (const [id, k] of [[result.winnerId, 'w'], [result.loserId, 'l']] as const) if (id && !(id in result.pitching) && world.players[id]) statOf(world, id).pitch[k]++
+    for (const [id, k] of [[result.winnerId, 'w'], [result.loserId, 'l']] as const) if (id && !(id in result.pitching) && world.players[id]) lineOf(world, id).pitch[k]++
   afterGame(world, result, starterPitchers, day, rng)
   if (result.great.includes(world.me.playerId)) addNews(world, '호수비를 펼쳤습니다')
   const mine = mySpot(world, g.home === world.me.teamId ? home : away, result, unavailable)
@@ -210,11 +212,12 @@ export function endOfDay(world: World, playedIds: Set<string>, ids = Object.keys
   for (const id of ids) {
     const st = world.status[id]
     if (!playedIds.has(id)) st.fatigue = clamp(st.fatigue - 25, 0, 100)
+    tickRehab(world, st)
     if (st.injury) {
       const record = id === world.me.playerId ? world.me.injuries?.at(-1) : undefined
       if (record?.open) record.days++
       st.injury.daysLeft--
-      if (st.injury.daysLeft <= 0) { st.injury = null; if (id === world.me.playerId) myRecovered = true }
+      if (st.injury.daysLeft <= 0) { if (st.injury.long) startRehab(world, id); st.injury = null; if (id === world.me.playerId) myRecovered = true }
     }
     if (st.adaptDays > 0) st.adaptDays--
   }
@@ -261,7 +264,7 @@ function addExtraMen(world: World, day: number, games: ScheduledGame[]): () => v
     const mlb = clubKey(team, 'MLB'), aaa = clubKey(team, 'AAA'), forty = new Set(world.forty[team])
     const ready = (id: string) => world.status[id].availableFromDay <= day
     const extra = world.clubs[aaa]
-      .filter(id => id !== world.me.playerId && forty.has(id) && !world.status[id].injury && world.status[id].il === null)
+      .filter(id => id !== world.me.playerId && forty.has(id) && !world.status[id].injury && world.status[id].il === null && !world.status[id].rehab)
       .sort((a, b) => Number(world.players[b].position === 'P') - Number(world.players[a].position === 'P') || Number(ready(b)) - Number(ready(a)) || merit(world, b,
         'MLB') - merit(world, a, 'MLB'))[0]
     if (!extra) continue
@@ -307,7 +310,7 @@ export function playDay(world: World, o: { call?: ManagerCall; mySide?: SideSnap
         level: g.level, home: g.home, away: g.away, homeRuns: r.homeRuns, awayRuns: r.awayRuns, innings: r.innings, weather: out.weather,
         postponed: false, played: me.playerId in r.batting || me.playerId in r.pitching,
         bat: r.batting[me.playerId] ?? null, pitch: r.pitching[me.playerId] ?? null, ...out.mine,
-        scheduled: g.resume?.innings ?? innings ?? 9, ...(r.halted && { halted: r.halted }), ...(series && { post: true as const }),
+        scheduled: g.resume?.innings ?? innings ?? 9, ...(world.status[me.playerId].rehab && { rehab: true as const }), ...(r.halted && { halted: r.halted }), ...(series && { post: true as const }),
       }
       if (!report.myGame) report.myGame = game
       else report.myGame2 = game // 순연 경기가 겹친 날
@@ -333,6 +336,7 @@ export function playDay(world: World, o: { call?: ManagerCall; mySide?: SideSnap
   const playing = [...makeups, ...today.filter(x => !x.weather.rain).map(x => x.g)]
   for (const g of playing) twice[pair(g)] = (twice[pair(g)] ?? 0) + 1
   const sendBack = addExtraMen(world, day, playing)
+  const rehabBack = rehabDown(world)
   for (const g of makeups) run(g, true)
   for (const { g, weather } of today) {
     if (!weather.rain) { run(g, false); continue }
@@ -345,6 +349,7 @@ export function playDay(world: World, o: { call?: ManagerCall; mySide?: SideSnap
   }
 
   for (const { s, g } of minorGames(world)) if (!weatherFor(world.seed, world.year, day, g, false, world.calendar).rain) run(g, false, s)
+  rehabBack() // 서비스 타임은 원래 레벨로 센다
 
   world.lg = levelBaselines(world)
   report.myRecovered = endOfDay(world, played).myRecovered

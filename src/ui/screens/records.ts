@@ -1,4 +1,4 @@
-import { formatEntry, formLevel, injuryRows, ratingRows, roleChips } from '../format'
+import { formatBatLine, formatEntry, formatPitchLine, formLevel, injuryRows, ratingRows, roleChips } from '../format'
 import { shownRole } from '../../career/role'
 import { chipRow } from '../chips'
 import { recordTables } from '../records'
@@ -19,6 +19,7 @@ export function renderRecords(ctx: Ctx): HTMLElement {
     h('p', {}, `입단: ${formatEntry(w.me.entry)}`),
     h('h3', {}, '시즌 기록'),
     season.length ? table(['연도', '소속', '레벨', ...head()], season) : h('p', {}, '아직 출전 기록이 없습니다.'),
+    w.me.rehabStat ? h('p', {}, `올 시즌 재활 경기 ${w.me.rehabStat.g}경기(시즌 기록에는 넣지 않습니다): ${me.position === 'P' ? formatPitchLine(w.me.rehabStat.pitch) : formatBatLine(w.me.rehabStat.bat)}`) : null,
     advanced.rows.length ? h('details', { open: showAdvanced, ontoggle: (e: Event) => { showAdvanced = (e.target as HTMLDetailsElement).open } },
       h('summary', {}, '세부 지표'),
       table(['연도', '소속', '레벨', ...advanced.head.map(n => h('abbr', { 'data-tip': advanced.tips[n], tabIndex: 0 }, n))], advanced.rows)) : null,

@@ -37,7 +37,8 @@ export type PlayerStatus = {
   fatigue: number                          // 0~100
   number?: number                          // 등번호(클럽 안에서 겹치지 않는다)
   numberClub?: string                      // 그 번호를 받은 클럽
-  injury: { name: string; daysLeft: number; spec: InjurySpec; how?: string; camp?: true } | null
+  injury: { name: string; daysLeft: number; spec: InjurySpec; how?: string; camp?: true; long?: true } | null
+  rehab?: number                           // 재활 경기 남은 일수. 있으면 한 단계 아래에서 뛴다
   exp: Partial<Record<Rating, number>>
   prog?: Partial<Record<Rating, number>>   // 다음 1점까지 쌓인 값(-1~1). 음수는 내려가는 중
   availableFromDay: number                 // 투수: 이 날 이전 등판 불가
@@ -186,6 +187,7 @@ export type MyState = {
   seasonContract: Contract | null          // 시즌 중 연장했을 때 올해 적용되는 옛 계약
   extensionAsked: number                   // 마지막으로 연장 요청한 해, 0=없음
   freeAgent: boolean
+  rehabStat?: StatLine                     // 올 시즌 재활 경기 기록
   faRejected?: string[]                    // 이번 시즌(또는 이번 겨울)에 거절한 FA 제안 구단
   choice: Choice | null
   seenTalks?: string[]                     // 일정에서 확인한 협상 `연도:팀:종류:라운드`

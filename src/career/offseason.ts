@@ -324,6 +324,7 @@ function startNextSeason(world: World): void {
   delete world.me.roleAsked; delete world.me.posAsked; delete world.me.offMet
   world.me.talks = []
   delete world.me.faRejected
+  delete world.me.rehabStat
   delete world.me.spring
   delete world.me.camp
   markPpi(world)

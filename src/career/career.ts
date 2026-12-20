@@ -39,6 +39,7 @@ import { pursueTrade, reviewTalk, tradeTalk } from './front-talks'
 import { queueChat } from './chat'
 import { eventGame, eventSide, inEvent } from './event-day'
 import { coachTalks, longSlump, managerTalks, mediaTalks, openTalks } from './talks'
+import { rehabDown, withRehab } from './rehab'
 import { AGENT_EXTEND_DAY, AUTO_REST_FATIGUE, CBT_HARD_OVER_K, CBT_THRESHOLD_K, GM_INTERVAL_DAYS, IL_LONG_DAYS, POSITION_KO, SEPTEMBER } from './rules'
 import { dateOfDay, weatherFor, type ScheduledGame } from './schedule'
 import { addPopularity } from './style'
@@ -57,7 +58,7 @@ export type Prepared = { call: ManagerCall | null; mySide: SideSnapshot | null; 
 export type FastMode = 'nextGame' | 'week' | 'nextEvent' | 'seasonEnd'
 type DayGame = { opponent: string; home: boolean; weather: Weather | null }
 export type DayBrief = {
-  dayIndex: number; month: number; dom: number; phase: Phase; teamId: string; level: Level; fatigue: number; injury: string | null
+  dayIndex: number; month: number; dom: number; phase: Phase; teamId: string; level: Level; fatigue: number; injury: string | null; rehab?: true
   game: DayGame | null; games: DayGame[]; actions: MyAction['kind'][]
 }
 
@@ -65,7 +66,9 @@ const ACTIONS: MyAction['kind'][] = ['batting', 'fielding', 'conditioning', 'pit
 const mine = (w: World) => (g: ScheduledGame) => g.level === w.me.level && (g.home === w.me.teamId || g.away === w.me.teamId)
 
 /** 그날 내 클럽 경기 전부(재편성이 먼저, 치르는 순서). 포스트시즌이면 진행 중인 내 시리즈의 다음 경기. */
-export function todaysGames(w: World): { g: ScheduledGame; makeup: boolean }[] {
+export const todaysGames = (w: World): { g: ScheduledGame; makeup: boolean }[] => withRehab(w, () => gamesToday(w))
+
+function gamesToday(w: World): { g: ScheduledGame; makeup: boolean }[] {
   if (w.me.freeAgent && w.phase !== 'offseason') return []
   if (w.phase === 'season') return [
     ...(w.makeups[w.dayIndex] ?? []).filter(mine(w)).map(g => ({ g, makeup: true })),
@@ -90,7 +93,7 @@ export function dayBrief(world: World): DayBrief {
   }))
   return {
     dayIndex: world.dayIndex, ...dateOfDay(world.dayIndex), phase: world.phase, teamId: me.teamId, level: me.level,
-    fatigue: st.fatigue, injury: st.injury?.name ?? null, game: games[0] ?? null, games,
+    fatigue: st.fatigue, injury: st.injury?.name ?? null, ...(st.rehab && { rehab: true as const }), game: games[0] ?? null, games,
     actions: ACTIONS.filter(k => validateAction(world, k === 'fielding' ? { kind: 'fielding' } : { kind: k }) === null),
   }
 }
@@ -113,6 +116,8 @@ export async function askLineup(world: World, decisions: Decisions): Promise<{ c
   const me = world.me
   // 대표팀은 world.clubs에 없다: 선수 목록(ids)과 NPC 팀(npcTeam)을 따로 넘긴다
   const event = inEvent(world)
+  let back = rehabDown(world) // 재활 중이면 아래 클럽의 라인업을 짠다. LLM을 기다리는 동안은 되돌려 둔다
+  try {
   let side, ids: string[] | undefined, npcTeam: string | undefined, day = world.dayIndex
   if (event) {
     if (!eventGame(world)) return null
@@ -129,13 +134,16 @@ export async function askLineup(world: World, decisions: Decisions): Promise<{ c
   const pitcher = (p: Player) => ({ id: p.id, name: p.name, ...p.pitch! })
   const options = managerOptions(world, side, day, ids)
   const spots = side.lineup.map(s => s.position)
-  const r = await decisions.lineup({
+  const request: Parameters<Decisions['lineup']>[0] = {
     order: side.lineup.map(s => batter(s.player, s.position)), myId: me.playerId,
     // 벤치 선수의 position은 본래 포지션, canPlay는 오늘 대신 들어갈 수 있는 자리
     bench: options.benchIds.map(id => world.players[id]).map(p => ({ ...batter(p, p.position), canPlay: spots.filter(pos => canPlayAt(p, pos)) })),
     starters: options.starterIds.map(id => pitcher(world.players[id])), starterId: side.startingPitcher.id,
     relievers: side.bullpen.map(pitcher), ...(npcTeam && { npcTeam }),
-  })
+  }
+  back()
+  const r = await decisions.lineup(request)
+  back = rehabDown(world)
   const final = applyManagerCall(world, side, day, r, ids)
   const spot = (x: TeamGameSide): string | null => {
     const i = x.lineup.findIndex(s => s.player.id === me.playerId)
@@ -151,6 +159,7 @@ export async function askLineup(world: World, decisions: Decisions): Promise<{ c
   const template = second ? `1차전: ${mine ?? benched}\n2차전: ${spot(second) ?? benched}`
     : mine ? (mine === '선발로 나갑니다.' ? '오늘 ' : '오늘은 ') + mine : `오늘은 ${benched}`
   return { call: r, side: final, ...(second && { second }), event: { kind: 'npc', text: template } }
+  } finally { back() }
 }
 
 /** 경기 뒤 내 몸: 새 부상이면 메디컬 결정과 대화, 다 나았으면 복귀 처리 */
@@ -168,7 +177,7 @@ export async function bodyCheck(world: World, decisions: Decisions, hadInjury: b
     addNews(world, m.line, 'mine', false, { ...fromRole(world, 'medical'), bio: '' })
     if (inj.daysLeft >= IL_LONG_DAYS) addNews(world, `큰 부상: ${inj.name}, 약 ${inj.daysLeft}일 결장`, undefined, true, { bio: '' })
     events.push({ kind: 'injury', text: m.line, from: 'medical', chat: chat.id })
-  } else if (hadInjury && !inj) { onRecovery(world); note('recovered', '부상에서 회복했습니다') }
+  } else if (hadInjury && !inj) { onRecovery(world); note('recovered', status().rehab ? '부상이 다 나아 재활 경기를 시작합니다' : '부상에서 회복했습니다') }
 }
 
 /** 정규시즌의 하루 시작: 연장 요청, 올스타 발표와 드래프트, 올스타전 */
@@ -288,6 +297,7 @@ function endPostseason(world: World, note: Note, events: CareerEvent[]): void {
   settleSeasonMoney(world, me.awards.length - before)
   clearIL(world)
   for (const s of Object.values(world.status)) delete s.rule5 // IL 해제 뒤: 룰5 의무는 시즌까지
+  for (const s of Object.values(world.status)) delete s.rehab
   for (const s of Object.values(world.status)) delete s.form // 타격감·투구감은 시즌 안에서만
   world.cbtPenalty = TEAMS.filter(t => cbtPayroll(world, t.id) > CBT_THRESHOLD_K + CBT_HARD_OVER_K).map(t => t.id)
   const tax = cbtTax(world, me.teamId)

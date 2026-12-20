@@ -22,7 +22,7 @@ function sum(lines: SeasonLine[]): StatLine {
 
 /** 오늘 경기로 새로 넘은 기록을 기사 문장으로. 정규시즌 기록(me.splits)에 오늘 것이 더해진 뒤에 부른다 */
 export function milestones(world: World, report: DayReport): string[] {
-  const games = [report.myGame, report.myGame2].flatMap(g => (g?.played && !g.post ? [g] : []))
+  const games = [report.myGame, report.myGame2].flatMap(g => (g?.played && !g.post && !g.rehab ? [g] : []))
   if (!games.length) return []
   const today = emptyStat()
   for (const g of games) { today.g++; if (g.bat) addBatting(today.bat, g.bat); if (g.pitch) addPitching(today.pitch, g.pitch) }

@@ -26,7 +26,7 @@ const released = (world: World, id: string) => id === world.me.playerId && world
 
 /** 내 클럽 명단으로 짤 때의 내 방침. 다른 명단(대표팀·승격 비교)에는 없다 */
 const myRole = (world: World, ids: string[]) => (ids === world.clubs[clubKey(world.me.teamId, world.me.level)] ? activeRole(world) : null)
-const SPECIALIST_PENALTY = 4, READY_BONUS = 2
+const SPECIALIST_PENALTY = 4, READY_BONUS = 2, REHAB_START_BONUS = 100
 
 /** 전력 핵심 투수는 로테이션에 넣고, 백업 요원은 빼서 불펜에 둔다 */
 export function rotationOf(world: World, ids: string[], skip?: string): Player[] {
@@ -181,6 +181,7 @@ export function buildSideFrom(world: World, ids: string[], teamId: string, day: 
   // 감독은 능력치에 성적을 더해 고른다. 내 선수는 최근 타석과 감독의 신뢰를 본다
   const level = hit.length ? levelOf(world, hit[0].id) : undefined // 한 편은 같은 레벨이라 한 번만 찾는다
   const bonus = new Map(hit.map(p => [p.id, LINEUP_FORM_WEIGHT * (p.id !== myId ? perfBonus(world, p.id, level) : recentBonus(world))
+    + (st(p).rehab ? REHAB_START_BONUS : 0) // 재활 경기는 뛰려고 내려온 것이라 먼저 세운다
     + (p.id !== myId ? 0 : myRole(world, ids)?.role === 'ready' ? READY_BONUS : myRole(world, ids)?.role === 'specialist' ? -SPECIALIST_PENALTY : 0)
     + (p.id !== myId ? 0 : teamId === world.me.teamId ? ((world.npcs[`${teamId}:manager`]?.trust ?? 50) - 50) / 50 * TRUST_BONUS_MAX : 0)])) // npcOf는 없는 감독을 만들어 버려 읽기만 한다
   const value = (p: Player) => hitterValue(p) + bonus.get(p.id)!
