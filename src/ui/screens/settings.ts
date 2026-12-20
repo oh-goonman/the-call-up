@@ -9,6 +9,7 @@ import { settingsErrors } from '../format'
 import type { LlmSettings } from '../../llm/settings'
 import { keysOf } from '../../util'
 import { tabbed } from '../shell'
+import { progressDone, progressStart } from '../progress'
 
 const TASK_KO: Record<TaskKind, string> = { manager: '감독', front: '프런트', medical: '메디컬', media: '미디어·팬' }
 const WHO_KO: Record<Provider | 'rules', string> = { gemini: 'Gemini', local: '로컬 모델', rules: '규칙' }
@@ -27,6 +28,17 @@ function llmPanel(ctx: Ctx): HTMLElement {
     try { status.textContent = (await ctx.router.ping(p)) ?? `${WHO_KO[p]}: 연결됐습니다` }
     finally { checking = false }
   }
+  let saving = false
+  const save = async () => { // 저장은 순식간이라 문구 대신 인게임 진행 표시(원이 체크로 바뀜)로 알린다
+    const e = settingsErrors(d)
+    if (e.length) return ctx.say(e.join(' '))
+    if (saving) return
+    saving = true
+    progressStart()
+    try { ctx.setSettings(d); draft = null; await new Promise(r => setTimeout(r, 350)); progressDone(true) }
+    catch (err) { progressDone(false); ctx.say(err instanceof Error ? err.message : '저장하지 못했습니다') }
+    finally { saving = false }
+  }
   return h('section', {}, h('h3', {}, 'LLM'),
     h('label', {}, h('input', { type: 'checkbox', checked: d.enabled, onchange: (e: Event) => { d.enabled = (e.target as HTMLInputElement).checked } }), ' LLM 사용(끄면 모든 결정이 규칙으로 처리됩니다)'),
     h('table', { className: 'assign' }, h('tbody', {}, ...TASKS.map(t => h('tr', {}, h('td', {}, `${TASK_KO[t]} 담당`),
@@ -37,7 +49,7 @@ function llmPanel(ctx: Ctx): HTMLElement {
     text('Ollama 주소', () => d.ollamaUrl, v => { d.ollamaUrl = v }),
     text('Ollama 모델', () => d.ollamaModel, v => { d.ollamaModel = v }),
     h('div', { className: 'row' },
-      h('button', { className: 'secondary', onclick: () => { const e = settingsErrors(d); if (e.length) return ctx.say(e.join(' ')); ctx.setSettings(d); draft = null; ctx.say('LLM 설정을 저장했습니다') } }, 'LLM 설정 저장'),
+      h('button', { className: 'secondary', onclick: save }, 'LLM 설정 저장'),
       h('button', { onclick: ping('local') }, '로컬 연결 확인(저장한 설정)'), h('button', { onclick: ping('gemini') }, 'Gemini 연결 확인(저장한 설정)')),
     status,
     h('p', { className: 'note' }, '무료 플랜에서는 보낸 내용이 Google 제품 개선에 쓰일 수 있습니다(보내는 내용은 게임 상태뿐입니다).'),
