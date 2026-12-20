@@ -192,6 +192,7 @@ export function playCampDay(world: World): { title: string; text: string; cutMe?
 function healCamp(world: World): void {
   for (const [id, st] of Object.entries(world.status)) {
     if (!st.injury?.camp) continue
+    if (st.injury.fresh) { delete st.injury.fresh; continue } // 이번 주에 알린 부상은 다음 캠프 주부터 낫는다
     const record = id === world.me.playerId ? world.me.injuries?.at(-1) : undefined
     if (record?.open) record.days += Math.min(7, st.injury.daysLeft)
     st.injury.daysLeft -= 7

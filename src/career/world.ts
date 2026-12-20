@@ -39,7 +39,7 @@ export type PlayerStatus = {
   fatigue: number                          // 0~100
   number?: number                          // 등번호(클럽 안에서 겹치지 않는다)
   numberClub?: string                      // 그 번호를 받은 클럽
-  injury: { name: string; daysLeft: number; spec: InjurySpec; how?: string; camp?: true; long?: true } | null
+  injury: { name: string; daysLeft: number; spec: InjurySpec; how?: string; camp?: true; fresh?: true; long?: true } | null
   rehab?: number                           // 재활 경기 남은 일수. 있으면 한 단계 아래에서 뛴다
   exp: Partial<Record<Rating, number>>
   prog?: Partial<Record<Rating, number>>   // 다음 1점까지 쌓인 값(-1~1). 음수는 내려가는 중

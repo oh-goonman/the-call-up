@@ -1,5 +1,6 @@
 import { OFFSEASON } from '../../src/career/rules'
 import { campRoster, openCamp, playCampDay } from '../../src/career/spring'
+import { finishCampWeek } from '../../src/career/spring'
 import type { World } from '../../src/career/world'
 import { newWorld } from './fixtures'
 
@@ -37,4 +38,17 @@ test('시범경기 첫 2주의 선발은 2~3이닝만 던진다', () => {
   const starts = Object.entries(w.me.camp!.stats).filter(([, s]) => s.gs > 0)
   expect(starts.length).toBeGreaterThan(0)
   for (const [, s] of starts) expect(s.pitch.outs / s.g).toBeLessThanOrEqual(9)
+})
+
+test('캠프에서 다쳐 알린 주에는 낫지 않고, 다음 캠프 주부터 7일씩 낫는다', async () => {
+  const w = newWorld(1); w.phase = 'offseason'; w.offseasonWeek = OFFSEASON.camp
+  const st = w.status[w.me.playerId]
+  st.injury = { name: '손가락 물집', daysLeft: 6, spec: { name: '손가락 물집', minDays: 6, maxDays: 6 } as never, camp: true }
+  st.injury.fresh = true // 일정에서 부상을 알리면 runDay가 붙인다
+  w.me.campDay = OFFSEASON.springGames
+  finishCampWeek(w)
+  expect(st.injury!.daysLeft).toBe(6); expect(st.injury!.fresh).toBeUndefined()
+  w.me.campDay = OFFSEASON.springGames
+  finishCampWeek(w)
+  expect(st.injury).toBeNull()
 })

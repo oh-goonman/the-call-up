@@ -432,6 +432,7 @@ export async function runDay(world: World, decisions: Decisions, wholeWeek = fal
     while ((world.me.campDay ?? 0) < days) { played.push(playCampDay(world)); if (!wholeWeek) break }
     const hurtEvents: CareerEvent[] = []
     await bodyCheck(world, decisions, hurtBefore, noteInto(world, hurtEvents), hurtEvents)
+    if (!hurtBefore && myStatus.injury?.camp) myStatus.injury.fresh = true // 방금 알린 부상은 이번 주에 낫지 않고 다음 캠프 주부터 낫는다
     const over = (world.me.campDay ?? 0) >= days // 캠프 주는 마지막 경기까지 치러야 주를 넘긴다
     const events = [...hurtEvents, ...(over ? withTold(world, before, await advanceWeek(world, decisions, () => trainWeek(world))) : [])]
     for (const i of a.items) i.done = true
