@@ -119,7 +119,14 @@ export function usageOn(world: World, ids: string[], teamId: string, day: number
     sit, start: !sit && d <= (u?.start ?? 0), pen: d <= (u?.pen ?? 0),
     delta: u?.order && d <= u.order.until ? u.order.delta : 0,
     penRole: u?.bullpen && d <= u.bullpen.until ? u.bullpen.role : undefined,
+    b2b: d === u?.b2b,
   }
+}
+
+/** 내 투수가 그날 연투에 대비하고 있는가(내 클럽 경기일 때만) */
+export const preparedForB2b = (world: World, day: number): boolean => {
+  const u = world.me.usage
+  return !!u?.b2b && u.club === clubKey(world.me.teamId, world.me.level) && absDay(world, day) === u.b2b
 }
 
 /** 내 투수를 원하는 불펜 보직으로 옮긴 계획. 불펜 명단에 없으면 그대로 */
@@ -237,8 +244,8 @@ export function buildSideFrom(world: World, ids: string[], teamId: string, day: 
     pitcherValue) // 4일 연속과 시즌 80경기 넘는 페이스는 안 낸다
   const bullpen = relief.slice(0, BULLPEN_MAX)
   const state = myRole(world, ids)
-  const myPen = use.pen || state?.role === 'prospect' || state?.plan === 'play' ? relief.find(p => p.id === myId) : undefined
-  if (myPen && !bullpen.includes(myPen)) bullpen[BULLPEN_MAX - 1] = myPen // 불펜으로 보냈거나 기회를 주기로 했으면 정원에서 밀리지 않는다
+  const myPen = use.pen || use.b2b || state?.role === 'prospect' || state?.plan === 'play' ? relief.find(p => p.id === myId) : undefined
+  if (myPen && !bullpen.includes(myPen)) bullpen[BULLPEN_MAX - 1] = myPen // 불펜으로 보냈거나 기회를 주기로 했거나 연투를 대비하기로 했으면 정원에서 밀리지 않는다
 
   const plan = defaultPlan({ lineupIds: lineup.map(s => s.player.id), benchIds: bench.map(p => p.id), availableRelieverIds: bullpen.map(p => p.id) }, players)
   return { teamId, lineup, bench, startingPitcher: starter, bullpen, plan: withPenRole(plan, myId, use.penRole, bullpen.map(p => p.id)) }

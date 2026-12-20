@@ -9,7 +9,7 @@ import { gainPosSkill } from './training'
 import type { FieldPosition } from '../sim/types'
 import type { Weather } from '../sim/weather'
 import { createRng, hashSeed, type Rng } from '../sim/rng'
-import { applyManagerCall, buildSide, keepLineup, restoreSide, type ManagerCall, type SideSnapshot } from './lineup'
+import { applyManagerCall, buildSide, keepLineup, preparedForB2b, restoreSide, type ManagerCall, type SideSnapshot } from './lineup'
 import { injuryRisk } from './medical'
 import { PITCHER_STYLES } from '../sim/styles'
 import { MINOR_DOUBLEHEADER_INNINGS, SEPTEMBER, TRAVEL_FATIGUE, TRAVEL_MIN_HOURS } from './rules'
@@ -159,7 +159,7 @@ export function playScheduledGame(world: World, g: ScheduledGame, day: number, o
     const st = world.status[p.id]
     condition[p.id] = conditionDelta(rng, st.fatigue, st.adaptDays)
     streak[p.id] = streakOf(st)
-    consec[p.id] = penStreak(st, day)
+    consec[p.id] = Math.max(0, penStreak(st, day) - (p.id === world.me.playerId && preparedForB2b(world, day) ? 1 : 0)) // 연투에 대비한 투수는 하루 덜 던진 것으로 본다
   }
   const weather = weatherFor(world.seed, world.year, day, g, o.makeup, world.calendar)
   const before = g.resume && new Set(g.resume.appeared) // 이어하기: 앞부분에 이미 나온 선수는 경기 수를 다시 세지 않는다

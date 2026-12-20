@@ -6,7 +6,7 @@ import { h } from './dom'
 import { openDialog } from './modal'
 
 /** 오늘 경기의 라인업에 영향을 주는 요청 */
-const LINEUP_ASKS = ['mgr.start', 'mgr.role', 'mgr.slot', 'mgr.rotation', 'mgr.rest']
+const LINEUP_ASKS = ['mgr.start', 'mgr.role', 'mgr.slot', 'mgr.rotation', 'mgr.b2b', 'mgr.rest']
 
 /** 사람에게 하는 요청 창. 목록에서 고르면 이 창 안에서 처리하고 대답을 보여 준다 */
 export function openAsk(ctx: Ctx, role: NpcRole): void {

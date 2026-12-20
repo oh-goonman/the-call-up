@@ -272,6 +272,7 @@ export const ASK = {
   slot: { cool: [14, 10], penalty: -2 },
   rest: { cool: [7, 4], penalty: -1 },
   role: { cool: [14, 10], penalty: -2, days: 14 },                 // 불펜 보직을 바꿔 맡는 기간
+  b2b: { cool: [0, 1], penalty: -1, risk: 1.1, max: 3 },          // 연투 대비는 다음 경기 하루만. 하루씩 다시 요청해 max연투까지 이어 간다. risk는 그 경기의 부상 위험 배수
   rotation: { games: 5 },                                          // 등판을 거르는 팀 경기 수(로테이션 한 바퀴)
   focus: { cool: [14, 7], penalty: -1, days: 14 },
   trade: { cool: [90, 30], penalty: -2 },

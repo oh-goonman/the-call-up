@@ -130,6 +130,7 @@ export type UsageMod = {                          // 날짜는 모두 absDay
   order?: { delta: number; until: number }         // 타순 delta칸 이동(양수=뒤로)
   pen?: number                                     // 이 날까지 불펜(로테이션 제외)
   bullpen?: { role: PenRole; until: number }       // 이 날까지 불펜 보직(마무리·필승조·중간·패전조)
+  b2b?: number                                     // 이 날 하루만 연투에 대비한다(감독이 연투로 내보내기 쉽고 피로 누적이 덜하다)
 }
 /** 트레이드에 얹는 것: 연봉 분담·현금 중 하나 */
 export type TradeSweet = { kind: 'retain'; pct: number } | { kind: 'cash'; amountK: number }

@@ -43,7 +43,7 @@ describe('면담 요청', () => {
     const names = (w: World) => asksFor(w, 'manager').map(a => a.id)
     expect(names(season())).toEqual(['mgr.start', 'mgr.slot', 'mgr.slot', 'mgr.rest']) // 타순은 올리기·내리기
     const pitcher = (seed: number) => { const p = newWorld(seed, { position: 'P', pitchStyles: { s1: 'power', s2: 'aggressive', s3: 'strikeout' } }); p.phase = 'season'; return p }
-    expect(names(pitcher(1))).toEqual(['mgr.role', 'mgr.role', 'mgr.role', 'mgr.rest']) // 불펜: 지금 보직을 뺀 셋
+    expect(names(pitcher(1))).toEqual(['mgr.role', 'mgr.role', 'mgr.role', 'mgr.b2b', 'mgr.rest']) // 불펜: 지금 보직을 뺀 셋
     expect(names(pitcher(8))).toEqual(['mgr.rotation', 'mgr.rest']) // 선발
   })
   it('로테이션 변경: 수락되면 다음 팀 경기 5번을 거른다', () => {

@@ -1,4 +1,5 @@
 import { isPitcher, addNews, clubKey, type MyAction, type PenRole, type World } from './world'
+import { penStreak } from './status'
 import { adjustTrust, npcOf, remember, ROLE_KO, type NpcRole } from '../npc/state'
 import { REQUEST_LINES } from './request-lines'
 import { absDay, benchStreak, roll, startedRecently } from './form'
@@ -16,7 +17,7 @@ import { isFreeAgent } from './my-contract'
 import { addBoost, trainedRatings, validateAction } from './training'
 import { clamp } from '../util'
 
-export type RequestId = 'mgr.start' | 'mgr.role' | 'mgr.slot' | 'mgr.rotation' | 'mgr.rest' | 'coach.focus' | 'front.trade' | 'front.extend' | 'med.rush' | 'med.delay' | 'med.program'
+export type RequestId = 'mgr.start' | 'mgr.role' | 'mgr.slot' | 'mgr.rotation' | 'mgr.b2b' | 'mgr.rest' | 'coach.focus' | 'front.trade' | 'front.extend' | 'med.rush' | 'med.delay' | 'med.program'
 export type FocusKind = Exclude<MyAction['kind'], 'rest'>
 export type { PenRole }
 /** 요청에 딸린 선택값: 집중 훈련 종류, 타순 방향, 불펜 보직 */
@@ -131,6 +132,26 @@ const DEFS: Record<RequestId, Def> = {
       addUsage(w, { sit: Array.from({ length: ASK.rotation.games }, (_, i) => absDay(w, first + i)) })
       st(w).fatigue = clamp(st(w).fatigue + N.restFatigue, 0, 100)
       return '다음 등판을 한 번 거릅니다'
+    },
+  },
+  'mgr.b2b': {
+    role: 'manager', label: '연투에 대비하겠습니다', cool: ASK.b2b.cool as [number, number], penalty: ASK.b2b.penalty, applies: w => isPitcher(w, w.me.playerId) && !inRotation(w),
+    why(w) {
+      if (!inSeason(w)) return '시즌 중에만 할 수 있습니다'
+      const day = nextGameDay(w)
+      if (w.me.usage?.b2b === absDay(w, day)) return '다음 경기는 이미 연투에 대비하고 있습니다'
+      if (penStreak(st(w), day) >= ASK.b2b.max) return `이미 ${ASK.b2b.max}연투를 했습니다. 하루는 쉬어야 합니다`
+      return null
+    },
+    decide(w) {
+      const t = T(w, 'manager'), f = st(w).fatigue
+      return { p: clamp(0.55 + (t - 50) / 160 - Math.max(0, f - 60) / 150, 0.1, 0.9), yes: t >= 60 ? 'trust' : 'ok', no: f >= 70 ? 'tired' : t < 40 ? 'lowTrust' : 'need' }
+    },
+    apply(w) {
+      const day = nextGameDay(w)
+      addUsage(w, { b2b: absDay(w, day) })
+      addRisk(w, ASK.b2b.risk, day - w.dayIndex + 1) // 연투를 받아 낸 만큼 그 경기의 몸 부담이 오른다
+      return '다음 경기는 연투로 내보내기 쉬워집니다(부상 위험이 조금 오릅니다)'
     },
   },
   'mgr.rest': {
@@ -250,7 +271,7 @@ const DEFS: Record<RequestId, Def> = {
   },
 }
 
-const ORDER: RequestId[] = ['mgr.start', 'mgr.role', 'mgr.slot', 'mgr.rotation', 'mgr.rest', 'coach.focus', 'front.trade', 'front.extend', 'med.rush', 'med.delay', 'med.program']
+const ORDER: RequestId[] = ['mgr.start', 'mgr.role', 'mgr.slot', 'mgr.rotation', 'mgr.b2b', 'mgr.rest', 'coach.focus', 'front.trade', 'front.extend', 'med.rush', 'med.delay', 'med.program']
 const FOCUS: FocusKind[] = ['batting', 'fielding', 'conditioning', 'pitching', 'allround']
 
 /** 다시 할 수 있기까지 남은 일수. 0이면 지금 가능 */
