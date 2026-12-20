@@ -274,10 +274,12 @@ function agendaView(ctx: Ctx, a: Agenda, mustSign: boolean, notices: HTMLElement
     ?? (a.stage === 'evening' ? a.items.find(i => i.kind === 'camp') : undefined) // 캠프 경기를 치른 저녁에는 결과를 보여 준다
   // 내용 상자는 늘 같은 자리에 두고, 확인할 알림이 있으면 그것부터 보여 준다
   const picked = told || unseen ? null : contractPanel(ctx)
+  const doneText = a.week !== undefined ? '이번 주 일정을 모두 마쳤습니다.' : a.items.length ? '오늘 일정을 모두 마쳤습니다.' : '오늘은 일정이 없습니다.'
   const panel = picked ?? (told ? h('section', { className: 'offer' }, h('h4', {}, '알림'), ...notices,
         h('div', { className: 'row' }, h('button', { id: 'seen', className: 'secondary', disabled: busy, onclick: () => { ctx.ui.lastEvents = []; ctx.ui.stopNote = ''; ctx.refresh() } }, '확인')))
-        : shown ? itemPanel(ctx, a, shown) : h('section', { className: 'offer' }, h('p', { className: 'note' },
-          a.week !== undefined ? '이번 주 일정을 모두 마쳤습니다.' : a.items.length ? '오늘 일정을 모두 마쳤습니다.' : '오늘은 일정이 없습니다.')))
+        : shown ? itemPanel(ctx, a, shown) : h('section', { className: 'offer' }, h('p', { className: 'note' }, doneText)))
+  // 비시즌은 마지막 항목(캠프 결과 등)을 보여 주는 중에도 일정을 다 마쳤음을 알린다
+  if (shown && !current && !told && !unseen && !picked && w.phase === 'offseason') panel.append(h('p', { className: 'note', id: 'all-done' }, doneText))
   // 결과·알림 확인은 내용 아래에, 날을 넘기는 버튼은 상단 줄 오른쪽에 둔다
   const actions: HTMLElement[] = []
   if (unseen) panel.append(h('button', { id: 'seen-result', className: 'primary', disabled: busy, onclick: () => {
