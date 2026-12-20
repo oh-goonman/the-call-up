@@ -8,8 +8,8 @@ import { buildSideFrom } from './lineup'
 import { fromRole, ownerMap, playerLabel, postByClub, refsOf, type Entry } from './news'
 import { addPopularity } from './style'
 import { overall } from './overall'
-import { posKo } from './rules'
-import { seasonScore } from './perf'
+import { INFIELD, posKo } from './rules'
+import { levelStats, seasonScore } from './perf'
 import { mlbPct } from './standings'
 import { isRookie, isPitcher, addNews, clubKey, emptyStat, worldRng, type NewsGroup, type StatLine, type World } from './world'
 import { FIELD_POSITIONS as FIELD } from './generate'
@@ -51,8 +51,23 @@ function mvpScore(w: World, id: string, teamPct: number): number {
   const running = p.position === 'P' ? 0 : s.bat.sb * 0.2 - s.bat.cs * 0.4
   return value(w, id) + defense + running + Math.max(0, teamPct - 0.5) * 20
 }
-const popularity = (w: World, id: string) => (id === w.me.playerId ? w.me.popularity : (overall(w.players[id]) - 50) * 0.5)
-const starScore = (w: World, id: string) => value(w, id) + popularity(w, id)
+
+/** 올스타가 보는 성적. 내 선수는 메이저 기록만 본다(나눈 기록이 없는 예전 저장은 전체) */
+function starStat(w: World, id: string): StatLine {
+  if (id !== w.me.playerId) return statOf(w, id)
+  const levels = levelStats(w, id)
+  return levels.length ? levels.find(x => x.level === 'MLB')?.stat ?? emptyStat() : statOf(w, id)
+}
+/** 올스타 출전 조건: 타자 150타석, 투수 8선발이나 20경기 */
+function playedEnough(w: World, id: string): boolean {
+  const s = starStat(w, id)
+  return isPitcher(w, id) ? s.gs >= 8 || s.g >= 20 : s.bat.pa >= 150
+}
+/** 성적 + 능력치에서 나오는 인기. 내 선수는 팬 인기를 최대 8점 더한다 */
+function starScore(w: World, id: string): number {
+  const s = starStat(w, id), fame = id === w.me.playerId ? w.me.popularity * 0.08 : 0
+  return (isPitcher(w, id) ? pitchValue(s.pitch) * 0.8 : batValue(s.bat)) + (overall(w.players[id]) - 50) * 0.5 + fame
+}
 
 function mlbIds(w: World, league: LeagueId): string[] {
   return TEAMS.filter(t => t.league === league).flatMap(t => w.clubs[clubKey(t.id, 'MLB')])
@@ -60,37 +75,38 @@ function mlbIds(w: World, league: LeagueId): string[] {
 const best = (ids: string[], f: (id: string) => number): string | undefined => ids.length ? ids.reduce((a, b) => (f(b) > f(a) ? b : a)) : undefined
 const top = (ids: string[], f: (id: string) => number, n: number) => [...ids].sort((a, b) => f(b) - f(a)).slice(0, n)
 
-/** 리그별 올스타. starters는 포지션별 1위(선발)다. */
-function pickStars(world: World): { AL: string[]; NL: string[]; starters: Set<string> } {
-  const out = { AL: [] as string[], NL: [] as string[] }, starters = new Set<string>()
+/** 올스타 명단에 적는 자리 구분 */
+const starGroup = (p: Position): string => p === 'P' ? '투수' : p === 'C' ? '포수' : p === 'DH' ? '지명타자' : INFIELD.includes(p) ? '내야수' : '외야수'
+
+/** 리그별 올스타 */
+function pickStars(world: World): { AL: string[]; NL: string[] } {
+  const out = { AL: [] as string[], NL: [] as string[] }
   for (const lg of LEAGUES) {
-    const ids = mlbIds(world, lg).filter(id => !world.status[id].il)
-    const score = (id: string) => starScore(world, id)
+    // 조건을 못 채운 선수는 자리가 빌 때만 뽑는다. 내 선수는 조건을 채워야 한다
+    const ids = mlbIds(world, lg).filter(id => !world.status[id].il && (id !== world.me.playerId || playedEnough(world, id)))
+    const score = (id: string) => starScore(world, id) + (playedEnough(world, id) ? 1000 : 0)
     const picked = new Set<string>()
     const take = (id: string | undefined) => { if (id && !picked.has(id)) picked.add(id) }
     const hit = ids.filter(id => !isPitcher(world, id))
-    for (const pos of [...FIELD, 'DH'] as const) { const id = best(hit.filter(id => world.players[id].position === pos && !picked.has(id)), score); take(id); if (id) starters.add(id) }
+    for (const pos of [...FIELD, 'DH'] as const) { const id = best(hit.filter(id => world.players[id].position === pos && !picked.has(id)), score); take(id) }
     for (const id of top(hit.filter(id => !picked.has(id)), score, 3)) take(id)
     const pit = ids.filter(id => isPitcher(world, id))
     for (const id of top(pit.filter(id => statOf(world, id).gs >= 5), score, 5)) take(id)
     for (const id of top(pit.filter(id => !picked.has(id)), score, 3)) take(id)
     out[lg] = [...picked]
   }
-  return { ...out, starters }
+  return out
 }
 
-export function selectAllStars(world: World): { AL: string[]; NL: string[] } {
-  const { AL, NL } = pickStars(world)
-  return { AL, NL }
-}
+export const selectAllStars = (world: World): { AL: string[]; NL: string[] } => pickStars(world)
 
 /** 올스타를 뽑아 world.allStars에 넣고 명단을 MLB 탭에 올린다. 내 구단 선수가 맨 위다. */
 export function announceAllStars(world: World): void {
   const s = pickStars(world), owner = ownerMap(world)
-  world.allStars = { AL: s.AL, NL: s.NL }
+  world.allStars = s
   const entries: Entry[] = (['AL', 'NL'] as const).flatMap(lg => s[lg].map(id => ({
     id, teamId: owner.get(id) ?? world.me.teamId,
-    text: `${lg} ${isPitcher(world, id) ? '투수' : s.starters.has(id) ? '선발' : '후보'}: ${playerLabel(world, id)}`,
+    text: `${lg} ${starGroup(world.players[id].position)}: ${playerLabel(world, id)}`,
   })))
   postByClub(world, '올스타전 선정 명단', entries)
   if (s.AL.concat(s.NL).includes(world.me.playerId)) addNews(world, '올스타에 선정됐습니다', undefined, true, { ...fromRole(world, 'manager'), bio: '올스타 선정' })

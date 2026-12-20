@@ -110,3 +110,20 @@ test('올스타: IL 선수는 뽑지 않아 올스타전이 예외 없이 열린
   expect(s.AL.some(id => w.status[id].il)).toBe(false)
   expect(() => playAllStarGame(w)).not.toThrow()
 })
+test('올스타: 내 선수는 메이저에서 충분히 뛰어야 뽑힌다', () => {
+  const w = newWorld(1)
+  w.me.teamId = TEAMS.find(t => t.league === 'AL')!.id; w.me.level = 'MLB'
+  const id = w.me.playerId
+  w.clubs[clubKey(w.me.teamId, 'MLB')][0] = id
+  w.clubs[clubKey(w.me.teamId, 'A')] = w.clubs[clubKey(w.me.teamId, 'A')].filter(x => x !== id)
+  w.me.popularity = 100
+  star(w, id, 3)
+  w.me.splits = [{ year: w.year, teamId: w.me.teamId, level: 'AAA', stat: statOf(w, id) }]
+  const picked = () => [...selectAllStars(w).AL, ...selectAllStars(w).NL].includes(id)
+  expect(picked()).toBe(false) // 트리플A 성적뿐
+  w.me.splits[0]!.level = 'MLB'
+  expect(picked()).toBe(true)
+  w.stats[id] = { ...emptyStat(), g: 3, bat: bat({ pa: 12, ab: 10, h: 8, hr: 3 }) }
+  w.me.splits[0]!.stat = w.stats[id]
+  expect(picked()).toBe(false) // 3경기
+})

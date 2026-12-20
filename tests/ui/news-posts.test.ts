@@ -71,7 +71,7 @@ test('올스타 명단: 내 구단 칸이 맨 위, 선발·투수·후보 구분
   expect(n.title).toBe('올스타전 선정 명단')
   expect(n.groups![0].head).toBe(teamDisplayName(w.me.teamId, 'MLB'))
   const lines = n.groups!.flatMap(g => g.lines)
-  expect(lines.some(l => /^AL 선발: /.test(l))).toBe(true)
+  expect(lines.some(l => /^AL (포수|내야수|외야수|지명타자): /.test(l))).toBe(true)
   expect(lines.some(l => /^NL 투수: /.test(l))).toBe(true)
   expect(w.allStars!.AL.length).toBeGreaterThan(10)
 })
