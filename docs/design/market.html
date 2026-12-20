@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>콜업 설계안 - 이적시장</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0 }
+body { font: 14px/1.5 'Pretendard Variable', system-ui, 'Malgun Gothic', sans-serif; background: #fbfaf7; color: #1b1d22; word-break: keep-all; --team: #4a2f1d; font-variant-numeric: tabular-nums }
+#app { display: grid; grid-template-columns: 150px minmax(0, 1fr); min-height: 100vh }
+aside { background: var(--team); color: #fff; display: flex; flex-direction: column }
+.me { padding: 14px 16px; border-bottom: 1px solid rgb(255 255 255 / .2) } .me b { display: block; font-size: 17px } .me span { font-size: 12px; opacity: .75 }
+aside button { font: inherit; text-align: left; background: none; border: 0; border-left: 4px solid transparent; color: #fff; padding: 9px 12px; opacity: .7 }
+aside button[data-s] { cursor: pointer; opacity: 1 } aside button.on { background: rgb(0 0 0 / .25); border-left-color: #fff; font-weight: 700; opacity: 1 }
+.demo { margin-top: auto; padding: 10px 12px; border-top: 1px dashed rgb(255 255 255 / .4); font-size: 11px }
+.demo i { display: inline-block; width: 20px; height: 20px; margin: 4px 4px 0 0; border: 1px solid #fff; cursor: pointer }
+header { display: flex; align-items: center; gap: 18px; padding: 0 20px; height: 56px; border-bottom: 2px solid var(--team); background: #fff }
+header .d { font-size: 18px; font-weight: 800 } header .g { color: #555 } header .g b { color: #1b1d22 }
+.go { margin-left: auto; font: inherit; font-weight: 700; background: var(--team); color: #fff; border: 0; border-radius: 3px; padding: 9px 28px; cursor: pointer }
+/* 시즌 성적 한 줄 (기록지) */
+.line { display: grid; grid-template-columns: repeat(9, 1fr); border-bottom: 1px solid #d9d5cc; background: #fff; text-align: right }
+.line div { padding: 6px 12px; border-left: 1px solid #eeebe4 } .line small { display: block; font-size: 11px; color: #777 } .line b { font-size: 16px }
+section { display: none } section.on { display: grid }
+#day { grid-template-columns: 190px minmax(0, 1fr) 250px }
+.col { padding: 14px 16px; border-right: 1px solid #d9d5cc; min-width: 0 } .col:last-child { border: 0 }
+h3 { font-size: 12px; color: var(--team); border-bottom: 1px solid var(--team); padding-bottom: 3px; margin: 0 0 4px }
+h3 + * + h3, table + h3, ul + h3, p + h3 { margin-top: 20px }
+ul { list-style: none }
+.sch li { display: flex; gap: 8px; padding: 7px 6px; border-bottom: 1px solid #eeebe4 } .sch small { width: 28px; color: #999 } .sch li.on { background: var(--team); color: #fff; font-weight: 700 } .sch li.on small { color: #fff }
+.talk h2 { font-size: 18px; margin: 4px 0 2px } .talk p { margin: 4px 0 }
+.opts { margin: 10px 0 18px; border-top: 1px solid #d9d5cc }
+.opts label { display: grid; grid-template-columns: 20px 110px 1fr auto; gap: 8px; align-items: center; padding: 8px 6px; border-bottom: 1px solid #d9d5cc; cursor: pointer }
+.opts label:has(:checked) { background: #f0ece3; font-weight: 700 } .opts input { accent-color: var(--team) } .opts span { color: #666; font-weight: 400 } .opts em { font-style: normal; font-size: 11px; color: #00704f; font-weight: 700 }
+table { width: 100%; border-collapse: collapse; white-space: nowrap }
+th { font-size: 11px; font-weight: 600; color: #777; text-align: right; padding: 4px 6px; border-bottom: 1px solid #d9d5cc } td { text-align: right; padding: 5px 6px; border-bottom: 1px solid #eeebe4 }
+.l { text-align: left } .w { color: #00704f; font-weight: 700 } .x { color: #c4102f; font-weight: 700 }
+tr.mine td { background: #f0ece3; font-weight: 700 }
+#rec { grid-template-columns: minmax(0, 1fr) 260px }
+.g80 td:nth-child(2) { font-weight: 800; font-size: 16px }
+@media (max-width: 900px) { #day { grid-template-columns: 160px minmax(0, 1fr) } #day .col:last-child { grid-column: 1 / -1; border-top: 1px solid #d9d5cc } .line { grid-template-columns: repeat(5, 1fr) } #rec { grid-template-columns: minmax(0, 1fr) } }
+
+.sc { overflow-x: auto; margin-bottom: 18px }
+.tabs { display: flex; padding: 0 20px; border-bottom: 1px solid #d9d5cc; background: #fff }
+.tabs button { font: inherit; font-size: 15px; background: none; border: 0; border-bottom: 3px solid transparent; padding: 10px 18px; cursor: pointer; color: #777 }
+.tabs button.on { border-bottom-color: var(--team); color: #1b1d22; font-weight: 800 }
+.pane { display: none; padding: 16px 20px } .pane.on { display: block }
+.narrow { max-width: 620px } .t { margin: 4px 0 } details { margin: -8px 0 18px } summary { cursor: pointer; color: var(--team); font-weight: 700; font-size: 12px; margin-bottom: 4px }
+.go.sub { margin-left: auto; background: #fff; color: var(--team); border: 1px solid var(--team) }
+#p1 th, #p1 td { padding-left: 3px; padding-right: 3px; font-size: 12.5px }
+
+.bar { display: flex; align-items: center; gap: 12px; padding: 12px 20px 8px } .bar button { font: inherit; border: 1px solid #d9d5cc; background: #fff; border-radius: 3px; padding: 2px 12px; cursor: pointer } .bar b { font-size: 16px } .bar .key { margin-left: auto; font-size: 12px; color: #777 }
+.cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); margin: 0 20px; border-left: 1px solid #d9d5cc; border-top: 1px solid var(--team) }
+.cal > div { border-right: 1px solid #d9d5cc; border-bottom: 1px solid #d9d5cc }
+.cal .h { font-size: 11px; color: #777; padding: 2px 6px }
+.day { height: 76px; padding: 3px 6px; display: flex; flex-direction: column; line-height: 1.35; cursor: pointer }
+.day small { font-size: 11px; color: #999 } .day b { font-size: 14px } .day span { font-size: 12px } .day i { font-style: normal; font-size: 11px; color: #777 }
+.day.home { background: #f0ece3 } .day.none { cursor: default; background: none }
+.day.today { box-shadow: inset 0 0 0 2px var(--team) } .day.sel { background: var(--team); color: #fff } .day.sel * { color: #fff }
+.detail { margin: 14px 20px }
+.go.sub { margin-left: auto; background: #fff; color: var(--team); border: 1px solid var(--team) }
+
+.tabs { display: flex; padding: 0 20px; border-bottom: 1px solid #d9d5cc; background: #fff } .tabs button { font: inherit; font-size: 15px; background: none; border: 0; border-bottom: 3px solid transparent; padding: 10px 18px; cursor: pointer; color: #777 } .tabs button.on { border-bottom-color: var(--team); color: #1b1d22; font-weight: 800 }
+.tabs label { margin-left: 8px; align-self: center; font-size: 12px; color: #777 } .tabs label:first-of-type { margin-left: auto } .tabs select { font: inherit; margin-left: 4px }
+.pane { display: none; padding: 16px 20px } .pane.on { display: block }
+.three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 20px } a { text-decoration: underline; cursor: pointer } .note { font-size: 12px; color: #777; margin-top: 3px } .post { margin-top: 22px; max-width: 640px }
+.arms { display: none; margin-bottom: 10px } .arms button { font: inherit; border: 1px solid #d9d5cc; background: #fff; padding: 2px 14px; cursor: pointer } .arms button.on { background: var(--team); border-color: var(--team); color: #fff }
+
+.l2 th { text-align: left } .l2 td { text-align: left }
+</style></head><body><div id="app"><aside>
+  <div class="me"><b>33 김도윤</b><span>유격수 · 19세<br><span id="org">파드리스</span> 산하 싱글A</span></div>
+  <button >하루</button><button>일정</button><button data-s="rec">기록</button><button>순위</button><button>선수단</button><button class="on" style="opacity:1;font-weight:700">이적시장</button><button>에이전트</button><button>소식함</button><button>설정</button>
+  <div class="demo">색 바꿔 보기<br><i data-c="#4a2f1d" data-n="파드리스" style="background:#4a2f1d"></i><i data-c="#bd3039" data-n="레드삭스" style="background:#bd3039"></i><i data-c="#005a9c" data-n="다저스" style="background:#005a9c"></i><i data-c="#0c2340" data-n="양키스" style="background:#0c2340"></i><i data-c="#003831" data-n="애슬레틱스" style="background:#003831"></i></div>
+</aside>
+<main style="min-width:0"><header><span class="d">2027. 5. 14.</span><span class="g">vs <b>에인절스 산하</b> · 홈 · 18°C</span><button class="go sub">하루로</button></header><div class="tabs"><button class="on" data-p="p1">FA 시장</button><button data-p="p2">구단 연봉</button></div><div class="pane on" id="p1"><table><tr><th class="l">이름</th><th>포지션</th><th>나이</th><th>종합</th><th>희망 연봉</th><th>원 소속</th><th>계약 팀</th></tr><tr><td class="l">J. Alvarez</td><td>투수</td><td>30</td><td>68</td><td>1,800만 달러</td><td>양키스</td><td>다저스</td></tr><tr><td class="l">M. Sutton</td><td>우익수</td><td>32</td><td>65</td><td>1,450만 달러</td><td>컵스</td><td>미계약</td></tr><tr><td class="l">R. Bautista</td><td>유격수</td><td>28</td><td>63</td><td>1,200만 달러</td><td>-</td><td>파드리스</td></tr><tr><td class="l">D. Holt</td><td>포수</td><td>33</td><td>57</td><td>600만 달러</td><td>메츠</td><td>미계약</td></tr></table></div><div class="pane" id="p2"><table><tr><th class="l">팀</th><th>총액</th><th>예산</th><th>사치세</th><th>여유</th></tr><tr><td class="l">다저스</td><td>32,400만</td><td>33,200만</td><td>2,900만</td><td>800만</td></tr><tr><td class="l">양키스</td><td>30,100만</td><td>33,000만</td><td>1,900만</td><td>2,900만</td></tr><tr><td class="l">필리스</td><td>24,800만</td><td>25,600만</td><td>120만</td><td>800만</td></tr><tr class="mine"><td class="l">★ 파드리스</td><td>19,900만</td><td>20,900만</td><td>0</td><td>1,000만</td></tr><tr><td class="l">말린스</td><td>9,800만</td><td>11,400만</td><td>0</td><td>1,600만</td></tr></table></div></main></div>
+<script>(() => { [...document.querySelectorAll('aside button')].forEach((b) => { const f = {"하루":"day.html","기록":"records.html","일정":"schedule.html","순위":"standings.html","선수단":"roster.html","이적시장":"market.html","에이전트":"agent.html"}[b.textContent]; if (f) b.onclick = () => { location.href = f } });
+document.querySelector('.go.sub').onclick = () => location.href = 'day.html';
+for (const i of document.querySelectorAll('.demo i')) i.onclick = () => document.body.style.setProperty('--team', i.dataset.c);
+for (const b of document.querySelectorAll('.tabs [data-p]')) b.onclick = () => { document.querySelectorAll('.tabs [data-p]').forEach((x) => x.classList.toggle('on', x === b)); document.querySelectorAll('.pane').forEach((x) => x.classList.toggle('on', x.id === b.dataset.p)) }; })()</script><script>[...document.querySelectorAll('aside button')].forEach((b) => { const f = { 소식함: 'inbox.html', 설정: 'settings.html' }[b.textContent]; if (f) b.onclick = () => { location.href = f } })</script></body></html>

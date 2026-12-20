@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<title>미국 야구 생활 종료 — 예시</title>
+<style>
+:root{--c:#005a9c}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.6 Pretendard,"Malgun Gothic",sans-serif;color:#1b1f24;background:#fff}
+button{font:inherit;cursor:pointer;border:1px solid #9aa3ad;background:#fff;padding:7px 16px}
+button.main{background:var(--c);border-color:var(--c);color:#fff}
+section{display:none;min-height:100vh}
+section.on{display:block}
+.dark{background:var(--c);color:#fff}
+.dark.on{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px}
+.dark button{border-color:#fff;background:transparent;color:#fff}
+.dark button.main{background:#fff;color:var(--c)}
+h1{font-size:28px;margin:0 0 8px}
+.sub{opacity:.8;margin:0 0 28px}
+#card{height:300px;display:flex;flex-direction:column;justify-content:center}
+#card>*{animation:fade 3.5s both}
+#card .k{font-size:20px;opacity:.85}
+#card .n{font-size:64px;font-weight:700;line-height:1.3;animation-delay:.3s}
+#card .d{animation-delay:.6s}
+.u{display:grid;grid-template-columns:6px 150px auto;gap:10px;text-align:left;margin:3px auto;width:max-content}
+.u i{outline:1px solid #fff}
+@keyframes fade{0%{opacity:0;transform:translateY(8px)}20%,80%{opacity:1;transform:none}100%{opacity:0}}
+@media (prefers-reduced-motion:reduce){#card>*{animation:none}}
+.page{max-width:760px;margin:0 auto;padding:32px 20px}
+.page h2{font-size:15px;border-bottom:2px solid var(--c);padding-bottom:4px;margin:28px 0 0}
+.opt{display:grid;grid-template-columns:140px 1fr;gap:12px;width:100%;text-align:left;border:0;border-bottom:1px solid #dde1e6;padding:12px 4px}
+.opt[aria-pressed=true]{background:#eef4fa;box-shadow:inset 4px 0 var(--c)}
+.opt b{color:var(--c)}
+.leagues{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));column-gap:16px}
+.leagues .opt{grid-template-columns:1fr auto}
+.leagues .opt span{opacity:.6}
+.bar{display:flex;gap:8px;justify-content:flex-end;margin-top:24px}
+.head{border-top:8px solid var(--c);padding-top:14px}
+.head h1{font-size:26px;margin:0}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{border-bottom:1px solid #dde1e6;padding:4px 6px;text-align:right;white-space:nowrap}
+th:first-child,td:first-child,.l td,.l th,th.l{text-align:left}
+.scroll{overflow-x:auto}
+.sheet{padding:20px}
+.sheet h2{margin-top:18px}
+.top{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
+.top b{color:var(--c);font-size:18px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));column-gap:24px}
+td i{display:inline-block;width:5px;height:12px;margin-right:6px}
+.sheet .bar{margin-top:8px}
+</style>
+</head>
+<body>
+
+<section class="dark on" id="s1">
+  <h1>미국에서의 야구가 끝났습니다</h1>
+  <p class="sub">2041년 11월 · 36세 · 부르는 팀이 없었습니다</p>
+  <button class="main" onclick="play()">커리어 돌아보기</button>
+</section>
+
+<section class="dark" id="s2">
+  <div id="card"></div>
+  <button onclick="go('s3')">건너뛰기</button>
+</section>
+
+<section id="s3">
+  <div class="page">
+    <h1>이제 어떻게 할까요?</h1>
+    <h2>은퇴</h2>
+    <button class="opt" data-t="지도자 전향" data-m="배운 것을 이제 가르칩니다."><b>지도자 전향</b><span>배운 것을 이제 가르칩니다.</span></button>
+    <button class="opt" data-t="프런트 전향" data-m="유니폼을 벗고 구단을 만드는 일을 시작합니다."><b>프런트 전향</b><span>유니폼을 벗고 구단을 만드는 일을 시작합니다.</span></button>
+    <button class="opt" data-t="제2의 커리어" data-m="야구 밖에서 다음 인생을 시작합니다."><b>제2의 커리어</b><span>야구 밖에서 다음 인생을 시작합니다.</span></button>
+    <h2>타국 리그 도전</h2>
+    <div class="leagues">
+      <button class="opt" data-t="한국 KBO 도전" data-m="한국에서 야구를 이어 갑니다."><b>한국</b><span>KBO</span></button>
+      <button class="opt" data-t="일본 NPB 도전" data-m="일본에서 야구를 이어 갑니다."><b>일본</b><span>NPB</span></button>
+      <button class="opt" data-t="대만 CPBL 도전" data-m="대만에서 야구를 이어 갑니다."><b>대만</b><span>CPBL</span></button>
+      <button class="opt" data-t="멕시코 LMB 도전" data-m="멕시코에서 야구를 이어 갑니다."><b>멕시코</b><span>LMB</span></button>
+      <button class="opt" data-t="도미니카공화국 LIDOM 도전" data-m="도미니카공화국에서 야구를 이어 갑니다."><b>도미니카공화국</b><span>LIDOM</span></button>
+      <button class="opt" data-t="베네수엘라 LVBP 도전" data-m="베네수엘라에서 야구를 이어 갑니다."><b>베네수엘라</b><span>LVBP</span></button>
+      <button class="opt" data-t="푸에르토리코 LBPRC 도전" data-m="푸에르토리코에서 야구를 이어 갑니다."><b>푸에르토리코</b><span>LBPRC</span></button>
+      <button class="opt" data-t="쿠바 SNB 도전" data-m="쿠바에서 야구를 이어 갑니다."><b>쿠바</b><span>SNB</span></button>
+      <button class="opt" data-t="캐나다 CBL 도전" data-m="캐나다에서 야구를 이어 갑니다."><b>캐나다</b><span>CBL</span></button>
+    </div>
+    <div class="bar"><button class="main" id="ok" disabled onclick="go('s4')">이 길로 정하기</button></div>
+  </div>
+</section>
+
+<section id="s4">
+  <div class="page sheet">
+    <div class="head">
+      <div class="top"><h1>김한결 <small>#27 · 우익수 · 대한민국</small></h1><b id="path"></b></div>
+      <div>2023–2041 · 19세부터 37세까지 · <span id="msg"></span></div>
+    </div>
+    <h2>MLB 통산</h2>
+    <table>
+      <tr><th>경기</th><th>타율</th><th>안타</th><th>홈런</th><th>타점</th><th>도루</th><th>OPS</th><th>WAR</th></tr>
+      <tr><td>1,104</td><td>.278</td><td>1,087</td><td>162</td><td>598</td><td>94</td><td>.821</td><td>24.6</td></tr>
+    </table>
+    <h2>입었던 유니폼</h2>
+    <table>
+      <tr><th>구단</th><th>기간</th><th>경기</th><th>타율</th><th>홈런</th><th>타점</th><th>OPS</th></tr>
+      <tr><td><i style="background:#fd5a1e"></i>샌프란시스코</td><td>2023–2031</td><td>412</td><td>.271</td><td>58</td><td>213</td><td>.801</td></tr>
+      <tr><td><i style="background:#005a9c"></i>로스앤젤레스 D</td><td>2032–2041</td><td>692</td><td>.282</td><td>104</td><td>385</td><td>.833</td></tr>
+    </table>
+    <div class="two">
+      <div>
+        <h2>수상 · 대표팀</h2>
+        <table class="l">
+          <tr><td>월드시리즈 우승 1회</td></tr><tr><td>올스타 3회</td></tr><tr><td>실버슬러거 1회</td></tr>
+          <tr><td>2029 WBC 준우승</td></tr><tr><td>2031 프리미어12 4위</td></tr>
+        </table>
+      </div>
+      <div>
+        <h2>걸어온 길</h2>
+        <table class="l">
+          <tr><td>2023</td><td>1라운드 14순위 입단</td></tr><tr><td>2028</td><td>MLB 데뷔</td></tr><tr><td>2031</td><td>첫 올스타</td></tr>
+          <tr><td>2034</td><td>6년 $96M 계약</td></tr><tr><td>2038</td><td>월드시리즈 우승</td></tr><tr><td>2041</td><td>미국 생활 마침</td></tr>
+        </table>
+      </div>
+    </div>
+    <p>선수 생활로 번 돈 $128.4M</p>
+    <div class="bar"><button onclick="alert('예시에서는 동작하지 않습니다. 게임에서는 이 한 장을 PNG 파일로 내려받습니다.')">이미지로 저장</button><button class="main" onclick="go('s1')">처음으로</button></div>
+  </div>
+</section>
+
+<script>
+const cards=[['첫 입단','19세','2023년 · 샌프란시스코<br>1라운드 전체 14순위 지명'],['MLB 데뷔까지','5년','2028년 · 24세 · 샌프란시스코'],['최고의 해','2033','타율 .301 · 32홈런 · 101타점'],['수상','월드시리즈 우승','올스타 3회 · 실버슬러거 1회'],['대한민국 대표팀','준우승','2029 WBC · 2031 프리미어12'],['입었던 유니폼','2개',"<div class=\"u\"><i style=\"background:#fd5a1e\"></i><span>샌프란시스코</span><span>2023–2031</span></div><div class=\"u\"><i style=\"background:#005a9c\"></i><span>로스앤젤레스 D</span><span>2032–2041</span></div>"],['MLB 통산','1,104경기','1,087안타 · 162홈런 · 598타점'],['미국에서의 시간','19년','수고했습니다.']]
+const $=id=>document.getElementById(id)
+let timer
+function go(id){clearInterval(timer);document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id===id));scrollTo(0,0)}
+function show(i){$('card').innerHTML=`<div class="k">${cards[i][0]}</div><div class="n">${cards[i][1]}</div><div class="d">${cards[i][2]}</div>`}
+function play(){go('s2');let i=0;show(0);timer=setInterval(()=>++i<cards.length?show(i):go('s3'),3500)}
+document.querySelectorAll('.opt').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('.opt').forEach(o=>o.setAttribute('aria-pressed',o===b))
+  $('ok').disabled=false;$('path').textContent=b.dataset.t;$('msg').textContent=b.dataset.m
+})
+</script>
+</body>
+</html>
