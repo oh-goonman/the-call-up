@@ -109,11 +109,12 @@ export const ruleDecisions: Decisions = {
     const n = midpointDays(injury)
     return { recoveryDays: n, line: lines.medical(injury.name, n, day) }
   },
-  async front({ player, level, perfBonus, day = 0 }) {
+  async front({ player, level, perfBonus, age, day = 0 }) {
     const score = overall(player) + perfBonus
     const i = LEVELS.indexOf(level)
     if (level !== 'MLB' && score + EPS >= LEVEL_MEAN[LEVELS[i + 1]] - 2) return { move: 'promote', line: lines.front('promote', day) }
-    if (level !== 'ROK' && score + EPS < LEVEL_MEAN[level] - 8) return { move: 'demote', line: lines.front('demote', day) }
+    const patience = age <= 23 ? 11 : age >= 33 ? 5 : 8 // 유망주는 기다려 주고 베테랑은 빨리 판단한다
+    if (level !== 'ROK' && score + EPS < LEVEL_MEAN[level] - patience) return { move: 'demote', line: lines.front('demote', day) }
     return { move: 'hold', line: lines.front('hold', day) }
   },
   async positionAdvice({ candidates }) {

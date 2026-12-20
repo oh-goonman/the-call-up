@@ -1,3 +1,4 @@
+import { ruleDecisions } from '../../src/career/decisions'
 import { expect, test } from 'vitest'
 import { npcOf } from '../../src/npc/state'
 import { applyFront } from '../../src/career/offseason'
@@ -143,4 +144,14 @@ test('승격·강등 소식에는 실제 근거를 적는다', () => {
   playedLog(w, 80)
   applyFront(w, 'promote', '대사', (_k, t) => texts.push(t))
   expect(texts[0]).toContain('(근거: 능력치 평가)')
+})
+
+test('강등 기준은 나이에 따라 다르다: 23세 이하는 더 기다리고 33세 이상은 빨리 판단한다', async () => {
+  const player = newWorld(1).players[newWorld(1).me.playerId]
+  const move = async (age: number, score: number) => (await ruleDecisions.front({ player, level: 'MLB', perfBonus: score - overall(player), age, canTrade: false })).move
+  // 메이저 평균 52
+  for (const [age, limit] of [[23, 41], [24, 44], [32, 44], [33, 47]] as const) {
+    expect(await move(age, limit), `${age}세 ${limit}`).toBe('hold')
+    expect(await move(age, limit - 1), `${age}세 ${limit - 1}`).toBe('demote')
+  }
 })
