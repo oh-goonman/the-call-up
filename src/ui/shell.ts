@@ -4,7 +4,7 @@ import { eventGame, inEvent } from '../career/event-day'
 import type { World } from '../career/world'
 import { shownNumber } from '../career/numbers'
 import { h } from './dom'
-import { TEAM_COLOR } from './emblem'
+import { TEAM_ACCENT, TEAM_COLOR } from './emblem'
 import { dayHeader, saveSummary } from './format'
 import { posKo } from '../career/rules'
 
@@ -14,6 +14,9 @@ export const NO_TEAM_COLOR = '#0c2340'
 
 export const teamColor = (world: World | null): string =>
   !world || world.me.retired || world.me.freeAgent ? NO_TEAM_COLOR : TEAM_COLOR[world.me.teamId]
+
+export const teamAccent = (world: World | null): string =>
+  !world || world.me.retired || world.me.freeAgent ? '#fff' : TEAM_ACCENT[world.me.teamId]
 
 export function sideNav(world: World, tabs: HTMLElement[]): HTMLElement {
   const me = world.players[world.me.playerId]

@@ -3,12 +3,21 @@ import { h } from './dom'
 
 /** 자체 제작 엠블럼(구단 색 + 약자). 실제 구단 로고는 상표라 쓰지 않는다. 흰 글자가 읽히는 진한 색만. */
 export const TEAM_COLOR: Record<string, string> = {
-  BAL: '#c2410c', BOS: '#bd3039', NYY: '#0c2340', TB: '#092c5c', TOR: '#134a8e',
-  CWS: '#27251f', CLE: '#00385d', DET: '#0c2c56', KC: '#004687', MIN: '#002b5c',
-  ATH: '#003831', HOU: '#b45309', LAA: '#ba0021', SEA: '#005c5c', TEX: '#003278',
-  ATL: '#ce1141', MIA: '#0077a8', NYM: '#002d72', PHI: '#c8102e', WSH: '#ab0003',
-  CHC: '#0e3386', CIN: '#a50f1e', MIL: '#12284b', PIT: '#5c4400', STL: '#9e1b32',
-  ARI: '#8c1d2e', COL: '#33006f', LAD: '#005a9c', SD: '#4a2f1d', SF: '#b4400c',
+  BAL: '#c2410c', BOS: '#0c2340', NYY: '#0c2340', TB: '#092c5c', TOR: '#134a8e',
+  CWS: '#27251f', CLE: '#00385d', DET: '#0c2340', KC: '#004687', MIN: '#002b5c',
+  ATH: '#003831', HOU: '#002d62', LAA: '#ba0021', SEA: '#0c2c56', TEX: '#003278',
+  ATL: '#13274f', MIA: '#000000', NYM: '#002d72', PHI: '#e81828', WSH: '#ab0003',
+  CHC: '#0e3386', CIN: '#c6011f', MIL: '#12284b', PIT: '#27251f', STL: '#c41e3a',
+  ARI: '#a71930', COL: '#333366', LAD: '#005a9c', SD: '#2f241d', SF: '#b4400c',
+}
+/** 사이드바의 선택 막대와 구분선에 쓰는 구단 보조 색 */
+export const TEAM_ACCENT: Record<string, string> = {
+  BAL: '#000000', BOS: '#bd3039', NYY: '#c4ced4', TB: '#8fbce6', TOR: '#e8291c',
+  CWS: '#c4ced4', CLE: '#e50022', DET: '#fa4616', KC: '#bd9b60', MIN: '#cfab7a',
+  ATH: '#efb21e', HOU: '#eb6e1f', LAA: '#c4ced4', SEA: '#c4ced4', TEX: '#c0111f',
+  ATL: '#eaaa00', MIA: '#00a3e0', NYM: '#ff5910', PHI: '#002d72', WSH: '#14225a',
+  CHC: '#cc3433', CIN: '#000000', MIL: '#ffc52f', PIT: '#fdb827', STL: '#fedb00',
+  ARI: '#30ced8', COL: '#c4ced4', LAD: '#a5acaf', SD: '#ffc425', SF: '#27251f',
 }
 
 const NATION_COLOR: Record<Nationality, string> = {

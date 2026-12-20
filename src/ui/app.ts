@@ -25,7 +25,7 @@ import { renderRoster } from './screens/roster'
 import { renderRecords } from './screens/records'
 import { renderSettings } from './screens/settings'
 import { renderStart } from './screens/start'
-import { sideNav, teamColor, topBar } from './shell'
+import { sideNav, teamAccent, teamColor, topBar } from './shell'
 import { hideTip, installTips } from './tooltip'
 import { TOUR, tourBox } from './tour'
 
@@ -63,6 +63,7 @@ export function mountApp(root: HTMLElement, store: KeyValueStore): void {
     const touring = !!world?.me.tour && !['start', 'onboard', 'create'].includes(ui.screen), step = ui.tour ?? 0
     if (touring) ui.screen = TOUR[step].screen
     globalThis.document?.documentElement.style.setProperty('--team', teamColor(['start', 'onboard', 'create'].includes(ui.screen) ? null : world))
+    globalThis.document?.documentElement.style.setProperty('--accent', teamAccent(['start', 'onboard', 'create'].includes(ui.screen) ? null : world))
     if (world?.me.retired && !['start', 'onboard', 'create', 'settings'].includes(ui.screen)) root.append(renderEnd(ctx)) // 끝난 저장은 메뉴 없이 마무리 화면만
     else if (ui.screen === 'start') root.append(...renderStart(ctx))
     else if (ui.screen === 'onboard') root.append(...renderOnboard(ctx))

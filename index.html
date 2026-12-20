@@ -10,7 +10,7 @@
       :root {
         color-scheme: light;
         /* --team은 소속 구단 색(shell.ts). --blue-*는 그 색의 옅고 진한 단계다 */
-        --team: #0c2340;
+        --team: #0c2340; --accent: #fff;
         --blue-50: color-mix(in srgb, var(--team) 7%, #fff); --blue-100: color-mix(in srgb, var(--team) 14%, #fff); --blue-200: color-mix(in srgb, var(--team) 35%, #fff);
         --blue-500: var(--team); --blue-600: var(--team); --blue-700: var(--team);
         --gray-50: #f5f3ee; --gray-100: #eeebe4; --gray-200: #d9d5cc; --gray-400: #b4bbcb; --gray-600: #4d5666; --gray-800: #354153; --gray-1000: #141a24;
@@ -27,11 +27,11 @@
       p { margin: 8px 0 }
 
       nav { display: flex; flex-wrap: wrap; background: var(--team); color: #fff }
-      nav .me { flex: 1 0 100%; display: flex; flex-wrap: wrap; gap: 0 12px; align-items: baseline; padding: 10px 14px; border-bottom: 1px solid rgb(255 255 255 / .2) }
+      nav .me { flex: 1 0 100%; display: flex; flex-wrap: wrap; gap: 0 12px; align-items: baseline; padding: 10px 14px; border-bottom: 2px solid var(--accent) }
       nav .me b { font-size: 18px } nav .me span { font-size: 13px; line-height: 20px; opacity: .8 }
       nav .tab { flex: 1 0 auto; background: none; border: 0; border-bottom: 3px solid transparent; border-radius: 0; padding: 8px 6px; margin: 0; font-size: 14px; color: #fff; white-space: nowrap }
       nav .tab:disabled { background: none; color: #fff; opacity: .6 }
-      nav .tab.on { border-color: #fff; background: rgb(0 0 0 / .25); font-weight: 700 }
+      nav .tab.on { border-color: var(--accent); background: rgb(0 0 0 / .25); font-weight: 700 }
       /* 상단 줄 */
       header.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; min-height: 56px; padding: 6px 16px; border-bottom: 2px solid var(--team) }
       header.bar b { font-size: 18px; color: var(--gray-1000) } header.bar span { color: var(--gray-600) } header.bar button { margin-left: auto }

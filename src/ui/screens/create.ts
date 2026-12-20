@@ -9,7 +9,7 @@ import { LEVEL_NAME_KO, CREATABLE_NATIONS, TEAMS, type Nationality, teamById } f
 import type { Position } from '../../sim/types'
 import type { Ctx } from '../app'
 import { h, table } from '../dom'
-import { TEAM_COLOR } from '../emblem'
+import { TEAM_ACCENT, TEAM_COLOR } from '../emblem'
 import { introNav, navStep } from '../shell'
 import { dropdown } from '../dropdown'
 import { stepper } from '../stepper'
@@ -84,7 +84,7 @@ export function renderCreate(ctx: Ctx): HTMLElement[] {
     const list = offers()
     if (!list.length) return []
     // 구단을 고르면 화면 색이 그 구단 색이 된다
-    if (list.some(o => o.teamId === d.teamId)) globalThis.document?.documentElement.style.setProperty('--team', TEAM_COLOR[d.teamId!])
+    if (list.some(o => o.teamId === d.teamId)) for (const [k, v] of [['--team', TEAM_COLOR], ['--accent', TEAM_ACCENT]] as const) globalThis.document?.documentElement.style.setProperty(k, v[d.teamId!])
     return [h('h3', {}, list.some(o => o.teamId === d.teamId) ? '입단 제안' : '입단 제안 · 입단할 구단을 고르세요'), h('div', { className: 'offers' }, ...list.map(o =>
       h('button', { 'aria-pressed': String(o.teamId === d.teamId), onclick: () => { d.teamId = o.teamId; ctx.say('') } },
         h('strong', {}, teamById(o.teamId).nameKo),
