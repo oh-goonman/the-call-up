@@ -276,6 +276,11 @@ class GameSim {
     if (batter) this.bl(batter).rbi++
     this.pl(resp).r++
     if (this.h.errorPlay || onError.has(runner.id) || this.h.outs + this.h.errs >= 3) bump(this.pl(resp), 'ur')
+    // 남긴 주자가 동점·역전 득점이면 그 투수는 리드를 지키지 못한 것이다(홀드 없음)
+    if ((this.diff() === 0 || this.diff() === 1) && resp.id !== f.pitcher.id) {
+      const left = f.used.find(x => x.p.id === resp.id)
+      if (left) left.leftAhead = false
+    }
     if (this.diff() === 0) {
       this.winner = this.loser = null
       const x = f.used.at(-1)!
@@ -681,18 +686,17 @@ class GameSim {
     const starter = s.used[0].p, last = s.used.at(-1)!
     if (pl(starter).outs >= 18 && earnedRuns(pl(starter)) <= 3) pl(starter).qs = 1
     if (s.used.length === 1 && !this.input.resume) { pl(starter).cg = 1; if (other.runs === 0) pl(starter).sho = 1 }
+    // 홀드는 팀이 져도 남는다. 패전을 안은 투수는 리드를 지키지 못한 것이다
+    for (const x of s.used.slice(1, -1)) if (saveSituation(x) && x.leftAhead && pl(x.p).outs > 0 && x.p.id !== this.loser) pl(x.p).hld = 1
     if (s.runs < other.runs) { this.credit(this.loser!, 'l'); return }
     // 선발은 5이닝(7이닝 경기는 4이닝)을 채워야 승리. 못 채우면 가장 오래 던진 구원 투수
     const won = this.winner === starter.id && pl(starter).outs < (reg === 9 ? 15 : 12) && s.used.length > 1
       ? s.used.slice(1).reduce((a, x) => (pl(x.p).outs > pl(a.p).outs ? x : a)).p.id : this.winner!
     this.winner = won
     this.credit(won, 'w')
-    for (const x of s.used.slice(1)) {
-      const l = pl(x.p)
-      if (x.p.id === won || l.outs === 0) continue
-      if (x === last) { if (x.lead > 0 && ((x.lead <= 3 && l.outs >= 3) || x.lead <= x.runners + 2 || l.outs >= 9)) l.sv = 1 }
-      else if (saveSituation(x) && x.leftAhead) l.hld = 1
-    }
+    for (const x of s.used) if (x.p.id === won) pl(x.p).hld = 0 // 구원승에는 홀드가 없다
+    const l = pl(last.p), x = last
+    if (s.used.length > 1 && last.p.id !== won && l.outs > 0 && x.lead > 0 && ((x.lead <= 3 && l.outs >= 3) || x.lead <= x.runners + 2 || l.outs >= 9)) l.sv = 1
   }
 
   run(): GameResult {

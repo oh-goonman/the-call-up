@@ -5,7 +5,7 @@ import { indoor, makeSide } from './fixtures'
 
 test('승·패·세이브·홀드·완투·완봉 판정은 MLB 규칙을 지킨다', () => {
   const r = createRng(5)
-  const seen = { sv: 0, hld: 0, cg: 0, sho: 0 }
+  const seen = { sv: 0, hld: 0, cg: 0, sho: 0, lostHld: 0 }
   for (let i = 0; i < 2000; i++) {
     const home = makeSide(r, 'LAD'), away = makeSide(r, 'SF')
     // 완투·완봉은 드물어 뒤 절반은 선발을 오래 끌고 간다
@@ -23,7 +23,15 @@ test('승·패·세이브·홀드·완투·완봉 판정은 MLB 규칙을 지킨
       if (l.sho) expect([l.cg, l.r]).toEqual([1, 0])
       seen.sv += l.sv; seen.hld += l.hld; seen.cg += l.cg; seen.sho += l.sho
     }
+    seen.lostHld += lose.reduce((a, l) => a + l.hld, 0) // 홀드는 팀이 져도 남는다
     for (const team of [win, lose]) if (team.some(l => l.cg)) expect(team).toHaveLength(1)
   }
   for (const n of Object.values(seen)) expect(n).toBeGreaterThan(0)
+})
+
+test('남긴 주자가 동점·역전 득점을 하면 홀드를 받지 못한다', () => {
+  for (const [seed, id] of [[38, 'rkagneer'], [39, 'cxj6n63w'], [93, '7vdl1tc0']] as const) {
+    const r = createRng(seed), home = makeSide(r, 'LAD'), away = makeSide(r, 'SF')
+    expect(simulateGame({ home, away, weather: indoor, postseason: false }, r).pitching[id].hld).toBe(0)
+  }
 })
