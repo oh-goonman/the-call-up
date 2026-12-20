@@ -102,6 +102,7 @@ describe('트레이드 거부권', () => {
     expect(respondTrade(s.w, false)).toBe(false)
     expect(npcOf(s.w, 'front').trust).toBe(t0)
     expect(s.w.news.at(-1)!.text).toContain('무산')
+    expect(s.w.news.at(-1)!.kind).toBeUndefined() // 성사되지 않은 트레이드는 이적시장에 싣지 않는다
   })
   it('다른 경로로 이적하면 보류가 사라진다, 은퇴해도 사라진다', () => {
     const a = held()

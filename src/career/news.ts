@@ -116,13 +116,16 @@ export function postSeasonResult(world: World): void {
   })
 }
 
-/** 내 선수의 일을 소식과 이벤트로 함께 남기는 함수. 트레이드·DFA·동의 요청은 이적 소식, 기사는 쓴 기자를 적는다 */
-export type Note = (kind: CareerEvent['kind'], text: string, from?: CareerEvent['from'], veto?: true) => void
-export const noteInto = (world: World, events: CareerEvent[]): Note => (kind: CareerEvent['kind'], text: string, from?: CareerEvent['from'], veto?: true): void => {
-  const news = moveNews(world, kind, text), bio = veto ? undefined : bioOf(world, kind, text), moved = kind === 'trade' || kind === 'dfa' || !!veto
+/** 내 선수의 일을 소식과 이벤트로 함께 남기는 함수. 트레이드·DFA는 이적 소식(동의 요청은 일정에서만 보여 준다), 기사는 쓴 기자를 적는다 */
+/** official은 이적시장에 싣는 공식 문구. text는 일정에서 그대로 보여 주는 통보다 */
+export type Official = { text: string; refs?: Record<string, string> }
+export type Note = (kind: CareerEvent['kind'], text: string, from?: CareerEvent['from'], veto?: true, official?: Official) => void
+export const noteInto = (world: World, events: CareerEvent[]): Note => (kind: CareerEvent['kind'], text: string, from?: CareerEvent['from'], veto?: true, official?: Official): void => {
+  const news = official?.text ?? moveNews(world, kind, text), bio = veto ? undefined : bioOf(world, kind, text), moved = kind === 'trade' || kind === 'dfa'
   addNews(world, news, moved ? 'transfer' : from === 'media' ? 'media' : kind === 'recovered' ? 'mine' : undefined, !veto && isTurning(kind), {
     ...(moved ? { tag: kind === 'dfa' ? 'DFA' : '트레이드' } : kind === 'recovered' ? fromRole(world, 'medical') : undefined),
     ...(bio !== undefined && { bio }),
+    ...(official?.refs && { refs: official.refs }),
   })
   if (from === 'media') world.news.at(-1)!.by = { name: npcOf(world, 'media').name, team: world.me.teamId }
   events.push({ kind, text, from, ...(veto && { veto }), ...(news !== text && { news }) })

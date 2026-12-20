@@ -85,11 +85,14 @@ export function resolveWaivers(world: World, o: { all?: boolean } = {}): { claim
 /** resolveWaivers 뒤 내 선수가 청구·아웃라이트됐으면 소식을 남긴다(시즌 중·비시즌 공용). */
 export function settleWaivers(world: World, note: Note, o: { all?: boolean } = {}): void {
   const st = world.status[world.me.playerId], again = st.outrighted
+  const from = world.me.teamId, name = world.players[world.me.playerId].name, club = (t: string) => teamDisplayName(t, 'MLB')
   const wv = resolveWaivers(world, o)
   const mine = wv.traded.find(c => c.id === world.me.playerId)
-  if (mine) { world.me.setback = 'waiver'; note('trade', `DFA 대기 중에 다른 구단으로 트레이드됐습니다 (반대급부: ${world.players[mine.back].name})`, 'front') }
+  if (mine) { world.me.setback = 'waiver'; note('trade', `DFA 대기 중에 다른 구단으로 트레이드됐습니다 (반대급부: ${world.players[mine.back].name})`, 'front', undefined,
+    { text: `DFA 트레이드 ${club(from)} ↔ ${club(mine.to)}: ${name} ↔ ${world.players[mine.back].name}`, refs: refsOf(world, [mine.back]) }) }
   if (wv.claimed.some(c => c.id === world.me.playerId) || wv.outrighted.includes(world.me.playerId)) world.me.setback = 'waiver'
-  if (wv.claimed.some(c => c.id === world.me.playerId)) note('trade', '웨이버 청구로 다른 구단으로 옮겼습니다', 'front')
+  const taken = wv.claimed.find(c => c.id === world.me.playerId)
+  if (taken) note('trade', '웨이버 청구로 다른 구단으로 옮겼습니다', 'front', undefined, { text: `웨이버 영입: ${club(from)} → ${club(taken.to)} — ${name}` })
   if (!wv.outrighted.includes(world.me.playerId)) return
   note('demotion', '아웃라이트로 40인 명단에서 제외됐습니다', 'front')
   if (!world.me.retired && (again || serviceYears(st) >= OUTRIGHT_REFUSE_SERVICE)) {

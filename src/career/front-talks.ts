@@ -48,9 +48,9 @@ export function pursueTrade(world: World, note: Parameters<typeof applyFront>[3]
   if (!req) return
   if (req.club !== clubKey(me.teamId, me.level) || absDay(world) > req.until) { delete me.tradeRequest; return }
   if (world.dayIndex % T.every !== T.weekday || roll(world, 'front.trade', world.dayIndex) >= T.tryP || !canTradeMe(world)) return
-  applyFront(world, 'trade', '', (kind, text, from, veto) => {
+  applyFront(world, 'trade', '', (kind, text, from, veto, official) => {
     if (kind === 'news') return
     delete me.tradeRequest // 거부권으로 보류돼도 요청은 끝난다
-    note(kind, text.trim(), from, veto) // 대사가 없어 끝에 빈칸이 남는다
+    note(kind, text.trim(), from, veto, official) // 대사가 없어 끝에 빈칸이 남는다
   })
 }

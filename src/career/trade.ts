@@ -13,7 +13,7 @@ import { NEG_TRUST_VETO, PICK_CONTEND_MULT, PICK_REBUILD_MULT, TRADE_DEADLINE, T
   PACKAGE_CHANCE, PROSPECT_BASE, RETAIN_MIN_SALARY_K, RETAIN_PCTS, PROSPECT_WEIGHT, PROSPECT_AGE_END, VETO_SERVICE, VETO_TEAM_YEARS } from './rules'
 import { dateOfDay } from './schedule'
 import { addNews, clubKey, clubOf, worldRng, type TradeSweet, type World } from './world'
-import { refsOf } from './news'
+import { refsOf, type Official } from './news'
 import { byId } from '../util'
 import { mlbPct } from './standings'
 
@@ -191,19 +191,19 @@ export function hasVeto(world: World): boolean {
   return !!st.contract?.noTrade || (serviceYears(st) >= VETO_SERVICE && world.year - world.me.teamSince >= VETO_TEAM_YEARS)
 }
 
-function moveByTrade(world: World, swapped: string, to: string, sweet?: Sweet): void {
+function moveByTrade(world: World, swapped: string, to: string, sweet?: Sweet): Official {
   const from = world.me.teamId
   leaving(world, world.me.playerId, from); leaving(world, swapped, to)
   const extra = sweet ? applySweet(world, from, to, world.me.playerId, sweet) : ''
   swapPlayers(world, world.me.playerId, swapped)
-  if (extra) addNews(world, `${teamDisplayName(from, 'MLB')} ↔ ${teamDisplayName(to, 'MLB')}: ${world.players[world.me.playerId].name} ↔ ${world.players[swapped].name}${extra}`,
-    'transfer', false, { tag: '트레이드', refs: refsOf(world, [world.me.playerId, swapped]) })
+  const official = { text: `${teamDisplayName(from, 'MLB')} ↔ ${teamDisplayName(to, 'MLB')}: ${world.players[world.me.playerId].name} ↔ ${world.players[swapped].name}${extra}`, refs: refsOf(world, [swapped]) }
   world.me.pendingConsent = null; world.me.pendingOffer = null
   retarget(world)
+  return official
 }
 
 /** 내 선수를 다른 구단 선수와 맞바꾼다. 거부권이 있으면 보류(pending). 창이 닫혔거나 내 선수가 IL·웨이버 대기면 null. */
-export function tradeMe(world: World): { to: string; swapped: string; pending?: true } | null {
+export function tradeMe(world: World): { to: string; swapped: string; pending?: true; official?: Official } | null {
   const id = world.me.playerId, me = world.players[id]
   if (!canTradeMe(world)) return null
   const k = clubOf(world, id), mine = world.me.teamId, lv = k.slice(k.lastIndexOf(':') + 1) as Level
@@ -227,8 +227,7 @@ export function tradeMe(world: World): { to: string; swapped: string; pending?: 
     }
     if (!b) continue
     if (hasVeto(world)) { world.me.pendingTrade = { to: y, swapped: b, ...(sweet && { sweet }) }; return { to: y, swapped: b, pending: true } }
-    moveByTrade(world, b, y, sweet)
-    return { to: y, swapped: b }
+    return { to: y, swapped: b, official: moveByTrade(world, b, y, sweet) }
   }
   return null
 }
@@ -243,12 +242,12 @@ export function respondTrade(world: World, accept: boolean): boolean {
     && idle(world, t.swapped) && world.status[t.swapped].injury === null && sameKind(world.players[id], world.players[t.swapped])
     && (t.sweet?.kind !== 'retain' || !world.status[id].contract?.retained)
   // 이미 무산된 트레이드는 거절해도 신뢰를 잃지 않는다
-  if (!ok) { addNews(world, '상황이 바뀌어 트레이드가 무산됐습니다', 'transfer', false, { tag: '트레이드' }); return false }
+  if (!ok) { addNews(world, '상황이 바뀌어 트레이드가 무산됐습니다'); return false }
   if (!accept) {
-    adjustTrust(world, 'front', NEG_TRUST_VETO); remember(world, 'front', '트레이드를 거부함'); addNews(world, '트레이드를 거부했습니다', 'transfer', false, { tag: '트레이드' })
+    adjustTrust(world, 'front', NEG_TRUST_VETO); remember(world, 'front', '트레이드를 거부함'); addNews(world, '트레이드를 거부했습니다')
     return false
   }
-  moveByTrade(world, t.swapped, t.to, t.sweet)
-  addNews(world, `${teamDisplayName(t.to, lv)}로 트레이드됐습니다. 동의했습니다`, 'transfer', true, { tag: '트레이드', bio: `${teamDisplayName(t.to, lv)}로 트레이드` })
+  const { text, refs } = moveByTrade(world, t.swapped, t.to, t.sweet)
+  addNews(world, text, 'transfer', true, { tag: '트레이드', refs, bio: `${teamDisplayName(t.to, lv)}로 트레이드` })
   return true
 }

@@ -29,7 +29,7 @@ test('상대가 더 좋은 선수를 내면 내 구단이 연봉 분담·현금 
     const t = tradeMe(w)
     if (!t) continue
     if (t.to !== y || t.swapped !== b) continue
-    const news = w.news.map(n => n.text).join('\n')
+    const news = t.official!.text
     if (/부담|현금/.test(news)) made++
     expect(w.me.playerId).toBe(me)
     expect(rosterProblems(w)).toEqual([])

@@ -143,7 +143,8 @@ export function reviewReason(world: World): Reason | null {
 /** 구단이 어떻게 왔는지에 맞춘 감독의 첫마디. 내 소식의 문구로 가른다 */
 function greeting(world: World): string {
   const recent = world.news.slice(-30).map(n => n.text)
-  if (recent.some(t => t.includes('로 트레이드됐습니다'))) return '먼 길 오느라 수고했습니다.'
+  const name = world.players[world.me.playerId].name
+  if (recent.some(t => t.includes(' ↔ ') && t.includes(name))) return '먼 길 오느라 수고했습니다.'
   if (recent.some(t => t.includes('계약했습니다') && t.includes(teamDisplayName(world.me.teamId, 'MLB')))) return '우리를 선택해 줘서 고맙습니다.'
   return '여기서 다시 시작합시다.'
 }

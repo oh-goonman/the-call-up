@@ -171,12 +171,12 @@ export function applyFront(world: World, move: 'promote' | 'demote' | 'hold' | '
       if (returnRule5(world, world.me.playerId)) note('demotion', world.me.teamId === from ? `룰5 의무를 채우지 못해 ${teamDisplayName(from, 'MLB')}로 돌아갑니다`
         : `룰5 웨이버에서 ${teamDisplayName(world.me.teamId, 'MLB')}가 데려갔습니다`, 'front')
     }
-    else if (c.reason === 'option') { dfa(world, world.me.teamId, world.me.playerId); note('dfa', `옵션이 남지 않아 40인에서 제외(DFA)됐습니다. ${line}`, 'front') }
+    else if (c.reason === 'option') { dfa(world, world.me.teamId, world.me.playerId); note('dfa', `옵션이 남지 않아 40인에서 제외(DFA)됐습니다. ${line}`, 'front', undefined, { text: `DFA: ${teamDisplayName(world.me.teamId, 'MLB')} — ${world.players[world.me.playerId].name}` }) }
     else if (!world.me.pendingConsent) { world.me.pendingConsent = { to: LEVELS[i - 1], reason: c.reason }; note('consent', '프런트가 마이너행을 요청합니다. 동의가 필요합니다', 'front') }
   } else if (move === 'trade' && !world.me.pendingTrade) {
     const t = tradeMe(world)
     if (t?.pending) note('consent', `${teamDisplayName(t.to, world.me.level)} 트레이드를 추진합니다. 거부권이 있어 동의가 필요합니다`, 'front', true)
-    else if (t) note('trade', `${teamDisplayName(t.to, world.me.level)}로 트레이드됐습니다. ${line}`, 'front')
+    else if (t) note('trade', `${teamDisplayName(t.to, world.me.level)}로 트레이드됐습니다. ${line}`, 'front', undefined, t.official)
     else note('news', '받겠다는 팀이 없습니다')
   }
 }
@@ -359,7 +359,7 @@ function noteRule5(world: World, note: Note, events: CareerEvent[]): void {
   const mine = world.me.teamId
   for (const { id, from, to } of runRule5(world)) {
     const name = world.players[id].name
-    if (id === world.me.playerId) note('trade', `룰5 지명: ${teamDisplayName(to, 'MLB')}로 옮깁니다`)
+    if (id === world.me.playerId) note('trade', `룰5 지명: ${teamDisplayName(to, 'MLB')}로 옮깁니다`, undefined, undefined, { text: `룰5 지명: ${teamDisplayName(from, 'MLB')} → ${teamDisplayName(to, 'MLB')} — ${name}` })
     else if (to === mine) { note('news', `룰5 지명 영입: ${name}`); tagTransfer(world, '룰5 지명'); notMine(events) }
     else if (from === mine) { note('news', `룰5 지명 이탈: ${name} (${teamDisplayName(to, 'MLB')})`); tagTransfer(world, '룰5 지명'); notMine(events) }
   }

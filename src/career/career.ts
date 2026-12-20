@@ -245,8 +245,8 @@ async function frontCheck(world: World, decisions: Decisions, free: boolean, not
   if (world.phase === 'season' && !free && world.dayIndex > 0 && world.dayIndex % GM_INTERVAL_DAYS === 0 && !status().il && !world.waivers.some(w => w.id === me.playerId)) {
     const p = player()
     const r = await decisions.front({ player: p, level: me.level, perfBonus: moveBonus(world), age: p.age, canTrade: canTradeMe(world), day: world.year + world.dayIndex })
-    applyFront(world, r.move === 'trade' && !frontTradeAllowed(world) ? 'hold' : r.move, r.line, (kind, text, from, veto) => {
-      note(kind, text, from, veto)
+    applyFront(world, r.move === 'trade' && !frontTradeAllowed(world) ? 'hold' : r.move, r.line, (kind, text, from, veto, official) => {
+      note(kind, text, from, veto, official)
       if (from !== 'front' || (kind !== 'promotion' && kind !== 'demotion' && kind !== 'dfa')) return
       // 옮긴 뒤에 불려서 대화의 club은 새 클럽이다. 대사는 따로 보여 주니 facts에서 뺀다
       const chat = queueChat(world, 'front.notice', text.replace(r.line, '').trim())

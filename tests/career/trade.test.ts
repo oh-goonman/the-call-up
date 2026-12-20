@@ -142,7 +142,7 @@ describe('tradeMe', () => {
   it('성사: 팀이 바뀌고 레벨은 그대로, 클럽과 일치, pending 해제', () => {
     const { w, y, lv, me, b } = meWorld()
     w.me.pendingConsent = { to: 'A', reason: 'clause' }
-    expect(tradeMe(w)).toEqual({ to: y, swapped: b })
+    expect(tradeMe(w)).toMatchObject({ to: y, swapped: b, official: { text: expect.stringContaining(' ↔ ') } })
     expect(w.me.teamId).toBe(y); expect(w.me.level).toBe(lv)
     expect(teamOf(w, me)).toBe(y); expect(w.me.pendingOffer).toBeNull(); expect(w.me.pendingConsent).toBeNull()
     expect(rosterProblems(w)).toEqual([])

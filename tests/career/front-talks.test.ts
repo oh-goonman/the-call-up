@@ -287,6 +287,13 @@ const pursue = (w: World) => {
   return notes
 }
 
+test('pursueTrade: 이적시장에 실을 문구는 A ↔ B: 내 선수 ↔ 상대 선수 형식이다', () => {
+  const w = requested(), name = w.players[w.me.playerId].name
+  const official: (string | undefined)[] = []
+  pursueTrade(w, (_kind, _text, _from, _veto, o) => official.push(o?.text))
+  expect(official).toEqual([expect.stringMatching(new RegExp(`^.+ ↔ .+: ${name} ↔ .+`))])
+})
+
 test('pursueTrade: 정해진 요일에 굴림이 통과한 날만 시도하고 성사되면 요청이 끝난다', () => {
   for (const day of [(w: World) => tradeDay(w) + 1, (w: World) => tradeDay(w, r => r >= 0.35)]) {
     const w = requested(day), team = w.me.teamId
