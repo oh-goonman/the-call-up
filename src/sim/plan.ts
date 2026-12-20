@@ -1,6 +1,9 @@
 import type { Player } from './types'
 import { isObj } from '../util'
 
+/** 클로저·셋업맨·중간계투·원포인트·스윙맨·롱릴리프·오프너·추격조·패전조 */
+export type PenRole = 'closer' | 'setup' | 'middle' | 'oneout' | 'swing' | 'long' | 'opener' | 'chase' | 'mopup'
+
 export type GamePlan = {
   stealAggression: number
   buntPolicy: 'none' | 'lateClose' | 'aggressive'
@@ -12,6 +15,8 @@ export type GamePlan = {
   setupIds: string[]
   longReliefIds: string[]
   bullpenOrder: string[]
+  roles?: Record<string, PenRole>   // 불펜 투수의 주간 보직. 없으면 위 목록으로만 고른다
+  openerId?: string                 // 오늘 선발 자리에서 한 이닝만 던지는 투수
   pinch: {
     fromInning: number
     maxRunDiff: number

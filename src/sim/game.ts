@@ -1,7 +1,7 @@
 import { pick, type Rng } from './rng'
 import { ELIGIBLE_SKILL, type BatterStyles, type BattedBallType, type FieldPosition, type PitcherStyles, type Player, type Position } from './types'
 import { BATTER_STYLES, DEFENSE_RUN, PITCHER_STYLES } from './styles'
-import type { GamePlan } from './plan'
+import type { GamePlan, PenRole } from './plan'
 import { resolvePa } from './pa'
 import type { Weather } from './weather'
 import type { Env } from './env'
@@ -105,6 +105,8 @@ const CHANCE_WEIGHTS: Record<BattedBallType, Partial<Record<FieldPosition, numbe
 const PINCH_MARGIN = 5
 /** 이어 던진 일수별로 구속·구위·무브먼트·제구에서 빠지는 값: 이틀째 2, 3일째 5 */
 const WORN = [0, 2, 5]
+/** 롱릴리프·스윙맨은 구원이어도 이만큼 던진다(다른 구원은 30구) */
+const BULK_PITCHES = 60
 
 type Side = {
   benchPh?: boolean
@@ -214,9 +216,10 @@ class GameSim {
   level(rating: number): number { return clamp(rating + this.shift, 0, 100) }
   legs(rating: number): number { return clamp(rating + this.shift * 0.6, 0, 100) } // 체력은 덜 맞춘다: 마이너 선발 이닝이 늘지 않게
   pitchLimit(s: Side): number {
-    const limit = s.isStarter ? Math.min(s.plan.starterPitchLimit, 110, 50 + this.legs(s.pitcher.pitch!.stamina) * 0.9) * this.starterScale : 30
+    const limit = s.isStarter ? Math.min(s.plan.starterPitchLimit, 110, 50 + this.legs(s.pitcher.pitch!.stamina) * 0.9) * this.starterScale : this.bulk(s) ? BULK_PITCHES : 30
     return Math.min(limit, this.input.pitchMax ?? limit)
   }
+  bulk(s: Side): boolean { const r = s.plan.roles?.[s.pitcher.id]; return r === 'long' || r === 'swing' }
   /** 쌩쌩한 투구 수를 넘긴 만큼 구속·구위·무브먼트·제구가 떨어진다 */
   tired(s: Side): number {
     const st = this.legs(s.pitcher.pitch!.stamina)
@@ -233,7 +236,13 @@ class GameSim {
       if (next) this.bringIn(f, next, ahead, runners)
       return
     }
-    const needsChange = f.mustPull || f.pitcherPitches >= this.pitchLimit(f) || (f.isStarter && f.pitcherRuns >= f.plan.starterRunLimit)
+    const roles = f.plan.roles, role = (p: Player): PenRole | undefined => roles?.[p.id]
+    const done = this.pl(f.pitcher) // 오프너는 한 이닝, 원포인트는 타자 한 명만 던지고 내려간다
+    const spent = (f.isStarter && f.plan.openerId === f.pitcher.id && done.outs >= 3) || (!f.isStarter && role(f.pitcher) === 'oneout' && done.bf >= 1)
+    // 접전 후반에 주자가 둘 이상 나가면 원포인트를 낸다(이미 한 타자 이상 상대한 구원 투수를 바꾼다)
+    const oneout = roles && !f.isStarter && done.bf >= 1 && role(f.pitcher) !== 'oneout' && inning >= reg - 2 && Math.abs(lead) <= 1 && runners >= 2
+      ? f.bullpen.find(p => role(p) === 'oneout' && !usedPitchers.has(p.id) && this.consec(p) < 2) : undefined
+    const needsChange = f.mustPull || spent || !!oneout || f.pitcherPitches >= this.pitchLimit(f) || (f.isStarter && f.pitcherRuns >= f.plan.starterRunLimit)
     if (!needsChange) return
     const avail = (id: string | null) => (id ? f.bullpen.find(p => p.id === id && !usedPitchers.has(p.id)) : undefined)
     /** 3일째인 투수는 3점 차 이내의 필승조·마무리만 낸다. 필승조는 이틀째인 투수보다 쉰 투수가 먼저다 */
@@ -241,11 +250,31 @@ class GameSim {
       const c = ids.map(avail).filter((p): p is Player => !!p && (this.consec(p) < 2 || (late && Math.abs(lead) <= 3)))
       return (late ? c.find(p => !this.consec(p)) : undefined) ?? c[0]
     }
-    let next: Player | undefined
-    if (inning >= reg && lead > 0 && lead <= 3) next = avail(f.plan.closerId)
-    if (!next && (inning === reg - 2 || inning === reg - 1) && lead > 0) next = choose(f.plan.setupIds, true)
-    if (!next && f.isStarter && inning <= 5 - early) next = choose(f.plan.longReliefIds)
-    if (!next) next = choose(f.plan.bullpenOrder.filter(id => id !== f.plan.closerId))
+    /** 보직 순서대로 투수를 찾는다. 같은 보직에서는 쉰 투수가 먼저다 */
+    const byRole = (order: PenRole[], late = false): Player | undefined => {
+      for (const r of order) {
+        const c = f.bullpen.filter(p => role(p) === r && !usedPitchers.has(p.id) && (this.consec(p) < 2 || (late && Math.abs(lead) <= 3)))
+        if (c.length) return late ? c.find(p => !this.consec(p)) ?? c[0] : c[0]
+      }
+      return undefined
+    }
+    const lateInn = inning >= reg - 3, save = inning >= reg && lead > 0 && lead <= 3, hold = (inning === reg - 2 || inning === reg - 1) && lead > 0
+    let next: Player | undefined = oneout
+    if (!next && roles) {
+      // 상황별 보직 순서. 마무리는 세이브 상황에만 나온다
+      if (save) next = byRole(['closer', 'setup', 'middle', 'chase'], true)
+      else if (hold) next = byRole(['setup', 'middle', 'chase', 'swing', 'long', 'mopup'], true)
+      else if (f.isStarter && inning <= 5 - early) next = byRole(['long', 'swing', 'middle', 'chase', 'mopup'])
+      else if (lateInn && Math.abs(lead) >= 4) next = byRole(['mopup', 'long', 'swing', 'chase', 'middle'])
+      else if (lateInn && lead < 0) next = byRole(['chase', 'middle', 'swing', 'long', 'mopup'])
+      else if (lateInn) next = byRole(['middle', 'setup', 'swing', 'chase', 'long', 'mopup'], true)
+      else next = byRole(['middle', 'swing', 'long', 'chase', 'mopup', 'setup'])
+    } else if (!next) {
+      if (save) next = avail(f.plan.closerId)
+      if (!next && hold) next = choose(f.plan.setupIds, true)
+      if (!next && f.isStarter && inning <= 5 - early) next = choose(f.plan.longReliefIds)
+      if (!next) next = choose(f.plan.bullpenOrder.filter(id => id !== f.plan.closerId))
+    }
     if (!next) next = f.bullpen.find(p => !usedPitchers.has(p.id))
     if (!next) return // 남은 투수가 없으면 현재 투수가 계속 던진다
     this.bringIn(f, next, ahead, runners)

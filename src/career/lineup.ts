@@ -10,7 +10,7 @@ import { absDay, clubLog } from './form'
 import { levelOf, perfBonus, recentBonus, merit } from './perf'
 import { activeRole, type Role } from './role'
 import { hitterValue, pitcherValue } from './overall'
-import { BACKUP_GAP, DECLINED_BENCH_EVERY, GAME_SKILL_CAP, REPS_EVERY, ROTATION_SIZE, TRUST_BONUS_MAX, LINEUP_FORM_WEIGHT, REST, REST_PLAN } from './rules'
+import { PEN, BACKUP_GAP, DECLINED_BENCH_EVERY, GAME_SKILL_CAP, REPS_EVERY, ROTATION_SIZE, TRUST_BONUS_MAX, LINEUP_FORM_WEIGHT, REST, REST_PLAN } from './rules'
 import { clubKey, type ClubKey, type PenRole, type UsageMod, type World } from './world'
 import { isObj } from '../util'
 
@@ -129,16 +129,51 @@ export const preparedForB2b = (world: World, day: number): boolean => {
   return !!u?.b2b && u.club === clubKey(world.me.teamId, world.me.level) && absDay(world, day) === u.b2b
 }
 
+/** 오프너를 쓰는 감독 성향의 구단인가(시드로 정해진다) */
+export const openerInclined = (world: World, team: string): boolean => createRng(hashSeed(world.seed, 'opener', team)).next() < PEN.openerP
+
+/** 이 명단(클럽)의 주간 불펜 보직. 아직 정해지지 않았거나 다른 명단이면 undefined */
+function penRolesOf(world: World, ids: string[]): Record<string, PenRole> | undefined {
+  const pen = world.pen
+  if (!pen) return undefined
+  for (const key of Object.keys(pen) as ClubKey[]) if (world.clubs[key] === ids) return pen[key].roles
+  return undefined
+}
+
+/** 주간 보직을 경기 계획에 붙인다. 클로저·셋업·롱릴리프 목록도 보직에 맞춰 다시 짠다(자리가 비면 다음 보직이 메운다) */
+function withRoles(plan: GamePlan, stored: Record<string, PenRole>, rel: string[], openerId?: string): GamePlan {
+  const roles: Record<string, PenRole> = {}
+  for (const id of rel) roles[id] = stored[id] === 'opener' ? 'middle' : stored[id] ?? 'middle' // 불펜에 있는 오프너는 선발 자리에 쓰지 않은 날이니 중간계투
+  const ids = (r: PenRole) => rel.filter(id => roles[id] === r)
+  const order = plan.bullpenOrder.filter(id => rel.includes(id))
+  const closerId = ids('closer')[0] ?? ids('setup')[0] ?? plan.closerId
+  const setup = [...ids('setup'), ...order.filter(id => roles[id] === 'middle')].filter(id => id !== closerId).slice(0, 2)
+  const long = [...ids('swing'), ...ids('long')].filter(id => id !== closerId && !setup.includes(id))
+  return { ...plan, roles, closerId, setupIds: setup, longReliefIds: long, ...(openerId && { openerId }) }
+}
+
+/** LLM 감독이 고른 계획에서 보직을 거꾸로 만든다. 계획에 적힌 마무리·필승조·롱릴리프가 이긴다 */
+function rolesFromPlan(plan: GamePlan, stored: Record<string, PenRole> | undefined, rel: string[]): Record<string, PenRole> {
+  const roles: Record<string, PenRole> = {}
+  for (const id of rel) {
+    const was = stored?.[id]
+    roles[id] = id === plan.closerId ? 'closer' : plan.setupIds.includes(id) ? 'setup' : plan.longReliefIds.includes(id) ? 'long'
+      : was && was !== 'closer' && was !== 'setup' && was !== 'long' && was !== 'opener' ? was : 'middle'
+  }
+  return roles
+}
+
 /** 내 투수를 원하는 불펜 보직으로 옮긴 계획. 불펜 명단에 없으면 그대로 */
 export function withPenRole(plan: GamePlan, myId: string, role: PenRole | undefined, rel: string[]): GamePlan {
   if (!role || !rel.includes(myId)) return plan
   const rest = (ids: string[]) => ids.filter(id => id !== myId)
   const others = rel.filter(id => id !== myId)
   let closerId = plan.closerId === myId ? others[0] ?? null : plan.closerId, setupIds = rest(plan.setupIds), longReliefIds = rest(plan.longReliefIds)
-  if (role === 'closer') { if (closerId) setupIds = [closerId, ...setupIds].slice(0, 2); closerId = myId }
+  const roles = plan.roles && { ...plan.roles, [myId]: role }
+  if (role === 'closer') { if (roles && closerId && closerId !== myId) roles[closerId] = 'setup'; if (closerId) setupIds = [closerId, ...setupIds].slice(0, 2); closerId = myId }
   else if (role === 'setup') setupIds = [myId, ...setupIds].slice(0, 2)
   else if (role === 'long') longReliefIds = [myId, ...longReliefIds]
-  return { ...plan, closerId, setupIds, longReliefIds }
+  return { ...plan, closerId, setupIds, longReliefIds, ...(roles && { roles }) }
 }
 
 /** 내 선수를 to번 자리로 옮기고 나머지 순서는 유지한다 */
@@ -234,10 +269,16 @@ export function buildSideFrom(world: World, ids: string[], teamId: string, day: 
   const forced = use.start ? fit.find(p => p.id === myId && st(p).availableFromDay <= day) : undefined
   const ready = rotation.filter(p => p.id !== out && st(p).availableFromDay <= day)
   const others = fit.filter(p => p.id !== out), spare = others.length ? others : fit
-  const starter = forced ? forced
+  const rotStarter = forced ? forced
     : ready.length ? ready.reduce((a, b) => (st(b).lastStartDay < st(a).lastStartDay ? b : a))
     : spare.length ? spare.reduce((a, b) => (st(b).availableFromDay < st(a).availableFromDay ? b : a))
     : pit.reduce((a, b) => (st(b).injury!.daysLeft < st(a).injury!.daysLeft ? b : a))
+  // 오프너: 쉰 선발이 없거나 오프너 성향의 구단이 그렇게 정한 날은 오프너가 한 이닝을 던지고 롱릴리프·스윙맨이 이어 받는다
+  const roles = penRolesOf(world, ids)
+  const openerMan = roles && !forced && rotStarter.id !== myId
+    ? fit.find(p => roles[p.id] === 'opener' && !rotation.includes(p) && p.id !== out && st(p).availableFromDay <= day && penStreak(st(p), day) < 2) : undefined
+  const useOpener = openerMan && (ready.length === 0 || (openerInclined(world, teamId) && createRng(hashSeed(world.seed, 'openerday', teamId, day)).next() < PEN.openerDayP))
+  const starter = useOpener ? openerMan : rotStarter
   const record = standingOf(world, ids), played = record ? record.w + record.l : 0
   const overworked = (p: Player) => played > 0 && (world.stats[p.id]?.g ?? 0) >= played * 0.47 + 3
   const relief = sortBy(fit.filter(p => !rotation.includes(p) && p !== starter && st(p).availableFromDay <= day && penStreak(st(p), day) < 3 && !overworked(p)),
@@ -247,7 +288,8 @@ export function buildSideFrom(world: World, ids: string[], teamId: string, day: 
   const myPen = use.pen || use.b2b || state?.role === 'prospect' || state?.plan === 'play' ? relief.find(p => p.id === myId) : undefined
   if (myPen && !bullpen.includes(myPen)) bullpen[BULLPEN_MAX - 1] = myPen // 불펜으로 보냈거나 기회를 주기로 했거나 연투를 대비하기로 했으면 정원에서 밀리지 않는다
 
-  const plan = defaultPlan({ lineupIds: lineup.map(s => s.player.id), benchIds: bench.map(p => p.id), availableRelieverIds: bullpen.map(p => p.id) }, players)
+  const plan0 = defaultPlan({ lineupIds: lineup.map(s => s.player.id), benchIds: bench.map(p => p.id), availableRelieverIds: bullpen.map(p => p.id) }, players)
+  const plan = roles ? withRoles(plan0, roles, bullpen.map(p => p.id), useOpener ? starter.id : undefined) : plan0
   return { teamId, lineup, bench, startingPitcher: starter, bullpen, plan: withPenRole(plan, myId, use.penRole, bullpen.map(p => p.id)) }
 }
 
@@ -352,8 +394,12 @@ export function applyManagerCall(world: World, side: TeamGameSide, day: number, 
 
   const roster = { lineupIds: lineup.map(s => s.player.id), benchIds: bench.map(p => p.id), availableRelieverIds: side.bullpen.map(p => p.id) }
   const players = new Map([...lineup.map(s => s.player), ...bench, ...side.bullpen].map(p => [p.id, p]))
-  const next = { ...side, lineup, bench, startingPitcher, plan: withPenRole(validatePlan(trimPlan(call.plan, roster), roster) ?? defaultPlan(roster, players), myId, use.penRole,
-    roster.availableRelieverIds) }
+  const called = validatePlan(trimPlan(call.plan, roster), roster)
+  const kept = side.plan.roles // 규칙으로 짠 보직. LLM 계획에 적힌 마무리·필승조·롱릴리프가 있으면 그쪽이 이긴다
+  const base: GamePlan = called ? { ...called, ...(kept && { roles: rolesFromPlan(called, kept, roster.availableRelieverIds) }), ...(side.plan.openerId && { openerId: side.plan.openerId }) }
+    : kept ? { ...defaultPlan(roster, players), roles: kept, closerId: side.plan.closerId, setupIds: side.plan.setupIds, longReliefIds: side.plan.longReliefIds, ...(side.plan.openerId && { openerId: side.plan.openerId }) }
+    : defaultPlan(roster, players)
+  const next = { ...side, lineup, bench, startingPitcher, plan: withPenRole(base, myId, use.penRole, roster.availableRelieverIds) }
   const reordered = reorderLineup(next, call.order)
   if (!reordered) return next
   const mySlot = side.lineup.findIndex(s => s.player.id === myId) // 타순 조정 중이면 감독도 내 자리는 못 바꾼다

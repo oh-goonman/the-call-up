@@ -1,0 +1,75 @@
+import type { PitchRating, Player } from '../sim/types'
+import { openerInclined, rotationOf } from './lineup'
+import { perfBonus } from './perf'
+import { PEN, ROTATION_SIZE } from './rules'
+import { clubKey, isPitcher, type ClubKey, type PenRole, type World } from './world'
+
+/** 보직별로 능력치를 보는 비중(합 1). 원포인트·오프너는 체력을 거의 보지 않고, 스윙맨·롱릴리프는 체력이 중심이다 */
+const FIT: Record<PenRole, Partial<Record<PitchRating, number>>> = {
+  closer: { stuff: 0.45, velocity: 0.25, movement: 0.15, control: 0.15 },
+  setup: { stuff: 0.35, control: 0.25, velocity: 0.2, movement: 0.2 },
+  middle: { stuff: 0.25, control: 0.25, velocity: 0.25, movement: 0.25 },
+  chase: { stuff: 0.25, control: 0.25, velocity: 0.25, movement: 0.25 },
+  mopup: { stuff: 0.25, control: 0.25, velocity: 0.25, movement: 0.25 },
+  oneout: { stuff: 0.4, velocity: 0.3, movement: 0.3 },
+  opener: { stuff: 0.4, velocity: 0.3, control: 0.2, stamina: 0.1 },
+  swing: { stamina: 0.35, control: 0.25, movement: 0.2, stuff: 0.2 },
+  long: { stamina: 0.45, control: 0.3, movement: 0.15, stuff: 0.1 },
+}
+
+const fit = (p: Player, role: PenRole): number =>
+  (Object.entries(FIT[role]) as [PitchRating, number][]).reduce((sum, [r, w]) => sum + w * p.pitch![r], 0)
+  + (role === 'oneout' && p.throws === 'L' ? PEN.leftBonus : 0)
+
+/** 올 시즌 성적(−4~4)을 능력 척도로 옮긴 값. 클로저는 세이브 성공률도 본다 */
+function perf(world: World, p: Player, role: PenRole): number {
+  let x = perfBonus(world, p.id) * PEN.perfWeight
+  if (role === 'closer') {
+    const line = world.stats[p.id]?.pitch, chances = line ? line.sv + (line.bs ?? 0) : 0
+    if (line && chances >= PEN.saveChances) x += (line.sv / chances - PEN.saveRate) * PEN.saveSwing
+  }
+  return x
+}
+
+/** 이 클럽 투수들의 보직. prev는 지난 배정이고, 같은 보직을 계속 맡을 때 가산점을 줘 매주 뒤집히지 않게 한다 */
+export function assignPen(world: World, key: ClubKey, prev: Record<string, PenRole> = {}): Record<string, PenRole> {
+  const ids = world.clubs[key] ?? [], team = key.slice(0, key.indexOf(':'))
+  const rotation = new Set(rotationOf(world, ids).map(p => p.id))
+  const pool = ids.filter(id => isPitcher(world, id) && !rotation.has(id) && !world.status[id].injury && world.status[id].il === null)
+    .sort().map(id => world.players[id])
+  const n = pool.length, left = new Set(pool), roles: Record<string, PenRole> = {}
+  // worst면 가장 못한 선수를 고른다. 어느 쪽이든 지난 보직을 이어 맡는 쪽에 가산점이 간다
+  const score = (p: Player, role: PenRole, worst: boolean) => (worst ? -1 : 1) * (fit(p, role) + perf(world, p, role)) + (prev[p.id] === role ? PEN.sticky : 0)
+  const take = (role: PenRole, count: number, worst = false) => {
+    for (let i = 0; i < count && left.size; i++) {
+      let pick: Player | undefined, best = 0
+      for (const p of left) { const s = score(p, role, worst); if (!pick || s > best) { pick = p; best = s } } // 같으면 id가 앞선 선수
+      roles[pick!.id] = role; left.delete(pick!)
+    }
+  }
+  // 오프너는 선발이 모자라거나 감독 성향이 그럴 때만 쓴다
+  const opener = n >= PEN.openerMinRelievers && (rotation.size < ROTATION_SIZE || openerInclined(world, team))
+  take('closer', 1)
+  take('setup', Math.min(2, Math.max(0, n - 1)))
+  if (opener) take('opener', 1)
+  if (n >= 6) take('swing', 1)
+  if (n >= 5) take('long', 1)
+  if (n >= 7) take('oneout', 1)
+  if (n >= 8) take('chase', 1)
+  if (n >= 6) take('mopup', 1, true)
+  for (const p of left) roles[p.id] = 'middle'
+  return roles
+}
+
+/** 모든 클럽의 보직을 다시 정한다(주 1회, 시즌 첫날). 옛 저장은 처음 부를 때 채운다 */
+export function refreshPen(world: World): void {
+  const pen = (world.pen ??= {})
+  for (const key of Object.keys(world.clubs) as ClubKey[]) {
+    const prev = pen[key]?.roles
+    pen[key] = { year: world.year, day: world.dayIndex, roles: assignPen(world, key, prev), prev: prev ?? {} }
+  }
+}
+
+export const penRoleOf = (world: World, id: string, key: ClubKey): PenRole | undefined => world.pen?.[key]?.roles[id]
+/** 내 투수의 지금 보직. 불펜이 아니거나 아직 정해지지 않았으면 undefined */
+export const myPenRole = (world: World): PenRole | undefined => penRoleOf(world, world.me.playerId, clubKey(world.me.teamId, world.me.level))

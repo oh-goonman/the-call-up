@@ -5,6 +5,7 @@ import { createRng, hashSeed, pick, rngFromState, type Rng } from '../sim/rng'
 import { LEVELS, TEAMS, teamDisplayName, type Level, teamById } from '../data/teams'
 import type { BatRating, FieldPosition, PitchRating, Player } from '../sim/types'
 import type { BattingLine, PitchingLine } from '../sim/game'
+import type { PenRole } from '../sim/plan'
 import { createMyPlayer, extraPlayers, generatePlayer, type MyPlayerInput } from './generate'
 import { overall } from './overall'
 import { setInitialSalaries } from './market'
@@ -129,12 +130,14 @@ export type UsageMod = {                          // 날짜는 모두 absDay
   start?: number                                   // 이 날까지 선발 보장
   order?: { delta: number; until: number }         // 타순 delta칸 이동(양수=뒤로)
   pen?: number                                     // 이 날까지 불펜(로테이션 제외)
-  bullpen?: { role: PenRole; until: number }       // 이 날까지 불펜 보직(마무리·필승조·중간·패전조)
+  bullpen?: { role: PenRole; until: number }       // 이 날까지 불펜 보직
   b2b?: number                                     // 이 날 하루만 연투에 대비한다(감독이 연투로 내보내기 쉽고 피로 누적이 덜하다)
 }
 /** 트레이드에 얹는 것: 연봉 분담·현금 중 하나 */
 export type TradeSweet = { kind: 'retain'; pct: number } | { kind: 'cash'; amountK: number }
-export type PenRole = 'closer' | 'setup' | 'middle' | 'long'
+export type { PenRole }
+/** 클럽의 불펜 보직(매주 갱신). prev는 지난 배정으로, 바뀐 선수를 알아낼 때 쓴다 */
+export type PenState = { year: number; day: number; roles: Record<string, PenRole>; prev: Record<string, PenRole> }
 export type Boost = { rating: Rating | 'all'; mult: number; until: number; uses?: number }
 export type CareerStyle = 'steady' | 'streaky' | 'rebound' | 'bigGame'
 /** age는 마지막으로 뛴 시즌의 나이 */
@@ -235,6 +238,7 @@ export type World = {
   lg?: Partial<Record<Level, Baseline>>    // 올 시즌 레벨별 평균(하루가 끝날 때 갱신)
   lgPast?: Record<number, Partial<Record<Level, Baseline>>>
   prev?: Record<string, number>            // 지난 시즌 성적 점수
+  pen?: Record<ClubKey, PenState>          // 클럽별 불펜 보직(예전 저장에는 없고 시즌 첫날에 채운다)
   allStars: { AL: string[]; NL: string[] } | null
   lastStats?: Record<string, StatLine>     // 지난 시즌 MLB·AAA 기록(선수 정보 창용). 시즌이 넘어갈 때 덮어쓴다
   lastAwards: AwardResult[] | null         // 지난 시즌 시상 결과

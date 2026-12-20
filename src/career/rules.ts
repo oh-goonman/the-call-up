@@ -266,6 +266,18 @@ export const TALK = {
   },
 }
 
+/** 불펜 보직 배정. 성적(−4~4)은 perfWeight배로 능력 적합도(0~100 척도)에 더한다 */
+export const PEN = {
+  days: 7,                    // 보직을 다시 정하는 간격
+  perfWeight: 2,              // 성적 점수 배율
+  sticky: 3,                  // 지금 보직을 이어 맡는 가산점(매주 뒤집히지 않게)
+  leftBonus: 6,               // 원포인트: 좌투 가산
+  saveChances: 3, saveRate: 0.75, saveSwing: 16, // 클로저: 세이브 기회가 이만큼 넘으면 (성공률−기준)×배율을 더한다
+  openerP: 0.15,              // 선발이 충분해도 오프너를 쓰는 감독 성향의 구단 비율
+  openerMinRelievers: 7,      // 오프너를 두려면 필요한 불펜 인원
+  openerDayP: 0.2,            // 오프너 성향의 구단이 선발이 쉬고 있어도 오프너로 시작하는 날의 비율
+} as const
+
 /** 면담에서 하는 요청. cool은 [수락, 거절] 뒤 다시 하기까지의 일수, penalty는 거절당했을 때 깎이는 신뢰 */
 export const ASK = {
   start: { cool: [7, 7], penalty: -2, days: 7 },                  // 선발 보장 기간

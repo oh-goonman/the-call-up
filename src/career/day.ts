@@ -168,7 +168,8 @@ export function playScheduledGame(world: World, g: ScheduledGame, day: number, o
     stopAfter: o.stopAfter, resume: g.resume, boost: boostOf(world, g, o.postseason), hurt: inGameHurt(world, day, rng.getState()) }, rng)
 
   const starters = new Set([...home.lineup, ...away.lineup].map(s => s.player.id).concat(home.startingPitcher.id, away.startingPitcher.id))
-  const starterPitchers = new Set([home.startingPitcher.id, away.startingPitcher.id])
+  // 오프너는 선발 자리에서 던졌어도 구원으로 쉰다(선발 등판 간격을 두지 않는다)
+  const starterPitchers = new Set([home, away].filter(s => s.plan.openerId !== s.startingPitcher.id).map(s => s.startingPitcher.id))
   updateForm(world, result, starterPitchers) // 평소 성적과 견주므로 시즌 기록에 더하기 전에
   if (o.postseason) addSplit(world, (world.me.postSplits ??= []), g.level, result, starters)
   if (!o.postseason) {
