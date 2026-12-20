@@ -1,48 +1,62 @@
 import { teamDisplayName, teamById } from '../../data/teams'
+import { inEvent } from '../../career/event-day'
 import { clubKey } from '../../career/world'
 import type { Ctx } from '../app'
 import { h } from '../dom'
 import { emblem } from '../emblem'
 import { rosterRows, squadPlayer, type SquadPlayer } from '../format'
 import { showPlayer } from '../player-dialog'
-import { intlTabs, renderIntlRoster, showEvent } from '../tournament'
+import { tabBar, tabbed } from '../shell'
+import { eventName, eventTitle, intlRosterRows, rosterTable, showEvent } from '../tournament'
 
-type Column = { head: string; value: (p: SquadPlayer) => string | number }
+// width는 고정 열 너비(px). 정렬해도 표가 덜컹거리지 않는다
+type Column = { head: string; width: number; value: (p: SquadPlayer) => string | number }
 const BASE: Column[] = [
-  { head: '번호', value: p => p.number }, { head: '이름', value: p => p.name }, { head: '국적', value: p => p.nation }, { head: '포지션', value: p => p.position },
-  { head: '투/타', value: p => p.hand }, { head: '나이', value: p => p.age }, { head: '종합', value: p => p.ovr }, { head: '상태', value: p => p.health },
-  { head: '연봉 · 계약', value: p => p.deal },
+  { head: '번호', width: 56, value: p => p.number }, { head: '이름', width: 150, value: p => p.name }, { head: '국적', width: 116, value: p => p.nation },
+  { head: '포지션', width: 80, value: p => p.position }, { head: '투/타', width: 76, value: p => p.hand }, { head: '나이', width: 56, value: p => p.age },
+  { head: '종합', width: 56, value: p => p.ovr }, { head: '상태', width: 150, value: p => p.health }, { head: '연봉 · 계약', width: 190, value: p => p.deal },
 ]
+const ORDER = ['투수', '포수', '1루수', '2루수', '3루수', '유격수', '좌익수', '중견수', '우익수', '지명타자']
+/** 포지션순, 같으면 종합이 높은 순 */
+export const byPosition = (a: SquadPlayer, b: SquadPlayer): number => ORDER.indexOf(a.position) - ORDER.indexOf(b.position) || b.ovr - a.ovr
 
 /** 머리글을 누르면 그 열로 정렬한다. 같은 열을 다시 누르면 방향이 바뀐다 */
 function squadTable(ctx: Ctx, rows: SquadPlayer[], columns: Column[]): HTMLElement {
   const w = ctx.world!, sort = ctx.ui.rosterSort
-  const view = !sort ? rows : [...rows].sort((a, b) => {
+  const view = [...rows].sort((a, b) => {
+    if (!sort) return byPosition(a, b)
+    if (columns[sort.col].head === '포지션') return sort.dir * (ORDER.indexOf(a.position) - ORDER.indexOf(b.position)) || b.ovr - a.ovr
     const x = columns[sort.col].value(a), y = columns[sort.col].value(b)
     return sort.dir * (typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y), 'ko'))
   })
   const head = columns.map((c, i) => h('th', {}, h('button', { type: 'button', className: 'link', onclick: () => { ctx.ui.rosterSort = { col: i, dir: sort?.col === i ? (-sort.dir as 1 | -1) : 1 }; ctx.refresh() } },
-    c.head + (sort?.col === i ? (sort.dir === 1 ? ' ▲' : ' ▼') : ''))))
+    c.head, h('span', { className: 'arrow' }, sort?.col === i ? (sort.dir === 1 ? '▲' : '▼') : ''))))
   const nameCol = BASE.findIndex(c => c.head === '이름')
-  return h('div', { className: 'scroll' }, h('table', {}, h('thead', {}, h('tr', {}, ...head)),
-    h('tbody', {}, ...view.map(p => h('tr', {}, ...columns.map((c, i) => h('td', {}, i === nameCol
+  const el = h('table', { className: 'fixed' },
+    h('colgroup', {}, ...columns.map(c => { const col = h('col', {}); col.style.width = `${c.width}px`; return col })),
+    h('thead', {}, h('tr', {}, ...head)),
+    h('tbody', {}, ...view.map(p => h('tr', p.id === w.me.playerId ? { className: 'mine' } : {}, ...columns.map((c, i) => h('td', {}, i === nameCol
       ? h('button', { type: 'button', className: 'link', onclick: () => showPlayer(w, p.id) }, p.id === w.me.playerId ? `★ ${p.name}` : p.name)
-      : String(c.value(p)))))))))
+      : String(c.value(p))))))))
+  el.style.width = `${columns.reduce((n, c) => n + c.width, 0)}px`
+  return h('div', { className: 'scroll' }, el)
 }
 
 export function renderRoster(ctx: Ctx): HTMLElement {
-  const w = ctx.world!
-  if (showEvent(ctx)) return renderIntlRoster(ctx)
+  const w = ctx.world!, event = showEvent(ctx)
   const tab = ctx.ui.rosterTab ?? 'mine'
-  const choose = (id: 'mine' | 'forty', label: string) => h('button', { className: tab === id ? 'on' : '', 'aria-pressed': String(tab === id),
-    onclick: () => { ctx.ui.rosterTab = id; delete ctx.ui.rosterSort; ctx.refresh() } }, label)
-  const body = tab === 'mine'
-    ? [h('h3', {}, emblem(w.me.teamId), `내 클럽 명단 — ${teamDisplayName(w.me.teamId, w.me.level)}`),
-      squadTable(ctx, w.clubs[clubKey(w.me.teamId, w.me.level)].map(id => squadPlayer(w, id)), BASE)]
-    : (() => {
-      const rows = rosterRows(w, w.me.teamId), by = new Map(rows.map(r => [r.id, r]))
-      const cols: Column[] = [...BASE, { head: '소속', value: p => by.get(p.id)!.level }, { head: '서비스(년)', value: p => by.get(p.id)!.serviceYears }, { head: '옵션(년)', value: p => by.get(p.id)!.optionsLeft }]
-      return [h('h3', {}, emblem(w.me.teamId), `40인 명단 — ${teamById(w.me.teamId).nameKo}`), squadTable(ctx, rows.map(r => squadPlayer(w, r.id)), cols)]
-    })()
-  return h('main', {}, h('h2', {}, '선수단'), intlTabs(ctx), h('div', { className: 'row' }, choose('mine', '내 클럽'), choose('forty', '40인 명단')), ...body)
+  type Tab = 'event' | 'mine' | 'forty'
+  const bar = tabBar<Tab>([...inEvent(w) ? [['event', eventName(w)] as const] : [], ['mine', '내 클럽'], ['forty', '40인 명단']], event ? 'event' : tab,
+    id => { ctx.ui.clubView = id !== 'event'; if (id !== 'event') ctx.ui.rosterTab = id; delete ctx.ui.rosterSort; ctx.refresh() })
+  if (event) return tabbed('roster', bar, eventTitle(w), rosterTable(intlRosterRows(w)))
+  if (tab === 'mine') {
+    const ids = w.clubs[clubKey(w.me.teamId, w.me.level)]
+    return tabbed('roster', bar, h('h3', {}, emblem(w.me.teamId), `${teamDisplayName(w.me.teamId, w.me.level)} · ${ids.length}명`),
+      squadTable(ctx, ids.map(id => squadPlayer(w, id)), BASE))
+  }
+  const rows = rosterRows(w, w.me.teamId), by = new Map(rows.map(r => [r.id, r]))
+  const cols: Column[] = [...BASE, { head: '소속', width: 170, value: p => by.get(p.id)!.level }, { head: '서비스(년)', width: 90, value: p => by.get(p.id)!.serviceYears },
+    { head: '옵션(년)', width: 76, value: p => by.get(p.id)!.optionsLeft }]
+  return tabbed('roster', bar, h('h3', {}, emblem(w.me.teamId), `${teamById(w.me.teamId).nameKo} 40인 명단 · ${rows.length}명`),
+    squadTable(ctx, rows.map(r => squadPlayer(w, r.id)), cols))
 }

@@ -2,7 +2,7 @@ import { expect, test } from 'vitest'
 import { playScheduledGame } from '../../src/career/day'
 import { clubKey, emptyStat } from '../../src/career/world'
 import { TEAMS } from '../../src/data/teams'
-import { recordTables } from '../../src/ui/records'
+import { recordTables, seasonLine } from '../../src/ui/records'
 import { newWorld } from '../career/fixtures'
 
 const hitter = () => {
@@ -67,4 +67,13 @@ test('포스트시즌 기록은 따로 쌓이고 정규시즌 기록에 섞이�
   expect(w.me.splits ?? []).toEqual([])
   expect(w.me.postSplits![0].stat.g).toBeGreaterThan(0)
   expect(recordTables(w).post).toHaveLength(1)
+})
+
+test('하루 화면의 시즌 성적 한 줄', () => {
+  const w = newWorld(1)
+  delete w.stats[w.me.playerId]
+  expect(seasonLine(w).map(([k]) => k)).toEqual(['경기', '타수', '안타', '홈런', '타점', '도루', '타율', '출루율', 'OPS'])
+  expect(w.stats[w.me.playerId]).toBeUndefined() // 그리기만 하는 것은 저장을 바꾸지 않는다
+  w.stats[w.me.playerId] = hitter()
+  expect(Object.fromEntries(seasonLine(w))).toMatchObject({ 경기: 10, 타수: 40, 안타: 12, 홈런: 3, 타율: '.300' })
 })

@@ -43,7 +43,7 @@ import { addToForty, badlyPlaying, canSendDown, mayRefuse, optionsLeft, syncFort
 import { announceAwards } from './awards'
 import { bodyCheck } from './career'
 import { fromRole, noteInto, moveNews, ownerMap, playerLabel, postByClub, type Note } from './news'
-import { addNews, clubKey, freshStatus, worldRng, type World } from './world'
+import { addNews, stamp, type CareerEnd, clubKey, freshStatus, worldRng, type World } from './world'
 
 export { perfBonus }
 const me = (w: World): Player => w.players[w.me.playerId]
@@ -209,14 +209,17 @@ export function respondPosition(world: World, accept: boolean): void {
 }
 
 /** 은퇴하면 걸려 있던 협상·선택·트레이드는 없던 일이 되고 남은 돈을 받는다 */
-function retire(world: World): void {
+function retire(world: World, reason: CareerEnd['reason']): void {
+  // 비시즌 1주차에 나이를 먹은 뒤라면 마지막으로 뛴 시즌의 나이는 한 살 적다
+  const grown = reason === 'age' || (world.phase === 'offseason' && world.offseasonWeek >= 2)
+  world.me.end = { reason, ...stamp(world), age: me(world).age - (grown ? 1 : 0) }
   world.me.retired = true; world.me.freeAgent = false; world.me.talks = []; world.me.choice = null; world.me.pendingTrade = null
   payOutstanding(world)
 }
 
 export function requestRetire(world: World): void {
-  retire(world)
-  addNews(world, '은퇴를 선언했습니다', undefined, true, { bio: '현역 은퇴' })
+  retire(world, 'own')
+  addNews(world, '미국 생활을 마치겠다고 알렸습니다', undefined, true, { bio: '미국 생활 마침' })
 }
 
 /** 정원을 늘리기 전의 저장은 모자란 만큼 새 선수를 채운다. 자리는 rebalanceOrg가 정한다 */
@@ -334,8 +337,8 @@ function startNextSeason(world: World): void {
 
 /** 부르는 팀이 없는 FA는 은퇴한다. */
 export function retireUnsigned(world: World, note: Note): void {
-  retire(world)
-  note('retired', '계약해 주는 팀이 없어 은퇴합니다')
+  retire(world, 'unsigned')
+  note('retired', '계약해 주는 팀이 없어 미국에서의 야구가 끝났습니다')
 }
 
 /** 다음 시즌 전까지 FA로 남았으면 최고 연봉 제안을 받아들이고, 부르는 팀이 없으면 은퇴한다. */
@@ -409,7 +412,7 @@ function market(world: World, week: number): void {
 /** 1주차: 선수 성장, 은퇴, 계약 정산 */
 function weekContracts(world: World, note: Note, events: CareerEvent[]): void {
   growWorld(world)
-  if (forceRetire(me(world))) { retire(world); note('retired', '더 이상 선수 생활을 이어가기 어렵습니다. 은퇴합니다') }
+  if (forceRetire(me(world))) { retire(world, 'age'); note('retired', '더 이상 선수 생활을 이어가기 어렵습니다. 미국에서의 야구를 마칩니다') }
   const c = settleContracts(world)
   if (world.me.choice?.kind === 'option' || world.me.choice?.kind === 'optout') note('offer', world.me.choice.kind === 'option' ? '옵션을 행사할지 정해야 합니다. 다음 주까지 답하지 않으면 옵션 연봉이 시장 가치 이상일 때만 행사합니다'
     : '옵트아웃으로 FA가 될 수 있습니다. 다음 주까지 답하지 않으면 계약을 유지합니다')

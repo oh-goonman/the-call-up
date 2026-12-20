@@ -98,9 +98,9 @@ test('(RF3) 내 선수가 강제 은퇴하면 이후 진행 함수가 바로 반
   expect(await stepDay(w, rest, ruleDecisions)).toEqual({ report: null, events: [] })
   expect(await fastForward(w, 'seasonEnd', ruleDecisions)).toEqual({ days: 0, stoppedFor: 'retired', events: [] })
 })
-test('requestRetire는 은퇴 처리하고 소식을 남긴다', () => {
+test('requestRetire는 미국 생활을 끝내고 소식을 남긴다', () => {
   const w = newWorld(1); requestRetire(w)
-  expect(w.me.retired).toBe(true); expect(w.news.at(-1)!.text).toContain('은퇴')
+  expect(w.me.retired).toBe(true); expect(w.news.at(-1)!.text).toContain('마치겠다')
 })
 test('rebalanceOrg: 모든 클럽 26명, 투수 13명, 중복·누락 없음, 내 선수는 자기 클럽', () => {
   const w = newWorld(1)

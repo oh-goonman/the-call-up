@@ -7,7 +7,7 @@ import { newWorld } from '../career/fixtures'
 
 // 화면은 그리지 않고 ctx만 붙잡는다
 const seen = vi.hoisted(() => ({ ctx: null as unknown }))
-vi.mock('../../src/ui/screens/start', () => ({ renderStart: (ctx: unknown) => { seen.ctx = ctx; return {} } }))
+vi.mock('../../src/ui/screens/start', () => ({ renderStart: (ctx: unknown) => { seen.ctx = ctx; return [] } }))
 vi.mock('../../src/ui/tooltip', () => ({ hideTip: () => {}, installTips: () => {} }))
 vi.mock('../../src/ui/progress', () => ({ progressStart: () => {}, progressDone: () => {} }))
 vi.mock('../../src/ui/dom', () => ({ h: () => ({}) }))

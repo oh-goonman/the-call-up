@@ -46,6 +46,18 @@ const METRIC_TIPS: Record<string, string> = {
 /** WAR의 자리 보정(풀타임 600타석 기준 득점) */
 const POSITION_RUNS: Record<string, number> = { C: 12.5, SS: 7.5, '2B': 2.5, '3B': 2.5, CF: 2.5, LF: -7.5, RF: -7.5, '1B': -12.5, DH: -17.5 }
 
+/** 하루 화면 맨 위의 올 시즌 성적 */
+export function seasonLine(world: World): [string, string | number][] {
+  const id = world.me.playerId, isPitcher = world.players[id].position === 'P'
+  const s = world.stats[id] ?? emptyStat(), cols = isPitcher ? PITCHER : HITTER
+  const keys = isPitcher ? [['G', '경기'], ['W', '승'], ['L', '패'], ['SV', '세이브'], ['IP', '이닝'], ['SO', '탈삼진'], ['ERA', '평균자책'], ['WHIP', 'WHIP']]
+    : [['G', '경기'], ['AB', '타수'], ['H', '안타'], ['HR', '홈런'], ['RBI', '타점'], ['SB', '도루'], ['AVG', '타율'], ['OBP', '출루율'], ['OPS', 'OPS']]
+  return keys.map(([key, label]) => [label, cols.find(c => c[0] === key)![1](s)])
+}
+
+/** 열 하나의 값. 열 이름은 기록 탭과 같다 */
+export const statValue = (s: StatLine, isPitcher: boolean, key: string): string | number => (isPitcher ? PITCHER : HITTER).find(c => c[0] === key)![1](s)
+
 /** 선수 정보 창의 대표 기록. 계산은 기록 탭의 열을 그대로 쓴다. 예전 저장에 없는 값은 0 */
 export function keyStats(s: StatLine, isPitcher: boolean): string[] {
   const cols = isPitcher ? PITCHER : HITTER

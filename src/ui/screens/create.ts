@@ -9,6 +9,8 @@ import { LEVEL_NAME_KO, CREATABLE_NATIONS, TEAMS, type Nationality, teamById } f
 import type { Position } from '../../sim/types'
 import type { Ctx } from '../app'
 import { h, table } from '../dom'
+import { TEAM_COLOR } from '../emblem'
+import { introNav, navStep } from '../shell'
 import { dropdown } from '../dropdown'
 import { stepper } from '../stepper'
 import { AXIS5_KO, AXIS_KO, formatEntry, formatSalary, NATIONALITY_KO, ratingLabel } from '../format'
@@ -37,7 +39,7 @@ function fresh(): Draft {
   } }
 }
 
-export function renderCreate(ctx: Ctx): HTMLElement {
+export function renderCreate(ctx: Ctx): HTMLElement[] {
   const d = (draft ??= fresh())
   const i = d.input
   const isP = i.position === 'P'
@@ -81,7 +83,9 @@ export function renderCreate(ctx: Ctx): HTMLElement {
   const offerCards = () => {
     const list = offers()
     if (!list.length) return []
-    return [h('h3', {}, '입단 제안'), h('div', { className: 'row offers' }, ...list.map(o =>
+    // 구단을 고르면 화면 색이 그 구단 색이 된다
+    if (list.some(o => o.teamId === d.teamId)) globalThis.document?.documentElement.style.setProperty('--team', TEAM_COLOR[d.teamId!])
+    return [h('h3', {}, list.some(o => o.teamId === d.teamId) ? '입단 제안' : '입단 제안 · 입단할 구단을 고르세요'), h('div', { className: 'offers' }, ...list.map(o =>
       h('button', { 'aria-pressed': String(o.teamId === d.teamId), onclick: () => { d.teamId = o.teamId; ctx.say('') } },
         h('strong', {}, teamById(o.teamId).nameKo),
         o.level ? h('span', {}, o.level === 'MLB' ? '메이저 계약' : `마이너 계약 (트리플A) · ${MINOR_FA_SEASONS}시즌`) : null,
@@ -93,8 +97,8 @@ export function renderCreate(ctx: Ctx): HTMLElement {
 
   const body = (): (Node | null)[] => {
     if (d.step === 0) return [
-      field('이름', h('input', { type: 'text', maxLength: 30, 'aria-label': '이름', value: i.name, placeholder: '예: Jake Smith',
-        oninput: (e: Event) => { i.name = (e.target as HTMLInputElement).value } })),
+      field('이름', h('input', { type: 'text', maxLength: 30, 'aria-label': '이름', value: i.name, placeholder: '이름을 입력하세요',
+        oninput: (e: Event) => { const el = e.target as HTMLInputElement; i.name = el.value; el.removeAttribute('aria-invalid') } })),
       select('국적', CREATABLE_NATIONS.map(n => [n, NATIONALITY_KO[n]]), i.nationality, v => set({ nationality: v as Nationality, ...(!POSTING_MEAN[v as Nationality] && { route: undefined }) })),
       POSTING_MEAN[i.nationality] ? select('진출 경로', [['', '아마추어 직행'], ['posting', '포스팅']], i.route ?? '',
         v => set(v ? { route: 'posting', age: Math.max(i.age, POSTING_MIN_AGE) } : { route: undefined })) : null,
@@ -123,7 +127,13 @@ export function renderCreate(ctx: Ctx): HTMLElement {
   const go = (step: number) => { d.step = step; ctx.say('') }
   const next = () => {
     const why = d.step === 0 ? basicsError(i) : null
-    if (why) return ctx.say(why)
+    if (why) {
+      // 빈 이름은 그 칸에만 알린다. 나머지 오류는 아래 문구로 보인다
+      ctx.say(i.name.trim() ? why : '')
+      const name = document.querySelector<HTMLInputElement>('main.create input[type=text]')
+      if (name && !i.name.trim()) { name.setAttribute('aria-invalid', 'true'); name.focus() }
+      return
+    }
     go(d.step + 1)
   }
   const start = () => {
@@ -134,13 +144,12 @@ export function renderCreate(ctx: Ctx): HTMLElement {
     catch (e) { ctx.say(e instanceof Error ? e.message : '선수를 만들 수 없습니다') }
   }
 
-  return h('main', { className: 'create' },
-    h('h2', {}, '선수 만들기'),
-    h('ol', { className: 'steps' }, ...STEPS.map((label, n) => h('li', { 'aria-current': n === d.step ? 'step' : undefined }, `${n + 1}. ${label}`))),
+  return [introNav(...STEPS.map((label, n) => navStep(`${n + 1}. ${label}`, n === d.step))), h('main', { className: 'intro create' },
+    d.step === 0 ? h('h3', {}, '기본 정보') : d.step === 1 ? h('h3', {}, '포지션') : d.step === 2 ? h('h3', {}, '능력치') : null,
     ...body(),
     h('div', { className: 'row' },
       d.step > 0 ? h('button', { onclick: () => go(d.step - 1) }, '이전') : null,
       d.step < STEPS.length - 1 ? h('button', { className: 'primary', onclick: next }, '다음')
         : h('button', { className: 'primary', onclick: start }, '이 선수로 시작'),
-      h('button', { onclick: () => { draft = null; ctx.go('start') } }, '취소')))
+      h('button', { onclick: () => { draft = null; ctx.go('start') } }, '취소')))]
 }

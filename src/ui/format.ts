@@ -68,9 +68,9 @@ export const routineKinds = (world: World, slot: 'gameDay' | 'offDay'): MyAction
 const CHOICE_TEXT = {
   option: '거절하면 계약이 만료됩니다(서비스 연차에 따라 FA, 연봉 조정, 재계약). 답하지 않고 넘기면 옵션 연봉이 시장 가치 이상일 때만 행사합니다.',
   optout: '행사하면 남은 계약을 버리고 FA가 됩니다. 답하지 않고 넘기면 계약을 유지합니다.',
-  outright: '행사(아웃라이트 거부)하면 남은 계약이 사라집니다. FA가 되며, 어느 구단도 제안하지 않으면 은퇴합니다. 답하지 않으면 마이너에 남습니다.',
-  minorOptout: '행사(옵트아웃)하면 남은 계약이 사라집니다. FA가 되며, 어느 구단도 제안하지 않으면 은퇴합니다. 답하지 않으면 계약을 유지합니다.',
-  minorFA: '행사(FA 선언)하면 FA가 되며, 어느 구단도 제안하지 않으면 은퇴합니다. 답하지 않으면 팀에 남습니다.',
+  outright: '행사(아웃라이트 거부)하면 남은 계약이 사라집니다. FA가 되며, 어느 구단도 제안하지 않으면 미국 생활이 끝납니다. 답하지 않으면 마이너에 남습니다.',
+  minorOptout: '행사(옵트아웃)하면 남은 계약이 사라집니다. FA가 되며, 어느 구단도 제안하지 않으면 미국 생활이 끝납니다. 답하지 않으면 계약을 유지합니다.',
+  minorFA: '행사(FA 선언)하면 FA가 되며, 어느 구단도 제안하지 않으면 미국 생활이 끝납니다. 답하지 않으면 팀에 남습니다.',
   qo: '수락하면 1년 계약으로 남습니다. 거절하면 FA로 남고, 다른 팀과 계약하면 원소속팀이 보상 지명권을 받습니다.',
 }
 
@@ -162,6 +162,12 @@ export function markRead(world: World, screen: string, tab: InboxTab): boolean {
   const items = fresh(world, tab)
   for (const n of items) n.read = true
   return items.length > 0
+}
+
+/** 선두와의 승차. 선두면 '-' */
+export const gamesBehind = (lead: { w: number; l: number }, row: { w: number; l: number }): string => {
+  const gb = (lead.w - row.w + row.l - lead.l) / 2
+  return gb ? gb.toFixed(1) : '-'
 }
 
 export function standingsRows(world: World, level: Level, league: 'AL' | 'NL'): { teamId: string; team: string; w: number; l: number; pct: string }[] {

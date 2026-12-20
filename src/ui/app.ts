@@ -15,8 +15,9 @@ import { progressDone, progressStart } from './progress'
 import { renderAgent } from './screens/agent'
 import { renderCreate } from './screens/create'
 import { renderDay } from './screens/day'
+import { renderEnd } from './screens/end'
 import { renderOnboard } from './screens/onboard'
-import { renderInbox } from './screens/inbox'
+import { noteFresh, renderInbox } from './screens/inbox'
 import { renderLeague } from './screens/league'
 import { renderSchedule } from './screens/schedule'
 import { renderMarket } from './screens/market'
@@ -24,11 +25,12 @@ import { renderRoster } from './screens/roster'
 import { renderRecords } from './screens/records'
 import { renderSettings } from './screens/settings'
 import { renderStart } from './screens/start'
+import { sideNav, teamColor, topBar } from './shell'
 import { hideTip, installTips } from './tooltip'
 import { TOUR, tourBox } from './tour'
 
 export type Screen = 'start' | 'create' | 'day' | 'schedule' | 'records' | 'league' | 'roster' | 'market' | 'agent' | 'inbox' | 'onboard' | 'settings'
-export type UiState = { screen: Screen; message: string; busy: boolean; lastEvents: CareerEvent[]; stopNote: string; selected: MyAction | null; viewing?: string; unseen?: string; marketTab?: 'mine' | 'fa' | 'payroll'; inboxTab?: 'mine' | 'market' | 'office'; tour?: number; rosterTab?: 'mine' | 'forty'; rosterSort?: { col: number; dir: 1 | -1 }; contract?: string; clubView?: boolean; fieldingPos?: FieldPosition }
+export type UiState = { screen: Screen; message: string; busy: boolean; lastEvents: CareerEvent[]; stopNote: string; selected: MyAction | null; viewing?: string; unseen?: string; marketTab?: 'fa' | 'payroll'; inboxTab?: 'mine' | 'market' | 'office'; tour?: number; rosterTab?: 'mine' | 'forty'; rosterSort?: { col: number; dir: 1 | -1 }; contract?: string; clubView?: boolean; fieldingPos?: FieldPosition }
 export type Ctx = {
   world: World | null; store: KeyValueStore; ui: UiState
   go(screen: Screen): void; refresh(): void; say(message: string): void; setWorld(w: World | null): void
@@ -60,15 +62,18 @@ export function mountApp(root: HTMLElement, store: KeyValueStore): void {
     // 화면 안내 중에는 안내하는 탭을 띄우고 화면 조작을 막는다
     const touring = !!world?.me.tour && !['start', 'onboard', 'create'].includes(ui.screen), step = ui.tour ?? 0
     if (touring) ui.screen = TOUR[step].screen
-    if (ui.screen === 'start') root.append(renderStart(ctx))
-    else if (ui.screen === 'onboard') root.append(renderOnboard(ctx))
-    else if (ui.screen === 'create') root.append(renderCreate(ctx))
+    globalThis.document?.documentElement.style.setProperty('--team', teamColor(['start', 'onboard', 'create'].includes(ui.screen) ? null : world))
+    if (world?.me.retired && !['start', 'onboard', 'create', 'settings'].includes(ui.screen)) root.append(renderEnd(ctx)) // 끝난 저장은 메뉴 없이 마무리 화면만
+    else if (ui.screen === 'start') root.append(...renderStart(ctx))
+    else if (ui.screen === 'onboard') root.append(...renderOnboard(ctx))
+    else if (ui.screen === 'create') root.append(...renderCreate(ctx))
     else if (world || ui.screen === 'settings') { // 설정은 월드 없이도 연다
       if (world) {
-        if (!touring && markRead(world, ui.screen, ui.inboxTab ?? 'mine')) void autosave() // 안내로 지나간 탭은 읽은 것으로 치지 않는다
+        const unreadBefore = ui.screen === 'inbox' ? world.news.filter(n => !n.read) : []
+        if (!touring && markRead(world, ui.screen, ui.inboxTab ?? 'mine')) { noteFresh(unreadBefore.filter(n => n.read)); void autosave() } // 안내로 지나간 탭은 읽은 것으로 치지 않는다
         const count: Partial<Record<Screen, number>> = unread(world)
-        root.append(h('nav', {}, ...TABS.map(([s, label]) => h('button', { className: s === ui.screen ? 'tab on' : 'tab', disabled: ui.busy || touring, onclick: () => go(s) }, label,
-          count[s] ? h('span', { className: 'badge', 'aria-label': `새 알림 ${count[s]}건` }, count[s]! > 99 ? '99+' : String(count[s])) : null))))
+        root.append(sideNav(world, TABS.map(([s, label]) => h('button', { className: s === ui.screen ? 'tab on' : 'tab', disabled: ui.busy || touring, onclick: () => go(s) }, label,
+          count[s] ? h('span', { className: 'badge', 'aria-label': `새 알림 ${count[s]}건` }, count[s]! > 99 ? '99+' : String(count[s])) : null))), ...(ui.screen === 'day' ? [] : [topBar(world, () => go('day'), ui.busy || touring)])) // 하루 화면의 상단 줄은 버튼이 있어 그 화면이 그린다
       }
       const body = { day: renderDay, schedule: renderSchedule, records: renderRecords, league: renderLeague, roster: renderRoster, market: renderMarket, agent: renderAgent,
         inbox: renderInbox, settings: renderSettings }[ui.screen]

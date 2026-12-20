@@ -12,32 +12,35 @@ import { faOffers, isFreeAgent, mustDecide } from '../../career/my-contract'
 import { requestPosition, requestRole } from '../../career/positions'
 import { campDays } from '../../career/spring'
 import { coachProposal, styleOpinion } from '../../career/style-advice'
-import { OFFSEASON, POSITION_KO, posKo } from '../../career/rules'
-import { boostedKinds, validateAction } from '../../career/training'
+import { OFFSEASON, POSITION_KO } from '../../career/rules'
+import { boostedKinds, trainedRatings, validateAction } from '../../career/training'
 import type { DayReport, MyGameReport } from '../../career/day'
-import type { MyAction, NewsGroup } from '../../career/world'
+import type { MyAction, NewsGroup, World } from '../../career/world'
 import { npcOf, ROLE_KO } from '../../npc/state'
 import type { FieldPosition } from '../../sim/types'
 import type { Ctx } from '../app'
 import { ask } from '../ask'
-import { cell, h } from '../dom'
+import { h, table } from '../dom'
 import { act, choiceBody, talkBody } from '../talk-panel'
 import { dropdown } from '../dropdown'
-import { aflEmblem, emblem, nationEmblem } from '../emblem'
+import { aflEmblem, emblem } from '../emblem'
 import { ACTION_KO, AXIS5_KO, AXIS_KO, choiceView, contractItems, dayRows, dayAction, dayHeader, fieldingOptions, formatBatLine, formatDate, formatNpcRows, formatPitchLine,
-  intlHeader, NATIONALITY_KO, nationalTeam, nationalTeamName, needsOpenDay, routineKinds, serviceLabel, contractLine, dayNotices, roleChips } from '../format'
+  intlHeader, NATIONALITY_KO, ratingLabel, nationalTeam, needsOpenDay, routineKinds, serviceLabel, contractLine, dayNotices, roleChips } from '../format'
 import { shownRole } from '../../career/role'
 import { chipRow } from '../chips'
 import { asksFor } from '../../career/requests'
 import { openAsk } from '../ask-dialog'
-import type { NpcRole } from '../../npc/state'
+import { openDialog } from '../modal'
+import { formLevel } from '../format'
+import { seasonLine } from '../records'
+import { currentMonth, scheduleMonths, scheduleRows } from '../schedule'
 import { keysOf } from '../../util'
 import { MAX_NUMBER, numberOwners, RETIRED_NUMBERS } from '../../career/numbers'
 import { FIELD_POSITIONS as FIELD } from '../../career/generate'
 
 const KINDS = keysOf(ACTION_KO)
 const TRAIN: MyAction['kind'][] = ['batting', 'fielding', 'conditioning', 'pitching', 'allround', 'rest']
-let fastOpen = true // 빠르게 넘기기·루틴을 펼쳤는지(화면을 다시 그려도 유지한다)
+let fastOpen = false // '넘기기'를 펼쳤는지(화면을 다시 그려도 유지한다)
 const FAST: [FastMode, string][] = [['nextGame', '다음 경기까지'], ['week', '1주'], ['nextEvent', '다음 이벤트까지'], ['seasonEnd', '시즌 끝까지']]
 
 /** 점수 뒤에 붙는 설명: 비로 멈췄는지, 정규 이닝과 다른지 */
@@ -74,7 +77,7 @@ function weekControls(ctx: Ctx): HTMLElement {
     h('div', { className: 'row' }, '이번 주 훈련: ', ...TRAIN.map(k => h('button', { className: [train.kind === k ? 'on' : '',
       boostedKinds(w).includes(k) ? 'boost' : ''].join(' ').trim(), disabled: ctx.ui.busy || validateAction(w, dayAction(k)) !== null, 'data-action': k, 'aria-pressed': String(train.kind === k),
       onclick: () => { w.me.offTraining = dayAction(k); ctx.refresh() } }, ACTION_KO[k]))),
-    h('button', { className: 'danger', onclick: async () => { if (await ask('정말 은퇴할까요? 되돌릴 수 없습니다.', '은퇴')) act(ctx, () => { requestRetire(w); return '' }) } }, '은퇴'))
+    h('button', { className: 'danger', onclick: async () => { if (await ask('미국에서의 야구를 마칠까요? 되돌릴 수 없습니다.', '마치기')) act(ctx, () => { requestRetire(w); return '' }) } }, '미국 생활 마치기'))
 }
 
 /** 비시즌 면담에서 요청하는 것. 누르지 않으면 지금 그대로고, 이미 쓴 칸은 '완료'로 잠근다 */
@@ -207,9 +210,20 @@ function versus({ ctx, facts }: Chat): HTMLElement {
     h('p', {}, facts.split('\n').at(-1)!))
 }
 
-/** 사람들 박스의 요청 버튼 하나. 누르면 요청 목록이 창으로 뜬다 */
-const askButton = (ctx: Ctx, role: NpcRole): HTMLElement | null =>
-  asksFor(ctx.world!, role).length ? h('div', { className: 'asks' }, h('button', { disabled: ctx.ui.busy, onclick: () => openAsk(ctx, role) }, '요청')) : null
+/** 주변 사람 표의 이름을 누르면 그 사람의 말과 요청 버튼이 창으로 뜬다 */
+function openPerson(ctx: Ctx, n: ReturnType<typeof formatNpcRows>[number]): void {
+  const box: HTMLDialogElement = openDialog('news person', `${n.role} ${n.name}`,
+    h('h3', {}, `${n.role} ${n.name}`), h('p', { className: 'note' }, `신뢰도 ${n.trust}`), h('p', {}, `“${n.opinion}”`),
+    asksFor(ctx.world!, n.key).length ? h('button', { type: 'button', disabled: ctx.ui.busy, onclick: () => { box.close(); openAsk(ctx, n.key) } }, '요청') : null)
+}
+
+/** 최근에 치른 경기 셋. 이번 달과 지난 달의 일정에서 고른다 */
+function recentGames(w: World): HTMLElement {
+  const month = currentMonth(w), months = scheduleMonths(w)
+  const rows = months.filter(m => m <= month).slice(-2).flatMap(m => scheduleRows(w, m)).filter(r => r.past && (r.result || r.record)).slice(-3).reverse()
+  if (!rows.length) return h('p', { className: 'note' }, '치른 경기가 없습니다.')
+  return table(['날짜', '상대', '결과', '내 기록'], rows.map(r => [r.date, r.opponents.map(o => teamDisplayName(o.teamId, o.level)).filter((t, i, a) => a.indexOf(t) === i).join(', ') || '-', r.result || '-', r.record || r.appearance]))
+}
 
 function trainingPicker(ctx: Ctx, a: Agenda): HTMLElement {
   const w = ctx.world!, busy = ctx.ui.busy
@@ -219,10 +233,12 @@ function trainingPicker(ctx: Ctx, a: Agenda): HTMLElement {
   const picked = (ctx.ui.selected ?? routine).kind
   const chosen = act(usable(picked) ? picked : 'rest')
   const boosted = boostedKinds(w)
+  const isP = w.players[w.me.playerId].position === 'P'
+  const what = (k: MyAction['kind']) => k === 'rest' ? '피로 회복' : k === 'allround' ? '전부 조금씩' : trainedRatings(isP, k).map(ratingLabel).join(' · ')
   return h('div', {},
-    h('div', { className: 'row' }, ...KINDS.map(k => h('button', { className: [chosen.kind === k ? 'on' : '', boosted.includes(k) ? 'boost' : ''].join(' ').trim(),
+    h('div', { className: 'trains' }, ...KINDS.map(k => h('button', { className: chosen.kind === k ? 'on' : '',
       disabled: !usable(k) || busy, 'data-action': k, 'aria-pressed': String(chosen.kind === k),
-      onclick: () => { ctx.ui.selected = act(k); ctx.refresh() } }, ACTION_KO[k]))),
+      onclick: () => { ctx.ui.selected = act(k); ctx.refresh() } }, h('b', {}, ACTION_KO[k]), h('span', {}, what(k)), h('em', {}, boosted.includes(k) && usable(k) ? '효과 상승' : '')))),
     chosen.kind === 'fielding' ? h('div', { className: 'field' }, h('span', {}, '훈련 포지션'),
       dropdown('훈련 포지션', fieldingOptions(w.players[w.me.playerId], w.status[w.me.playerId].practice).map(([value, label]) => ({ value, label })),
         ctx.ui.fieldingPos ?? w.players[w.me.playerId].position,
@@ -245,7 +261,9 @@ function contractPanel(ctx: Ctx): HTMLElement | null {
   return h('section', { className: 'offer' }, ...(key === 'choice' ? choiceBody(ctx) : talkBody(ctx, w.me.talks.find(t => `talk:${t.teamId}` === key)!)))
 }
 
-function agendaView(ctx: Ctx, a: Agenda, mustSign: boolean, notices: HTMLElement[]): HTMLElement {
+type DayParts = { list: HTMLElement | null; panel: HTMLElement; actions: HTMLElement[] }
+
+function agendaView(ctx: Ctx, a: Agenda, mustSign: boolean, notices: HTMLElement[]): DayParts {
   const w = ctx.world!, busy = ctx.ui.busy
   // 알림이 있으면 일정 맨 앞에 두고, 확인해야 다음으로 간다
   // 방금 끝난 경기가 있으면 결과부터 보여 준다
@@ -260,44 +278,43 @@ function agendaView(ctx: Ctx, a: Agenda, mustSign: boolean, notices: HTMLElement
         h('div', { className: 'row' }, h('button', { id: 'seen', className: 'secondary', disabled: busy, onclick: () => { ctx.ui.lastEvents = []; ctx.ui.stopNote = ''; ctx.refresh() } }, '확인')))
         : shown ? itemPanel(ctx, a, shown) : h('section', { className: 'offer' }, h('p', { className: 'note' },
           a.week !== undefined ? '이번 주 일정을 모두 마쳤습니다.' : a.items.length ? '오늘 일정을 모두 마쳤습니다.' : '오늘은 일정이 없습니다.')))
-  // 진행 버튼도 내용 상자 안 맨 아래에 둔다
-  const foot = unseen ? [h('button', { id: 'seen-result', className: 'primary', disabled: busy, onclick: () => {
+  // 결과·알림 확인은 내용 아래에, 날을 넘기는 버튼은 상단 줄 오른쪽에 둔다
+  const actions: HTMLElement[] = []
+  if (unseen) panel.append(h('button', { id: 'seen-result', className: 'primary', disabled: busy, onclick: () => {
     // 더블헤더면 두 번째 경기 결과도 이어서 보여 준다
     const games = a.items.filter(i => i.kind === 'game')
     ctx.ui.unseen = a.report?.myGame2 ? games[games.indexOf(unseen) + 1]?.id : undefined
     ctx.refresh()
-  } }, '확인')] : [
-      // 자동으로 이어 붙이다 실패했을 때
-      ctx.ui.message && a.stage === 'morning' && !a.planned && !current ? retryOpen(ctx) : null,
-      !told && canPlay(w) ? (() => {
-        const camp = a.week !== undefined ? campDays(w) - (w.me.campDay ?? 0) : 0 // 남은 캠프 경기
-        const play = h('button', { id: 'play', className: 'primary', disabled: busy || mustSign, onclick: () => ctx.play() },
-          camp > 0 ? '경기 진행' : a.week !== undefined ? '1주 진행' : a.items.some(i => i.kind === 'game') ? '경기 진행' : '다음 날')
-        if (camp > 1) return h('div', { className: 'row pair' }, play, h('button', { id: 'play-week', disabled: busy || mustSign, onclick: () => ctx.play(true) }, '이번 주 한 번에'))
-        return a.week !== undefined && a.items.length === 1 && a.week < OFFSEASON.camp - 1
-          ? h('div', { className: 'row pair' }, play, h('button', { id: 'skip-weeks', disabled: busy, onclick: () => ctx.skipWeeks() }, '다음 일정까지')) : play
-      })() : null,
-      !told && canNextDay(w) ? h('button', { id: 'next-day', className: 'primary', disabled: busy, onclick: () => ctx.nextDay() }, a.week !== undefined ? '다음' : '다음 날') : null,
-  ]
-  panel.append(h('div', { className: 'foot' }, ...foot))
-  return h('div', { className: 'cols day' },
-    h('div', {}, h('ul', { className: 'agenda' },
-      told ? h('li', {}, h('button', { 'aria-current': 'step' }, h('span', {}, '지금'), '알림')) : null,
-      ...dayRows(w, a.items).map(r => {
+  } }, '확인'))
+  else {
+    // 자동으로 이어 붙이다 실패했을 때
+    if (ctx.ui.message && a.stage === 'morning' && !a.planned && !current) panel.append(retryOpen(ctx))
+    if (!told && canPlay(w)) {
+      const camp = a.week !== undefined ? campDays(w) - (w.me.campDay ?? 0) : 0 // 남은 캠프 경기
+      if (camp > 1) actions.push(h('button', { id: 'play-week', disabled: busy || mustSign, onclick: () => ctx.play(true) }, '이번 주 한 번에'))
+      else if (a.week !== undefined && a.items.length === 1 && a.week < OFFSEASON.camp - 1) actions.push(h('button', { id: 'skip-weeks', disabled: busy, onclick: () => ctx.skipWeeks() }, '다음 일정까지'))
+      actions.push(h('button', { id: 'play', className: 'primary', disabled: busy || mustSign, onclick: () => ctx.play() },
+        camp > 0 ? '경기 진행' : a.week !== undefined ? '1주 진행' : a.items.some(i => i.kind === 'game') ? '경기 진행' : '다음 날'))
+    }
+    if (!told && canNextDay(w)) actions.push(h('button', { id: 'next-day', className: 'primary', disabled: busy, onclick: () => ctx.nextDay() }, a.week !== undefined ? '다음' : '다음 날'))
+  }
+  // 버튼 자리는 늘 둔다: 아직 넘길 수 없으면 흐리게 보인다
+  if (!actions.length) actions.push(h('button', { className: 'primary', disabled: true }, a.items.some(i => i.kind === 'game') ? '경기 진행' : '다음 날'))
+  const list = h('ul', { className: 'agenda' },
+    told ? h('li', {}, h('button', { 'aria-current': 'step' }, h('span', {}, '지금'), '알림')) : null,
+    ...dayRows(w, a.items).map(r => {
       if (!('item' in r)) return contractRow(ctx, r, told || !!unseen)
       const i = r.item, done = isDone(w, i), now = i === current
       return h('li', {}, h('button', { disabled: told || (unseen ? !now : !done && !now), 'aria-current': now && !picked ? 'step' : undefined,
         onclick: () => { ctx.ui.viewing = done ? i.id : undefined; ctx.ui.contract = undefined; ctx.refresh() } },
         h('span', {}, now ? '지금' : done ? '완료' : '대기'), r.label))
-    }))),
-    h('div', {}, panel))
+    }))
+  return { list, panel, actions }
 }
 
 export function renderDay(ctx: Ctx): HTMLElement {
   const w = ctx.world!
   const me = w.players[w.me.playerId]
-  if (w.me.retired) return h('main', {}, h('h2', {}, '은퇴'), h('p', {}, `${me.name} 선수는 은퇴했습니다. 기록 화면에서 커리어를 볼 수 있습니다.`),
-    h('button', { onclick: () => ctx.go('start') }, '처음으로'))
   const b = dayBrief(w)
   const offseason = w.phase === 'offseason'
   // 시즌 마지막 저녁 일정은 비시즌까지 남는다. 끝내고 '다음 날'로 지워야 첫 주 일정이 열린다
@@ -318,7 +335,6 @@ export function renderDay(ctx: Ctx): HTMLElement {
   // 상대 이름은 구단 이름으로 시작한다(마이너는 '… 산하 AA')
   const opponent = TEAMS.find(t => b.game?.opponent.startsWith(t.nameKo))
   const nation = nationalTeam(w)
-  const afl = w.afl?.stage === 'play' ? AFL_TEAMS[w.afl.mine] : null
   // 칸은 항상 둔다. 저녁에는 날짜가 넘어가 b.game이 다음 날 경기라서 그날 결과의 상대를 쓴다
   const todayGame = (): (Node | string)[] => {
     if (offseason && !playing) return ['경기가 없습니다']
@@ -344,14 +360,16 @@ export function renderDay(ctx: Ctx): HTMLElement {
     const intl = id.startsWith('intl-') ? NATIONALITY_KO[id.slice(5) as Nationality] : null
     return [...(g.rehab ? ['재활 경기: '] : []), ...(intl ? [] : [emblem(id)]), `${intl ?? teamDisplayName(id, g.level)} (${home ? '홈' : '원정'})${g.postponed ? ', 우천 연기' : ''}`]
   }
+  // 상단 줄과 몸 상태·계약 표
+  const row = (label: string, ...body: (Node | string)[]) => h('tr', {}, h('td', {}, label), h('td', {}, ...body))
+  const rows = (...r: HTMLElement[]) => h('table', { className: 'kv' }, h('tbody', {}, ...r))
+  const form = formLevel(w)
   const status = [
-    h('dl', { className: 'summary day' },
-      isFreeAgent(w) && !nation && !offseason ? cell('소속', '없음 (FA)') : cell('소속', ...(afl ? [aflEmblem(w.afl!.mine), afl] : [nation ? nationEmblem(nation) : emblem(b.teamId),
-        nation ? nationalTeamName(nation) : teamDisplayName(b.teamId, b.level)])),
-      cell('피로', `${Math.round(b.fatigue)}/100`, b.injury ? ` · 부상: ${b.injury} (${w.status[me.id].injury!.daysLeft}일 남음)` : ''),
-      cell('계약', serviceLabel(w.status[me.id]), ' · ', isFreeAgent(w) ? 'FA' : contractLine(w, me.id), il ? ` · 부상자 명단(${Math.max(1, w.dayIndex - il.sinceDay)}일째)` : '',
-        recallLine(w, me.id) ? ` · ${recallLine(w, me.id)}` : ''),
-      cell('오늘 경기', ...todayGame())),
+    rows(row('피로', `${Math.round(b.fatigue)}/100`), row('경기력', h('span', { className: `form-chip ${form.tone}` }, form.label)),
+      row('부상', b.injury ? `${b.injury} (${w.status[me.id].injury!.daysLeft}일 남음)` : '없음')),
+    h('h3', {}, '계약'),
+    h('p', {}, serviceLabel(w.status[me.id]), ' · ', isFreeAgent(w) ? 'FA' : contractLine(w, me.id), il ? ` · 부상자 명단(${Math.max(1, w.dayIndex - il.sinceDay)}일째)` : '',
+      recallLine(w, me.id) ? ` · ${recallLine(w, me.id)}` : ''),
   ]
   const notices = [
     ctx.ui.stopNote ? h('p', { className: 'note' }, ctx.ui.stopNote) : null,
@@ -361,29 +379,31 @@ export function renderDay(ctx: Ctx): HTMLElement {
   const reminder = isFreeAgent(w) ? h('p', { className: 'note' }, `${mustSign ? 'FA 상태입니다. 오늘 제안에 답해야 합니다.' : pendingFa ? 'FA 상태입니다. 답변 기한이 남아 있습니다.' : 'FA 상태입니다.'} 일정 목록에서 결정하세요.`) : null
 
   // 일정이 없는 때에도 계약은 고를 수 있다
-  const idle = (): HTMLElement => {
+  const idle = (): DayParts => {
     // 일정을 여는 중에는 계약 줄이 잠깐 비쳤다 바뀌지 않게 비워 둔다
     const list = needsOpenDay(w) && !ctx.ui.message ? [] : contractItems(w).map(i => contractRow(ctx, i, false))
-    if (!list.length) return h('div', {}, ...notices)
-    return h('div', {}, ...notices, h('div', { className: 'cols day' }, h('div', {}, h('ul', { className: 'agenda' }, ...list)),
-      h('div', {}, contractPanel(ctx) ?? h('section', { className: 'offer' }, h('p', { className: 'note' }, '일정 목록에서 항목을 고르세요.')))))
+    return { list: list.length ? h('ul', { className: 'agenda' }, ...list) : null, actions: [],
+      panel: (list.length ? contractPanel(ctx) : null) ?? h('section', { className: 'offer' }, ...notices, list.length ? h('p', { className: 'note' }, '일정 목록에서 항목을 고르세요.') : null) }
   }
+  const { list, panel, actions } = agenda ? agendaView(ctx, agenda, mustSign, notices) : idle()
 
-  return h('main', {},
-    h('h2', {}, dayHeader(w), h('small', { className: 'who' }, `${me.name} · ${posKo(me.position)} · ${me.age}세`)),
-    chipRow(roleChips(shownRole(w) ?? {})),
-    ...status,
-    playing ? h('div', { className: 'row' }, h('button', { id: 'finish-intl', disabled: ctx.ui.busy || unfinished, onclick: () => ctx.finishIntl() }, w.afl ? 'AFL 끝까지' : '대회 끝까지')) : null,
-    agenda ? agendaView(ctx, agenda, mustSign, notices) : idle(),
-    !agenda && !invitePending(w) && ctx.ui.message ? retryOpen(ctx) : null,
-    reminder,
-    // 사람들의 대사는 접지 않고 늘 보여 준다
-    h('section', {}, h('h3', {}, '사람들'), h('ul', { className: 'people day' }, ...formatNpcRows(w).map(n => h('li', {},
-      h('div', {}, h('b', {}, `${n.role} ${n.name}`), h('span', {}, `신뢰도 ${n.trust}`)),
-      h('p', {}, `“${n.opinion}”`),
-      askButton(ctx, n.key))))),
-    offseason ? null : h('details', { className: 'fast', open: fastOpen, ontoggle: (e: Event) => { fastOpen = (e.currentTarget as HTMLDetailsElement).open } },
-      h('summary', {}, '빠르게 넘기기 · 루틴'),
-      h('div', { className: 'row' }, ...FAST.map(([m, t]) => h('button', { disabled: ctx.ui.busy || pendingFa || unfinished, onclick: () => ctx.fast(m) }, t))),
+  const skip = offseason ? null : h('details', { className: 'skip', open: fastOpen, ontoggle: (e: Event) => { fastOpen = (e.currentTarget as HTMLDetailsElement).open } },
+    h('summary', {}, '넘기기 ▾'),
+    h('div', { className: 'menu' },
+      h('h3', {}, '빠르게 넘기기'),
+      h('div', { className: 'row' }, ...FAST.map(([m, t]) => h('button', { disabled: ctx.ui.busy || pendingFa || unfinished, onclick: () => { fastOpen = false; void ctx.fast(m) } }, t))),
       h('h3', {}, '루틴 (빠르게 넘길 때 쓰는 행동, 피로 70 이상이면 휴식)'), routine('gameDay', '경기가 있는 날'), routine('offDay', '쉬는 날')))
+  const finish = playing ? h('button', { id: 'finish-intl', disabled: ctx.ui.busy || unfinished, onclick: () => ctx.finishIntl() }, w.afl ? 'AFL 끝까지' : '대회 끝까지') : null
+
+  return h('main', { className: 'day' },
+    h('header', { className: 'bar' }, h('b', {}, dayHeader(w)), h('span', {}, ...todayGame()), h('div', { className: 'actions' }, skip, finish, ...actions)),
+    h('div', { className: 'line' }, ...seasonLine(w).map(([label, value]) => h('div', {}, h('small', {}, label), h('b', {}, String(value))))),
+    h('div', { className: 'dcols' },
+      h('div', {}, h('h3', {}, '오늘'), list, h('h3', {}, '몸 상태'), ...status, chipRow(roleChips(shownRole(w) ?? {}))),
+      h('div', {}, panel,
+        !agenda && !invitePending(w) && ctx.ui.message ? retryOpen(ctx) : null,
+        reminder,
+        playing ? null : h('h3', {}, '최근 경기'), playing ? null : recentGames(w)),
+      h('div', {}, h('h3', {}, '주변 사람'), table(['이름', '신뢰'], formatNpcRows(w).map(n => [
+        h('button', { type: 'button', className: 'link', onclick: () => openPerson(ctx, n) }, `${n.role} ${n.name}`), n.trust])))))
 }

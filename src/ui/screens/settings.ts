@@ -8,6 +8,7 @@ import type { Provider, TaskKind } from '../../llm/route'
 import { settingsErrors } from '../format'
 import type { LlmSettings } from '../../llm/settings'
 import { keysOf } from '../../util'
+import { tabbed } from '../shell'
 
 const TASK_KO: Record<TaskKind, string> = { manager: '감독', front: '프런트', medical: '메디컬', media: '미디어·팬' }
 const WHO_KO: Record<Provider | 'rules', string> = { gemini: 'Gemini', local: '로컬 모델', rules: '규칙' }
@@ -28,8 +29,8 @@ function llmPanel(ctx: Ctx): HTMLElement {
   }
   return h('section', {}, h('h3', {}, 'LLM'),
     h('label', {}, h('input', { type: 'checkbox', checked: d.enabled, onchange: (e: Event) => { d.enabled = (e.target as HTMLInputElement).checked } }), ' LLM 사용(끄면 모든 결정이 규칙으로 처리됩니다)'),
-    ...TASKS.map(t => h('div', { className: 'field' }, h('span', {}, `${TASK_KO[t]} 담당`),
-      dropdown(`${TASK_KO[t]} 담당`, keysOf(WHO_KO).map(k => ({ value: k, label: WHO_KO[k] })), d.assign[t], v => { d.assign[t] = v as Provider | 'rules' }))),
+    h('table', { className: 'assign' }, h('tbody', {}, ...TASKS.map(t => h('tr', {}, h('td', {}, `${TASK_KO[t]} 담당`),
+      h('td', {}, dropdown(`${TASK_KO[t]} 담당`, keysOf(WHO_KO).map(k => ({ value: k, label: WHO_KO[k] })), d.assign[t], v => { d.assign[t] = v as Provider | 'rules' })))))),
     text('Gemini API 키', () => d.geminiKey, v => { d.geminiKey = v }, 'password'),
     text('Gemini 모델', () => d.geminiModel, v => { d.geminiModel = v }),
     text('Gemini 호출 간격(ms)', () => String(d.geminiMinIntervalMs), v => { d.geminiMinIntervalMs = v.trim() === '' ? Number.NaN : Number(v) }),
@@ -47,7 +48,8 @@ function llmPanel(ctx: Ctx): HTMLElement {
 export function renderSettings(ctx: Ctx): HTMLElement {
   const w = ctx.world // 시작 화면에서 열면 null
   const pick = savePicker(ctx)
-  return h('main', {}, h('h2', {}, '설정'),
+  return tabbed('settings', null,
+    h('h3', {}, '저장'),
     h('div', { className: 'row' },
       w && h('button', { disabled: ctx.ui.busy, onclick: async () => { try { await saveWorld(ctx.store,
         w); ctx.say('저장했습니다') } catch (e) { ctx.say(e instanceof Error ? e.message : '저장하지 못했습니다') } } }, '지금 저장'),
@@ -56,7 +58,9 @@ export function renderSettings(ctx: Ctx): HTMLElement {
         const a = h('a', { href: url, download: `baseball-career-${w.year}.json` })
         document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 10_000) // 바로 해제하면 일부 브라우저에서 다운로드가 취소된다
       } }, '파일로 내보내기'),
-      h('button', { disabled: ctx.ui.busy, onclick: () => pick.click() }, '파일 불러오기'), pick,
+      h('button', { disabled: ctx.ui.busy, onclick: () => pick.click() }, '파일 불러오기'), pick),
+    h('h3', {}, '기타'),
+    h('div', { className: 'row' },
       w && h('button', { disabled: ctx.ui.busy, onclick: () => { w.me.tour = true; ctx.ui.tour = 0; ctx.refresh() } }, '화면 안내 다시 보기'),
       h('button', { disabled: ctx.ui.busy, onclick: () => ctx.go('start') }, '처음 화면으로')),
     llmPanel(ctx))

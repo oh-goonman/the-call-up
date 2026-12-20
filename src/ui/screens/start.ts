@@ -1,9 +1,10 @@
 import { fromJson, hasSave, loadWorld, SAVE_KEY, SAVE_MESSAGES } from '../../save'
 import type { Ctx } from '../app'
 import { ask } from '../ask'
-import { cell, h } from '../dom'
+import { h } from '../dom'
 import { emblem, nationEmblem } from '../emblem'
 import { saveSummary } from '../format'
+import { introNav } from '../shell'
 
 /** 저장은 압축돼 있어 읽는 데 시간이 걸린다. 빈 칸을 먼저 놓고 채운다. */
 function savedInfo(ctx: Ctx): HTMLElement {
@@ -17,8 +18,9 @@ function savedInfo(ctx: Ctx): HTMLElement {
     if (!r) return
     if (!r.ok) return box.append(h('p', { className: 'note' }, SAVE_MESSAGES[r.reason]), remove())
     const s = saveSummary(r.world)
-    box.append(h('h3', {}, '저장된 게임'), h('dl', { className: 'summary' },
-      cell('선수', s.player), cell('소속', ...(s.nation ? [nationEmblem(s.nation)] : r.world.me.retired || r.world.me.freeAgent ? [] : [emblem(s.teamId)]), s.team), cell('시점', s.when)), remove())
+    const row = (label: string, ...body: (Node | string)[]) => h('tr', {}, h('td', {}, label), h('td', {}, ...body))
+    box.append(h('h3', {}, '저장된 게임'), h('table', {}, h('tbody', {}, row('선수', s.player),
+      row('소속', ...(s.nation ? [nationEmblem(s.nation)] : r.world.me.retired || r.world.me.freeAgent ? [] : [emblem(s.teamId)]), s.team), row('시점', s.when))), remove())
   })
   return box
 }
@@ -34,20 +36,17 @@ export const savePicker = (ctx: Ctx): HTMLElement =>
       ctx.setWorld(r.world); ctx.go('day')
     } })
 
-export function renderStart(ctx: Ctx): HTMLElement {
+export function renderStart(ctx: Ctx): HTMLElement[] {
   const pick = savePicker(ctx)
-  return h('main', {},
-    h('h1', {}, '콜업'),
-    h('p', {}, '선수 한 명으로 입단부터 은퇴까지, 하루씩 시즌을 보냅니다.'),
-    h('div', { className: 'row' },
-      h('button', { className: hasSave(ctx.store) ? '' : 'primary', onclick: () => ctx.go('onboard') }, '새 게임'),
-      h('button', { className: hasSave(ctx.store) ? 'primary' : '', disabled: !hasSave(ctx.store), onclick: async () => {
+  return [introNav(
+      h('button', { className: 'tab', onclick: () => ctx.go('onboard') }, '새 게임'),
+      h('button', { className: 'tab', disabled: !hasSave(ctx.store), onclick: async () => {
         const r = await loadWorld(ctx.store)
         if (!r) return ctx.say('저장된 게임이 없습니다')
         if (!r.ok) return ctx.say(SAVE_MESSAGES[r.reason])
         ctx.setWorld(r.world); ctx.go('day')
       } }, '이어하기'),
-      h('button', { onclick: () => pick.click() }, '파일 불러오기'), pick,
-      h('button', { onclick: () => ctx.go('settings') }, '설정')),
-    savedInfo(ctx))
+      h('button', { className: 'tab', onclick: () => pick.click() }, '파일 불러오기'), pick,
+      h('button', { className: 'tab', onclick: () => ctx.go('settings') }, '설정')),
+    h('main', { className: 'intro' }, h('p', {}, '선수 한 명으로 입단부터 은퇴까지, 하루씩 시즌을 보냅니다.'), savedInfo(ctx))]
 }

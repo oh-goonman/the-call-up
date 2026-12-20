@@ -1,48 +1,26 @@
-import { marketEstimate } from '../../career/agents'
-import { isFreeAgent, requestExtension } from '../../career/my-contract'
-import type { World } from '../../career/world'
 import { teamById } from '../../data/teams'
 import type { Ctx } from '../app'
-import { cell, h, table } from '../dom'
+import { h, table } from '../dom'
 import { withEmblem } from '../emblem'
-import { act } from '../talk-panel'
-import { contractLine, faRows, formatSalary, payrollRows } from '../format'
+import { faRows, formatSalary, payrollRows } from '../format'
+import { tabBar, tabbed } from '../shell'
 
-function estimate(w: World): HTMLElement {
-  const est = marketEstimate(w)
-  return cell('예상 시장 연봉', `${formatSalary(est.lo)} ~ ${formatSalary(est.hi)}`)
-}
-
-function mine(ctx: Ctx): HTMLElement {
-  const w = ctx.world!, me = w.me
-  return h('div', {},
-    h('dl', { className: 'summary' },
-      cell('현재 계약', isFreeAgent(w) ? 'FA (새 계약이 필요합니다)' : contractLine(w, me.playerId)),
-      cell('누적 수입(수수료 제외)', formatSalary(me.earningsK)),
-      me.payments.length ? cell('앞으로 받을 돈(계약금·유예분, 수수료 떼기 전)', formatSalary(me.payments.reduce((n, p) => n + p.amountK, 0))) : null,
-      cell('에이전트', `${me.agent.name} (수수료 ${me.agent.feePct}%)`),
-      me.retired ? null : estimate(w)),
-    !me.retired && w.phase === 'season' ? h('button', { disabled: ctx.ui.busy, onclick: () => act(ctx,
-      () => { const r = requestExtension(w); return r.ok ? '구단이 연장 협상에 응했습니다. 하루 화면에서 협상하세요.' : r.reason ?? '요청할 수 없습니다' }) }, '연장 요청') : null)
-}
-
-const TABS = [['mine', '내 계약'], ['fa', 'FA 시장'], ['payroll', '구단 연봉']] as const
+const TABS = [['fa', 'FA 시장'], ['payroll', '구단 연봉']] as const
 
 export function renderMarket(ctx: Ctx): HTMLElement {
   const w = ctx.world!
-  const tab = ctx.ui.marketTab ?? 'mine'
+  const tab = ctx.ui.marketTab ?? 'fa'
   const name = (id: string) => teamById(id).nameKo
   const team = (id: string | null, none: string) => (id ? withEmblem(id, name(id)) : none)
-  const fa = () => {
+  const bar = tabBar(TABS, tab, id => { ctx.ui.marketTab = id; ctx.refresh() })
+  if (tab === 'fa') {
     const rows = faRows(w, 15)
-    return rows.length ? table(['이름', '포지션', '나이', '종합', '희망 연봉', '원 소속', '계약 팀'], rows.map(r => [r.name, r.position, r.age, r.ovr, formatSalary(r.ask), team(r.from, '-'),
-      team(r.to, '미계약')])) : h('p', {}, '지금은 FA 선수가 없습니다.')
+    return tabbed('market', bar, rows.length ? table(['이름', '포지션', '나이', '종합', '희망 연봉', '원 소속', '계약 팀'], rows.map(r => [r.name, r.position, r.age, r.ovr, formatSalary(r.ask), team(r.from, '-'),
+      team(r.to, '미계약')])) : h('p', {}, '지금은 FA 선수가 없습니다.'))
   }
-  const payroll = () => table(['팀', '총액', '예산', '사치세', '여유'], payrollRows(w).map(r => [withEmblem(r.teamId, (r.teamId === w.me.teamId ? '★ ' : '') + name(r.teamId)),
+  const rows = payrollRows(w)
+  const box = table(['팀', '총액', '예산', '사치세', '여유'], rows.map(r => [withEmblem(r.teamId, (r.teamId === w.me.teamId ? '★ ' : '') + name(r.teamId)),
     formatSalary(r.payroll), formatSalary(r.budget), formatSalary(r.tax), formatSalary(r.room)]))
-  return h('main', { className: 'market' },
-    h('h2', {}, '이적시장'),
-    h('div', { className: 'row' }, ...TABS.map(([id, label]) => h('button', { className: tab === id ? 'on' : '', 'aria-pressed': String(tab === id),
-      onclick: () => { ctx.ui.marketTab = id; ctx.refresh() } }, label))),
-    tab === 'mine' ? mine(ctx) : tab === 'fa' ? fa() : payroll())
+  box.querySelectorAll('tbody tr')[rows.findIndex(r => r.teamId === w.me.teamId)]?.classList.add('mine')
+  return tabbed('market', bar, box)
 }

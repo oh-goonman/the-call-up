@@ -1,7 +1,7 @@
 import { MIN_SALARY_K } from '../../src/career/rules'
 import { releaseToPool, signFreeAgent } from '../../src/career/freeagents'
 import { settleContracts } from '../../src/career/contracts'
-import { agendaLabel, choiceView, ratingRows, STOP_KO, dayAction, fieldingOptions, formatBatLine, formatDate, formatPitchLine, ratingLabel, contractLine, faRows, formatEntry, formatSalary, payrollRows, rosterRows, serviceLabel, standingsRows } from '../../src/ui/format'
+import { agendaLabel, choiceView, ratingRows, STOP_KO, dayAction, fieldingOptions, formatBatLine, formatDate, formatPitchLine, ratingLabel, contractLine, faRows, formatEntry, formatSalary, payrollRows, rosterRows, serviceLabel, standingsRows, gamesBehind } from '../../src/ui/format'
 import { emptyStat } from '../../src/career/world'
 import { TEAMS } from '../../src/data/teams'
 import { newWorld } from '../career/fixtures'
@@ -296,4 +296,10 @@ test('rosterRows: 내 선수 이름에 등번호를 붙이지 않는다', () => 
   const name = w.players[w.me.playerId].name
   const names = rosterRows(w, w.me.teamId).map(r => r.name)
   expect(names).toContain(name)
+})
+
+test('승차는 선두와의 승패 차의 절반이고 선두는 -', () => {
+  expect(gamesBehind({ w: 23, l: 13 }, { w: 23, l: 13 })).toBe('-')
+  expect(gamesBehind({ w: 23, l: 13 }, { w: 21, l: 15 })).toBe('2.0')
+  expect(gamesBehind({ w: 23, l: 13 }, { w: 22, l: 15 })).toBe('1.5')
 })

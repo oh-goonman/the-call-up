@@ -9,57 +9,68 @@
       /* 색·글꼴·모서리 값은 getdesign.kr의 SOCAR 정리 문서를 참고. 흰 글자·작은 글자는 대비를 위해 한 단계 진한 색을 쓴다 */
       :root {
         color-scheme: light;
-        --blue-50: #ebf5ff; --blue-100: #d6ebff; --blue-200: #99ceff; --blue-500: #0078ff; --blue-600: #0069ff; --blue-700: #0052e0;
-        --gray-50: #f9f9fb; --gray-100: #f2f3f8; --gray-200: #e5e8ef; --gray-400: #b4bbcb; --gray-600: #4d5666; --gray-800: #354153; --gray-1000: #141a24;
+        /* --team은 소속 구단 색(shell.ts). --blue-*는 그 색의 옅고 진한 단계다 */
+        --team: #0c2340;
+        --blue-50: color-mix(in srgb, var(--team) 7%, #fff); --blue-100: color-mix(in srgb, var(--team) 14%, #fff); --blue-200: color-mix(in srgb, var(--team) 35%, #fff);
+        --blue-500: var(--team); --blue-600: var(--team); --blue-700: var(--team);
+        --gray-50: #f5f3ee; --gray-100: #eeebe4; --gray-200: #d9d5cc; --gray-400: #b4bbcb; --gray-600: #4d5666; --gray-800: #354153; --gray-1000: #141a24;
         --red-50: #fff0f3; --red-ink: #c4102f; --green-50: #e6fef0; --green-ink: #00704f;
       }
       * { box-sizing: border-box }
-      body { font: 400 17px/26px 'Pretendard Variable', Pretendard, system-ui, 'Malgun Gothic', sans-serif; margin: 0; padding: 16px 12px; background: var(--gray-100); color: var(--gray-800); word-break: keep-all; overflow-wrap: anywhere }
-      main { background: #fff; border: 1px solid var(--gray-200); border-radius: 16px; padding: 18px 16px }
+      body { font: 400 14px/1.5 'Pretendard Variable', Pretendard, system-ui, 'Malgun Gothic', sans-serif; margin: 0; padding: 0; background: #fbfaf7; color: var(--gray-800); word-break: keep-all; overflow-wrap: anywhere }
+      main { padding: 16px }
       h1, h2, h3, h4 { color: var(--gray-1000) }
-      h1 { font-size: 26px; line-height: 36px; margin: 0 0 8px }
-      h2 { font-size: 22px; line-height: 30px; margin: 0 0 12px }
-      h3 { font-size: 18px; line-height: 26px; font-weight: 600; margin: 24px 0 8px; padding-top: 16px; border-top: 1px solid var(--gray-200) }
+      h1 { font-size: 24px; line-height: 32px; margin: 0 0 8px }
+      h2 { font-size: 20px; line-height: 28px; margin: 0 0 12px }
+      h3 { font-size: 13px; line-height: 20px; font-weight: 700; color: var(--team); margin: 20px 0 6px; padding-bottom: 3px; border-bottom: 1px solid var(--team) }
       h4 { font-size: 16px; font-weight: 600; margin: 0 0 8px }
       p { margin: 8px 0 }
 
-      nav { display: flex; flex-wrap: wrap; margin-bottom: 12px; background: #fff; border: 1px solid var(--gray-200); border-radius: 16px; padding: 0 8px }
-      nav .tab { flex: 1 0 auto; background: none; border: 0; border-bottom: 2px solid transparent; border-radius: 0; padding: 10px 6px; margin: 0; font-size: 16px; color: var(--gray-600); white-space: nowrap }
-      nav .tab.on { border-bottom-color: var(--gray-1000); color: var(--gray-1000); font-weight: 700 }
+      nav { display: flex; flex-wrap: wrap; background: var(--team); color: #fff }
+      nav .me { flex: 1 0 100%; display: flex; flex-wrap: wrap; gap: 0 12px; align-items: baseline; padding: 10px 14px; border-bottom: 1px solid rgb(255 255 255 / .2) }
+      nav .me b { font-size: 18px } nav .me span { font-size: 13px; line-height: 20px; opacity: .8 }
+      nav .tab { flex: 1 0 auto; background: none; border: 0; border-bottom: 3px solid transparent; border-radius: 0; padding: 8px 6px; margin: 0; font-size: 14px; color: #fff; white-space: nowrap }
+      nav .tab:disabled { background: none; color: #fff; opacity: .6 }
+      nav .tab.on { border-color: #fff; background: rgb(0 0 0 / .25); font-weight: 700 }
+      /* 상단 줄 */
+      header.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; min-height: 56px; padding: 6px 16px; border-bottom: 2px solid var(--team) }
+      header.bar b { font-size: 18px; color: var(--gray-1000) } header.bar span { color: var(--gray-600) } header.bar button { margin-left: auto }
 
-      button { font-family: inherit; font-size: 16px; font-weight: 600; line-height: 24px; min-height: 40px; padding: 8px 14px; border: 1px solid transparent; border-radius: 10px; background: var(--gray-100); color: var(--gray-800); cursor: pointer; transition: transform .1s }
+      button { font-family: inherit; font-size: 14px; font-weight: 600; line-height: 22px; min-height: 34px; padding: 4px 14px; border: 1px solid var(--gray-200); border-radius: 3px; background: #fff; color: var(--gray-800); cursor: pointer; transition: transform .1s }
       button:active:not(:disabled) { transform: scale(.95) }
       button:disabled { background: var(--gray-100); border-color: transparent; color: var(--gray-400); cursor: default }
       button.secondary:not(:disabled) { background: var(--blue-100); color: var(--blue-700) }
-      button.primary { display: block; width: 100%; min-height: 56px; margin: 12px 0 0; border-radius: 14px; font-size: 17px }
+      button.primary { display: block; width: 100%; min-height: 56px; margin: 12px 0 0; border-radius: 3px; font-size: 17px }
       button.primary:not(:disabled) { background: var(--blue-600); color: #fff }
       button.danger:not(:disabled) { background: var(--red-50); color: var(--red-ink) }
-      button[data-action] { border-radius: 9999px; background: #fff; border-color: var(--gray-200); color: var(--gray-600) }
+      button[data-action] { border-radius: 3px; background: #fff; border-color: var(--gray-200); color: var(--gray-600) }
       button[data-action].on, main.market button[aria-pressed="true"], .tabs button[aria-pressed="true"], .offers > button[aria-pressed="true"] { background: var(--blue-50); border-color: var(--blue-500); color: var(--blue-700) }
       button[data-action].boost { border-color: var(--green-ink); box-shadow: inset 0 0 0 1px var(--green-ink) }
       .asks { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px }
-      .asks button { min-height: 32px; padding: 3px 10px; font-size: 14px; line-height: 22px; border-radius: 9999px; background: #fff; border-color: var(--gray-200); color: var(--gray-800) }
+      .asks button { min-height: 32px; padding: 3px 10px; font-size: 14px; line-height: 22px; border-radius: 3px; background: #fff; border-color: var(--gray-200); color: var(--gray-800) }
       ul.asks-list { list-style: none; padding: 0; margin: 0 0 8px } ul.asks-list li { margin: 0 0 8px }
       ul.asks-list button { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; height: auto; text-align: left; background: #fff; border-color: var(--gray-200); font-weight: 400 }
       ul.asks-list button b { font-weight: 600 } ul.asks-list button span { font-size: 14px; line-height: 20px; color: var(--gray-600) }
       ul.asks-list button.off, ul.asks-list button.off span { color: var(--gray-400); cursor: default }
       button[data-action]:disabled { background: var(--gray-100); border-color: transparent; color: var(--gray-400) }
 
-      input:not([type=checkbox]) { font: inherit; color: var(--gray-800); min-height: 44px; max-width: 100%; padding: 8px 12px; border: 1px solid transparent; border-radius: 14px; background: var(--gray-100) }
+      input:not([type=checkbox]) { font: inherit; color: var(--gray-800); min-height: 34px; max-width: 100%; padding: 4px 10px; border: 1px solid var(--gray-200); border-radius: 3px; background: #fff }
       input[type=checkbox] { appearance: none; width: 20px; height: 20px; margin: 0; vertical-align: -4px; border: 2px solid var(--gray-400); border-radius: 6px; background: #fff center / 14px no-repeat; cursor: pointer }
       input[type=checkbox]:checked { border-color: var(--blue-600); background-color: var(--blue-600); background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 8.5l3.2 3L13 4.5'/%3E%3C/svg%3E") }
       input:focus { border-color: var(--blue-200); outline: none }
-      fieldset.stepper { display: inline-flex; align-items: stretch; margin: 0; padding: 0; border: 0; min-width: 0; border-radius: 14px; background: var(--gray-100) }
+      input[aria-invalid=true] { border-color: var(--red-ink) !important } input[aria-invalid=true]::placeholder { color: var(--red-ink) }
+      fieldset.stepper { display: inline-flex; align-items: stretch; margin: 0; padding: 0; border: 1px solid var(--gray-200); min-width: 0; border-radius: 3px; background: #fff }
+      fieldset.stepper input, fieldset.stepper button { border: 0; min-height: 30px }
       fieldset.stepper input { width: 3.5rem; text-align: center; padding-left: 2px; padding-right: 2px; font-variant-numeric: tabular-nums }
       fieldset.stepper button { min-width: 36px; padding: 0; font-size: 20px; color: var(--gray-600) }
       fieldset.stepper:disabled input { color: var(--gray-400) }
-      dialog.ask { width: min(22rem, calc(100vw - 32px)); padding: 20px; border: 1px solid var(--gray-200); border-radius: 16px; color: var(--gray-800); box-shadow: 0 16px 48px rgb(20 26 36 / .24) }
+      dialog.ask { width: min(22rem, calc(100vw - 32px)); padding: 20px; border: 1px solid var(--gray-200); border-radius: 3px; color: var(--gray-800); box-shadow: 0 16px 48px rgb(20 26 36 / .24) }
       dialog.ask::backdrop { background: rgb(20 26 36 / .45) }
       dialog.ask p { margin: 0 0 16px }
       dialog.ask .row { justify-content: flex-end; margin: 0 }
       /* 스크롤 막대. 표준 속성을 함께 쓰면 Chrome이 아래 모양을 무시해서 Firefox에만 준다 */
       ::-webkit-scrollbar { width: 10px; height: 10px }
-      ::-webkit-scrollbar-thumb { background: var(--gray-400); background-clip: content-box; border: 2px solid transparent; border-radius: 9999px }
+      ::-webkit-scrollbar-thumb { background: var(--gray-400); background-clip: content-box; border: 2px solid transparent; border-radius: 3px }
       ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent }
       @supports not selector(::-webkit-scrollbar) { * { scrollbar-width: thin; scrollbar-color: var(--gray-400) transparent } }
       :focus-visible { outline: 2px solid var(--blue-500); outline-offset: 2px }
@@ -70,11 +81,11 @@
       .row.pair { flex-wrap: nowrap; align-items: stretch; margin: 12px 0 0 }
       .row.pair > button.primary { flex: 1; margin: 0 }
       /* 쪽마다 그림 크기가 달라 보이지 않게 같은 높이의 판에 가운데로 놓는다 */
-      .vis { display: flex; flex-direction: column; justify-content: center; gap: 12px; height: 17rem; overflow: auto; margin: 12px 0; padding: 16px; border-radius: 16px; background: var(--gray-50) }
+      .vis { display: flex; flex-direction: column; justify-content: center; gap: 12px; height: 17rem; overflow: auto; margin: 12px 0; padding: 16px; border-radius: 3px; background: var(--gray-50) }
       .vis > * { margin-top: 0; margin-bottom: 0 }
       .onboard .lines { min-height: 6rem }
       .meter { position: relative; height: 16px; margin: 28px 12px 34px !important }
-      .meter .zones { position: absolute; inset: 0; overflow: hidden; border-radius: 8px; background: var(--gray-200) }
+      .meter .zones { position: absolute; inset: 0; overflow: hidden; border-radius: 3px; background: var(--gray-200) }
       .meter .zones i { position: absolute; top: 0; bottom: 0 }
       /* 판 바탕(연회색)과 구분되도록 중간 밝기로 칠한다 */
       .z-ok { background: #6fcf97 } .z-warn { background: var(--blue-200) } .z-bad { background: #f08aa0 } .z-gray { background: var(--gray-400) }
@@ -87,36 +98,48 @@
       .bars i { display: block; height: 8px; border-radius: 4px; background: var(--gray-600) }
       .bars .on, .bars .on span { color: var(--blue-700); font-weight: 700 } .bars .on i { background: var(--blue-600) }
       .chain { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 8px 0 }
-      .chain .step { padding: 4px 12px; border-radius: 9999px; background: #fff; color: var(--gray-800); font-size: 14px }
+      .chain .step { padding: 4px 12px; border-radius: 3px; background: #fff; color: var(--gray-800); font-size: 14px }
       .chain .step.on { background: var(--blue-600); color: #fff; font-weight: 700 } .chain .arrow { color: var(--gray-400) }
       .cards { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 }
-      .cards > div { flex: 1 1 9rem; padding: 10px 12px; border-radius: 12px; background: #fff }
+      .cards > div { flex: 1 1 9rem; padding: 10px 12px; border-radius: 3px; background: #fff }
       .cards strong { display: block } .cards span { display: block; font-size: 14px; color: var(--gray-600) }
-      .row.offers { align-items: stretch }
-      .offers > button { flex: 1 1 12rem; text-align: left; background: #fff; border-color: var(--gray-200) }
-      .offers > button span { display: block; font-weight: 400; font-size: 14px }
+      /* 입단 제안: 한 줄에 한 구단 */
+      .offers { border-top: 1px solid var(--gray-200) }
+      .offers > button { display: flex; flex-wrap: wrap; gap: 2px 14px; width: 100%; text-align: left; border: 0; border-bottom: 1px solid var(--gray-200); border-radius: 0; padding: 8px 6px; background: none }
+      .offers > button strong { min-width: 11rem } .offers > button span { min-width: 8rem; font-weight: 400; color: var(--gray-600) }
+      /* 게임 전 화면 */
+      nav .title { flex: 1 0 100%; padding: 16px; font-size: 26px; font-weight: 900; border-bottom: 1px solid rgb(255 255 255 / .2) }
+      nav .step { margin: 0; padding: 8px 14px; opacity: .55; border-left: 4px solid transparent }
+      nav .step.on { opacity: 1; font-weight: 700; background: rgb(0 0 0 / .25); border-left-color: #fff }
+      main.intro { width: 100%; max-width: 720px; padding: 20px 28px }
+      main.intro h3:first-child { margin-top: 0 }
+      main.intro table td:first-child { width: 160px }
+      main.create .field { grid-template-columns: 160px minmax(0, 1fr); margin: 0; padding: 4px 6px; border-bottom: 1px solid var(--gray-100) }
+      main.create .field > span { font-size: 14px }
+      main.intro button.primary { display: inline-block; width: auto; min-width: 0; min-height: 34px; margin: 0; padding: 4px 20px; border-radius: 3px; font-size: 14px }
+      main.intro > .row:last-child { margin-top: 20px }
       .field { display: grid; grid-template-columns: 8rem minmax(0, 1fr); gap: 8px; align-items: center; margin: 8px 0 }
       .field > :not(span) { justify-self: start; max-width: 100% }
       .field > span { font-size: 16px; color: var(--gray-600) }
       @media (max-width: 600px) { .field { grid-template-columns: minmax(0, 1fr); gap: 2px } }
       ol.steps { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; padding: 0; margin: 0 0 16px }
-      ol.steps li { padding: 4px 12px; border-radius: 9999px; background: var(--gray-100); color: var(--gray-600); font-size: 14px }
+      ol.steps li { padding: 4px 12px; border-radius: 3px; background: var(--gray-100); color: var(--gray-600); font-size: 14px }
       ol.steps li[aria-current] { background: var(--blue-600); color: #fff; font-weight: 700 }
-      section.offer { border: 1px solid var(--gray-200); border-radius: 16px; padding: 14px 16px; margin: 12px 0 }
-      details { border: 1px solid var(--gray-200); border-radius: 12px; padding: 10px 12px; margin: 8px 0 }
+      section.offer { border: 1px solid var(--gray-200); border-radius: 3px; padding: 14px 16px; margin: 12px 0 }
+      details { border: 1px solid var(--gray-200); border-radius: 3px; padding: 10px 12px; margin: 8px 0 }
       summary { cursor: pointer; font-weight: 600; list-style: none }
       summary::-webkit-details-marker { display: none }
       details:not(.dd) > summary::before { content: ""; display: inline-block; width: 6px; height: 6px; margin: 0 10px 2px 2px; border: solid currentColor; border-width: 2px 2px 0 0; transform: rotate(45deg); transition: transform .15s }
       details:not(.dd)[open] > summary::before { transform: rotate(135deg) }
       details.dd { position: relative; border: 0; padding: 0; margin: 0 }
-      details.dd > summary { display: grid; min-height: 44px; box-sizing: border-box; padding: 9px 28px 9px 10px; border-radius: 14px; background: var(--gray-100); font-weight: 400; position: relative }
+      details.dd > summary { display: grid; min-height: 34px; box-sizing: border-box; padding: 5px 28px 5px 10px; border: 1px solid var(--gray-200); border-radius: 3px; background: #fff; font-weight: 400; position: relative }
       details.dd > summary > span { grid-area: 1 / 1; visibility: hidden }
       details.dd > summary > span.on { visibility: visible }
       details.dd > summary::after { content: ""; position: absolute; right: 11px; top: calc(50% - 5px); width: 6px; height: 6px; border: solid var(--gray-600); border-width: 0 2px 2px 0; transform: rotate(45deg) }
       details.dd[open] > summary::after { top: calc(50% - 1px); transform: rotate(225deg) }
       details.dd.off > summary { color: var(--gray-400); cursor: default; pointer-events: none }
       details.dd[open] > summary { background: var(--blue-50) }
-      details.dd .menu { position: absolute; z-index: 10; top: calc(100% + 4px); left: 0; width: max-content; min-width: 100%; max-width: min(24rem, 80vw); max-height: 20rem; overflow-y: auto; box-sizing: border-box; padding: 6px; background: #fff; border: 1px solid var(--gray-200); border-radius: 14px; box-shadow: 0 8px 24px rgba(0,0,0,.12) }
+      details.dd .menu { position: absolute; z-index: 10; top: calc(100% + 4px); left: 0; width: max-content; min-width: 100%; max-width: min(24rem, 80vw); max-height: 20rem; overflow-y: auto; box-sizing: border-box; padding: 6px; background: #fff; border: 1px solid var(--gray-200); border-radius: 3px; box-shadow: 0 8px 24px rgba(0,0,0,.12) }
       details.dd .menu button { display: block; width: 100%; margin: 0; padding: 8px 10px; text-align: left; background: #fff; border-color: transparent }
       details.dd .menu button:hover { background: var(--gray-50) }
       details.dd .menu button[aria-pressed="true"] { background: var(--blue-50); color: var(--blue-700) }
@@ -146,47 +169,155 @@
       li.tweet.open:hover, li.tweet.open:focus-visible { background: var(--gray-100) }
       li.tweet .tag { margin-right: 4px; color: var(--blue-700) }
       button.link { padding: 0; border: 0; background: none; color: var(--blue-600); font: inherit; text-decoration: underline; cursor: pointer }
-      dialog.news { width: min(40rem, calc(100vw - 32px)); max-height: 80vh; padding: 20px; border: 1px solid var(--gray-200); border-radius: 16px; color: var(--gray-800); box-shadow: 0 16px 48px rgb(20 26 36 / .24) }
+      dialog.news { width: min(40rem, calc(100vw - 32px)); max-height: 80vh; padding: 20px; border: 1px solid var(--gray-200); border-radius: 3px; color: var(--gray-800); box-shadow: 0 16px 48px rgb(20 26 36 / .24) }
       dialog.news::backdrop { background: rgb(20 26 36 / .45) }
       dialog.news ul { padding-left: 20px } dialog.news ul.news { padding-left: 0 }
       dialog.news h4 { margin: 12px 0 4px }
       dialog.player dl { margin: 0 0 16px } dialog.player dl > div { display: flex; gap: 12px; padding: 3px 0 } dialog.player dt { flex: none; width: 4.5em; color: var(--gray-600) } dialog.player dd { margin: 0 }
       dialog .row.end { justify-content: flex-end; margin: 12px 0 0 }
-      ul.agenda { list-style: none; padding: 0; margin: 0 0 8px }
-      ul.agenda button { display: flex; align-items: center; gap: 10px; width: 100%; margin: 0 0 6px; text-align: left; background: #fff; border-color: var(--gray-200) }
-      ul.agenda button span { flex: none; min-width: 2.5rem; font-size: 14px; color: var(--gray-600) }
-      ul.agenda button[aria-current] { background: var(--blue-50); border-color: var(--blue-500); color: var(--blue-700) }
+      /* 하루 화면의 일정: 줄 목록, 지금 항목만 구단 색으로 */
+      ul.agenda { list-style: none; padding: 0; margin: 0 }
+      ul.agenda button { display: flex; align-items: center; gap: 8px; width: 100%; margin: 0; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--gray-100); border-radius: 0; font-weight: 400 }
+      ul.agenda button span { flex: none; min-width: 2.2rem; font-size: 12px; color: var(--gray-600) }
+      ul.agenda button[aria-current] { background: var(--team); color: #fff; font-weight: 700 }
       ul.agenda button[aria-current] span { color: inherit }
-      ul.agenda button:disabled { background: var(--gray-50); color: var(--gray-600) }
+      ul.agenda button:disabled { color: var(--gray-600) }
       ul.agenda button:disabled span { color: inherit }
+      /* 훈련 고르기: 한 줄에 하나 */
+      .trains { border-top: 1px solid var(--gray-200); margin: 8px 0 }
+      .trains button, .trains button[data-action] { display: grid; grid-template-columns: 7.5rem 1fr auto; gap: 8px; align-items: center; width: 100%; margin: 0; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--gray-200); border-radius: 0; font-weight: 400; color: var(--gray-800) }
+      .trains button b { font-weight: 600 } .trains button span { color: var(--gray-600) } .trains button em { font-style: normal; font-size: 12px; font-weight: 700; color: var(--green-ink) }
+      .trains button.on { background: var(--blue-50); box-shadow: inset 4px 0 var(--team) } .trains button.on b { font-weight: 800 }
+      .trains button:disabled, .trains button:disabled span { color: var(--gray-400) }
+      .dcols section.offer > button.primary { display: inline-block; width: auto; min-width: 120px; min-height: 34px; border-radius: 3px; font-size: 14px }
+      .dcols .chips { gap: 4px; flex-direction: column; align-items: flex-start }
       .agenda-text { white-space: pre-line }
       ul.people { list-style: none; padding: 0; margin: 0 }
-      ul.people li { border: 1px solid var(--gray-200); border-radius: 12px; padding: 10px 14px; margin: 0 0 8px }
+      ul.people li { border: 1px solid var(--gray-200); border-radius: 3px; padding: 10px 14px; margin: 0 0 8px }
       ul.people div { display: flex; justify-content: space-between; gap: 8px }
       ul.people span { color: var(--gray-600); font-size: 14px }
       ul.people p { margin: 6px 0 0 }
-      ul.people.day { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 8px }
-      ul.people.day li { margin: 0 }
-      ul.people.day p { min-height: 3em }
-      details.fast { margin-top: 16px }
+      /* 하루 화면: 상단 줄, 시즌 성적 한 줄, 세 칸 */
+      main.day { padding: 0; min-width: 0 }
+      header.bar .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-left: auto }
+      header.bar button { margin: 0 } header.bar button.primary { display: inline-block; width: auto; min-width: 120px; min-height: 34px; border-radius: 3px; font-size: 14px }
+      header.bar span .logo, header.bar span .emblem { width: 22px; height: 22px }
+      details.skip { position: relative; margin: 0; padding: 0; border: 0 }
+      details.skip > summary { min-height: 34px; padding: 5px 14px; border: 1px solid var(--team); border-radius: 3px; color: var(--team); background: #fff }
+      details.skip > summary::before { display: none }
+      details.skip > .menu { position: absolute; z-index: 10; right: 0; top: calc(100% + 6px); width: min(330px, 90vw); padding: 12px; background: #fff; border: 1px solid var(--team); border-radius: 3px; box-shadow: 0 8px 24px rgb(0 0 0 / .12) }
+      details.skip h3:first-child { margin-top: 0 }
+      .line { display: grid; grid-template-columns: repeat(auto-fit, minmax(72px, 1fr)); background: #fff; border-bottom: 1px solid var(--gray-200); text-align: right }
+      .line > div { padding: 4px 12px; border-left: 1px solid var(--gray-100) }
+      .line small { display: block; font-size: 11px; line-height: 16px; color: var(--gray-600) } .line b { font-size: 16px; color: var(--gray-1000) }
+      .dcols { display: grid; grid-template-columns: minmax(0, 1fr) }
+      .dcols > div { min-width: 0; padding: 12px 16px; border-bottom: 1px solid var(--gray-200) }
+      .dcols > div > h3:first-child { margin-top: 0 }
+      .dcols section.offer { border: 0; padding: 0; margin: 0 }
+      .dcols .scroll { max-height: none; margin: 0 }
+      .dcols th { background: #fbfaf7 }
+      table.kv td:last-child { text-align: right }
+      table.kv td { white-space: normal }
       .cols > div > section.offer:first-child { margin-top: 0 }
+
+      /* 탭 줄과 그 아래 본문 */
+      main.tabbed { padding: 0; min-width: 0 }
+      .tabbar { display: flex; flex-wrap: wrap; align-items: center; padding: 0 16px; border-bottom: 1px solid var(--gray-200); background: #fff }
+      .tabbar > button { border: 0; border-bottom: 3px solid transparent; border-radius: 0; background: none; min-height: 44px; padding: 8px 18px; font-size: 15px; color: var(--gray-600) }
+      .tabbar > button[aria-pressed="true"] { border-bottom-color: var(--team); color: var(--gray-1000); font-weight: 800 }
+      .tabbar > button:active { transform: none }
+      .tabbar .right { display: flex; gap: 8px; margin-left: auto; padding: 4px 0 }
+      .pane { padding: 16px }
+      .pane > h3:first-child, .pane > div > h3:first-child, .pane > .narrow > h3:first-child { margin-top: 0 }
+      .narrow { max-width: 620px }
+      main.tabbed .scroll { max-height: none }
+      .tabs button[aria-pressed="true"] { background: var(--blue-50); border-color: var(--blue-500); color: var(--blue-700) }
+      /* 일정 달력 */
+      .calbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 8px } .calbar b { min-width: 7.5rem; text-align: center; font-size: 16px; color: var(--gray-1000) }
+      .calbar span { margin-left: auto; font-size: 12px; color: var(--gray-600) }
+      .cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border-left: 1px solid var(--gray-200); border-top: 1px solid var(--team) }
+      .cal > * { height: 76px; border: 0 solid var(--gray-200); border-width: 0 1px 1px 0; padding: 3px 6px; min-width: 0; overflow: hidden }
+      .cal > .h { height: auto; font-size: 11px; color: var(--gray-600) }
+      .cal small { font-size: 11px; color: var(--gray-600) }
+      .cal button.cday { display: flex; flex-direction: column; justify-content: flex-start; align-items: flex-start; border-radius: 0; font-weight: 400; line-height: 1.35; text-align: left; background: none }
+      .cal button.cday > * { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: none }
+      .cal button.cday span { font-size: 12px } .cal button.cday span.w { color: var(--green-ink); font-weight: 700 } .cal button.cday span.x { color: var(--red-ink); font-weight: 700 }
+      .cal button.cday i { font-style: normal; font-size: 11px; color: var(--gray-600) }
+      .cal button.cday.home { background: var(--gray-100) } .cal button.cday.today { box-shadow: inset 0 0 0 2px var(--team) }
+      .cal button.cday[aria-pressed="true"] { background: var(--team) } .cal button.cday[aria-pressed="true"] * { color: #fff }
+      /* 순위: 지구별 표 */
+      .three { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 0 20px; align-items: start }
+      .three .logo, .three .emblem { width: 22px; height: 22px }
+      /* 선수단: 열 너비 고정 */
+      table.fixed { table-layout: fixed } table.fixed td { white-space: normal } table.fixed .arrow { display: inline-block; width: 1.1em; font-size: 10px }
+      table.fixed th button { min-height: 0; padding: 0; text-decoration: none; color: inherit; font-size: 13px; font-weight: 600 }
+      /* 에이전트: 두 칸 */
+      .two { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0 28px; align-items: start } .two > div > h3:first-child { margin-top: 0 }
+      @media (min-width: 900px) { .two { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) } }
+      .choices { border-top: 1px solid var(--gray-200) }
+      .choices label { display: grid; grid-template-columns: 18px 8.5rem 1fr; gap: 8px; align-items: center; padding: 8px 6px; border-bottom: 1px solid var(--gray-200); cursor: pointer }
+      .choices label:has(:checked) { background: var(--blue-50) } .choices input { accent-color: var(--team) } .choices span { color: var(--gray-600) }
+      main.agent table td { white-space: normal }
+      /* 소식함: 왼쪽 목록, 오른쪽 게시글 */
+      main.inbox .pane { padding: 0 }
+      main.inbox .pane > p { padding: 0 16px }
+      .mail { display: grid; grid-template-columns: minmax(0, 1fr) }
+      .mail .list { max-height: 40vh; overflow-y: auto; border-bottom: 1px solid var(--gray-200) }
+      .mail .list button { display: grid; grid-template-columns: 7px 4.8rem 9rem minmax(0, 1fr); gap: 8px; align-items: center; width: 100%; margin: 0; border: 0; border-bottom: 1px solid var(--gray-100); border-radius: 0; background: none; text-align: left; font-weight: 400; white-space: nowrap }
+      .mail .list button:active { transform: none }
+      .mail .list small { font-size: 12px; color: var(--gray-600) } .mail .list span { overflow: hidden; text-overflow: ellipsis }
+      .mail .list button.new { font-weight: 800 } .mail .list button.new i { width: 7px; height: 7px; border-radius: 50%; background: var(--red-ink) }
+      .mail .list button[aria-pressed="true"] { background: var(--team); color: #fff } .mail .list button[aria-pressed="true"] small { color: #fff }
+      .mail article { padding: 16px 20px; min-width: 0 }
+      .post { display: flex; gap: 12px; max-width: 560px } .post > div { min-width: 0; flex: 1 }
+      .post .avatar { flex: none; width: 44px; height: 44px; border-radius: 50%; background: var(--blue-100); color: var(--blue-700); font-weight: 700; line-height: 44px; text-align: center }
+      .post img.avatar.league { padding: 10px 4px; object-fit: contain; background: none; border-radius: 0 }
+      .post .avatar.team { display: flex; align-items: center; justify-content: center; background: none } .post .avatar.team img { width: 32px; height: 32px }
+      .post .by { display: flex; flex-wrap: wrap; gap: 0 6px; align-items: baseline } .post .by span { font-size: 13px; color: var(--gray-600) }
+      .post h2 { font-size: 17px; line-height: 24px; margin: 6px 0 } .post .tag { margin-right: 4px; color: var(--blue-700) }
+      @media (min-width: 900px) {
+        .mail { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); height: calc(100vh - 104px); min-height: 360px }
+        .mail .list { max-height: none; border-bottom: 0; border-right: 1px solid var(--gray-200) }
+        .mail article { overflow-y: auto }
+      }
+      /* 설정 */
+      main.settings .pane { max-width: 672px } table.assign { width: auto } table.assign td { padding: 4px 16px 4px 0 }
+
+      /* 미국 생활 종료: 메뉴 없이 화면 전체 */
+      #app:has(> main.end) { padding: 0 }
+      #app > main.end { max-width: none }
+      main.end.dark { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; min-height: 100vh; padding: 24px; background: var(--team); color: #fff; text-align: center }
+      main.end.dark h1 { color: #fff; font-size: 28px } main.end.dark p { margin: 4px 0 }
+      main.end.dark button { border-color: #fff; background: transparent; color: #fff } main.end.dark button.main { background: #fff; color: var(--team) }
+      .end .stage { min-height: 320px; display: flex; flex-direction: column; justify-content: center; gap: 8px }
+      .end .stage > * { animation: scene 3.5s both } .end .stage .k { font-size: 20px; opacity: .85 } .end .stage .n { font-size: 56px; font-weight: 700; line-height: 1.3; animation-delay: .3s } .end .stage .d { animation-delay: .6s }
+      .end .club { display: grid; grid-template-columns: 6px 9rem auto; gap: 10px; text-align: left; margin: 3px 0 } .end .club i { outline: 1px solid #fff }
+      @keyframes scene { 0% { opacity: 0; transform: translateY(8px) } 20%, 80% { opacity: 1; transform: none } 100% { opacity: 0 } }
+      @media (prefers-reduced-motion: reduce) { .end .stage > * { animation: none } }
+      #app > main.end.page { max-width: 760px; padding: 24px 20px }
+      .end .opt { display: grid; grid-template-columns: 9rem 1fr; gap: 12px; width: 100%; margin: 0; text-align: left; border: 0; border-bottom: 1px solid var(--gray-200); border-radius: 0; padding: 10px 6px; background: none; font-weight: 400 }
+      .end .opt b { color: var(--team) } .end .opt[aria-pressed="true"] { background: var(--gray-100); box-shadow: inset 4px 0 var(--team) }
+      .end .leagues { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); column-gap: 16px } .end .leagues .opt { grid-template-columns: 1fr auto }
+      .end .foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px }
+      .end button.main:not(:disabled) { background: var(--team); border-color: var(--team); color: #fff }
+      main.end.dark button.main:not(:disabled) { background: #fff; color: var(--team) }
+      .sheet .head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 8px; border-top: 8px solid var(--team); padding-top: 12px }
+      .sheet .head h1 { margin: 0 } .sheet .head small { font-size: 14px; font-weight: 400; color: var(--gray-600) } .sheet .head b { font-size: 18px; color: var(--team) }
+      .sheet p { margin: 4px 0 } .sheet .cols + p { margin-top: 14px; font-weight: 700 } .sheet h3 { margin: 14px 0 4px } .sheet th, .sheet td { padding: 4px 8px 4px 0; position: static }
+      .sheet .scroll { max-height: none; margin: 0 } .sheet td i.bar { display: inline-block; width: 5px; height: 12px; margin-right: 6px }
 
       .scroll { overflow: auto; max-height: min(420px, 70vh); margin: 8px 0 }
       /* 탭 하나만 보이니 목록을 길게 둔다 */
       main.market .scroll { max-height: 70vh }
-      table { width: 100%; white-space: nowrap; border-collapse: collapse; font-size: 16px; font-variant-numeric: tabular-nums }
+      table { width: 100%; white-space: nowrap; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums }
       dl.summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 8px; margin: 0 0 12px }
-      dl.summary div { padding: 10px 14px; border-radius: 12px; background: var(--gray-50); border: 1px solid var(--gray-200) }
+      dl.summary div { padding: 10px 14px; border-radius: 3px; background: var(--gray-50); border: 1px solid var(--gray-200) }
       dl.summary dt { font-size: 14px; line-height: 20px; color: var(--gray-600) }
       dl.summary dd { margin: 2px 0 0; font-weight: 600; color: var(--gray-1000) }
       /* 하루 화면은 날마다 같은 모양: 넓으면 4칸, 좁으면 2×2, 글은 세 줄 자리를 늘 비워 둔다 */
-      dl.summary.day { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 1fr }
-      dl.summary.day dd { min-height: 81px }
-      @media (min-width: 1100px) { dl.summary.day { grid-template-columns: repeat(4, minmax(0, 1fr)) } }
       th, td { text-align: left; padding: 10px 10px 10px 0; border-bottom: 1px solid var(--gray-100) }
       th:last-child, td:last-child { padding-right: 0 }
       th abbr { cursor: help; text-decoration: underline dotted; text-underline-offset: 3px }
-      h2 small.who { float: right; font-size: 15px; font-weight: 400; color: var(--gray-600) }
       .event.result p { margin: 2px 0 }
       .event.result .side { display: flex; justify-content: space-between; align-items: center; gap: 12px }
       .event.result .side strong { font-size: 24px; color: var(--gray-1000); font-variant-numeric: tabular-nums }
@@ -199,7 +330,7 @@
       .leaders table { width: 100% }
       tr.mine td { background: var(--blue-50); font-weight: 600 }
       main.create table { width: auto; min-width: 18rem }
-      .tip { position: fixed; z-index: 20; max-width: min(260px, calc(100vw - 16px)); padding: 6px 10px; border-radius: 8px; background: var(--gray-1000); color: #fff; font-size: 14px; line-height: 20px; box-shadow: 0 6px 20px rgb(20 26 36 / .24); pointer-events: none }
+      .tip { position: fixed; z-index: 20; max-width: min(260px, calc(100vw - 16px)); padding: 6px 10px; border-radius: 3px; background: var(--gray-1000); color: #fff; font-size: 14px; line-height: 20px; box-shadow: 0 6px 20px rgb(20 26 36 / .24); pointer-events: none }
       .tip[hidden] { display: none }
       tr.today td { background: var(--gray-100); font-weight: 600 }
       th { font-size: 14px; font-weight: 600; color: var(--gray-600); border-bottom-color: var(--gray-200) }
@@ -223,7 +354,7 @@
       @keyframes spin { to { transform: rotate(360deg) } }
       @media (prefers-reduced-motion: reduce) { .progress.busy svg { animation-duration: 2.4s } .progress circle, .progress.done path { transition: none } }
       .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
-      .form-chip { display: inline-block; margin-left: 8px; padding: 0 10px; border-radius: 9999px; font-size: 14px; font-weight: 700; line-height: 24px }
+      .form-chip { display: inline-block; margin-left: 8px; padding: 0 10px; border-radius: 3px; font-size: 14px; font-weight: 700; line-height: 24px }
       .form-chip.best { background: var(--green-ink); color: #fff }
       .form-chip.good { background: var(--green-50); color: var(--green-ink) }
       .form-chip.normal { background: var(--gray-200); color: var(--gray-800) }
@@ -237,24 +368,25 @@
       .form-chip.red { background: var(--red-50); color: var(--red-ink) }
       .chips { display: flex; flex-wrap: wrap; gap: 4px 16px }
       .versus { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px }
-      .versus > div { border: 1px solid var(--gray-200); border-radius: 12px; padding: 10px 12px }
+      .versus > div { border: 1px solid var(--gray-200); border-radius: 3px; padding: 10px 12px }
       .versus h5 { margin: 0 0 6px; font-size: 14px }
       .versus p { margin: 2px 0 }
       .numgrid { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 4px; margin: 8px 0 }
-      .tour { position: fixed; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 20; width: min(560px, calc(100vw - 24px)); max-height: 45vh; overflow: auto; box-sizing: border-box; background: #fff; border: 2px solid var(--blue-600); border-radius: 12px; padding: 12px 16px; box-shadow: 0 8px 24px rgba(0,0,0,.25) }
+      .tour { position: fixed; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 20; width: min(560px, calc(100vw - 24px)); max-height: 45vh; overflow: auto; box-sizing: border-box; background: #fff; border: 2px solid var(--blue-600); border-radius: 3px; padding: 12px 16px; box-shadow: 0 8px 24px rgba(0,0,0,.25) }
       .tour h3 { margin: 0 0 6px }
       .tour p { margin: 4px 0 }
       body:has(.tour) { padding-bottom: 45vh }
       .numgrid button { padding: 6px 0 }
       .numgrid button.on { background: var(--blue-600); border-color: var(--blue-600); color: #fff; font-weight: 700 }
       .numgrid button[aria-disabled=true] { opacity: .4; cursor: not-allowed }
-      .badge { display: inline-block; min-width: 20px; margin-left: 6px; padding: 0 5px; border-radius: 10px; background: var(--red-ink); color: #fff; font-size: 12px; font-weight: 700; line-height: 20px; text-align: center }
-      .msg, .error { color: var(--red-ink) } .note { color: var(--gray-600); font-size: 15px; line-height: 23px }
-      .event { padding: 8px 12px; border-radius: 10px; background: var(--gray-50) }
+      .badge { display: inline-block; min-width: 20px; margin-left: 6px; padding: 0 5px; border-radius: 3px; background: var(--red-ink); color: #fff; font-size: 12px; font-weight: 700; line-height: 20px; text-align: center }
+      .msg, .error { color: var(--red-ink) } #app > p.msg { margin: 8px 28px } .note { color: var(--gray-600); font-size: 15px; line-height: 23px }
+      .event { padding: 8px 12px; border-radius: 3px; background: var(--gray-50) }
       .event.npc { background: var(--blue-50); color: var(--blue-700) }
       .event.injury, .event.demotion { background: var(--red-50); color: var(--red-ink) }
       .event.promotion, .event.award { background: var(--green-50); color: var(--green-ink) }
 
+      #app:not(:has(> nav)) { padding: 16px 12px }
       #app:not(:has(> nav)) > * { max-width: 1100px; margin-left: auto; margin-right: auto }
       .cols { display: grid; grid-template-columns: minmax(0, 1fr); column-gap: 32px; align-items: start }
 
@@ -262,36 +394,37 @@
 
       /* 데스크톱: 왼쪽 세로 메뉴, 두 칸 배치, 촘촘한 크기 */
       @media (min-width: 900px) {
-        #app:has(> nav) { display: grid; grid-template-columns: 168px minmax(0, 1fr); column-gap: 16px; align-content: start }
-        #app > nav { grid-column: 1; grid-row: 1 / span 3; align-self: start; position: sticky; top: 16px; flex-direction: column; gap: 2px; padding: 8px }
+        /* 메뉴는 창 높이를 채우고, 상단 줄과 본문은 오른쪽 칸에 쌓는다 */
+        #app:has(> nav) { display: grid; grid-template-columns: 150px minmax(0, 1fr); grid-template-rows: auto auto 1fr; min-height: 100vh }
+        #app > nav { grid-column: 1; grid-row: 1 / -1 }
         #app:has(> nav) > :not(nav) { grid-column: 2 }
-        nav .tab { flex: none; text-align: left; padding: 8px 12px; border: 0; border-radius: 8px }
-        nav .tab.on { background: var(--gray-100) }
+        nav { flex-direction: column; flex-wrap: nowrap; justify-content: flex-start }
+        nav .me { flex: none; flex-direction: column; gap: 0; position: sticky; top: 0 }
+        nav .tab { flex: none; text-align: left; padding: 8px 12px; border: 0; border-left: 4px solid transparent }
+        nav .title { flex: none }
+        #app:has(> nav.intro) { grid-template-columns: 190px minmax(0, 1fr) }
+        main.intro { margin: 0; align-self: start }
         main { padding: 20px 24px }
         .cols { grid-template-columns: repeat(2, minmax(0, 1fr)) }
         .cols > div > h3:first-child, .cols > div > section:first-child > h3:first-child { margin-top: 0; padding-top: 0; border-top: 0 }
         .scroll + .cols { margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--gray-200) }
-        button { min-height: 38px; padding: 6px 12px; border-radius: 8px }
-        button.primary { display: inline-block; width: auto; min-width: 240px; min-height: 44px; border-radius: 10px; font-size: 16px }
+        button { min-height: 38px; padding: 6px 12px; border-radius: 3px }
+        button.primary { display: inline-block; width: auto; min-width: 240px; min-height: 44px; border-radius: 3px; font-size: 16px }
         .row > button.primary { margin: 0 }
-        /* 왼쪽 일정 줄과 오른쪽 버튼의 윗선·높이를 맞춘다 */
-        ul.agenda button { min-height: 44px }
-        /* 하루 화면의 일정 목록과 내용 상자는 높이를 고정하고, 넘치면 상자 안에서 스크롤한다 */
-        .cols.day ul.agenda, .cols.day section.offer { box-sizing: border-box; height: 440px; margin: 0; overflow-y: auto }
-        /* 진행 버튼은 상자 바닥에 붙여 자리가 움직이지 않게 한다 */
-        .cols.day section.offer { display: flex; flex-direction: column }
-        .cols.day { align-items: start }
-        .cols.day > div { display: flex; flex-direction: column }
-        .cols.day ul.agenda, .cols.day section.offer { flex: none }
-        /* 진행 버튼은 내용이 길어도 상자 바닥에 붙어 보인다 */
-        .cols.day section.offer { padding-bottom: 0 }
-        .cols.day section.offer > .foot { position: sticky; bottom: 0; margin-top: auto; padding: 8px 0 14px; background: #fff }
-        .cols.day ul.agenda { border: 1px solid var(--gray-200); border-radius: 16px; padding: 10px }
+        .dcols { grid-template-columns: 190px minmax(0, 1fr) }
+        .dcols > div { border-bottom: 0; border-right: 1px solid var(--gray-200) }
+        .dcols > div:last-child { grid-column: 1 / -1; border-right: 0; border-top: 1px solid var(--gray-200) }
+        /* 내용이 바뀌어도 아래의 최근 경기가 덜 움직이게 자리를 잡아 둔다 */
+        .dcols section.offer { min-height: 360px }
         .cols > div > button.primary:first-child { margin-top: 0 }
-        input:not([type=checkbox]) { min-height: 38px; padding: 4px 10px; border-radius: 8px }
-        details.dd > summary { min-height: 38px; padding-top: 6px; padding-bottom: 6px; border-radius: 8px }
-        fieldset.stepper { border-radius: 8px }
+        input:not([type=checkbox]) { min-height: 38px; padding: 4px 10px; border-radius: 3px }
+        details.dd > summary { min-height: 38px; padding-top: 6px; padding-bottom: 6px; border-radius: 3px }
+        fieldset.stepper { border-radius: 3px }
         th, td { padding-top: 8px; padding-bottom: 8px }
+      }
+      @media (min-width: 1080px) {
+        .dcols { grid-template-columns: 200px minmax(0, 1fr) 250px }
+        .dcols > div:last-child { grid-column: auto; border-top: 0 }
       }
     </style>
   </head>

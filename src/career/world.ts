@@ -135,6 +135,8 @@ export type TradeSweet = { kind: 'retain'; pct: number } | { kind: 'cash'; amoun
 export type PenRole = 'closer' | 'setup' | 'middle' | 'long'
 export type Boost = { rating: Rating | 'all'; mult: number; until: number; uses?: number }
 export type CareerStyle = 'steady' | 'streaky' | 'rebound' | 'bigGame'
+/** age는 마지막으로 뛴 시즌의 나이 */
+export type CareerEnd = { reason: 'own' | 'unsigned' | 'age'; year: number; dayIndex: number; week?: number; age: number }
 export type MyState = {
   careerStyle?: CareerStyle                // 4축 멘탈. 없거나 옛 값이면 보정 없음(예전 저장)
   playerId: string; teamId: string; level: Level; popularity: number      // 0~100
@@ -160,6 +162,8 @@ export type MyState = {
   pendingConsent: { to: Level; reason: 'service' | 'clause' } | null   // 프런트가 요청한 마이너행(본인 동의 대기)
   bench?: { year: number; club: ClubKey }   // 막힌 자리 권유를 거절한 해와 클럽(출장 감소)
   retired: boolean
+  end?: CareerEnd                          // 미국 생활이 끝난 때와 이유(예전 저장에는 없음)
+  path?: string                            // 끝난 뒤에 고른 길
   afl?: AflRecord[]
   longInjury?: number                      // 마지막으로 긴 부상(IL_LONG_DAYS 이상)을 당한 해
   styleChanged: { s1: boolean; s2: boolean; s3: boolean; s4?: boolean; s5?: boolean }   // 이번 비시즌에 바꿨는지
@@ -290,6 +294,10 @@ export function statOf(world: World, id: string): StatLine {
 /** turning: 커리어의 전환점. extra: 제목·상세·글쓴이·이적 유형·선수 이름 같은 덧붙이는 값 */
 /** 소식에 찍을 날. stepDay는 경기에서 dayIndex를 먼저 넘기므로, 그 뒤에 쓰는 소식은 방금 치른 날(today)이다 */
 export const newsDay = (world: World): number => (world.today !== undefined && world.dayIndex === world.today + 1 ? world.today : world.dayIndex)
+
+/** 지금을 소식과 같은 방식으로 적는다 */
+export const stamp = (world: World): { year: number; dayIndex: number; week?: number } =>
+  ({ year: world.year, dayIndex: newsDay(world), ...(world.phase === 'offseason' && { week: world.offseasonWeek }) })
 
 export function addNews(world: World, text: string, kind?: NewsItem['kind'], turning?: boolean, extra?: Partial<NewsItem>): void {
   world.news.push({ year: world.year, dayIndex: newsDay(world), ...(world.phase === 'offseason' && { week: world.offseasonWeek }), text, ...(kind && { kind }), ...(turning && { turning }), ...extra })

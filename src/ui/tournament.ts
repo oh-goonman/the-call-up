@@ -7,6 +7,7 @@ import { rosterLines, type RosterLine } from '../career/roster-lines'
 import { type World } from '../career/world'
 import { type Nationality } from '../data/teams'
 import type { Ctx } from './app'
+import type { CalDay } from './calendar'
 import { h, table } from './dom'
 import { aflEmblem, nationEmblem } from './emblem'
 import { intlHeader, NATIONALITY_KO, nationalTeamName } from './format'
@@ -78,59 +79,48 @@ export function intlGroups(world: World): { nation: Nationality; w: number; l: n
 const nationLabel = (n: Nationality) => h('span', {}, nationEmblem(n), NATIONALITY_KO[n])
 const aflLabel = (team: number) => h('span', {}, aflEmblem(team), AFL_TEAMS[team])
 
-/** 대회 중에는 대표팀을 먼저 보여 주고 소속팀으로 바꿔 볼 수 있다. 대회 중이 아니면 null */
-export function intlTabs(ctx: Ctx): HTMLElement | null {
-  const w = ctx.world!
-  if (!inEvent(w)) return null
-  const tab = (label: string, club: boolean) => h('button', { className: !!ctx.ui.clubView === club ? 'on' : '', 'aria-pressed': String(!!ctx.ui.clubView === club),
-    onclick: () => { ctx.ui.clubView = club; ctx.refresh() } }, label)
-  return h('div', { className: 'row tabs' }, tab(w.afl ? 'AFL' : '대표팀', false), tab('소속팀', true))
-}
-
+/** 대회 중에는 대표팀(AFL) 화면이 먼저다. clubView면 소속팀 쪽 탭을 보고 있다 */
 export const showEvent = (ctx: Ctx): boolean => inEvent(ctx.world!) && !ctx.ui.clubView
+export const eventName = (world: World): string => (world.afl ? 'AFL' : '대표팀')
 
-const title = (world: World) => world.afl
+export const eventTitle = (world: World) => world.afl
   ? h('h3', {}, aflEmblem(world.afl.mine), `애리조나 가을 리그 · ${AFL_TEAMS[world.afl.mine]}`)
   : h('h3', {}, nationEmblem(myNation(world)), `${TOURNAMENT_KO[world.intl!.kind]} · ${nationalTeamName(myNation(world))}`)
 
-export function renderIntlRoster(ctx: Ctx): HTMLElement {
-  const w = ctx.world!
-  return h('main', {}, h('h2', {}, '선수단'), intlTabs(ctx), title(w), rosterTable(intlRosterRows(w)))
+/** 일정 화면의 대회 달력 */
+export function intlCalendarDays(world: World): CalDay[] {
+  return intlScheduleRows(world).map(r => {
+    const [, month, dom] = /(\d+)월 (\d+)일/.exec(r.date)!
+    return {
+      month: Number(month), dom: Number(dom), label: r.today ? `${r.date} 오늘` : r.date, today: r.today, home: !!r.opponent && r.home,
+      name: r.opponent ? `${r.home ? '' : '@'}${r.opponent}` : undefined, result: r.result, note: r.round,
+      head: ['라운드', '상대', '장소', '결과'],
+      cells: [r.round, r.nation ? nationLabel(r.nation) : r.opponent ? aflLabel(AFL_TEAMS.indexOf(r.opponent)) : r.result ? '-' : '대진 미정', r.opponent ? (r.home ? '홈' : '원정') : '', r.result],
+    }
+  })
 }
 
-export function renderIntlSchedule(ctx: Ctx): HTMLElement {
-  const w = ctx.world!
-  const rows = intlScheduleRows(w)
-  const box = table(['날짜', '라운드', '상대', '장소', '결과'], rows.map(r => [
-    r.today ? `${r.date} 오늘` : r.date, r.round, r.nation ? nationLabel(r.nation) : r.opponent ? aflLabel(AFL_TEAMS.indexOf(r.opponent)) : r.result ? '-' : '대진 미정',
-      r.opponent ? (r.home ? '홈' : '원정') : '', r.result]))
-  box.querySelectorAll('tbody tr')[rows.findIndex(r => r.today)]?.classList.add('today')
-  return h('main', {}, h('h2', {}, '일정'), intlTabs(ctx), title(w), box)
-}
-
-function aflStandingsView(ctx: Ctx): HTMLElement {
-  const w = ctx.world!, s = w.afl!
+function aflStandingsView(world: World): HTMLElement {
+  const s = world.afl!
   const game = (g: AflGame) => h('span', {}, aflLabel(g.home), g.runs ? ` ${g.runs[0]} : ${g.runs[1]} ` : ' vs ', aflLabel(g.away))
   const bracket = s.games.slice(AFL.games).flatMap((day, i) => day.map(g => [AFL_ROUND_KO[i], game(g)]))
-  const rows = aflTable(w)
+  const rows = aflTable(world)
   const t = table(['팀', '승', '패', '득실'], rows.map(r => [aflLabel(r.team), r.w, r.l, r.diff > 0 ? `+${r.diff}` : r.diff]))
   t.querySelectorAll('tbody tr')[rows.findIndex(r => r.team === s.mine)]?.classList.add('mine')
-  return h('main', { className: 'league' }, h('h2', {}, '순위'), intlTabs(ctx),
-    h('div', { className: 'cols' }, h('div', {}, h('h3', {}, '애리조나 가을 리그'), t), h('div', {}, h('h3', {}, '대진'),
-      bracket.length ? table(['라운드', '경기'], bracket) : h('p', {}, '정규 30경기가 끝나면 6팀 토너먼트 대진이 나옵니다.'))))
+  return h('div', { className: 'cols' }, h('div', {}, h('h3', {}, '애리조나 가을 리그'), t), h('div', {}, h('h3', {}, '대진'),
+    bracket.length ? table(['라운드', '경기'], bracket) : h('p', {}, '정규 30경기가 끝나면 6팀 토너먼트 대진이 나옵니다.')))
 }
 
-export function renderIntlStandings(ctx: Ctx): HTMLElement {
-  if (ctx.world!.afl) return aflStandingsView(ctx)
-  const w = ctx.world!, s = w.intl!, nation = myNation(w)
+export function intlStandingsView(world: World): HTMLElement {
+  if (world.afl) return aflStandingsView(world)
+  const s = world.intl!, nation = myNation(world)
   const game = (g: IntlGame) => h('span', {}, nationLabel(g.home), g.runs ? ` ${g.runs[0]} : ${g.runs[1]} ` : ' vs ', nationLabel(g.away))
   const names = roundNames(s)
   const bracket = s.games.slice(poolDays(s)).flatMap((day, i) => day.map(g => [names[poolDays(s) + i], game(g)]))
-  return h('main', { className: 'league' }, h('h2', {}, '순위'), intlTabs(ctx),
-    h('div', { className: 'cols' }, h('div', {}, ...intlGroups(w).map((rows, n) => {
-      const t = table(['팀', '승', '패', '득실'], rows.map(r => [nationLabel(r.nation), r.w, r.l, r.diff > 0 ? `+${r.diff}` : r.diff]))
-      t.querySelectorAll('tbody tr')[rows.findIndex(r => r.nation === nation)]?.classList.add('mine')
-      return h('section', {}, h('h3', {}, `${'ABCD'[n]}조`), t)
-    })), h('div', {}, h('h3', {}, '대진'),
-      bracket.length ? table(['라운드', '경기'], bracket) : h('p', {}, `조별 리그가 끝나면 ${names[poolDays(s)]} 대진이 나옵니다.`))))
+  return h('div', { className: 'cols' }, h('div', {}, ...intlGroups(world).map((rows, n) => {
+    const t = table(['팀', '승', '패', '득실'], rows.map(r => [nationLabel(r.nation), r.w, r.l, r.diff > 0 ? `+${r.diff}` : r.diff]))
+    t.querySelectorAll('tbody tr')[rows.findIndex(r => r.nation === nation)]?.classList.add('mine')
+    return h('section', {}, h('h3', {}, `${'ABCD'[n]}조`), t)
+  })), h('div', {}, h('h3', {}, '대진'),
+    bracket.length ? table(['라운드', '경기'], bracket) : h('p', {}, `조별 리그가 끝나면 ${names[poolDays(s)]} 대진이 나옵니다.`)))
 }
