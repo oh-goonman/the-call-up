@@ -56,15 +56,19 @@ export function renderInbox(ctx: Ctx): HTMLElement {
   const tab = ctx.ui.inboxTab ?? 'market'
   const items = tab === 'market' ? marketPosts(w) : officeItems(w)
   const count = unreadTabs(w)
-  const bar = tabBar(TABS.map(([id, label]) => [id, label, count[id]] as const), tab, id => { ctx.ui.inboxTab = id; ctx.refresh() })
-  if (!items.length) return tabbed('inbox', bar, h('p', {}, '소식이 없습니다.'))
+  // 탭을 열면 저장에는 읽음으로 남으므로, 여기서는 이 탭의 굵은 표시를 지운다
+  const unopened = (n: NewsItem) => fresh.has(dayKey(n)) && !opened.has(itemKey(n))
+  const readAll = h('button', { type: 'button', onclick: () => { items.forEach(n => opened.add(itemKey(n))); items.forEach((n, i) => mark(n, rows[i])) } }, '모두 읽기') as HTMLButtonElement
+  const bar = tabBar(TABS.map(([id, label]) => [id, label, count[id]] as const), tab, id => { ctx.ui.inboxTab = id; ctx.refresh() }, readAll)
+  if (!items.length) { readAll.disabled = true; return tabbed('inbox', bar, h('p', {}, '소식이 없습니다.')) }
   const body = h('article', {})
   const rows = items.map(n => h('button', { type: 'button', onclick: () => open(n) },
     h('i', {}), h('small', {}, newsWhen(n).replace(/^\d+년 /, '')), h('span', {}, authorOf(w, n).name), h('span', {}, n.title ?? bodyOf(n))))
   const mark = (n: NewsItem, row: HTMLElement) => {
     const on = itemKey(n) === selected[tab]
     row.setAttribute('aria-pressed', String(on))
-    row.classList.toggle('new', !on && fresh.has(dayKey(n)) && !opened.has(itemKey(n)))
+    row.classList.toggle('new', !on && unopened(n))
+    readAll.disabled = !items.some(x => itemKey(x) !== selected[tab] && unopened(x))
   }
   const open = (n: NewsItem) => {
     selected[tab] = itemKey(n); opened.add(itemKey(n))
