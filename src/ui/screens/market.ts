@@ -15,8 +15,8 @@ export function renderMarket(ctx: Ctx): HTMLElement {
   const bar = tabBar(TABS, tab, id => { ctx.ui.marketTab = id; ctx.refresh() })
   if (tab === 'fa') {
     const rows = faRows(w, 15)
-    return tabbed('market', bar, rows.length ? table(['이름', '포지션', '나이', '종합', '희망 연봉', '원 소속', '계약 팀'], rows.map(r => [r.name, r.position, r.age, r.ovr, formatSalary(r.ask), team(r.from, '-'),
-      team(r.to, '미계약')])) : h('p', {}, '지금은 FA 선수가 없습니다.'))
+    return tabbed('market', bar, rows.length ? table(['이름', '포지션', '나이', '종합', '원 소속', '계약 팀', '계약 내용'], rows.map(r => [r.name, r.position, r.age, r.ovr, team(r.from, '-'),
+      team(r.to, '미계약'), r.terms ?? '-'])) : h('p', {}, '지금은 FA 선수가 없습니다.'))
   }
   const rows = payrollRows(w)
   const box = table(['팀', '총액', '예산', '사치세', '여유'], rows.map(r => [withEmblem(r.teamId, (r.teamId === w.me.teamId ? '★ ' : '') + name(r.teamId)),

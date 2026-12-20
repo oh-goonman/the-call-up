@@ -348,13 +348,16 @@ export function payrollRows(world: World): { teamId: string; payroll: number; bu
 }
 
 /** FA 시장: 미계약 선수와 이번에 계약한 선수를 적정 연봉 높은 순으로 상위 limit명. from·to는 팀 id. */
-export function faRows(world: World, limit: number): { id: string; name: string; position: string; age: number; ovr: number; ask: number; from: string | null; to: string | null }[] {
+export function faRows(world: World, limit: number): { id: string; name: string; position: string; age: number; ovr: number; ask: number; from: string | null; to: string | null; terms: string | null }[] {
   const signed = Object.keys(world.status).filter(id => world.status[id].faTo)
   return [...new Set([...world.freeAgents, ...signed])].map(id => ({ id, ask: marketValue(world, id) }))
     .sort((a, b) => b.ask - a.ask || (a.id < b.id ? -1 : 1)).slice(0, limit)
     .map(({ id, ask }) => { const p = world.players[id]; return { id, name: p.name, position: posKo(p.position), age: p.age, ovr: Math.round(overall(p)), ask,
-      from: world.status[id].faFrom ?? null, to: world.status[id].faTo ?? null } })
+      from: world.status[id].faFrom ?? null, to: world.status[id].faTo ?? null, terms: faTerms(world.status[id]) } })
 }
+
+/** FA 시장에서 맺은 계약의 내용. 미계약이면 null */
+const faTerms = ({ faTo, contract }: World['status'][string]): string | null => faTo && contract ? termsLine({ ...contract, years: contract.yearsLeft }) : null
 
 export const OPTION_KO = { club: '구단 옵션', player: '선수 옵션', mutual: '상호 옵션' } as const
 export const INCENTIVE_KO: Record<Incentive['kind'], string> = { pa: '타석', ip: '이닝', g: '경기', allstar: '올스타', award: '수상' }

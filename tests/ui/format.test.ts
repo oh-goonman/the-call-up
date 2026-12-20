@@ -278,9 +278,9 @@ test('faRows: 원 소속팀을 적고, 계약한 선수도 계약한 팀과 함�
   const id = w.clubs['NYY:MLB'].find(x => w.players[x].position !== 'P')!
   releaseToPool(w, 'NYY', id)
   const row = () => faRows(w, 999).find(r => r.id === id)!
-  expect([row().from, row().to]).toEqual(['NYY', null])
+  expect([row().from, row().to, row().terms]).toEqual(['NYY', null, null])
   signFreeAgent(w, 'LAD', id, { salaryK: 5000, yearsLeft: 2 }, 'MLB')
-  expect([row().from, row().to]).toEqual(['NYY', 'LAD'])
+  expect([row().from, row().to, row().terms]).toEqual(['NYY', 'LAD', '2년 · 연 500만 달러'])
   settleContracts(w) // 새 시장이 열리면 지난 계약은 내린다
   expect(faRows(w, 999).filter(r => r.to === 'LAD' && r.id === id)).toEqual([])
 })
