@@ -194,7 +194,10 @@ export function queueMeeting(world: World, reason: Reason, hello = greeting(worl
     me: `${p.name} · 종합 ${Math.round(overall(p))}`,
   })
   chat.line = due?.line ?? hello
-  if (aim) chat.line += aim.why ? ` 지망은 잘 들었습니다. ${aim.why}. 당분간 ${GOAL_NAME[aim.goal]}로 키우겠습니다.` : ` 지망대로 ${GOAL_NAME[aim.goal]}로 키워 보겠습니다.`
+  // 프로에서 온 선수에게는 '지망'·'키운다'고 하지 않는다
+  const pro = me.entry.kind === 'posting'
+  if (aim) chat.line += aim.why ? ` ${pro ? '원하는 자리는 알고 있습니다' : '지망은 잘 들었습니다'}. ${aim.why}. 당분간 ${GOAL_NAME[aim.goal]}로 ${pro ? '기용하겠습니다' : '키우겠습니다'}.`
+    : ` ${pro ? '원하는 대로' : '지망대로'} ${GOAL_NAME[aim.goal]}로 ${pro ? '기용하겠습니다' : '키워 보겠습니다'}.`
   return [chat]
 }
 
@@ -224,7 +227,7 @@ function queueCeremony(world: World): Chat[] {
     return chat
   }
   return [
-    ask('debut.hello', '입단 기자회견 (1/3)', '프로에 첫발을 내디뎠습니다. 소감이 어떻습니까?'),
+    ask('debut.hello', '입단 기자회견 (1/3)', world.me.entry.kind === 'posting' ? '미국 무대에 첫발을 내디뎠습니다. 소감이 어떻습니까?' : '프로에 첫발을 내디뎠습니다. 소감이 어떻습니까?'),
     ask('debut.strength', '입단 기자회견 (2/3)', '본인의 가장 큰 강점은 뭐라고 생각합니까?'),
     ask('debut.goal', '입단 기자회견 (3/3)', '올해 목표를 말씀해 주시겠습니까?'),
   ]

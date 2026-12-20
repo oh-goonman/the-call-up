@@ -35,7 +35,7 @@ test('보직 요청: 불펜은 항상, 선발은 체력이 레벨 평균 이상�
 })
 
 /** 지망을 내고 첫 면담까지. 능력치는 레벨 평균 + diff, 같은 자리 동료는 rival */
-function meet(aim: Goal, o: { position?: Position; age?: number; diff?: number; rival?: number; low?: Partial<Record<'fielding' | 'stamina', number>> } = {}) {
+function meet(aim: Goal, o: { position?: Position; age?: number; diff?: number; rival?: number; low?: Partial<Record<'fielding' | 'stamina', number>>; posting?: boolean } = {}) {
   const position = o.position ?? 'SS', pitcher = position === 'P'
   const w = newWorld(1, pitcher ? { ...pitcherInput, aim } : { position, aim })
   const p = me(w), mean = LEVEL_MEAN[w.me.level], fill = (r: object, v: number) => { for (const k of Object.keys(r)) (r as Record<string, number>)[k] = v }
@@ -44,6 +44,7 @@ function meet(aim: Goal, o: { position?: Position; age?: number; diff?: number; 
   if (o.low?.fielding !== undefined) p.bat.fielding = mean + o.low.fielding
   if (o.low?.stamina !== undefined) p.pitch!.stamina = mean + o.low.stamina
   for (const q of myClub(w).map(id => w.players[id])) if (q.id !== p.id && q.position === position && !pitcher) fill(q.bat, mean + (o.rival ?? -10))
+  if (o.posting) w.me.entry = { ...w.me.entry, kind: 'posting' }
   const [chat] = queueMeeting(w, 'debut')
   return { w, chat }
 }
@@ -58,6 +59,14 @@ test('지망이 통하면 그대로 육성 목표가 되고 감독이 바꾸자�
   }
   // 넓은 목표는 실력과 팀 사정을 따지지 않는다
   expect(meet('outfield', { position: 'LF', age: 33, diff: -10, rival: 20 }).w.me.goal).toBe('outfield')
+})
+
+test('프로에서 온 포스팅 선수에게는 지망·육성이라는 말을 쓰지 않는다', () => {
+  for (const low of [{}, { fielding: -6 }]) {
+    const { chat } = meet('SS', { posting: true, age: 25, low })
+    expect(chat.line).toContain('기용하겠습니다')
+    expect(chat.line).not.toMatch(/지망|키[우워]/)
+  }
 })
 
 test('선발 지망은 체력이 모자라면 불펜. 어린 투수는 5까지 봐준다', () => {
