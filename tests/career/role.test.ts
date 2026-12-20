@@ -124,3 +124,15 @@ test('전력 핵심 투수는 로테이션에 들고 백업 요원 투수는 빠
   }
   expect(inRotation('core')).toBe(true); expect(inRotation('specialist')).toBe(false)
 })
+
+test('불펜을 지망한 투수의 첫 면담은 선발진이 아니라 불펜 투수를 경쟁자로 보여 준다', () => {
+  const w = newWorld(1, pitcherInput)
+  w.me.aim = 'reliever'
+  const chat = queueMeeting(w, 'debut').at(-1)!
+  expect(chat.ctx.head).toBe('불펜 투수진')
+  expect(chat.facts).toContain('불펜 투수진: ')
+  const rotation = rotationOf(w, w.clubs[clubKey(w.me.teamId, w.me.level)], w.me.playerId).map(p => p.name)
+  const rivals = String(chat.ctx.rivals).split('\n').map(line => line.split(' · ')[0])
+  expect(rivals.length).toBeGreaterThan(0)
+  expect(rivals.filter(n => rotation.includes(n))).toEqual([])
+})
