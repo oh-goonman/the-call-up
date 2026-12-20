@@ -7,6 +7,7 @@ import { MINOR_FA_SEASONS, POSITION_KO, POSTING_MEAN, POSTING_MIN_AGE, posKo } f
 import { createWorld, myRng, startLevel, type CareerStyle } from '../../career/world'
 import { LEVEL_NAME_KO, CREATABLE_NATIONS, TEAMS, type Nationality, teamById } from '../../data/teams'
 import type { Position } from '../../sim/types'
+import { freeSlot, useSlot } from '../../save'
 import type { Ctx } from '../app'
 import { h, table } from '../dom'
 import { TEAM_ACCENT, TEAM_COLOR } from '../emblem'
@@ -140,7 +141,7 @@ export function renderCreate(ctx: Ctx): HTMLElement[] {
     try {
       const list = offers()
       if (list.length && !list.some(o => o.teamId === d.teamId)) return ctx.say('입단할 구단을 고르세요')
-      const w = createWorld({ seed: d.seed, me: { ...i, name: i.name.trim() }, teamId: list.length ? d.teamId : undefined }); w.me.debut = true; w.me.tour = true; ctx.setWorld(w); draft = null; ctx.go('day') }
+      const w = createWorld({ seed: d.seed, me: { ...i, name: i.name.trim() }, teamId: list.length ? d.teamId : undefined }); w.me.debut = true; w.me.tour = true; useSlot(ctx.store, freeSlot(ctx.store)); ctx.setWorld(w); draft = null; ctx.go('day') }
     catch (e) { ctx.say(e instanceof Error ? e.message : '선수를 만들 수 없습니다') }
   }
 

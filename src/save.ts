@@ -9,6 +9,9 @@ import { isObj } from './util'
 
 export interface KeyValueStore { getItem(k: string): string | null; setItem(k: string, v: string): void | Promise<void>; removeItem(k: string): void | Promise<void> }
 export const SAVE_KEY = 'baseball-career-save'
+/** 저장 칸. 1번은 칸이 하나이던 때의 키를 그대로 써서 옛 저장이 이어진다 */
+export const SAVE_KEYS = [SAVE_KEY, `${SAVE_KEY}-2`, `${SAVE_KEY}-3`]
+const SLOT_KEY = 'baseball-career-slot'
 export const SAVE_MESSAGES = {
   version: '호환되지 않는 저장 데이터입니다(다른 버전으로 만든 저장입니다).',
   invalid: '저장 데이터를 읽을 수 없습니다. 파일이 깨졌거나 이 게임의 저장이 아닙니다.',
@@ -79,16 +82,25 @@ export async function decompress(b64: string): Promise<string> {
   return new TextDecoder().decode(await pipe(bytes, new DecompressionStream('gzip')))
 }
 
+/** 지금 하고 있는(마지막으로 하던) 칸 */
+export const currentSlot = (store: KeyValueStore): number => { const n = Number(store.getItem(SLOT_KEY)); return SAVE_KEYS[n] ? n : 0 }
+export const useSlot = (store: KeyValueStore, slot: number): void => void store.setItem(SLOT_KEY, String(slot))
+
 export async function saveWorld(store: KeyValueStore, world: World): Promise<void> {
+  const key = SAVE_KEYS[currentSlot(store)] // 압축하는 동안 칸이 바뀔 수 있어 먼저 정한다
   const text = await compress(toJson(world))
   // 한도는 따로 두지 않고 저장소가 거절할 때 알린다
-  try { await store.setItem(SAVE_KEY, text) } catch { throw new Error(SAVE_MESSAGES.full) }
+  try { await store.setItem(key, text) } catch { throw new Error(SAVE_MESSAGES.full) }
 }
 
-export async function loadWorld(store: KeyValueStore): Promise<LoadResult | null> {
-  const text = store.getItem(SAVE_KEY)
+export async function loadWorld(store: KeyValueStore, slot = currentSlot(store)): Promise<LoadResult | null> {
+  const text = store.getItem(SAVE_KEYS[slot])
   if (text === null) return null
   try { return fromJson(await decompress(text)) } catch { return { ok: false, reason: 'invalid' } }
 }
 
-export const hasSave = (store: KeyValueStore): boolean => store.getItem(SAVE_KEY) !== null
+export const hasSave = (store: KeyValueStore, slot = currentSlot(store)): boolean => store.getItem(SAVE_KEYS[slot]) !== null
+/** 첫 번째 빈 칸. 다 찼으면 -1 */
+export const freeSlot = (store: KeyValueStore): number => SAVE_KEYS.findIndex((_, i) => !hasSave(store, i))
+/** 이어하기가 열 칸. 저장이 하나도 없으면 -1 */
+export const lastSlot = (store: KeyValueStore): number => hasSave(store) ? currentSlot(store) : SAVE_KEYS.findIndex((_, i) => hasSave(store, i))

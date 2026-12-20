@@ -1,4 +1,4 @@
-import { compress, decompress, fromJson, hasSave, loadWorld, saveWorld, SAVE_KEY, SAVE_MESSAGES, toJson, type KeyValueStore } from '../src/save'
+import { compress, decompress, fromJson, hasSave, loadWorld, saveWorld, currentSlot, freeSlot, lastSlot, useSlot, SAVE_KEY, SAVE_KEYS, SAVE_MESSAGES, toJson, type KeyValueStore } from '../src/save'
 import { chooseTraining, currentItem, openDay, resolveItem, runDay } from '../src/career/agenda'
 import { queueChat } from '../src/career/chat'
 import { stepDay } from '../src/career/career'
@@ -135,4 +135,20 @@ test('chats·cool·posMark 없는 예전 저장 읽기', () => {
   const obj = JSON.parse(toJson(newWorld(1)))
   expect([obj.me.chats, obj.me.cool, obj.me.posMark]).toEqual([undefined, undefined, undefined])
   expect(fromJson(JSON.stringify(obj)).ok).toBe(true)
+})
+
+test('저장 칸 3개: 고른 칸에만 저장하고, 빈 칸과 마지막 칸을 찾는다', async () => {
+  const m = new Map<string, string>()
+  const store: KeyValueStore = { getItem: k => m.get(k) ?? null, setItem: (k, v) => { m.set(k, v) }, removeItem: k => { m.delete(k) } }
+  expect([currentSlot(store), freeSlot(store), lastSlot(store)]).toEqual([0, 0, -1])
+  await saveWorld(store, newWorld(1))
+  useSlot(store, freeSlot(store))
+  await saveWorld(store, newWorld(2))
+  expect([currentSlot(store), freeSlot(store), lastSlot(store)]).toEqual([1, 2, 1])
+  const seed = async (n?: number) => { const r = await loadWorld(store, n); return r?.ok ? r.world.seed : null }
+  expect([await seed(0), await seed(), await seed(2)]).toEqual([1, 2, null])
+  store.removeItem(SAVE_KEYS[1])
+  expect(lastSlot(store)).toBe(0)
+  for (const k of SAVE_KEYS) store.setItem(k, 'x')
+  expect(freeSlot(store)).toBe(-1)
 })

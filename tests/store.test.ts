@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { SAVE_KEY, saveWorld, type KeyValueStore } from '../src/save'
+import { SAVE_KEY, SAVE_KEYS, saveWorld, type KeyValueStore } from '../src/save'
 import { bigStore, type Backend } from '../src/ui/store'
 import { newWorld } from './career/fixtures'
 
@@ -34,4 +34,13 @@ test('200만 자를 넘어도 저장하고, 쓰기에 실패하면 알린다', a
   expect(m.get(SAVE_KEY)!.length).toBeGreaterThan(2_000_000)
   const broken: KeyValueStore = await bigStore(mem(), { ...b, put: async () => { throw new DOMException('quota', 'QuotaExceededError') } })
   await expect(saveWorld(broken, newWorld(1))).rejects.toThrow('저장 공간이 부족합니다')
+})
+
+test('저장 칸 2·3도 큰 저장소에 둔다', async () => {
+  const small = mem(), { m, b } = backend()
+  const store = await bigStore(small, b)
+  for (const k of SAVE_KEYS) await store.setItem(k, k)
+  expect([...m.keys()]).toEqual(SAVE_KEYS)
+  expect(small.m.size).toBe(0)
+  expect((await bigStore(small, b)).getItem(SAVE_KEYS[2])).toBe(SAVE_KEYS[2])
 })

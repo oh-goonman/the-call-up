@@ -1,4 +1,4 @@
-import { saveWorld, toJson } from '../../save'
+import { currentSlot, freeSlot, saveWorld, toJson } from '../../save'
 import type { Ctx } from '../app'
 import { h } from '../dom'
 import { savePicker } from './start'
@@ -47,7 +47,7 @@ function llmPanel(ctx: Ctx): HTMLElement {
 
 export function renderSettings(ctx: Ctx): HTMLElement {
   const w = ctx.world // 시작 화면에서 열면 null
-  const pick = savePicker(ctx)
+  const pick = savePicker(ctx, () => (w ? currentSlot : freeSlot)(ctx.store)) // 게임 중이면 지금 칸을 덮어쓴다
   return tabbed('settings', null,
     h('h3', {}, '저장'),
     h('div', { className: 'row' },
@@ -55,7 +55,7 @@ export function renderSettings(ctx: Ctx): HTMLElement {
         w); ctx.say('저장했습니다') } catch (e) { ctx.say(e instanceof Error ? e.message : '저장하지 못했습니다') } } }, '지금 저장'),
       w && h('button', { id: 'export', disabled: ctx.ui.busy, onclick: () => {
         const url = URL.createObjectURL(new Blob([toJson(w)], { type: 'application/json' }))
-        const a = h('a', { href: url, download: `baseball-career-${w.year}.json` })
+        const a = h('a', { href: url, download: `baseball-career-${w.players[w.me.playerId].name}-${w.year}.json` })
         document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 10_000) // 바로 해제하면 일부 브라우저에서 다운로드가 취소된다
       } }, '파일로 내보내기'),
       h('button', { disabled: ctx.ui.busy, onclick: () => pick.click() }, '파일 불러오기'), pick),
