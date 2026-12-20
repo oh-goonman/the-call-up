@@ -3,7 +3,7 @@ import type { NewsGroup, NewsItem, World } from '../../career/world'
 import type { Ctx } from '../app'
 import { h } from '../dom'
 import { emblem, leagueAvatar } from '../emblem'
-import { authorOf, bodyOf, marketPosts, mineItems, newsWhen, officeItems, splitNames, unreadTabs } from '../format'
+import { authorOf, bodyOf, marketPosts, newsWhen, officeItems, splitNames, unreadTabs } from '../format'
 import { showPlayer } from '../player-dialog'
 import { tabBar, tabbed } from '../shell'
 
@@ -49,12 +49,12 @@ export function noteFresh(items: NewsItem[]): void {
   opened.clear()
 }
 
-const TABS = [['mine', '내 선수'], ['market', '이적시장'], ['office', 'MLB']] as const
+const TABS = [['market', '이적시장'], ['office', 'MLB']] as const
 
 export function renderInbox(ctx: Ctx): HTMLElement {
   const w = ctx.world!
-  const tab = ctx.ui.inboxTab ?? 'mine'
-  const items = tab === 'mine' ? mineItems(w) : tab === 'market' ? marketPosts(w) : officeItems(w)
+  const tab = ctx.ui.inboxTab ?? 'market'
+  const items = tab === 'market' ? marketPosts(w) : officeItems(w)
   const count = unreadTabs(w)
   const bar = tabBar(TABS.map(([id, label]) => [id, label, count[id]] as const), tab, id => { ctx.ui.inboxTab = id; ctx.refresh() })
   if (!items.length) return tabbed('inbox', bar, h('p', {}, '소식이 없습니다.'))

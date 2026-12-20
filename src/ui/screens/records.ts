@@ -1,4 +1,4 @@
-import { contractLine, formatBatLine, formatEntry, formatPitchLine, formLevel, injuryRows, ratingRows, roleChips } from '../format'
+import { careerLog, contractLine, formatBatLine, formatEntry, formatPitchLine, formLevel, injuryRows, newsWhen, ratingRows, roleChips } from '../format'
 import { isFreeAgent } from '../../career/my-contract'
 import { shownRole } from '../../career/role'
 import { recordTables } from '../records'
@@ -54,7 +54,10 @@ function ratingsPane({ world }: Ctx): HTMLElement[] {
 
 function historyPane({ world }: Ctx): HTMLElement[] {
   const w = world!, me = w.me
+  // 같은 일을 두 번 적은 소식은 한 줄로, 연도는 바뀔 때만 적는다
+  const log = [...new Map(careerLog(w).map(n => { const [, year, date] = /^(\d+)년 (.*)$/.exec(newsWhen(n))!; return [`${year} ${date} ${n.text}`, [year, date, n.text]] })).values()]
   return [
+    h('h3', {}, '약력'), log.length ? table(['연도', '날짜', '내용'], log.map(([year, date, text], i) => [year === log[i - 1]?.[0] ? '' : year, date, text])) : h('p', {}, '아직 적을 일이 없습니다.'),
     h('h3', {}, '계약'), table(['항목', '내용'], [
       ['현재 계약', isFreeAgent(w) ? 'FA' : contractLine(w, me.playerId)],
       ['입단', formatEntry(me.entry)],

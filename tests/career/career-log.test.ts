@@ -6,18 +6,18 @@ import { bioOf } from '../../src/career/news'
 import { requestRole } from '../../src/career/positions'
 import { ROUND_KO, playPostseasonDay, seedPostseason } from '../../src/career/postseason'
 import { addNews, type World } from '../../src/career/world'
-import { injuryRows, mineItems } from '../../src/ui/format'
+import { injuryRows, careerLog } from '../../src/ui/format'
 import { newWorld, pitcherInput } from './fixtures'
 
-const log = (w: World) => mineItems(w).map(n => n.text)
+const log = (w: World) => careerLog(w).map(n => n.text)
 
-test('약력 문구가 있으면 그 문구로, 빈 문구면 소식함에 남기지 않는다', () => {
+test('약력 문구가 있는 소식만 그 문구로, 오래된 것부터', () => {
   const w = newWorld(1)
   addNews(w, '감독이 말했습니다', 'mine', false, { bio: '' })
   addNews(w, '월드시리즈에서 우승했습니다', undefined, false, { bio: '월드시리즈 우승' })
   expect(log(w)).not.toContain('감독이 말했습니다')
-  expect(log(w)[0]).toBe('월드시리즈 우승')
-  expect(log(w).at(-1)).toMatch(/입단( \(.+\))?$/) // 입단도 명사형
+  expect(log(w).at(-1)).toBe('월드시리즈 우승')
+  expect(log(w)[0]).toMatch(/입단( \(.+\))?$/) // 입단도 명사형
   expect(w.news.at(-1)!.text).toBe('월드시리즈에서 우승했습니다') // 일정이 쓰는 문장은 그대로
 })
 
@@ -36,6 +36,12 @@ test('보직 요청 결과는 소식함에 남기지 않는다', () => {
   w.phase = 'offseason'; w.me.goal = 'starter'
   expect(requestRole(w, 'reliever').ok).toBe(true)
   expect(log(w).some(t => t.includes('보직'))).toBe(false)
+})
+
+test('기사는 데뷔만 약력에 남는다', () => {
+  const w = newWorld(1)
+  for (const bio of ['프로 데뷔', '프로 첫 안타', '시즌 100안타', '메이저리그 데뷔']) addNews(w, bio, 'media', false, { bio })
+  expect(log(w).slice(1)).toEqual(['프로 데뷔', '메이저리그 데뷔'])
 })
 
 test('부상은 소식함 대신 부상 이력에 실제 결장 일수와 함께 남는다', async () => {

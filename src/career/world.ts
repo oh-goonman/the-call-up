@@ -73,7 +73,7 @@ export type StatLine = { g: number; gs: number; bat: BattingLine; pitch: Pitchin
 export type CampState = { team: string; list: string[]; cut: string[]; hurt?: string[]; apps: Record<string, number>; stats: Record<string, StatLine> }
 export type Standing = { w: number; l: number; rs: number; ra: number }
 export type NewsGroup = { head: string; lines: string[] }
-/** transfer는 이적시장 탭, media(기사)·mine(내 선수 소식)·turning은 내 선수 탭, office(MLB 사무국 통보)는 MLB 탭.
+/** transfer는 이적시장 탭, bio가 있으면 기록의 약력 표, office(MLB 사무국 통보)는 MLB 탭.
  *  title이 있으면 목록에는 제목만 나오고 누르면 본문·lines·groups를 모달로 보여 준다. groups의 첫 칸이 내 구단이고 나머지는 접힌다. */
 /** days는 실제로 결장한 일수, il은 올랐던 부상자 명단의 일수, open은 아직 낫지 않음 */
 export type InjuryRecord = { year: number; dayIndex: number; name: string; days: number; il?: number; open?: true | boolean }
@@ -84,7 +84,7 @@ export type NewsItem = {
   from?: NpcRole                  // 글쓴이 역할(없으면 구단 공식 계정)
   ceremony?: true                 // 내 수상 소식: 일정에서는 시상식 항목이 대신 알린다
   tag?: string                    // 이적 유형(이적시장 탭)
-  bio?: string                    // '내 선수' 탭의 약력 문구. ''면 그 탭에 남기지 않고, 없으면 본문을 쓴다
+  bio?: string                    // 약력 표의 문구. 없거나 ''면 약력에 넣지 않는다
   refs?: Record<string, string>   // 본문에 나온 선수 이름 → id (누르면 선수 정보)
 }
 export type MyAction =

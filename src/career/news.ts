@@ -23,7 +23,7 @@ export function bioOf(world: World, kind: CareerEvent['kind'], text: string): st
     }
     case 'trade': return text.startsWith('웨이버') ? `${club}로 이적 (웨이버)` : text.startsWith('룰5') ? `${club}로 이적 (룰5 지명)` : `${club}로 트레이드`
     case 'dfa': return '40인 명단 제외 (DFA)'
-    case 'retired': return '현역 은퇴'
+    case 'retired': return '미국 생활 마침'
     case 'demotion': case 'injury': case 'recovered': return ''
   }
 }

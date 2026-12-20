@@ -13,7 +13,7 @@ export const TOUR: { screen: Screen; title: string; lines: string[] }[] = [
   ] },
   { screen: 'records', title: '기록', lines: [
     '기록 탭에는 시즌 기록, 세부 지표, 통산 기록이 쌓입니다. 첫날이라 아직 비어 있습니다.',
-    '능력치 탭에는 능력치와 그 변화, 이력 탭에는 계약, 수상, 부상 이력이 있습니다.',
+    '능력치 탭에는 능력치와 그 변화, 이력 탭에는 약력, 계약, 수상, 부상 이력이 있습니다.',
   ] },
   { screen: 'league', title: '순위', lines: [
     '팀 순위와 선수 순위를 레벨·리그별로 봅니다. 경기를 치르면 채워집니다.',
@@ -32,7 +32,7 @@ export const TOUR: { screen: Screen; title: string; lines: string[] }[] = [
     '담당 에이전트와 수수료, 받는 효과도 확인합니다.',
   ] },
   { screen: 'inbox', title: '소식함', lines: [
-    '내 선수, 이적시장, MLB 소식이 모입니다. 새 소식이 있으면 메뉴에 숫자가 붙습니다.',
+    '이적시장과 MLB 소식이 모입니다. 새 소식이 있으면 메뉴에 숫자가 붙습니다.',
     '왼쪽 목록에서 고르면 오른쪽에 내용이 나옵니다.',
   ] },
   { screen: 'settings', title: '설정', lines: [

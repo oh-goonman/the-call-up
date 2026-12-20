@@ -2,16 +2,16 @@ import { expect, test } from 'vitest'
 import { advanceWeek } from '../../src/career/career'
 import { ruleDecisions } from '../../src/career/decisions'
 import { addNews } from '../../src/career/world'
-import { mineItems, marketPosts, newsWhen, transferItems } from '../../src/ui/format'
+import { careerLog, marketPosts, newsWhen, transferItems } from '../../src/ui/format'
 import { teamDisplayName } from '../../src/data/teams'
 import { newWorld } from '../career/fixtures'
 
 test('이적 소식은 이적시장에만 나온다', () => {
   const w = newWorld(1)
-  addNews(w, '전환점', undefined, true); addNews(w, '이적 소식', 'transfer')
+  addNews(w, '전환점', undefined, true, { bio: '전환점' }); addNews(w, '이적 소식', 'transfer')
   expect(transferItems(w).map(n => n.text)).toEqual(['이적 소식'])
-  expect(mineItems(w).map(n => n.text)).toContain('전환점')
-  expect(mineItems(w).map(n => n.text)).not.toContain('이적 소식')
+  expect(careerLog(w).map(n => n.text)).toContain('전환점')
+  expect(careerLog(w).map(n => n.text)).not.toContain('이적 소식')
 })
 
 test('비시즌 계약 정산 소식에 이적 표시가 붙는다', async () => {
@@ -19,7 +19,7 @@ test('비시즌 계약 정산 소식에 이적 표시가 붙는다', async () =>
   t.phase = 'offseason'; t.offseasonWeek = 1; t.year = 2028 // 국제전이 없는 해
   await advanceWeek(t, ruleDecisions)
   expect(transferItems(t).some(n => /자유계약|계약 정산/.test(n.text))).toBe(true)
-  expect(mineItems(t).some(n => /자유계약|계약 정산/.test(n.text))).toBe(false)
+  expect(careerLog(t).some(n => /자유계약|계약 정산/.test(n.text))).toBe(false)
 })
 
 test('이적시장: 큰 소식은 제목 없는 한 줄, 작은 소식은 같은 날끼리 제목 있는 한 글로 묶는다', () => {

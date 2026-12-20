@@ -142,17 +142,17 @@ export function newsWhen(n: Pick<NewsItem, 'year' | 'dayIndex' | 'week' | 'weekd
   return `${parseInt(date) < 4 ? n.year + 1 : n.year}년 ${date}${n.weekday === undefined ? '' : ` ${WEEKDAY_KO[n.weekday]}요일`}`
 }
 
-/** 소식함에 쌓이는 모든 소식(안 읽은 표시용): 내 선수, 이적시장, 사무국 */
-export type InboxTab = 'mine' | 'market' | 'office'
-const IN_TAB: Record<InboxTab, (n: NewsItem) => boolean> = { mine: n => isMine(n), market: n => n.kind === 'transfer', office: n => n.kind === 'office' }
+/** 소식함에 쌓이는 모든 소식(안 읽은 표시용): 이적시장, 사무국 */
+export type InboxTab = 'market' | 'office'
+const IN_TAB: Record<InboxTab, (n: NewsItem) => boolean> = { market: n => n.kind === 'transfer', office: n => n.kind === 'office' }
 const fresh = (world: World, ...tabs: InboxTab[]) => world.news.filter(n => !n.read && tabs.some(t => IN_TAB[t](n)))
 
 /** 소식함 탭별 안 읽은 수 */
-export const unreadTabs = (world: World) => ({ mine: fresh(world, 'mine').length, market: fresh(world, 'market').length, office: fresh(world, 'office').length })
+export const unreadTabs = (world: World) => ({ market: fresh(world, 'market').length, office: fresh(world, 'office').length })
 
 /** 사이드바 뱃지 수. 하루는 소식이 아니라 답해야 하는 제안·선택을 센다. */
 export const unread = (world: World) => ({
-  inbox: fresh(world, 'mine', 'market', 'office').length,
+  inbox: fresh(world, 'market', 'office').length,
   day: world.me.retired ? 0 : world.me.talks.filter(t => t.state === 'open' || t.state === 'final').length + (world.me.choice ? 1 : 0),
 })
 
@@ -182,9 +182,9 @@ export function standingsRows(world: World, level: Level, league: 'AL' | 'NL'): 
 }
 
 const NPC_ORDER: Exclude<NpcRole, 'agent'>[] = ['manager', 'coach', 'medical', 'front', 'media']
-const isMine = (n: NewsItem) => (n.bio === undefined ? !!n.turning || n.kind === 'media' || n.kind === 'mine' : n.bio !== '')
-/** 소식함 '내 선수' 탭: 커리어의 전환점, 내 기사, 부상·포지션·계약 선택 같은 내 소식. 최신이 위 */
-export const mineItems = (world: World): NewsItem[] => world.news.filter(isMine).map(n => (n.bio ? { ...n, text: n.bio, tag: undefined } : n)).reverse()
+/** 기록 > 이력의 약력: 약력 문구가 있는 소식만, 오래된 것부터. 기사는 데뷔만 넣는다(첫 안타·시즌 기록까지 넣으면 표가 길어진다) */
+export const careerLog = (world: World): NewsItem[] => world.news.filter(n => n.bio && (n.kind !== 'media' || n.bio.endsWith('데뷔')))
+  .map(n => ({ ...n, text: n.bio!, tag: undefined }))
 /** 기록 화면의 부상 이력: 날짜, 부상, 결장, 부상자 명단 */
 export const injuryRows = (world: World): string[][] => (world.me.injuries ?? []).map(r => [`${r.year}년 ${formatDate(r.dayIndex)}`, r.name, r.open ? '회복 중' : `${r.days}일`, r.il ? `${r.il}일 명단` : '－'])
 /** 소식함 'MLB' 탭: MLB 사무국의 통보와 리그 소식 */
