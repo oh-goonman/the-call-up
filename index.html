@@ -427,6 +427,8 @@
         .dcols > div:last-child { grid-column: 1 / -1; border-right: 0; border-top: 1px solid var(--gray-200) }
         /* 내용 상자는 높이를 고정하고 넘치면 안에서 스크롤한다. 아래의 최근 경기가 움직이지 않는다. 좌우 여백은 초점 테두리가 잘리지 않게 */
         .dcols section.offer { height: clamp(360px, 48vh, 560px); overflow-y: auto; margin: 0 -6px; padding: 0 6px }
+        /* 명단은 따로 고정해 제목과 확인 버튼이 상자 안에 함께 보이게 한다 */
+        .dcols section.offer > .scroll { height: calc(clamp(360px, 48vh, 560px) - 160px); max-height: none }
         .cols > div > button.primary:first-child { margin-top: 0 }
         input:not([type=checkbox]) { min-height: 38px; padding: 4px 10px; border-radius: 3px }
         details.dd > summary { min-height: 38px; padding-top: 6px; padding-bottom: 6px; border-radius: 3px }
