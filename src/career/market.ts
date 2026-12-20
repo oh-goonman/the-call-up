@@ -5,8 +5,8 @@ import { isUtility } from './generate'
 import { perfBonus } from './perf'
 import { overall } from './overall'
 import {
-  AGE_DECLINE_PER_YEAR, AGE_DECLINE_START, CBT_TAX_RATE, CBT_THRESHOLD_K, MARKET_BASE_OVERALL, MARKET_CAP_K, MARKET_EXP, MARKET_K, MINOR_LEVEL_SALARY_K, MINOR_SALARY_K, MIN_SALARY_K,
-  TEAM_BUDGET_BASE_K, TEAM_BUDGET_SPREAD, UTILITY_BONUS,
+  AGE_DECLINE_PER_YEAR, AGE_DECLINE_START, ARB_FACTOR, ARB_MIN_SERVICE, FA_SERVICE_YEARS, INITIAL_SPEND, SERVICE_DAYS_PER_YEAR, CBT_SURCHARGES, CBT_TAX_RATES, CBT_THRESHOLD_K, MARKET_BASE_OVERALL, MARKET_CAP_K, MARKET_EXP, MARKET_K, MINOR_LEVEL_SALARY_K, MINOR_SALARY_K, MIN_SALARY_K,
+  TEAM_BUDGET_JITTER, TEAM_BUDGET_K, UTILITY_BONUS,
 } from './rules'
 import { clubKey, type World } from './world'
 
@@ -33,7 +33,7 @@ export function marketValue(world: World, id: string): number {
 /** 구단 예산. 시드와 팀으로만 정해져 시즌이 지나도 불변. */
 export function teamBudget(world: World, teamId: string): number {
   const u = createRng(hashSeed(world.seed, 'budget', teamId)).next() * 2 - 1
-  return TEAM_BUDGET_BASE_K * (1 + TEAM_BUDGET_SPREAD * u)
+  return Math.round(TEAM_BUDGET_K[teamId] * (1 + TEAM_BUDGET_JITTER * u))
 }
 
 /** 팀이 그 선수의 연봉에서 내는 비율. 다른 팀이 일부를 부담하면 그만큼 준다. */
@@ -51,13 +51,37 @@ const retainedPaid = (world: World, teamId: string): number => (world.retained ?
 export const payroll = (world: World, teamId: string): number => world.forty[teamId].reduce((s, id) => s + Math.round(salaryOf(world, id) * shareOf(world, teamId, id)),
   0) + retainedPaid(world, teamId)
 
+/** 새 게임의 40인 연봉: 조정 전은 최저, 조정·FA 연차는 시장 가치로 잡고, 팀 총액이 예산의 INITIAL_SPEND가 되게 최저 연봉 위의 몫을 늘이거나 줄인다. */
+export function setInitialSalaries(world: World): void {
+  for (const t of TEAMS) {
+    const over = world.forty[t.id].filter(id => id !== world.me.playerId).map(id => {
+      const sy = Math.floor(world.status[id].mlbDays / SERVICE_DAYS_PER_YEAR)
+      const share = sy < ARB_MIN_SERVICE ? 0 : sy < FA_SERVICE_YEARS ? ARB_FACTOR[sy - ARB_MIN_SERVICE] : 1
+      return { id, extra: Math.max(0, marketValue(world, id) * share - MIN_SALARY_K) }
+    })
+    const raw = over.reduce((s, x) => s + x.extra, 0)
+    const room = teamBudget(world, t.id) * INITIAL_SPEND - payroll(world, t.id) // 지금은 모두 최저 연봉
+    const k = raw ? Math.max(0, room / raw) : 0
+    for (const { id, extra } of over) world.status[id].contract!.salaryK = Math.min(MARKET_CAP_K, Math.round(MIN_SALARY_K + extra * k))
+  }
+}
+
 /** 사치세 기준 총액: 지급 유예분은 현재 가치로 센다. */
 export const cbtPayroll = (world: World, teamId: string): number => Math.round(world.forty[teamId].reduce((s, id) => {
   const c = world.status[id].contract
   return s + salaryOf(world, id) * shareOf(world, teamId, id) * (c?.deferPct ? 1 - c.deferPct * (1 - deferDiscount(c.yearsLeft)) : 1)
 }, 0) + retainedPaid(world, teamId))
 
-export const cbtTax = (world: World, teamId: string): number => Math.round(Math.max(0, cbtPayroll(world, teamId) - CBT_THRESHOLD_K) * CBT_TAX_RATE)
+export function cbtTax(world: World, teamId: string): number {
+  const over = cbtPayroll(world, teamId) - CBT_THRESHOLD_K, streak = world.cbtStreak?.[teamId] ?? 0
+  if (over <= 0) return 0
+  let tax = over * CBT_TAX_RATES[Math.min(streak, CBT_TAX_RATES.length - 1)]
+  CBT_SURCHARGES.forEach((s, i) => {
+    const band = Math.min(over, CBT_SURCHARGES[i + 1]?.from ?? Infinity) - s.from
+    if (band > 0) tax += band * (streak ? s.repeat : s.first)
+  })
+  return Math.round(tax)
+}
 
 /** 예산 여유. 트레이드로 받은 현금은 더하고 준 현금은 뺀다. */
 export const payrollRoom = (world: World, teamId: string): number => teamBudget(world, teamId) - payroll(world, teamId) - cbtTax(world, teamId) + (world.cash?.[teamId] ?? 0)

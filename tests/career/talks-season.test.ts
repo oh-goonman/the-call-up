@@ -3,7 +3,7 @@ import { newWorld, nextWeek } from './fixtures'
 import { ruleDecisions } from '../../src/career/decisions'
 import { signWith } from '../../src/career/my-contract'
 import { offerTerms, teamCap } from '../../src/career/negotiation'
-import { addToForty, rosterProblems } from '../../src/career/roster'
+import { clearIL, addToForty, rosterProblems } from '../../src/career/roster'
 import { MIN_SALARY_K, SERVICE_DAYS_PER_YEAR } from '../../src/career/rules'
 import type { Talk, World } from '../../src/career/world'
 import { fromJson, toJson } from '../../src/save'
@@ -33,6 +33,7 @@ test.each([1, 2])('시드 %i: 비시즌 3번(조정 -> FA 협상 계약 -> FA �
       w.status[me].mlbDays = 6 * SERVICE_DAYS_PER_YEAR
       w.status[me].contract!.yearsLeft = 1
     }
+    clearIL(w) // 시즌 끝에 풀리는 IL
     w.phase = 'offseason'; w.offseasonWeek = 0 // 시즌은 건너뛴다
     const year = w.year
     let talked = false

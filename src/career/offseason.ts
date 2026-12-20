@@ -270,6 +270,8 @@ export function rebalanceOrg(world: World, teamId: string, fixed?: { mlb: string
   if (pit.length !== need || hit.length !== levels.reduce((n, l) => n + slotsH(l).length, 0)) throw new Error(`구단 선수 구성이 맞지 않습니다: ${teamId}`)
 
   const next: Record<string, string[]> = {}
+  // 시즌 배정에서 메이저 IL에 남는 선수는 마이너 자리에 또 앉히지 않는다
+  const held = new Set(fixed ? world.clubs[clubKey(teamId, 'MLB')].filter(id => world.status[id].il !== null) : [])
   const take = (from: Player[], id: string) => from.splice(from.findIndex(p => p.id === id), 1)
   if (fixed) for (const id of fixed.mlb) if (id !== myId) take(world.players[id].position === 'P' ? pit : hit, id)
   for (const [i, l] of levels.entries()) {
@@ -289,7 +291,7 @@ export function rebalanceOrg(world: World, teamId: string, fixed?: { mlb: string
       hit.splice(hit.indexOf(best), 1); ids.push(best.id)
     }
     if (mineHere && l === myLevel) ids.push(myId)
-    next[clubKey(teamId, l)] = ids
+    next[clubKey(teamId, l)] = ids.filter(id => !held.has(id))
   }
   Object.assign(world.clubs, next)
   syncForty(world, teamId)

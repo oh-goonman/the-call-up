@@ -7,6 +7,7 @@ import type { BatRating, FieldPosition, PitchRating, Player } from '../sim/types
 import type { BattingLine, PitchingLine } from '../sim/game'
 import { createMyPlayer, extraPlayers, generatePlayer, type MyPlayerInput } from './generate'
 import { overall } from './overall'
+import { setInitialSalaries } from './market'
 import { initializeMinorContracts } from './minor-contract'
 import { myAgent } from './agents'
 import { entryFor, initialDraftOrder } from './draft'
@@ -236,6 +237,7 @@ export type World = {
   cash?: Record<string, number>                            // 트레이드로 주고받은 현금(K$). 시즌이 끝나면 지운다
   retained?: string[]                                      // 연봉 분담 계약이 있는 선수 id(연봉 총액 계산용)
   pickOwners?: Record<string, string>                      // 트레이드로 넘어간 정규 지명권: `연도:라운드:원 구단` → 가진 구단
+  cbtStreak?: Record<string, number>       // 구단별 연속 사치세 초과 시즌 수
   cbtPenalty: string[]                     // 사치세 기준을 크게 넘긴 팀(1라운드 순번 하락)
   expandedOut?: Record<string, string>     // 확장 콜업 선수 → 그 때문에 40인에서 밀린 선수
   parks?: Record<string, string>           // 구단별 마지막 MLB 경기장(이동 피로)
@@ -395,9 +397,8 @@ export function createWorld(input: { seed: number; me: MyPlayerInput; teamId?: s
   for (const t of TEAMS) for (const id of forty[t.id]) {
     if (id === me.id) continue
     const sy = Math.floor(status[id].mlbDays / SERVICE_DAYS_PER_YEAR), u = createRng(hashSeed(input.seed, 'contract', id)).next()
-    const mult = sy < ARB_MIN_SERVICE ? 1 : sy < FA_SERVICE_YEARS ? 1 + sy : 2 + sy
     const yearsLeft = Math.min(CONTRACT_MAX_YEARS, sy < ARB_MIN_SERVICE ? 1 + Math.floor(u * 2) : sy < FA_SERVICE_YEARS ? 1 + Math.floor(u * 3) : 1 + Math.floor(u * 5))
-    status[id].contract = { salaryK: MIN_SALARY_K * mult, yearsLeft }
+    status[id].contract = { salaryK: MIN_SALARY_K, yearsLeft } // 연봉은 월드를 만든 뒤 예산에 맞춘다
   }
 
   if (offer?.level === 'MLB') status[me.id].contract = { salaryK: offer.salaryK!, yearsLeft: offer.years! }
@@ -425,6 +426,7 @@ export function createWorld(input: { seed: number; me: MyPlayerInput; teamId?: s
     : `${club}에 입단했습니다`, undefined, true, { bio: entry.kind === 'posting' ? `포스팅으로 ${club} 입단` : `${club} 입단${entry.kind === 'draft' ? ` (${entry.round}라운드 전체 ${entry.pick}순위)` : entry.kind === 'intl' ? ' (국제 계약)' : ''}` })
   world.me.startRatings = myRatings(world)
   initializeMinorContracts(world)
+  setInitialSalaries(world)
   world.rngState = rng.getState()
   markPpi(world)
   fixNumbers(world)

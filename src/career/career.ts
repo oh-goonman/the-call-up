@@ -302,6 +302,7 @@ function endPostseason(world: World, note: Note, events: CareerEvent[]): void {
   world.cbtPenalty = TEAMS.filter(t => cbtPayroll(world, t.id) > CBT_THRESHOLD_K + CBT_HARD_OVER_K).map(t => t.id)
   const tax = cbtTax(world, me.teamId)
   if (tax > 0) { note('news', `사치세: ${Math.round(tax / 10)}만 달러`); notMine(events) }
+  world.cbtStreak = Object.fromEntries(TEAMS.filter(t => cbtPayroll(world, t.id) > CBT_THRESHOLD_K).map(t => [t.id, (world.cbtStreak?.[t.id] ?? 0) + 1])) // 세금을 매긴 뒤에 센다
   settleSeason(world)
   world.cash = {}; world.retained = (world.retained ?? []).filter(id => world.status[id]?.contract?.retained)
   world.draftOrder = nextDraftOrder(world)

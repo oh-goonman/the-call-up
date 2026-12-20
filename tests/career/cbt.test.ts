@@ -15,6 +15,16 @@ function setPayroll(w: World, teamId: string, total: number): void {
   w.status[first].contract = { salaryK: total - rest.length * MIN_SALARY_K, yearsLeft: 2 }
 }
 
+test('사치세: 구간마다 더 매기고, 연속으로 넘으면 세율이 오른다', () => {
+  const w = newWorld()
+  setPayroll(w, 'NYY', CBT_THRESHOLD_K + 70_000)
+  expect(cbtTax(w, 'NYY')).toBe(14_000 + 2_400 + 8_500 + 6_000)
+  w.cbtStreak = { NYY: 1 }
+  expect(cbtTax(w, 'NYY')).toBe(21_000 + 2_400 + 9_000 + 6_000)
+  w.cbtStreak = { NYY: 5 }
+  expect(cbtTax(w, 'NYY')).toBe(35_000 + 2_400 + 9_000 + 6_000)
+})
+
 test('사치세: 기준 이하는 0, 초과분의 20%가 payrollRoom에서 빠지고, 지급 유예는 현재 가치', () => {
   const w = newWorld()
   setPayroll(w, 'NYY', CBT_THRESHOLD_K)
@@ -52,5 +62,6 @@ test('시즌 종료: 크게 초과한 팀만 cbtPenalty, 내 팀이 세금 대�
   await stepDay(w, { kind: 'rest' }, ruleDecisions, { fast: true })
   expect(w.phase).toBe('offseason')
   expect(w.cbtPenalty).toEqual([hard])
+  expect(w.cbtStreak).toMatchObject({ [mine]: 1, [hard]: 1 })
   expect(w.news.map(n => n.text)).toContain('사치세: 200만 달러')
 })

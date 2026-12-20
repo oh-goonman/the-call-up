@@ -5,7 +5,7 @@ import { entryFor } from './draft'
 import { LEVEL_MEAN } from './generate'
 import { teamBudget } from './market'
 import { overall } from './overall'
-import { INTL_BONUS_MAX_K, INTL_BONUS_MIN_K, MARKET_BASE_OVERALL, MARKET_CAP_K, MARKET_EXP, MARKET_K, MIN_SALARY_K, postingYears, TEAM_BUDGET_BASE_K, TEAM_BUDGET_SPREAD } from './rules'
+import { INTL_BONUS_MAX_K, INTL_BONUS_MIN_K, MARKET_BASE_OVERALL, MARKET_CAP_K, MARKET_EXP, MARKET_K, MIN_SALARY_K, postingYears, TEAM_BUDGET_MID_K } from './rules'
 import type { MyPlayerInput } from './generate'
 import { buildLeague, clubKey, type ClubKey, type Entry, type World } from './world'
 import { clamp } from '../util'
@@ -38,7 +38,7 @@ export function offersFor(seed: number, me: Player, entry: Entry, level: Level, 
       .filter(p => p.id !== me.id && p.position === me.position).map(p => Math.round(overall(p))).sort((a, b) => b - a)
     const rival = mates[me.position === 'P' ? 4 : 0] ?? null
     const need = clamp((LEVEL_MEAN[at] - (rival ?? LEVEL_MEAN[at] - 10)) / 8, -1.5, 1.5)
-    const money = (teamBudget({ seed } as World, t.id) / TEAM_BUDGET_BASE_K - 1) / TEAM_BUDGET_SPREAD // −1~1
+    const money = clamp((teamBudget({ seed } as World, t.id) / TEAM_BUDGET_MID_K - 1) * 2, -1, 1)
     const weight = Math.exp(1.5 * need + 0.7 * money + quality * (strength.get(t.id)! - average))
     return { teamId: t.id, rival, need, money, weight }
   })

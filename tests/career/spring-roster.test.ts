@@ -1,4 +1,4 @@
-import { advanceWeek } from '../../src/career/offseason'
+import { advanceWeek, rebalanceOrg } from '../../src/career/offseason'
 import { rosterProblems } from '../../src/career/roster'
 import { CORE_SLOTS, OFFSEASON, PITCHER_COUNT } from '../../src/career/rules'
 import { campOf, playCampDay } from '../../src/career/spring'
@@ -87,4 +87,14 @@ test('개막 때 명단을 발표하고, 명단 규칙을 지키며, 내 선수�
     }
     expect(w.me.camp).toBeUndefined()
   }
+})
+
+test('개막 때 60일 IL에 오른 선수는 시즌 배정에서 마이너에 또 앉지 않는다', () => {
+  const w = newWorld(), team = TEAMS.find(t => t.id !== w.me.teamId)!.id
+  const aaa = w.clubs[clubKey(team, 'AAA')], id = aaa[0]
+  w.clubs[clubKey(team, 'AAA')] = aaa.slice(1)
+  w.clubs[clubKey(team, 'MLB')].push(id)
+  w.status[id].il = { sinceDay: 0, minDays: 10, long: true }
+  rebalanceOrg(w, team, { mlb: w.clubs[clubKey(team, 'MLB')].filter(x => w.status[x].il === null) })
+  expect(LEVELS.flatMap(l => w.clubs[clubKey(team, l)]).filter(x => x === id)).toEqual([id])
 })

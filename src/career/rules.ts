@@ -95,13 +95,23 @@ export const ARB_FACTOR = [0.4, 0.6, 0.8]
 export const ARB_MAX_K = 32_000      // 실제 조정 최고액(2026 스쿠발 3,200만 달러)
 export const MARKET_CAP_K = 60_000   // 실제 연평균 최고액 수준(2026 터커 6,000만 달러)
 export const MARKET_BASE_OVERALL = 48
-export const MARKET_K = 295   // 3시즌을 돌려 구단 평균 연봉 총액이 150M에서 90M으로 내려가지 않게 중간 선수 값을 올렸다. 능력치 70은 그대로 약 5,600만
-export const MARKET_EXP = 1.7
+export const MARKET_K = 460   // 능력치 70은 약 5,600만으로 두고 중간 선수 값을 올렸다. 8시즌 측정: 사치세 대상 4~13팀
+export const MARKET_EXP = 1.55
 export const UTILITY_BONUS = 2
 export const AGE_DECLINE_START = 32
 export const AGE_DECLINE_PER_YEAR = 0.04
-export const TEAM_BUDGET_BASE_K = 150_000
-export const TEAM_BUDGET_SPREAD = 0.35
+// 구단 예산(연봉+사치세 한도): 실제 시장 규모에 따른 다섯 등급. 게임마다 ±TEAM_BUDGET_JITTER
+const tier = (budgetK: number, ids: string) => ids.split(' ').map(id => [id, budgetK] as const)
+export const TEAM_BUDGET_K: Record<string, number> = Object.fromEntries([
+  ...tier(350_000, 'LAD NYM NYY'),
+  ...tier(270_000, 'PHI TOR BOS SD HOU TEX CHC'),
+  ...tier(210_000, 'ATL SF ARI LAA SEA DET'),
+  ...tier(160_000, 'BAL STL KC MIN MIL CLE CIN COL'),
+  ...tier(120_000, 'TB PIT MIA CWS ATH WSH'),
+])
+export const TEAM_BUDGET_JITTER = 0.05
+export const INITIAL_SPEND = 0.95             // 새 게임의 구단 연봉 총액 = 예산 x 이 값
+export const TEAM_BUDGET_MID_K = 210_000     // 입단 제안에서 부유한 구단인지 가르는 기준
 export const FA_SIGN_MARGIN = 3
 export const FA_SIGN_PER_WEEK = 2
 export const FA_RETIRE_AGE = 37
@@ -164,9 +174,13 @@ export const RULE5_YEARS_OLD = 4
 export const RULE5_MARGIN = 4                // 룰5 선수는 AAA 후보가 GM_SWAP_MARGIN에 이만큼 더 나아야 반환한다
 export const MINOR_FA_SEASONS = 6            // MLB 시즌을 뺀 프로 시즌 수
 export const MINOR_FA_MOVE_PCT = 0.5         // 마이너 FA 대상자 중 팀을 옮기는 비율
-export const CBT_THRESHOLD_K = 150_000      // 게임 규모에 맞춘 값(5시즌 측정: 첫 시즌 6~7팀, 이후 0~2팀 초과)
-export const CBT_TAX_RATE = 0.2
-export const CBT_HARD_OVER_K = 20_000       // 기준을 이만큼 넘으면 1라운드 지명 순번 하락
+export const CBT_THRESHOLD_K = 244_000      // 2026년 실제 기준
+export const CBT_TAX_RATES = [0.2, 0.3, 0.5] as const // 처음, 2년 연속, 3년 이상 초과
+/** 기준을 from 넘게 초과한 구간에 더 매기는 비율. repeat는 연속 초과 */
+export const CBT_SURCHARGES = [
+  { from: 20_000, first: 0.12, repeat: 0.12 }, { from: 40_000, first: 0.425, repeat: 0.45 }, { from: 60_000, first: 0.6, repeat: 0.6 },
+] as const
+export const CBT_HARD_OVER_K = 40_000       // 기준을 이만큼 넘으면 1라운드 지명 순번 하락
 export const CBT_PICK_DROP = 10
 export const ROOKIE_MAX_AB = 130            // 신인 자격: 지난 시즌까지의 타수
 export const ROOKIE_MAX_OUTS = 150          // 신인 자격: 지난 시즌까지의 아웃(50이닝)
