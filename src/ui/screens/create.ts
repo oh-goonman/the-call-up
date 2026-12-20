@@ -88,9 +88,9 @@ export function renderCreate(ctx: Ctx): HTMLElement[] {
     return [h('h3', {}, list.some(o => o.teamId === d.teamId) ? '입단 제안' : '입단 제안 · 입단할 구단을 고르세요'), h('div', { className: 'offers' }, ...list.map(o =>
       h('button', { 'aria-pressed': String(o.teamId === d.teamId), onclick: () => { d.teamId = o.teamId; ctx.say('') } },
         h('strong', {}, teamById(o.teamId).nameKo),
-        o.level ? h('span', {}, o.level === 'MLB' ? '메이저 계약' : `마이너 계약 (트리플A) · ${MINOR_FA_SEASONS}시즌`) : null,
         h('span', {}, o.level === 'MLB' ? `${o.years}년 · 연 ${formatSalary(o.salaryK!)}` : o.bonusK ? `계약금 ${formatSalary(o.bonusK)}` : '계약금 없음'),
         h('span', {}, `메이저 전력 ${o.rank}위 / ${TEAMS.length}팀`),
+        h('span', {}, !o.level ? '' : o.level === 'MLB' ? '메이저 계약' : `마이너 계약 (트리플A) · ${MINOR_FA_SEASONS}시즌`), // 국제 계약은 빈 칸. 맨 뒤라 벌어지지 않는다
         h('span', {}, `타선 종합 ${o.bat} · 투수진 종합 ${o.arm}`))))]
   }
   const positionKo = isP ? '투수' : POSITION_KO[i.position as Exclude<Position, 'P'>]

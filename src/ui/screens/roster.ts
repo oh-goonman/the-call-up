@@ -37,7 +37,7 @@ function squadTable(ctx: Ctx, rows: SquadPlayer[], columns: Column[]): HTMLEleme
     h('thead', {}, h('tr', {}, ...head)),
     h('tbody', {}, ...view.map(p => h('tr', p.id === w.me.playerId ? { className: 'mine' } : {}, ...columns.map((c, i) => h('td', {}, i === nameCol
       ? h('button', { type: 'button', className: 'link', onclick: () => showPlayer(w, p.id) }, p.id === w.me.playerId ? `★ ${p.name}` : p.name)
-      : String(c.value(p))))))))
+      : String(c.head === '번호' ? p.number || '#' : c.value(p))))))))
   el.style.width = `${columns.reduce((n, c) => n + c.width, 0)}px`
   return h('div', { className: 'scroll' }, el)
 }

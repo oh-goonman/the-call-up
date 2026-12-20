@@ -2,6 +2,7 @@ import { AFL_TEAMS } from '../career/afl'
 import { dayBrief } from '../career/career'
 import { eventGame, inEvent } from '../career/event-day'
 import type { World } from '../career/world'
+import { shownNumber } from '../career/numbers'
 import { h } from './dom'
 import { TEAM_COLOR } from './emblem'
 import { dayHeader, saveSummary } from './format'
@@ -16,9 +17,9 @@ export const teamColor = (world: World | null): string =>
 
 export function sideNav(world: World, tabs: HTMLElement[]): HTMLElement {
   const me = world.players[world.me.playerId]
-  const number = world.status[me.id].number
+  const number = shownNumber(world, me.id)
   return h('nav', {},
-    h('div', { className: 'me' }, h('b', {}, `${number ? `${number} ` : ''}${me.name}`), h('span', {}, `${posKo(me.position)} · ${me.age}세`), h('span', {}, world.afl?.stage === 'play' ? AFL_TEAMS[world.afl.mine] : saveSummary(world).team)),
+    h('div', { className: 'me' }, h('b', {}, `${number ?? '#'} ${me.name}`), h('span', {}, `${posKo(me.position)} · ${me.age}세`), h('span', {}, world.afl?.stage === 'play' ? AFL_TEAMS[world.afl.mine] : saveSummary(world).team)),
     ...tabs)
 }
 

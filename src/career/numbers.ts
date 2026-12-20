@@ -41,6 +41,10 @@ export function fixNumbers(world: World): void {
   }
 }
 
+/** 화면에 보일 등번호. 내 선수는 번호를 정하기 전(착용식·이적 직후)에는 비운다 */
+export const shownNumber = (world: World, id: string): number | undefined =>
+  id === world.me.playerId && (world.me.debut || world.me.numberAsk) ? undefined : world.status[id].number
+
 /** 내 클럽에서 번호를 쓰는 선수(번호 → 이름) */
 export function numberOwners(world: World): Map<number, { id: string; name: string }> {
   const owners = new Map<number, { id: string; name: string }>()

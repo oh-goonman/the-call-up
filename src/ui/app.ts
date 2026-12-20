@@ -78,7 +78,8 @@ export function mountApp(root: HTMLElement, store: KeyValueStore): void {
       const body = { day: renderDay, schedule: renderSchedule, records: renderRecords, league: renderLeague, roster: renderRoster, market: renderMarket, agent: renderAgent,
         inbox: renderInbox, settings: renderSettings }[ui.screen]
       const main = body(ctx)
-      main.inert = touring
+      // 안내 중에는 누를 것만 잠근다. main을 통째로 inert로 두면 목록이 휠로 스크롤되지 않는다
+      if (touring) for (const el of main.querySelectorAll<HTMLElement>('button, input, select, textarea, summary, a, [tabindex]')) el.inert = true
       root.append(main)
       if (touring) root.append(tourBox(step, n => { ui.tour = n; render() }, () => {
         delete world!.me.tour; ui.tour = undefined; ui.screen = 'day'; render(); void autosave()

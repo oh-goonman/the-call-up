@@ -1,4 +1,5 @@
 import { keyStats } from './records'
+import { shownNumber } from '../career/numbers'
 import { minorContractOf } from '../career/minor-contract'
 import { trainablePositions } from '../career/training'
 import { PLAN_NAME, ROLE_NAME, type Plan, type Role } from '../career/role'
@@ -296,7 +297,7 @@ export function squadPlayer(world: World, id: string): SquadPlayer {
   const hand = `${p.throws === 'R' ? '우' : '좌'}투${p.bats === 'R' ? '우' : p.bats === 'L' ? '좌' : '양'}타`
   const health = st.injury ? `${st.il ? 'IL · ' : ''}${st.injury.name} ${st.injury.daysLeft}일` : st.il ? 'IL' : ''
   const deal = inForty ? `${formatSalary(c?.salaryK ?? salaryOf(world, id))} · ${c?.yearsLeft ?? 1}년 남음` : `마이너 · ${minorContractOf(world, id).seasonsLeft}시즌 남음`
-  return { id, number: st.number ?? 0, name: p.name, nation: NATIONALITY_KO[p.nationality], hand, position: posKo(p.position), age: p.age, ovr: Math.round(overall(p)), health, deal }
+  return { id, number: shownNumber(world, id) ?? 0, name: p.name, nation: NATIONALITY_KO[p.nationality], hand, position: posKo(p.position), age: p.age, ovr: Math.round(overall(p)), health, deal }
 }
 
 export function serviceLabel(st: PlayerStatus): string {
@@ -547,7 +548,7 @@ export function playerInfo(world: World, id: string): { name: string; rows: [str
   const record = s ? [`${s.year}년 ${s.line.g}경기`, ...keyStats(s.line, p.position === 'P')].join(' · ') : '기록 없음'
   const health = st.injury ? `${st.il ? '부상자 명단 · ' : ''}${st.injury.name} (약 ${st.injury.daysLeft}일)` : st.il ? '부상자 명단' : '정상'
   return { name: p.name, rows: [
-    ['등번호', st.number ? `${st.number}번` : '-'], ['포지션', posKo(p.position)], ['나이', `${p.age}세`], ['국적', NATIONALITY_KO[p.nationality]],
+    ['등번호', shownNumber(world, id) ? `${st.number}번` : '#'], ['포지션', posKo(p.position)], ['나이', `${p.age}세`], ['국적', NATIONALITY_KO[p.nationality]],
     ['소속', team], ['계약', deal], ['서비스', `${serviceYears(st)}년`], ['최근 성적', record], ['상태', health],
   ] }
 }
