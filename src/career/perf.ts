@@ -128,14 +128,16 @@ export function levelPerfBonus(world: World, id: string): number {
 /** 감독이 성적을 보고 갖게 되는 신뢰 */
 const trustTarget = (world: World): number => clamp(50 + levelPerfBonus(world, world.me.playerId) * TRUST_PERF.per, 10, 90)
 
-/** 감독 신뢰를 성적에 맞는 값으로 조금 당긴다. 올해도 지난해도 성적이 없으면 그대로 */
-export function weeklyTrust(world: World): void {
+/** 신뢰를 성적에 맞는 값으로 조금 당긴다. 올해도 지난해도 성적이 없으면 그대로 */
+function followPerf(world: World, role: 'manager' | 'front', step: number): void {
   const id = world.me.playerId
   const isP = world.players[id].position === 'P', s = world.stats[id]
   if (world.prev?.[id] === undefined && !(s && sample(isP, s) >= minSample(isP))) return
-  const gap = trustTarget(world) - npcOf(world, 'manager').trust
-  adjustTrust(world, 'manager', clamp(gap * TRUST_PERF.pull, -TRUST_PERF.step, TRUST_PERF.step))
+  const gap = trustTarget(world) - npcOf(world, role).trust
+  adjustTrust(world, role, clamp(gap * TRUST_PERF.pull, -step, step))
 }
+export const weeklyTrust = (world: World): void => followPerf(world, 'manager', TRUST_PERF.step)
+export const monthlyTrust = (world: World): void => followPerf(world, 'front', TRUST_PERF.frontStep)
 
 /** 말로는 감독 신뢰가 성적이 말하는 값보다 slack 넘게 오르지 않는다. 깎이는 것은 그대로 */
 export function capPraise(world: World, say: () => void): void {

@@ -196,7 +196,8 @@ export const DECLINED_BENCH_EVERY = 3        // 막힌 자리 권유를 거절�
 /** 감독·프런트 신뢰 평균(50이 기준)이 승강 점수를 이만큼까지 올리거나 내린다 */
 export const TRUST_BONUS_MAX = 3
 /** 감독은 주마다 성적을 본다: 기대 신뢰 = 50 + 성적 점수(−4~4) × per. 차이의 pull만큼(최대 step) 다가가고, 대답으로는 기대 신뢰 + slack까지만 오른다 */
-export const TRUST_PERF = { per: 10, pull: 0.25, step: 5, slack: 5 }
+/** 프런트는 4주마다 같은 기대 신뢰에 frontStep까지만 다가간다 */
+export const TRUST_PERF = { per: 10, pull: 0.25, step: 5, slack: 5, frontStep: 3 }
 /** 지금 클럽의 최근 games경기 중 most경기 이하만 뛰면 점수와 상관없이 내려보낸다 */
 export const IDLE_DEMOTE = { hitter: { games: 10, most: 1 }, pitcher: { games: 15, most: 1 } }
 /** 선발을 고를 때 내 선수는 지금 클럽의 최근 이 타석 수까지의 성적을 본다(적으면 그 비율만큼만) */

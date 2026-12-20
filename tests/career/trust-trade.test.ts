@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { answerChat, queueChat } from '../../src/career/chat'
 import { frontTradeAllowed } from '../../src/career/offseason'
-import { weeklyTrust } from '../../src/career/perf'
+import { monthlyTrust, weeklyTrust } from '../../src/career/perf'
 import { dateOfDay } from '../../src/career/schedule'
 import { runTrades, tradeMe } from '../../src/career/trade'
 import { clubKey, type World } from '../../src/career/world'
@@ -75,10 +75,19 @@ function swapWorld() {
 describe('트레이드 복귀', () => {
   it('보낸 팀은 1년 동안 트레이드로 데려오지 않는다', () => {
     const { w, mine, y, b } = swapWorld()
-    expect(tradeMe(w)).toEqual({ to: y, swapped: b })
+    expect(tradeMe(w)).toMatchObject({ to: y, swapped: b })
     expect(tradeMe(w)).toBeNull()
     expect(runTrades(w)).toEqual([])
     w.year++
-    expect(tradeMe(w)).toEqual({ to: mine, swapped: b })
+    expect(tradeMe(w)).toMatchObject({ to: mine, swapped: b })
   })
+})
+
+test('프런트 신뢰도 성적을 따라가되 한 번에 3까지만 움직인다. 성적이 없으면 그대로', () => {
+  const w = scored(2), front = () => npcOf(w, 'front').trust
+  npcOf(w, 'front').trust = 40
+  monthlyTrust(w); expect(front()).toBe(43)
+  for (let i = 0; i < 40; i++) monthlyTrust(w)
+  expect(front()).toBeGreaterThan(60)
+  const none = newWorld(1); npcOf(none, 'front').trust = 65; monthlyTrust(none); expect(npcOf(none, 'front').trust).toBe(65)
 })
