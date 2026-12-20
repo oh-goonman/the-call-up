@@ -367,6 +367,8 @@ export function renderDay(ctx: Ctx): HTMLElement {
   const status = [
     rows(row('피로', `${Math.round(b.fatigue)}/100`), row('경기력', h('span', { className: `form-chip ${form.tone}` }, form.label)),
       row('부상', b.injury ? `${b.injury} (${w.status[me.id].injury!.daysLeft}일 남음)` : '없음')),
+  ]
+  const contract = [
     h('h3', {}, '계약'),
     h('p', {}, serviceLabel(w.status[me.id]), ' · ', isFreeAgent(w) ? 'FA' : contractLine(w, me.id), il ? ` · 부상자 명단(${Math.max(1, w.dayIndex - il.sinceDay)}일째)` : '',
       recallLine(w, me.id) ? ` · ${recallLine(w, me.id)}` : ''),
@@ -402,11 +404,12 @@ export function renderDay(ctx: Ctx): HTMLElement {
     h('header', { className: 'bar' }, h('b', {}, dayHeader(w)), h('span', {}, ...todayGame()), h('div', { className: 'actions' }, skip, finish, ...actions)),
     h('div', { className: 'line' }, ...seasonLine(w).map(([label, value]) => h('div', {}, h('small', {}, label), h('b', {}, String(value))))),
     h('div', { className: 'dcols' },
-      h('div', {}, myTeam ? h('div', { className: 'myteam' }, myTeam) : null, h('h3', {}, '오늘'), list, h('h3', {}, '몸 상태'), ...status, chipRow(roleChips(shownRole(w) ?? {}))),
+      h('div', {}, myTeam ? h('div', { className: 'myteam' }, myTeam) : null, h('h3', {}, '오늘'), list, h('h3', {}, '몸 상태'), ...status),
       h('div', {}, panel,
         !agenda && !invitePending(w) && ctx.ui.message ? retryOpen(ctx) : null,
         reminder,
         playing ? null : h('h3', {}, '최근 경기'), playing ? null : recentGames(w)),
       h('div', {}, h('h3', {}, '주변 사람'), table(['이름', '신뢰'], formatNpcRows(w).map(n => [
-        h('button', { type: 'button', className: 'link', onclick: () => openPerson(ctx, n) }, `${n.role} ${n.name}`), n.trust])))))
+        h('button', { type: 'button', className: 'link', onclick: () => openPerson(ctx, n) }, `${n.role} ${n.name}`), n.trust])),
+        ...contract, chipRow(roleChips(shownRole(w) ?? {})))))
 }
