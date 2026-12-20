@@ -21,7 +21,8 @@ test('ollama: 요청 URL·본문이 맞고 message.content를 파싱한다', asy
   expect(await createOllama({ baseUrl: 'http://x:1', model: 'm', fetch: f })(req)).toEqual({ a: 1 })
   expect(calls[0].url).toBe('http://x:1/api/chat')
   const body = JSON.parse(calls[0].init.body)
-  expect(body).toMatchObject({ model: 'm', stream: false, think: true, format: req.schema })
+  expect(body).toMatchObject({ model: 'm', stream: false, format: req.schema })
+  expect(body).not.toHaveProperty('think') // 추론이 없는 모델은 think를 받으면 400을 낸다
   expect(body.messages).toEqual([{ role: 'system', content: 'SYS' }, { role: 'user', content: 'PROMPT' }])
 })
 test('ollama: baseUrl 끝의 슬래시를 제거한다', async () => {
