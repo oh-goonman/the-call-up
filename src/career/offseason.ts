@@ -3,7 +3,7 @@ import type { Position } from '../sim/types'
 import { createRng, hashSeed } from '../sim/rng'
 import { agentPerks, promoteAgent } from './agents'
 import { defaultChoice, offerMinorOptout } from './choices'
-import { capPraise, evalBonus, headline, levelPerfBonus, moveBonus, perfBonus, merit } from './perf'
+import { capPraise, levelPerfBonus, moveBonus, perfBonus, merit } from './perf'
 import { LEVELS, NATIONALITY_KO, teamDisplayName, TEAMS, type Level, type Nationality } from '../data/teams'
 import type { Player } from '../sim/types'
 import { noteFront, adjustTrust, remember } from '../npc/state'
@@ -159,13 +159,10 @@ export function applyFront(world: World, move: 'promote' | 'demote' | 'hold' | '
   }
   const i = LEVELS.indexOf(world.me.level)
   const shown = () => teamDisplayName(world.me.teamId, world.me.level)
-  // 통보에는 실제 근거를 붙인다. 성적이 그 방향을 가리키지 않으면 능력치로 본 것이다. 출전 부족은 대사가 이미 말한다
-  const perf = evalBonus(world) * (move === 'demote' ? -1 : 1), cite = headline(world, world.me.playerId)
-  const why = benched ? '' : perf >= 1 && cite ? ` (근거: 성적 ${cite})` : ' (근거: 능력치 평가)'
-  if (move === 'promote' && i < LEVELS.length - 1) { if (!moveMe(world, LEVELS[i + 1])) return; noteFront(world, 'promote'); note('promotion', `${shown()}로 승격했습니다. ${line}${why}`, 'front') }
+  if (move === 'promote' && i < LEVELS.length - 1) { if (!moveMe(world, LEVELS[i + 1])) return; noteFront(world, 'promote'); note('promotion', `${shown()}로 승격했습니다. ${line}`, 'front') }
   else if (move === 'demote' && i > 0) {
     const c = canSendDown(world, world.me.playerId)
-    if (c.ok) { if (!moveMe(world, LEVELS[i - 1])) return; noteFront(world, 'demote'); note('demotion', `${shown()}로 내려갑니다. ${line}${why}`, 'front') }
+    if (c.ok) { if (!moveMe(world, LEVELS[i - 1])) return; noteFront(world, 'demote'); note('demotion', `${shown()}로 내려갑니다. ${line}`, 'front') }
     else if (c.reason === 'rule5') {
       const from = world.status[world.me.playerId].rule5!.from
       if (returnRule5(world, world.me.playerId)) note('demotion', world.me.teamId === from ? `룰5 의무를 채우지 못해 ${teamDisplayName(from, 'MLB')}로 돌아갑니다`

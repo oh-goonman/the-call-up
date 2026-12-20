@@ -139,11 +139,11 @@ test('감독·프런트 신뢰는 승강 점수를 ±3까지 바꾼다', () => {
   expect([at(0), at(50), at(100)]).toEqual([-3, 0, 3])
 })
 
-test('승격·강등 소식에는 실제 근거를 적는다', () => {
+test('승격·강등 소식에는 근거 성적을 붙이지 않는다', () => {
   const w = strong(newWorld(1, { age: 23 })), texts: string[] = []
   playedLog(w, 80)
   applyFront(w, 'promote', '대사', (_k, t) => texts.push(t))
-  expect(texts[0]).toContain('(근거: 능력치 평가)')
+  expect(texts[0]).not.toContain('근거')
 })
 
 test('강등 기준은 나이에 따라 다르다: 23세 이하는 더 기다리고 33세 이상은 빨리 판단한다', async () => {
