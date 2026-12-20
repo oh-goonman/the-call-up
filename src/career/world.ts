@@ -249,6 +249,7 @@ export type World = {
   agenda?: Agenda                          // 진행 중인 오늘 일정
   intl?: IntlState                         // 진행 중인 국제전(phase는 offseason 그대로)
   intlDone?: string                        // 마지막으로 연 대회("연도:종류")
+  eventWeek?: string                       // 대표팀·AFL에 참가한 비시즌 주("연도:주"). 그 주는 따로 훈련·캠프를 하지 않는다
   intlTired?: true                         // WBC에 참가해 다음 시즌을 피로가 쌓인 채 시작한다
   afl?: AflState; aflDone?: number; aflTired?: boolean // 애리조나 가을 리그
 }
@@ -447,5 +448,7 @@ export function addPitching(to: PitchingLine, from: PitchingLine): void {
 
 /** 신인 자격: 지난 시즌까지 서비스 일수·타수·이닝이 모두 기준 이하 */
 export const isRookie = (st: PlayerStatus): boolean => st.mlbDays - st.seasonMlbDays <= ROOKIE_MAX_DAYS && (st.mlbAb ?? 0) <= ROOKIE_MAX_AB && (st.mlbOuts ?? 0) <= ROOKIE_MAX_OUTS
+
+export const eventWeek = (world: World): boolean => world.phase === 'offseason' && world.eventWeek === `${world.year}:${world.offseasonWeek}`
 
 export const isPitcher = (world: World, id: string): boolean => world.players[id].position === 'P'

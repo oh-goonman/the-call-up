@@ -1,6 +1,26 @@
 // 데이터셋에 없거나 부족한 나라를 채우는 직접 쓴 목록. 키: 나라 코드 또는 문화권(latin, en)
 const w = s => s.trim().split(/\s+/)
 export default {
+  NED: {
+    first: w(`Jan Daan Sem Lars Bram Thijs Ruben Sander Jeroen Kevin Dwayne Xander Didi Jurickson Andrelton Kenley Ozzie Roger Shairon Sharlon Jonathan Wladimir Curt Randall Ceddanne Chadwick Juremi Diegomar`),
+    last: w(`Jansen Visser Bakker Meijer Mulder Peters Dekker Vermeulen Bogaerts Gregorius Profar Simmons Albies Didder Martis Balentien Schoop Smeets Kuipers Hoekstra Brouwer Vos Dijkstra Maas Koopman Sams Palacios Richardson Croes Isenia Wever Lampe`),
+  },
+  ITA: {
+    first: w(`Marco Luca Matteo Andrea Alessandro Lorenzo Davide Simone Federico Riccardo Gabriele Nicky Vinnie Dominic Sal Frankie Jacob Anthony Joey Michael Vincenzo Antonio Giuseppe Stefano Paolo`),
+    last: w(`Rossi Russo Ferrari Esposito Bianchi Romano Colombo Ricci Marino Greco Bruno Gallo Conti DeLuca Mancini Costa Giordano Rizzo Lombardi Moretti Pasquantino Fletcher Mastrobuoni Canzone Sano Palumbo Caglianone Nicoletti Lorusso DiPoto Santora Festa`),
+  },
+  CZE: {
+    first: w(`Jan Jakub Tomáš Martin Ondřej Filip Vojtěch Lukáš David Adam Matyáš Daniel Petr Michal Marek Václav Vojta Jiří Pavel Štěpán Radek Arnošt`),
+    last: w(`Novák Svoboda Novotný Dvořák Černý Procházka Kučera Veselý Horák Němec Pokorný Marek Pospíšil Hájek Jelínek Král Růžička Beneš Fiala Sedláček Doležal Zeman Kolář Navrátil Čermák Vaněk Šatoria Chlup Sogard Menšík Ondra Kovala`),
+  },
+  ISR: {
+    first: w(`Noam Uri Itai Yonatan Ariel Daniel David Ido Omer Tal Eitan Guy Nadav Roee Assaf Ty Dean Spencer Jake Zack Ryan Joc Garrett`),
+    last: w(`Cohen Levi Mizrahi Peretz Biton Dahan Avraham Friedman Kremer Kelenic Pederson Valencia Stubbs Gelof Mervis Kaplan Golding Lowengart Rosen Weiss Katz Shapiro Goldberg Stein Fishman Wolf Segal Baruch Lavi Bitan Amar Azulay`),
+  },
+  BRA: {
+    first: w(`Lucas Gabriel Pedro Matheus Gustavo Rafael Thiago Felipe Bruno Leonardo Vitor Eduardo Yan Paulo André Luiz Henrique Murilo Caio Enzo Diogo Igor Renan`),
+    last: w(`Silva Santos Oliveira Souza Rodrigues Ferreira Alves Pereira Lima Gomes Costa Ribeiro Martins Carvalho Almeida Lopes Soares Fernandes Vieira Barbosa Rocha Dias Nascimento Andrade Moreira Nunes Marques Machado Mendes Freitas Cardoso Sato`),
+  },
   latin: {
     first: w(`José Juan Luis Carlos Miguel Pedro Manuel Rafael Francisco Jesús Ángel Víctor Ramón Jorge Fernando Eduardo Ricardo Roberto Alberto Andrés Julio Héctor Óscar Raúl Alexander Gabriel Daniel Diego Javier Mario Sergio Pablo Enrique Felix Cristian Wilson Yoan Yordan Elvis Rubén Gerardo Domingo Santiago Esteban Adrián Joel Wander Johan Franklin Yasiel Aroldis Abel Abraham Adolfo Agustín Alejandro Alexis Alfredo Alonso Amaury Anderson Anthony Armando Arturo Augusto Aurelio Benito Bernardo Bienvenido Camilo Cándido Cecilio César Cipriano Claudio Cristóbal Dámaso Darío Dionisio Edgar Edwin Efraín Eladio Elías Emilio Ernesto Eugenio Ezequiel Fabián Federico Felipe Fidel Filiberto Freddy Genaro Germán Gilberto Giovanni Gregorio Guillermo Gustavo Hernán Hilario Humberto Ignacio Isaac Isidro Ismael Iván Jairo Jhonny Joaquín Jonathan Jhoan Kendry Leonardo Leonel Lorenzo Lucas Luis-Ángel Marcos Marlon Martín Mauricio Maximo Moisés Nelson Néstor Nicolás Octavio Orlando Osvaldo Otto Patricio Rafelito Ramiro Reynaldo Rigoberto Rodolfo Rodrigo Rolando Rosendo Salvador Samuel Saúl Sebastián Sixto Tomás Ubaldo Ulises Valentín Vicente Virgilio Walter Xavier Yadiel Yamil Yandy Yariel Yoenis Yunel Yurisbel Zacarías Alcides Amado Anyelo Bryan Brayan Dilson Edison Elier Emmanuel Erick Gleyber Harold Jeison Jhonatan Kevin Maikel Orlando Oneil Randy Starlin Wilmer Yosver`),
     last: w(`Rodríguez Martínez García López González Pérez Sánchez Ramírez Torres Díaz Hernández Fernández Gómez Cruz Reyes Flores Morales Jiménez Vargas Castillo Rivera Ortiz Romero Mendoza Álvarez Santos Peña Medina Castro Rojas Herrera Aguilar Núñez Guerrero Soto Vásquez Acosta Cabrera Delgado Paredes Ríos Salazar Valdez Pineda Contreras Marte Polanco Batista Guzmán Tejada Mejía Cordero Báez Ventura Almonte Cáceres Montero Colón Cepeda Duarte Figueroa Lara Luna Maldonado Navarro Ochoa Quintero Ruiz Suárez Vega Zapata Abreu Acevedo Aguirre Alcántara Alfaro Almánzar Altuve Alvarado Amador Andújar Aponte Arias Arroyo Ayala Barrios Bautista Beltré Benítez Bermúdez Bonilla Bravo Burgos Bustamante Caballero Calderón Camacho Campos Cano Cardona Carrasco Carrillo Castaño Castellanos Cedeño Cervantes Chávez Cisneros Concepción Córdova Correa Cortés Crespo Cuevas Dávila Del Río Domínguez Durán Escobar Espinal Espinoza Estrada Fajardo Feliz Ferreira Fonseca Franco Frías Fuentes Gallardo Galván Garza Giménez Godoy Gómez Gonzáles Grullón Gutiérrez Henríquez Hidalgo Ibarra Infante Iglesias Jáquez Lantigua Leal Ledesma León Lozano Machado Mallén Marín Márquez Mateo Mena Mercedes Miranda Molina Montás Montilla Mora Moreno Muñoz Naranjo Nieves Olivares Olivo Ordóñez Orozco Ortega Osorio Pacheco Padilla Palacios Pantoja Paulino Peralta Pimentel Pichardo Pizarro Ponce Portillo Prieto Puello Quezada Quiñones Ramos Rincón Robles Rosario Rosado Saavedra Salcedo Sandoval Santana Segura Serrano Sierra Solano Sosa Tavárez Terrero Toledo Trinidad Uribe Urías Valencia Valenzuela Varela Vélez Villanueva Villegas Yépez Zambrano Zorrilla`),

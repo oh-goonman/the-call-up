@@ -1,3 +1,4 @@
+import { eventWeek } from './world'
 import { teamDisplayName } from '../data/teams'
 import { welcomeOf } from './debut'
 import { ceremonyCards } from './awards'
@@ -71,6 +72,7 @@ export const offTraining = (world: World): MyAction => world.me.offTraining ?? {
 
 /** 한 주치 훈련. 피로는 시즌을 열 때 지우므로 쌓지 않는다 */
 function trainWeek(world: World): void {
+  if (eventWeek(world)) return // 대표팀·AFL에서 한 훈련이 이번 주 훈련이다
   const action = offTraining(world), st = world.status[world.me.playerId]
   if (validateAction(world, action)) return
   const fatigue = st.fatigue

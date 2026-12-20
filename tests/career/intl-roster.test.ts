@@ -14,18 +14,18 @@ test('열리는 해와 주', () => {
   expect(dueTournament(offseason(2027, 2))).toBeNull()
 })
 
-test('내 국적이 빠져 있으면 쿠바 자리에', () => {
-  expect(nationsFor('KOR')).toContain('CUB')
-  expect(nationsFor('CAN')).toContain('CAN')
-  expect(nationsFor('CAN')).not.toContain('CUB')
-  expect(nationsFor('CAN')).toHaveLength(8)
+test('내 국적이 빠져 있으면 마지막 자리에', () => {
+  expect(nationsFor('KOR', 'premier12')).toContain('AUS')
+  expect(nationsFor('CAN', 'premier12')).toContain('CAN')
+  expect(nationsFor('CAN', 'premier12')).not.toContain('AUS')
+  expect(nationsFor('CAN', 'premier12')).toHaveLength(12)
 })
 
 test('모든 나라가 채워지고 프리미어12는 40인을 뺀다', () => {
   const w = offseason(2027, 1)
   const { rosters, temps } = selectRosters(w, 'premier12')
   const forty = new Set(TEAMS.flatMap(t => w.forty[t.id]))
-  expect(Object.keys(rosters)).toHaveLength(8)
+  expect(Object.keys(rosters)).toHaveLength(12)
   for (const [nation, ids] of Object.entries(rosters)) {
     expect(ids).toHaveLength(HITTER_SLOTS.length + PITCHER_COUNT)
     expect(new Set(ids).size).toBe(ids.length)

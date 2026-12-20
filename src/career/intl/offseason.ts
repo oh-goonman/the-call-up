@@ -8,6 +8,8 @@ import { endTournament, intlResult, intlSideIds, myNation, playIntlDay } from '.
 
 export const TOURNAMENT_KO: Record<Tournament, string> = { wbc: 'WBC', premier12: '프리미어12' }
 
+const OUT_KO = { semi: '4강', quarter: '8강', group: '조별 리그' } as const
+
 const tell = (world: World, text: string, turning?: boolean, kind?: 'mine' | 'office', bio?: string): CareerEvent => {
   // 내 선수의 대표팀 소식은 그 나라 야구 대표팀 계정이 쓴다. MLB 탭 소식은 사무국이 쓴다
   const by = kind === 'office' ? undefined : { name: '', team: `intl-${myNation(world)}` }
@@ -22,6 +24,7 @@ export function respondIntl(world: World, join: boolean): CareerEvent[] {
   if (join) {
     addPopularity(world, INTL.popJoin)
     s.stage = 'play'
+    world.eventWeek = `${world.year}:${world.offseasonWeek}`
     return [tell(world, `${NATIONALITY_KO[myNation(world)]} 대표팀에 발탁됐습니다`, true, undefined, `${s.year} ${TOURNAMENT_KO[s.kind]} ${NATIONALITY_KO[myNation(world)]} 대표팀 발탁`)]
   }
   addPopularity(world, INTL.popDecline)
@@ -44,7 +47,7 @@ export function concludeIntl(world: World): CareerEvent[] {
   if (!joined) event = { ...tell(world, winner, false, 'office'), other: true }
   else if (result === 'champion') { addPopularity(world, INTL.popChampion); event = tell(world, `${name} 우승!`, true, undefined, `${s.year} ${name} 우승`) }
   else if (result === 'runnerUp') { addPopularity(world, INTL.popRunnerUp); event = tell(world, `${name} 준우승`, true, undefined, `${s.year} ${name} 준우승`) }
-  else event = tell(world, `${name} ${result === 'semi' ? '4강' : '조별 리그'} 탈락`, false, 'mine', `${s.year} ${name} ${result === 'semi' ? '4강' : '조별 리그 탈락'}`)
+  else event = tell(world, `${name} ${OUT_KO[result]} 탈락`, false, 'mine', `${s.year} ${name} ${result === 'group' ? '조별 리그 탈락' : OUT_KO[result]}`)
   if (joined && s.kind === 'wbc') world.intlTired = true
   endTournament(world)
   return [event]

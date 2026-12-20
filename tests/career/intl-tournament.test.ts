@@ -1,3 +1,6 @@
+import { eventOver } from '../../src/career/event-day'
+import { respondIntl } from '../../src/career/intl/offseason'
+import { campOf } from '../../src/career/spring'
 import { expect, test } from 'vitest'
 import { createTournament, endTournament, playIntlDay } from '../../src/career/intl/tournament'
 import { rosterProblems } from '../../src/career/roster'
@@ -8,11 +11,11 @@ import { newWorld } from './fixtures'
 const start = () => { const w = newWorld(1); w.phase = 'offseason'; w.year = 2027; w.offseasonWeek = 1; createTournament(w, 'premier12'); w.intl!.stage = 'play'; return w }
 const finish = (w: World) => { while (!playIntlDay(w).finished); }
 
-test('5일 만에 우승팀이 정해지고 시즌 기록은 그대로다', () => {
+test('7일 만에 우승팀이 정해지고 시즌 기록은 그대로다', () => {
   const w = start()
   const before = JSON.stringify([w.stats, w.standings, w.me.splits, w.me.log])
   finish(w)
-  expect(w.intl!.games.map(d => d.length)).toEqual([4, 4, 4, 2, 1])
+  expect(w.intl!.games.map(d => d.length)).toEqual([6, 6, 6, 6, 6, 2, 1])
   expect(w.intl!.champion).not.toBeNull()
   expect(JSON.stringify([w.stats, w.standings, w.me.splits, w.me.log])).toBe(before)
 })
@@ -57,4 +60,26 @@ test('대회가 끝나면 대표 선수의 피로와 등판 간격이 남지 않
   expect(ids.some(id => w.status[id].fatigue > 0)).toBe(true)
   endTournament(w)
   expect(ids.filter(id => w.status[id].fatigue > 0 || w.status[id].availableFromDay > w.dayIndex)).toEqual([])
+})
+
+test('WBC는 20개국 네 조, 조별 5일 뒤 8강·4강·결승이고 쉬는 날은 탈락이 아니다', () => {
+  const w = newWorld(1); w.phase = 'offseason'; w.year = 2029; w.offseasonWeek = 17
+  const s = createTournament(w, 'wbc'); s.stage = 'play'
+  expect(s.groups.map(g => g.length)).toEqual([5, 5, 5, 5])
+  const mine = w.players[w.me.playerId].nationality, group = s.groups.find(g => g.includes(mine))!
+  const bye = s.games.findIndex(day => !day.some(g => g.home === mine || g.away === mine))
+  for (let i = 0; i < bye; i++) playIntlDay(w)
+  expect(eventOver(w)).toBe(false)
+  for (const n of group) expect(s.games.flat().filter(g => g.home === n || g.away === n)).toHaveLength(4)
+  finish(w)
+  expect(s.games.map(d => d.length)).toEqual([8, 8, 8, 8, 8, 4, 2, 1])
+})
+
+test('대회에 참가한 주는 소속팀 캠프에 없다', () => {
+  const w = newWorld(1); w.phase = 'offseason'; w.year = 2029; w.offseasonWeek = 17
+  expect(campOf(w)).not.toBeNull()
+  createTournament(w, 'wbc'); respondIntl(w, true)
+  expect(campOf(w)).toBeNull()
+  w.offseasonWeek++
+  expect(campOf(w)).not.toBeNull()
 })

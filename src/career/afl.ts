@@ -159,7 +159,7 @@ const tell = (world: World, text: string, turning?: boolean, kind?: 'mine' | 'of
 export function respondAfl(world: World, join: boolean): CareerEvent[] {
   const s = world.afl
   if (!s || s.stage !== 'invite') return []
-  if (join) { s.stage = 'play'; return [tell(world, `${AFL_TEAMS[s.mine]}에서 애리조나 가을 리그에 참가합니다`, true, undefined, `${s.year} 애리조나 가을 리그 참가 (${AFL_TEAMS[s.mine]})`)] }
+  if (join) { s.stage = 'play'; world.eventWeek = `${world.year}:${world.offseasonWeek}`; return [tell(world, `${AFL_TEAMS[s.mine]}에서 애리조나 가을 리그에 참가합니다`, true, undefined, `${s.year} 애리조나 가을 리그 참가 (${AFL_TEAMS[s.mine]})`)] }
   adjustTrust(world, 'front', AFL.declineTrust); remember(world, 'front', '애리조나 가을 리그 참가를 거절함')
   close(world)
   return [tell(world, '애리조나 가을 리그 참가를 거절했습니다')]

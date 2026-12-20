@@ -1,3 +1,4 @@
+import { eventWeek } from './world'
 import { aflBonus } from './afl'
 import { LEVELS, TEAMS, teamDisplayName, type Level } from '../data/teams'
 import { canPlayAt, simulateGame, type LineupSpot, type TeamGameSide } from '../sim/game'
@@ -28,7 +29,7 @@ export function majorRival(world: World): Player | null {
 /** 내가 뛰는 캠프. 40인과 실력이 비슷한 AA·AAA(초청선수)는 메이저 캠프. FA·부상이면 null */
 export function campOf(world: World): Level | null {
   const st = world.status[world.me.playerId]
-  return world.me.retired || world.me.freeAgent || st.il || st.injury ? null : campSeat(world)
+  return world.me.retired || world.me.freeAgent || st.il || st.injury || eventWeek(world) ? null : campSeat(world) // 대표팀에 간 주는 캠프에 없다
 }
 
 /** 몸 상태를 보지 않은 내 캠프 자리. 캠프 주 중간에 다쳐도 남은 경기를 치른다 */

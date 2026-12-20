@@ -7,7 +7,7 @@ import { DEFAULT_BASE, metricSheet } from '../career/metrics'
 import { addBatting, addPitching, emptyBat, emptyPitch, emptyStat, statOf, type SeasonLine, type StatLine, type World } from '../career/world'
 
 type Row = (string | number)[]
-const INTL_RESULT_KO: Record<IntlResult, string> = { champion: '우승', runnerUp: '준우승', semi: '4강', group: '조별 탈락' }
+const INTL_RESULT_KO: Record<IntlResult, string> = { champion: '우승', runnerUp: '준우승', semi: '4강', quarter: '8강', group: '조별 탈락' }
 /** partial: 승패·세이브를 적기 전의 기록이 섞여 있다 */
 type Line = { year: number; teamId: string; level: Level | null; stat: StatLine; partial: boolean }
 

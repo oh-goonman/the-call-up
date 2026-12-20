@@ -298,7 +298,12 @@ export const AFL = {
 }
 
 export const INTL = {
-  nations: ['USA', 'DOM', 'VEN', 'JPN', 'KOR', 'MEX', 'PUR', 'CUB'] as Nationality[], // 내 국적이 없으면 마지막(CUB) 자리에
+  // 참가국. 내 국적이 없으면 마지막 자리에 넣는다
+  nations: {
+    wbc: ['USA', 'JPN', 'KOR', 'TPE', 'DOM', 'VEN', 'PUR', 'CUB', 'MEX', 'CAN', 'PAN', 'COL', 'NED', 'ITA', 'ISR', 'GBR', 'CZE', 'AUS', 'BRA', 'NCA'] as Nationality[],
+    premier12: ['JPN', 'TPE', 'KOR', 'USA', 'VEN', 'MEX', 'NED', 'PAN', 'PUR', 'DOM', 'CUB', 'AUS'] as Nationality[],
+  },
+  groups: { wbc: 4, premier12: 2 },
   premier12From: 2027, wbcFrom: 2029, every: 4, premier12Week: 1, wbcWeek: 17,       // world.year 기준. 그 주를 진행하기 직전에 열린다
   popJoin: 3, popDecline: -2, popRunnerUp: 4, popChampion: 8,
   blockAge: 35, clubBlock: 0.6,                                                      // 이 나이부터(또는 최근 긴 부상) 구단이 이 확률로 WBC 차출을 거부

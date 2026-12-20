@@ -18,8 +18,10 @@ export function dueTournament(world: World): Tournament | null {
   return kind && world.intlDone !== `${world.year}:${kind}` ? kind : null
 }
 
-export const nationsFor = (mine: Nationality): Nationality[] =>
-  INTL.nations.includes(mine) ? [...INTL.nations] : [...INTL.nations.slice(0, -1), mine]
+export function nationsFor(mine: Nationality, kind: Tournament): Nationality[] {
+  const list = INTL.nations[kind]
+  return list.includes(mine) ? [...list] : [...list.slice(0, -1), mine]
+}
 
 /** 구단이 내 선수의 차출을 거부하는 이유. 뽑히지 않았거나 소속이 없으면 null. 같은 대회에는 늘 같은 답이다.
  *  프리미어12는 40인 명단을 아예 보내지 않고, WBC는 나이나 최근 긴 부상이 있으면 일부를 막는다(실제로는 보험 거절). */
@@ -58,7 +60,7 @@ export function selectRosters(world: World, kind: Tournament): { rosters: Partia
     return id
   }
   const rosters: Partial<Record<Nationality, string[]>> = {}
-  for (const nation of nationsFor(world.players[world.me.playerId].nationality)) {
+  for (const nation of nationsFor(world.players[world.me.playerId].nationality, kind)) {
     const left = pool.filter(p => p.nationality === nation)
     const take = (position: Position) => {
       const i = left.findIndex(p => p.position === position)

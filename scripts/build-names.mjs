@@ -18,8 +18,8 @@ function parseCsv(text) {
   const [head, ...body] = rows
   return body.filter(r => r.length === head.length).map(r => Object.fromEntries(head.map((k, i) => [k, r[i]])))
 }
-const CODE = { USA: 'US', DOM: 'DO', VEN: 'VE', CUB: 'CU', MEX: 'MX', PUR: 'PR', CAN: 'CA', PAN: 'PA', COL: 'CO', KOR: 'KR', JPN: 'JP' }
-const CULTURE = n => (n === 'KOR' || n === 'JPN' ? n : n === 'USA' || n === 'CAN' ? 'en' : 'latin')
+const CODE = { USA: 'US', DOM: 'DO', VEN: 'VE', CUB: 'CU', MEX: 'MX', PUR: 'PR', CAN: 'CA', PAN: 'PA', COL: 'CO', KOR: 'KR', JPN: 'JP', AUS: 'AU', BRA: 'BR', CZE: 'CZ', GBR: 'GB', ISR: 'IL', ITA: 'IT', NED: 'NL', NCA: 'NI' }
+const CULTURE = n => (['KOR', 'JPN', 'BRA', 'CZE', 'ISR', 'ITA', 'NED'].includes(n) ? n : ['USA', 'CAN', 'AUS', 'GBR'].includes(n) ? 'en' : 'latin')
 const clean = s => {
   s = (s ?? '').normalize('NFC').trim().replace(/\s+/g, ' ')
   if (!s || s.length > 12 || /[^\p{L}'.\- ]/u.test(s) || /[가-힣]/u.test(s)) return null

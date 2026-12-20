@@ -1,6 +1,6 @@
 import { aflGameDay, aflOver, aflTeamId, AFL_TEAMS, concludeAfl, respondAfl, todaysAflGame } from './afl'
 import { concludeIntl, respondIntl } from './intl/offseason'
-import { intlGameDay, intlSideIds, intlTeamId, myNation, todaysIntlGame } from './intl/tournament'
+import { intlGameDay, intlSideIds, intlTeamId, myNation, poolDays, todaysIntlGame } from './intl/tournament'
 import { NATIONALITY_KO } from '../data/teams'
 import type { CareerEvent } from './events'
 import type { World } from './world'
@@ -10,7 +10,7 @@ import type { World } from './world'
 export const invitePending = (w: World): boolean => w.intl?.stage === 'invite' || w.afl?.stage === 'invite'
 export const inEvent = (w: World): boolean => w.intl?.stage === 'play' || w.afl?.stage === 'play'
 export const eventDay = (w: World): number => (w.afl ? w.afl.day : w.intl!.day)
-export const eventOver = (w: World): boolean => (w.afl ? aflOver(w) : !!w.intl!.champion || !todaysIntlGame(w))
+export const eventOver = (w: World): boolean => (w.afl ? aflOver(w) : !!w.intl!.champion || (w.intl!.day >= poolDays(w.intl!) && !todaysIntlGame(w))) // 조별 리그의 쉬는 날은 탈락이 아니다
 export const concludeEvent = (w: World): CareerEvent[] => (w.afl ? concludeAfl(w) : concludeIntl(w))
 export const joinEvent = (w: World, join: boolean): CareerEvent[] => (w.afl ? respondAfl(w, join) : respondIntl(w, join))
 

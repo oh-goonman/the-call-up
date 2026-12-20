@@ -11,13 +11,13 @@ import { playTournamentDay } from '../tournament-day'
 export type IntlGame = { home: Nationality; away: Nationality; runs?: [home: number, away: number] }
 export type IntlState = {
   kind: Tournament; year: number; day: number           // day: 0부터
-  stage: 'invite' | 'play'; nations: Nationality[]; groups: [Nationality[], Nationality[]]
+  stage: 'invite' | 'play'; nations: Nationality[]; groups: Nationality[][]
   rosters: Partial<Record<Nationality, string[]>>; temps: string[]
   games: IntlGame[][]                                   // games[day]
   champion: Nationality | null; runnerUp: Nationality | null
   stat: StatLine                                        // 내 국제전 성적
 }
-export type IntlResult = 'champion' | 'runnerUp' | 'semi' | 'group'
+export type IntlResult = 'champion' | 'runnerUp' | 'semi' | 'quarter' | 'group'
 export type IntlRecord = { year: number; kind: Tournament; nation: Nationality; result: IntlResult; stat: StatLine }
 
 export const intlTeamId = (nation: Nationality): string => `intl-${nation}`
@@ -29,17 +29,29 @@ export const todaysIntlGame = (world: World): IntlGame | undefined =>
 /** 대회 날짜를 world의 dayIndex에 이어 붙인다(등판 간격 계산용) */
 export const intlGameDay = (world: World): number => world.dayIndex + world.intl!.day
 
-/** 4팀 풀리그 3일치: [0-1, 2-3], [0-2, 1-3], [0-3, 1-2] */
-const ROUNDS = [[[0, 1], [2, 3]], [[0, 2], [1, 3]], [[0, 3], [1, 2]]]
+/** 풀리그 대진(원형 방식). 팀 수가 홀수면 하루에 한 팀씩 쉰다 */
+function roundRobin<T>(group: T[]): [T, T][][] {
+  const seats: (T | null)[] = group.length % 2 ? [...group, null] : [...group], n = seats.length
+  return Array.from({ length: n - 1 }, () => {
+    const day = Array.from({ length: n / 2 }, (_, i) => [seats[i], seats[n - 1 - i]]).filter((g): g is [T, T] => g[0] !== null && g[1] !== null)
+    seats.splice(1, 0, seats.pop()!)
+    return day
+  })
+}
+
+/** 조별 리그가 며칠인지 */
+export const poolDays = (s: IntlState): number => s.groups[0].length - 1 + (s.groups[0].length % 2)
 
 export function createTournament(world: World, kind: Tournament): IntlState {
   const { rosters, temps } = selectRosters(world, kind)
-  const nations = nationsFor(myNation(world))
+  const nations = nationsFor(myNation(world), kind)
   const rng = worldRng(world), bag = [...nations]
   const shuffled: Nationality[] = []
   while (bag.length) shuffled.push(bag.splice(Math.floor(rng.next() * bag.length), 1)[0])
-  const groups: [Nationality[], Nationality[]] = [shuffled.slice(0, 4), shuffled.slice(4)]
-  const games = ROUNDS.map(round => groups.flatMap(g => round.map(([a, b]) => ({ home: g[a], away: g[b] }))))
+  const count = INTL.groups[kind], size = nations.length / count
+  const groups = Array.from({ length: count }, (_, i) => shuffled.slice(i * size, (i + 1) * size))
+  const rounds = groups.map(roundRobin)
+  const games = rounds[0].map((_, day) => rounds.flatMap(r => r[day].map(([home, away]) => ({ home, away }))))
   // 시즌 끝의 피로·등판 간격이 대회를 막지 않게
   for (const id of Object.values(rosters).flat()) Object.assign(world.status[id], { fatigue: 0, availableFromDay: -99, lastStartDay: -99, lastPitchDay: -99 })
   world.intlDone = `${world.year}:${kind}`
@@ -69,16 +81,19 @@ export function playIntlDay(world: World, o: { call?: ManagerCall; mySide?: Side
     boost: mentalOf(world, id).bigGame ? BIG_GAME_BOOST : 0, greatNews: true,
   })
   s.day++
-  if (s.day === ROUNDS.length) {
-    const [a, b] = s.groups.map(g => ranking(world, g, s.games.flat().filter(x => g.includes(x.home))))
-    s.games.push([{ home: a[0], away: b[1] }, { home: b[0], away: a[1] }])
-  } else if (s.day === ROUNDS.length + 1) {
-    const [x, y] = s.games[s.day - 1].map(winner)
-    s.games.push([{ home: x, away: y }])
-  } else if (s.day === ROUNDS.length + 2) {
-    const final = s.games[s.day - 1][0]
-    s.champion = winner(final)
-    s.runnerUp = s.champion === final.home ? final.away : final.home
+  const pool = poolDays(s), last = s.games[s.day - 1]
+  if (s.day === pool) {
+    // 조 1위는 옆 조 2위와 만난다(A-B, C-D). 같은 조끼리는 결승에서나 다시 만난다
+    const top = s.groups.map(g => ranking(world, g, s.games.flat().filter(x => g.includes(x.home))))
+    const pairs: IntlGame[] = []
+    for (let i = 0; i < top.length; i += 2) pairs.push({ home: top[i][0], away: top[i + 1][1] }, { home: top[i + 1][0], away: top[i][1] })
+    s.games.push(pairs)
+  } else if (s.day > pool && last.length > 1) {
+    const won = last.map(winner), half = won.length / 2
+    s.games.push(Array.from({ length: half }, (_, i) => ({ home: won[i], away: won[i + half] })))
+  } else if (s.day > pool) {
+    s.champion = winner(last[0])
+    s.runnerUp = s.champion === last[0].home ? last[0].away : last[0].home
   }
   return { finished: s.champion !== null, myGame }
 }
@@ -86,7 +101,8 @@ export function playIntlDay(world: World, o: { call?: ManagerCall; mySide?: Side
 export function intlResult(s: IntlState, nation: Nationality): IntlResult {
   if (s.champion === nation) return 'champion'
   if (s.runnerUp === nation) return 'runnerUp'
-  return s.games[ROUNDS.length]?.some(g => g.home === nation || g.away === nation) ? 'semi' : 'group'
+  const out = s.games.slice(poolDays(s)).filter(day => day.some(g => g.home === nation || g.away === nation))
+  return !out.length ? 'group' : out.at(-1)!.length === 4 ? 'quarter' : 'semi'
 }
 
 /** 참가했으면 기록을 남기고, 임시 선수를 지우고, 대회 상태를 없앤다. */
