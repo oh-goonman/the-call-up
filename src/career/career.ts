@@ -17,7 +17,7 @@ import { notMine, stopEvent, type CareerEvent } from './events'
 import { nextDraftOrder, runAmateurDraft } from './draft'
 import { faOffers, isFreeAgent, mustDecide, openFreeAgency, requestExtension } from './my-contract'
 import { cbtPayroll, cbtTax } from './market'
-import { moveBonus, perfBonus as formBonus, monthlyTrust, weeklyTrust } from './perf'
+import { moveBonus, perfBonus as formBonus, weeklyTrust } from './perf'
 import { applyFront, frontTradeAllowed, retireUnsigned, signMajor, weekNotices } from './offseason'
 import { settleSeasonMoney } from './money'
 import { awardPpi } from './ppi'
@@ -236,7 +236,6 @@ function playToday(world: World, free: boolean, plan: { call?: ManagerCall; mySi
     growWeek(world)
     if (world.phase === 'season' && !free && !status().injury && !status().il) {
       weeklyTrust(world)
-      if (world.dayIndex % 28 === 0) monthlyTrust(world)
     }
   }
   return report

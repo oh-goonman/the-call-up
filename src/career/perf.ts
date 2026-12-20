@@ -136,8 +136,10 @@ function followPerf(world: World, role: 'manager' | 'front', step: number): void
   const gap = trustTarget(world) - npcOf(world, role).trust
   adjustTrust(world, role, clamp(gap * TRUST_PERF.pull, -step, step))
 }
-export const weeklyTrust = (world: World): void => followPerf(world, 'manager', TRUST_PERF.step)
-export const monthlyTrust = (world: World): void => followPerf(world, 'front', TRUST_PERF.frontStep)
+export function weeklyTrust(world: World): void {
+  followPerf(world, 'manager', TRUST_PERF.step)
+  followPerf(world, 'front', TRUST_PERF.frontStep)
+}
 
 /** 말로는 감독 신뢰가 성적이 말하는 값보다 slack 넘게 오르지 않는다. 깎이는 것은 그대로 */
 export function capPraise(world: World, say: () => void): void {
