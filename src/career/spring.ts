@@ -79,6 +79,12 @@ export function campDays(world: World): number {
   return week === OFFSEASON.camp - 1 ? OFFSEASON.squadGames : OFFSEASON.springGames
 }
 
+/** 일정에 적는 이번 경기의 번호와 총 경기 수. 시범경기는 캠프 전체에서 센다 */
+export function campGameNo(world: World): [no: number, total: number] {
+  const g = (world.me.campDay ?? 0) + 1, week = world.offseasonWeek - OFFSEASON.camp
+  return week < 0 ? [g, OFFSEASON.squadGames] : [week * OFFSEASON.springGames + g, (OFFSEASON.weeks - OFFSEASON.camp) * OFFSEASON.springGames]
+}
+
 /** 캠프 경기의 한 편: 적게 나온 선수부터 낸다. 선발은 선발진이 돌아가며, 구원은 1이닝씩, 벤치 타자는 6회에 들어간다 */
 function campSide(world: World, ids: string[], teamId: string, apps: Record<string, number>): TeamGameSide {
   const able = ids.filter(id => !world.status[id].il && !world.status[id].injury)
@@ -153,6 +159,7 @@ function campGame(world: World, level: Level, squad: boolean, rng: Rng) {
  *  내가 마이너 캠프에 있어도 메이저 시범경기는 함께 치른다 */
 export function playCampDay(world: World): { title: string; text: string; cutMe?: true } {
   const level = campSeat(world), g = world.me.campDay ?? 0, squad = world.offseasonWeek === OFFSEASON.camp - 1
+  const [no] = campGameNo(world)
   if (world.offseasonWeek === OFFSEASON.camp && g === 0) openCamp(world)
   const id = world.me.playerId, team = world.me.teamId
   const rng = worldRng(world)
@@ -178,7 +185,7 @@ export function playCampDay(world: World): { title: string; text: string; cutMe?
   world.me.campDay = g + 1
   const cutMe = moves.cut.includes(id)
   if (cutMe) addNews(world, '메이저 캠프에서 말소돼 마이너 캠프로 갑니다', 'mine')
-  return { title: `${squad ? '청백전' : '시범경기'} ${g + 1}`, text: lines.join('\n'), ...(cutMe && { cutMe }) }
+  return { title: `${squad ? '청백전' : '시범경기'} ${no}`, text: lines.join('\n'), ...(cutMe && { cutMe }) }
 }
 
 /** 캠프에서 다친 선수는 캠프 한 주마다 7일씩 낫는다(비시즌에는 날짜가 따로 흐르지 않는다) */

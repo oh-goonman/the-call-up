@@ -19,7 +19,7 @@ import { TOURNAMENT_KO } from './intl/offseason'
 import { faOffers, isFreeAgent, mustDecide } from './my-contract'
 import { advanceWeek, respondConsent, respondPosition } from './offseason'
 import { OFFSEASON, POSITION_KO, EARLY_CAMP } from './rules'
-import { campDays, campOf, campRoster, playCampDay } from './spring'
+import { campDays, campGameNo, campOf, campRoster, playCampDay } from './spring'
 import { fixNumbers, keepMyNumber, setMyNumber } from './numbers'
 import { respondTrade } from './trade'
 import { applyAction, validateAction } from './training'
@@ -261,7 +261,7 @@ function startWeek(world: World): Agenda {
     { from: early === 'rehab' ? 'medical' : 'coach', ref: early })
   if (week === OFFSEASON.camp - 1 && !me.campDay && !me.freeAgent) add(items, 'announce', campNotice(world), { from: 'front', title: '스프링캠프 명단 발표', roster: rosterLines(world, campRoster(world)) })
   const days = campDays(world)
-  const game = days ? ` · ${week === OFFSEASON.camp - 1 ? '청백전' : '시범경기'} ${(me.campDay ?? 0) + 1}/${days}` : ''
+  const game = days ? ` · ${week === OFFSEASON.camp - 1 ? '청백전' : '시범경기'} ${campGameNo(world).join('/')}` : ''
   add(items, 'week', weekText(world), { title: `비시즌 ${week + 1}/${OFFSEASON.weeks}주 · ${weekDate(week)}${game}` })
   return morningOf(world, true, items, { week })
 }

@@ -30,16 +30,21 @@ test('캠프 전주에는 청백전을 하루에 한 경기씩 세 번 치르고
 test('시범경기 주는 하루에 한 경기씩이고, 한 번에 넘기면 남은 경기를 모두 치른다', async () => {
   const w = at(OFFSEASON.camp)
   await openDay(w, D)
-  expect(weekItem(w).title).toContain('시범경기 1/5')
+  expect(weekItem(w).title).toContain('시범경기 1/30')
   expect(await runDay(w, D)).toEqual([])
   expect([w.offseasonWeek, w.me.campDay, w.me.spring!.bat.pa > 0]).toEqual([OFFSEASON.camp, 1, true])
   expect(result(w).text).toContain('누적: ')
   nextDay(w)
   await openDay(w, D)
-  expect(weekItem(w).title).toContain('시범경기 2/5')
+  expect(weekItem(w).title).toContain('시범경기 2/30')
   await runDay(w, D, true)
   expect([w.offseasonWeek, w.me.campDay]).toEqual([OFFSEASON.camp + 1, undefined])
   expect(result(w).text.split('시범경기 ').length - 1).toBe(4)
+  nextDay(w)
+  await openDay(w, D)
+  expect(weekItem(w).title).toContain('시범경기 6/30')
+  await runDay(w, D)
+  expect(result(w).text).toContain('시범경기 6\n')
 })
 
 test('부상 중이면 캠프 주도 한 주씩 넘어간다', async () => {
