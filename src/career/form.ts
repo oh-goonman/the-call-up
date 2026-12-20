@@ -34,10 +34,11 @@ export function recordGame(world: World, report: DayReport): void {
     // 조정은 뒤에 지워지므로 그 경기에 걸렸는지를 기록에 남긴다
     const use = usageOn(world, world.clubs[club], world.me.teamId, report.dayIndex)
     const moved = world.players[world.me.playerId].position === 'P' ? use.pen || use.start : use.delta !== 0
-    const sat = use.sit || (!g.started && sitsToday(world, world.me.teamId, report.dayIndex))
+    const declined = !use.sit && !g.started && sitsToday(world, world.me.teamId, report.dayIndex)
+    const sat = use.sit || declined
     const forced = use.start && g.started && world.players[world.me.playerId].position !== 'P'
     const entry: GameEntry = {
-      ...(sat && { sat: true }), ...(forced && { forced: true }), ...(moved && { moved: true }),
+      ...(sat && { sat: true }), ...(declined && { declined: true }), ...(forced && { forced: true }), ...(moved && { moved: true }),
       ...(out && { out: true }), y: world.year, d: report.dayIndex, club,
       ...(g.halted !== 'suspended' && { score: g.home === world.me.teamId ? [g.homeRuns, g.awayRuns] : [g.awayRuns, g.homeRuns] }),
       played: g.played, started: g.started, slot: g.slot, role: g.role, ...(g.pos && { pos: g.pos }), bat: g.bat, pitch: g.pitch,

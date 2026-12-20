@@ -117,7 +117,7 @@ export type Talk = {
 }
 export type Entry = { kind: 'draft' | 'intl' | 'free' | 'posting'; round: number; pick: number; bonusK: number }   // draft가 아니면 round·pick 0
 export type GameEntry = {
-  sat?: true; moved?: true; forced?: true // 내 선택으로 쉰 날, 출전 조정(타순·보직)이 걸린 경기, 선발 보장이 걸린 채 선발로 뛴 타자
+  sat?: true; declined?: true; moved?: true; forced?: true // 내 선택으로 쉰 날(declined: 권유 거절로 뺀 날이라 화면에는 벤치로 보인다), 출전 조정(타순·보직)이 걸린 경기, 선발 보장이 걸린 채 선발로 뛴 타자
   out?: true                              // 부상·IL 결장. 일정 화면에 점수만 남기고 기용 판단에서는 뺀다
   y: number; d: number; club: ClubKey; played: boolean; started: boolean; slot: number | null; role: 'SP' | 'RP' | null
   pos?: FieldPosition | 'DH'               // 선발 타자의 수비 위치(예전 기록에는 없음)
