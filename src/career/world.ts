@@ -11,6 +11,7 @@ import { setInitialSalaries } from './market'
 import { initializeMinorContracts } from './minor-contract'
 import { myAgent } from './agents'
 import { entryFor, initialDraftOrder } from './draft'
+import { markOpening } from './qo'
 import { offersFor, teamStrength } from './offers'
 import { markPpi } from './ppi'
 import type { AwardResult } from './awards'
@@ -236,8 +237,10 @@ export type World = {
   allStars: { AL: string[]; NL: string[] } | null
   lastStats?: Record<string, StatLine>     // 지난 시즌 MLB·AAA 기록(선수 정보 창용). 시즌이 넘어갈 때 덮어쓴다
   lastAwards: AwardResult[] | null         // 지난 시즌 시상 결과
-  forfeits?: string[]                                      // QO 선수를 영입해 지명권을 잃은 팀(한 명마다 하나)
-  extraPicks: { teamId: string; kind: 'ppi' | 'comp' }[]   // 다음 드래프트의 추가 지명권
+  forfeits?: (string | [team: string, round: number])[]   // QO 선수를 영입해 잃은 지명권. 문자열은 예전 저장(2라운드)
+  extraPicks: { teamId: string; kind: 'ppi' | 'comp'; after?: 2 | 4 }[]   // 다음 드래프트의 추가 지명권. after 없으면 1라운드 뒤
+  openingTeam?: Record<string, string>     // 개막 때 소속 구단(퀄리파잉 오퍼 자격)
+  lotteryRun?: Record<string, number>      // 구단별 연속 추첨 지명 햇수
   cash?: Record<string, number>                            // 트레이드로 주고받은 현금(K$). 시즌이 끝나면 지운다
   retained?: string[]                                      // 연봉 분담 계약이 있는 선수 id(연봉 총액 계산용)
   pickOwners?: Record<string, string>                      // 트레이드로 넘어간 정규 지명권: `연도:라운드:원 구단` → 가진 구단
@@ -425,7 +428,7 @@ export function createWorld(input: { seed: number; me: MyPlayerInput; teamId?: s
       metTeam: team.id, peak: level, agent, talks: [], entry, earningsK: Math.round(entry.bonusK * (1 - agent.feePct / 100)), payments: [], seasonContract: null, extensionAsked: 0,
         freeAgent: false, choice: null,
     },
-    draftOrder, freeAgents: [], waivers: [], npcs: {}, postseason: null, allStars: null, lastAwards: null, extraPicks: [], cbtPenalty: [], qoK: 0, news: [],
+    draftOrder, freeAgents: [], waivers: [], npcs: {}, postseason: null, allStars: null, lastAwards: null, extraPicks: [], cbtPenalty: [], qoK: 0, news: [], openingTeam: {}, // 여기 두어야 저장을 열어도 키 순서가 같다
     calendar: 3, schedule: buildSchedule(createRng(scheduleSeed), 3, 2027),
   }
   const club = teamDisplayName(team.id, level)
@@ -439,6 +442,7 @@ export function createWorld(input: { seed: number; me: MyPlayerInput; teamId?: s
   world.rngState = rng.getState()
   markPpi(world)
   fixNumbers(world)
+  markOpening(world)
   return world
 }
 

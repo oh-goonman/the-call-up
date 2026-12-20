@@ -5,7 +5,7 @@ export const SEASON_START = { month: 3, day: 27 }
 /** 개방 구장 경기 하나의 확률. ppd 경기 전 순연, stop 경기 중 중단. legacy는 달력 2 이전 저장의 올해 시즌 */
 export const RAIN = { ppd: 0.015, stop: 0.01, legacy: 0.06 }
 export const MINOR_DOUBLEHEADER_INNINGS = 7
-export const GAMES_PER_LEVEL: Record<Level, number> = { MLB: 162, AAA: 150, AA: 138, 'A+': 130, A: 130, ROK: 60 }
+export const GAMES_PER_LEVEL: Record<Level, number> = { MLB: 162, AAA: 150, AA: 138, 'A+': 132, A: 132, ROK: 60 }
 export const SERIES_LEN = 3
 export const SERIES_COUNT = 54
 export const ROK_FIRST_SERIES = 18
@@ -64,6 +64,7 @@ export const DFA_TRADE_CHANCE = 0.3         // DFA 선수를 원하는 우승권
 export const QO_SIGN_DISCOUNT = 0.9         // QO를 거절한 선수에게 다른 팀이 내는 비율(지명권을 잃으므로)
 export const DFA_DAYS = 7
 export const DRAFT_LOTTERY_PICKS = 6            // 플레이오프 탈락 팀 대상 추첨 픽 수
+export const LOTTERY_BLOCK_PICK = 10              // 추첨 제한에 걸린 팀이 올 수 있는 가장 앞 순번
 export const DRAFT_LOTTERY_ODDS = [16.5, 16.5, 16.5, 13.25, 10, 7.5, 5.5, 3.9, 2.7, 1.8, 1.1, 0.6, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3] // 나쁜 성적 순 (MLB 추첨 확률, %)
 export const TRADE_DEADLINE = { month: 7, day: 31 }
 export const GM_INTERVAL_DAYS = 14
@@ -187,6 +188,8 @@ export const ROOKIE_MAX_OUTS = 150          // 신인 자격: 지난 시즌까�
 export const ROOKIE_MAX_DAYS = 45           // 개막 시 서비스 일수가 이 이하면 신인
 export const PPI_MAX_AGE = 25
 export const QO_TOP_N = 125
+export const REVENUE_PAYEE_BUDGET_K = 160_000   // 예산이 이 이하면 수익 분배를 받는 구단으로 친다
+export const QO_BIG_CONTRACT_K = 50_000       // 계약 총액이 이 이상이면 받는 구단의 보상이 1라운드 바로 뒤
 export const QO_OFFER_RATIO = 0.9           // 시장 가치가 QO의 이 배 이상이면 구단이 제시
 export const QO_ACCEPT_RATIO = 1.1          // AI 선수는 시장 가치가 QO의 이 배 미만이면 수락
 export const DECLINED_BENCH_EVERY = 3        // 막힌 자리 권유를 거절하면 이 날 간격으로 선발에서 뺀다
@@ -301,9 +304,10 @@ export const INTL = {
   // 참가국. 내 국적이 없으면 마지막 자리에 넣는다
   nations: {
     wbc: ['USA', 'JPN', 'KOR', 'TPE', 'DOM', 'VEN', 'PUR', 'CUB', 'MEX', 'CAN', 'PAN', 'COL', 'NED', 'ITA', 'ISR', 'GBR', 'CZE', 'AUS', 'BRA', 'NCA'] as Nationality[],
-    premier12: ['JPN', 'TPE', 'KOR', 'USA', 'VEN', 'MEX', 'NED', 'PAN', 'PUR', 'DOM', 'CUB', 'AUS'] as Nationality[],
+    premier12: ['JPN', 'TPE', 'KOR', 'USA', 'VEN', 'MEX', 'NED', 'PAN', 'PUR', 'DOM', 'CUB', 'AUS', 'ITA', 'NCA', 'ESP', 'CHN'] as Nationality[],
   },
-  groups: { wbc: 4, premier12: 2 },
+  groups: { wbc: 4, premier12: 4 },
+  wbcPitchMax: { pool: 65, quarter: 80, final: 95 },                                 // WBC 한 경기 투구 수 제한. 콜드게임은 조별·8강만
   premier12From: 2027, wbcFrom: 2029, every: 4, premier12Week: 1, wbcWeek: 17,       // world.year 기준. 그 주를 진행하기 직전에 열린다
   popJoin: 3, popDecline: -2, popRunnerUp: 4, popChampion: 8,
   blockAge: 35, clubBlock: 0.6,                                                      // 이 나이부터(또는 최근 긴 부상) 구단이 이 확률로 WBC 차출을 거부

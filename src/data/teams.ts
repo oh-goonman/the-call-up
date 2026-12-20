@@ -64,10 +64,10 @@ export function teamDisplayName(teamId: string, level: Level): string {
 }
 
 export type Nationality = 'USA' | 'DOM' | 'VEN' | 'CUB' | 'MEX' | 'PUR' | 'CAN' | 'PAN' | 'COL' | 'KOR' | 'JPN' | 'TPE'
-  | 'NED' | 'ITA' | 'ISR' | 'GBR' | 'CZE' | 'AUS' | 'BRA' | 'NCA'
+  | 'NED' | 'ITA' | 'ISR' | 'GBR' | 'CZE' | 'AUS' | 'BRA' | 'NCA' | 'ESP' | 'CHN'
 export const NATIONALITY_WEIGHTS: Record<Nationality, number> = {
   USA: 69.6, DOM: 11, VEN: 8, CUB: 2, MEX: 2, PUR: 2, CAN: 1.5, PAN: 1, COL: 1, KOR: 0.75, JPN: 0.75, TPE: 0.4,
-  NED: 0, ITA: 0, ISR: 0, GBR: 0, CZE: 0, AUS: 0, BRA: 0, NCA: 0, // 국제대회 임시 선수로만 나온다
+  NED: 0, ITA: 0, ISR: 0, GBR: 0, CZE: 0, AUS: 0, BRA: 0, NCA: 0, ESP: 0, CHN: 0, // 국제대회 임시 선수로만 나온다
 }
 
 /** 새 게임에서 고를 수 있는 국적. 나머지는 NPC 선수에게만 있다 */
@@ -76,5 +76,5 @@ export const CREATABLE_NATIONS: Nationality[] = ['USA', 'CAN', 'PUR', 'DOM', 'VE
 export const NATIONALITY_KO: Record<Nationality, string> = {
   USA: '미국', DOM: '도미니카공화국', VEN: '베네수엘라', CUB: '쿠바', MEX: '멕시코', PUR: '푸에르토리코',
   CAN: '캐나다', PAN: '파나마', COL: '콜롬비아', KOR: '대한민국', JPN: '일본', TPE: '대만',
-  NED: '네덜란드', ITA: '이탈리아', ISR: '이스라엘', GBR: '영국', CZE: '체코', AUS: '호주', BRA: '브라질', NCA: '니카라과',
+  NED: '네덜란드', ITA: '이탈리아', ISR: '이스라엘', GBR: '영국', CZE: '체코', AUS: '호주', BRA: '브라질', NCA: '니카라과', ESP: '스페인', CHN: '중국',
 }

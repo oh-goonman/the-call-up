@@ -5,8 +5,9 @@ import type { Player } from '../sim/types'
 import { createRng, hashSeed, pickWeighted, randInt, type Rng } from '../sim/rng'
 import { generatePlayer, LEVEL_MEAN } from './generate'
 import { overall } from './overall'
-import { CBT_PICK_DROP, DRAFT_LOTTERY_ODDS, DRAFT_LOTTERY_PICKS, DRAFT_AGE, DRAFT_LAST_BONUS, DRAFT_ROUNDS, DRAFT_SCORE_SD, DRAFT_SLOT_POINTS, DRAFT_TOP_BONUS, INTAKE_AGE_WEIGHT,
+import { CBT_PICK_DROP, LOTTERY_BLOCK_PICK, DRAFT_LOTTERY_ODDS, DRAFT_LOTTERY_PICKS, DRAFT_AGE, DRAFT_LAST_BONUS, DRAFT_ROUNDS, DRAFT_SCORE_SD, DRAFT_SLOT_POINTS, DRAFT_TOP_BONUS, INTAKE_AGE_WEIGHT,
   INTL_AGE, INTL_AGE_NEW, INTL_BONUS_MAX_K, INTL_BONUS_MIN_K, INTL_MEAN_BONUS, POSTING_BONUS_K } from './rules'
+import { isPayee } from './qo'
 import { clubKey, freshStatus, type Entry, type World } from './world'
 import { byId } from '../util'
 import { mlbPct } from './standings'
@@ -51,14 +52,18 @@ export function nextDraftOrder(world: World): string[] {
   const rest = TEAMS.map(t => t.id).filter(id => !playoff.has(id)).sort(byRecord)
   // 플레이오프에 못 간 팀끼리 상위 DRAFT_LOTTERY_PICKS픽을 추첨한다(성적이 나쁠수록 확률이 높다)
   const rng = createRng(hashSeed(world.seed, 'draftLottery', world.year))
-  const pool = rest.map((id, i) => ({ id, w: DRAFT_LOTTERY_ODDS[Math.min(i, DRAFT_LOTTERY_ODDS.length - 1)] }))
+  // 연속 제한: 수익 분배를 내는 팀은 2년 연속, 받는 팀은 3년 연속 추첨 지명을 받지 못하고 10순위부터 온다
+  const blocked = (id: string) => (world.lotteryRun?.[id] ?? 0) >= (isPayee(id) ? 2 : 1)
+  const pool = rest.map((id, i) => ({ id, w: DRAFT_LOTTERY_ODDS[Math.min(i, DRAFT_LOTTERY_ODDS.length - 1)] })).filter(x => !blocked(x.id))
   const top: string[] = []
   while (top.length < DRAFT_LOTTERY_PICKS && pool.length) {
     let r = rng.next() * pool.reduce((n, x) => n + x.w, 0), k = 0
     while (k < pool.length - 1 && (r -= pool[k].w) >= 0) k++
     top.push(pool.splice(k, 1)[0].id)
   }
-  return [...top, ...pool.map(x => x.id), ...TEAMS.map(t => t.id).filter(id => playoff.has(id)).sort(byRecord)]
+  const free = rest.filter(id => !top.includes(id))
+  const early = free.filter(id => !blocked(id)).slice(0, LOTTERY_BLOCK_PICK - 1 - top.length)
+  return [...top, ...early, ...free.filter(id => !early.includes(id)), ...TEAMS.map(t => t.id).filter(id => playoff.has(id)).sort(byRecord)]
 }
 
 export type Prospect = { nationality: Nationality; age: number; mean: number; bonusK?: number }
@@ -99,31 +104,21 @@ export function nextDraftYear(world: World): number {
 
 /** 전체 지명 순번별 팀 id: 1라운드(사치세 팀 하락) → PPI → 보상 → 2라운드부터. 트레이드된 지명권은 가진 팀 이름으로 바뀐다. */
 export function draftSequence(world: World): string[] {
-  const seq = baseSequence(world), order = world.draftOrder
-  const first = [...order].sort((a, b) => key0(world, a) - key0(world, b)), extra = world.extraPicks.length
-  for (const [k, owner] of Object.entries(world.pickOwners ?? {})) {
-    const [y, r, orig] = k.split(':'), round = Number(r)
-    if (Number(y) !== world.year || !order.includes(orig)) continue
-    seq[round === 1 ? first.indexOf(orig) : first.length + extra + (round - 2) * order.length + order.indexOf(orig)] = owner
-  }
-  // QO 선수를 영입한 팀은 2라운드부터 한 명에 한 장씩 잃는다
-  const lost = new Set<number>(), taken: Record<string, number> = {}
-  for (const team of world.forfeits ?? []) {
-    const k = taken[team] = (taken[team] ?? 0) + 1
-    if (k < DRAFT_ROUNDS) lost.add(first.length + extra + (k - 1) * order.length + order.indexOf(team))
-  }
-  return seq.filter((_, i) => !lost.has(i))
-}
-
-const key0 = (world: World, id: string): number => world.draftOrder.indexOf(id) + (world.cbtPenalty.includes(id) ? CBT_PICK_DROP + 0.5 : 0)
-
-function baseSequence(world: World): string[] {
   const order = world.draftOrder
   // +0.5: 내려간 자리에 원래 있던 팀 바로 뒤
   const key = (id: string) => order.indexOf(id) + (world.cbtPenalty.includes(id) ? CBT_PICK_DROP + 0.5 : 0)
-  const extra = (kind: 'ppi' | 'comp') => world.extraPicks.filter(p => p.kind === kind).map(p => p.teamId)
-  return [...[...order].sort((a, b) => key(a) - key(b)), ...extra('ppi'), ...extra('comp'),
-    ...Array.from({ length: DRAFT_ROUNDS - 1 }, () => order).flat()]
+  const first = [...order].sort((a, b) => key(a) - key(b))
+  const extra = (kind: 'ppi' | 'comp', after?: number) => world.extraPicks.filter(p => p.kind === kind && p.after === after).map(p => p.teamId)
+  // QO 선수를 영입한 팀은 정해진 라운드의 지명권을 잃는다. 이미 잃었으면 다음 라운드
+  const lost = new Set<string>()
+  for (const f of world.forfeits ?? []) {
+    const [team, from] = typeof f === 'string' ? [f, 2] : f
+    for (let r = from; r <= DRAFT_ROUNDS; r++) if (!lost.has(`${r}:${team}`)) { lost.add(`${r}:${team}`); break }
+  }
+  return Array.from({ length: DRAFT_ROUNDS }, (_, i) => {
+    const r = i + 1, picks = (r === 1 ? first : order).filter(id => !lost.has(`${r}:${id}`)).map(id => pickOwner(world, world.year, r, id))
+    return [...picks, ...(r === 1 ? [...extra('ppi'), ...extra('comp')] : extra('comp', r))]
+  }).flat()
 }
 
 /** 국적 비율에서 드래프트 대상(true) 또는 국제 계약 대상(false)만 남긴다 */

@@ -19,7 +19,7 @@ const top = (w: World, level: Level) => { for (const t of TEAMS) record(w, level
 
 test('포스트시즌은 그 레벨의 마지막 경기 다음다음 날 시작한다', () => {
   const w = at('ROK'), md = (l: Level) => { const d = w.schedule[minorStart(w, l)]; return `${d.month}/${d.dom}` }
-  expect([md('ROK'), md('A'), md('A+'), md('AA'), md('AAA')]).toEqual(['8/5', '8/28', '8/28', '9/6', '9/20'])
+  expect([md('ROK'), md('A'), md('A+'), md('AA'), md('AAA')]).toEqual(['8/5', '8/30', '8/30', '9/6', '9/20'])
 })
 
 test('루키는 성적 상위 4팀이 준결승 단판을 한다. 못 들면 아무것도 생기지 않는다', () => {

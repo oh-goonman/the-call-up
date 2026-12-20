@@ -55,7 +55,7 @@ test('QO 거절 선수를 영입한 구단은 2라운드 지명권을 잃는다'
   const count = () => draftSequence(w).filter(t => t === to).length
   const before = count(), id = mlbHitter(w, from)
   w.status[id].qoFrom = from
-  settleQo(w, id, to)
+  settleQo(w, id, to, 10_000)
   expect(count()).toBe(before - 1)
   expect(draftSequence(w).slice(0, w.draftOrder.length)).toContain(to) // 1라운드는 그대로
   w.phase = 'season'

@@ -40,7 +40,7 @@ import { queueChat } from './chat'
 import { eventGame, eventSide, inEvent } from './event-day'
 import { coachTalks, longSlump, managerTalks, mediaTalks, openTalks } from './talks'
 import { rehabDown, withRehab } from './rehab'
-import { AGENT_EXTEND_DAY, AUTO_REST_FATIGUE, CBT_HARD_OVER_K, CBT_THRESHOLD_K, GM_INTERVAL_DAYS, IL_LONG_DAYS, POSITION_KO, SEPTEMBER } from './rules'
+import { AGENT_EXTEND_DAY, AUTO_REST_FATIGUE, CBT_HARD_OVER_K, DRAFT_LOTTERY_PICKS, CBT_THRESHOLD_K, GM_INTERVAL_DAYS, IL_LONG_DAYS, POSITION_KO, SEPTEMBER } from './rules'
 import { dateOfDay, weatherFor, type ScheduledGame } from './schedule'
 import { addPopularity } from './style'
 import { applyAction, pruneEffects, validateAction } from './training'
@@ -306,6 +306,7 @@ function endPostseason(world: World, note: Note, events: CareerEvent[]): void {
   settleSeason(world)
   world.cash = {}; world.retained = (world.retained ?? []).filter(id => world.status[id]?.contract?.retained)
   world.draftOrder = nextDraftOrder(world)
+  world.lotteryRun = Object.fromEntries(world.draftOrder.slice(0, DRAFT_LOTTERY_PICKS).map(id => [id, (world.lotteryRun?.[id] ?? 0) + 1]))
   note('phase', '시즌이 모두 끝났습니다. 비시즌에 들어갑니다')
   weekNotices(world, note, events)
 }

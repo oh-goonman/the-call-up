@@ -42,6 +42,7 @@ import { dfa, settleWaivers } from './waivers'
 import { addToForty, badlyPlaying, canSendDown, mayRefuse, optionsLeft, syncForty, recallWait, recordOption, optionLimitReached } from './roster'
 import { announceAwards } from './awards'
 import { bodyCheck } from './career'
+import { markOpening } from './qo'
 import { fromRole, noteInto, moveNews, ownerMap, playerLabel, postByClub, type Note } from './news'
 import { addNews, stamp, type CareerEnd, clubKey, freshStatus, worldRng, type World } from './world'
 
@@ -308,6 +309,7 @@ function startNextSeason(world: World): void {
   world.year++; world.dayIndex = 0; world.phase = 'season'; world.offseasonWeek = 0
   world.scheduleSeed = Math.floor(rng.next() * 2 ** 32) >>> 0
   world.calendar = 3
+  markOpening(world)
   world.schedule = buildSchedule(createRng(world.scheduleSeed), 3, world.year)
   for (const k of Object.keys(world.standings)) world.standings[k] = { w: 0, l: 0, rs: 0, ra: 0 }
   // 지난 시즌 점수는 다음 시즌 평가에 30% 섞는다

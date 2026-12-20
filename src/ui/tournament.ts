@@ -1,6 +1,6 @@
 import { aflDate, aflStandings, AFL_TEAMS, type AflGame } from '../career/afl'
 import { eventSide, inEvent } from '../career/event-day'
-import { myNation, type IntlGame, poolDays, type IntlState } from '../career/intl/tournament'
+import { myNation, type IntlGame, poolDays, twoStage, type IntlState } from '../career/intl/tournament'
 import { TOURNAMENT_KO } from '../career/intl/offseason'
 import { AFL } from '../career/rules'
 import { rosterLines, type RosterLine } from '../career/roster-lines'
@@ -12,8 +12,11 @@ import { h, table } from './dom'
 import { aflEmblem, nationEmblem } from './emblem'
 import { intlHeader, NATIONALITY_KO, nationalTeamName } from './format'
 
-/** 대회 날짜별 이름: 조별 리그 뒤에 (네 조면 8강,) 4강, 결승 */
-const roundNames = (s: IntlState): string[] => [...Array<string>(poolDays(s)).fill('조별 리그'), ...(s.groups.length === 4 ? ['8강'] : []), '4강', '결승']
+/** 대회 날짜별 이름: 조별 리그 뒤에 (네 조면 8강,) 4강, 결승. 16개국 프리미어12는 2라운드, 슈퍼라운드, 결승 */
+const roundNames = (s: IntlState): string[] => {
+  const days = (name: string) => Array<string>(poolDays(s)).fill(name)
+  return [...days('조별 리그'), ...(twoStage(s) ? [...days('2라운드'), ...days('슈퍼라운드')] : [...(s.groups.length === 4 ? ['8강'] : []), '4강']), '결승']
+}
 const AFL_ROUND_KO = ['1라운드', '4강', '결승']
 
 /** 대표팀·AFL 선수단 표. 내 선수는 ★를 달고 맨 위에 두며, 상태 열은 부상자가 있을 때만 */
@@ -64,11 +67,11 @@ export function intlScheduleRows(world: World): ScheduleLine[] {
 
 export const aflTable = (world: World) => aflStandings(world.afl!).map(r => ({ ...r, name: AFL_TEAMS[r.team] }))
 
-export function intlGroups(world: World): { nation: Nationality; w: number; l: number; diff: number }[][] {
-  const s = world.intl!, games = s.games.slice(0, poolDays(s)).flat().filter(g => g.runs)
-  return s.groups.map(group => group.map(nation => {
+export function intlGroups(world: World, groups = world.intl!.groups, stage = 0): { nation: Nationality; w: number; l: number; diff: number }[][] {
+  const s = world.intl!, days = poolDays(s), games = s.games.slice(stage * days, (stage + 1) * days).flat().filter(g => g.runs)
+  return groups.map(group => group.map(nation => {
     const row = { nation, w: 0, l: 0, diff: 0 }
-    for (const g of games) if (g.home === nation || g.away === nation) {
+    for (const g of games) if ((g.home === nation || g.away === nation) && group.includes(g.home) && group.includes(g.away)) {
       const d = (g.runs![0] - g.runs![1]) * (g.home === nation ? 1 : -1)
       row.diff += d; if (d > 0) row.w++; else row.l++
     }
@@ -117,10 +120,13 @@ export function intlStandingsView(world: World): HTMLElement {
   const game = (g: IntlGame) => h('span', {}, nationLabel(g.home), g.runs ? ` ${g.runs[0]} : ${g.runs[1]} ` : ' vs ', nationLabel(g.away))
   const names = roundNames(s)
   const bracket = s.games.slice(poolDays(s)).flatMap((day, i) => day.map(g => [names[poolDays(s) + i], game(g)]))
-  return h('div', { className: 'cols' }, h('div', {}, ...intlGroups(world).map((rows, n) => {
+  const tables = (groups: Nationality[][], stage: number, title: (n: number) => string) => intlGroups(world, groups, stage).map((rows, n) => {
     const t = table(['팀', '승', '패', '득실'], rows.map(r => [nationLabel(r.nation), r.w, r.l, r.diff > 0 ? `+${r.diff}` : r.diff]))
     t.querySelectorAll('tbody tr')[rows.findIndex(r => r.nation === nation)]?.classList.add('mine')
-    return h('section', {}, h('h3', {}, `${'ABCD'[n]}조`), t)
-  })), h('div', {}, h('h3', {}, '대진'),
+    return h('section', {}, h('h3', {}, title(n)), t)
+  })
+  // 지금 단계의 표를 위에 둔다
+  return h('div', { className: 'cols' }, h('div', {}, ...(s.super ? tables([s.super], 2, () => '슈퍼라운드') : []),
+    ...(s.second ? tables(s.second, 1, n => `2라운드 ${'EF'[n]}조`) : []), ...tables(s.groups, 0, n => `${'ABCD'[n]}조`)), h('div', {}, h('h3', {}, '대진'),
     bracket.length ? table(['라운드', '경기'], bracket) : h('p', {}, `조별 리그가 끝나면 ${names[poolDays(s)]} 대진이 나옵니다.`)))
 }

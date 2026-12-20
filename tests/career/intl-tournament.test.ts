@@ -11,11 +11,11 @@ import { newWorld } from './fixtures'
 const start = () => { const w = newWorld(1); w.phase = 'offseason'; w.year = 2027; w.offseasonWeek = 1; createTournament(w, 'premier12'); w.intl!.stage = 'play'; return w }
 const finish = (w: World) => { while (!playIntlDay(w).finished); }
 
-test('7일 만에 우승팀이 정해지고 시즌 기록은 그대로다', () => {
+test('10일 만에 우승팀이 정해지고 시즌 기록은 그대로다', () => {
   const w = start()
   const before = JSON.stringify([w.stats, w.standings, w.me.splits, w.me.log])
   finish(w)
-  expect(w.intl!.games.map(d => d.length)).toEqual([6, 6, 6, 6, 6, 2, 1])
+  expect(w.intl!.games.map(d => d.length)).toEqual([8, 8, 8, 4, 4, 4, 2, 2, 2, 1])
   expect(w.intl!.champion).not.toBeNull()
   expect(JSON.stringify([w.stats, w.standings, w.me.splits, w.me.log])).toBe(before)
 })

@@ -16,6 +16,7 @@ export function playTournamentDay<T>(world: World, rng: Rng, o: {
   rosters: (t: T) => string[]; teamId: (t: T) => string; allIds: string[]
   call?: ManagerCall; mySide?: SideSnapshot
   boost?: number                                              // 큰경기형: 내 선수 능력치 가산
+  rules?: { pitchMax: number; mercy: boolean }                // 대회 규칙(WBC)
   greatNews?: boolean                                         // 호수비를 소식으로 남기는가
   onMyGame?: (spot: ReturnType<typeof mySpot>, ran: boolean) => void
 }): MyGameReport | null {
@@ -39,7 +40,7 @@ export function playTournamentDay<T>(world: World, rng: Rng, o: {
       const st = world.status[p.id]
       condition[p.id] = conditionDelta(rng, st.fatigue, st.adaptDays)
     }
-    const result = simulateGame({ home, away, weather: INDOOR, postseason: false, condition, boost: o.boost ? { id, amount: o.boost } : undefined,
+    const result = simulateGame({ home, away, weather: INDOOR, postseason: false, condition, ...o.rules, boost: o.boost ? { id, amount: o.boost } : undefined,
       hurt: inGameHurt(world, o.day, rng.getState()) }, rng)
     g.runs = [result.homeRuns, result.awayRuns]
     afterGame(world, result, new Set([home.startingPitcher.id, away.startingPitcher.id]), o.day, rng)

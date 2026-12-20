@@ -23,11 +23,11 @@ export const TEAM_ACCENT: Record<string, string> = {
 const NATION_COLOR: Record<Nationality, string> = {
   USA: '#0a3161', DOM: '#002d62', VEN: '#7a1530', CUB: '#002a8f', MEX: '#006341', PUR: '#b91c1c',
   CAN: '#c8102e', PAN: '#005293', COL: '#5c4400', KOR: '#0047a0', JPN: '#9e1b32', TPE: '#000095',
-  NED: '#ae1c28', ITA: '#006341', ISR: '#0038b8', GBR: '#012169', CZE: '#11457e', AUS: '#00573f', BRA: '#006b3f', NCA: '#0061a8',
+  NED: '#ae1c28', ITA: '#006341', ISR: '#0038b8', GBR: '#012169', CZE: '#11457e', AUS: '#00573f', BRA: '#006b3f', NCA: '#0061a8', ESP: '#aa151b', CHN: '#b91c1c',
 }
 const FLAG_CODE: Record<Nationality, string> = {
   USA: 'us', DOM: 'do', VEN: 've', CUB: 'cu', MEX: 'mx', PUR: 'pr', CAN: 'ca', PAN: 'pa', COL: 'co', KOR: 'kr', JPN: 'jp', TPE: 'tw',
-  NED: 'nl', ITA: 'it', ISR: 'il', GBR: 'gb', CZE: 'cz', AUS: 'au', BRA: 'br', NCA: 'ni',
+  NED: 'nl', ITA: 'it', ISR: 'il', GBR: 'gb', CZE: 'cz', AUS: 'au', BRA: 'br', NCA: 'ni', ESP: 'es', CHN: 'cn',
 }
 export const flagUrl = (nation: Nationality): string => `https://flagcdn.com/${FLAG_CODE[nation]}.svg`
 

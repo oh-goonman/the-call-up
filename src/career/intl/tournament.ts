@@ -15,6 +15,7 @@ export type IntlState = {
   rosters: Partial<Record<Nationality, string[]>>; temps: string[]
   games: IntlGame[][]                                   // games[day]
   champion: Nationality | null; runnerUp: Nationality | null
+  second?: Nationality[][]; super?: Nationality[]        // 프리미어12의 2라운드 조와 슈퍼라운드 팀
   stat: StatLine                                        // 내 국제전 성적
 }
 export type IntlResult = 'champion' | 'runnerUp' | 'semi' | 'quarter' | 'group'
@@ -41,6 +42,14 @@ function roundRobin<T>(group: T[]): [T, T][][] {
 
 /** 조별 리그가 며칠인지 */
 export const poolDays = (s: IntlState): number => s.groups[0].length - 1 + (s.groups[0].length % 2)
+/** 16개국 프리미어12: 조별 리그 → 2라운드 두 조 → 슈퍼라운드(풀리그) → 결승. 12개국이던 저장은 조가 둘이라 예전 방식 */
+export const twoStage = (s: IntlState): boolean => s.kind === 'premier12' && s.groups.length === 4
+
+/** 조별 풀리그의 날짜별 대진 */
+function groupDays(groups: Nationality[][]): IntlGame[][] {
+  const rounds = groups.map(roundRobin)
+  return rounds[0].map((_, day) => rounds.flatMap(r => r[day].map(([home, away]) => ({ home, away }))))
+}
 
 export function createTournament(world: World, kind: Tournament): IntlState {
   const { rosters, temps } = selectRosters(world, kind)
@@ -50,8 +59,7 @@ export function createTournament(world: World, kind: Tournament): IntlState {
   while (bag.length) shuffled.push(bag.splice(Math.floor(rng.next() * bag.length), 1)[0])
   const count = INTL.groups[kind], size = nations.length / count
   const groups = Array.from({ length: count }, (_, i) => shuffled.slice(i * size, (i + 1) * size))
-  const rounds = groups.map(roundRobin)
-  const games = rounds[0].map((_, day) => rounds.flatMap(r => r[day].map(([home, away]) => ({ home, away }))))
+  const games = groupDays(groups)
   // 시즌 끝의 피로·등판 간격이 대회를 막지 않게
   for (const id of Object.values(rosters).flat()) Object.assign(world.status[id], { fatigue: 0, availableFromDay: -99, lastStartDay: -99, lastPitchDay: -99 })
   world.intlDone = `${world.year}:${kind}`
@@ -79,10 +87,31 @@ export function playIntlDay(world: World, o: { call?: ManagerCall; mySide?: Side
   const myGame = playTournamentDay(world, rng, {
     games: s.games[s.day], mine: nation, day, stat: s.stat, allIds: Object.values(s.rosters).flat(), rosters: n => s.rosters[n]!, teamId: intlTeamId, call: o.call, mySide: o.mySide,
     boost: mentalOf(world, id).bigGame ? BIG_GAME_BOOST : 0, greatNews: true,
+    ...(s.kind === 'wbc' && { rules: wbcRules(s) }),
   })
   s.day++
   const pool = poolDays(s), last = s.games[s.day - 1]
-  if (s.day === pool) {
+  const final = (a: Nationality, b: Nationality) => s.games.push([{ home: a, away: b }])
+  const crown = () => {
+    s.champion = winner(last[0])
+    s.runnerUp = s.champion === last[0].home ? last[0].away : last[0].home
+  }
+  // 그 단계(pool일)의 경기만으로 조 순위를 낸다
+  const stage = (groups: Nationality[][]) => groups.map(g => ranking(world, g, s.games.slice(s.day - pool, s.day).flat().filter(x => g.includes(x.home) && g.includes(x.away))))
+  if (twoStage(s)) {
+    if (s.day === pool) {
+      const [a, b, c, d] = stage(s.groups)
+      s.second = [[a[0], b[1], c[0], d[1]], [b[0], a[1], d[0], c[1]]]
+      s.games.push(...groupDays(s.second))
+    } else if (s.day === pool * 2) {
+      const [e, f] = stage(s.second!)
+      s.super = [e[0], f[0], e[1], f[1]]
+      s.games.push(...groupDays([s.super]))
+    } else if (s.day === pool * 3) {
+      const [top] = stage([s.super!])
+      final(top[0], top[1])
+    } else if (s.day > pool * 3) crown()
+  } else if (s.day === pool) {
     // 조 1위는 옆 조 2위와 만난다(A-B, C-D). 같은 조끼리는 결승에서나 다시 만난다
     const top = s.groups.map(g => ranking(world, g, s.games.flat().filter(x => g.includes(x.home))))
     const pairs: IntlGame[] = []
@@ -91,16 +120,20 @@ export function playIntlDay(world: World, o: { call?: ManagerCall; mySide?: Side
   } else if (s.day > pool && last.length > 1) {
     const won = last.map(winner), half = won.length / 2
     s.games.push(Array.from({ length: half }, (_, i) => ({ home: won[i], away: won[i + half] })))
-  } else if (s.day > pool) {
-    s.champion = winner(last[0])
-    s.runnerUp = s.champion === last[0].home ? last[0].away : last[0].home
-  }
+  } else if (s.day > pool) crown()
   return { finished: s.champion !== null, myGame }
+}
+
+/** WBC의 그날 규칙: 조별 65구, 8강 80구, 그 뒤 95구. 콜드게임은 8강까지 */
+function wbcRules(s: IntlState): { pitchMax: number; mercy: boolean } {
+  const max = INTL.wbcPitchMax, pool = poolDays(s)
+  return s.day < pool ? { pitchMax: max.pool, mercy: true } : s.day === pool ? { pitchMax: max.quarter, mercy: true } : { pitchMax: max.final, mercy: false }
 }
 
 export function intlResult(s: IntlState, nation: Nationality): IntlResult {
   if (s.champion === nation) return 'champion'
   if (s.runnerUp === nation) return 'runnerUp'
+  if (twoStage(s)) return s.super?.includes(nation) ? 'semi' : s.second?.flat().includes(nation) ? 'quarter' : 'group'
   const out = s.games.slice(poolDays(s)).filter(day => day.some(g => g.home === nation || g.away === nation))
   return !out.length ? 'group' : out.at(-1)!.length === 4 ? 'quarter' : 'semi'
 }

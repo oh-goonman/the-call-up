@@ -35,13 +35,13 @@ async function playOneIntlDay(w: World, d: Decisions = ruleDecisions) {
   return nextDay(w)
 }
 
-test('발탁 뒤 하루: 미팅·훈련·경기, 5일 안에 비시즌으로 돌아온다', async () => {
+test('발탁 뒤 하루: 미팅·훈련·경기, 대회가 끝나면 비시즌으로 돌아온다', async () => {
   const w = await invited()
   const trust = npcOf(w, 'manager').trust, fame: string[] = []
   const a = await openDay(w, ruleDecisions)
   expect(a.items.map(i => i.kind)).toEqual(['meeting', 'training', 'game'])
   expect(a.items[0].text).toContain('번')
-  for (let i = 0; i < 5 && w.intl; i++) {
+  for (let i = 0; i < 10 && w.intl; i++) {
     await openDay(w, ruleDecisions)
     fame.push(...(await playOneIntlDay(w)).map(e => e.text))
   }

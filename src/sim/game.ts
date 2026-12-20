@@ -27,6 +27,8 @@ export type GameInput = {
   env?: Env                     // 리그 환경(레벨·시즌·구장). 없으면 중립
   innings?: number    // 정규 이닝(기본 9, 마이너 더블헤더 7)
   stopAfter?: number  // 이 이닝을 마치고 비로 멈춘다
+  pitchMax?: number   // 대회의 한 경기 투구 수 제한(타석 도중에는 바꾸지 않는다)
+  mercy?: boolean     // 콜드게임: 5회 이후 15점, 7회 이후 10점 차
   resume?: { inning: number; home: number; away: number; winner: string | null; loser: string | null } // 멈춘 곳부터 이어서
   boost?: { id: string; amount: number }   // 큰경기형: 이 선수의 능력치에 더한다
   exhibition?: boolean // 올스타 방식: 선발 2이닝·구원 1이닝씩 불펜 순서대로, 벤치 타자는 6회에 모두 교체
@@ -212,7 +214,8 @@ class GameSim {
   level(rating: number): number { return clamp(rating + this.shift, 0, 100) }
   legs(rating: number): number { return clamp(rating + this.shift * 0.6, 0, 100) } // 체력은 덜 맞춘다: 마이너 선발 이닝이 늘지 않게
   pitchLimit(s: Side): number {
-    return s.isStarter ? Math.min(s.plan.starterPitchLimit, 110, 50 + this.legs(s.pitcher.pitch!.stamina) * 0.9) * this.starterScale : 30
+    const limit = s.isStarter ? Math.min(s.plan.starterPitchLimit, 110, 50 + this.legs(s.pitcher.pitch!.stamina) * 0.9) * this.starterScale : 30
+    return Math.min(limit, this.input.pitchMax ?? limit)
   }
   /** 쌩쌩한 투구 수를 넘긴 만큼 구속·구위·무브먼트·제구가 떨어진다 */
   tired(s: Side): number {
@@ -696,8 +699,10 @@ class GameSim {
     const { home, away, reg, input } = this
     while (!this.gameOver) {
       this.playHalf(away, home, false)
-      if (!(this.inning >= reg && home.runs > away.runs)) this.playHalf(home, away, true)
-      if (this.inning >= reg && home.runs !== away.runs) break
+      // shortcut: 말 공격 도중에 점수 차가 벌어져도 그 회는 끝까지 한다
+      const mercy = () => !!input.mercy && Math.abs(home.runs - away.runs) >= (this.inning >= 7 ? 10 : this.inning >= 5 ? 15 : Infinity)
+      if (!(home.runs > away.runs && (this.inning >= reg || mercy()))) this.playHalf(home, away, true)
+      if ((this.inning >= reg && home.runs !== away.runs) || mercy()) break
       if (this.inning === input.stopAfter) { this.halted = this.inning >= 5 && home.runs !== away.runs ? 'called' : 'suspended'; break }
       this.inning++
     }

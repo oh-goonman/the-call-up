@@ -173,3 +173,21 @@ test('조금 모자란 벤치 타자도 하위 타선의 가장 약한 타자 �
   expect(benchBat(36)).toBeGreaterThan(50) // 40보다 4 낮다
   expect(benchBat(30)).toBe(0)             // 10 낮으면 안 나간다
 })
+
+test('콜드게임: 크게 벌어지면 9회 전에 끝난다(WBC)', () => {
+  const r = createRng(5)
+  let early = 0
+  for (let i = 0; i < 300; i++) {
+    const g = simulateGame({ home: makeSide(r, 'LAD', { mean: 75 }), away: makeSide(r, 'SF', { mean: 25 }), weather: indoor, postseason: false, mercy: true }, r)
+    if (g.innings < 9) { early++; expect(Math.abs(g.homeRuns - g.awayRuns)).toBeGreaterThanOrEqual(10); expect(g.innings).toBeGreaterThanOrEqual(5) }
+  }
+  expect(early).toBeGreaterThan(0)
+})
+test('투구 수 제한: 선발은 제한을 넘기면 타석이 끝나고 바뀐다', () => {
+  const r = createRng(7)
+  for (let i = 0; i < 100; i++) {
+    const home = makeSide(r, 'LAD'), away = makeSide(r, 'SF')
+    const g = simulateGame({ home, away, weather: indoor, postseason: false, pitchMax: 40 }, r)
+    for (const s of [home, away]) expect(g.pitching[s.startingPitcher.id].pitches).toBeLessThan(52)
+  }
+})

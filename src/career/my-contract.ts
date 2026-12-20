@@ -177,7 +177,7 @@ export function signWith(world: World, teamId: string): void {
     if (!out) throw new Error(`맞바꿀 선수가 없습니다: ${teamId}`)
     swapPlayers(world, id, out, same === null)
   }
-  settleQo(world, id, teamId)
+  settleQo(world, id, teamId, talk.terms.salaryK * talk.terms.years)
   if (me.choice?.kind === 'qo') me.choice = null // 서명했으면 남은 오퍼는 없던 일
   delete world.status[id].rule5 // 새 계약에는 룰5 의무가 없다
   if (minor) removeFromForty(world, teamId, id) // 상대가 40인이었으면 교환이 나를 40인에 넣는다

@@ -4,7 +4,7 @@ import { TEAMS, teamDisplayName } from '../data/teams'
 import { defaultChoice, expireMine } from './choices'
 import { releaseToPool } from './freeagents'
 import { marketValue } from './market'
-import { qoAmount } from './qo'
+import { fullSeason, qoAmount } from './qo'
 import { ARB_FACTOR, ARB_MAX_K, ARB_MIN_SERVICE, FA_SERVICE_YEARS, MIN_SALARY_K, QO_ACCEPT_RATIO, QO_OFFER_RATIO } from './rules'
 import { arbEligible, serviceYears, superTwoCutoff } from './roster'
 import { addNews, clubKey, type World } from './world'
@@ -51,7 +51,7 @@ function settleMine(world: World, r: ContractResult, id: string): void {
   const team = teamOf(world, id), wasFree = world.me.freeAgent
   const how = expireMine(world)
   // 내 퀄리파잉 오퍼. qoFrom은 제시할 때 달아, 답하지 않고 서명해도 거절과 같다
-  if (how === 'freeAgent' && !wasFree && !world.me.retired && team && serviceYears(st) >= FA_SERVICE_YEARS && !st.qoUsed && marketValue(world, id) >= world.qoK * QO_OFFER_RATIO) {
+  if (how === 'freeAgent' && !wasFree && !world.me.retired && team && serviceYears(st) >= FA_SERVICE_YEARS && !st.qoUsed && fullSeason(world, id, team) && marketValue(world, id) >= world.qoK * QO_OFFER_RATIO) {
     st.qoUsed = true; st.qoFrom = team
     world.me.choice = { kind: 'qo' }
   }
@@ -83,7 +83,7 @@ function settleOne(world: World, r: ContractResult, out: Out[], id: string, team
   const better = mates.filter(q => merit(world, q) > merit(world, id)).length
   const rng = createRng(hashSeed(world.seed, 'resign', id, world.year))
   if (rng.next() < (better < mates.length / 2 ? 0.7 : 0.25)) { set(mv, 1 + Math.floor(rng.next() * 5)); r.renewed.push(id); return }
-  const offer = !st.qoUsed && mv >= world.qoK * QO_OFFER_RATIO
+  const offer = !st.qoUsed && fullSeason(world, id, team) && mv >= world.qoK * QO_OFFER_RATIO
   if (offer) st.qoUsed = true
   if (offer && mv < world.qoK * QO_ACCEPT_RATIO) { set(world.qoK, 1); r.renewed.push(id); return }
   release(world, r, out, id, team, old, 'FA')

@@ -59,14 +59,14 @@ describe('내 퀄리파잉 오퍼', () => {
     expect(w.status[me].qoFrom).toBe(t)
     const talk = openFreeAgency(w).find(x => x.teamId !== t)!
     signWith(w, talk.teamId)
-    expect(w.extraPicks).toEqual([{ teamId: t, kind: 'comp' }])
+    expect(w.extraPicks).toEqual([expect.objectContaining({ teamId: t, kind: 'comp' })])
   })
   it('답하기 전에 서명하면 거절로 치고 선택지는 사라진다', () => {
     const { w, t } = setup()
     settleContracts(w)
     signWith(w, openFreeAgency(w).find(x => x.teamId !== t)!.teamId)
     expect(w.me.choice).toBeNull()
-    expect(w.extraPicks).toEqual([{ teamId: t, kind: 'comp' }])
+    expect(w.extraPicks).toEqual([expect.objectContaining({ teamId: t, kind: 'comp' })])
   })
   it('답 없이 2주차를 넘기면 거절이고 FA 제안이 열린다', async () => {
     const { w, me, t } = setup()

@@ -37,8 +37,8 @@ test('마이너로 갈수록 홈런이 줄고 도루가 늘어난다', () => {
   expect(LEVEL_ENV.A.sb).toBeGreaterThan(LEVEL_ENV.AAA.sb)
   expect(LEVEL_ENV.AAA.hit).toBeGreaterThan(LEVEL_ENV.AA.hit) // 트리플A는 타자에게 유리하다
 })
-test('하이A와 싱글A는 130경기, 모든 레벨이 일정 안에 들어간다', () => {
-  expect(GAMES_PER_LEVEL['A+']).toBe(130); expect(GAMES_PER_LEVEL.A).toBe(130)
+test('하이A와 싱글A는 132경기, 모든 레벨이 일정 안에 들어간다', () => {
+  expect(GAMES_PER_LEVEL['A+']).toBe(132); expect(GAMES_PER_LEVEL.A).toBe(132)
   const days = buildSchedule(createRng(5), 2, 2027)
   for (const lv of ['AAA', 'AA', 'A+', 'A', 'ROK'] as const) {
     const perTeam = days.reduce((n, d) => n + d.games.filter(g => g.level === lv && g.home === 'NYY').length + d.games.filter(g => g.level === lv && g.away === 'NYY').length, 0)

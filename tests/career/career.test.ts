@@ -78,7 +78,16 @@ test('(RF3) 한 시즌 전체: 정규시즌 → 포스트시즌 → 비시즌 20
   expect(w.phase).toBe('season'); expect(w.year).toBe(startYear + 1); expect(w.dayIndex).toBe(0); expect(w.offseasonWeek).toBe(0)
   expect(w.standings[clubKey('LAD', 'MLB')]).toEqual({ w: 0, l: 0, rs: 0, ra: 0 }); expect(w.stats).toEqual({}); expect(w.makeups).toEqual({})
   expect(w.postseason).toBeNull(); expect(w.allStars).toBeNull()
-  for (const [k, ids] of Object.entries(w.clubs)) { const level = k.split(':')[1] as 'ROK'; expect(ids).toHaveLength(clubSize(level)); expect(ids.filter(id => w.players[id].position === 'P'), k).toHaveLength(clubPitchers(level)) }
+  // 메이저에 부상자가 있으면 트리플A 등에서 올라와 채우므로, 정원은 뛸 수 있는 선수와 조직 총원으로 확인한다
+  for (const [k, ids] of Object.entries(w.clubs)) {
+    const [team, level] = k.split(':') as [string, 'MLB']
+    const il = w.clubs[clubKey(team, 'MLB')].filter(id => w.status[id].il !== null).length
+    const active = ids.filter(id => level !== 'MLB' || w.status[id].il === null)
+    expect(active.length, k).toBeLessThanOrEqual(clubSize(level)); expect(active.length, k).toBeGreaterThanOrEqual(clubSize(level) - il)
+    if (level === 'MLB') expect(active.length, k).toBe(clubSize(level))
+    const pit = active.filter(id => w.players[id].position === 'P').length
+    expect(pit, k).toBeLessThanOrEqual(clubPitchers(level)); expect(pit, k).toBeGreaterThanOrEqual(clubPitchers(level) - il)
+  }
   const all = [...Object.values(w.clubs).flat(), ...w.freeAgents]
   expect(new Set(all).size).toBe(all.length); expect(all.sort()).toEqual(Object.keys(w.players).sort())
   for (const p of Object.values(w.players)) for (const v of [...Object.values(p.bat), ...Object.values(p.pitch ?? {})]) { expect(v).toBeGreaterThanOrEqual(1); expect(v).toBeLessThanOrEqual(99) }

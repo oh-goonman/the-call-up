@@ -62,7 +62,7 @@ describe('퀄리파잉 오퍼', () => {
     const copy = () => JSON.parse(JSON.stringify(w)) as World
     const sign = { salaryK: 1000, yearsLeft: 1 }
     const away = copy(); signFreeAgent(away, 'BOS', id, sign, 'MLB')
-    expect(away.extraPicks).toEqual([{ teamId: 'NYY', kind: 'comp' }])
+    expect(away.extraPicks).toEqual([{ teamId: 'NYY', kind: 'comp', after: 2 }])
     expect(away.status[id].qoFrom).toBeUndefined()
     const home = copy(); signFreeAgent(home, 'NYY', id, sign, 'MLB')
     expect(home.extraPicks).toEqual([])
@@ -74,7 +74,7 @@ describe('퀄리파잉 오퍼', () => {
   it('내 팀이 지명권을 받으면 뉴스', () => {
     const w = newWorld(), id = w.forty.NYY[0]
     w.status[id].qoFrom = w.me.teamId
-    settleQo(w, id, TEAMS.find(t => t.id !== w.me.teamId)!.id)
+    settleQo(w, id, TEAMS.find(t => t.id !== w.me.teamId)!.id, 10_000)
     expect(w.news.at(-1)!.text).toBe(`${w.players[id].name} 선수의 이적 보상으로 드래프트 지명권을 받았습니다`)
   })
   it('새 시즌이 시작되면 qoFrom이 없다', async () => {

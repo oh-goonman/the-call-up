@@ -1,6 +1,10 @@
 // 데이터셋에 없거나 부족한 나라를 채우는 직접 쓴 목록. 키: 나라 코드 또는 문화권(latin, en)
 const w = s => s.trim().split(/\s+/)
 export default {
+  CHN: {
+    first: w(`Wei Jun Lei Hao Peng Bo Tao Chao Yang Ming Jie Qiang Long Fei Kai Yu Xin Zhe Hang Rui Chen Bin Liang Gang`),
+    last: w(`Wang Li Zhang Liu Chen Yang Huang Zhao Wu Zhou Xu Sun Ma Zhu Hu Guo He Gao Lin Luo Zheng Liang Xie Song Tang Han Feng Deng Cao Peng Zeng Xiao`),
+  },
   NED: {
     first: w(`Jan Daan Sem Lars Bram Thijs Ruben Sander Jeroen Kevin Dwayne Xander Didi Jurickson Andrelton Kenley Ozzie Roger Shairon Sharlon Jonathan Wladimir Curt Randall Ceddanne Chadwick Juremi Diegomar`),
     last: w(`Jansen Visser Bakker Meijer Mulder Peters Dekker Vermeulen Bogaerts Gregorius Profar Simmons Albies Didder Martis Balentien Schoop Smeets Kuipers Hoekstra Brouwer Vos Dijkstra Maas Koopman Sams Palacios Richardson Croes Isenia Wever Lampe`),

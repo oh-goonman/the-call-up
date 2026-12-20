@@ -26,7 +26,7 @@ async function twoYears(seed: number, patch: Parameters<typeof newWorld>[1]): Pr
   return out
 }
 
-const GOLDEN = ["1:0:78dfe4c6","1:1:841c1d9","2:0:10ec9d2f","2:1:dd2a7d6"]
+const GOLDEN = ["1:0:1834720","1:1:395b4a6b","2:0:f1c941d8","2:1:c9f5fb9b"]
 
 test('두 시즌 진행 결과 지키기(리팩토링 안전장치)', async () => {
   const got = [...await twoYears(1, {}), ...await twoYears(2, pitcherInput)]

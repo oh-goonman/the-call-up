@@ -111,7 +111,7 @@ export function signFreeAgent(world: World, teamId: string, faId: string, contra
   if (contract) { // 마이너 흡수는 소식도 보상도 없다
     addNews(world, `FA 계약: ${teamDisplayName(teamId, 'MLB')} — ${world.players[faId].name} (${dealText(contract.yearsLeft, contract)})`, 'transfer', false,
       { tag: 'FA 계약', refs: refsOf(world, [faId]) })
-    settleQo(world, faId, teamId)
+    settleQo(world, faId, teamId, contract.salaryK * contract.yearsLeft)
   }
   return { released: out }
 }
