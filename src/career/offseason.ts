@@ -80,7 +80,7 @@ export function moveMe(world: World, to: Level, consented = false): boolean {
 }
 
 /** 메이저로 올라간 내 선수의 계약 */
-function signMajor(world: World): void {
+export function signMajor(world: World): void {
   const st = world.status[world.me.playerId], kind = world.me.choice?.kind
   if (st.contract?.minor) st.contract = { salaryK: MIN_SALARY_K, yearsLeft: 1 }
   if (kind === 'outright' || kind === 'minorOptout' || kind === 'minorFA') world.me.choice = null // MLB 계약을 지난 거부권으로 버리지 못하게

@@ -8,7 +8,6 @@ import { buildSide } from '../../src/career/lineup'
 import { moveMe, rebalanceOrg, respondConsent } from '../../src/career/offseason'
 import { positionCandidates } from '../../src/career/positions'
 import { growWorld } from '../../src/career/growth'
-import { overall } from '../../src/career/overall'
 import { merit } from '../../src/career/perf'
 import { TEAMS } from '../../src/data/teams'
 import { ruleDecisions } from '../../src/career/decisions'
@@ -115,21 +114,39 @@ test('60일 IL은 40인에서 빠지고 MLB 클럽 크기는 26+IL 수, 비IL �
   expect(rosterProblems(w)).toEqual([])
 })
 
-test('대체 콜업: 같은 종류의 AAA 최고 선수가 올라오고 40인에 들어간다. 내 선수는 후보가 아니다', () => {
+test('대체 콜업: 같은 종류의 AAA 최고 선수가 올라오고 40인에 들어간다. 내 선수도 후보다', () => {
   const w = newWorld(1)
   const t = w.me.teamId, myId = w.me.playerId
   if (w.me.level !== 'AAA') moveMe(w, 'AAA')
   star(w, myId)
   const [h] = kind(w, false, 'MLB', t)
-  const best = kind(w, false, 'AAA', t).filter(id => id !== myId && !w.status[id].injury)
-    .reduce((a, b) => (overall(w.players[b]) > overall(w.players[a]) ? b : a))
   hurt(w, h, 30)
-  processIL(w)
-  expect(w.clubs[clubKey(t, 'MLB')]).toContain(best)
-  expect(w.clubs[clubKey(t, 'AAA')]).not.toContain(best)
-  expect(w.clubs[clubKey(t, 'AAA')]).toContain(myId)
-  expect(w.forty[t]).toContain(best)
+  expect(processIL(w).mine).toEqual({ up: true, other: h })
+  expect(w.me.level).toBe('MLB')
+  expect(w.clubs[clubKey(t, 'MLB')]).toContain(myId)
+  expect(w.forty[t]).toContain(myId)
   expect(rosterProblems(w)).toEqual([])
+
+  // 돌아온 선수에게 자리를 내줄 때, 가장 낮으면 내 선수가 내려간다
+  const p = w.players[myId]
+  for (const k of Object.keys(p.bat) as (keyof typeof p.bat)[]) p.bat[k] = 1
+  w.status[h].injury = null; w.dayIndex += 10
+  expect(processIL(w).mine).toEqual({ up: false, other: h })
+  expect(w.me.level).toBe('AAA')
+  expect(w.clubs[clubKey(t, 'AAA')]).toContain(myId)
+  expect(rosterProblems(w)).toEqual([])
+})
+
+test('복귀: 마이너행을 거부할 수 있으면 내 선수보다 다른 선수가 먼저 내려간다', () => {
+  const w = newWorld(1)
+  const t = w.me.teamId, myId = w.me.playerId
+  moveMe(w, 'MLB'); addToForty(w, t, myId)
+  w.status[myId].contract = { ...w.status[myId].contract!, noDemotion: true }
+  const [h] = kind(w, false, 'MLB', t).filter(id => id !== myId)
+  hurt(w, h, 30); processIL(w)
+  w.status[h].injury = null; w.dayIndex += 10
+  expect(processIL(w).mine).toBeUndefined()
+  expect(w.me.level).toBe('MLB')
 })
 
 test('복귀: injury가 없어지고 minDays가 지나야 복귀하고, 가장 낮은 같은 종류 선수가 AAA로 간다. 복귀 전에는 il이 유지된다', () => {
@@ -370,3 +387,17 @@ test('포스트시즌 중에도 다 나은 IL 선수는 복귀한다', async () 
   expect(w.status[id].il).toBeNull()
   expect(rosterProblems(w)).toEqual([])
 }, 120000)
+
+test('부상 대체로 올라가면 프런트 통보와 승격 이벤트가 남는다', async () => {
+  const w = newWorld(1)
+  const t = w.me.teamId, myId = w.me.playerId
+  if (w.me.level !== 'AAA') moveMe(w, 'AAA')
+  star(w, myId)
+  const [h] = kind(w, false, 'MLB', t)
+  hurt(w, h, 30)
+  const { events } = await stepDay(w, { kind: 'rest' }, ruleDecisions)
+  const e = events.find(x => x.kind === 'promotion')!
+  expect(e.from).toBe('front')
+  expect(e.text).toContain(`로 승격했습니다. `)
+  expect(e.text).toContain(w.players[h].name)
+})

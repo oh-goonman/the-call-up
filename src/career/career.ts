@@ -8,7 +8,7 @@ import type { Weather } from '../sim/weather'
 import { defaultChoice, offerMinorOptout } from './choices'
 import { announceAllStars, announceAwards, computeAwards, playAllStarGame } from './awards'
 import { adjustTrust, remember } from '../npc/state'
-import type { Decisions } from './decisions'
+import { lines, type Decisions } from './decisions'
 import { finishMinorPost, playDay, trainingHurt, type DayReport, type MyGameReport } from './day'
 import { inningsText, recordGame } from './form'
 import { applyManagerCall, buildSide, buildSideFrom, managerOptions, restReason, secondSide, snapshotSide, type ManagerCall, type SideSnapshot } from './lineup'
@@ -18,7 +18,7 @@ import { nextDraftOrder, runAmateurDraft } from './draft'
 import { faOffers, isFreeAgent, mustDecide, openFreeAgency, requestExtension } from './my-contract'
 import { cbtPayroll, cbtTax } from './market'
 import { moveBonus, perfBonus as formBonus, weeklyTrust } from './perf'
-import { applyFront, frontTradeAllowed, retireUnsigned, weekNotices } from './offseason'
+import { applyFront, frontTradeAllowed, retireUnsigned, signMajor, weekNotices } from './offseason'
 import { settleSeasonMoney } from './money'
 import { awardPpi } from './ppi'
 import { clearIL, expandRosters, processIL, settleSeason, shrinkRosters } from './roster'
@@ -375,6 +375,12 @@ async function stepDayInner(world: World, action: MyAction, decisions: Decisions
     note('injury', '부상자 명단에 올랐습니다', 'medical')
   }
   if (il.activated.includes(me.playerId)) note('recovered', '부상자 명단에서 돌아왔습니다')
+  if (il.mine) {
+    const { up, other } = il.mine
+    if (up) signMajor(world)
+    else me.pendingConsent = null
+    note(up ? 'promotion' : 'demotion', `${teamDisplayName(me.teamId, me.level)}로 ${up ? '승격했습니다' : '내려갑니다'}. ${lines.ilMove(up, world.players[other].name, world.year + world.dayIndex)}`, 'front')
+  }
   if (world.phase === 'season' && !world.expanded && dateOfDay(world.dayIndex).month === SEPTEMBER && expandRosters(world).includes(me.playerId)) note('promotion', '확장 로스터로 콜업됐습니다')
   settleWaivers(world, note)
   if (world.phase === 'season' && world.dayIndex > 0 && world.dayIndex % GM_INTERVAL_DAYS === 7) runGmCheck(world)

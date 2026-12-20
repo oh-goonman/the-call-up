@@ -245,18 +245,20 @@ export function shrinkRosters(world: World): void {
 }
 
 /** 같은 종류의 부상 없는 마이너 최고 선수를 MLB 클럽으로 올리고 40인에 넣는다. */
-function callUp(world: World, teamId: string, pitcher: boolean): void {
-  const best = bestMinor(world, teamId, pitcher, undefined, false, false, true)
+function callUp(world: World, teamId: string, pitcher: boolean): string {
+  const best = bestMinor(world, teamId, pitcher, undefined, false, !world.me.freeAgent, true)
   if (!best) throw new Error(`대체 콜업할 선수가 없습니다: ${teamId}`)
   moveClub(best.club, world.clubs[clubKey(teamId, 'MLB')], best.id)
   addToForty(world, teamId, best.id)
+  if (best.id === world.me.playerId) world.me.level = 'MLB'
+  return best.id
 }
 
 /** IL에서 돌아온 선수 대신 같은 종류의 비IL MLB 현역 중 평가(merit) 최저를 AAA로 보낸다(40인에는 남는다). */
-function sendDown(world: World, teamId: string, back: string): void {
+function sendDown(world: World, teamId: string, back: string): string {
   const mlb = world.clubs[clubKey(teamId, 'MLB')], myId = world.me.playerId
   const same = mlb.filter(id => id !== back && world.status[id].il === null && isPitcher(world, id) === isPitcher(world, back))
-  const free = same.filter(id => !world.status[id].rule5 && (id !== myId || canSendDown(world, id).ok)), cands = free.filter(id => id !== myId && canSendDown(world, id).ok)
+  const free = same.filter(id => !world.status[id].rule5 && (id !== myId || canSendDown(world, id).ok)), cands = free.filter(id => canSendDown(world, id).ok)
   const low = (cands.length ? cands : free.length ? free : same).reduce((a, b) => (merit(world, b) < merit(world, a) ? b : a))
   moveClub(mlb, world.clubs[clubKey(teamId, 'AAA')], low)
   if (optionsLeft(world.status[low]) <= 0 || optionLimitReached(world, low) || mayRefuse(world.status[low])) {
@@ -264,19 +266,23 @@ function sendDown(world: World, teamId: string, back: string): void {
     world.waivers.push({ id: low, teamId, sinceDay: world.dayIndex })
   } else recordOption(world, teamId, low)
   if (low === myId) world.me.level = 'AAA'
+  return low
 }
 
-function activate(world: World, teamId: string, id: string): void {
+function activate(world: World, teamId: string, id: string): string {
   const st = world.status[id]
   if (st.il!.long) addToForty(world, teamId, id)
   st.il = null
   delete st.rehab
-  sendDown(world, teamId, id)
+  return sendDown(world, teamId, id)
 }
 
-/** 정규시즌 하루 끝(medical 결정 반영 뒤): 등재→대체 콜업→복귀→내려보내기, 각각 선수 id 오름차순. */
-export function processIL(world: World): { placed: string[]; activated: string[] } {
+/** 정규시즌 하루 끝(medical 결정 반영 뒤): 등재→대체 콜업→복귀→내려보내기, 각각 선수 id 오름차순.
+ *  mine은 그 때문에 내 선수의 레벨이 바뀐 경우다. other는 다쳤거나 돌아온 선수 */
+export function processIL(world: World): { placed: string[]; activated: string[]; mine?: { up: boolean; other: string } } {
   const placed: string[] = [], activated: string[] = []
+  const myId = world.me.playerId, level = world.me.level
+  let mine: { up: boolean; other: string } | undefined
   for (const t of TEAMS) {
     const mlb = world.clubs[clubKey(t.id, 'MLB')]
     for (const id of [...mlb].sort(byId)) {
@@ -285,17 +291,18 @@ export function processIL(world: World): { placed: string[]; activated: string[]
       if (st.il || !st.injury || st.injury.daysLeft < minDays) continue
       st.il = { sinceDay: world.dayIndex, minDays, long: st.injury.daysLeft >= IL_LONG_DAYS }
       if (st.il.long) removeFromForty(world, t.id, id)
-      callUp(world, t.id, isPitcher(world, id))
+      if (callUp(world, t.id, isPitcher(world, id)) === myId) mine = { up: true, other: id }
       placed.push(id)
     }
     for (const id of mlb.filter(x => world.status[x].il !== null).sort(byId)) {
       const st = world.status[id]
       if (st.injury !== null || st.rehab || world.dayIndex - st.il!.sinceDay < st.il!.minDays) continue
-      activate(world, t.id, id)
+      if (activate(world, t.id, id) === myId) mine = { up: false, other: id }
       activated.push(id)
     }
   }
-  return { placed, activated }
+  // 같은 날 올라갔다 내려오면 바뀐 것이 없다
+  return { placed, activated, ...(world.me.level !== level && { mine }) }
 }
 
 /** 시즌 끝: 모든 IL을 풀고, 콜업으로 늘어난 만큼 같은 종류 최저 선수를 AAA로 보내 MLB 클럽을 26명으로 되돌린다. */

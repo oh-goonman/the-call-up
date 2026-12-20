@@ -94,6 +94,18 @@ export const lines = {
     `당분간 출전은 어렵습니다. ${name}, 약 ${days}일입니다.`,
   ]),
   front: (move: keyof typeof FRONT, seed = 0) => turn(seed, FRONT[move]),
+  /** 부상자 때문에 올라가거나(up) 돌아온 선수에게 자리를 내줄 때 */
+  ilMove: (up: boolean, name: string, seed = 0) => turn(seed, up ? [
+    `${name} 선수가 부상자 명단에 올랐습니다. 그 자리를 맡아 주세요.`,
+    `${name} 선수가 다쳐서 급하게 자리가 났습니다. 바로 합류하세요.`,
+    `${name} 선수가 빠지는 동안 자리를 채워 주세요. 기회입니다.`,
+    `${name} 선수의 부상으로 올립니다. 준비한 것을 보여 주세요.`,
+  ] : [
+    `${name} 선수가 돌아옵니다. 잘해 줬지만 자리를 비워 줘야 합니다.`,
+    `${name} 선수가 복귀해 로스터 자리가 필요합니다. 다음 기회는 곧 옵니다.`,
+    `${name} 선수가 부상에서 돌아왔습니다. 아래에서 계속 뛰며 기다려 주세요.`,
+    `${name} 선수의 복귀로 내려갑니다. 지금처럼만 해 주면 다시 부르겠습니다.`,
+  ]),
   position: (c: PositionCandidate) => `감독이 ${POSITION_KO[c.position]} ${c.kind === 'change' ? '포지션 변경' : '연습'}을 권합니다`,
   review: (why: Why) => ({
     half: '전반기를 돌아보고 앞으로의 계획을 다시 잡아 봤습니다.', hot: '한 달 넘게 좋은 모습이라 생각을 바꿨습니다.',
