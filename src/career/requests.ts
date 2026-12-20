@@ -6,7 +6,8 @@ import { addUsage, nextGameDay, rotationOf } from './lineup'
 import { addRisk, delayReturn, hurt, rushReturn } from './medical'
 import { findTalk, openTalk } from './negotiation'
 import { fromRole } from './news'
-import { levelPerfBonus } from './perf'
+import { levelPerfBonus, merit } from './perf'
+import { marketValue, payrollRoom, salaryOf } from './market'
 import { serviceYears } from './roster'
 import { ARB_MIN_SERVICE, ASK, TALK } from './rules'
 import { tradeFacts } from './front-talks'
@@ -43,6 +44,10 @@ const T = (w: World, role: NpcRole) => npcOf(w, role).trust
 const me = (w: World) => w.players[w.me.playerId]
 const st = (w: World) => w.status[w.me.playerId]
 const inSeason = (w: World) => w.phase === 'season' || w.phase === 'postseason'
+/** 지금 클럽에서 다치지 않은 다른 야수 */
+const otherHitters = (w: World) => (w.clubs[clubKey(w.me.teamId, w.me.level)] ?? []).filter(id => id !== w.me.playerId && !isPitcher(w, id) && !w.status[id].injury && w.status[id].il === null)
+/** 같은 자리의 가장 나은 경쟁자가 나보다 앞선 만큼(능력치+성적). 내가 낫거나 경쟁자가 없으면 0 */
+const rivalGap = (w: World) => Math.max(0, ...otherHitters(w).filter(id => w.players[id].position === me(w).position).map(id => merit(w, id) - merit(w, w.me.playerId)))
 /** 투수가 지금 선발 로테이션에 있는지 */
 const inRotation = (w: World) => rotationOf(w, w.clubs[clubKey(w.me.teamId, w.me.level)] ?? []).some(p => p.id === w.me.playerId)
 
@@ -71,7 +76,8 @@ const DEFS: Record<RequestId, Def> = {
     },
     decide(w) {
       const t = T(w, 'manager'), perf = levelPerfBonus(w, w.me.playerId)
-      return { p: t < 20 ? 0 : clamp(0.2 + (t - 50) / 160 + perf * 0.12, 0.03, 0.9), yes: perf >= 1 ? 'form' : t >= 60 ? 'trust' : 'chance', no: t < 35 ? 'lowTrust' : perf <= -1 ? 'slump' : 'depth' }
+      const gap = rivalGap(w)
+      return { p: t < 20 ? 0 : clamp(0.2 + (t - 50) / 160 + perf * 0.12 - Math.min(gap, 10) * 0.03, 0.03, 0.9), yes: perf >= 1 ? 'form' : t >= 60 ? 'trust' : 'chance', no: t < 35 ? 'lowTrust' : perf <= -1 ? 'slump' : gap > 0 ? 'depth' : 'wait' }
     },
     apply(w) { addUsage(w, { start: absDay(w) + ASK.start.days }); return `${ASK.start.days}일 동안 선발이 보장됩니다` },
   },
@@ -86,7 +92,8 @@ const DEFS: Record<RequestId, Def> = {
     decide(w, arg) {
       const t = T(w, 'manager'), perf = levelPerfBonus(w, w.me.playerId)
       if (arg === 'down') return { p: 0.85, yes: 'down', no: 'down' } // 부담을 덜겠다는 요청은 대체로 받아 준다
-      return { p: t < 20 ? 0 : clamp(0.1 + (t - 50) / 150 + perf * 0.15, 0.03, 0.85), yes: perf >= 1 ? 'form' : 'trust', no: t < 35 ? 'lowTrust' : perf <= -1 ? 'slump' : 'depth' }
+      const better = otherHitters(w).filter(id => merit(w, id) > merit(w, w.me.playerId)).length // 앞 타순을 다투는 상대
+      return { p: t < 20 ? 0 : clamp(0.1 + (t - 50) / 150 + perf * 0.15 - Math.min(better, 8) * 0.03, 0.03, 0.85), yes: perf >= 1 ? 'form' : 'trust', no: t < 35 ? 'lowTrust' : perf <= -1 ? 'slump' : better >= 3 ? 'depth' : 'wait' }
     },
     apply(w, arg) {
       const delta = (arg === 'down' ? 1 : -1) * N.order
@@ -193,7 +200,10 @@ const DEFS: Record<RequestId, Def> = {
     },
     decide(w) {
       const t = T(w, 'front'), perf = levelPerfBonus(w, w.me.playerId)
-      return { p: clamp(TALK.review.p + (t - 50) / 200 + perf * 0.1, 0.1, 0.9), yes: perf >= 1 ? 'perf' : 'trust', no: perf <= -1 ? 'perf' : t < 40 ? 'lowTrust' : 'closed' }
+      // 연장은 몸값이 오르는 계약이라 그만큼의 예산 여유를 본다. 나이가 많으면 덜 내민다
+      const short = payrollRoom(w, w.me.teamId) < Math.max(0, marketValue(w, w.me.playerId) - salaryOf(w, w.me.playerId))
+      const over = Math.max(0, me(w).age - 32)
+      return { p: clamp(TALK.review.p + (t - 50) / 200 + perf * 0.1 - (short ? 0.3 : 0) - over * 0.05, 0.1, 0.9), yes: perf >= 1 ? 'perf' : 'trust', no: perf <= -1 ? 'perf' : t < 40 ? 'lowTrust' : short ? 'budget' : over ? 'age' : 'closed' }
     },
     apply(w) {
       if (!openTalk(w, 'extension', w.me.teamId, null)) return null

@@ -154,3 +154,43 @@ describe('면담 대사', () => {
     expect(Object.values(REQUEST_LINES).some(l => l.includes(fb.line))).toBe(true)
   })
 })
+
+describe('거절 이유는 실제 판단 근거를 따른다', () => {
+  /** 같은 자리 경쟁자(야수 전체)의 타격·수비를 v로 맞추고 반복해서 요청한다 */
+  const results = (id: 'mgr.start' | 'mgr.slot', v: number) => {
+    const out: { ok: boolean; key: string }[] = []
+    for (let d = 20; d < 120; d++) {
+      const w = season(); w.dayIndex = d; trust(w, 'manager', 90)
+      for (const q of w.clubs[`${w.me.teamId}:${w.me.level}`]) if (q !== w.me.playerId && w.players[q].position !== 'P') for (const k of Object.keys(w.players[q].bat)) (w.players[q].bat as unknown as Record<string, number>)[k] = v
+      if (asksFor(w, 'manager').find(a => a.id === id)!.why) continue
+      out.push(ask(w, id, id === 'mgr.slot' ? 'up' : undefined))
+    }
+    return out
+  }
+  for (const id of ['mgr.start', 'mgr.slot'] as const) it(`${id}: 경쟁자가 나을 때만 경쟁자 탓을 하고, 그만큼 덜 받아 준다`, () => {
+    const weak = results(id, 20), strong = results(id, 80)
+    expect(weak.some(r => r.key.endsWith('.depth'))).toBe(false)
+    expect(strong.some(r => r.key.endsWith('.depth'))).toBe(true)
+    expect(strong.filter(r => r.ok).length).toBeLessThan(weak.filter(r => r.ok).length)
+  })
+  const extend = (make: (w: World) => void) => {
+    const keys: string[] = []
+    for (let d = 20; d < 120; d++) {
+      const w = season(); w.dayIndex = d; trust(w, 'front', 60)
+      w.status[w.me.playerId].mlbDays = 172 * 4
+      w.status[w.me.playerId].contract = { salaryK: 1000, yearsLeft: 1 }
+      make(w)
+      keys.push(ask(w, 'front.extend').key)
+    }
+    return keys
+  }
+  it('연장 문의: 예산·나이 탓은 실제로 모자라거나 많을 때만', () => {
+    const rich = extend(w => { w.cash = { [w.me.teamId]: 10_000_000 } })
+    expect(rich.some(k => /\.no\.(budget|age)$/.test(k))).toBe(false)
+    const poor = extend(w => { w.cash = { [w.me.teamId]: -10_000_000 }; w.players[w.me.playerId].bat = { contact: 70, power: 70, eye: 70, speed: 70, fielding: 70, arm: 70 } })
+    expect(poor.some(k => k.endsWith('.no.budget'))).toBe(true)
+    const old = extend(w => { w.cash = { [w.me.teamId]: 10_000_000 }; w.players[w.me.playerId].age = 38 })
+    expect(old.some(k => k.endsWith('.no.age'))).toBe(true)
+    expect(old.filter(k => k.includes('.yes.')).length).toBeLessThan(rich.filter(k => k.includes('.yes.')).length)
+  })
+})

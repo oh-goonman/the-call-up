@@ -137,3 +137,10 @@ test('감독·프런트 신뢰는 승강 점수를 ±3까지 바꾼다', () => {
   const at = (t: number) => { npcOf(w, 'manager').trust = t; npcOf(w, 'front').trust = t; return trustBonus(w) }
   expect([at(0), at(50), at(100)]).toEqual([-3, 0, 3])
 })
+
+test('승격·강등 소식에는 실제 근거를 적는다', () => {
+  const w = strong(newWorld(1, { age: 23 })), texts: string[] = []
+  playedLog(w, 80)
+  applyFront(w, 'promote', '대사', (_k, t) => texts.push(t))
+  expect(texts[0]).toContain('(근거: 능력치 평가)')
+})
