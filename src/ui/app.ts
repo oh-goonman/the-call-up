@@ -55,8 +55,11 @@ export function mountApp(root: HTMLElement, store: KeyValueStore): void {
   const router = createRouter(() => settings)
   const decide = (fast = false) => createNpcDecisions(world!, router, { fast })
 
+  // 다시 그려도 하루 화면의 내용 상자는 보던 곳에 둔다. 제목이 바뀌면 다른 내용이라 위에서 시작한다
+  const contentBox = () => root.querySelector<HTMLElement>('.dcols section.offer')
   const render = () => {
     hideTip() // 가리키던 요소가 사라진다
+    const old = contentBox(), kept = old && { top: old.scrollTop, head: old.querySelector('h3, h4')?.textContent }
     root.replaceChildren()
     const ctx = ctxOf()
     // 화면 안내 중에는 안내하는 탭을 띄우고 화면 조작을 막는다
@@ -87,6 +90,8 @@ export function mountApp(root: HTMLElement, store: KeyValueStore): void {
       }))
     }
     if (ui.message) root.append(h('p', { className: 'msg', role: 'status' }, ui.message))
+    const box = contentBox()
+    if (box && kept && box.querySelector('h3, h4')?.textContent === kept.head) box.scrollTop = kept.top
   }
   const go = (screen: Screen) => { if (ui.busy) return; ui.screen = screen; ui.message = ''; render() }
   // 압축이 비동기라 저장이 겹치면 옛 상태가 뒤에 써질 수 있어 한 줄로 세운다

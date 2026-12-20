@@ -17,7 +17,7 @@ const memory = (): KeyValueStore => {
   return { getItem: k => m.get(k) ?? null, setItem: (k, v) => { m.set(k, v) }, removeItem: k => { m.delete(k) } }
 }
 const mount = (store: KeyValueStore) => {
-  mountApp({ replaceChildren: () => {}, append: () => {} } as unknown as HTMLElement, store)
+  mountApp({ replaceChildren: () => {}, append: () => {}, querySelector: () => null } as unknown as HTMLElement, store)
   return () => seen.ctx as Ctx
 }
 const stored = async (store: KeyValueStore) => { const r = await loadWorld(store); return r?.ok ? r.world : null }

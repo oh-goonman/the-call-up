@@ -425,8 +425,8 @@
         .dcols { grid-template-columns: 220px minmax(0, 1fr) }
         .dcols > div { border-bottom: 0; border-right: 1px solid var(--gray-200) }
         .dcols > div:last-child { grid-column: 1 / -1; border-right: 0; border-top: 1px solid var(--gray-200) }
-        /* 내용이 바뀌어도 아래의 최근 경기가 덜 움직이게 자리를 잡아 둔다 */
-        .dcols section.offer { min-height: 360px }
+        /* 내용 상자는 높이를 고정하고 넘치면 안에서 스크롤한다. 아래의 최근 경기가 움직이지 않는다. 좌우 여백은 초점 테두리가 잘리지 않게 */
+        .dcols section.offer { height: clamp(360px, 48vh, 560px); overflow-y: auto; margin: 0 -6px; padding: 0 6px }
         .cols > div > button.primary:first-child { margin-top: 0 }
         input:not([type=checkbox]) { min-height: 38px; padding: 4px 10px; border-radius: 3px }
         details.dd > summary { min-height: 38px; padding-top: 6px; padding-bottom: 6px; border-radius: 3px }
