@@ -30,4 +30,4 @@
 
 - API 키는 브라우저에만 저장하고 저장 파일에 넣지 않는다.
 - Gemini를 쓰면 게임 상태가 Google로 전송된다.
-- Ollama 기본 모델은 `qwen2.5:7b`. 브라우저 접속을 허용하려면 `OLLAMA_ORIGINS`가 필요하다(방법은 [README](../../README.md)).
+- Ollama 기본 모델은 `qwen3.5:9b`. 브라우저 접속을 허용하려면 `OLLAMA_ORIGINS`가 필요하다(방법은 [README](../../README.md)).

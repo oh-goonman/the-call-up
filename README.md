@@ -229,10 +229,10 @@ Gemini(온라인)나 Ollama(내 PC)를 연결하면 게임 속 인물의 **판�
 
 ### Ollama
 
-Ollama를 설치하고 모델을 받습니다(기본 설정은 `qwen2.5:7b`).
+Ollama를 설치하고 모델을 받습니다(기본 설정은 `qwen3.5:9b`).
 
 ```sh
-ollama pull qwen2.5:7b
+ollama pull qwen3.5:9b
 ```
 
 브라우저가 접속할 수 있게 게임 주소를 허용하고 서버를 켭니다(PowerShell 예시).
