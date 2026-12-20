@@ -381,7 +381,7 @@ async function stepDayInner(world: World, action: MyAction, decisions: Decisions
     else me.pendingConsent = null
     note(up ? 'promotion' : 'demotion', `${teamDisplayName(me.teamId, me.level)}로 ${up ? '승격했습니다' : '내려갑니다'}. ${lines.ilMove(up, world.players[other].name, world.year + world.dayIndex)}`, 'front')
   }
-  if (world.phase === 'season' && !world.expanded && dateOfDay(world.dayIndex).month === SEPTEMBER && expandRosters(world).includes(me.playerId)) note('promotion', '확장 로스터로 콜업됐습니다')
+  if (world.phase === 'season' && !world.expanded && dateOfDay(world.dayIndex).month === SEPTEMBER && expandRosters(world).includes(me.playerId)) { signMajor(world); note('promotion', '확장 로스터로 콜업됐습니다') }
   settleWaivers(world, note)
   if (world.phase === 'season' && world.dayIndex > 0 && world.dayIndex % GM_INTERVAL_DAYS === 7) runGmCheck(world)
   postMoves(world, rosterBefore)

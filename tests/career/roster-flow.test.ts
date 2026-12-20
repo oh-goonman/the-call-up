@@ -1,3 +1,4 @@
+import { dateOfDay } from '../../src/career/schedule'
 import { expect, test } from 'vitest'
 import { npcOf } from '../../src/npc/state'
 import { newWorld, playedLog } from './fixtures'
@@ -400,4 +401,15 @@ test('부상 대체로 올라가면 프런트 통보와 승격 이벤트가 남�
   expect(e.from).toBe('front')
   expect(e.text).toContain(`로 승격했습니다. `)
   expect(e.text).toContain(w.players[h].name)
+})
+
+test('9월 확장 로스터로 올라가면 마이너 계약이 메이저 계약이 된다', async () => {
+  const w = newWorld(1)
+  if (w.me.level !== 'AAA') moveMe(w, 'AAA')
+  star(w, w.me.playerId)
+  w.status[w.me.playerId].contract = { salaryK: 50, yearsLeft: 6, minor: true }
+  w.dayIndex = w.schedule.findIndex((_, d) => dateOfDay(d).month === 9)
+  const { events } = await stepDay(w, { kind: 'rest' }, ruleDecisions)
+  expect(events.some(e => e.text === '확장 로스터로 콜업됐습니다')).toBe(true)
+  expect(w.status[w.me.playerId].contract!.minor).toBeFalsy()
 })
