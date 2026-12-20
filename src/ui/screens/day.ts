@@ -23,7 +23,7 @@ import { ask } from '../ask'
 import { h, table } from '../dom'
 import { act, choiceBody, talkBody } from '../talk-panel'
 import { dropdown } from '../dropdown'
-import { aflEmblem, emblem } from '../emblem'
+import { aflEmblem, emblem, nationEmblem } from '../emblem'
 import { ACTION_KO, AXIS5_KO, AXIS_KO, choiceView, contractItems, dayRows, dayAction, dayHeader, fieldingOptions, formatBatLine, formatDate, formatNpcRows, formatPitchLine,
   intlHeader, NATIONALITY_KO, ratingLabel, nationalTeam, needsOpenDay, routineKinds, serviceLabel, contractLine, dayNotices, roleChips } from '../format'
 import { shownRole } from '../../career/role'
@@ -395,11 +395,14 @@ export function renderDay(ctx: Ctx): HTMLElement {
       h('h3', {}, '루틴 (빠르게 넘길 때 쓰는 행동, 피로 70 이상이면 휴식)'), routine('gameDay', '경기가 있는 날'), routine('offDay', '쉬는 날')))
   const finish = playing ? h('button', { id: 'finish-intl', disabled: ctx.ui.busy || unfinished, onclick: () => ctx.finishIntl() }, w.afl ? 'AFL 끝까지' : '대회 끝까지') : null
 
+  // 지금 뛰는 팀의 로고: 대회 중에는 국기, AFL 중에는 AFL 팀
+  const myTeam = playing ? (w.afl ? aflEmblem(w.afl.mine) : nationEmblem(me.nationality)) : isFreeAgent(w) || w.me.retired ? null : emblem(w.me.teamId)
+
   return h('main', { className: 'day' },
     h('header', { className: 'bar' }, h('b', {}, dayHeader(w)), h('span', {}, ...todayGame()), h('div', { className: 'actions' }, skip, finish, ...actions)),
     h('div', { className: 'line' }, ...seasonLine(w).map(([label, value]) => h('div', {}, h('small', {}, label), h('b', {}, String(value))))),
     h('div', { className: 'dcols' },
-      h('div', {}, h('h3', {}, '오늘'), list, h('h3', {}, '몸 상태'), ...status, chipRow(roleChips(shownRole(w) ?? {}))),
+      h('div', {}, myTeam ? h('div', { className: 'myteam' }, myTeam) : null, h('h3', {}, '오늘'), list, h('h3', {}, '몸 상태'), ...status, chipRow(roleChips(shownRole(w) ?? {}))),
       h('div', {}, panel,
         !agenda && !invitePending(w) && ctx.ui.message ? retryOpen(ctx) : null,
         reminder,
