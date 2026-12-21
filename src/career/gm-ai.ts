@@ -1,3 +1,4 @@
+import { moveOf } from './front-move'
 import { merit } from './perf'
 import { createRng, hashSeed } from '../sim/rng'
 import { TEAMS } from '../data/teams'
@@ -11,12 +12,20 @@ import { isPitcher, clubKey, worldRng, type World } from './world'
 import { byId } from '../util'
 
 
+/** 구단 프런트 성향이 바꾼 콜업·교체 마진과 DFA 마진 */
+export function gmMargins(world: World, teamId: string): { swap: number; dfa: number; protect: number } {
+  const mv = moveOf(world, teamId)
+  return { swap: GM_SWAP_MARGIN * mv.swap, dfa: GM_DFA_MARGIN * mv.dfa, protect: mv.protect }
+}
+
 /** 모든 구단의 2주 점검: AAA에 확실히 더 나은 선수가 있으면 MLB 선수와 맞바꾸거나(강등 불가·옵션 0이면) DFA한다. 구단당 최대 2건. */
 export function runGmCheck(world: World): { promoted: string[]; demoted: string[]; dfa: string[] } {
   const out = { promoted: [] as string[], demoted: [] as string[], dfa: [] as string[] }
   const ov = (id: string) => merit(world, id, 'MLB') // MLB 자리를 두고 견준다
   const free = (id: string) => id !== world.me.playerId && !world.waivers.some(w => w.id === id) && world.status[id].il === null
   for (const t of [...TEAMS].sort((a, b) => byId(a.id, b.id))) {
+    const { swap, dfa: dfaMargin, protect } = gmMargins(world, t.id)
+    const dfaFor = (id: string) => dfaMargin * (1 + protect * Math.min(1, salaryOf(world, id) / 100_000) * 0.5) // 연봉이 높은 선수는 쉽게 못 내린다(스몰마켓형)
     const mlbClub = world.clubs[clubKey(t.id, 'MLB')], aaaClub = world.clubs[clubKey(t.id, 'AAA')]
     const bestAaa = (pred: (id: string) => boolean) => aaaClub.filter(id => free(id) && world.status[id].injury === null && recallWait(world, id) === 0 && pred(id))
       .reduce<string | null>((a, b) => (!a || ov(b) > ov(a) || (ov(b) === ov(a) && b < a) ? b : a), null)
@@ -28,17 +37,17 @@ export function runGmCheck(world: World): { promoted: string[]; demoted: string[
       if (n >= 2) break
       const pos = world.players[m].position
       const c = bestAaa(id => (pos === 'P' ? isPitcher(world, id) : world.players[id].position === pos))
-      if (!c || ov(c) < ov(m) + GM_SWAP_MARGIN) continue
+      if (!c || ov(c) < ov(m) + swap) continue
       const st = world.status[m]
       if (st.rule5) {
-        if (ov(c) >= ov(m) + GM_SWAP_MARGIN + RULE5_MARGIN && returnRule5(world, m)) n++
+        if (ov(c) >= ov(m) + swap + RULE5_MARGIN && returnRule5(world, m)) n++
         continue
       }
       const veteran = mayRefuse(st)
       if (!veteran && optionsLeft(st) > 0 && !optionLimitReached(world, m)) {
         exchangeMlbAaa(world, t.id, m, c); out.promoted.push(c); out.demoted.push(m)
-      } else if (veteran ? badlyPlaying(world, m) || ((optionsLeft(st) <= 0 || optionLimitReached(world, m)) && ov(c) >= ov(m) + GM_DFA_MARGIN)
-        : (optionsLeft(st) <= 0 || optionLimitReached(world, m)) && ov(c) >= ov(m) + GM_DFA_MARGIN) {
+      } else if (veteran ? badlyPlaying(world, m) || ((optionsLeft(st) <= 0 || optionLimitReached(world, m)) && ov(c) >= ov(m) + dfaFor(m))
+        : (optionsLeft(st) <= 0 || optionLimitReached(world, m)) && ov(c) >= ov(m) + dfaFor(m)) {
         out.promoted.push(dfa(world, t.id, m).replacement); out.dfa.push(m)
       } else continue
       n++

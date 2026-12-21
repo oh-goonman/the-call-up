@@ -6,7 +6,11 @@ import { levelPerfBonus, trustBonus } from '../../src/career/perf'
 import { clubKey, emptyStat, type World } from '../../src/career/world'
 import { overall } from '../../src/career/overall'
 import type { Level } from '../../src/data/teams'
+import { FRONT_MOVE } from '../../src/career/front-move'
 import { newWorld, pitcherInput, playedLog } from './fixtures'
+
+// 이 시험은 최소 경기 수 자체를 확인하므로 프런트 성향 배수를 없앤다(성향별 차이는 front-move.test.ts에서 본다)
+for (const p of Object.values(FRONT_MOVE)) Object.assign(p, { swap: 1, dfa: 1, games: 1, mlb: 1, idle: 1, promote: 0, patience: 0, protect: 0 })
 
 const move = (w: World, m: 'promote' | 'demote') => { const before = w.me.level; applyFront(w, m, '', () => {}); return w.me.level !== before }
 const setAll = (w: World, id: string, v: number) => { const p = w.players[id]; for (const r of [p.bat, p.pitch]) if (r) for (const k of Object.keys(r)) (r as unknown as Record<string, number>)[k] = v }

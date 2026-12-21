@@ -23,7 +23,8 @@ export type LineupCtx = {
   starters: PitcherBrief[]; starterId: string; relievers: PitcherBrief[]
   npcTeam?: string // 대표팀 감독에게 물을 때(intl-<국적>)
 }
-export type FrontContext = { player: Player; level: Level; perfBonus: number; age: number; canTrade: boolean; day?: number }
+/** move: 그 구단 프런트 성향이 바꾼 기준(promote는 승격 점수 문턱을 낮추는 값, patience는 강등 전에 기다리는 정도를 늘리는 값) */
+export type FrontContext = { player: Player; level: Level; perfBonus: number; age: number; canTrade: boolean; day?: number; move?: { promote: number; patience: number } }
 export type NegotiateCtx = { teamId: string; kind: Talk['kind']; round: number; demand: Terms; cap: Terms; trust: number }
 /** NPC가 맡는 결정. 계획 3에서 LLM 구현이 같은 인터페이스로 들어오고, 실패하면 ruleDecisions로 돌아간다. */
 export type Decisions = {
@@ -121,11 +122,11 @@ export const ruleDecisions: Decisions = {
     const n = midpointDays(injury)
     return { recoveryDays: n, line: lines.medical(injury.name, n, day) }
   },
-  async front({ player, level, perfBonus, age, day = 0 }) {
+  async front({ player, level, perfBonus, age, day = 0, move }) {
     const score = overall(player) + perfBonus
     const i = LEVELS.indexOf(level)
-    if (level !== 'MLB' && score + EPS >= LEVEL_MEAN[LEVELS[i + 1]] - 2) return { move: 'promote', line: lines.front('promote', day) }
-    const patience = age <= 23 ? 11 : age >= 33 ? 5 : 8 // 유망주는 기다려 주고 베테랑은 빨리 판단한다
+    if (level !== 'MLB' && score + EPS >= LEVEL_MEAN[LEVELS[i + 1]] - 2 - (move?.promote ?? 0)) return { move: 'promote', line: lines.front('promote', day) }
+    const patience = (age <= 23 ? 11 : age >= 33 ? 5 : 8) + (move?.patience ?? 0) // 유망주는 기다려 주고 베테랑은 빨리 판단한다
     if (level !== 'ROK' && score + EPS < LEVEL_MEAN[level] - patience) return { move: 'demote', line: lines.front('demote', day) }
     return { move: 'hold', line: lines.front('hold', day) }
   },

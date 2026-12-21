@@ -41,6 +41,7 @@ import { eventGame, eventSide, inEvent } from './event-day'
 import { coachTalks, longSlump, managerTalks, mediaTalks, openTalks, penTalk } from './talks'
 import { rehabDown, withRehab } from './rehab'
 import { ensurePen } from './pen'
+import { moveOf } from './front-move'
 import { AGENT_EXTEND_DAY, AUTO_REST_FATIGUE, CBT_HARD_OVER_K, DRAFT_LOTTERY_PICKS, CBT_THRESHOLD_K, GM_INTERVAL_DAYS, IL_LONG_DAYS, POSITION_KO, SEPTEMBER } from './rules'
 import { dateOfDay, weatherFor, type ScheduledGame } from './schedule'
 import { addPopularity } from './style'
@@ -248,7 +249,7 @@ async function frontCheck(world: World, decisions: Decisions, free: boolean, not
   const me = world.me, player = () => world.players[me.playerId], status = () => world.status[me.playerId]
   if (world.phase === 'season' && !free && world.dayIndex > 0 && world.dayIndex % GM_INTERVAL_DAYS === 0 && !status().il && !world.waivers.some(w => w.id === me.playerId)) {
     const p = player()
-    const r = await decisions.front({ player: p, level: me.level, perfBonus: moveBonus(world), age: p.age, canTrade: canTradeMe(world), day: world.year + world.dayIndex })
+    const r = await decisions.front({ player: p, level: me.level, perfBonus: moveBonus(world), age: p.age, canTrade: canTradeMe(world), day: world.year + world.dayIndex, move: moveOf(world, me.teamId) })
     applyFront(world, r.move === 'trade' && !frontTradeAllowed(world) ? 'hold' : r.move, r.line, (kind, text, from, veto, official) => {
       note(kind, text, from, veto, official)
       if (from !== 'front' || (kind !== 'promotion' && kind !== 'demotion' && kind !== 'dfa')) return
