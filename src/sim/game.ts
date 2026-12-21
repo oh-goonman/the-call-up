@@ -109,6 +109,7 @@ const PINCH_MARGIN = 5
 const WORN = [0, 2, 5]
 /** 롱릴리프·스윙맨은 구원이어도 이만큼 던진다(다른 구원은 30구) */
 const BULK_PITCHES = 60
+const PITCH_EXTEND = 5, PITCH_THIRD = 14
 /** 마지막 이닝에 선발이 이만큼 던졌으면 이닝 시작에 마무리로 바꾼다(구원 투수는 투구 수와 상관없이 바꾼다) */
 const CLOSER_STARTER_PITCHES = 75
 /** 3타자 규칙: 투수는 이만큼 상대하거나 그 이닝을 끝내야 바꿀 수 있다(부상은 예외) */
@@ -225,7 +226,10 @@ class GameSim {
   level(rating: number): number { return clamp(rating + this.shift, 0, 100) }
   legs(rating: number): number { return clamp(rating + this.shift * 0.6, 0, 100) } // 체력은 덜 맞춘다: 마이너 선발 이닝이 늘지 않게
   pitchLimit(s: Side): number {
-    const limit = s.isStarter ? Math.min(s.plan.starterPitchLimit, 110, 50 + this.legs(s.pitcher.pitch!.stamina) * 0.9) * this.starterScale : this.bulk(s) ? BULK_PITCHES : 30
+    const base = s.isStarter ? Math.min(s.plan.starterPitchLimit, 110, 50 + this.legs(s.pitcher.pitch!.stamina) * 0.9) * this.starterScale : this.bulk(s) ? BULK_PITCHES : 30
+    // 전통 감독은 잘 던지면(무실점) 더 끌고 가고, 현대 감독은 세 번째 타순에서 점수를 내주기 시작하면 일찍 내린다
+    const era = s.isStarter ? s.plan.era : undefined, bf = this.pl(s.pitcher).bf
+    const limit = base + (era === 'classic' && s.pitcherRuns === 0 ? PITCH_EXTEND : 0) - (era === 'analytic' && bf >= 18 && s.pitcherRuns >= 2 ? PITCH_THIRD : 0)
     return Math.min(limit, this.input.pitchMax ?? limit)
   }
   bulk(s: Side): boolean { const r = s.plan.roles?.[s.pitcher.id]; return r === 'long' || r === 'swing' }

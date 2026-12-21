@@ -158,7 +158,7 @@ test('계획: 검증을 통과하면 그대로, 아니면 기본 계획', () => 
   const order = side.lineup.map(s => s.player.id).reverse()
   expect(applyManagerCall(w, side, 0, call({ plan: { ...side.plan, stealAggression: 90 } })).plan.stealAggression).toBe(90)
   const bad = applyManagerCall(w, side, 0, call({ plan: { ...side.plan, starterPitchLimit: 200 }, order }))
-  expect(bad.plan.starterPitchLimit).toBe(93)
+  expect(bad.plan.starterPitchLimit).toBe(side.plan.starterPitchLimit)
   expect(bad.lineup.map(s => s.player.id)).toEqual(order)
 })
 test('playDay: 감독 결정은 내 팀 경기에만 적용되고, 빈 결정은 결과가 같다', () => {

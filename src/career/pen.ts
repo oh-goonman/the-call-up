@@ -4,6 +4,7 @@ import { openerInclined, rotationOf } from './lineup'
 import { perfBonus } from './perf'
 import { PEN, ROTATION_SIZE } from './rules'
 import { absDay } from './form'
+import { managerOf } from './staff'
 import { clubKey, isPitcher, type ClubKey, type PenRole, type World } from './world'
 
 /** 보직별로 능력치를 보는 비중(합 1). 원포인트·오프너는 체력을 거의 보지 않고, 스윙맨·롱릴리프는 체력이 중심이다 */
@@ -51,14 +52,16 @@ export function assignPen(world: World, key: ClubKey, prev: Record<string, PenRo
   }
   // 오프너는 선발이 모자라거나 감독 성향이 그럴 때만 쓴다
   const opener = n >= PEN.openerMinRelievers && (rotation.size < ROTATION_SIZE || openerInclined(world, team))
+  const era = managerOf(world, team).style.pitching
+  const roleful = era !== 'classic' // 전통 감독은 마무리·롱릴리프 말고는 중간계투로 쓴다
   take('closer', 1)
-  take('setup', Math.min(2, Math.max(0, n - 1)))
+  if (roleful) take('setup', Math.min(2, Math.max(0, n - 1)))
   if (opener) take('opener', 1)
-  if (n >= 6) take('swing', 1)
+  if (roleful && n >= 6) take('swing', 1)
   if (n >= 5) take('long', 1)
-  if (n >= 7) take('oneout', 1)
-  if (n >= 8) take('chase', 1)
-  if (n >= 9) take('mopup', 1, true) // 불펜이 8명이면 중간계투를 남기고, 큰 점수차는 롱릴리프·스윙맨이 받는다
+  if (roleful && n >= 7) take('oneout', 1)
+  if (roleful && n >= 8) take('chase', 1)
+  if (roleful && n >= 9) take('mopup', 1, true) // 불펜이 8명이면 중간계투를 남기고, 큰 점수차는 롱릴리프·스윙맨이 받는다
   for (const p of left) roles[p.id] = 'middle'
   return roles
 }

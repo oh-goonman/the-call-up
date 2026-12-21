@@ -11,6 +11,7 @@ import { levelOf, perfBonus, recentBonus, merit } from './perf'
 import { activeRole, type Role } from './role'
 import { hitterValue, pitcherValue } from './overall'
 import { ensurePen } from './pen'
+import { managerOf, type Era } from './staff'
 import { orderToday, storedOrder } from './batting-order'
 import { PEN, BACKUP_GAP, DECLINED_BENCH_EVERY, GAME_SKILL_CAP, REPS_EVERY, ROTATION_SIZE, TRUST_BONUS_MAX, LINEUP_FORM_WEIGHT, REST, REST_PLAN } from './rules'
 import { clubKey, type ClubKey, type PenRole, type UsageMod, type World } from './world'
@@ -19,6 +20,7 @@ import { isObj } from '../util'
 export const REST_FATIGUE = 90
 const FILL_ORDER: FieldPosition[] = ['C', 'SS', 'CF', '2B', '3B', 'RF', 'LF', '1B']
 const BULLPEN_MAX = 9
+const STARTER_LIMIT: Record<Era, number> = { classic: 100, specialist: 93, analytic: 86 } // 감독 성향별 선발 기준 투구 수(평균 93)
 
 const maxBy = <T>(xs: T[], f: (x: T) => number): T => xs.reduce((a, b) => (f(b) > f(a) ? b : a))
 const sortBy = <T>(xs: T[], f: (x: T) => number): T[] => [...xs].sort((a, b) => f(b) - f(a))
@@ -132,7 +134,7 @@ export const preparedForB2b = (world: World, day: number): boolean => {
 }
 
 /** 오프너를 쓰는 감독 성향의 구단인가(시드로 정해진다) */
-export const openerInclined = (world: World, team: string): boolean => createRng(hashSeed(world.seed, 'opener', team)).next() < PEN.openerP
+export const openerInclined = (world: World, team: string): boolean => managerOf(world, team).style.pitching === 'analytic' && createRng(hashSeed(world.seed, 'opener', team)).next() < PEN.openerP * 3 // 현대 감독만 오프너를 쓴다(리그 전체 비율은 그대로)
 
 /** 이 명단(클럽)의 주간 불펜 보직. 아직 정해지지 않았거나 다른 명단이면 undefined */
 function penRolesOf(world: World, ids: string[]): Record<string, PenRole> | undefined {
@@ -291,7 +293,8 @@ export function buildSideFrom(world: World, ids: string[], teamId: string, day: 
   if (myPen && !bullpen.includes(myPen)) bullpen[BULLPEN_MAX - 1] = myPen // 불펜으로 보냈거나 기회를 주기로 했거나 연투를 대비하기로 했으면 정원에서 밀리지 않는다
 
   const plan0 = defaultPlan({ lineupIds: lineup.map(s => s.player.id), benchIds: bench.map(p => p.id), availableRelieverIds: bullpen.map(p => p.id) }, players)
-  const plan = roles ? withRoles(plan0, roles, bullpen.map(p => p.id), useOpener ? starter.id : undefined) : plan0
+  const era = managerOf(world, teamId).style.pitching
+  const plan = { ...(roles ? withRoles(plan0, roles, bullpen.map(p => p.id), useOpener ? starter.id : undefined) : plan0), starterPitchLimit: STARTER_LIMIT[era], era }
   return { teamId, lineup, bench, startingPitcher: starter, bullpen, plan: withPenRole(plan, myId, use.penRole, bullpen.map(p => p.id)) }
 }
 
@@ -398,8 +401,8 @@ export function applyManagerCall(world: World, side: TeamGameSide, day: number, 
   const players = new Map([...lineup.map(s => s.player), ...bench, ...side.bullpen].map(p => [p.id, p]))
   const called = validatePlan(trimPlan(call.plan, roster), roster)
   const kept = side.plan.roles // 규칙으로 짠 보직. LLM 계획에 적힌 마무리·필승조·롱릴리프가 있으면 그쪽이 이긴다
-  const base: GamePlan = called ? { ...called, ...(kept && { roles: rolesFromPlan(called, kept, roster.availableRelieverIds) }), ...(side.plan.openerId && { openerId: side.plan.openerId }) }
-    : kept ? { ...defaultPlan(roster, players), roles: kept, closerId: side.plan.closerId, setupIds: side.plan.setupIds, longReliefIds: side.plan.longReliefIds, ...(side.plan.openerId && { openerId: side.plan.openerId }) }
+  const base: GamePlan = called ? { ...called, ...(kept && { roles: rolesFromPlan(called, kept, roster.availableRelieverIds) }), ...(side.plan.openerId && { openerId: side.plan.openerId }), ...(side.plan.era && { era: side.plan.era }) }
+    : kept ? { ...defaultPlan(roster, players), roles: kept, closerId: side.plan.closerId, setupIds: side.plan.setupIds, longReliefIds: side.plan.longReliefIds, ...(side.plan.openerId && { openerId: side.plan.openerId }), ...(side.plan.era && { era: side.plan.era, starterPitchLimit: side.plan.starterPitchLimit }) }
     : defaultPlan(roster, players)
   const next = { ...side, lineup, bench, startingPitcher, plan: withPenRole(base, myId, use.penRole, roster.availableRelieverIds) }
   const reordered = reorderLineup(next, call.order)
