@@ -241,6 +241,7 @@ export type World = {
   lg?: Partial<Record<Level, Baseline>>    // 올 시즌 레벨별 평균(하루가 끝날 때 갱신)
   lgPast?: Record<number, Partial<Record<Level, Baseline>>>
   prev?: Record<string, number>            // 지난 시즌 성적 점수
+  order?: Record<ClubKey, { year: number; day: number; ids: string[] }>   // 클럽별 이번 주 타순(1~9번 선수 id)
   pen?: Record<ClubKey, PenState>          // 클럽별 불펜 보직(예전 저장에는 없고 시즌 첫날에 채운다)
   fronts?: Record<string, Front>             // 구단별 프런트 성향(처음 부를 때 만든다)
   managers?: Record<string, Manager>       // 구단별 감독 성향
@@ -445,7 +446,7 @@ export function createWorld(input: { seed: number; me: MyPlayerInput; teamId?: s
       metTeam: team.id, peak: level, agent, talks: [], entry, earningsK: Math.round(entry.bonusK * (1 - agent.feePct / 100)), payments: [], seasonContract: null, extensionAsked: 0,
         freeAgent: absent, choice: null,
     },
-    draftOrder, freeAgents: [], waivers: [], npcs: {}, postseason: null, allStars: null, lastAwards: null, extraPicks: [], cbtPenalty: [], qoK: 0, news: [], openingTeam: {}, pen: {}, fronts: {}, managers: {}, managerPool: [], // 여기 두어야 저장을 열어도 키 순서가 같다
+    draftOrder, freeAgents: [], waivers: [], npcs: {}, postseason: null, allStars: null, lastAwards: null, extraPicks: [], cbtPenalty: [], qoK: 0, news: [], openingTeam: {}, pen: {}, order: {}, fronts: {}, managers: {}, managerPool: [], // 여기 두어야 저장을 열어도 키 순서가 같다
     calendar: 3, schedule: buildSchedule(createRng(scheduleSeed), 3, 2027),
   }
   if (!absent) announceEntry(world)

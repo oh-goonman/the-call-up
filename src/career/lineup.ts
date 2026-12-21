@@ -11,6 +11,7 @@ import { levelOf, perfBonus, recentBonus, merit } from './perf'
 import { activeRole, type Role } from './role'
 import { hitterValue, pitcherValue } from './overall'
 import { ensurePen } from './pen'
+import { orderToday, storedOrder } from './batting-order'
 import { PEN, BACKUP_GAP, DECLINED_BENCH_EVERY, GAME_SKILL_CAP, REPS_EVERY, ROTATION_SIZE, TRUST_BONUS_MAX, LINEUP_FORM_WEIGHT, REST, REST_PLAN } from './rules'
 import { clubKey, type ClubKey, type PenRole, type UsageMod, type World } from './world'
 import { isObj } from '../util'
@@ -257,9 +258,7 @@ export function buildSideFrom(world: World, ids: string[], teamId: string, day: 
     out.player = must
   }
 
-  const lead = maxBy(placed, s => s.player.bat.contact + s.player.bat.eye + s.player.bat.speed)
-  const rest = sortBy(placed.filter(s => s !== lead), s => hitterValue(s.player))
-  const batting = [lead, rest[1], rest[0], ...rest.slice(2)]
+  const batting = orderToday(world, teamId, placed, storedOrder(world, ids), p => LINEUP_FORM_WEIGHT * (p.id !== myId ? 0 : recentBonus(world))) // 감독 성향의 타순: 저장된 주간 타순에 오늘 나오는 선수를 세운다
   const lineup = moveTo(batting, myId, batting.findIndex(s => s.player.id === myId) + use.delta)
   const used = new Set(lineup.map(s => s.player.id))
   const bench = healthy.filter(p => !used.has(p.id) && !tired.has(p)) // 쉬는 선수는 대타로도 내지 않는다

@@ -1,3 +1,4 @@
+import { ensureOrder } from './batting-order'
 import type { PitchRating, Player } from '../sim/types'
 import { openerInclined, rotationOf } from './lineup'
 import { perfBonus } from './perf'
@@ -74,6 +75,7 @@ export function refreshPen(world: World): void {
 /** 시즌 중 그 주의 보직이 정해져 있게 한다. 아침 일정이 라인업을 먼저 짜는 날에도 하루 진행과 같은 보직을 쓰도록, 라인업을 짜기 전에도 부른다 */
 export function ensurePen(world: World): void {
   if (world.phase !== 'season') return
+  ensureOrder(world) // 타순도 같은 때에 다시 정한다
   const first = Object.values(world.pen ?? {})[0]
   if (!first || first.year !== world.year || (world.dayIndex % PEN.days === 0 && first.day !== world.dayIndex)) refreshPen(world)
 }
