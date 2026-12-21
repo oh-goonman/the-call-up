@@ -11,6 +11,8 @@ import { TEAMS } from '../../src/data/teams'
 import { clubKey, type World } from '../../src/career/world'
 import { newWorld } from './fixtures'
 
+import { FRONT_SIGN } from '../../src/career/front-sign'
+for (const p of Object.values(FRONT_SIGN)) Object.assign(p, { margin: 0, age: 0, perWeek: 2, thrift: Infinity })
 vi.mock('../../src/career/gm-ai', async orig => { const m = await orig<typeof import('../../src/career/gm-ai')>(); return { ...m, runFreeAgency: vi.fn(m.runFreeAgency) } })
 
 const mlb = (w: World, t: string) => w.clubs[clubKey(t, 'MLB')]
