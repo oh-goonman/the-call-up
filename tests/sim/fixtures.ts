@@ -11,7 +11,7 @@ const LINEUP_POS = ['C', '1B', '2B', '3B', 'SS', 'LF', 'CF', 'RF', 'DH'] as cons
 const BENCH_POS = ['C', 'SS', 'CF', '2B', '3B', 'LF'] as const
 
 export function makeSide(rng: Rng, teamId: string, opts: { bullpen?: number; bench?: number; mean?: number } = {}): TeamGameSide {
-  const gen = (position: Player['position']) => generatePlayer(rng, { level: 'MLB', position, mean: opts.mean })
+  const gen = (position: Player['position']) => ({ ...generatePlayer(rng, { level: 'MLB', position, mean: opts.mean }), bats: 'S' as const }) // 스위치로 두어 좌우 상성이 비교 시험을 흔들지 않게 한다
   const lineup: LineupSpot[] = LINEUP_POS.map(position => ({ player: gen(position), position }))
   const bench = Array.from({ length: opts.bench ?? 4 }, (_, i) => gen(BENCH_POS[i % BENCH_POS.length]))
   const startingPitcher = gen('P')
@@ -67,7 +67,7 @@ export function styledBatter(s1: BatterStyles['s1']): Player {
   const base = generatePlayer(createRng(11), { level: 'MLB', position: '1B', mean: 50 })
   const alloc = BATTER_STYLES.s1[s1].ratings ?? {}
   const bat = Object.fromEntries(Object.keys(base.bat).map(k => [k, 50 + (alloc[k as keyof typeof alloc] ?? 0)])) as Player['bat']
-  return { ...base, bat, batStyles: { s1, s2: 'guess', s3: 'calm' }, dist: { ...BASE_DIST, ...BATTER_STYLES.s1[s1].dist } }
+  return { ...base, bats: 'S', bat, batStyles: { s1, s2: 'guess', s3: 'calm' }, dist: { ...BASE_DIST, ...BATTER_STYLES.s1[s1].dist } }
 }
 
 export function styledPitcher(s1: PitcherStyles['s1']): Player {

@@ -1,3 +1,4 @@
+import { platoonDelta } from './platoon'
 import type { Rng } from './rng'
 import type { BattedBallType, BatRating, PitchRating, PitcherStyles, Player, Quality } from './types'
 import { BATTER_STYLES, PITCHER_STYLES, type PaMods } from './styles'
@@ -49,7 +50,7 @@ function styleMods(ctx: PaContext) {
   if (finisher) list.push(finisher)
 
   const mult = (key: Exclude<keyof PaMods, 'ratingDelta'>) => list.reduce((m, x) => m * (x[key] ?? 1), 1)
-  const batterDelta = (ctx.batterBoost ?? 0) + (BATTER_STYLES.s2[b.s2].pa?.ratingDelta ?? 0) + (bClutch?.ratingDelta ?? 0) + (pClutch?.ratingDelta ?? 0) // 심리전은 타자에게
+  const batterDelta = (ctx.batterBoost ?? 0) + platoonDelta(ctx.batter, ctx.pitcher) + (BATTER_STYLES.s2[b.s2].pa?.ratingDelta ?? 0) + (bClutch?.ratingDelta ?? 0) + (pClutch?.ratingDelta ?? 0) // 심리전은 타자에게
   const pitcherDelta = (ctx.pitcherBoost ?? 0) + (PITCHER_STYLES.s2[p.s2].pa?.ratingDelta ?? 0) + (ctx.postseason && p.s2 === 'maxEffort' ? 3 : 0)
   return { mult, batterDelta, pitcherDelta }
 }
