@@ -408,10 +408,11 @@
       @media (min-width: 900px) {
         /* 메뉴는 창 높이를 채우고, 상단 줄과 본문은 오른쪽 칸에 쌓는다 */
         #app:has(> nav) { display: grid; grid-template-columns: 200px minmax(0, 1fr); grid-template-rows: auto auto 1fr; min-height: 100vh }
-        #app > nav { grid-column: 1; grid-row: 1 / -1 }
+        /* 메뉴는 창에 고정한다. 화면 안내 상자 때문에 페이지가 스크롤돼도 메뉴가 같이 올라가거나 위 칸과 겹치지 않는다 */
+        #app > nav { grid-column: 1; grid-row: 1 / -1; position: fixed; top: 0; left: 0; width: 200px; height: 100vh; overflow-y: auto; box-sizing: border-box }
         #app:has(> nav) > :not(nav) { grid-column: 2 }
         nav { flex-direction: column; flex-wrap: nowrap; justify-content: flex-start }
-        nav .me { flex: none; flex-direction: column; gap: 0; position: sticky; top: 0 }
+        nav .me { flex: none; flex-direction: column; gap: 0 }
         nav .tab { flex: none; text-align: left; padding: 8px 12px; border: 0; border-left: 4px solid transparent }
         nav .title { flex: none }
         #app:has(> nav.intro) { grid-template-columns: 200px minmax(0, 1fr) }
