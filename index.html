@@ -388,6 +388,11 @@
       /* 고정 상자가 있는 화면은 여백을 붙이면 페이지째 밀린다. 높이는 그대로 두고 상자 안쪽에 여백을 둬 끝 줄이 안내 창 위로 올라오게 한다 */
       body:has(.tour):has(main.roster, main.market) { padding-bottom: 0 }
       body:has(.tour) :is(main.roster, main.market) .pane > .scroll { padding-bottom: 230px }
+      /* 데스크톱: 페이지를 늘리지 않는다. 본문을 안내 상자 위까지로 제한하고 넘치면 본문 안에서 스크롤한다 */
+      @media (min-width: 900px) {
+        body:has(.tour) { padding-bottom: 0 }
+        body:has(.tour) #app > main:not(.roster, .market) { max-height: calc(100vh - 250px); overflow-y: auto }
+      }
       .numgrid button { padding: 6px 0 }
       .numgrid button.on { background: var(--blue-600); border-color: var(--blue-600); color: #fff; font-weight: 700 }
       .numgrid button[aria-disabled=true] { opacity: .4; cursor: not-allowed }
