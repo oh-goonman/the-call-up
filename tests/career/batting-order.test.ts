@@ -1,4 +1,5 @@
-import { assignOrder, ensureOrder, slotScore } from '../../src/career/batting-order'
+import { replaceManager } from '../../src/career/manager-review'
+import { GUT, gut, assignOrder, ensureOrder, orderToday, slotScore } from '../../src/career/batting-order'
 import { hitterValue } from '../../src/career/overall'
 import type { Era } from '../../src/career/staff'
 import { newWorld } from './fixtures'
@@ -30,4 +31,22 @@ test('주간 타순은 같은 주에는 그대로이고 새 주에는 다시 정
   const key = clubKey('NYY', 'MLB'), first = structuredClone(w.order![key])
   w.dayIndex = 10; ensureOrder(w); expect(w.order![key]).toEqual(first)
   w.dayIndex = 14; ensureOrder(w); expect(w.order![key].day).toBe(14); expect(w.order![key].ids).toHaveLength(9)
+})
+
+test('깊은 부진은 인내심이 낮은 감독이 주중에 그 칸에서 내리고, 얕은 부진은 그대로 둔다', () => {
+  const w = newWorld(1); w.phase = 'season'; w.dayIndex = 7; ensureOrder(w)
+  const key = clubKey('NYY', 'MLB'), stored = w.order![key].ids, spots = stored.map(id => ({ player: w.players[id] }))
+  const era = w.managers?.NYY?.style.order
+  expect(era).toBeDefined()
+  const first = () => orderToday(w, 'NYY', spots, stored, () => 0).map(s => s.player.id)
+  const base = first()
+  w.status[base[0]].form = -1; expect(first()).toEqual(base) // 얕은 부진
+  w.status[base[0]].form = -5; expect(first()[0]).not.toBe(base[0]) // 어느 감독이든 견디지 못하는 부진
+})
+
+test('감독의 호불호는 같은 감독과 선수에게는 늘 같고, 감독이 바뀌면 달라진다', () => {
+  const w = newWorld(1), id = hitters(w)[0].id, g = gut(w, 'NYY', id)
+  expect(gut(w, 'NYY', id)).toBe(g); expect(Math.abs(g)).toBeLessThanOrEqual(GUT)
+  const others = hitters(w).map(p => gut(w, 'NYY', p.id)); expect(new Set(others).size).toBeGreaterThan(1)
+  replaceManager(w, 'NYY'); expect(gut(w, 'NYY', id)).not.toBe(g)
 })

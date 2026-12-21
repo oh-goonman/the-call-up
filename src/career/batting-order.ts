@@ -4,6 +4,7 @@ import type { FieldPosition, Player } from '../sim/types'
 import { hitterValue } from './overall'
 import { perfBonus } from './perf'
 import { persona } from './form'
+import { createRng, hashSeed } from '../sim/rng'
 import { LINEUP_FORM_WEIGHT } from './rules'
 import { managerOf, type Era } from './staff'
 import type { ClubKey, World } from './world'
@@ -14,6 +15,8 @@ import type { ClubKey, World } from './world'
  * 매주 모든 클럽의 타순을 다시 정해 world.order에 저장하고, 그날 나오는 선수는 저장된 순서대로 세운다.
  */
 export const ORDER_DAYS = 7
+export const GUT = 3                // 감독마다 선수에게 갖는 호불호의 크기(점수)
+const SLUMP_MIN = 2.5, SLUMP_SPAN = 2 // 타격감이 이만큼 나빠야(−5~5) 감독이 주중에 타순을 바꾼다: 인내심이 낮을수록 빨리 바꾼다
 const SLOTS = 9
 
 /** 그 칸에서 이 타자의 점수 */
@@ -73,6 +76,10 @@ export function assignOrder(era: Era, players: Player[], extra: (p: Player, slot
   return out.filter((p): p is Player => !!p)
 }
 
+/** 감독 개인의 호불호: 이 감독이 이 선수에게 갖는 변덕(−GUT~GUT). 감독과 선수가 같으면 늘 같다 */
+export const gut = (world: World, teamId: string, id: string): number =>
+  (createRng(hashSeed(world.seed, 'gut', teamId, managerOf(world, teamId).n, id)).next() * 2 - 1) * GUT
+
 /** 지난주 같은 칸을 맡았으면 주는 가산점: 고집이 센 감독일수록 크다 */
 const stickBonus = (world: World, teamId: string, prev: string[] | undefined) => {
   const firm = persona(world, 'manager', teamId).firm
@@ -105,7 +112,7 @@ export function refreshOrder(world: World): void {
     const era = managerOf(world, teamId).style.order
     const extra = stickBonus(world, teamId, ord[key]?.ids)
     const form = (p: Player) => LINEUP_FORM_WEIGHT * perfBonus(world, p.id, level)
-    ord[key] = { year: world.year, day: world.dayIndex, ids: assignOrder(era, players, (p, s) => form(p) + extra(p, s)).map(p => p.id) }
+    ord[key] = { year: world.year, day: world.dayIndex, ids: assignOrder(era, players, (p, s) => form(p) + extra(p, s) + gut(world, teamId, p.id)).map(p => p.id) }
   }
 }
 
@@ -128,8 +135,13 @@ export function storedOrder(world: World, ids: string[]): string[] | undefined {
  */
 export function orderToday<T extends { player: Player }>(world: World, teamId: string, spots: T[], stored: string[] | undefined, form: (p: Player) => number): T[] {
   const era = managerOf(world, teamId).style.order
+  const limit = SLUMP_MIN + SLUMP_SPAN * persona(world, 'manager', teamId).patience
+  const slump = (p: Player) => (world.status[p.id].form ?? 0) <= -limit // 인내심을 넘는 부진: 주중이라도 그 칸에서 내린다
   const fixed: (Player | undefined)[] = []
   stored?.forEach((id, i) => { const s = spots.find(x => x.player.id === id); if (s && i < SLOTS) fixed[i] = s.player })
-  const order = assignOrder(era, spots.map(s => s.player), (p) => form(p), fixed)
+  const slumping = fixed.some((p, i) => p && i < 5 && slump(p)) // 상위 타선에 깊은 부진이 있으면 그 칸만 비우지 않고 다시 짠다(저장된 칸은 가산점으로 지킨다)
+  const stick = stickBonus(world, teamId, stored)
+  const adj = (p: Player, slot: number) => form(p) + gut(world, teamId, p.id) + (slump(p) ? (slot <= 5 ? -100 : 0) + 4 * (world.status[p.id].form ?? 0) : 0) + (slumping ? stick(p, slot) : 0)
+  const order = assignOrder(era, spots.map(s => s.player), adj, slumping ? [] : fixed)
   return order.map(p => spots.find(s => s.player === p)!)
 }
