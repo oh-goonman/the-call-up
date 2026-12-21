@@ -2,6 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { stepDay } from '../../src/career/career'
 import { ruleDecisions } from '../../src/career/decisions'
 import { newWorld, nextWeek } from './fixtures'
+import { FRONT_PROSPECT } from '../../src/career/front-prospect'
+for (const p of Object.values(FRONT_PROSPECT)) Object.assign(p, { prospect: 1, protect: 0, lean: 0 })
 
 const calls = vi.hoisted(() => ({ n: 0 }))
 vi.mock('../../src/career/trade', async orig => {

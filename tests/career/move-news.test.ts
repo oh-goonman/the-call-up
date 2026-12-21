@@ -6,6 +6,8 @@ import { dfa, resolveWaivers } from '../../src/career/waivers'
 import { addNews, clubKey, type World } from '../../src/career/world'
 import { teamDisplayName } from '../../src/data/teams'
 import { newWorld } from './fixtures'
+import { FRONT_PROSPECT } from '../../src/career/front-prospect'
+for (const p of Object.values(FRONT_PROSPECT)) Object.assign(p, { prospect: 1, protect: 0, lean: 0 })
 
 const team = (id: string) => teamDisplayName(id, 'MLB')
 const other = (w: World, ...not: string[]) => ['NYY', 'LAD', 'BOS', 'SEA'].find(t => t !== w.me.teamId && !not.includes(t))!

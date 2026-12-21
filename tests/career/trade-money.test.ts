@@ -4,6 +4,8 @@ import { rosterProblems } from '../../src/career/roster'
 import { runTrades } from '../../src/career/trade'
 import { TEAMS } from '../../src/data/teams'
 import { newWorld } from './fixtures'
+import { FRONT_PROSPECT } from '../../src/career/front-prospect'
+for (const p of Object.values(FRONT_PROSPECT)) Object.assign(p, { prospect: 1, protect: 0, lean: 0 })
 
 const offseason = (seed: number) => {
   const w = newWorld(seed); w.phase = 'offseason'; w.offseasonWeek = 4

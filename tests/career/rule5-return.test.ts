@@ -14,6 +14,10 @@ import { claimants } from '../../src/career/waivers'
 import { clubKey, clubOf, type World } from '../../src/career/world'
 import { LEVELS, teamDisplayName, TEAMS, type Level } from '../../src/data/teams'
 import { newWorld, playedLog } from './fixtures'
+import { FRONT_PROSPECT } from '../../src/career/front-prospect'
+import { FRONT_MOVE } from '../../src/career/front-move'
+for (const p of Object.values(FRONT_MOVE)) Object.assign(p, { swap: 1, dfa: 1, games: 1, mlb: 1, idle: 1, promote: 0, patience: 0, protect: 0 })
+for (const p of Object.values(FRONT_PROSPECT)) Object.assign(p, { prospect: 1, protect: 0, lean: 0 })
 
 const ov = (w: World, id: string) => overall(w.players[id])
 const club = (w: World, t: string, lv: Level) => w.clubs[clubKey(t, lv)]

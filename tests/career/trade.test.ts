@@ -8,6 +8,8 @@ import { TRADE_MARGIN, TRADES_PER_CHECK } from '../../src/career/rules'
 import { TEAMS } from '../../src/data/teams'
 import { clubOf, clubKey, type World } from '../../src/career/world'
 import { newWorld } from './fixtures'
+import { FRONT_PROSPECT } from '../../src/career/front-prospect'
+for (const p of Object.values(FRONT_PROSPECT)) Object.assign(p, { prospect: 1, protect: 0, lean: 0 })
 
 const dayOf = (month: number, dom: number) => { for (let i = 0; i < 400; i++) { const d = dateOfDay(i); if (d.month === month && d.dom === dom) return i } throw new Error('no day') }
 const setRecord = (w: World, t: string, wins: number, losses: number) => { Object.assign(w.standings[clubKey(t, 'MLB')], { w: wins, l: losses }) }

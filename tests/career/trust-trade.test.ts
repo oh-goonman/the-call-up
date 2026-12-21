@@ -8,6 +8,8 @@ import { clubKey, type World } from '../../src/career/world'
 import { TEAMS } from '../../src/data/teams'
 import { npcOf } from '../../src/npc/state'
 import { newWorld, playedLog } from './fixtures'
+import { FRONT_PROSPECT } from '../../src/career/front-prospect'
+for (const p of Object.values(FRONT_PROSPECT)) Object.assign(p, { prospect: 1, protect: 0, lean: 0 })
 
 const trust = (w: World) => npcOf(w, 'manager').trust
 /** 지난 시즌 점수만 있는 선수(올 시즌 기록 없음) */

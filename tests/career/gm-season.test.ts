@@ -10,6 +10,8 @@ import { DFA_DAYS, TRADE_DEADLINE } from '../../src/career/rules'
 import { fromJson, toJson } from '../../src/save'
 import { LEVELS, TEAMS } from '../../src/data/teams'
 import { ruleDecisions } from '../../src/career/decisions'
+import { FRONT_PROSPECT } from '../../src/career/front-prospect'
+for (const p of Object.values(FRONT_PROSPECT)) Object.assign(p, { prospect: 1, protect: 0, lean: 0 })
 
 const rest = { kind: 'rest' } as const
 const orgs = (w: World) => TEAMS.map(t => LEVELS.flatMap(l => w.clubs[clubKey(t.id, l)]).sort().join(','))

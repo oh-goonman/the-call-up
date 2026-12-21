@@ -5,6 +5,8 @@ import { RULE5_MARGIN, ROSTER_FORTY } from '../../src/career/rules'
 import { clubKey, clubOf, type World } from '../../src/career/world'
 import { LEVELS, TEAMS } from '../../src/data/teams'
 import { newWorld, clubSize } from './fixtures'
+import { FRONT_PROSPECT } from '../../src/career/front-prospect'
+for (const p of Object.values(FRONT_PROSPECT)) Object.assign(p, { prospect: 1, protect: 0, lean: 0 })
 
 const ov = (w: World, id: string) => overall(w.players[id])
 const teamOf = (w: World, id: string) => clubOf(w, id).split(':')[0]

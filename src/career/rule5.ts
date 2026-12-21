@@ -6,6 +6,7 @@ import { retarget } from './my-contract'
 import { addToForty, bestMinor, canSendDown, removeFromForty } from './roster'
 import { byId } from '../util'
 import { mlbPct } from './standings'
+import { prospectOf } from './front-prospect'
 import { CLAIM_MARGIN, RULE5_YEARS_OLD, RULE5_YEARS_YOUNG, RULE5_YOUNG_AGE } from './rules'
 import { addNews, clubKey, clubOf, offForty, type World } from './world'
 import { refsOf } from './news'
@@ -30,7 +31,7 @@ export function protectProspects(world: World): void {
     const mlb = new Set(world.clubs[clubKey(t.id, 'MLB')])
     for (const id of candidates(world, LEVELS.flatMap(lv => world.clubs[clubKey(t.id, lv)]))) {
       const others = world.forty[t.id].filter(x => !mlb.has(x) && x !== world.me.playerId)
-      if (others.length && merit(world, id, 'MLB') + (id === world.me.playerId ? aflBonus(world) : 0) > Math.min(...others.map(x => merit(world, x, 'MLB')))) addToForty(world, t.id, id)
+      if (others.length && merit(world, id, 'MLB') + (id === world.me.playerId ? aflBonus(world) : 0) + prospectOf(world, t.id).protect > Math.min(...others.map(x => merit(world, x, 'MLB')))) addToForty(world, t.id, id)
     }
   }
 }

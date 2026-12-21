@@ -16,6 +16,7 @@ import { addNews, clubKey, clubOf, worldRng, type TradeSweet, type World } from 
 import { refsOf, type Official } from './news'
 import { byId } from '../util'
 import { mlbPct } from './standings'
+import { prospectOf } from './front-prospect'
 
 const PARTNERS = 3
 const sameKind = (a: Player, b: Player) => (a.position === 'P') === (b.position === 'P') && (a.position === 'P' || a.position === b.position)
@@ -23,7 +24,8 @@ const idle = (world: World, id: string) => !world.waivers.some(w => w.id === id)
 
 export function teamMode(world: World, teamId: string): 'contend' | 'rebuild' {
   const s = world.standings[clubKey(teamId, 'MLB')]
-  return s.w + s.l === 0 || s.w / (s.w + s.l) >= 0.5 ? 'contend' : 'rebuild'
+  const pct = s.w + s.l === 0 ? 0.5 : s.w / (s.w + s.l)
+  return pct + prospectOf(world, teamId).lean >= 0.5 ? 'contend' : 'rebuild' // 프런트 성향이 기준을 옮긴다
 }
 
 /** 트레이드에서 보는 값: 능력치와 성적. 리빌딩 팀은 어린 선수를 더 친다. level은 알면 넘긴다(선수를 찾아다니지 않게) */
@@ -43,7 +45,7 @@ const leaving = (world: World, id: string, teamId: string) => { world.status[id]
 function prospectValue(world: World, teamId: string, id: string, lv: Level): number {
   const p = world.players[id], room = Math.max(0, Math.min(1, (PROSPECT_AGE_END - p.age) / 8))
   const proj = overall(p) + (LEVEL_MEAN.MLB - LEVEL_MEAN[lv]) * room * 0.6
-  return Math.max(0, proj - PROSPECT_BASE) * PROSPECT_WEIGHT * (teamMode(world, teamId) === 'rebuild' ? PICK_REBUILD_MULT : PICK_CONTEND_MULT)
+  return Math.max(0, proj - PROSPECT_BASE) * PROSPECT_WEIGHT * (teamMode(world, teamId) === 'rebuild' ? PICK_REBUILD_MULT : PICK_CONTEND_MULT) * prospectOf(world, teamId).prospect
 }
 
 type Sweet = TradeSweet
