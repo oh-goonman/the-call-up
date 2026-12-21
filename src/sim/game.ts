@@ -107,6 +107,8 @@ const PINCH_MARGIN = 5
 const WORN = [0, 2, 5]
 /** 롱릴리프·스윙맨은 구원이어도 이만큼 던진다(다른 구원은 30구) */
 const BULK_PITCHES = 60
+/** 마지막 이닝에 선발이 이만큼 던졌으면 이닝 시작에 마무리로 바꾼다(구원 투수는 투구 수와 상관없이 바꾼다) */
+const CLOSER_STARTER_PITCHES = 75
 
 type Side = {
   benchPh?: boolean
@@ -242,7 +244,10 @@ class GameSim {
     // 접전 후반에 주자가 둘 이상 나가면 원포인트를 낸다(이미 한 타자 이상 상대한 구원 투수를 바꾼다)
     const oneout = roles && !f.isStarter && done.bf >= 1 && role(f.pitcher) !== 'oneout' && inning >= reg - 2 && Math.abs(lead) <= 1 && runners >= 2
       ? f.bullpen.find(p => role(p) === 'oneout' && !usedPitchers.has(p.id) && this.consec(p) < 2) : undefined
-    const needsChange = f.mustPull || spent || !!oneout || f.pitcherPitches >= this.pitchLimit(f) || (f.isStarter && f.pitcherRuns >= f.plan.starterRunLimit)
+    // 세이브 상황의 마지막 이닝은 깨끗한 이닝 시작(아웃 없고 주자 없음)에 마무리를 올린다
+    const closer = roles && this.h.outs === 0 && runners === 0 && inning >= reg && lead > 0 && lead <= 3 && role(f.pitcher) !== 'closer' && (!f.isStarter || f.pitcherPitches >= CLOSER_STARTER_PITCHES)
+      ? f.bullpen.find(p => role(p) === 'closer' && !usedPitchers.has(p.id) && this.consec(p) < 3) : undefined
+    const needsChange = f.mustPull || spent || !!oneout || !!closer || f.pitcherPitches >= this.pitchLimit(f) || (f.isStarter && f.pitcherRuns >= f.plan.starterRunLimit)
     if (!needsChange) return
     const avail = (id: string | null) => (id ? f.bullpen.find(p => p.id === id && !usedPitchers.has(p.id)) : undefined)
     /** 3일째인 투수는 3점 차 이내의 필승조·마무리만 낸다. 필승조는 이틀째인 투수보다 쉰 투수가 먼저다 */
@@ -259,7 +264,7 @@ class GameSim {
       return undefined
     }
     const lateInn = inning >= reg - 3, save = inning >= reg && lead > 0 && lead <= 3, hold = (inning === reg - 2 || inning === reg - 1) && lead > 0
-    let next: Player | undefined = oneout
+    let next: Player | undefined = oneout ?? closer
     if (!next && roles) {
       // 상황별 보직 순서. 마무리는 세이브 상황에만 나온다
       if (save) next = byRole(['closer', 'setup', 'middle', 'chase'], true)
@@ -275,7 +280,7 @@ class GameSim {
       if (!next && f.isStarter && inning <= 5 - early) next = choose(f.plan.longReliefIds)
       if (!next) next = choose(f.plan.bullpenOrder.filter(id => id !== f.plan.closerId))
     }
-    if (!next) next = f.bullpen.find(p => !usedPitchers.has(p.id))
+    if (!next) next = f.bullpen.find(p => !usedPitchers.has(p.id) && role(p) !== 'closer') ?? f.bullpen.find(p => !usedPitchers.has(p.id)) // 마무리는 세이브 상황을 위해 남겨 둔다
     if (!next) return // 남은 투수가 없으면 현재 투수가 계속 던진다
     this.bringIn(f, next, ahead, runners)
   }
