@@ -40,7 +40,7 @@ export function defaultPlan(roster: PlanRoster, players: Map<string, Player>): G
     buntPolicy: 'lateClose',
     buntBatterIds: [],
     hitAndRunAggression: 30,
-    starterPitchLimit: 110,
+    starterPitchLimit: 93,
     starterRunLimit: 5,
     closerId,
     setupIds: relievers.slice(1, 3),

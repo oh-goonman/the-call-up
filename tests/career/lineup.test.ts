@@ -65,11 +65,12 @@ test('연속 10일 로테이션: 선발이 5명을 돌아가며 나오고 4일 �
   const w = newWorld(1)
   const starters: string[] = []
   for (let day = 0; day < 10; day++) {
-    const s = buildSide(w, 'LAD', 'MLB', day).startingPitcher.id
+    const side = buildSide(w, 'LAD', 'MLB', day), s = side.startingPitcher.id
+    if (side.plan.openerId === s) { starters.push(''); continue } // 오프너 성향의 구단은 가끔 오프너가 선발 자리를 맡는다(그날 로테이션은 한 칸 미뤄진다)
     starters.push(s); w.status[s].availableFromDay = day + 5; w.status[s].lastStartDay = day
   }
-  expect(new Set(starters).size).toBe(5)
-  for (let i = 0; i < 10; i++) for (let j = i + 1; j < Math.min(i + 5, 10); j++) expect(starters[i]).not.toBe(starters[j])
+  expect(new Set(starters.filter(Boolean)).size).toBe(5)
+  for (let i = 0; i < 10; i++) for (let j = i + 1; j < Math.min(i + 5, 10); j++) if (starters[i]) expect(starters[i]).not.toBe(starters[j])
 })
 test('buildSide 결과로 경기를 시뮬레이션해도 끝난다(부상 다수여도)', () => {
   const w = newWorld(1)
@@ -157,7 +158,7 @@ test('계획: 검증을 통과하면 그대로, 아니면 기본 계획', () => 
   const order = side.lineup.map(s => s.player.id).reverse()
   expect(applyManagerCall(w, side, 0, call({ plan: { ...side.plan, stealAggression: 90 } })).plan.stealAggression).toBe(90)
   const bad = applyManagerCall(w, side, 0, call({ plan: { ...side.plan, starterPitchLimit: 200 }, order }))
-  expect(bad.plan.starterPitchLimit).toBe(110)
+  expect(bad.plan.starterPitchLimit).toBe(93)
   expect(bad.lineup.map(s => s.player.id)).toEqual(order)
 })
 test('playDay: 감독 결정은 내 팀 경기에만 적용되고, 빈 결정은 결과가 같다', () => {
