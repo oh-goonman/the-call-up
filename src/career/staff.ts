@@ -15,8 +15,8 @@ export type FrontStyle = 'winNow' | 'rebuild' | 'develop' | 'data' | 'traditiona
 export type Era = 'classic' | 'specialist' | 'analytic'
 /** 타순 결정 / 투수 기용 / 선발 외 선수 활용 */
 export type ManagerStyle = { order: Era; pitching: Era; bench: Era }
-export type Front = { style: FrontStyle; since: number }
-export type Manager = { style: ManagerStyle; since: number; n: number }   // n은 그 구단의 몇 번째 감독인지(1부터)
+export type Front = { style: FrontStyle; since: number; lows?: number }   // lows: 연속으로 승률 0.45를 못 넘긴 시즌 수
+export type Manager = { style: ManagerStyle; since: number; n: number; from?: number }   // n은 그 구단의 몇 번째 감독인지(1부터). from은 선임 때까지 치른 경기 수(그 뒤 일정 경기 동안은 평가하지 않는다)
 
 export const ERAS: Era[] = ['classic', 'specialist', 'analytic']
 export const DOMAINS = ['order', 'pitching', 'bench'] as const
