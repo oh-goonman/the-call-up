@@ -30,7 +30,7 @@ test('승·패·세이브·홀드·완투·완봉 판정은 MLB 규칙을 지킨
 })
 
 test('남긴 주자가 동점·역전 득점을 하면 홀드를 받지 못한다', () => {
-  for (const [seed, id] of [[38, 'rkagneer'], [39, 'cxj6n63w'], [93, '7vdl1tc0']] as const) {
+  for (const [seed, id] of [[9, '2hg8v7u3'], [38, 'rkagneer'], [195, '9pk5ox1v']] as const) {
     const r = createRng(seed), home = makeSide(r, 'LAD'), away = makeSide(r, 'SF')
     expect(simulateGame({ home, away, weather: indoor, postseason: false }, r).pitching[id].hld).toBe(0)
   }

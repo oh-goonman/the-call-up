@@ -12,7 +12,9 @@ export const LEAGUE = {
 export const RATING_BETA = 1.3
 
 export type HitCell = { hit: number; xbh: number; triple: number; hr: number }
-const c = (hit: number, xbh = 0, hr = 0): HitCell => ({ hit, xbh, triple: 0.05, hr })
+/** 시즌 전체 측정에서 2루타가 현실보다 14%, 3루타가 40% 적어서 장타 비율을 올린 값(시즌 측정으로 맞췄다) */
+const XBH_SCALE = 1.24
+const c = (hit: number, xbh = 0, hr = 0): HitCell => ({ hit, xbh: Math.min(0.95, xbh * XBH_SCALE), triple: 0.08, hr })
 
 export const HIT_TABLE: Record<BattedBallType, Record<Quality, HitCell>> = {
   GB: { weak: c(0.13, 0.02), medium: c(0.24, 0.08), hard: c(0.45, 0.15), barrel: c(0.55, 0.2) },

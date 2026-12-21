@@ -627,7 +627,7 @@ class GameSim {
         if (res.bbType === 'GB' && bases[0] && before < 2 && !hitAndRun) {
           const keystone = f.order.filter((_, i) => f.positions[i] === '2B' || f.positions[i] === 'SS')
           const turn = 1 + keystone.reduce((a, p) => a + this.armOf(p), 0) / (keystone.length || 1) * 0.006
-          const dpP = 0.35 * turn * s2Mod(batter, 'dp') * (b3?.dp ?? 1) * (p3?.dp ?? 1) * (1 - (batter.bat.speed - 50) * 0.006)
+          const dpP = 0.6 * turn * s2Mod(batter, 'dp') * (b3?.dp ?? 1) * (p3?.dp ?? 1) * (1 - (batter.bat.speed - 50) * 0.006)
           if (rng.next() < dpP) {
             bases[0] = null; this.recordOut(2); bump(line, 'gidp')
             if (this.h.outs < 3) {
