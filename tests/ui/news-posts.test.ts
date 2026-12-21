@@ -127,7 +127,7 @@ test('대회·AFL 결과는 MLB 탭(office)에도 남고, 내 결과는 약력�
   w.intl!.rosters[w.players[w.me.playerId].nationality] = [...(w.intl!.rosters[w.players[w.me.playerId].nationality] ?? []), w.me.playerId]
   concludeIntl(w)
   expect(officeItems(w).some(n => /^프리미어12 우승: /.test(n.text))).toBe(true)
-  expect(careerLog(w).some(n => /^\d{4} 프리미어12 (우승|준우승|4강|조별 리그 탈락)$/.test(n.text))).toBe(true)
+  expect(careerLog(w).some(n => /^\d{4} 프리미어12 (우승|준우승|4강|8강|조별 리그 탈락)$/.test(n.text))).toBe(true)
 })
 
 test('시즌 끝 로스터 축소(AAA로 복귀)도 콜업/강등 글에 들어간다', () => {

@@ -27,7 +27,7 @@ test('대표팀 발탁과 대회 결과는 내 국적 야구 대표팀 계정이
   w.phase = 'offseason'; w.offseasonWeek = 0; w.aflDone = w.year
   await advanceWeek(w, D)
   joinEvent(w, true); concludeEvent(w)
-  const mine = w.news.filter(n => /대표팀에 발탁|프리미어12 (우승!|준우승|4강|조별)/.test(n.text))
+  const mine = w.news.filter(n => /대표팀에 발탁|프리미어12 (우승!|준우승|4강|8강|조별)/.test(n.text))
   expect(mine).toHaveLength(2)
   for (const n of mine) expect(authorOf(w, n)).toMatchObject({ name: '대한민국 야구 대표팀', handle: '@kor_baseball' })
 })

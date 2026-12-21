@@ -36,7 +36,8 @@ test('첫 주에는 말소가 없고, 그 뒤 하루 한두 명씩 줄어 마지
   }
   const { list, cut } = w.me.camp!
   expect(list.length + cut.length).toBe(start)
-  expect(list).toHaveLength(OFFSEASON.campKeep)
+  // 캠프 중 다친 선수는 명단에 남고 말소됐던 선수가 대신 올라오므로, 건강한 선수가 campKeep명이다
+  expect(list.filter(id => !w.status[id].injury)).toHaveLength(OFFSEASON.campKeep)
   expect(list.filter(id => isP(w, id)).length).toBeGreaterThanOrEqual(PITCHER_COUNT)
   expect(list.filter(id => !isP(w, id) && w.players[id].position === 'C').length).toBeGreaterThanOrEqual(2)
 })

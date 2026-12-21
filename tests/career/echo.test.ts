@@ -3,7 +3,7 @@ import { fastAgenda, openDay, runDay } from '../../src/career/agenda'
 import { ruleDecisions as D } from '../../src/career/decisions'
 import type { CareerEvent } from '../../src/career/events'
 import { OFFSEASON } from '../../src/career/rules'
-import { clubKey, type World } from '../../src/career/world'
+import { clubKey, emptyStat, type World } from '../../src/career/world'
 import { dayNotices, fastNotices } from '../../src/ui/format'
 import { newWorld, nextWeek } from './fixtures'
 
@@ -15,6 +15,8 @@ function eve(): World {
   from[from.indexOf(me.id)] = other; to[to.indexOf(other)] = me.id; w.me.level = 'MLB'
   for (const k of Object.keys(me.bat!)) (me.bat as unknown as Record<string, number>)[k] = 95
   w.dayIndex = w.schedule.findIndex(d => d.kind === 'allstar') - 1
+  // 올스타는 타자 150타석을 채워야 뽑힌다
+  const line = emptyStat(); line.g = 70; Object.assign(line.bat, { pa: 300, ab: 260, h: 100, d: 20, hr: 20, bb: 35, k: 50 }); w.stats[me.id] = line
   w.me.popularity = 100
   delete w.me.debut
   return w
