@@ -97,3 +97,12 @@ export const roTo = (role: PenRole): string => {
   const name = PEN_NAME[role], c = name.charCodeAt(name.length - 1) - 0xAC00
   return `${name}${c % 28 && c % 28 !== 8 ? '으로' : '로'}`
 }
+
+/** 이 보직에 내 투수가 클럽의 비로테이션 투수 가운데 몇 번째로 어울리는가(0부터). 주간 배정과 같은 점수(능력 적합도+성적)로 본다 */
+export function penFit(world: World, role: PenRole): { rank: number; size: number } {
+  const me = world.me, key = clubKey(me.teamId, me.level), ids = world.clubs[key] ?? []
+  const rotation = new Set(rotationOf(world, ids).map(p => p.id))
+  const pool = ids.filter(id => isPitcher(world, id) && !rotation.has(id) && !world.status[id].injury && world.status[id].il === null).map(id => world.players[id])
+  const mine = world.players[me.playerId], value = (p: Player) => fit(p, role) + perf(world, p, role)
+  return { rank: pool.filter(p => p.id !== mine.id && value(p) > value(mine)).length, size: pool.length }
+}

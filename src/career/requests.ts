@@ -1,5 +1,5 @@
 import { isPitcher, addNews, clubKey, type MyAction, type PenRole, type World } from './world'
-import { myPenRole, PEN_NAME, PEN_RANK, roTo } from './pen'
+import { myPenRole, PEN_NAME, PEN_RANK, penFit, roTo } from './pen'
 import { penStreak } from './status'
 import { adjustTrust, npcOf, remember, ROLE_KO, type NpcRole } from '../npc/state'
 import { REQUEST_LINES } from './request-lines'
@@ -112,9 +112,11 @@ const DEFS: Record<RequestId, Def> = {
       return null
     },
     decide(w, arg) {
-      const t = T(w, 'manager'), perf = levelPerfBonus(w, w.me.playerId), { rank, role } = penStanding(w), want = arg as PenRole
+      const t = T(w, 'manager'), perf = levelPerfBonus(w, w.me.playerId), { role } = penStanding(w), want = arg as PenRole
       if (PEN_RANK[want] > PEN_RANK[role]) return { p: 0.8, yes: 'down', no: 'depth' } // 덜 중요한 자리로 옮기는 요청은 대체로 받아 준다
-      const gate = want === 'closer' ? rank <= 2 : want === 'setup' ? rank <= 4 : true // 기량 순위가 너무 낮으면 맡기지 않는다
+      // 그 보직에 어울리는 정도(주간 배정과 같은 점수)가 너무 낮으면 맡기지 않는다
+      const { rank, size } = penFit(w, want)
+      const gate = want === 'closer' ? rank <= 2 : want === 'setup' ? rank <= 4 : ['oneout', 'swing', 'long', 'chase'].includes(want) ? rank <= Math.ceil(size / 2) : true
       return { p: !gate || t < 20 ? 0 : clamp(0.2 + (t - 50) / 160 + perf * 0.12, 0.03, 0.9), yes: perf >= 1 ? 'form' : t >= 60 ? 'trust' : 'chance',
         no: !gate ? 'depth' : t < 35 ? 'lowTrust' : perf <= -1 ? 'slump' : 'depth' }
     },
