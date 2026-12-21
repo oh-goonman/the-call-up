@@ -47,7 +47,8 @@ export function tickForm(world: World): void {
       const st = world.status[id]
       const keep = FORM.keep[world.players[id].position !== 'P' ? 'bat' : starters.has(id) ? 'sp' : 'rp']
       let form = (st.form ?? 0) * ((st.form ?? 0) < 0 ? keep ** mentalOf(world, id).slump : keep)
-      if (rng.next() < FORM.luck.p) form = clamp(form + (rng.next() < 0.5 ? FORM.luck.size : -FORM.luck.size))
+      // 난수는 늘 같은 수만큼 뽑는다. 올 시즌 한 경기도 안 뛴 선수에게는 감이 오지도 빠지지도 않는다(0경기인데 부진으로 뜨지 않게)
+      if (rng.next() < FORM.luck.p) { const d = rng.next() < 0.5 ? FORM.luck.size : -FORM.luck.size; if (world.stats[id]?.g) form = clamp(form + d) }
       if (Math.abs(form) < 0.1) delete st.form
       else st.form = form
     }
