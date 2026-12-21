@@ -8,6 +8,8 @@ import { PEN_NAME, PEN_RANK, roTo } from './pen'
 import { perfBonus } from './perf'
 import { POSITION_KO, TALK } from './rules'
 import { weakestRatings } from './training'
+import { usageOn, sitsToday } from './lineup'
+import type { TeamGameSide } from '../sim/game'
 import { clubKey, type GameEntry, type Rating, type World } from './world'
 import { ELIGIBLE_SKILL, type FieldPosition } from '../sim/types'
 
@@ -18,7 +20,8 @@ const ROLE = { SP: '선발', RP: '불펜' }
 const avgText = (x: number) => x.toFixed(3).replace(/^0/, '')
 
 /** 오늘 경기에서 선발에서 빠졌거나 타순·보직이 바뀌었는지. 내가 고른 조정과 거기서 돌아온 것은 말하지 않는다 */
-function usageTalk(world: World, today: GameEntry[], day: number): Pending | null {
+/** pre: 경기 전 아침에 라인업으로 짐작한 기록이라 아직 기록(log)에 들어 있지 않다 */
+function usageTalk(world: World, today: GameEntry[], day: number, pre = false): Pending | null {
   const sev = TALK.fire.usageSev
   const before = stintLog(world).filter(e => e.d !== day)
   const moved = today.some(e => e.moved)
@@ -31,7 +34,7 @@ function usageTalk(world: World, today: GameEntry[], day: number): Pending | nul
   if (!today.some(e => e.started)) {
     if (today.some(e => e.sat)) return null
     const { of, starts, streak } = TALK.benched
-    const recent = startedRecently(world, of, day), run = benchStreak(world)
+    const recent = startedRecently(world, of, day), run = benchStreak(world) + (pre ? today.length : 0)
     const facts = recent >= starts ? `최근 ${of}경기 중 ${recent}경기 선발이었는데 오늘은 선발에서 빠졌습니다.`
       : run >= streak && run - today.length < streak ? `${run}경기 연속 선발에서 빠졌습니다.` : null
     return facts ? { topic: 'usage.bench', facts, sev } : null
@@ -97,6 +100,21 @@ export function penTalk(world: World): Pending | null {
   if (!was) return { topic: 'usage.pen', facts: `${PEN_NAME[role]} 보직을 맡게 됐습니다. (${why})`, ctx: { newRole: role, move: 'new' }, p: 1 }
   const move = PEN_RANK[role] < PEN_RANK[was] ? 'up' : PEN_RANK[role] > PEN_RANK[was] ? 'down' : 'side'
   return { topic: 'usage.pen', facts: `보직이 ${PEN_NAME[was]}에서 ${roTo(role)} 바뀌었습니다. (${why})`, ctx: { oldRole: was, newRole: role, move }, p: 1 }
+}
+
+/** 경기 전 아침: 감독이 짠 라인업으로 오늘 내 기용(선발 제외·타순 변경·선발 등판)을 짐작해 면담을 만든다. 경기 뒤 판정과 같은 규칙이다 */
+export function morningUsageTalk(world: World, side: TeamGameSide, day: number): Pending | null {
+  const me = world.me, st = world.status[me.playerId], log = stintLog(world)
+  if (st.injury || st.il || log.length < TALK.minLog) return null
+  const isP = world.players[me.playerId].position === 'P'
+  const slot = side.lineup.findIndex(s => s.player.id === me.playerId)
+  const started = isP ? side.startingPitcher.id === me.playerId : slot >= 0
+  const use = usageOn(world, world.clubs[clubKey(me.teamId, me.level)], me.teamId, day)
+  const sat = use.sit || sitsToday(world, me.teamId, day), moved = isP ? use.pen || use.start : use.delta !== 0
+  const entry: GameEntry = { y: world.year, d: day, club: clubKey(me.teamId, me.level), played: started, started, slot: started && !isP ? slot + 1 : null,
+    role: isP && started ? 'SP' : null, bat: null, pitch: null, ...(sat && { sat: true }), ...(moved && { moved: true }) }
+  const p = usageTalk(world, [entry], day, true)
+  return p && !isCool(world, p.topic, day) ? p : null
 }
 
 /** 판정만 한다. 상태를 바꾸지 않는다 */

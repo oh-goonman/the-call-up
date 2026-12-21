@@ -1,5 +1,5 @@
 import type { FieldPosition } from '../sim/types'
-import { chooseTraining, fastAgenda, nextDay, openDay, refreshLineup, resolveItem, runDay, skipWeeks, finishQuietDay, advanceEmptyDay } from '../career/agenda'
+import { chatOf, chooseTraining, fastAgenda, LINEUP_TALKS, nextDay, openDay, refreshLineup, resolveItem, runDay, skipWeeks, finishQuietDay, advanceEmptyDay } from '../career/agenda'
 import { type FastMode } from '../career/career'
 import type { CareerEvent } from '../career/events'
 import { createNpcDecisions } from '../npc/decisions'
@@ -128,8 +128,10 @@ export function mountApp(root: HTMLElement, store: KeyValueStore): void {
     openDay: () => run(open),
     chooseTraining: action => run(async () => { await chooseTraining(world!, action); ui.selected = null; ui.viewing = undefined; ui.contract = undefined; await endQuiet() }),
     resolve: (id, answer) => run(async () => {
-      const trade = world!.agenda?.items.find(i => i.id === id)?.kind === 'trade'
+      const item = world!.agenda?.items.find(i => i.id === id), trade = item?.kind === 'trade'
+      const topic = item && chatOf(world!, item)?.topic // 오늘 라인업을 바꾸는 면담의 답이면 아래에서 라인업을 다시 짠다
       resolveItem(world!, id, answer); ui.viewing = undefined; ui.contract = undefined
+      if (topic && LINEUP_TALKS.includes(topic) && world!.agenda?.stage === 'morning') await refreshLineup(world!, decide())
       if (trade) ui.message = world!.news.at(-1)!.text
       // 이적·통보·계약 선택에 답한 아침은 openDay를 다시 불러야 나머지 일정이 붙는다. 실패해도 대답은 남게 먼저 저장한다
       if (world!.agenda?.stage === 'morning') { await autosave(); await open(); await endQuiet() }

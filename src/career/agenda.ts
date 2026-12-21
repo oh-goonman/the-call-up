@@ -3,9 +3,10 @@ import { teamDisplayName } from '../data/teams'
 import { welcomeOf } from './debut'
 import { ceremonyCards } from './awards'
 import type { NpcRole } from '../npc/state'
-import { answerChat, chatGone, queueChat, type Chat } from './chat'
+import { answerChat, chatGone, isCool, queueChat, type Chat, type TopicId } from './chat'
 import { ensurePen } from './pen'
-import { penTalk } from './talks'
+import { bodyTalks } from './medical'
+import { morningUsageTalk, openTalks, penTalk, type Pending } from './talks'
 import { askLineup, bodyCheck, dayBrief, fastForward, stepDay, type FastMode } from './career'
 import { noteInto } from './news'
 import { respondChoice } from './choices'
@@ -313,13 +314,29 @@ async function planDay(world: World, a: Agenda, decisions: Decisions): Promise<v
       add(items, 'meeting', `${l.event.text}\n${first.opponent} · ${first.home ? '홈' : '원정'} · ${w.indoor ? '실내' : `${w.tempC}℃`}`)
     }
   }
+  // 경기 전 면담: 오늘 기용(감독), 몸 상태(메디컬). 라인업은 이미 짰으니 답에 따라 다시 짠다
+  const usage = l ? morningUsageTalk(world, l.side, world.dayIndex) : null
+  const body = bodyTalks(world, { dayIndex: world.dayIndex, myGame: playing.length ? { postponed: false } : null } as unknown as DayReport)
+  addMorningTalks(world, items, [...(usage ? [usage] : []), ...body])
   if (me.pendingOffer) pend(world, items, 'position', 'manager')
+  if (me.ilNotice) { delete me.ilNotice; if (world.status[me.playerId].il) add(items, 'notice', '정밀 검사 결과에 따라 부상자 명단에 올랐습니다', { from: 'medical', title: ROLE_TITLE.medical }) }
   addTraining(world, a)
   const stars = world.phase === 'season' && world.schedule[world.dayIndex]?.kind === 'allstar' && !injury ? world.allStars : null
   const league = stars?.NL.includes(me.playerId) ? '내셔널리그' : stars?.AL.includes(me.playerId) ? '아메리칸리그' : null
   if (league) add(items, 'game', `올스타전 · ${league}`)
   playing.forEach((g, n) => add(items, 'game', `${g.opponent} · ${g.home ? '홈' : '원정'}`, playing.length > 1 ? { title: `경기 ${n + 1}` } : {}))
   a.planned = true
+}
+
+/** 아침 면담의 답이 오늘 라인업을 바꾼다(선발·타순·휴식): 답한 뒤 라인업을 다시 짠다 */
+export const LINEUP_TALKS: TopicId[] = ['usage.bench', 'usage.slot', 'medical.fatigue']
+
+/** 아침 면담을 만들어 일정 항목으로 올린다. 경기 뒤 판정은 같은 날 쿨다운과 열린 대화로 건너뛴다 */
+function addMorningTalks(world: World, items: AgendaItem[], found: Pending[]): void {
+  for (const e of openTalks(world, found.filter(p => !isCool(world, p.topic, world.dayIndex)), { fast: false, day: world.dayIndex })) {
+    const c = e.chat ? world.me.chats?.find(x => x.id === e.chat) : undefined
+    if (c) add(items, 'chat', c.facts, { from: c.role, title: c.title, ref: c.id })
+  }
 }
 
 export const chatOf = (world: World, item: AgendaItem): Chat | undefined =>

@@ -376,7 +376,9 @@ async function stepDayInner(world: World, action: MyAction, decisions: Decisions
   if (il.placed.includes(me.playerId)) {
     const stay = status().il!, record = me.injuries?.at(-1)
     if (record?.open) record.il = stay.long ? 60 : stay.minDays
-    note('injury', '부상자 명단에 올랐습니다', 'medical')
+    // 아침 일정을 따라 진행하면 명단 등재는 다음 날 아침에 알린다(정밀 검사 결과가 나오는 때). 그 밖의 진행은 바로 알린다
+    if (world.agenda?.stage === 'morning') me.ilNotice = true
+    else note('injury', '부상자 명단에 올랐습니다', 'medical')
   }
   if (il.activated.includes(me.playerId)) note('recovered', '부상자 명단에서 돌아왔습니다')
   if (il.mine) {

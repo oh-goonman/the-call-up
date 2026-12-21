@@ -183,6 +183,7 @@ export type MyState = {
   peak?: Level                             // 지금까지 가장 높이 오른 레벨(첫 승격만 약력에)
   injuries?: InjuryRecord[]                // 부상 이력(기록 화면)
   role?: RoleState                          // 감독이 정한 기용 방침·육성 계획
+  ilNotice?: true                           // 부상자 명단에 오른 것을 다음 아침 일정에서 알릴 차례
   penTold?: { club: ClubKey; role: PenRole } // 감독이 마지막으로 알린 내 불펜 보직(바뀔 때만 알린다)
   setback?: 'injury' | 'waiver'             // 다음 면담에서 먼저 보는 일
   drift?: { club: string; trend: number; trendDay: number; standing: number; standingDay: number } // 흐름·자리가 언제부터 지금 같았는지
