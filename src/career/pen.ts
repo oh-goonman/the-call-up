@@ -57,7 +57,7 @@ export function assignPen(world: World, key: ClubKey, prev: Record<string, PenRo
   if (n >= 5) take('long', 1)
   if (n >= 7) take('oneout', 1)
   if (n >= 8) take('chase', 1)
-  if (n >= 6) take('mopup', 1, true)
+  if (n >= 9) take('mopup', 1, true) // 불펜이 8명이면 중간계투를 남기고, 큰 점수차는 롱릴리프·스윙맨이 받는다
   for (const p of left) roles[p.id] = 'middle'
   return roles
 }

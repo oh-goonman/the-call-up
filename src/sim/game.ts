@@ -223,7 +223,7 @@ class GameSim {
   /** 쌩쌩한 투구 수를 넘긴 만큼 구속·구위·무브먼트·제구가 떨어진다 */
   tired(s: Side): number {
     const st = this.legs(s.pitcher.pitch!.stamina)
-    const fresh = s.isStarter ? (40 + st * 0.9) * this.starterScale : 10 + st * 0.3
+    const fresh = s.isStarter ? (40 + st * 0.9) * this.starterScale : this.bulk(s) ? 25 + st * 0.7 : 10 + st * 0.3 // 롱릴리프·스윙맨은 60구까지 던지므로 그 안에서는 지치지 않는다
     return Math.min(40, Math.max(0, s.pitcherPitches - fresh) * 0.4) // 끝없이 떨어지면 몇 천 타자까지 끝나지 않는 경기가 생긴다
   }
   consec(p: Player): number { return this.input.consec?.[p.id] ?? 0 }
