@@ -111,6 +111,11 @@ const WORN = [0, 2, 5]
 const BULK_PITCHES = 60
 /** 마지막 이닝에 선발이 이만큼 던졌으면 이닝 시작에 마무리로 바꾼다(구원 투수는 투구 수와 상관없이 바꾼다) */
 const CLOSER_STARTER_PITCHES = 75
+/** 3타자 규칙: 투수는 이만큼 상대하거나 그 이닝을 끝내야 바꿀 수 있다(부상은 예외) */
+const MIN_BATTERS = 3
+export const canChangePitcher = (o: { mustPull?: boolean; atStart: boolean; batters: number }): boolean => !!o.mustPull || o.atStart || o.batters >= MIN_BATTERS
+/** 원포인트를 낼 만한 강타자: 컨택·파워 평균. 투수와 같은 쪽 타석에 서는 타자일 때 센다 */
+const STAR_BAT = 55
 
 type Side = {
   benchPh?: boolean
@@ -233,7 +238,7 @@ class GameSim {
   consec(p: Player): number { return this.input.consec?.[p.id] ?? 0 }
   worn(p: Player): number { return WORN[Math.min(this.consec(p), 2)] }
 
-  changePitcher(f: Side, lead: number, ahead: number, runners: number): void {
+  changePitcher(f: Side, lead: number, ahead: number, runners: number, atStart = false): void {
     const { input, usedPitchers, reg, early, inning } = this
     if (input.exhibition) {
       const next = this.pl(f.pitcher).outs >= (f.isStarter ? input.starterOuts ?? 6 : 3) || f.mustPull ? f.bullpen.find(p => !usedPitchers.has(p.id)) : undefined
@@ -243,13 +248,22 @@ class GameSim {
     const roles = f.plan.roles, role = (p: Player): PenRole | undefined => roles?.[p.id]
     const done = this.pl(f.pitcher) // 오프너는 한 이닝, 원포인트는 타자 한 명만 던지고 내려간다
     const spent = (f.isStarter && f.plan.openerId === f.pitcher.id && done.outs >= 3) || (!f.isStarter && role(f.pitcher) === 'oneout' && done.bf >= 1)
-    // 접전 후반에 주자가 둘 이상 나가면 원포인트를 낸다(이미 한 타자 이상 상대한 구원 투수를 바꾼다)
-    const oneout = roles && !f.isStarter && done.bf >= 1 && role(f.pitcher) !== 'oneout' && inning >= reg - 2 && Math.abs(lead) <= 1 && runners >= 2
-      ? f.bullpen.find(p => role(p) === 'oneout' && !usedPitchers.has(p.id) && this.consec(p) < 2) : undefined
+    // 원포인트는 두 경우에만 낸다(3타자 규칙을 지키는 자리): 접전 후반 2아웃 득점권에서 강타자 한 명을 잡고 이닝을 끝낼 때,
+    // 이닝 시작에 곧 나올 세 타자가 강타자 구간일 때
+    const bats = this.h.b.order, at = this.batIdx.get(this.h.b) ?? 0
+    const side = (p: Player, x: Player) => (p.throws === 'L' ? x.bats === 'L' : x.bats === 'R') // 투수와 같은 쪽 타석(스위치는 반대쪽으로 친다)
+    const star = (p: Player, x: Player) => avgBat(x) >= STAR_BAT && side(p, x)
+    const close = roles && role(f.pitcher) !== 'oneout' && inning >= reg - 2
+    const scoring = !!(this.h.bases[1] || this.h.bases[2])
+    const oneout = close && !f.isStarter && Math.abs(lead) <= 1
+      ? f.bullpen.find(p => role(p) === 'oneout' && !usedPitchers.has(p.id) && this.consec(p) < 2
+        && ((this.h.outs === 2 && scoring && star(p, bats[at])) || (atStart && [0, 1, 2].filter(k => star(p, bats[(at + k) % 9])).length >= 2))) : undefined
     // 세이브 상황의 마지막 이닝은 깨끗한 이닝 시작(아웃 없고 주자 없음)에 마무리를 올린다
     const closer = roles && this.h.outs === 0 && runners === 0 && inning >= reg && lead > 0 && lead <= 3 && role(f.pitcher) !== 'closer' && (!f.isStarter || f.pitcherPitches >= CLOSER_STARTER_PITCHES)
       ? f.bullpen.find(p => role(p) === 'closer' && !usedPitchers.has(p.id) && this.consec(p) < 3) : undefined
-    const needsChange = f.mustPull || spent || !!oneout || !!closer || f.pitcherPitches >= this.pitchLimit(f) || (f.isStarter && f.pitcherRuns >= f.plan.starterRunLimit)
+    // 3타자 규칙: 3명을 상대했거나 이닝이 막 시작될 때(앞 이닝을 끝냈을 때)만 바꾼다. 부상은 예외다
+    const canChange = canChangePitcher({ mustPull: f.mustPull, atStart, batters: done.bf })
+    const needsChange = f.mustPull || (canChange && (spent || !!oneout || !!closer || f.pitcherPitches >= this.pitchLimit(f) || (f.isStarter && f.pitcherRuns >= f.plan.starterRunLimit)))
     if (!needsChange) return
     const avail = (id: string | null) => (id ? f.bullpen.find(p => p.id === id && !usedPitchers.has(p.id)) : undefined)
     /** 3일째인 투수는 3점 차 이내의 필승조·마무리만 낸다. 필승조는 이틀째인 투수보다 쉰 투수가 먼저다 */
@@ -699,10 +713,12 @@ class GameSim {
     this.h = { b, f, isBottom, outs: 0, bases: [null, null, null], onMound: f.pitcher, onError: new Set<string>(), errs: 0, errorPlay: false }
     const h = this.h
     this.startHalf()
+    let first = true
     while (h.outs < 3 && !this.gameOver) {
       const idx = this.batIdx.get(b)!
       const lead = f.runs - b.runs
-      this.changePitcher(f, lead, -this.diff(), h.bases.filter(Boolean).length)
+      this.changePitcher(f, lead, -this.diff(), h.bases.filter(Boolean).length, first)
+      first = false
       this.substitutions(idx, lead)
       const batter = b.order[idx]
       h.onError.delete(batter.id)
