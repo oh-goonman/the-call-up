@@ -8,6 +8,11 @@ import { CBT_HARD_OVER_K, CBT_THRESHOLD_K, MIN_SALARY_K } from '../../src/career
 import { SAVE_VERSION, type World } from '../../src/career/world'
 import { fromJson, toJson } from '../../src/save'
 
+import { FRONT_MONEY } from '../../src/career/front-money'
+
+// 이 시험은 연봉 여력 공식 자체를 확인하므로 프런트 성향의 지출 의지를 없앤다(성향별 차이는 front-money.test.ts에서 본다)
+for (const p of Object.values(FRONT_MONEY)) Object.assign(p, { spend: 1 })
+
 /** 팀의 40인 총액을 정확히 total로 맞춘다. */
 function setPayroll(w: World, teamId: string, total: number): void {
   const [first, ...rest] = w.forty[teamId]

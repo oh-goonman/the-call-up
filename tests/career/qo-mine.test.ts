@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { respondChoice } from '../../src/career/choices'
 import { settleContracts } from '../../src/career/contracts'
 import { ruleDecisions } from '../../src/career/decisions'
-import { cbtTax, payroll, teamBudget } from '../../src/career/market'
+import { cbtTax, effectiveBudget, payroll } from '../../src/career/market'
 import { openFreeAgency, signWith } from '../../src/career/my-contract'
 import { addToForty, rosterProblems } from '../../src/career/roster'
 import { SERVICE_DAYS_PER_YEAR } from '../../src/career/rules'
@@ -85,6 +85,7 @@ it('payrollRows: tax를 담고 room = 예산 - 총액 - 사치세', () => {
   expect(rows.some(r => r.tax > 0)).toBe(true)
   for (const r of rows) {
     expect(r.tax).toBe(cbtTax(w, r.teamId))
-    expect(r.room).toBe(teamBudget(w, r.teamId) - payroll(w, r.teamId) - r.tax)
+    expect(r.budget).toBe(effectiveBudget(w, r.teamId)) // 예산은 프런트 성향의 지출 의지를 곱한 값이다
+    expect(r.room).toBe(r.budget - payroll(w, r.teamId) - r.tax)
   }
 })

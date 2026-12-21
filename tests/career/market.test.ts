@@ -7,6 +7,11 @@ import { newWorld } from './fixtures'
 import { clubOf, type World } from '../../src/career/world'
 import type { Level } from '../../src/data/teams'
 
+import { FRONT_MONEY } from '../../src/career/front-money'
+
+// 이 시험은 연봉 여력 공식 자체를 확인하므로 프런트 성향의 지출 의지를 없앤다(성향별 차이는 front-money.test.ts에서 본다)
+for (const p of Object.values(FRONT_MONEY)) Object.assign(p, { spend: 1 })
+
 type W = World
 const NON_UTIL = { C: 100, '1B': 30, '2B': 30, '3B': 30, SS: 30, LF: 30, CF: 30, RF: 30 }
 const UTIL = { C: 30, '1B': 30, '2B': 100, '3B': 30, SS: 100, LF: 100, CF: 30, RF: 30 }

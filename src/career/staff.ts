@@ -35,6 +35,12 @@ const pickWeighted = <T>(rng: Rng, items: readonly T[], weights: readonly number
   return items[items.length - 1]
 }
 
+/** 그 구단의 프런트가 각 성향일 확률(generateFrontStyle과 같다). 성향별 수치의 리그 평균을 맞출 때 쓴다 */
+export function frontProbs(teamId: string): Record<FrontStyle, number> {
+  const m = marketOf(teamId), plain = m === 'mid' ? 0.2 : 0.1
+  return { winNow: plain, rebuild: plain, develop: plain, data: plain, traditional: plain, bigMarket: m === 'big' ? 0.5 : 0, smallMarket: m === 'small' ? 0.5 : 0 }
+}
+
 /** 프런트 성향. 큰 시장은 빅마켓형이, 작은 시장은 스몰마켓형이 절반이고 나머지 다섯 유형은 고르게 나눈다(중간 시장은 다섯 유형만) */
 export function generateFrontStyle(seed: number, teamId: string): FrontStyle {
   const rng = createRng(hashSeed(seed, 'front', teamId))

@@ -20,7 +20,7 @@ vi.mock('../../src/career/gm-ai', async orig => {
     runFreeAgency: (w: World, o?: { final?: boolean }) => {
       const before = T.map(t => mk.payroll(w, t.id))
       const r = m.runFreeAgency(w, o)
-      T.forEach((t, i) => faLog.push({ teamId: t.id, before: before[i], after: mk.payroll(w, t.id), budget: mk.teamBudget(w, t.id) }))
+      T.forEach((t, i) => faLog.push({ teamId: t.id, before: before[i], after: mk.payroll(w, t.id), budget: mk.effectiveBudget(w, t.id) }))
       return r
     },
   }

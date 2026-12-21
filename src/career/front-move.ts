@@ -1,5 +1,5 @@
 import { TEAMS } from '../data/teams'
-import { frontOf, marketOf, type FrontStyle } from './staff'
+import { frontOf, frontProbs, type FrontStyle } from './staff'
 import type { World } from './world'
 
 /**
@@ -33,12 +33,7 @@ const RAW: Record<FrontStyle, MoveParams> = {
 /** 성향별 구단 수의 기대값(프런트 생성 분포와 같다) */
 export function styleWeights(): Record<FrontStyle, number> {
   const w: Record<FrontStyle, number> = { winNow: 0, rebuild: 0, develop: 0, data: 0, traditional: 0, bigMarket: 0, smallMarket: 0 }
-  for (const t of TEAMS) {
-    const m = marketOf(t.id), plain = m === 'mid' ? 0.2 : 0.1
-    for (const s of ['winNow', 'rebuild', 'develop', 'data', 'traditional'] as const) w[s] += plain
-    if (m === 'big') w.bigMarket += 0.5
-    if (m === 'small') w.smallMarket += 0.5
-  }
+  for (const t of TEAMS) { const p = frontProbs(t.id); for (const s of Object.keys(w) as FrontStyle[]) w[s] += p[s] }
   return w
 }
 

@@ -55,8 +55,8 @@ test('같은 시드·구단·순번이면 항상 같고, 구단·순번이 다�
 
 test('월드에서 프런트·감독은 처음 부를 때 만들어지고 다시 불러도 같으며, 감독 이름은 감독 NPC 이름이다', () => {
   const w = newWorld(1), team = w.me.teamId
-  expect(w.fronts).toEqual({}) // 월드를 만들 때 빈 칸만 두고, 처음 부를 때 채운다
-  const f = frontOf(w, team), m = managerOf(w, team)
+  expect(Object.keys(w.fronts!)).toHaveLength(30); expect(w.managers).toEqual({}) // 프런트는 새 게임의 연봉을 정할 때 만들어지고, 감독은 처음 부를 때 만든다
+  const f = frontOf(w, team), m = managerOf(w, team) // 프런트는 이미 만들어져 있다
   expect(f).toEqual({ style: generateFrontStyle(w.seed, team), since: w.year })
   expect(m).toMatchObject({ n: 1, since: w.year }); expect(m.style).toEqual(generateManagerStyle(w.seed, team, 1))
   expect(frontOf(w, team)).toBe(f); expect(managerOf(w, team)).toBe(m)

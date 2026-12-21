@@ -8,6 +8,7 @@ import {
   AGE_DECLINE_PER_YEAR, AGE_DECLINE_START, ARB_FACTOR, ARB_MIN_SERVICE, FA_SERVICE_YEARS, INITIAL_SPEND, SERVICE_DAYS_PER_YEAR, CBT_SURCHARGES, CBT_TAX_RATES, CBT_THRESHOLD_K, MARKET_BASE_OVERALL, MARKET_CAP_K, MARKET_EXP, MARKET_K, MINOR_LEVEL_SALARY_K, MINOR_SALARY_K, MIN_SALARY_K,
   TEAM_BUDGET_JITTER, TEAM_BUDGET_K, UTILITY_BONUS,
 } from './rules'
+import { moneyOf } from './front-money'
 import { clubKey, type World } from './world'
 
 /** 현재 연봉. 계약이 없으면 40인은 최저, 그 밖은 마이너 연봉. */
@@ -60,7 +61,7 @@ export function setInitialSalaries(world: World): void {
       return { id, extra: Math.max(0, marketValue(world, id) * share - MIN_SALARY_K) }
     })
     const raw = over.reduce((s, x) => s + x.extra, 0)
-    const room = teamBudget(world, t.id) * INITIAL_SPEND - payroll(world, t.id) // 지금은 모두 최저 연봉
+    const room = teamBudget(world, t.id) * INITIAL_SPEND * moneyOf(world, t.id).spend - payroll(world, t.id) // 지금은 모두 최저 연봉. 프런트 성향의 지출 의지를 곱한다
     const k = raw ? Math.max(0, room / raw) : 0
     for (const { id, extra } of over) world.status[id].contract!.salaryK = Math.min(MARKET_CAP_K, Math.round(MIN_SALARY_K + extra * k))
   }
@@ -84,4 +85,9 @@ export function cbtTax(world: World, teamId: string): number {
 }
 
 /** 예산 여유. 트레이드로 받은 현금은 더하고 준 현금은 뺀다. */
-export const payrollRoom = (world: World, teamId: string): number => teamBudget(world, teamId) - payroll(world, teamId) - cbtTax(world, teamId) + (world.cash?.[teamId] ?? 0)
+/** 구단이 쓰려는 예산: 시장 규모 예산에 프런트 성향의 지출 의지를 곱한 값 */
+export const effectiveBudget = (world: World, teamId: string): number => Math.round(teamBudget(world, teamId) * moneyOf(world, teamId).spend)
+
+export function payrollRoom(world: World, teamId: string): number {
+  return effectiveBudget(world, teamId) - payroll(world, teamId) - cbtTax(world, teamId) + (world.cash?.[teamId] ?? 0)
+}
