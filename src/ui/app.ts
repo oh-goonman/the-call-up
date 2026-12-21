@@ -137,9 +137,13 @@ export function mountApp(root: HTMLElement, store: KeyValueStore): void {
     play: wholeWeek => run(async () => {
       const a = world!.agenda!
       const empty = !a.items.length && a.week === undefined
+      const camps = a.items.filter(i => i.kind === 'camp').length
       take(empty ? await advanceEmptyDay(world!, decide()) : await runDay(world!, decide(), wholeWeek))
       // 방금 치른 경기는 결과를 확인해야 다음 일정으로 넘어간다
       if (world!.agenda?.report?.myGame) ui.unseen = world!.agenda.items.find(i => i.kind === 'game')?.id
+      // 캠프 주도 같다: 방금 치른 캠프 경기 결과를 확인하면 시즌처럼 '일정을 모두 마쳤습니다' 화면이 된다
+      const campItems = world!.agenda?.items.filter(i => i.kind === 'camp') ?? []
+      if (campItems.length > camps) ui.unseen = campItems.at(-1)!.id
       if (empty && !world!.agenda && (world!.phase !== 'offseason' || inEvent(world!)) && !world!.me.retired) { await autosave(); await open() }
     }),
     skipWeeks: () => run(async () => { take(await skipWeeks(world!, decide())) }),
