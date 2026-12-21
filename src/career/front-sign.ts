@@ -1,5 +1,5 @@
-import { frontOf, type FrontStyle } from './staff'
-import { styleWeights } from './front-move'
+import { actingStyle } from './front-context'
+import { styleWeights, type FrontStyle } from './staff'
 import type { World } from './world'
 
 /**
@@ -32,4 +32,4 @@ function normalized(): Record<FrontStyle, SignParams> {
 }
 export const FRONT_SIGN = normalized()
 
-export const signOf = (world: World, teamId: string): SignParams => FRONT_SIGN[frontOf(world, teamId).style]
+export const signOf = (world: World, teamId: string): SignParams => FRONT_SIGN[actingStyle(world, teamId)]

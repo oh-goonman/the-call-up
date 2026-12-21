@@ -38,3 +38,12 @@ test('같은 상태에서는 같은 결과이고, 선임 직후에는 월간 평
   expect(a).toEqual(b); expect(a.length).toBeGreaterThan(0)
   const w = make(); run(w); expect(run(w)).toEqual([]) // 방금 앉힌 감독은 보호
 })
+
+test('최근 흐름이 나쁘면 점수가 낮고, 주전 부상은 점수를 너그럽게 만든다', () => {
+  const w = newWorld(1), e = expectedPcts(w)
+  setRec(w, 'NYY', 50, 50); const base = reviewScore(w, 'NYY', e.NYY)
+  w.standings['NYY:MLB'].last = 'LLLLLLLLLL'; expect(reviewScore(w, 'NYY', e.NYY)).toBeLessThan(base)
+  const cold = reviewScore(w, 'NYY', e.NYY)
+  for (const id of w.clubs['NYY:MLB'].slice(0, 8)) w.status[id].injury = { name: '근육통', daysLeft: 20, total: 20 } as never
+  expect(reviewScore(w, 'NYY', e.NYY)).toBeGreaterThan(cold)
+})

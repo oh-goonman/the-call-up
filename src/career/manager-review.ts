@@ -4,11 +4,10 @@ import { npcOf } from '../npc/state'
 import { createRng, hashSeed, pick, type Rng } from '../sim/rng'
 import type { CareerEvent } from './events'
 import { notMine } from './events'
-import { styleWeights } from './front-move'
 import type { Note } from './news'
 import { overall } from './overall'
 import { postseasonTeams } from './postseason'
-import { DOMAINS, frontOf, generateManagerStyle, managerOf, type Era, type FrontStyle, type ManagerStyle } from './staff'
+import { styleWeights, DOMAINS, frontOf, generateManagerStyle, managerOf, type Era, type FrontStyle, type ManagerStyle } from './staff'
 import { mlbPct } from './standings'
 import { clubKey, type World } from './world'
 
@@ -38,7 +37,7 @@ function normalized(): Record<FrontStyle, ReviewParams> {
 }
 export const FRONT_REVIEW = normalized()
 
-export const FIRE_CENTER = -0.065     // 이 점수에서 경질 확률이 절반(월간은 monthly 배수 전)이다
+export const FIRE_CENTER = -0.072     // 이 점수에서 경질 확률이 절반(월간은 monthly 배수 전)이다
 export const FIRE_SCALE = 0.015
 export const FIRE_MONTHLY = 0.4
 const CONFIDENCE_GAMES = 40         // 경기 수가 이만큼일 때 성적을 절반만 믿는다
@@ -56,10 +55,28 @@ export function expectedPcts(world: World): Record<string, number> {
 
 const gamesOf = (world: World, teamId: string): number => { const s = world.standings[clubKey(teamId, 'MLB')]; return s.w + s.l }
 
+const FLOW_WEIGHT = 0.08, INJURY_RELIEF = 0.15
+
+/** 최근 10경기 흐름: 평균 승률 0.5와의 차에 가중한다. 10경기가 안 되면 0 */
+function recentFlow(world: World, teamId: string): number {
+  const last = world.standings[clubKey(teamId, 'MLB')].last ?? ''
+  return last.length < 10 ? 0 : ((last.match(/W/g)?.length ?? 0) / 10 - 0.5) * FLOW_WEIGHT
+}
+
+/** 주전급이 다쳐 빠진 몫만큼 성적을 너그럽게 본다(전력 가치로 가중). 기대 승률은 다친 선수까지 넣어 계산하므로 그만큼 보태 준다 */
+function injuryRelief(world: World, teamId: string): number {
+  let all = 0, lost = 0
+  for (const id of world.clubs[clubKey(teamId, 'MLB')]) {
+    const v = Math.max(0, overall(world.players[id]) - 45), s = world.status[id]
+    all += v; if (s.injury !== null || s.il !== null) lost += v
+  }
+  return all ? lost / all * INJURY_RELIEF : 0
+}
+
 /** 성적 점수: (실제 − 기대 승률)을 경기 수만큼 믿는다. 낮을수록 경질에 가깝다 */
 export function reviewScore(world: World, teamId: string, expect: number): number {
   const g = gamesOf(world, teamId)
-  return g ? (mlbPct(world, teamId) - expect) * g / (g + CONFIDENCE_GAMES) : 0
+  return g ? (mlbPct(world, teamId) - expect) * g / (g + CONFIDENCE_GAMES) + recentFlow(world, teamId) + injuryRelief(world, teamId) : 0
 }
 
 export function fireChance(score: number, patience: number, scale = 1): number {

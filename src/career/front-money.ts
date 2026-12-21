@@ -1,6 +1,7 @@
 import { TEAMS } from '../data/teams'
 import { TEAM_BUDGET_K } from './rules'
-import { frontOf, frontProbs, type FrontStyle } from './staff'
+import { actingStyle } from './front-context'
+import { frontProbs, type FrontStyle } from './staff'
 import type { World } from './world'
 
 /**
@@ -37,4 +38,4 @@ function normalized(): Record<FrontStyle, MoneyParams> {
 }
 export const FRONT_MONEY = normalized()
 
-export const moneyOf = (world: World, teamId: string): MoneyParams => FRONT_MONEY[frontOf(world, teamId).style]
+export const moneyOf = (world: World, teamId: string): MoneyParams => FRONT_MONEY[actingStyle(world, teamId)]

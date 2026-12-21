@@ -1,5 +1,6 @@
 import { moveOf } from './front-move'
 import { signOf } from './front-sign'
+import { contextOf } from './front-context'
 import { merit } from './perf'
 import { createRng, hashSeed } from '../sim/rng'
 import { TEAMS } from '../data/teams'
@@ -16,7 +17,7 @@ import { byId } from '../util'
 /** 구단 프런트 성향이 바꾼 콜업·교체 마진과 DFA 마진 */
 export function gmMargins(world: World, teamId: string): { swap: number; dfa: number; protect: number } {
   const mv = moveOf(world, teamId)
-  return { swap: GM_SWAP_MARGIN * mv.swap, dfa: GM_DFA_MARGIN * mv.dfa, protect: mv.protect }
+  return { swap: GM_SWAP_MARGIN * mv.swap * contextOf(world, teamId).swap, dfa: GM_DFA_MARGIN * mv.dfa, protect: mv.protect }
 }
 
 /** 모든 구단의 2주 점검: AAA에 확실히 더 나은 선수가 있으면 MLB 선수와 맞바꾸거나(강등 불가·옵션 0이면) DFA한다. 구단당 최대 2건. */
@@ -75,7 +76,7 @@ export function runFreeAgency(world: World, o: { final?: boolean } = {}): { sign
       const sg = signOf(world, t)
       if ((count[t] ?? 0) >= sg.perWeek) continue
       const w = replaceable(world, t, world.players[f].position, 'MLB')
-      if (!w || ov(f) + sg.age * (30 - world.players[f].age) / 10 < ov(w) + FA_SIGN_MARGIN + sg.margin) continue
+      if (!w || ov(f) + sg.age * (30 - world.players[f].age) / 10 < ov(w) + FA_SIGN_MARGIN + sg.margin + contextOf(world, t).margin) continue
       const u = createRng(hashSeed(world.seed, 'ask', f, t, world.year)).next() * 2 - 1
       const qoFrom = world.status[f].qoFrom
       const ask = Math.max(MIN_SALARY_K, Math.round(mv.get(f)! * (1 + FA_ASK_SPREAD * u) * (qoFrom && qoFrom !== t ? QO_SIGN_DISCOUNT : 1)))

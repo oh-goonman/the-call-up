@@ -74,7 +74,7 @@ export type PlayerStatus = {
 export type StatLine = { g: number; gs: number; bat: BattingLine; pitch: PitchingLine; field: number }
 /** list는 메이저 캠프 명단(시범경기 명단), cut은 말소된 선수, apps는 청백전·시범경기 출전 수, stats는 메이저 시범경기 성적 */
 export type CampState = { team: string; list: string[]; cut: string[]; hurt?: string[]; apps: Record<string, number>; stats: Record<string, StatLine> }
-export type Standing = { w: number; l: number; rs: number; ra: number }
+export type Standing = { w: number; l: number; rs: number; ra: number; last?: string }   // last: 최근 10경기 결과(W/L)
 export type NewsGroup = { head: string; lines: string[] }
 /** transfer는 이적시장 탭, bio가 있으면 기록의 약력 표, office(MLB 사무국 통보)는 MLB 탭.
  *  title이 있으면 목록에는 제목만 나오고 누르면 본문·lines·groups를 모달로 보여 준다. groups의 첫 칸이 내 구단이고 나머지는 접힌다. */

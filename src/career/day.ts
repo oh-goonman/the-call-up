@@ -187,7 +187,9 @@ export function playScheduledGame(world: World, g: ScheduledGame, day: number, o
     const hk = clubKey(g.home, g.level), ak = clubKey(g.away, g.level)
     const hs = world.standings[hk], as = world.standings[ak]
     hs.rs += result.homeRuns; hs.ra += result.awayRuns; as.rs += result.awayRuns; as.ra += result.homeRuns
-    if (result.homeRuns > result.awayRuns) { hs.w++; as.l++ } else { as.w++; hs.l++ }
+    const homeWon = result.homeRuns > result.awayRuns
+    if (homeWon) { hs.w++; as.l++ } else { as.w++; hs.l++ }
+    hs.last = ((hs.last ?? '') + (homeWon ? 'W' : 'L')).slice(-10); as.last = ((as.last ?? '') + (homeWon ? 'L' : 'W')).slice(-10)
   }
   if (!o.postseason && g.resume && result.halted !== 'suspended')
     for (const [id, k] of [[result.winnerId, 'w'], [result.loserId, 'l']] as const) if (id && !(id in result.pitching) && world.players[id]) lineOf(world, id).pitch[k]++

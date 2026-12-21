@@ -1,5 +1,5 @@
-import { TEAMS } from '../data/teams'
-import { frontOf, frontProbs, type FrontStyle } from './staff'
+import { actingStyle } from './front-context'
+import { styleWeights, type FrontStyle } from './staff'
 import type { World } from './world'
 
 /**
@@ -31,11 +31,7 @@ const RAW: Record<FrontStyle, MoveParams> = {
 }
 
 /** 성향별 구단 수의 기대값(프런트 생성 분포와 같다) */
-export function styleWeights(): Record<FrontStyle, number> {
-  const w: Record<FrontStyle, number> = { winNow: 0, rebuild: 0, develop: 0, data: 0, traditional: 0, bigMarket: 0, smallMarket: 0 }
-  for (const t of TEAMS) { const p = frontProbs(t.id); for (const s of Object.keys(w) as FrontStyle[]) w[s] += p[s] }
-  return w
-}
+export { styleWeights } from './staff'
 
 function normalized(): Record<FrontStyle, MoveParams> {
   const w = styleWeights(), total = Object.values(w).reduce((a, b) => a + b, 0)
@@ -52,4 +48,4 @@ function normalized(): Record<FrontStyle, MoveParams> {
 export const FRONT_MOVE = normalized()
 
 /** 그 구단 프런트의 승격·강등 기준값 */
-export const moveOf = (world: World, teamId: string): MoveParams => FRONT_MOVE[frontOf(world, teamId).style]
+export const moveOf = (world: World, teamId: string): MoveParams => FRONT_MOVE[actingStyle(world, teamId)]

@@ -17,6 +17,7 @@ import { refsOf, type Official } from './news'
 import { byId } from '../util'
 import { mlbPct } from './standings'
 import { prospectOf } from './front-prospect'
+import { contextOf } from './front-context'
 
 const PARTNERS = 3
 const sameKind = (a: Player, b: Player) => (a.position === 'P') === (b.position === 'P') && (a.position === 'P' || a.position === b.position)
@@ -45,7 +46,7 @@ const leaving = (world: World, id: string, teamId: string) => { world.status[id]
 function prospectValue(world: World, teamId: string, id: string, lv: Level): number {
   const p = world.players[id], room = Math.max(0, Math.min(1, (PROSPECT_AGE_END - p.age) / 8))
   const proj = overall(p) + (LEVEL_MEAN.MLB - LEVEL_MEAN[lv]) * room * 0.6
-  return Math.max(0, proj - PROSPECT_BASE) * PROSPECT_WEIGHT * (teamMode(world, teamId) === 'rebuild' ? PICK_REBUILD_MULT : PICK_CONTEND_MULT) * prospectOf(world, teamId).prospect
+  return Math.max(0, proj - PROSPECT_BASE) * PROSPECT_WEIGHT * (teamMode(world, teamId) === 'rebuild' ? PICK_REBUILD_MULT : PICK_CONTEND_MULT) * prospectOf(world, teamId).prospect * contextOf(world, teamId).prospect
 }
 
 type Sweet = TradeSweet

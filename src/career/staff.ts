@@ -1,3 +1,4 @@
+import { TEAMS } from '../data/teams'
 import { createRng, hashSeed, type Rng } from '../sim/rng'
 import { npcOf } from '../npc/state'
 import { TEAM_BUDGET_K } from './rules'
@@ -80,3 +81,10 @@ export function managerOf(world: World, teamId: string): Manager {
 
 /** 감독 이름은 그 구단의 감독 NPC 이름을 그대로 쓴다 */
 export const managerName = (world: World, teamId: string): string => npcOf(world, 'manager', teamId).name
+
+/** 성향별 구단 수 기대값(구단 분포의 합). 성향 값을 리그 평균에 맞출 때 가중치로 쓴다 */
+export function styleWeights(): Record<FrontStyle, number> {
+  const w: Record<FrontStyle, number> = { winNow: 0, rebuild: 0, develop: 0, data: 0, traditional: 0, bigMarket: 0, smallMarket: 0 }
+  for (const t of TEAMS) { const p = frontProbs(t.id); for (const s of Object.keys(w) as FrontStyle[]) w[s] += p[s] }
+  return w
+}

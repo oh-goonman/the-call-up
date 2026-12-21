@@ -1,5 +1,5 @@
-import { frontOf, type FrontStyle } from './staff'
-import { styleWeights } from './front-move'
+import { actingStyle } from './front-context'
+import { styleWeights, type FrontStyle } from './staff'
 import type { World } from './world'
 
 /**
@@ -30,4 +30,4 @@ function normalized(): Record<FrontStyle, ProspectParams> {
 }
 export const FRONT_PROSPECT = normalized()
 
-export const prospectOf = (world: World, teamId: string): ProspectParams => FRONT_PROSPECT[frontOf(world, teamId).style]
+export const prospectOf = (world: World, teamId: string): ProspectParams => FRONT_PROSPECT[actingStyle(world, teamId)]
