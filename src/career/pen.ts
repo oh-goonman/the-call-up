@@ -91,3 +91,9 @@ export function shownPenRole(world: World): PenRole | undefined {
   const set = world.me.usage?.bullpen
   return set && world.me.usage?.club === clubKey(world.me.teamId, world.me.level) && set.until >= absDay(world) ? set.role : myPenRole(world)
 }
+
+/** 보직 이름에 '(으)로'를 붙인다(받침이 있으면 '으로', ㄹ 받침이나 없으면 '로') */
+export const roTo = (role: PenRole): string => {
+  const name = PEN_NAME[role], c = name.charCodeAt(name.length - 1) - 0xAC00
+  return `${name}${c % 28 && c % 28 !== 8 ? '으로' : '로'}`
+}

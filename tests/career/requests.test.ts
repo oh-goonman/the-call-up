@@ -43,7 +43,7 @@ describe('면담 요청', () => {
     const names = (w: World) => asksFor(w, 'manager').map(a => a.id)
     expect(names(season())).toEqual(['mgr.start', 'mgr.slot', 'mgr.slot', 'mgr.rest']) // 타순은 올리기·내리기
     const pitcher = (seed: number) => { const p = newWorld(seed, { position: 'P', pitchStyles: { s1: 'power', s2: 'aggressive', s3: 'strikeout' } }); p.phase = 'season'; return p }
-    expect(names(pitcher(1))).toEqual(['mgr.role', 'mgr.role', 'mgr.role', 'mgr.b2b', 'mgr.rest']) // 불펜: 지금 보직을 뺀 셋
+    expect(names(pitcher(1))).toEqual([...Array(7).fill('mgr.role'), 'mgr.b2b', 'mgr.rest']) // 불펜: 지금 보직과 오프너를 뺀 일곱
     expect(names(pitcher(8))).toEqual(['mgr.rotation', 'mgr.rest']) // 선발
   })
   it('로테이션 변경: 수락되면 다음 팀 경기 5번을 거른다', () => {
@@ -61,7 +61,7 @@ describe('면담 요청', () => {
     const rp = () => { const x = newWorld(1, { position: 'P', pitchStyles: { s1: 'power', s2: 'aggressive', s3: 'strikeout' } }); x.phase = 'season'; x.dayIndex = 20; return x }
     const w0 = rp()
     const roles = asksFor(w0, 'manager').filter(a => a.id === 'mgr.role')
-    expect(roles.length).toBe(3) // 시드 1의 투수는 불펜이고, 지금 보직을 뺀 셋을 고를 수 있다
+    expect(roles.length).toBe(7) // 시드 1의 투수는 불펜이고, 지금 보직과 오프너를 뺀 일곱을 고를 수 있다
     for (const a of roles) for (const t of [10, 95]) for (let d = 20; d < 50; d++) {
       const x = rp(); x.dayIndex = d; trust(x, 'manager', t)
       expect(linesOf(ask(x, 'mgr.role', a.arg)), `${a.arg}`).toBeDefined()
@@ -75,6 +75,9 @@ describe('면담 요청', () => {
     expect(withPenRole(plan, 'me', 'setup', rel)).toMatchObject({ closerId: 'a', setupIds: ['me', 'b'] })
     expect(withPenRole(plan, 'me', 'long', rel)).toMatchObject({ longReliefIds: ['me', 'd'] })
     expect(withPenRole({ ...plan, closerId: 'me', setupIds: ['b'] } as GamePlan, 'me', 'middle', rel)).toMatchObject({ closerId: 'a', setupIds: ['b'] })
+    expect(withPenRole(plan, 'me', 'swing', rel)).toMatchObject({ longReliefIds: ['me', 'd'] })
+    const roled = { ...plan, closerId: 'me', roles: { me: 'closer', a: 'setup', b: 'setup' } } as GamePlan
+    expect(withPenRole(roled, 'me', 'mopup', rel).roles).toMatchObject({ me: 'mopup', a: 'closer' }) // 마무리를 내놓으면 다음 투수가 맡는다
     expect(withPenRole(plan, 'me', 'closer', ['a', 'b'])).toBe(plan) // 불펜 명단에 없으면 그대로
   })
   it('시즌이 아니면 감독 요청은 못 한다', () => {

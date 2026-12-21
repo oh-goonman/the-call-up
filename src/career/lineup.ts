@@ -171,9 +171,10 @@ export function withPenRole(plan: GamePlan, myId: string, role: PenRole | undefi
   const others = rel.filter(id => id !== myId)
   let closerId = plan.closerId === myId ? others[0] ?? null : plan.closerId, setupIds = rest(plan.setupIds), longReliefIds = rest(plan.longReliefIds)
   const roles = plan.roles && { ...plan.roles, [myId]: role }
+  if (roles && plan.closerId === myId && role !== 'closer' && closerId) roles[closerId] = 'closer' // 내가 마무리를 내놓으면 다음 투수가 맡는다
   if (role === 'closer') { if (roles && closerId && closerId !== myId) roles[closerId] = 'setup'; if (closerId) setupIds = [closerId, ...setupIds].slice(0, 2); closerId = myId }
   else if (role === 'setup') setupIds = [myId, ...setupIds].slice(0, 2)
-  else if (role === 'long') longReliefIds = [myId, ...longReliefIds]
+  else if (role === 'long' || role === 'swing') longReliefIds = [myId, ...longReliefIds]
   return { ...plan, closerId, setupIds, longReliefIds, ...(roles && { roles }) }
 }
 

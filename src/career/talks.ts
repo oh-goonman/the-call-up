@@ -4,11 +4,11 @@ import { RATING_KO } from './decisions'
 import type { DayReport } from './day'
 import type { CareerEvent } from './events'
 import { absDay, baselineAvg, benchStreak, clubLog, fireP, hitWindow, inningsText, persona, roll, startedRecently, startsWindow, stintLog } from './form'
-import { PEN_NAME, PEN_RANK } from './pen'
+import { PEN_NAME, PEN_RANK, roTo } from './pen'
 import { perfBonus } from './perf'
 import { POSITION_KO, TALK } from './rules'
 import { weakestRatings } from './training'
-import { clubKey, type GameEntry, type PenRole, type Rating, type World } from './world'
+import { clubKey, type GameEntry, type Rating, type World } from './world'
 import { ELIGIBLE_SKILL, type FieldPosition } from '../sim/types'
 
 /** p는 정해진 확률, 없으면 넘은 정도(sev)로 구한다 */
@@ -94,10 +94,9 @@ export function penTalk(world: World): Pending | null {
   me.penTold = { club: key, role }
   const perf = perfBonus(world, me.playerId)
   const why = perf >= 1 ? '요즘 성적이 좋아서' : perf <= -1 ? '요즘 성적이 아쉬워서' : '불펜 구성과 구위를 보고'
-  const to = (r: PenRole) => { const c = PEN_NAME[r].charCodeAt(PEN_NAME[r].length - 1) - 0xAC00; return `${PEN_NAME[r]}${c % 28 && c % 28 !== 8 ? '으로' : '로'}` }
   if (!was) return { topic: 'usage.pen', facts: `${PEN_NAME[role]} 보직을 맡게 됐습니다. (${why})`, ctx: { newRole: role, move: 'new' }, p: 1 }
   const move = PEN_RANK[role] < PEN_RANK[was] ? 'up' : PEN_RANK[role] > PEN_RANK[was] ? 'down' : 'side'
-  return { topic: 'usage.pen', facts: `보직이 ${PEN_NAME[was]}에서 ${to(role)} 바뀌었습니다. (${why})`, ctx: { oldRole: was, newRole: role, move }, p: 1 }
+  return { topic: 'usage.pen', facts: `보직이 ${PEN_NAME[was]}에서 ${roTo(role)} 바뀌었습니다. (${why})`, ctx: { oldRole: was, newRole: role, move }, p: 1 }
 }
 
 /** 판정만 한다. 상태를 바꾸지 않는다 */

@@ -1,5 +1,5 @@
 import { isPitcher, addNews, clubKey, type MyAction, type PenRole, type World } from './world'
-import { PEN_NAME } from './pen'
+import { myPenRole, PEN_NAME, PEN_RANK, roTo } from './pen'
 import { penStreak } from './status'
 import { adjustTrust, npcOf, remember, ROLE_KO, type NpcRole } from '../npc/state'
 import { REQUEST_LINES } from './request-lines'
@@ -29,7 +29,8 @@ export type AskResult = { id: RequestId; role: NpcRole; label: string; ok: boole
 
 const FOCUS_KO: Record<FocusKind, string> = { batting: '타격', fielding: '수비', conditioning: '컨디셔닝', pitching: '투구', allround: '종합' }
 const PEN_KO = PEN_NAME
-const PEN_ORDER: PenRole[] = ['closer', 'setup', 'middle', 'long']
+/** 요청할 수 있는 보직. 오프너는 선발 자리를 대신하는 날에만 쓰여서 고를 수 없다 */
+const PEN_ASKABLE: PenRole[] = ['closer', 'setup', 'middle', 'oneout', 'swing', 'long', 'chase', 'mopup']
 
 /** 내 불펜 순위(0이 가장 위)와 지금 보직. 기본 계획이 구위+제구 순으로 정하는 방식을 따른다 */
 function penStanding(w: World): { rank: number; role: PenRole } {
@@ -38,7 +39,7 @@ function penStanding(w: World): { rank: number; role: PenRole } {
     .sort((a, b) => (w.players[b].pitch!.stuff + w.players[b].pitch!.control) - (w.players[a].pitch!.stuff + w.players[a].pitch!.control))
   const rank = Math.max(0, pool.indexOf(w.me.playerId))
   const set = w.me.usage?.bullpen
-  const role: PenRole = set && set.until >= absDay(w) ? set.role : rank === 0 ? 'closer' : rank <= 2 ? 'setup' : pool.length > 3 && rank === pool.length - 1 ? 'long' : 'middle'
+  const role: PenRole = set && set.until >= absDay(w) ? set.role : myPenRole(w) ?? (rank === 0 ? 'closer' : rank <= 2 ? 'setup' : pool.length > 3 && rank === pool.length - 1 ? 'long' : 'middle')
   return { rank, role }
 }
 const N = TALK.answer, M = TALK.medical
@@ -105,14 +106,14 @@ const DEFS: Record<RequestId, Def> = {
   },
   'mgr.role': {
     role: 'manager', label: '보직을 변경해 주세요', cool: ASK.role.cool as [number, number], penalty: ASK.role.penalty, applies: w => isPitcher(w, w.me.playerId) && !inRotation(w),
-    options: w => { const cur = penStanding(w).role; return PEN_ORDER.filter(r => r !== cur).map(r => ({ arg: r, label: `${PEN_KO[r]}로 옮겨 주세요` })) },
+    options: w => { const cur = penStanding(w).role; return PEN_ASKABLE.filter(r => r !== cur).map(r => ({ arg: r, label: `${roTo(r)} 옮겨 주세요` })) },
     why(w) {
       if (!inSeason(w)) return '시즌 중에만 할 수 있습니다'
       return null
     },
     decide(w, arg) {
       const t = T(w, 'manager'), perf = levelPerfBonus(w, w.me.playerId), { rank, role } = penStanding(w), want = arg as PenRole
-      if (PEN_ORDER.indexOf(want) > PEN_ORDER.indexOf(role)) return { p: 0.8, yes: 'down', no: 'depth' } // 덜 중요한 자리로 옮기는 요청은 대체로 받아 준다
+      if (PEN_RANK[want] > PEN_RANK[role]) return { p: 0.8, yes: 'down', no: 'depth' } // 덜 중요한 자리로 옮기는 요청은 대체로 받아 준다
       const gate = want === 'closer' ? rank <= 2 : want === 'setup' ? rank <= 4 : true // 기량 순위가 너무 낮으면 맡기지 않는다
       return { p: !gate || t < 20 ? 0 : clamp(0.2 + (t - 50) / 160 + perf * 0.12, 0.03, 0.9), yes: perf >= 1 ? 'form' : t >= 60 ? 'trust' : 'chance',
         no: !gate ? 'depth' : t < 35 ? 'lowTrust' : perf <= -1 ? 'slump' : 'depth' }
