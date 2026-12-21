@@ -23,7 +23,8 @@ import { overall } from './overall'
 import { acceptCandidate, declineCandidate, positionCandidates } from './positions'
 import { clubLog, stintLog } from './form'
 import { buildSideFrom, rotationOf } from './lineup'
-import { CORE_SLOTS, EXTRA_SLOTS, HITTER_SLOTS, INFIELD, OUTFIELD, MIN_SALARY_K, MOVE_MIN_GAMES, IDLE_DEMOTE, PITCHER_COUNT, PROMOTE_MIN_GAMES, MLB_PROMOTE_MARGIN, AFL, INTL,
+import { myPenRole } from './pen'
+import { CORE_SLOTS, EXTRA_SLOTS, HITTER_SLOTS, INFIELD, OUTFIELD, MIN_SALARY_K, MOVE_MIN_GAMES, IDLE_DEMOTE, PEN, PITCHER_COUNT, PROMOTE_MIN_GAMES, MLB_PROMOTE_MARGIN, AFL, INTL,
   OFFSEASON, TRADE_OPEN_WEEK, TRADES_PER_CHECK, UNPLAYED_TRADE_P, SAME_YEAR_TRADE_P, TALK } from './rules'
 import { ruleNews, ruleOf } from './env'
 import { buildSchedule } from './schedule'
@@ -112,8 +113,10 @@ function hasSpot(world: World, to: Level): boolean {
 }
 
 /** 올라간 뒤(또는 지금 클럽에서) 거의 못 뛰고 있는가. 스스로 쉰 날은 세지 않는다. */
-function idle(world: World): boolean {
-  const { games, most } = IDLE_DEMOTE[world.players[world.me.playerId].position === 'P' ? 'pitcher' : 'hitter']
+export function idle(world: World): boolean {
+  const { games: base, most } = IDLE_DEMOTE[world.players[world.me.playerId].position === 'P' ? 'pitcher' : 'hitter']
+  const role = myPenRole(world)
+  const games = Math.round(base * (role && role in PEN.idleWindow ? PEN.idleWindow[role as keyof typeof PEN.idleWindow] : 1)) // 등판이 드문 보직은 더 오래 본다
   const recent = stintLog(world).filter(e => !e.sat).slice(-games)
   return recent.length >= games && recent.filter(e => e.played).length <= most
 }

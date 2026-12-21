@@ -275,8 +275,12 @@ export const PEN = {
   saveChances: 3, saveRate: 0.75, saveSwing: 16, // 클로저: 세이브 기회가 이만큼 넘으면 (성공률−기준)×배율을 더한다
   openerP: 0.15,              // 선발이 충분해도 오프너를 쓰는 감독 성향의 구단 비율
   openerMinRelievers: 7,      // 오프너를 두려면 필요한 불펜 인원
+  // 성적 평가·승강 판단에 더하는 보직 가치(능력 척도). 중요한 보직일수록 같은 성적을 더 높이 친다
+  value: { closer: 3, setup: 2, oneout: 0, middle: 0, swing: 0.5, opener: 0, chase: -0.5, long: -1, mopup: -2 },
+  // 등판이 드문 보직은 '거의 못 뛴다'를 볼 때 더 긴 기간(배수)을 본다
+  idleWindow: { oneout: 2, opener: 2, long: 2, mopup: 2, swing: 1.5 },
   openerDayP: 0.2,            // 오프너 성향의 구단이 선발이 쉬고 있어도 오프너로 시작하는 날의 비율
-} as const
+} as const satisfies Record<string, unknown>
 
 /** 면담에서 하는 요청. cool은 [수락, 거절] 뒤 다시 하기까지의 일수, penalty는 거절당했을 때 깎이는 신뢰 */
 export const ASK = {

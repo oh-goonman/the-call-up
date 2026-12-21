@@ -4,7 +4,7 @@ import { overall } from './overall'
 import { clubLog } from './form'
 import { DEFAULT_BASE, era, hitterScore, metricSheet, statScore, totalBases, type Baseline } from './metrics'
 import { LEVELS, type Level } from '../data/teams'
-import { LEVEL_STAT_DISCOUNT, TRUST_BONUS_MAX, TRUST_PERF, LINEUP_RECENT_PA, EVAL_RECENT } from './rules'
+import { LEVEL_STAT_DISCOUNT, PEN, TRUST_BONUS_MAX, TRUST_PERF, LINEUP_RECENT_PA, EVAL_RECENT } from './rules'
 import { addBatting, addPitching, emptyStat, type ClubKey, type StatLine, type World } from './world'
 
 
@@ -16,16 +16,28 @@ const NOW_WEIGHT = 0.7
 
 /** 선수가 지금 속한 레벨. 소속이 없으면(FA) 메이저로 본다 */
 export function levelOf(world: World, id: string): Level {
+  const key = seatOf(world, id)
+  return key ? key.slice(key.indexOf(':') + 1) as Level : 'MLB'
+}
+/** 선수가 지금 속한 클럽. 소속이 없으면 undefined */
+function seatOf(world: World, id: string): ClubKey | undefined {
   let seats = seatCache.get(world.clubs)
   if (!seats) seatCache.set(world.clubs, seats = new Map())
   let key = seats.get(id)
   if (!key || !world.clubs[key]?.includes(id)) { // 옮겼거나 처음 찾는 선수
-    if (world.freeAgents.includes(id)) return 'MLB'
+    if (world.freeAgents.includes(id)) return undefined
     key = (Object.keys(world.clubs) as ClubKey[]).find(k => world.clubs[k].includes(id))
-    if (!key) return 'MLB'
+    if (!key) return undefined
     seats.set(id, key)
   }
-  return key.slice(key.indexOf(':') + 1) as Level
+  return key
+}
+
+/** 불펜 보직의 가치. 지금 레벨에서 견줄 때만 붙인다(아래 레벨의 클로저를 위 레벨 자리와 견줄 때는 없다) */
+function penBonus(world: World, id: string, at: Level, as?: Level): number {
+  if (!world.pen || (as && as !== at)) return 0
+  const key = seatOf(world, id), role = key && world.pen[key]?.roles[id]
+  return role ? PEN.value[role] : 0
 }
 /** 선수가 마지막으로 있던 클럽. 구단 판단마다 수천 번 찾아서 기억해 두고, 쓸 때마다 맞는지 본다 */
 const seatCache = new WeakMap<World['clubs'], Map<string, ClubKey>>()
@@ -45,12 +57,12 @@ function blend(world: World, id: string, now: number, count: number, min: number
 /** 구단과 감독이 선수를 평가하는 값: 능력치 + 성적. 위 레벨 자리를 견줄 때는 as에 그 레벨을 준다(아래 레벨의 호성적과 위 레벨의 부진은 깎는다) */
 export function merit(world: World, id: string, as?: Level): number {
   const ability = overall(world.players[id])
-  if (id === world.me.playerId) return ability + evalBonus(world)
+  if (id === world.me.playerId) return ability + evalBonus(world) + penBonus(world, id, world.me.level, as)
   if (!world.stats[id] && world.prev?.[id] === undefined) return ability
   const at = levelOf(world, id), below = as ? LEVELS.indexOf(as) - LEVELS.indexOf(at) : 0
   const score = perfBonus(world, id, at)
   const discounted = below > 0 ? score > 0 : below < 0 && score < 0
-  return ability + score * (discounted ? LEVEL_STAT_DISCOUNT ** Math.abs(below) : 1)
+  return ability + score * (discounted ? LEVEL_STAT_DISCOUNT ** Math.abs(below) : 1) + penBonus(world, id, at, as)
 }
 
 /** 올 시즌 지표로 만든 성적 점수(지난 시즌 제외). 표본이 작으면 0 */
