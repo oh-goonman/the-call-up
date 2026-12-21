@@ -494,12 +494,17 @@ type Chip = { title: string; label: string; tone: string }
 const ROLE_TONE: Record<Role, string> = { core: 'violet', ready: 'blue', prospect: 'green', specialist: 'gray' }
 const PLAN_TONE: Record<Plan, string> = { play: 'green', develop: 'blue', convert: 'orange', rebuild: 'red' }
 /** 기용 방침·육성 계획 칩 */
-export const roleChips = (state: { role?: unknown; plan?: unknown; goal?: unknown; job?: string }): Chip[] => [
+export const roleChips = (state: { role?: unknown; plan?: unknown; goal?: unknown; job?: string }, fill = false): Chip[] => fill ? filledChips(state) : [
   ...(state.role ? [{ title: '기용 방침', label: ROLE_NAME[state.role as Role], tone: ROLE_TONE[state.role as Role] }] : []),
   ...(state.plan ? [{ title: '육성 계획', label: PLAN_NAME[state.plan as Plan], tone: PLAN_TONE[state.plan as Plan] }] : []),
   ...(state.goal ? [{ title: '육성 목표', label: GOAL_NAME[state.goal as Goal], tone: 'gray' }] : []),
   ...(state.job ? [{ title: '보직', label: state.job, tone: 'blue' }] : []),
 ]
+/** 하루 화면용: 칩 네 개를 늘 보인다. 아직 정해지지 않았거나 감독이 알리기 전이면 '-' */
+const filledChips = (state: { role?: unknown; plan?: unknown; goal?: unknown; job?: string }): Chip[] => {
+  const have = new Map(roleChips(state).map(c => [c.title, c]))
+  return ['기용 방침', '육성 계획', '육성 목표', '보직'].map(title => have.get(title) ?? { title, label: '-', tone: 'gray' })
+}
 
 const HANDLE: Record<NpcRole, string> = { manager: 'skipper', coach: 'coach', medical: 'med', front: 'front', media: 'beat', agent: 'agent' }
 /** 소식 카드의 글쓴이. 이적은 이적 속보, 사무국은 MLB 사무국, 내 선수 소식은 쓴 역할의 NPC(없으면 구단 공식 계정). */

@@ -1,28 +1,34 @@
-import { GOAL_NAME, specialty, widenGoal } from './goal'
+import { stintLog } from './form'
 import { rotationOf } from './lineup'
-import { myPenRole, PEN_NAME, requestedPenRole } from './pen'
-import { ELIGIBLE_SKILL } from '../sim/types'
-import { keysOf } from '../util'
+import { PEN_NAME, requestedPenRole } from './pen'
 import { clubKey, type PenRole, type World } from './world'
 
+/** 타순 역할명: 1번 리드오프, 2번 테이블세터, 3~5번 클린업트리오, 6~9번 하위 타선 */
+export const orderRole = (slot: number): string => slot === 1 ? '리드오프' : slot === 2 ? '테이블세터' : slot <= 5 ? '클린업트리오' : '하위 타선'
+
 /**
- * 하루 화면에 보이는 내 보직. 투수는 선발 투수나 불펜 보직, 타자는 지금 맡을 수 있는 자리를 담는 목표 이름(전문 유격수, 코너 내야수, 내야 유틸리티 …).
- * 감독이 알리기 전에는 보이지 않는다: 감독 면담(meet.team)을 확인하기 전에는 모두, 불펜 보직은 감독이 알린 것만(새 보직 통보를 확인하기 전에는 이전에 알린 보직)
+ * 하루 화면에 보이는 내 보직. 보이지 않으면(화면에는 '-') undefined.
+ * - 감독 면담(meet.team)을 확인하기 전, 부상·부상자 명단·FA일 때는 보이지 않는다.
+ * - 투수: 선발 로테이션이면 선발 투수. 불펜이면 요청해 맡은 보직이나 감독이 알린 보직(새 보직 통보를 확인하기 전에는 이전에 알린 보직), 없으면 불펜투수(미정).
+ * - 타자: 최근 10경기에서 가장 자주 선발로 나간 타순의 역할명. 선발이 20% 미만이면 벤치 요원. 기록이 없으면 보이지 않는다.
  */
 export function shownJob(world: World): string | undefined {
   const me = world.me, p = world.players[me.playerId], st = world.status[me.playerId], chats = me.chats ?? []
   if (chats.some(c => c.topic === 'meet.team')) return undefined
+  if (st.injury || st.il || me.freeAgent) return undefined
   if (p.position === 'P') {
     const key = clubKey(me.teamId, me.level)
+    if (rotationOf(world, world.clubs[key] ?? []).some(x => x.id === me.playerId)) return '선발 투수' // 선발 여부를 먼저 본다: 옛 불펜 보직 기록이 남아 있어도 선발이면 선발 투수
     const pending = chats.find(c => c.topic === 'usage.pen' && c.club === key)
     const told = pending ? (pending.ctx.oldRole as PenRole | undefined) : me.penTold?.club === key ? me.penTold.role : undefined
     const role = requestedPenRole(world) ?? told
-    if (role) return PEN_NAME[role]
-    if (myPenRole(world) || pending) return undefined // 배정은 받았지만 아직 알리지 않았다
-    if (st.injury || st.il || me.freeAgent) return undefined
-    return rotationOf(world, world.clubs[key] ?? []).some(x => x.id === me.playerId) ? '선발 투수' : '불펜 투수'
+    return role ? PEN_NAME[role] : '불펜투수(미정)' // 보직이 아직 없거나, 배정은 받았지만 감독이 알리기 전이다
   }
-  // 타자: 지금 맡을 수 있는 자리를 모두 담는 가장 좁은 목표(코너 내야수, 내야 유틸리티 등). 육성 목표와 같은 이름을 쓴다
-  const skill = p.posSkill, eligible = skill ? keysOf(skill).filter(x => skill[x] >= ELIGIBLE_SKILL) : []
-  return GOAL_NAME[widenGoal(specialty(world), eligible)]
+  const recent = stintLog(world).filter(e => !e.sat).slice(-10), starts = recent.filter(e => e.started && e.slot)
+  if (!recent.length) return undefined
+  if (starts.length / recent.length < 0.2) return '벤치 요원'
+  const count = new Map<number, number>()
+  for (const e of starts) count.set(e.slot!, (count.get(e.slot!) ?? 0) + 1)
+  const top = Math.max(...count.values())
+  return orderRole([...starts].reverse().find(e => count.get(e.slot!) === top)!.slot!) // 같으면 가장 최근
 }
