@@ -28,6 +28,7 @@ import { ARB_MIN_SERVICE, CONTRACT_MAX_YEARS, CORE_SLOTS, EXTRA_SLOTS, INFIELD, 
 import type { IntlRecord, IntlState } from './intl/tournament'
 import { fixNumbers } from './numbers'
 import { buildSchedule, type ScheduleDay, type ScheduledGame } from './schedule'
+import type { Front, Manager } from './staff'
 
 export const SAVE_VERSION = 10
 export type ClubKey = string
@@ -241,6 +242,8 @@ export type World = {
   lgPast?: Record<number, Partial<Record<Level, Baseline>>>
   prev?: Record<string, number>            // 지난 시즌 성적 점수
   pen?: Record<ClubKey, PenState>          // 클럽별 불펜 보직(예전 저장에는 없고 시즌 첫날에 채운다)
+  fronts?: Record<string, Front>             // 구단별 프런트 성향(처음 부를 때 만든다)
+  managers?: Record<string, Manager>       // 구단별 감독 성향
   allStars: { AL: string[]; NL: string[] } | null
   lastStats?: Record<string, StatLine>     // 지난 시즌 MLB·AAA 기록(선수 정보 창용). 시즌이 넘어갈 때 덮어쓴다
   lastAwards: AwardResult[] | null         // 지난 시즌 시상 결과

@@ -1,0 +1,76 @@
+import { createRng, hashSeed, type Rng } from '../sim/rng'
+import { npcOf } from '../npc/state'
+import { TEAM_BUDGET_K } from './rules'
+import type { World } from './world'
+
+/**
+ * 구단 프런트와 감독의 성향. 둘 다 사용자에게 이름이 보이지 않는 내부 값이고, 규칙이 아니라 지향점이다.
+ * 구단 시드로 정해져서 같은 시드면 항상 같다. 월드 난수는 쓰지 않는다.
+ * 새로 만든 항목이라 이 값을 쓰는 곳이 늘면 월드를 만들 때 fronts·managers를 미리 두어 저장 순서를 같게 한다.
+ */
+
+/** 윈나우, 리빌딩, 육성중심, 데이터, 전통, 빅마켓, 스몰마켓 */
+export type FrontStyle = 'winNow' | 'rebuild' | 'develop' | 'data' | 'traditional' | 'bigMarket' | 'smallMarket'
+/** 전통 / 80~00년대(역할 분업) / 현대 */
+export type Era = 'classic' | 'specialist' | 'analytic'
+/** 타순 결정 / 투수 기용 / 선발 외 선수 활용 */
+export type ManagerStyle = { order: Era; pitching: Era; bench: Era }
+export type Front = { style: FrontStyle; since: number }
+export type Manager = { style: ManagerStyle; since: number; n: number }   // n은 그 구단의 몇 번째 감독인지(1부터)
+
+export const ERAS: Era[] = ['classic', 'specialist', 'analytic']
+export const DOMAINS = ['order', 'pitching', 'bench'] as const
+const PLAIN_FRONTS: FrontStyle[] = ['winNow', 'rebuild', 'develop', 'data', 'traditional']
+
+/** 시장 규모 등급: 예산 상위 두 등급은 big, 하위 두 등급은 small */
+export const marketOf = (teamId: string): 'big' | 'mid' | 'small' => {
+  const k = TEAM_BUDGET_K[teamId] ?? 210_000
+  return k >= 270_000 ? 'big' : k <= 160_000 ? 'small' : 'mid'
+}
+
+const pickWeighted = <T>(rng: Rng, items: readonly T[], weights: readonly number[]): T => {
+  const total = weights.reduce((a, b) => a + b, 0)
+  let x = rng.next() * total
+  for (let i = 0; i < items.length; i++) { x -= weights[i]; if (x < 0) return items[i] }
+  return items[items.length - 1]
+}
+
+/** 프런트 성향. 큰 시장은 빅마켓형이, 작은 시장은 스몰마켓형이 절반이고 나머지 다섯 유형은 고르게 나눈다(중간 시장은 다섯 유형만) */
+export function generateFrontStyle(seed: number, teamId: string): FrontStyle {
+  const rng = createRng(hashSeed(seed, 'front', teamId))
+  const market = marketOf(teamId)
+  if (market === 'mid') return pickWeighted(rng, PLAIN_FRONTS, PLAIN_FRONTS.map(() => 1))
+  const special: FrontStyle = market === 'big' ? 'bigMarket' : 'smallMarket'
+  return pickWeighted(rng, [special, ...PLAIN_FRONTS], [5, 1, 1, 1, 1, 1])
+}
+
+/**
+ * 감독 성향(n번째 감독). 기준 성향 하나를 고르고 분야마다 절반은 기준을, 나머지는 다른 두 성향을 4분의 1씩 따른다
+ * (분야 하나는 각 성향이 정확히 3분의 1이고, 두 분야가 같은 성향일 확률은 37.5%).
+ * prev(해임된 감독)가 있으면 그 감독의 성향이었던 분야는 같은 성향이 나올 확률을 낮춘다.
+ */
+export function generateManagerStyle(seed: number, teamId: string, n: number, prev?: ManagerStyle): ManagerStyle {
+  const rng = createRng(hashSeed(seed, 'manager', teamId, n))
+  const base = pickWeighted(rng, ERAS, [1, 1, 1])
+  const style = {} as ManagerStyle
+  for (const d of DOMAINS) {
+    const w = ERAS.map(e => (e === base ? 0.5 : 0.25) * (prev && prev[d] === e ? 0.4 : 1))
+    style[d] = pickWeighted(rng, ERAS, w)
+  }
+  return style
+}
+
+/** 그 구단의 프런트. 처음 부르면 만들어 world.fronts에 넣는다(옛 저장은 여기서 채운다) */
+export function frontOf(world: World, teamId: string): Front {
+  const fronts = (world.fronts ??= {})
+  return (fronts[teamId] ??= { style: generateFrontStyle(world.seed, teamId), since: world.year })
+}
+
+/** 그 구단의 감독. 처음 부르면 첫 감독을 만든다 */
+export function managerOf(world: World, teamId: string): Manager {
+  const managers = (world.managers ??= {})
+  return (managers[teamId] ??= { style: generateManagerStyle(world.seed, teamId, 1), since: world.year, n: 1 })
+}
+
+/** 감독 이름은 그 구단의 감독 NPC 이름을 그대로 쓴다 */
+export const managerName = (world: World, teamId: string): string => npcOf(world, 'manager', teamId).name
