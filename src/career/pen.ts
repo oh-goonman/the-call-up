@@ -86,10 +86,10 @@ export const PEN_NAME: Record<PenRole, string> = { closer: '클로저', setup: '
 /** 중요한 순서(0이 가장 중요). 보직이 바뀐 것이 올라간 것인지 내려간 것인지 가린다 */
 export const PEN_RANK: Record<PenRole, number> = { closer: 0, setup: 1, oneout: 2, middle: 2, chase: 3, opener: 3, swing: 3, long: 4, mopup: 5 }
 
-/** 화면에 보일 내 보직: 감독에게 요청해 바꿔 맡은 것이 있으면 그것, 없으면 주간 배정 */
-export function shownPenRole(world: World): PenRole | undefined {
+/** 감독에게 요청해 바꿔 맡은 보직(기간 안일 때만) */
+export function requestedPenRole(world: World): PenRole | undefined {
   const set = world.me.usage?.bullpen
-  return set && world.me.usage?.club === clubKey(world.me.teamId, world.me.level) && set.until >= absDay(world) ? set.role : myPenRole(world)
+  return set && world.me.usage?.club === clubKey(world.me.teamId, world.me.level) && set.until >= absDay(world) ? set.role : undefined
 }
 
 /** 보직 이름에 '(으)로'를 붙인다(받침이 있으면 '으로', ㄹ 받침이나 없으면 '로') */
