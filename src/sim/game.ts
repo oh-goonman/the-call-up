@@ -93,6 +93,8 @@ export const earnedRuns = (p: PitchingLine): number => p.r - (p.ur ?? 0)
 /** 처리할 수 있던 타구를 놓칠 확률. fielding은 포지션 숙련도를 곱한 값 */
 export const errorChance = (fielding: number): number => clamp(0.028 * (1 + (50 - fielding) / 30), 0.006, 0.1)
 const avgBat = (p: Player) => (p.bat.contact + p.bat.power) / 2
+/** 번트를 대는 타자: 컨택·파워 평균이 이 값 미만(메이저 야수의 약 14%) */
+const BUNT_BELOW = 45
 
 const CHANCE_WEIGHTS: Record<BattedBallType, Partial<Record<FieldPosition, number>>> = {
   GB: { '3B': 0.25, SS: 0.3, '2B': 0.25, '1B': 0.2 },
@@ -487,7 +489,7 @@ class GameSim {
     const { b, f, bases } = this.h
     const buntPolicyOn = b.plan.buntPolicy === 'aggressive' || (b.plan.buntPolicy === 'lateClose' && lateClose)
     if (!(buntPolicyOn && this.h.outs < 2 && bases[0] && !bases[2] &&
-      (b.plan.buntBatterIds.includes(batter.id) || avgBat(batter) < 40))) return false
+      (b.plan.buntBatterIds.includes(batter.id) || avgBat(batter) < BUNT_BELOW))) return false
     const succ = Math.min(0.9, 0.7 * s2Mod(batter, 'tactic'))
     const u = this.rng.next()
     const line = this.bl(batter)
