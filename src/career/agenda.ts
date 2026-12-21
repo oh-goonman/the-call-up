@@ -3,7 +3,9 @@ import { teamDisplayName } from '../data/teams'
 import { welcomeOf } from './debut'
 import { ceremonyCards } from './awards'
 import type { NpcRole } from '../npc/state'
-import { answerChat, chatGone, type Chat } from './chat'
+import { answerChat, chatGone, queueChat, type Chat } from './chat'
+import { ensurePen } from './pen'
+import { penTalk } from './talks'
 import { askLineup, bodyCheck, dayBrief, fastForward, stepDay, type FastMode } from './career'
 import { noteInto } from './news'
 import { respondChoice } from './choices'
@@ -294,6 +296,10 @@ async function planDay(world: World, a: Agenda, decisions: Decisions): Promise<v
     return // planned가 아니다. 끝낸 뒤 다시 부르면 그날 일정을 짠다
   }
   addNumber(world, items)
+  // 불펜 보직은 그날 경기부터 적용되니 경기 전에 감독이 알린다. 알렸으면 저녁에는 다시 알리지 않는다
+  ensurePen(world)
+  const penChat = penTalk(world)
+  if (penChat) { const c = queueChat(world, penChat.topic, penChat.facts, penChat.ctx); add(items, 'chat', c.facts, { from: c.role, title: c.title, ref: c.id }) }
   const { games, injury } = dayBrief(world)
   const playing = injury ? [] : games.filter(g => !g.weather?.rain) // 더블헤더면 둘
   // 부상 중에도 감독을 불러야 plain stepDay와 같은 라인업이 된다. 미팅·경기 항목만 뺀다
