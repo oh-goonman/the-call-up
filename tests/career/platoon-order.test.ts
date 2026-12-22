@@ -1,4 +1,6 @@
 import { describe } from 'vitest'
+import { askLineup } from '../../src/career/career'
+import { ruleDecisions } from '../../src/career/decisions'
 import { adjustForStarter } from '../../src/career/platoon-order'
 import { orderToday, RETURN_DAYS } from '../../src/career/batting-order'
 import { absDay } from '../../src/career/form'
@@ -82,5 +84,36 @@ describe('내 선수의 상성 조정', () => {
     const { w, side, me, opp } = setup()
     w.me.role = { role: 'core', teamId: w.me.teamId, level: w.me.level } as never
     expect(inLineup(adjustForStarter(w, side, opp, { me: 10 }), me.id)).toBe(true)
+  })
+})
+
+describe('아침 안내 문구', () => {
+  /** 내 팀 타자는 모두 같은 능력이고 상대 투수는 모두 좌완이다. 내 선수만 좌타자, 나머지는 우타자라서 상성이 나쁘다 */
+  function morning(role: 'core' | undefined) {
+    const w = newWorld(1), team = w.me.teamId; setStyle(w, team, 'analytic', 'analytic')
+    w.phase = 'season'; w.me.role = role ? ({ role, teamId: team, level: w.me.level } as never) : undefined
+    const me = w.players[w.me.playerId], all = ['C', '1B', '2B', '3B', 'SS', 'LF', 'CF', 'RF'] as const
+    me.bats = 'L'
+    for (const id of w.clubs[`${team}:${w.me.level}`]) {
+      const p = w.players[id]
+      if (p.position === 'P' || id === me.id) continue
+      p.bat = { ...me.bat }; p.bats = 'R'; p.posSkill = Object.fromEntries(all.map(x => [x, 100])) as typeof p.posSkill
+    }
+    me.posSkill = Object.fromEntries(all.map(x => [x, 100])) as typeof me.posSkill
+    for (const t of TEAMS) for (const id of w.clubs[`${t.id}:${w.me.level}`] ?? []) if (t.id !== team && w.players[id].position === 'P') w.players[id].throws = 'L'
+    return w
+  }
+  async function ask(w: ReturnType<typeof newWorld>) {
+    for (let d = 3; d < 40; d++) { w.dayIndex = d; const r = await askLineup(w, ruleDecisions); if (r) return r }
+    throw new Error('경기가 있는 날을 못 찾았습니다')
+  }
+
+  test('상성이 나빠 벤치로 가면 상대 선발과 사유가 안내에 붙는다', async () => {
+    const r = await ask(morning(undefined))
+    expect(r.event.text).toContain('상대 선발'); expect(r.event.text).toContain('좌완'); expect(r.event.text).toContain('벤치에서 시작')
+  })
+  test('전력 핵심이면 안내에 상성 사유가 붙지 않는다', async () => {
+    const r = await ask(morning('core'))
+    expect(r.event.text).not.toContain('상대 선발')
   })
 })
