@@ -15,8 +15,9 @@ import { activeRole, type Plan, type Role, type RoleState, type Why } from './ro
 import { BACKUP_GAP, MID_REVIEW, POSITION_KO } from './rules'
 import { weakestRatings } from './training'
 import { clubKey, type World } from './world'
+import { managerName } from './staff'
 
-export type Reason = 'debut' | 'season' | 'moved' | 'promoted' | 'demoted' | 'waiver' | 'injury' | 'slump' | 'review'
+export type Reason = 'debut' | 'season' | 'moved' | 'promoted' | 'demoted' | 'waiver' | 'injury' | 'slump' | 'review' | 'manager'
 type Verdict = { role: Role; plan: Plan }
 const v = (role: Role, plan: Plan): Verdict => ({ role, plan })
 
@@ -252,8 +253,16 @@ export function welcomeOf(world: World): Welcome | null {
     return { notice, chats: [...queueCeremony(world), ...queueMeeting(world, 'debut', '반갑습니다.')] }
   }
   if (me.metTeam === undefined) return null
-  const reason = me.metTeam !== me.teamId ? (me.setback === 'waiver' ? 'waiver' : 'moved') : reviewReason(world)
+  // 만난 적 없는 새 감독: 값이 없으면 새 게임 때의 첫 감독을 만난 것으로 본다(옛 저장은 면담이 뜨지 않는다)
+  const now = world.managers?.[me.teamId]?.n ?? 1, known = me.metManager?.team === me.teamId ? me.metManager.n : me.metManager ? now : 1
+  const fresh = me.metTeam === me.teamId && now > known && !world.status[me.playerId].injury
+  const moved = me.metTeam !== me.teamId
+  const reason: Reason | null = moved ? (me.setback === 'waiver' ? 'waiver' : 'moved') : reviewReason(world) ?? (fresh ? 'manager' : null)
   if (!reason) return null
-  me.metTeam = me.teamId
-  return { chats: queueMeeting(world, reason, reason === 'moved' || reason === 'waiver' ? greeting(world) : '잠깐 얘기 좀 합시다.') }
+  me.metTeam = me.teamId; me.metManager = { team: me.teamId, n: now }
+  const intro = fresh ? `새로 부임한 ${managerName(world, me.teamId)}입니다.` : ''
+  const hello = reason === 'manager' ? `${intro} 앞으로 잘 부탁합니다. 잠깐 얘기 좀 합시다.`
+    : reason === 'moved' || reason === 'waiver' ? greeting(world)
+    : `${intro} 잠깐 얘기 좀 합시다.`.trim()
+  return { chats: queueMeeting(world, reason, hello) }
 }

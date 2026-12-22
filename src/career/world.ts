@@ -182,6 +182,7 @@ export type MyState = {
   earlyCamp?: { year: number; kind: 'prospect' | 'rehab'; joined: boolean } // 올겨울 조기 캠프 초청에 한 대답
   tour?: true                               // 화면 안내를 아직 보지 않았다(입단식 전에 보여 준다)
   metTeam?: string                          // 감독 면담을 한 구단
+  metManager?: { team: string; n: number }   // 마지막으로 만난 감독(그 구단의 몇 번째 감독인지). 없으면 첫 감독을 만난 것
   peak?: Level                             // 지금까지 가장 높이 오른 레벨(첫 승격만 약력에)
   injuries?: InjuryRecord[]                // 부상 이력(기록 화면)
   role?: RoleState                          // 감독이 정한 기용 방침·육성 계획
