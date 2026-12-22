@@ -1,3 +1,5 @@
+import { absDay } from './form'
+import { adjustForStarter } from './platoon-order'
 import { merit } from './perf'
 import { TEAMS, type Level } from '../data/teams'
 import { simulateGame, type BattingLine, type GameInput, type GameResult, type PitchingLine, type TeamGameSide } from '../sim/game'
@@ -151,7 +153,8 @@ export function playScheduledGame(world: World, g: ScheduledGame, day: number, o
     const planned = hurt ? o.mySide! : o.planned
     return planned?.teamId === teamId ? keepLineup(world, called, planned) : called
   }
-  const home = side(g.home), away = side(g.away)
+  const home0 = side(g.home), away0 = side(g.away)
+  const home = adjustForStarter(world, home0, away0.startingPitcher), away = adjustForStarter(world, away0, home0.startingPitcher) // 상대 선발이 정해진 뒤의 상성 조정
   const myStatus = world.status[world.me.playerId] // 경기 전에 본다: 경기 중에 다칠 수 있다
   const unavailable = myStatus.injury !== null || myStatus.il !== null
   const condition: Record<string, number> = {}, streak: Record<string, number> = {}, consec: Record<string, number> = {}
@@ -220,7 +223,7 @@ export function endOfDay(world: World, playedIds: Set<string>, ids = Object.keys
       const record = id === world.me.playerId ? world.me.injuries?.at(-1) : undefined
       if (record?.open) record.days++
       st.injury.daysLeft--
-      if (st.injury.daysLeft <= 0) { if (st.injury.long) startRehab(world, id); st.injury = null; if (id === world.me.playerId) myRecovered = true }
+      if (st.injury.daysLeft <= 0) { if (st.injury.long) startRehab(world, id); st.injury = null; st.returnDay = absDay(world); if (id === world.me.playerId) myRecovered = true }
     }
     if (st.adaptDays > 0) st.adaptDays--
   }

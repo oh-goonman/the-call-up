@@ -52,6 +52,7 @@ export type PlayerStatus = {
   practice: FieldPosition[]                // 연습 포지션
   adaptDays: number                        // 스타일 변경 적응 남은 일수
   form?: number   // 타격감·투구감(−5~5, 0은 지운다)
+  returnDay?: number   // 부상에서 돌아온 날(absDay): 복귀 직후 며칠은 감독이 하위 타선에 둔다
   mlbSeasons: number
   mlbAb?: number; mlbOuts?: number             // 지난 시즌까지의 통산 MLB 타수·아웃(신인 자격)
   seasonMlbAb?: number; seasonMlbOuts?: number // 이번 시즌분. 시즌이 끝나면 위에 더한다

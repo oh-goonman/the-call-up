@@ -3,11 +3,11 @@ import { canPlayAt, effectiveFielding } from '../sim/game'
 import type { FieldPosition, Player } from '../sim/types'
 import { hitterValue } from './overall'
 import { perfBonus } from './perf'
-import { persona } from './form'
+import { absDay, persona } from './form'
 import { createRng, hashSeed } from '../sim/rng'
 import { LINEUP_FORM_WEIGHT } from './rules'
 import { managerOf, type Era } from './staff'
-import type { ClubKey, World } from './world'
+import { clubKey, type ClubKey, type World } from './world'
 
 /**
  * 감독 성향(타순 결정)에 따른 타순. 칸마다 그 성향이 보는 능력으로 점수를 매겨, 중요한 칸부터 점수가 가장 높은 남은 선수를 앉힌다.
@@ -133,15 +133,29 @@ export function storedOrder(world: World, ids: string[]): string[] | undefined {
  * 그날 나오는 9명의 타순. 저장된 타순에 있는 선수는 그 칸에 앉히고, 빈 칸은 성향의 칸별 점수로 채운다.
  * form은 그날 감독이 보는 컨디션 가산점(내 선수의 신뢰 가산 등).
  */
+export const RETURN_DAYS = 3         // 부상 복귀 뒤 이 일수 동안은 하위 타선에서 시작한다
+const SHAKE_SLOTS = [0, 1, 3]        // 연패 중 인내심 낮은 감독이 다시 짜는 칸: 1·2·4번
+
+/** 최근 5경기 전패이거나 10경기 3승 이하 */
+const losing = (last: string): boolean => /L{5}$/.test(last) || (last.length >= 10 && (last.match(/W/g)?.length ?? 0) <= 3)
+
 export function orderToday<T extends { player: Player }>(world: World, teamId: string, spots: T[], stored: string[] | undefined, form: (p: Player) => number): T[] {
-  const era = managerOf(world, teamId).style.order
-  const limit = SLUMP_MIN + SLUMP_SPAN * persona(world, 'manager', teamId).patience
+  const era = managerOf(world, teamId).style.order, post = world.phase === 'postseason', pers = persona(world, 'manager', teamId)
+  const limit = SLUMP_MIN + SLUMP_SPAN * pers.patience + (post ? 1 : 0) // 큰 경기에는 웬만한 부진은 참는다
   const slump = (p: Player) => (world.status[p.id].form ?? 0) <= -limit // 인내심을 넘는 부진: 주중이라도 그 칸에서 내린다
+  const returning = (p: Player) => { const r = world.status[p.id].returnDay; return r !== undefined && absDay(world) - r <= RETURN_DAYS }
+  const mlb = world.clubs[clubKey(teamId, 'MLB')] ?? []
+  const skid = !post && pers.patience < 0.4 && !!spots[0] && mlb.includes(spots[0].player.id) && losing(world.standings[clubKey(teamId, 'MLB')]?.last ?? '')
   const fixed: (Player | undefined)[] = []
   stored?.forEach((id, i) => { const s = spots.find(x => x.player.id === id); if (s && i < SLOTS) fixed[i] = s.player })
   const slumping = fixed.some((p, i) => p && i < 5 && slump(p)) // 상위 타선에 깊은 부진이 있으면 그 칸만 비우지 않고 다시 짠다(저장된 칸은 가산점으로 지킨다)
-  const stick = stickBonus(world, teamId, stored)
-  const adj = (p: Player, slot: number) => form(p) + gut(world, teamId, p.id) + (slump(p) ? (slot <= 5 ? -100 : 0) + 4 * (world.status[p.id].form ?? 0) : 0) + (slumping ? stick(p, slot) : 0)
-  const order = assignOrder(era, spots.map(s => s.player), adj, slumping ? [] : fixed)
+  const stick = stickBonus(world, teamId, stored), keep = post ? 2 : 1 // 큰 경기에는 지난주 칸을 더 지킨다
+  const adj = (p: Player, slot: number) => form(p) + gut(world, teamId, p.id)
+    + (slump(p) ? (slot <= 5 ? -100 : 0) + 4 * (world.status[p.id].form ?? 0) : 0)
+    + (slumping ? keep * stick(p, slot) : 0)
+    + (skid && SHAKE_SLOTS.includes(slot - 1) ? (world.status[p.id].form ?? 0) : 0) // 연패 중에는 타격감 좋은 선수를 먼저 올린다
+  const base = slumping ? [] : fixed.map((p, i) => (p && !returning(p) && !(skid && SHAKE_SLOTS.includes(i)) ? p : undefined))
+  const back = spots.map(x => x.player).filter(returning), rest = spots.map(x => x.player).filter(p => !returning(p))
+  const order = [...assignOrder(era, rest, adj, base), ...back] // 복귀 직후 선수는 나머지를 앞으로 당기고 맨 뒤(하위 타선)에 세운다
   return order.map(p => spots.find(s => s.player === p)!)
 }
