@@ -154,7 +154,9 @@ export function playScheduledGame(world: World, g: ScheduledGame, day: number, o
     return planned?.teamId === teamId ? keepLineup(world, called, planned) : called
   }
   const home0 = side(g.home), away0 = side(g.away)
-  const home = adjustForStarter(world, home0, away0.startingPitcher), away = adjustForStarter(world, away0, home0.startingPitcher) // 상대 선발이 정해진 뒤의 상성 조정
+  // 상대 선발이 정해진 뒤의 상성 조정. 내 팀은 아침에 이미 했고(사본·계획) 그 안내와 경기가 같아야 하니 다시 하지 않는다
+  const prepared = (t: string) => t === world.me.teamId && (o.mySide?.teamId === t || o.planned?.teamId === t)
+  const home = prepared(g.home) ? home0 : adjustForStarter(world, home0, away0.startingPitcher), away = prepared(g.away) ? away0 : adjustForStarter(world, away0, home0.startingPitcher)
   const myStatus = world.status[world.me.playerId] // 경기 전에 본다: 경기 중에 다칠 수 있다
   const unavailable = myStatus.injury !== null || myStatus.il !== null
   const condition: Record<string, number> = {}, streak: Record<string, number> = {}, consec: Record<string, number> = {}

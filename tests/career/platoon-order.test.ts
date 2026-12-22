@@ -1,3 +1,4 @@
+import { describe } from 'vitest'
 import { adjustForStarter } from '../../src/career/platoon-order'
 import { orderToday, RETURN_DAYS } from '../../src/career/batting-order'
 import { absDay } from '../../src/career/form'
@@ -54,4 +55,32 @@ test('연패 중 인내심 낮은 감독은 1·2·4번을 다시 짜지만 큰 �
   expect(new Set(skid).size).toBe(9); expect(skid.slice(4, 9).sort()).toEqual(calm.slice(4, 9).sort()) // 건드리는 칸은 1·2·4번뿐
   w.phase = 'postseason'
   expect(orderToday(w, team, side.lineup, ids, () => 0).map(s => s.player.id)).toEqual(calm)
+})
+
+describe('내 선수의 상성 조정', () => {
+  /** 내 좌타자가 5번 자리에 서고, 같은 자리를 볼 수 있는 우타자가 벤치에 있다. 상대 선발은 좌완이다 */
+  function setup() {
+    const w = newWorld(1), team = w.me.teamId; setStyle(w, team, 'analytic', 'analytic')
+    w.me.role = undefined
+    const side = buildSide(w, team, w.me.level, 10), me = w.players[w.me.playerId]
+    const own = side.lineup.findIndex(x => x.player.id === me.id), at = own >= 0 ? own : side.lineup.findIndex(x => x.position !== 'DH'), pos = side.lineup[at].position
+    me.bats = 'L'; me.posSkill = { ...(me.posSkill ?? {}), [pos]: 100 } as typeof me.posSkill
+    side.lineup[at] = { player: me, position: pos }
+    const sub = { ...me, id: 'bench-r', bats: 'R' as const }
+    side.bench = [sub]
+    side.lineup = side.lineup.map(x => (x.player.id === me.id ? x : { ...x, player: { ...x.player, bats: 'S' as const } })) // 다른 타자는 상성이 없다
+    return { w, side, me, opp: lefty(w, 'SF') }
+  }
+  const inLineup = (s: ReturnType<typeof buildSide>, id: string) => s.lineup.some(x => x.player.id === id)
+
+  test('요청한 날·전력 핵심·기회를 주는 방침이 아니면 상성이 나쁜 날 벤치로 간다', () => {
+    const { w, side, me, opp } = setup()
+    expect(inLineup(adjustForStarter(w, side, opp, { me: 10 }), me.id)).toBe(false)
+    expect(inLineup(adjustForStarter(w, side, opp), me.id)).toBe(true) // 조정 대상에서 빼면 그대로
+  })
+  test('전력 핵심이면 상성이 나빠도 선발이다', () => {
+    const { w, side, me, opp } = setup()
+    w.me.role = { role: 'core', teamId: w.me.teamId, level: w.me.level } as never
+    expect(inLineup(adjustForStarter(w, side, opp, { me: 10 }), me.id)).toBe(true)
+  })
 })

@@ -41,6 +41,7 @@ import { eventGame, eventSide, inEvent } from './event-day'
 import { coachTalks, longSlump, managerTalks, mediaTalks, openTalks, penTalk } from './talks'
 import { rehabDown, withRehab } from './rehab'
 import { ensurePen } from './pen'
+import { adjustForStarter } from './platoon-order'
 import { reviewManagers } from './manager-review'
 import { moveOf } from './front-move'
 import { AGENT_EXTEND_DAY, AUTO_REST_FATIGUE, CBT_HARD_OVER_K, DRAFT_LOTTERY_PICKS, CBT_THRESHOLD_K, GM_INTERVAL_DAYS, IL_LONG_DAYS, POSITION_KO, SEPTEMBER } from './rules'
@@ -121,15 +122,20 @@ export async function askLineup(world: World, decisions: Decisions): Promise<{ c
   const event = inEvent(world)
   let back = rehabDown(world) // 재활 중이면 아래 클럽의 라인업을 짠다. LLM을 기다리는 동안은 되돌려 둔다
   try {
-  let side, ids: string[] | undefined, npcTeam: string | undefined, day = world.dayIndex
+  let side, ids: string[] | undefined, npcTeam: string | undefined, day = world.dayIndex, oppStarter: Player | undefined
   if (event) {
     if (!eventGame(world)) return null
     ;({ ids, teamId: npcTeam, day } = eventSide(world))
   } else {
     const tg = todaysGame(world)
     if (!tg || weatherFor(world.seed, world.year, world.dayIndex, tg.g, tg.makeup, world.calendar).rain) return null
+    try { oppStarter = buildSide(world, tg.g.home === me.teamId ? tg.g.away : tg.g.home, tg.g.level, day).startingPitcher } catch { /* 상대 선발을 모르면 조정하지 않는다 */ }
   }
   try { side = npcTeam ? buildSideFrom(world, ids!, npcTeam, day) : buildSide(world, me.teamId, me.level, day) } catch { return null }
+  // 상대 선발이 정해졌으니 감독이 상성에 맞춰 라인업을 먼저 고친다(내 선수도 대상: 안전 조건은 platoon-order)
+  const before = side.lineup.findIndex(s => s.player.id === me.playerId) >= 0 ? 'in' : 'out'
+  if (oppStarter) side = adjustForStarter(world, side, oppStarter, { me: day })
+  const platoon = oppStarter && (side.lineup.some(s => s.player.id === me.playerId) ? 'in' : 'out') !== before ? { opp: oppStarter, now: side.lineup.some(s => s.player.id === me.playerId) } : null
   const batter = (p: Player, position: Position) => ({
     id: p.id, name: p.name, position, bats: p.bats,
     contact: p.bat.contact, power: p.bat.power, eye: p.bat.eye, speed: p.bat.speed, value: Math.round(hitterValue(p) + formBonus(world, p.id, me.level)),
@@ -159,7 +165,9 @@ export async function askLineup(world: World, decisions: Decisions): Promise<{ c
   const myself = world.players[me.playerId]
   const why = myself.position !== 'P' && !world.status[me.playerId].injury ? restReason(world, ids ?? world.clubs[clubKey(me.teamId, me.level)], myself, day) : null
   const benched = why === 'tired' ? '피로가 쌓여 벤치에서 쉽니다.' : why === 'plan' ? '정기 휴식일이라 벤치에서 쉽니다.' : '벤치에서 대기합니다.'
+  const hand = platoon ? `상대 선발 ${platoon.opp.name}(${platoon.opp.throws === 'L' ? '좌완' : '우완'})` : ''
   const template = second ? `1차전: ${mine ?? benched}\n2차전: ${spot(second) ?? benched}`
+    : platoon ? (platoon.now ? `${hand}과 맞아서 오늘은 ${mine}` : `${hand} 상대라 오늘은 벤치에서 시작합니다.`)
     : mine ? (mine === '선발로 나갑니다.' ? '오늘 ' : '오늘은 ') + mine : `오늘은 ${benched}`
   return { call: r, side: final, ...(second && { second }), event: { kind: 'npc', text: template } }
   } finally { back() }

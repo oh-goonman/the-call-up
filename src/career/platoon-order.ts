@@ -4,6 +4,9 @@ import { canPlayAt } from '../sim/game'
 import type { Player } from '../sim/types'
 import { hitterValue } from './overall'
 import { managerOf } from './staff'
+import { activeRole } from './role'
+import { restReason, usageOn } from './lineup'
+import { clubKey } from './world'
 import type { World } from './world'
 
 /**
@@ -17,17 +20,30 @@ const REORDER = { specialist: [6, 7], analytic: [5, 6, 7] } as const
 
 const value = (p: Player, pitcher: Player, weight: number) => hitterValue(p) + weight * platoonDelta(p, pitcher)
 
-export function adjustForStarter(world: World, side: TeamGameSide, oppStarter: Player): TeamGameSide {
-  const m = managerOf(world, side.teamId).style, me = world.me.playerId
+/** 내 선수를 이 조정에 넣을 때의 안전 조건: 빼는 것은 요청으로 선발이 정해진 날·전력 핵심·기회를 주는 방침이 아닐 때, 넣는 것은 쉬거나 다친 날이 아닐 때 */
+function myGuard(world: World, side: TeamGameSide, day: number): { out: boolean; in: boolean } {
+  const me = world.players[world.me.playerId], ids = world.clubs[clubKey(side.teamId, world.me.level)] ?? []
+  const role = activeRole(world), use = usageOn(world, ids, side.teamId, day)
+  const healthy = world.status[me.id].injury === null && world.status[me.id].il === null
+  return {
+    out: !use.start && role?.role !== 'core' && role?.plan !== 'play',
+    in: healthy && !use.sit && restReason(world, ids, me, day) === null,
+  }
+}
+
+export function adjustForStarter(world: World, side: TeamGameSide, oppStarter: Player, o: { me?: number } = {}): TeamGameSide {
+  const m = managerOf(world, side.teamId).style
+  const guard = o.me !== undefined ? myGuard(world, side, o.me) : { out: false, in: false }
+  const myId = world.me.playerId, skipOut = guard.out ? '' : myId, skipIn = guard.in ? '' : myId
   const bench = m.bench, ord = m.order
   if (bench === 'classic' && ord === 'classic') return side
   let lineup = [...side.lineup], benchPl = [...side.bench]
   if (bench !== 'classic') {
     const k = PLATOON_START[bench], w = bench === 'analytic' ? 1 : 0.6
     let swaps = 0
-    const cand = lineup.map((s, i) => ({ s, i })).filter(x => x.s.player.id !== me && x.s.position !== 'DH')
+    const cand = lineup.map((s, i) => ({ s, i })).filter(x => x.s.player.id !== skipOut && x.s.position !== 'DH')
       .map(x => {
-        const best = benchPl.filter(b => b.id !== me && canPlayAt(b, x.s.position)).sort((a, b) => value(b, oppStarter, w) - value(a, oppStarter, w))[0]
+        const best = benchPl.filter(b => b.id !== skipIn && canPlayAt(b, x.s.position)).sort((a, b) => value(b, oppStarter, w) - value(a, oppStarter, w))[0]
         return { ...x, best, gain: best ? value(best, oppStarter, w) - value(x.s.player, oppStarter, w) : -1 }
       }).filter(x => x.best && x.gain >= k.gain).sort((a, b) => b.gain - a.gain)
     for (const x of cand) {
@@ -38,7 +54,7 @@ export function adjustForStarter(world: World, side: TeamGameSide, oppStarter: P
     }
   }
   if (ord !== 'classic') {
-    const idx = REORDER[ord].filter(i => lineup[i] && lineup[i].player.id !== me)
+    const idx = REORDER[ord].filter(i => lineup[i] && lineup[i].player.id !== (guard.out && guard.in ? '' : myId))
     const w = ord === 'analytic' ? 1 : 0.6
     const sorted = [...idx].map(i => lineup[i]).sort((a, b) => value(b.player, oppStarter, w) - value(a.player, oppStarter, w))
     const next: LineupSpot[] = [...lineup]
