@@ -29,9 +29,10 @@ test('승·패·세이브·홀드·완투·완봉 판정은 MLB 규칙을 지킨
   for (const n of Object.values(seen)) expect(n).toBeGreaterThan(0)
 })
 
-test('남긴 주자가 동점·역전 득점을 하면 홀드를 받지 못한다', () => {
-  for (const [seed, id] of [[9, '2hg8v7u3'], [38, 'rkagneer'], [195, '9pk5ox1v']] as const) {
+test('남긴 주자가 동점·역전 득점을 하면 홀드를 받지 못한다(홀드와 블론 세이브·패전이 한 투수에게 겹치지 않는다)', () => {
+  for (let seed = 1; seed <= 250; seed++) {
     const r = createRng(seed), home = makeSide(r, 'LAD'), away = makeSide(r, 'SF')
-    expect(simulateGame({ home, away, weather: indoor, postseason: false }, r).pitching[id].hld).toBe(0)
+    const g = simulateGame({ home, away, weather: indoor, postseason: false }, r)
+    for (const l of Object.values(g.pitching)) if (l.hld) { expect(l.bs ?? 0).toBe(0); expect(l.l).toBe(0) }
   }
 })

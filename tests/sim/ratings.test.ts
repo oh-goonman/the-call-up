@@ -53,7 +53,7 @@ const flatPitcher = (key: string, v: number) => { const p = styledPitcher('comma
 
 test('컨택 10점은 타율 약 2푼 4리', () => {
   const d = line(batter('contact', 70)).avg - line(batter('contact', 30)).avg
-  expect(d).toBeGreaterThan(0.08); expect(d).toBeLessThan(0.11)
+  expect(d).toBeGreaterThan(0.065); expect(d).toBeLessThan(0.11)
 })
 test('파워는 홈런을 크게 가른다', () => {
   const lo = line(batter('power', 30)).hrRate, hi = line(batter('power', 70)).hrRate

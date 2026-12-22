@@ -39,7 +39,7 @@ export type GameInput = {
   starterOuts?: number // exhibition에서 선발이 잡는 아웃 수. 없으면 6
   /** 타석이 끝날 때 타자와 투수를 다쳤는지 묻는다(바꿀 선수가 있을 때만). true면 교체한다 */
   hurt?: (p: Player, pitching: boolean, pitches: number, inning: number, onBase: boolean) => boolean
-  engine?: 'pa' | 'pitch'   // 타석 계산 방식. 없으면 타석 단위(옛 방식)
+  engine?: 'pa' | 'pitch'   // 타석 계산 방식. 없으면 투구 단위. 'pa'(타석 단위)는 보정 기준과 시험용으로만 남겨 둔 옛 방식이다
   pitchLogFor?: string      // 이 선수가 타석이나 마운드에 있는 동안의 투구 기록을 남긴다
 }
 export type BattingLine = {
@@ -119,7 +119,7 @@ const PINCH_MARGIN = 5
 const WORN = [0, 2, 5]
 /** 롱릴리프·스윙맨은 구원이어도 이만큼 던진다(다른 구원은 30구) */
 const BULK_PITCHES = 60
-const PITCH_EXTEND = 5, PITCH_THIRD = 14
+const PITCH_EXTEND = 4, PITCH_THIRD = 13
 /** 마지막 이닝에 선발이 이만큼 던졌으면 이닝 시작에 마무리로 바꾼다(구원 투수는 투구 수와 상관없이 바꾼다) */
 const CLOSER_STARTER_PITCHES = 75
 /** 3타자 규칙: 투수는 이만큼 상대하거나 그 이닝을 끝내야 바꿀 수 있다(부상은 예외) */
@@ -201,6 +201,7 @@ class GameSim {
   starterScale: number
   h!: Half
   pitchLog: PitchLogEntry[] = []; paCount = 0
+  get pitchMode(): boolean { return this.input.engine !== 'pa' }
 
   constructor(private input: GameInput, private rng: Rng) {
     this.home = this.makeSide(input.home); this.away = this.makeSide(input.away)
@@ -567,7 +568,7 @@ class GameSim {
     if (avgBat(batter) < IBB.bat || avgBat(batter) - avgBat(b.order[(idx + 1) % 9]) < IBB.gap) return false
     const line = this.bl(batter), pline = this.pl(f.pitcher)
     line.pa++; line.bb++; bump(line, 'ibb'); pline.bf++; pline.bb++
-    if (this.input.engine === 'pitch') { pline.pitches += 4; f.pitcherPitches += 4 } // 볼 네 개
+    if (this.pitchMode) { pline.pitches += 4; f.pitcherPitches += 4 } // 볼 네 개
     bases[0] = batter
     this.charged.set(batter.id, f.pitcher)
     this.batIdx.set(b, (idx + 1) % 9)
@@ -807,9 +808,9 @@ class GameSim {
       weather: input.weather, clutch, timesFaced, guessTarget: this.guess.get(batter.id) ?? null, postseason: input.postseason, env: input.env,
       batterBoost: input.boost?.id === batter.id ? input.boost.amount : 0, pitcherBoost: (input.boost?.id === f.pitcher.id ? input.boost.amount : 0) - this.tired(f) - this.worn(f.pitcher),
     }
-    const rec: PitchRec[] | undefined = input.engine === 'pitch' && input.pitchLogFor && (input.pitchLogFor === batter.id || input.pitchLogFor === f.pitcher.id) ? [] : undefined
+    const rec: PitchRec[] | undefined = this.pitchMode && input.pitchLogFor && (input.pitchLogFor === batter.id || input.pitchLogFor === f.pitcher.id) ? [] : undefined
     let res: ReturnType<typeof resolvePa>
-    if (input.engine === 'pitch') {
+    if (this.pitchMode) {
       const hooks: PitchHooks = { bunt: this.wantsBunt(batter, lateClose), hitAndRun, before: () => this.beforePitch(), after: cell => this.pitchWild(cell) }
       const r = resolvePaPitches(paCtx, rng, rec, hooks)
       if ('stopped' in r) { this.pl(f.pitcher).pitches += r.pitches; f.pitcherPitches += r.pitches; return } // 3아웃이나 끝내기: 타석은 이어지지 않는다
@@ -853,7 +854,7 @@ class GameSim {
       h.onError.delete(batter.id)
       if (f.pitcher !== h.onMound) { bump(this.pl(f.pitcher), 'ir', h.bases.filter(Boolean).length); h.onMound = f.pitcher }
       const lateClose = this.inning >= this.reg - 2 && Math.abs(this.diff()) <= 2
-      const byPitch = this.input.engine === 'pitch' // 투구 단위 엔진은 도루·폭투·번트를 타석 안의 투구마다 처리한다
+      const byPitch = this.pitchMode // 투구 단위 엔진은 도루·폭투·번트를 타석 안의 투구마다 처리한다
       if (!byPitch && this.trySteal()) break
       if (!byPitch && this.tryWildPitch()) break
       if (this.tryIntentionalWalk(batter, idx)) continue

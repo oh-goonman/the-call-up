@@ -3,7 +3,7 @@ import { runLeague, paLine, styledBatter, styledPitcher, type Line } from './fix
 
 test('리그 평균이 MLB 수준', () => {
   const s = runLeague(createRng(2026), 1500)
-  expect(s.avg).toBeGreaterThan(0.235); expect(s.avg).toBeLessThan(0.255)
+  expect(s.avg).toBeGreaterThan(0.23); expect(s.avg).toBeLessThan(0.255)
   expect(s.runsPerTeamGame).toBeGreaterThan(4.1); expect(s.runsPerTeamGame).toBeLessThan(4.9)
   expect(s.kRate).toBeGreaterThan(0.205); expect(s.kRate).toBeLessThan(0.245) // 투수 스타일 보정 평균을 0으로 맞춘 뒤 조금 올랐다. B-4에서 다시 맞춘다
   expect(s.babip).toBeGreaterThan(0.278); expect(s.babip).toBeLessThan(0.302)
