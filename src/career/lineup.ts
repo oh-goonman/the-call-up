@@ -3,6 +3,7 @@ import { penStreak } from './status'
 import { inMinorPost } from './minor-post'
 import { createRng, hashSeed } from '../sim/rng'
 import { canPlayAt, effectiveFielding, type LineupSpot, type TeamGameSide } from '../sim/game'
+import { BENCH } from '../sim/bench'
 import { defaultPlan, validatePlan, type GamePlan, type PlanRoster } from '../sim/plan'
 import { ELIGIBLE_SKILL, type FieldPosition, type Player, type Position } from '../sim/types'
 import { GOAL_POS } from './goal'
@@ -20,6 +21,16 @@ import { isObj } from '../util'
 export const REST_FATIGUE = 90
 const FILL_ORDER: FieldPosition[] = ['C', 'SS', 'CF', '2B', '3B', 'RF', 'LF', '1B']
 const BULLPEN_MAX = 9
+/** 리드 중인 후반에 수비가 약한 주전을 바꿀 교체표: 같은 자리를 볼 수 있는 벤치 선수가 수비 능력치로 gap 이상 앞설 때. 한 경기 최대 2명 */
+function defenseTable(lineup: LineupSpot[], bench: Player[], gap: number): { outId: string; inId: string }[] {
+  const used = new Set<string>(), out: { outId: string; inId: string; d: number }[] = []
+  const spots = lineup.filter(s => s.position !== 'DH').map(s => {
+    const cand = bench.filter(b => canPlayAt(b, s.position)).sort((x, y) => effectiveFielding(y, s.position) - effectiveFielding(x, s.position))[0]
+    return { s, cand, d: cand ? effectiveFielding(cand, s.position) - effectiveFielding(s.player, s.position) : -1 }
+  }).filter(x => x.cand && x.d >= gap).sort((a, b) => b.d - a.d)
+  for (const x of spots) { if (out.length >= 2) break; if (used.has(x.cand.id)) continue; used.add(x.cand.id); out.push({ outId: x.s.player.id, inId: x.cand.id, d: x.d }) }
+  return out.map(({ outId, inId }) => ({ outId, inId }))
+}
 const STARTER_LIMIT: Record<Era, number> = { classic: 100, specialist: 93, analytic: 86 } // 감독 성향별 선발 기준 투구 수(평균 93)
 
 const maxBy = <T>(xs: T[], f: (x: T) => number): T => xs.reduce((a, b) => (f(b) > f(a) ? b : a))
@@ -293,8 +304,9 @@ export function buildSideFrom(world: World, ids: string[], teamId: string, day: 
   if (myPen && !bullpen.includes(myPen)) bullpen[BULLPEN_MAX - 1] = myPen // 불펜으로 보냈거나 기회를 주기로 했거나 연투를 대비하기로 했으면 정원에서 밀리지 않는다
 
   const plan0 = defaultPlan({ lineupIds: lineup.map(s => s.player.id), benchIds: bench.map(p => p.id), availableRelieverIds: bullpen.map(p => p.id) }, players)
-  const era = managerOf(world, teamId).style.pitching
-  const plan = { ...(roles ? withRoles(plan0, roles, bullpen.map(p => p.id), useOpener ? starter.id : undefined) : plan0), starterPitchLimit: STARTER_LIMIT[era], era }
+  const era = managerOf(world, teamId).style.pitching, benchEra = managerOf(world, teamId).style.bench
+  const plan = { ...(roles ? withRoles(plan0, roles, bullpen.map(p => p.id), useOpener ? starter.id : undefined) : plan0), starterPitchLimit: STARTER_LIMIT[era], era, benchEra }
+  plan.pinch = { ...plan.pinch, defenseSubs: plan.pinch.defenseSubs.length ? plan.pinch.defenseSubs : defenseTable(lineup, bench, BENCH[benchEra].defGap) }
   return { teamId, lineup, bench, startingPitcher: starter, bullpen, plan: withPenRole(plan, myId, use.penRole, bullpen.map(p => p.id)) }
 }
 
@@ -401,8 +413,8 @@ export function applyManagerCall(world: World, side: TeamGameSide, day: number, 
   const players = new Map([...lineup.map(s => s.player), ...bench, ...side.bullpen].map(p => [p.id, p]))
   const called = validatePlan(trimPlan(call.plan, roster), roster)
   const kept = side.plan.roles // 규칙으로 짠 보직. LLM 계획에 적힌 마무리·필승조·롱릴리프가 있으면 그쪽이 이긴다
-  const base: GamePlan = called ? { ...called, ...(kept && { roles: rolesFromPlan(called, kept, roster.availableRelieverIds) }), ...(side.plan.openerId && { openerId: side.plan.openerId }), ...(side.plan.era && { era: side.plan.era }) }
-    : kept ? { ...defaultPlan(roster, players), roles: kept, closerId: side.plan.closerId, setupIds: side.plan.setupIds, longReliefIds: side.plan.longReliefIds, ...(side.plan.openerId && { openerId: side.plan.openerId }), ...(side.plan.era && { era: side.plan.era, starterPitchLimit: side.plan.starterPitchLimit }) }
+  const base: GamePlan = called ? { ...called, ...(kept && { roles: rolesFromPlan(called, kept, roster.availableRelieverIds) }), ...(side.plan.openerId && { openerId: side.plan.openerId }), ...(side.plan.era && { era: side.plan.era }), ...(side.plan.benchEra && { benchEra: side.plan.benchEra }) }
+    : kept ? { ...(d => side.plan.benchEra ? { ...d, pinch: { ...d.pinch, defenseSubs: side.plan.pinch.defenseSubs.filter(x => roster.lineupIds.includes(x.outId) && roster.benchIds.includes(x.inId)) } } : d)(defaultPlan(roster, players)), roles: kept, closerId: side.plan.closerId, setupIds: side.plan.setupIds, longReliefIds: side.plan.longReliefIds, ...(side.plan.openerId && { openerId: side.plan.openerId }), ...(side.plan.era && { era: side.plan.era, starterPitchLimit: side.plan.starterPitchLimit, ...(side.plan.benchEra && { benchEra: side.plan.benchEra }) }) }
     : defaultPlan(roster, players)
   const next = { ...side, lineup, bench, startingPitcher, plan: withPenRole(base, myId, use.penRole, roster.availableRelieverIds) }
   const reordered = reorderLineup(next, call.order)

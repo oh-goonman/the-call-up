@@ -17,6 +17,7 @@ export type GamePlan = {
   bullpenOrder: string[]
   roles?: Record<string, PenRole>   // 불펜 투수의 주간 보직. 없으면 위 목록으로만 고른다
   era?: 'classic' | 'specialist' | 'analytic'   // 감독의 투수 기용 성향: 선발을 끌고 가는 정도가 다르다
+  benchEra?: 'classic' | 'specialist' | 'analytic'   // 감독의 벤치 활용 성향. 있으면 대타·대주자·대수비를 성향 기준으로 정한다
   openerId?: string                 // 오늘 선발 자리에서 한 이닝만 던지는 투수
   pinch: {
     fromInning: number

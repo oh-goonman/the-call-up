@@ -3,6 +3,7 @@ import { ELIGIBLE_SKILL, type BatterStyles, type BattedBallType, type FieldPosit
 import { BATTER_STYLES, DEFENSE_RUN, PITCHER_STYLES } from './styles'
 import type { GamePlan, PenRole } from './plan'
 import { resolvePa } from './pa'
+import { BENCH, pinchScore } from './bench'
 import type { Weather } from './weather'
 import type { Env } from './env'
 import { clamp } from '../util'
@@ -120,6 +121,7 @@ const STAR_BAT = 55
 
 type Side = {
   benchPh?: boolean
+  pendDef?: string[] // 수비가 안 되는데 대타·대주자로 들어온 선수: 다음 수비 이닝에 수비 되는 선수로 바꾼다
   mustPull?: boolean // 다친 투수: 다음 타자 전에 바꾼다
   rotated?: boolean // 올스타: 벤치를 이미 내보냈다
   plan: GamePlan
@@ -426,6 +428,68 @@ class GameSim {
 
   /** 타석 앞의 대타·대주자·대수비 */
   substitutions(idx: number, lead: number): void {
+    const era = this.h.b.plan.benchEra
+    if (era) { this.benchMoves(idx, lead, BENCH[era]); return }
+    this.legacySubstitutions(idx, lead)
+  }
+
+  /** 감독의 벤치 성향에 따른 교체. 이득이 문턱을 넘고 점수·이닝이 맞을 때만 낸다. 벤치가 없거나 수비 자리가 안 메워지면 성향을 포기한다 */
+  benchMoves(idx: number, lead: number, k: (typeof BENCH)[keyof typeof BENCH]): void {
+    const { b, f, bases } = this.h, { inning, early } = this
+    const inn = inning + early, close = Math.abs(this.diff()) <= k.diff
+    // 앞서 수비 못 하는 채 들어온 선수를 이번 수비 이닝에 바꾼다
+    if (f.pendDef?.length) {
+      for (const id of f.pendDef) {
+        const slot = f.order.findIndex(p => p.id === id)
+        if (slot < 0) continue
+        const pos = f.positions[slot], inP = f.bench.filter(p => canPlayAt(p, pos)).sort((x, y) => effectiveFielding(y, pos) - effectiveFielding(x, pos))[0]
+        if (inP) { f.order[slot] = inP; f.bench = f.bench.filter(p => p !== inP); this.bl(inP) }
+      }
+      f.pendDef = []
+    }
+    if (inn >= k.from && close) {
+      const cur = b.order[idx], pos = b.positions[idx], pitcher = f.pitcher
+      const risp = !!(bases[1] || bases[2]), tight = inn >= 8 && Math.abs(this.diff()) <= 1
+      const need = k.gain - (risp || tight ? k.clutch : 0)
+      const mayNoGlove = k.noDefense > 0 && inn >= k.noDefense && Math.abs(this.diff()) <= k.noDefenseDiff
+      const covered = (p: Player) => b.bench.some(x => x !== p && canPlayAt(x, pos)) // 이 선수가 못 서는 자리를 메울 벤치가 남아 있는가
+      const hitters = b.bench.filter(p => canPlayAt(p, pos) || (mayNoGlove && covered(p) && (pos !== 'C' || b.bench.some(x => x !== p && canPlayAt(x, 'C')))))
+      const at = (p: Player) => pinchScore(this.eraOf(b), p, pitcher)
+      const best = hitters.reduce<Player | undefined>((a, p) => (!a || at(p) > at(a) ? p : a), undefined)
+      let ph = best && at(best) - at(cur) >= need ? best : undefined
+      if (!ph && k.rotate && inn >= 8 && !b.benchPh && idx >= 5 && avgBat(cur) <= Math.min(...b.order.slice(5).map(avgBat))) {
+        const near = hitters.filter(p => canPlayAt(p, pos) && avgBat(p) >= avgBat(cur) - PINCH_MARGIN)
+        if (near.length) { ph = pick(this.rng, near); b.benchPh = true }
+      }
+      if (ph) {
+        b.order[idx] = ph; this.bl(ph).ph++; b.bench = b.bench.filter(p => p !== ph)
+        if (!canPlayAt(ph, pos)) (b.pendDef ??= []).push(ph.id)
+      }
+      for (const bi of [1, 2]) {
+        const runner = bases[bi]
+        if (!runner) continue
+        const pr = b.bench.filter(p => p.bat.speed >= runner.bat.speed + k.runner).sort((x, y) => y.bat.speed - x.bat.speed)[0]
+        if (!pr) continue
+        const slot = b.order.indexOf(runner)
+        if (slot >= 0 && !canPlayAt(pr, b.positions[slot]) && !(mayNoGlove && b.bench.some(x => x !== pr && canPlayAt(x, b.positions[slot])))) continue
+        this.takeBase(bi, pr)
+        if (slot >= 0) { b.order[slot] = pr; if (!canPlayAt(pr, b.positions[slot])) (b.pendDef ??= []).push(pr.id) }
+        b.bench = b.bench.filter(p => p !== pr)
+        this.bl(pr)
+      }
+    }
+    // 리드 중 대수비: 계획의 교체표
+    if (inn >= k.defFrom && lead > 0 && lead <= 3) {
+      for (const sub of f.plan.pinch.defenseSubs) {
+        const slot = f.order.findIndex(p => p.id === sub.outId), inP = f.bench.find(p => p.id === sub.inId)
+        if (slot >= 0 && inP && canPlayAt(inP, f.positions[slot])) { f.order[slot] = inP; f.bench = f.bench.filter(p => p !== inP); this.bl(inP) }
+      }
+    }
+  }
+
+  eraOf(s: Side): (typeof BENCH extends Record<infer E, unknown> ? E : never) { return s.plan.benchEra! }
+
+  legacySubstitutions(idx: number, lead: number): void {
     const { b, f, bases } = this.h, { inning, early } = this
     const pinchOk = inning + early >= b.plan.pinch.fromInning && Math.abs(this.diff()) <= b.plan.pinch.maxRunDiff
     // 대타
