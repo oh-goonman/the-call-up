@@ -98,6 +98,12 @@ function posSkillFor(position: Position): Record<FieldPosition, number> | null {
 
 /** 커맨드를 뽑을 때 제구의 편차(재능 몫을 뺀 것)를 이어받는 정도. 재능이 이미 모든 능력치에 공유되어 있어서(상관 약 0.41) 이 값으로 제구와 커맨드의 상관이 약 0.5가 된다 */
 const COMMAND_LINK = 0.15
+/** 1축 스타일 보정의 능력치별 평균(스타일이 고르게 나온다고 보고). 이만큼 빼서 리그 전체의 능력치 평균이 스타일 때문에 움직이지 않게 한다 */
+const PITCH_ALLOC_MEAN: Partial<Record<PitchRating, number>> = (() => {
+  const styles = Object.values(PITCHER_STYLES.s1), out: Partial<Record<PitchRating, number>> = {}
+  for (const e of styles) for (const [k, v] of Object.entries(e.ratings ?? {})) out[k as PitchRating] = (out[k as PitchRating] ?? 0) + (v as number) / styles.length
+  return out
+})()
 
 type Body = { heightCm: number; weightKg: number }
 
@@ -130,7 +136,7 @@ function build(rng: Rng, o: {
       let raw = r(o.mean)
       if (k === 'control') controlDev = raw - (o.mean + talent)
       else if (k === 'command') raw += COMMAND_LINK * controlDev
-      return [k, clampRating(raw + (alloc[k] ?? 0) + tilt)]
+      return [k, clampRating(raw + (alloc[k] ?? 0) - (PITCH_ALLOC_MEAN[k] ?? 0) + tilt)]
     })) as Record<PitchRating, number>
   }
 

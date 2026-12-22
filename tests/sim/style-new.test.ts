@@ -21,6 +21,7 @@ const weak = (x: PaResult) => x.quality === 'weak'
 
 test('새 1축은 능력치 합 0, 타구 분포 합 1', () => {
   for (const e of [BATTER_STYLES.s1.glove, BATTER_STYLES.s1.speedster, PITCHER_STYLES.s1.eater, PITCHER_STYLES.s1.doctorK]) {
+    if (e === PITCHER_STYLES.s1.eater || e === PITCHER_STYLES.s1.doctorK) { if (e.dist) expect(Object.values({ ...e.dist, pull: 0 }).reduce((a, b) => a + b, 0)).toBeCloseTo(1, 9); continue } // 투수 스타일은 종합 가치 순효과로 균형을 본다(command.test)
     expect(Object.values(e.ratings!).reduce((a, b) => a + b, 0)).toBe(0)
     if (e.dist) expect(Object.values({ ...e.dist, pull: 0 }).reduce((a, b) => a + b, 0)).toBeCloseTo(1, 9)
   }

@@ -5,8 +5,8 @@ test('스타일 수: 타자 s1 6·s2 5·s3 4, 투수 s1 7·s2 5·s3 4', () => {
   expect([BATTER_STYLES.s1, BATTER_STYLES.s2, BATTER_STYLES.s3].map(o => Object.keys(o).length)).toEqual([6, 5, 4])
   expect([PITCHER_STYLES.s1, PITCHER_STYLES.s2, PITCHER_STYLES.s3].map(o => Object.keys(o).length)).toEqual([7, 5, 4])
 })
-test('1축 능력치 배분 합은 0', () => {
-  for (const e of [...Object.values(BATTER_STYLES.s1), ...Object.values(PITCHER_STYLES.s1)])
+test('1축 타자 능력치 배분 합은 0(투수는 종합 가치 순효과로 균형을 본다: command.test)', () => {
+  for (const e of Object.values(BATTER_STYLES.s1))
     expect(Object.values(e.ratings ?? {}).reduce((a, b) => a + (b ?? 0), 0)).toBe(0)
 })
 test('배수는 0.85~1.15, ratingDelta 제외', () => {
