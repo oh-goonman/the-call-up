@@ -3,6 +3,7 @@ import { ELIGIBLE_SKILL, type BatterStyles, type BattedBallType, type FieldPosit
 import { BATTER_STYLES, DEFENSE_RUN, PITCHER_STYLES } from './styles'
 import type { GamePlan, PenRole } from './plan'
 import { resolvePa } from './pa'
+import { resolvePaPitches, type PitchRec } from './pitch'
 import { BENCH, pinchScore } from './bench'
 import type { Weather } from './weather'
 import type { Env } from './env'
@@ -36,6 +37,8 @@ export type GameInput = {
   starterOuts?: number // exhibition에서 선발이 잡는 아웃 수. 없으면 6
   /** 타석이 끝날 때 타자와 투수를 다쳤는지 묻는다(바꿀 선수가 있을 때만). true면 교체한다 */
   hurt?: (p: Player, pitching: boolean, pitches: number, inning: number, onBase: boolean) => boolean
+  engine?: 'pa' | 'pitch'   // 타석 계산 방식. 없으면 타석 단위(옛 방식)
+  pitchLogFor?: string      // 이 선수가 타석이나 마운드에 있는 동안의 투구 기록을 남긴다
 }
 export type BattingLine = {
   pa: number; ab: number; h: number; d: number; t: number; hr: number; r: number; rbi: number
@@ -59,7 +62,10 @@ export type GameResult = {
   great: string[]   // 도박형의 호수비를 한 선수(한 번마다 하나)
   halted?: 'called' | 'suspended'  // 비: called는 그대로 끝, suspended는 나중에 이어서
   winnerId: string | null; loserId: string | null
+  pitchLog?: PitchLogEntry[]   // 투구 단위 엔진에서 pitchLogFor 선수가 관련된 타석의 투구들
 }
+/** 투구 기록 한 줄: 몇 번째 타석, 이닝, 타자·투수, 그리고 투구 자체 */
+export type PitchLogEntry = PitchRec & { pa: number; inning: number; outs: number; batterId: string; pitcherId: string }
 
 /** 2아웃 전 땅볼 아웃(병살 아님) 때 주자 이동. 밀리는 주자는 반드시 진루, 아니면 prob 확률로 진루. */
 export function advanceOnGroundOut(bases: (Player | null)[], rng: Rng, prob: (runner: Player) => number) {
@@ -191,6 +197,7 @@ class GameSim {
   shift: number
   starterScale: number
   h!: Half
+  pitchLog: PitchLogEntry[] = []; paCount = 0
 
   constructor(private input: GameInput, private rng: Rng) {
     this.home = this.makeSide(input.home); this.away = this.makeSide(input.away)
@@ -751,11 +758,14 @@ class GameSim {
     const timesFaced = (this.faced.get(key) ?? 0) + 1
     this.faced.set(key, timesFaced)
     const defense = f.order.map((p, i) => effectiveFielding(p, f.positions[i])).filter((_, i) => f.positions[i] !== 'DH')
-    const res = resolvePa({
+    const paCtx = {
       batter, pitcher: f.pitcher, defenseFielding: defense.reduce((a, x) => a + x, 0) / defense.length,
       weather: input.weather, clutch, timesFaced, guessTarget: this.guess.get(batter.id) ?? null, postseason: input.postseason, env: input.env,
       batterBoost: input.boost?.id === batter.id ? input.boost.amount : 0, pitcherBoost: (input.boost?.id === f.pitcher.id ? input.boost.amount : 0) - this.tired(f) - this.worn(f.pitcher),
-    }, rng)
+    }
+    const rec: PitchRec[] | undefined = input.engine === 'pitch' && input.pitchLogFor && (input.pitchLogFor === batter.id || input.pitchLogFor === f.pitcher.id) ? [] : undefined
+    const res = input.engine === 'pitch' ? resolvePaPitches(paCtx, rng, rec) : resolvePa(paCtx, rng)
+    if (rec) { this.paCount++; for (const x of rec) this.pitchLog.push({ ...x, pa: this.paCount, inning: this.inning, outs: this.h.outs, batterId: batter.id, pitcherId: f.pitcher.id }) }
 
     const line = this.bl(batter), pline = this.pl(f.pitcher)
     const risp = !!(bases[1] || bases[2]), ab0 = line.ab, h0 = line.h
@@ -833,7 +843,7 @@ class GameSim {
     if (this.halted !== 'suspended') { this.decide(home, away); this.decide(away, home) }
     const halted = this.halted
     return { homeRuns: home.runs, awayRuns: away.runs, innings: this.inning, batting: this.batting, pitching: this.pitching, fieldingChances: this.fieldingChances,
-      great: this.great, walkOff: this.walkOffKind, ...(halted && { halted }), winnerId: this.winner, loserId: this.loser }
+      great: this.great, walkOff: this.walkOffKind, ...(halted && { halted }), ...(this.pitchLog.length && { pitchLog: this.pitchLog }), winnerId: this.winner, loserId: this.loser }
   }
 }
 

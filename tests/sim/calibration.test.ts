@@ -24,6 +24,7 @@ test('어떤 타자 1축 스타일도 다른 스타일을 네 지표 모두에�
 })
 test('어떤 투수 1축 스타일도 다른 스타일을 네 지표 모두에서 앞서지 않는다', () => {
   const b = styledBatter('gap')
-  const lines = (['power', 'funky', 'groundball', 'flyball'] as const) // 제구파는 커맨드 효과가 경기에 들어오는 B-2에서 다시 넣는다(지금은 커맨드가 경기에 영향이 없다).map(s => paLine(b, styledPitcher(s), 20000, 3))
+  // 제구파는 옛 타석 엔진에서 커맨드가 효과가 없어 약해 보인다. 투구 단위 엔진으로 바꿀 때(B-5) 다시 넣는다
+  const lines = (['power', 'funky', 'groundball', 'flyball'] as const).map(s => paLine(b, styledPitcher(s), 20000, 3))
   for (const x of lines) for (const y of lines) if (x !== y) expect(dominates(y, x)).toBe(false)
 })
