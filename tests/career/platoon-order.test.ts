@@ -87,7 +87,7 @@ describe('내 선수의 상성 조정', () => {
   })
 })
 
-describe('아침 안내 문구', () => {
+describe('아침 안내', () => {
   /** 내 팀 타자는 모두 같은 능력이고 상대 투수는 모두 좌완이다. 내 선수만 좌타자, 나머지는 우타자라서 상성이 나쁘다 */
   function morning(role: 'core' | undefined) {
     const w = newWorld(1), team = w.me.teamId; setStyle(w, team, 'analytic', 'analytic')
@@ -108,12 +108,9 @@ describe('아침 안내 문구', () => {
     throw new Error('경기가 있는 날을 못 찾았습니다')
   }
 
-  test('상성이 나빠 벤치로 가면 상대 선발과 사유가 안내에 붙는다', async () => {
-    const r = await ask(morning(undefined))
-    expect(r.event.text).toContain('상대 선발'); expect(r.event.text).toContain('좌완'); expect(r.event.text).toContain('벤치에서 시작')
-  })
-  test('전력 핵심이면 안내에 상성 사유가 붙지 않는다', async () => {
-    const r = await ask(morning('core'))
-    expect(r.event.text).not.toContain('상대 선발')
+  test('상성으로 벤치가 되어도 안내는 평소 문구이고, 전력 핵심이면 나간다', async () => {
+    const out = await ask(morning(undefined)), core = await ask(morning('core'))
+    expect(out.event.text).toBe('오늘은 벤치에서 대기합니다.'); expect(out.event.text).not.toContain('상대 선발')
+    expect(core.event.text).toContain('나갑니다')
   })
 })

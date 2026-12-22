@@ -133,9 +133,7 @@ export async function askLineup(world: World, decisions: Decisions): Promise<{ c
   }
   try { side = npcTeam ? buildSideFrom(world, ids!, npcTeam, day) : buildSide(world, me.teamId, me.level, day) } catch { return null }
   // 상대 선발이 정해졌으니 감독이 상성에 맞춰 라인업을 먼저 고친다(내 선수도 대상: 안전 조건은 platoon-order)
-  const before = side.lineup.findIndex(s => s.player.id === me.playerId) >= 0 ? 'in' : 'out'
-  if (oppStarter) side = adjustForStarter(world, side, oppStarter, { me: day })
-  const platoon = oppStarter && (side.lineup.some(s => s.player.id === me.playerId) ? 'in' : 'out') !== before ? { opp: oppStarter, now: side.lineup.some(s => s.player.id === me.playerId) } : null
+  if (oppStarter) side = adjustForStarter(world, side, oppStarter, { me: day }) // 안내 문구는 평소와 같다(바뀐 사유는 따로 알리지 않는다)
   const batter = (p: Player, position: Position) => ({
     id: p.id, name: p.name, position, bats: p.bats,
     contact: p.bat.contact, power: p.bat.power, eye: p.bat.eye, speed: p.bat.speed, value: Math.round(hitterValue(p) + formBonus(world, p.id, me.level)),
@@ -165,9 +163,7 @@ export async function askLineup(world: World, decisions: Decisions): Promise<{ c
   const myself = world.players[me.playerId]
   const why = myself.position !== 'P' && !world.status[me.playerId].injury ? restReason(world, ids ?? world.clubs[clubKey(me.teamId, me.level)], myself, day) : null
   const benched = why === 'tired' ? '피로가 쌓여 벤치에서 쉽니다.' : why === 'plan' ? '정기 휴식일이라 벤치에서 쉽니다.' : '벤치에서 대기합니다.'
-  const hand = platoon ? `상대 선발 ${platoon.opp.name}(${platoon.opp.throws === 'L' ? '좌완' : '우완'})` : ''
   const template = second ? `1차전: ${mine ?? benched}\n2차전: ${spot(second) ?? benched}`
-    : platoon ? (platoon.now ? `${hand}과 맞아서 오늘은 ${mine}` : `${hand} 상대라 오늘은 벤치에서 시작합니다.`)
     : mine ? (mine === '선발로 나갑니다.' ? '오늘 ' : '오늘은 ') + mine : `오늘은 ${benched}`
   return { call: r, side: final, ...(second && { second }), event: { kind: 'npc', text: template } }
   } finally { back() }
