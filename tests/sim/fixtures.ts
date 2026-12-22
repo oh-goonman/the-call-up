@@ -24,7 +24,8 @@ export function makeSide(rng: Rng, teamId: string, opts: { bullpen?: number; ben
 // ---- Task 9: 리그 평균·스타일 균형 측정 도구 ----
 import { createRng, pick as pickR } from '../../src/sim/rng'
 import { simulateGame } from '../../src/sim/game'
-import { resolvePa, type PaResult } from '../../src/sim/pa'
+import { resolvePaPitches } from '../../src/sim/pitch'
+import { type PaResult } from '../../src/sim/pa'
 import { BASE_DIST, BATTER_STYLES, PITCHER_STYLES } from '../../src/sim/styles'
 import type { BatterStyles, PitcherStyles } from '../../src/sim/types'
 import { TEAMS } from '../../src/data/teams'
@@ -53,7 +54,7 @@ export type Line = { avg: number; obp: number; slg: number; kRate: number; hrRat
 
 export function paLine(batter: Player, pitcher: Player, n: number, seed: number): Line {
   const r = createRng(seed)
-  const rs: PaResult[] = Array.from({ length: n }, () => resolvePa({ batter, pitcher, defenseFielding: 50, weather: indoor,
+  const rs: PaResult[] = Array.from({ length: n }, () => resolvePaPitches({ batter, pitcher, defenseFielding: 50, weather: indoor,
     clutch: false, timesFaced: 1, guessTarget: null, postseason: false }, r))
   const c = (o: string) => rs.filter(x => x.outcome === o).length
   const hits = c('1B') + c('2B') + c('3B') + c('HR'), abN = n - c('BB') - c('HBP')

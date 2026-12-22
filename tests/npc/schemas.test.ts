@@ -38,7 +38,7 @@ import { lineupSchema, parseLineup } from '../../src/npc/schemas'
 import type { LineupCtx } from '../../src/career/decisions'
 
 const batter = (id: string) => ({ id, name: id, position: 'SS' as const, bats: 'R' as const, contact: 50, power: 50, eye: 50, speed: 50, value: 50 })
-const arm = (id: string) => ({ id, name: id, velocity: 50, stuff: 50, movement: 50, control: 50, stamina: 50 })
+const arm = (id: string) => ({ id, name: id, velocity: 50, stuff: 50, movement: 50, control: 50, command: 50, stamina: 50 })
 const nine = Array.from({ length: 9 }, (_, i) => `p${i}`)
 const ctx: LineupCtx = {
   order: nine.map(batter), myId: 'p0', bench: [{ ...batter('b1'), canPlay: ['SS'] }, { ...batter('b2'), canPlay: ['SS'] }],

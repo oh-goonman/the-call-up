@@ -44,10 +44,10 @@ describe('면담 요청', () => {
     expect(names(season())).toEqual(['mgr.start', 'mgr.slot', 'mgr.slot', 'mgr.rest']) // 타순은 올리기·내리기
     const pitcher = (seed: number) => { const p = newWorld(seed, { position: 'P', pitchStyles: { s1: 'power', s2: 'aggressive', s3: 'strikeout' } }); p.phase = 'season'; return p }
     expect(names(pitcher(1))).toEqual([...Array(7).fill('mgr.role'), 'mgr.b2b', 'mgr.rest']) // 불펜: 지금 보직과 오프너를 뺀 일곱
-    expect(names(pitcher(8))).toEqual(['mgr.rotation', 'mgr.rest']) // 선발
+    expect(names(pitcher(11))).toEqual(['mgr.rotation', 'mgr.rest']) // 선발
   })
   it('로테이션 변경: 수락되면 다음 팀 경기 5번을 거른다', () => {
-    const { w } = tryDays(() => { const x = newWorld(8, { position: 'P', pitchStyles: { s1: 'power', s2: 'aggressive', s3: 'strikeout' } }); x.phase = 'season'; trust(x, 'manager', 95); x.status[x.me.playerId].fatigue = 90; return x }, 'mgr.rotation', true)
+    const { w } = tryDays(() => { const x = newWorld(11, { position: 'P', pitchStyles: { s1: 'power', s2: 'aggressive', s3: 'strikeout' } }); x.phase = 'season'; trust(x, 'manager', 95); x.status[x.me.playerId].fatigue = 90; return x }, 'mgr.rotation', true)
     expect(w.me.usage?.sit).toHaveLength(5)
   })
   it('타순 변경: 올리기와 내리기는 방향이 반대고, 내리기는 대체로 받아 준다', () => {

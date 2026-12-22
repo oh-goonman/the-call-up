@@ -9,15 +9,15 @@ import { clubKey, isPitcher, type ClubKey, type PenRole, type World } from './wo
 
 /** 보직별로 능력치를 보는 비중(합 1). 원포인트·오프너는 체력을 거의 보지 않고, 스윙맨·롱릴리프는 체력이 중심이다 */
 const FIT: Record<PenRole, Partial<Record<PitchRating, number>>> = {
-  closer: { stuff: 0.45, velocity: 0.25, movement: 0.15, control: 0.15 },
-  setup: { stuff: 0.35, control: 0.25, velocity: 0.2, movement: 0.2 },
-  middle: { stuff: 0.25, control: 0.25, velocity: 0.25, movement: 0.25 },
-  chase: { stuff: 0.25, control: 0.25, velocity: 0.25, movement: 0.25 },
-  mopup: { stuff: 0.25, control: 0.25, velocity: 0.25, movement: 0.25 },
+  closer: { stuff: 0.45, velocity: 0.25, movement: 0.15, control: 0.08, command: 0.07 },
+  setup: { stuff: 0.35, control: 0.12, command: 0.13, velocity: 0.2, movement: 0.2 },
+  middle: { stuff: 0.25, control: 0.12, command: 0.13, velocity: 0.25, movement: 0.25 },
+  chase: { stuff: 0.25, control: 0.12, command: 0.13, velocity: 0.25, movement: 0.25 },
+  mopup: { stuff: 0.25, control: 0.12, command: 0.13, velocity: 0.25, movement: 0.25 },
   oneout: { stuff: 0.4, velocity: 0.3, movement: 0.3 },
-  opener: { stuff: 0.4, velocity: 0.3, control: 0.2, stamina: 0.1 },
-  swing: { stamina: 0.35, control: 0.25, movement: 0.2, stuff: 0.2 },
-  long: { stamina: 0.45, control: 0.3, movement: 0.15, stuff: 0.1 },
+  opener: { stuff: 0.4, velocity: 0.3, control: 0.1, command: 0.1, stamina: 0.1 },
+  swing: { stamina: 0.35, control: 0.12, command: 0.13, movement: 0.2, stuff: 0.2 },
+  long: { stamina: 0.45, control: 0.15, command: 0.15, movement: 0.15, stuff: 0.1 },
 }
 
 const fit = (p: Player, role: PenRole): number =>

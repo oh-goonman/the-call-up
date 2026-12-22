@@ -3,6 +3,7 @@ import { ELIGIBLE_SKILL, type BatterStyles, type BattedBallType, type FieldPosit
 import { BATTER_STYLES, DEFENSE_RUN, PITCHER_STYLES } from './styles'
 import type { GamePlan, PenRole } from './plan'
 import { resolvePa } from './pa'
+import { resolvePaPitches, type PitchHooks, type PitchRec } from './pitch'
 import { BENCH, pinchScore } from './bench'
 import type { Weather } from './weather'
 import type { Env } from './env'
@@ -15,6 +16,8 @@ const STEAL = { base: 0.0181, aggr: 0.0828, double: 12, max: 0.33, speed: 50, th
 const IBB = { bat: 58, gap: 8 }
 /** 주자가 있는 타석마다 폭투·포일·보크가 나올 확률. 제구가 double만큼 낮을 때마다 두 배가 되고, pb는 포일(비자책) 몫 */
 const WILD = { base: 0.024, double: 25, pb: 0.13 }
+/** 투구 단위 엔진: 공이 바닥에 박히는 칸(격자 밖, 버리는 공, 존 바로 바깥)에서 주자가 있을 때 폭투·포일이 나올 확률, 견제, 보크 */
+export const PITCH_EVENTS = { wpOff: 0.068, wpWaste: 0.023, wpRing: 0.0055, pickoff: 0.0015, balk: 0.0004, paPitches: 3.4 }
 
 export type LineupSpot = { player: Player; position: Exclude<Position, 'P'> }
 export type TeamGameSide = {
@@ -36,6 +39,8 @@ export type GameInput = {
   starterOuts?: number // exhibition에서 선발이 잡는 아웃 수. 없으면 6
   /** 타석이 끝날 때 타자와 투수를 다쳤는지 묻는다(바꿀 선수가 있을 때만). true면 교체한다 */
   hurt?: (p: Player, pitching: boolean, pitches: number, inning: number, onBase: boolean) => boolean
+  engine?: 'pa' | 'pitch'   // 타석 계산 방식. 없으면 투구 단위. 'pa'(타석 단위)는 보정 기준과 시험용으로만 남겨 둔 옛 방식이다
+  pitchLogFor?: string      // 이 선수가 타석이나 마운드에 있는 동안의 투구 기록을 남긴다
 }
 export type BattingLine = {
   pa: number; ab: number; h: number; d: number; t: number; hr: number; r: number; rbi: number
@@ -45,13 +50,14 @@ export type BattingLine = {
   e?: number   // 내 수비 실책
   ibb?: number; sb3?: number // 고의4구(bb에도 든다), 3루 도루 성공(sb에도 든다)
   ast?: number; sbA?: number; csA?: number   // 외야수 보살, 포수의 도루 허용·저지
+  po?: number   // 견제사(투구 단위 엔진에서만)
 }
 export type PitchingLine = { outs: number; h: number; r: number; bb: number; k: number; hr: number; hbp: number; pitches: number; bf: number; w: number; l: number; sv: number; hld: number; cg: number; sho: number
   bs?: number     // 블론 세이브(예전 저장에는 없다)
   // lab·lh는 좌타자 상대, ir·irs는 물려받은 주자와 그중 홈인
   rab?: number; rh?: number; lab?: number; lh?: number; gb?: number; ld?: number; fb?: number; hard?: number; qs?: number; ir?: number; irs?: number
   ur?: number     // 비자책 실점(자책점 = r − ur)
-  wp?: number }   // 폭투·포일·보크 횟수
+  wp?: number; bk?: number }   // 폭투·포일, 보크 횟수(보크는 투구 단위 엔진에서만)
 export type GameResult = {
   homeRuns: number; awayRuns: number; innings: number
   batting: Record<string, BattingLine>; pitching: Record<string, PitchingLine>; fieldingChances: Record<string, number>
@@ -59,7 +65,10 @@ export type GameResult = {
   great: string[]   // 도박형의 호수비를 한 선수(한 번마다 하나)
   halted?: 'called' | 'suspended'  // 비: called는 그대로 끝, suspended는 나중에 이어서
   winnerId: string | null; loserId: string | null
+  pitchLog?: PitchLogEntry[]   // 투구 단위 엔진에서 pitchLogFor 선수가 관련된 타석의 투구들
 }
+/** 투구 기록 한 줄: 몇 번째 타석, 이닝, 타자·투수, 그리고 투구 자체 */
+export type PitchLogEntry = PitchRec & { pa: number; inning: number; outs: number; batterId: string; pitcherId: string }
 
 /** 2아웃 전 땅볼 아웃(병살 아님) 때 주자 이동. 밀리는 주자는 반드시 진루, 아니면 prob 확률로 진루. */
 export function advanceOnGroundOut(bases: (Player | null)[], rng: Rng, prob: (runner: Player) => number) {
@@ -110,7 +119,7 @@ const PINCH_MARGIN = 5
 const WORN = [0, 2, 5]
 /** 롱릴리프·스윙맨은 구원이어도 이만큼 던진다(다른 구원은 30구) */
 const BULK_PITCHES = 60
-const PITCH_EXTEND = 5, PITCH_THIRD = 14
+const PITCH_EXTEND = 4, PITCH_THIRD = 13
 /** 마지막 이닝에 선발이 이만큼 던졌으면 이닝 시작에 마무리로 바꾼다(구원 투수는 투구 수와 상관없이 바꾼다) */
 const CLOSER_STARTER_PITCHES = 75
 /** 3타자 규칙: 투수는 이만큼 상대하거나 그 이닝을 끝내야 바꿀 수 있다(부상은 예외) */
@@ -138,7 +147,7 @@ type Side = {
   used: { p: Player; lead: number; runners: number; leftAhead: boolean }[]
 }
 
-const BAT_FORM = ['contact', 'power', 'eye'], PITCH_FORM = ['velocity', 'stuff', 'movement', 'control']
+const BAT_FORM = ['contact', 'power', 'eye'], PITCH_FORM = ['velocity', 'stuff', 'movement', 'control', 'command']
 
 /** 그날 컨디션은 모든 능력치에, 타격감·투구감(streak)은 타자의 타격 또는 투수의 투구에만 더한다. */
 export function withForm(p: Player, cond: Record<string, number> | undefined, streak?: Record<string, number>): Player {
@@ -191,6 +200,8 @@ class GameSim {
   shift: number
   starterScale: number
   h!: Half
+  pitchLog: PitchLogEntry[] = []; paCount = 0
+  get pitchMode(): boolean { return this.input.engine !== 'pa' }
 
   constructor(private input: GameInput, private rng: Rng) {
     this.home = this.makeSide(input.home); this.away = this.makeSide(input.away)
@@ -526,18 +537,27 @@ class GameSim {
     }
   }
 
-  /** 도루 시도(2루, 또는 1루가 비었을 때 3루). 시도했고 그 때문에 3아웃이 되면 true */
-  trySteal(): boolean {
-    const { b, bases } = this.h, { input, rng } = this
+  /** 도루 시도 계획: 달릴 수 있는 주자와 그 타석에 시도할 확률. 없으면 null */
+  stealPlan(): { from: number; runner: Player; p: number } | null {
+    const { b, bases } = this.h, { input } = this
     const from = bases[0] && !bases[1] ? 0 : !bases[0] && bases[1] && !bases[2] && this.h.outs < 2 ? 1 : null
-    if (from === null) return false
+    if (from === null) return null
     const runner = bases[from]!
     const eager = 2 ** ((runner.bat.speed - (input.running?.speed ?? STEAL.speed)) / STEAL.double) * s2Mod(runner, 'steal') * (BATTER_STYLES.s5[runner.batStyles.s5 ?? 'balanced'].pa?.steal ?? 1)
     const sb = input.env?.sb ?? 1
     const attempt = Math.min(STEAL.max, (STEAL.base + (b.plan.stealAggression / 100) * STEAL.aggr) * eager * sb)
-    if (!(rng.next() < attempt * (from ? STEAL.third : 1))) return false
+    return { from, runner, p: attempt * (from ? STEAL.third : 1) }
+  }
+  doSteal(from: number, runner: Player): void {
+    const { bases } = this.h
     bases[from] = null
     if (this.stealSuccess(runner)) { bases[from + 1] = runner; this.bl(runner).sb++; if (from) bump(this.bl(runner), 'sb3') } else { this.bl(runner).cs++; this.recordOut() }
+  }
+  /** 도루 시도(2루, 또는 1루가 비었을 때 3루). 시도했고 그 때문에 3아웃이 되면 true */
+  trySteal(): boolean {
+    const plan = this.stealPlan()
+    if (!plan || !(this.rng.next() < plan.p)) return false
+    this.doSteal(plan.from, plan.runner)
     return this.h.outs >= 3
   }
 
@@ -548,6 +568,7 @@ class GameSim {
     if (avgBat(batter) < IBB.bat || avgBat(batter) - avgBat(b.order[(idx + 1) % 9]) < IBB.gap) return false
     const line = this.bl(batter), pline = this.pl(f.pitcher)
     line.pa++; line.bb++; bump(line, 'ibb'); pline.bf++; pline.bb++
+    if (this.pitchMode) { pline.pitches += 4; f.pitcherPitches += 4 } // 볼 네 개
     bases[0] = batter
     this.charged.set(batter.id, f.pitcher)
     this.batIdx.set(b, (idx + 1) % 9)
@@ -556,26 +577,51 @@ class GameSim {
 
   /** 폭투·포일·보크: 주자가 한 베이스씩 나간다. 포일로 나간 주자의 득점은 비자책이다. 끝내기가 나오면 true */
   tryWildPitch(): boolean {
-    const { f, bases, onError } = this.h, { input, rng } = this
+    const { f, bases } = this.h, { input, rng } = this
     if (!(bases.some(Boolean) && rng.next() < WILD.base * 2 ** ((50 - f.pitcher.pitch!.control) / WILD.double) * (input.env?.wp ?? 1))) return false
-    const passed = rng.next() < WILD.pb
-    bump(this.pl(f.pitcher), 'wp')
+    return this.advanceRunners(rng.next() < WILD.pb, 'wp')
+  }
+  advanceRunners(passed: boolean, stat: 'wp' | 'bk'): boolean {
+    const { f, bases, onError } = this.h
+    bump(this.pl(f.pitcher), stat)
     if (bases[2]) { const r = bases[2]; bases[2] = null; if (passed) onError.add(r.id); this.score(r, null) }
     if (bases[1]) { if (passed) onError.add(bases[1].id); bases[2] = bases[1]; bases[1] = null }
     if (bases[0]) { if (passed) onError.add(bases[0].id); bases[1] = bases[0]; bases[0] = null }
     return this.gameOver
   }
 
-  /** 번트. 시도했으면 true(그 타석은 끝난다) */
-  tryBunt(batter: Player, idx: number, lateClose: boolean): boolean {
-    const { b, f, bases } = this.h
+  /** 번트를 댈 상황과 타자인가 */
+  wantsBunt(batter: Player, lateClose: boolean): boolean {
+    const { b, bases } = this.h
     const buntPolicyOn = b.plan.buntPolicy === 'aggressive' || (b.plan.buntPolicy === 'lateClose' && lateClose)
-    if (!(buntPolicyOn && this.h.outs < 2 && bases[0] && !bases[2] &&
-      (b.plan.buntBatterIds.includes(batter.id) || avgBat(batter) < BUNT_BELOW))) return false
+    return buntPolicyOn && this.h.outs < 2 && !!bases[0] && !bases[2] && (b.plan.buntBatterIds.includes(batter.id) || avgBat(batter) < BUNT_BELOW)
+  }
+  /** 투구 단위 엔진: 공이 닿은 칸에서 일어나는 폭투·포일. 끝내기면 'stop' */
+  pitchWild(cell: number): 'stop' | void {
+    const { f, bases } = this.h, E = PITCH_EVENTS, cls = cell === 25 ? E.wpOff : [0, 4, 20, 24].includes(cell) ? E.wpWaste : [1, 2, 3, 5, 9, 10, 14, 15, 19, 21, 22, 23].includes(cell) ? E.wpRing : 0
+    if (!cls || !bases.some(Boolean)) return
+    if (this.rng.next() < cls * (this.input.env?.wp ?? 1) * 2 ** ((50 - f.pitcher.pitch!.command) / 60)) { if (this.advanceRunners(this.rng.next() < WILD.pb, 'wp')) return 'stop' }
+  }
+  /** 투구 단위 엔진: 투구 전의 도루 시도, 견제(견제사), 보크. 3아웃이나 끝내기면 'stop' */
+  beforePitch(): 'stop' | void {
+    const { bases, f } = this.h, rng = this.rng, E = PITCH_EVENTS
+    const plan = this.stealPlan()
+    if (plan && rng.next() < 1 - (1 - Math.min(0.9, plan.p)) ** (1 / E.paPitches)) { this.doSteal(plan.from, plan.runner); if (this.h.outs >= 3) return 'stop'; return }
+    if (!bases.some(Boolean)) return
+    if (bases[0] && rng.next() < E.pickoff) {
+      const r = bases[0]; bases[0] = null; bump(this.bl(r), 'po'); this.recordOut()
+      if (this.h.outs >= 3) return 'stop'
+    }
+    if (rng.next() < E.balk) { if (this.advanceRunners(false, 'bk')) return 'stop'; void f }
+  }
+
+  /** 번트를 댄 타석의 결과(공이 페어 지역에 떨어졌을 때). pitches는 그 타석에 던진 공 수 */
+  resolveBunt(batter: Player, idx: number, pitches: number): void {
+    const { b, f, bases } = this.h
     const succ = Math.min(0.9, 0.7 * s2Mod(batter, 'tactic'))
     const u = this.rng.next()
     const line = this.bl(batter)
-    line.pa++; this.pl(f.pitcher).bf++; this.pl(f.pitcher).pitches += 2; f.pitcherPitches += 2
+    line.pa++; this.pl(f.pitcher).bf++; this.pl(f.pitcher).pitches += pitches; f.pitcherPitches += pitches
     if (u < succ) {
       line.sh++; this.recordOut()
       if (bases[1]) { bases[2] = bases[1] }
@@ -585,8 +631,14 @@ class GameSim {
     } else {
       line.ab++; bases[0] = null; this.recordOut(2)
     }
-    this.injuries(batter, idx, 2)
+    this.injuries(batter, idx, pitches)
     this.batIdx.set(b, (idx + 1) % 9)
+  }
+
+  /** 번트. 시도했으면 true(그 타석은 끝난다) */
+  tryBunt(batter: Player, idx: number, lateClose: boolean): boolean {
+    if (!this.wantsBunt(batter, lateClose)) return false
+    this.resolveBunt(batter, idx, 2)
     return true
   }
 
@@ -751,11 +803,21 @@ class GameSim {
     const timesFaced = (this.faced.get(key) ?? 0) + 1
     this.faced.set(key, timesFaced)
     const defense = f.order.map((p, i) => effectiveFielding(p, f.positions[i])).filter((_, i) => f.positions[i] !== 'DH')
-    const res = resolvePa({
+    const paCtx = {
       batter, pitcher: f.pitcher, defenseFielding: defense.reduce((a, x) => a + x, 0) / defense.length,
       weather: input.weather, clutch, timesFaced, guessTarget: this.guess.get(batter.id) ?? null, postseason: input.postseason, env: input.env,
       batterBoost: input.boost?.id === batter.id ? input.boost.amount : 0, pitcherBoost: (input.boost?.id === f.pitcher.id ? input.boost.amount : 0) - this.tired(f) - this.worn(f.pitcher),
-    }, rng)
+    }
+    const rec: PitchRec[] | undefined = this.pitchMode && input.pitchLogFor && (input.pitchLogFor === batter.id || input.pitchLogFor === f.pitcher.id) ? [] : undefined
+    let res: ReturnType<typeof resolvePa>
+    if (this.pitchMode) {
+      const hooks: PitchHooks = { bunt: this.wantsBunt(batter, lateClose), hitAndRun, before: () => this.beforePitch(), after: cell => this.pitchWild(cell) }
+      const r = resolvePaPitches(paCtx, rng, rec, hooks)
+      if ('stopped' in r) { this.pl(f.pitcher).pitches += r.pitches; f.pitcherPitches += r.pitches; return } // 3아웃이나 끝내기: 타석은 이어지지 않는다
+      if (r.bunt) { this.resolveBunt(batter, idx, r.pitches); return }
+      res = r
+    } else res = resolvePa(paCtx, rng)
+    if (rec) { this.paCount++; for (const x of rec) this.pitchLog.push({ ...x, pa: this.paCount, inning: this.inning, outs: this.h.outs, batterId: batter.id, pitcherId: f.pitcher.id }) }
 
     const line = this.bl(batter), pline = this.pl(f.pitcher)
     const risp = !!(bases[1] || bases[2]), ab0 = line.ab, h0 = line.h
@@ -792,10 +854,11 @@ class GameSim {
       h.onError.delete(batter.id)
       if (f.pitcher !== h.onMound) { bump(this.pl(f.pitcher), 'ir', h.bases.filter(Boolean).length); h.onMound = f.pitcher }
       const lateClose = this.inning >= this.reg - 2 && Math.abs(this.diff()) <= 2
-      if (this.trySteal()) break
-      if (this.tryWildPitch()) break
+      const byPitch = this.pitchMode // 투구 단위 엔진은 도루·폭투·번트를 타석 안의 투구마다 처리한다
+      if (!byPitch && this.trySteal()) break
+      if (!byPitch && this.tryWildPitch()) break
       if (this.tryIntentionalWalk(batter, idx)) continue
-      if (this.tryBunt(batter, idx, lateClose)) continue
+      if (!byPitch && this.tryBunt(batter, idx, lateClose)) continue
       this.plateAppearance(batter, idx, lateClose)
     }
   }
@@ -833,7 +896,7 @@ class GameSim {
     if (this.halted !== 'suspended') { this.decide(home, away); this.decide(away, home) }
     const halted = this.halted
     return { homeRuns: home.runs, awayRuns: away.runs, innings: this.inning, batting: this.batting, pitching: this.pitching, fieldingChances: this.fieldingChances,
-      great: this.great, walkOff: this.walkOffKind, ...(halted && { halted }), winnerId: this.winner, loserId: this.loser }
+      great: this.great, walkOff: this.walkOffKind, ...(halted && { halted }), ...(this.pitchLog.length && { pitchLog: this.pitchLog }), winnerId: this.winner, loserId: this.loser }
   }
 }
 

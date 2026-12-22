@@ -26,7 +26,7 @@ function log5(batterOdds: number, pitcherOdds: number, leagueRate: number): numb
   return o / (1 + o)
 }
 
-function draw<T extends string>(rng: Rng, probs: Record<T, number>): T {
+export function draw<T extends string>(rng: Rng, probs: Record<T, number>): T {
   const entries = Object.entries(probs) as [T, number][]
   const total = entries.reduce((s, [, v]) => s + v, 0)
   let x = rng.next() * total
@@ -35,7 +35,7 @@ function draw<T extends string>(rng: Rng, probs: Record<T, number>): T {
 }
 
 /** 양쪽 스타일의 배수 목록과 능력치 가감을 모은다 */
-function styleMods(ctx: PaContext) {
+export function styleMods(ctx: PaContext) {
   const b = ctx.batter.batStyles, p = ctx.pitcher.pitchStyles!
   const list: PaMods[] = [
     BATTER_STYLES.s1[b.s1].pa, BATTER_STYLES.s2[b.s2].pa,
@@ -56,7 +56,7 @@ function styleMods(ctx: PaContext) {
 }
 
 export function resolvePa(ctx: PaContext, rng: Rng): PaResult {
-  const { mult, batterDelta, pitcherDelta } = styleMods(ctx)
+  const ms = styleMods(ctx), { mult, batterDelta, pitcherDelta } = ms
   const env = ctx.env ?? NEUTRAL
   const bat = (k: BatRating) => ctx.batter.bat[k] + batterDelta
   const pit = (k: PitchRating) => ctx.pitcher.pitch![k] + pitcherDelta
@@ -77,10 +77,21 @@ export function resolvePa(ctx: PaContext, rng: Rng): PaResult {
   const first = draw(rng, { K: k, BB: bb, HBP: hbp, BIP: bip })
   if (first !== 'BIP') return { outcome: first, bbType: null, quality: null, pitches: pitches(PITCHES_BY_OUTCOME[first]) }
 
+  return resolveContact(ctx, ms, rng, pitches(PITCHES_BY_OUTCOME.BIP))
+}
+
+
+/** 인플레이가 된 뒤: 타구 종류 → 타구 질 → 결과. 투구 단위 엔진은 공이 지나간 칸(loc)으로 타구 종류와 질을 기울인다 */
+export type ContactLoc = { typeMult: Record<BattedBallType, number>; qualityMult: Record<Quality, number> }
+export function resolveContact(ctx: PaContext, ms: ReturnType<typeof styleMods>, rng: Rng, pitchCount: number, loc?: ContactLoc): PaResult {
+  const { mult, batterDelta, pitcherDelta } = ms
+  const env = ctx.env ?? NEUTRAL
+  const bat = (k: BatRating) => ctx.batter.bat[k] + batterDelta
+  const pit = (k: PitchRating) => ctx.pitcher.pitch![k] + pitcherDelta
   // 2단계: 타구 종류
   const types: BattedBallType[] = ['GB', 'LD', 'FB', 'PU']
   const bbType = draw(rng, Object.fromEntries(types.map(t =>
-    [t, (ctx.batter.dist[t] * ctx.pitcher.dist[t]) / LEAGUE.dist[t]])) as Record<BattedBallType, number>)
+    [t, (ctx.batter.dist[t] * ctx.pitcher.dist[t]) / LEAGUE.dist[t] * (loc?.typeMult[t] ?? 1)])) as Record<BattedBallType, number>)
 
   // 3단계: 타구 질
   // 파워는 강한 타구(안타)보다 홈런 쪽에 크게 건다
@@ -93,12 +104,12 @@ export function resolvePa(ctx: PaContext, rng: Rng): PaResult {
   if (ctx.pitcher.pitchStyles!.s5 === 'offspeed' && ctx.timesFaced >= 3) hardMult *= 0.92
   const q = LEAGUE.quality
   const quality = draw(rng, {
-    weak: (q.weak / edge) * weakMult, medium: q.medium, hard: q.hard * edge * hardMult, barrel: q.barrel * edge * hardMult,
+    weak: (q.weak / edge) * weakMult * (loc?.qualityMult.weak ?? 1), medium: q.medium * (loc?.qualityMult.medium ?? 1), hard: q.hard * edge * hardMult * (loc?.qualityMult.hard ?? 1), barrel: q.barrel * edge * hardMult * (loc?.qualityMult.barrel ?? 1),
   })
 
   // 결과
   const cell = HIT_TABLE[bbType][quality]
-  const result = (outcome: PaOutcome): PaResult => ({ outcome, bbType, quality, pitches: pitches(PITCHES_BY_OUTCOME.BIP) })
+  const result = (outcome: PaOutcome): PaResult => ({ outcome, bbType, quality, pitches: pitchCount })
   if (rng.next() < cell.hr * longBall * hrMultiplier(ctx.weather) * mult('hr') * env.hr) return result('HR')
   let hitP = cell.hit * (1 - 0.003 * (ctx.defenseFielding - 50)) * (1 + 0.0032 * (bat('contact') - 50)) * mult('hit') * env.hit
   if (bbType === 'GB' && (quality === 'weak' || quality === 'medium')) hitP += (bat('speed') - 50) * 0.002 // 내야 안타

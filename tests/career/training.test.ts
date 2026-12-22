@@ -34,7 +34,7 @@ test('타격 훈련: exp contact 4, power 4, eye 3, 피로 +7', () => {
 test('투구·컨디셔닝 훈련 값', () => {
   const p = newWorld(1, pitcherInput)
   applyAction(p, { kind: 'pitching' })
-  expect(st(p).exp).toEqual({ velocity: 3, stuff: 3, movement: 3, control: 3 }); expect(st(p).fatigue).toBe(7)
+  expect(st(p).exp).toEqual({ velocity: 3, stuff: 3, movement: 3, control: 3, command: 3 }); expect(st(p).fatigue).toBe(7)
   applyAction(p, { kind: 'conditioning' })
   expect(st(p).exp.stamina).toBe(4); expect(st(p).fatigue).toBe(15)
   const h = newWorld(1)
@@ -60,8 +60,8 @@ test('수비 훈련은 연습 포지션 숙련도를 올리고 70이 되면 연�
 test('weakestRatings: 낮은 순, 투수는 투구 능력치', () => {
   const w = newWorld(1, pitcherInput)
   const r = weakestRatings(me(w))
-  expect(r).toHaveLength(5)
-  expect(me(w).pitch![r[0] as 'stuff']).toBeLessThanOrEqual(me(w).pitch![r[4] as 'stuff'])
+  expect(r).toHaveLength(6)
+  expect(me(w).pitch![r[0] as 'stuff']).toBeLessThanOrEqual(me(w).pitch![r[5] as 'stuff'])
   expect(weakestRatings(me(newWorld(1)))).toHaveLength(6)
 })
 test('boost: 맞는 능력치 경험치가 올라간다, all은 전부, uses 1은 한 번만', () => {

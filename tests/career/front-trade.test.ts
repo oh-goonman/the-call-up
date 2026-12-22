@@ -1,6 +1,8 @@
 import { expect, test } from 'vitest'
 import { frontTradeAllowed } from '../../src/career/offseason'
 import { newWorld, playedLog } from './fixtures'
+import { FRONT_MOVE } from '../../src/career/front-move'
+for (const p of Object.values(FRONT_MOVE)) Object.assign(p, { swap: 1, dfa: 1, games: 1, mlb: 1, idle: 1, promote: 0, patience: 0, protect: 0 }) // 프런트 성향과 무관한 시험
 
 const allowed = (w: ReturnType<typeof newWorld>) => Array.from({ length: 1000 }, () => frontTradeAllowed(w)).filter(Boolean).length
 

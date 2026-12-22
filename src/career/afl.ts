@@ -135,7 +135,7 @@ export function playAflDay(world: World, o: { call?: ManagerCall; mySide?: SideS
 /** 뛴 경기는 훈련 경험치와 선 자리의 수비 숙련도를 남긴다. */
 function grow(world: World, pos: MyGameReport['pos']): void {
   const id = world.me.playerId, p = world.players[id], st = world.status[id]
-  const keys = p.position === 'P' ? ['velocity', 'stuff', 'movement', 'control'] as const : ['contact', 'power', 'eye', 'fielding'] as const
+  const keys = p.position === 'P' ? ['velocity', 'stuff', 'movement', 'control', 'command'] as const : ['contact', 'power', 'eye', 'fielding'] as const
   for (const k of keys) st.exp[k] = (st.exp[k] ?? 0) + AFL.exp
   if (pos && pos !== 'DH' && (p.posSkill?.[pos] ?? GAME_SKILL_CAP) < GAME_SKILL_CAP) gainPosSkill(world, pos, GAME_SKILL_GAIN)
 }

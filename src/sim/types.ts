@@ -1,7 +1,7 @@
 import type { Nationality } from '../data/teams'
 
 export type BatRating = 'contact' | 'power' | 'eye' | 'speed' | 'fielding' | 'arm'
-export type PitchRating = 'velocity' | 'stuff' | 'movement' | 'control' | 'stamina'
+export type PitchRating = 'velocity' | 'stuff' | 'movement' | 'control' | 'command' | 'stamina'
 export type Position = 'P' | 'C' | '1B' | '2B' | '3B' | 'SS' | 'LF' | 'CF' | 'RF' | 'DH'
 export type FieldPosition = Exclude<Position, 'P' | 'DH'>
 export type BattedBallType = 'GB' | 'LD' | 'FB' | 'PU'

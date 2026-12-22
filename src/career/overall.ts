@@ -2,7 +2,7 @@ import type { Player } from '../sim/types'
 import { keysOf } from '../util'
 
 const BAT_W = { contact: 0.25, power: 0.25, eye: 0.15, speed: 0.10, fielding: 0.15, arm: 0.10 } as const
-const PITCH_W = { stuff: 0.25, velocity: 0.20, movement: 0.20, control: 0.25, stamina: 0.10 } as const
+const PITCH_W = { stuff: 0.25, velocity: 0.20, movement: 0.20, control: 0.12, command: 0.13, stamina: 0.10 } as const
 
 /** 타자 가치(반올림 없음). */
 export const hitterValue = (p: Player): number =>

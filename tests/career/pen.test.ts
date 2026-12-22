@@ -20,6 +20,7 @@ test('성적이 보직을 바꾼다: 압도적인 성적의 투수가 클로저�
   const w = newWorld(1), key = mlb(w), base = assignPen(w, key)
   const closer = Object.keys(base).find(id => base[id] === 'closer')!
   const other = Object.keys(base).find(id => base[id] === 'middle' || base[id] === 'chase')!
+  w.players[other].pitch = { ...w.players[closer].pitch! } // 능력은 같고 성적만 다르게
   line(w, closer, { outs: 300, r: 90, bb: 60, h: 100, hr: 20, k: 40 })
   line(w, other, { outs: 300, r: 8, bb: 10, h: 40, hr: 2, k: 160 })
   const next = assignPen(w, key)

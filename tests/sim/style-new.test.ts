@@ -9,7 +9,7 @@ import { indoor } from './fixtures'
 const batter = (s: Partial<BatterStyles> = {}): Player => ({ ...generatePlayer(createRng(9), { level: 'MLB', position: '1B', mean: 50 }),
   bat: { contact: 50, power: 50, eye: 50, speed: 50, fielding: 50, arm: 50 }, batStyles: { s1: 'contact', s2: 'guess', s3: 'calm', ...s } })
 const pitcher = (s: Partial<PitcherStyles> = {}): Player => ({ ...generatePlayer(createRng(8), { level: 'MLB', position: 'P', mean: 50 }),
-  pitch: { velocity: 50, stuff: 50, movement: 50, control: 50, stamina: 50 }, pitchStyles: { s1: 'command', s2: 'contact', s3: 'calculated', ...s } })
+  pitch: { velocity: 50, stuff: 50, movement: 50, control: 50, command: 50, stamina: 50 }, pitchStyles: { s1: 'command', s2: 'contact', s3: 'calculated', ...s } })
 const pas = (o: Partial<PaContext>) => {
   const r = createRng(1), c: PaContext = { batter: batter(), pitcher: pitcher(), defenseFielding: 50, weather: indoor, clutch: false, timesFaced: 1, guessTarget: null, postseason: false, ...o }
   return Array.from({ length: 40000 }, () => resolvePa(c, r))
@@ -21,6 +21,7 @@ const weak = (x: PaResult) => x.quality === 'weak'
 
 test('새 1축은 능력치 합 0, 타구 분포 합 1', () => {
   for (const e of [BATTER_STYLES.s1.glove, BATTER_STYLES.s1.speedster, PITCHER_STYLES.s1.eater, PITCHER_STYLES.s1.doctorK]) {
+    if (e === PITCHER_STYLES.s1.eater || e === PITCHER_STYLES.s1.doctorK) { if (e.dist) expect(Object.values({ ...e.dist, pull: 0 }).reduce((a, b) => a + b, 0)).toBeCloseTo(1, 9); continue } // 투수 스타일은 종합 가치 순효과로 균형을 본다(command.test)
     expect(Object.values(e.ratings!).reduce((a, b) => a + b, 0)).toBe(0)
     if (e.dist) expect(Object.values({ ...e.dist, pull: 0 }).reduce((a, b) => a + b, 0)).toBeCloseTo(1, 9)
   }
