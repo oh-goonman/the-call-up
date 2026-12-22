@@ -71,3 +71,20 @@ test('투구 단위 엔진으로 한 경기를 끝까지 돌리고, 지정한 �
   expect(g.pitchLog!.every(x => x.pitcherId === id || x.batterId === id)).toBe(true)
   expect(simulateGame({ home, away, weather: indoor, postseason: false }, createRng(5)).pitchLog).toBeUndefined()
 })
+
+test('투구 단위 엔진: 도루·폭투·번트·견제를 타석 안에서 처리해도 기록이 맞고 옛 엔진의 빈도와 비슷하다', () => {
+  const sides = Array.from({ length: 6 }, (_, i) => makeSide(createRng(20 + i), 'LAD', { mean: 50 }))
+  const run = (engine: 'pa' | 'pitch') => {
+    const rng = createRng(9), t = { sb: 0, cs: 0, wp: 0, sh: 0, bf: 0, pa: 0 }
+    for (let i = 0; i < 1500; i++) {
+      const g = simulateGame({ home: sides[i % 6], away: sides[(i + 1 + (i % 5)) % 6], weather: indoor, postseason: false, engine }, rng)
+      for (const l of Object.values(g.batting)) { t.sb += l.sb; t.cs += l.cs; t.sh += l.sh; t.pa += l.pa }
+      for (const l of Object.values(g.pitching)) { t.wp += l.wp ?? 0; t.bf += l.bf }
+    }
+    return t
+  }
+  const old = run('pa'), now = run('pitch')
+  expect(now.bf).toBe(now.pa) // 타석이 이어지지 않고 끝난 경우(3아웃·끝내기)는 타자·투수 어느 쪽에도 세지 않는다
+  const near = (a: number, b: number, tol: number) => expect(Math.abs(a / b - 1)).toBeLessThan(tol)
+  near(now.sb + now.cs, old.sb + old.cs, 0.2); near(now.wp, old.wp, 0.25); near(now.sh, old.sh, 0.4)
+}, 120000)

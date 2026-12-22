@@ -30,6 +30,7 @@ export const PITCH_PARAMS = {
   called: { heart: 0.985, edge: 0.82, ring: 0.07, waste: 0, off: 0 },
   contact: { heart: 0.93, edge: 0.80, ring: 0.52, waste: 0.28, off: 0.2 },
   foul: { heart: 0.22, edge: 0.32, ring: 0.45, waste: 0.5, off: 0.5 },
+  buntSwing: { heart: 0.9, edge: 0.85, ring: 0.3, waste: 0.02, off: 0 } as Record<CellClass, number>, buntMiss: 0.08, buntFoul: 0.22,
   contactShift: 0.699, chaseScale: 1, foulScale: 1.6307, hbp: 0.004268, eyeChase: 1.2, eyeContact: -0.5, calledCommand: 0.1, contactBeta: 2.4, pitchBeta: 2.6,
   // 높이: 위(0)에서 아래(4)로. 낮은 칸은 땅볼, 높은 칸은 뜬공·팝업
   height: [0.35, 0.18, 0, -0.18, -0.35],
@@ -75,12 +76,22 @@ function contactLoc(cell: number): ContactLoc {
 
 export type PitchKind = 'B' | 'C' | 'S' | 'F' | 'X' | 'H'   // 볼, 루킹 스트라이크, 헛스윙, 파울, 인플레이, 몸에 맞는 공
 export type PitchRec = { b: number; s: number; target: number; cell: number; mph: number; kind: PitchKind }
-export type PitchPa = PaResult & { balls: number; strikes: number }
+export type PitchPa = PaResult & { balls: number; strikes: number; bunt?: true }
+/** 타석 도중에 일어나는 일(도루, 견제, 폭투 등)을 경기 쪽이 처리하는 자리. 'stop'이면 타석을 멈춘다(3아웃이나 끝내기) */
+export type PitchHooks = {
+  before?: (b: number, s: number, pitchNo: number) => 'stop' | void   // 투구 전: 도루, 견제, 보크
+  after?: (cell: number, kind: PitchKind) => 'stop' | void           // 투구 뒤: 폭투·포일
+  bunt?: boolean       // 이 타석은 번트를 댄다
+  hitAndRun?: boolean  // 주자가 달리니 타자는 스윙 쪽으로 기운다
+}
+export type Stopped = { stopped: true; pitches: number }
 
 /** 표시용 구속(mph). 구속 능력치 50이 약 93.5이고 10점에 3mph. 경기 결과에는 쓰지 않는다 */
 export const mphOf = (velocity: number, n = 0): number => Math.round((93.5 + 0.3 * (velocity - 50) + ((n * 7) % 5 - 2) * 0.3) * 10) / 10
 
-export function resolvePaPitches(ctx: PaContext, rng: Rng, log?: PitchRec[]): PitchPa {
+export function resolvePaPitches(ctx: PaContext, rng: Rng, log?: PitchRec[]): PitchPa
+export function resolvePaPitches(ctx: PaContext, rng: Rng, log: PitchRec[] | undefined, hooks: PitchHooks): PitchPa | Stopped
+export function resolvePaPitches(ctx: PaContext, rng: Rng, log?: PitchRec[], hooks?: PitchHooks): PitchPa | Stopped {
   const ms = styleMods(ctx), { batterDelta, pitcherDelta } = ms
   const bat = (k: 'contact' | 'eye') => ctx.batter.bat[k] + batterDelta
   const pit = ctx.pitcher.pitch!
@@ -94,6 +105,7 @@ export function resolvePaPitches(ctx: PaContext, rng: Rng, log?: PitchRec[]): Pi
 
   let b = 0, s = 0, n = 0
   for (;;) {
+    if (hooks?.before?.(b, s, n + 1) === 'stop') return { stopped: true, pitches: n }
     n++
     // ① 목표
     const z = clamp(P.zone0 + P.zoneControl * (control - 50) / 50 + P.zoneBehind * b - P.zoneAhead * s, 0.25, 0.92)
@@ -110,16 +122,23 @@ export function resolvePaPitches(ctx: PaContext, rng: Rng, log?: PitchRec[]): Pi
     const cls = CELL_CLASS[cell], inZone = cls === 'heart' || cls === 'edge'
     // ③ 타자
     let swing = P.swing[cls]
-    if (inZone) { if (b === 3 && s < 2) swing *= 0.55; else if (b === 0 && s === 0) swing *= 0.85; if (s === 2) swing *= 1.2; swing = Math.min(0.97, swing) }
-    else { swing = Math.min(0.9, swing * P.chaseScale * eyeFactor * (s === 2 ? 1.2 : 1)) }
+    if (inZone) { if (b === 3 && s < 2) swing *= 0.55; else if (b === 0 && s === 0) swing *= 0.85; if (s === 2) swing *= 1.2; if (hooks?.hitAndRun) swing *= 1.18; swing = Math.min(0.97, swing) }
+    else { swing = Math.min(0.9, swing * P.chaseScale * eyeFactor * (s === 2 ? 1.2 : 1) * (hooks?.hitAndRun ? 1.35 : 1)) }
     let kind: PitchKind
-    if (rng.next() < swing) {
+    if (hooks?.bunt && rng.next() < P.buntSwing[cls]) {
+      // 번트: 헛스윙, 파울(2스트라이크면 삼진), 페어는 경기 쪽이 처리한다
+      const u = rng.next()
+      if (u < P.buntMiss) kind = 'S'
+      else if (u < P.buntMiss + P.buntFoul) kind = s === 2 ? 'S' : 'F'
+      else { if (log) log.push({ b, s, target, cell, mph: mphOf(pit.velocity, n), kind: 'X' }); return { outcome: 'OUT', bbType: null, quality: null, pitches: n, balls: b, strikes: s, bunt: true } }
+    } else if (rng.next() < swing) {
       if (rng.next() >= sigmoid(logit(P.contact[cls]) + contactShift)) kind = 'S'
       else kind = rng.next() < clamp(P.foul[cls] * P.foulScale + (s === 2 ? 0.06 : 0), 0, 0.85) ? 'F' : 'X'
     } else if (rng.next() < P.called[cls] + (cls === 'edge' ? P.calledCommand * (command - 50) / 50 : 0)) kind = 'C'
     else if (!inZone && cell % 5 === insideCol && rng.next() < P.hbp * 2 ** ((50 - control) / 22) * 5) kind = 'H'
     else kind = 'B'
     if (log) log.push({ b, s, target, cell, mph: mphOf(pit.velocity, n), kind })
+    if (hooks?.after?.(cell, kind) === 'stop') return { stopped: true, pitches: n }
 
     if (kind === 'B') { if (++b === 4) return { outcome: 'BB', bbType: null, quality: null, pitches: n, balls: b, strikes: s } }
     else if (kind === 'H') return { outcome: 'HBP', bbType: null, quality: null, pitches: n, balls: b, strikes: s }
