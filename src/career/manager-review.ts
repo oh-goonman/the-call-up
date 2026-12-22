@@ -7,6 +7,7 @@ import { notMine } from './events'
 import type { Note } from './news'
 import { overall } from './overall'
 import { postseasonTeams } from './postseason'
+import { shiftFronts } from './front-shift'
 import { styleWeights, DOMAINS, frontOf, generateManagerStyle, managerOf, type Era, type FrontStyle, type ManagerStyle } from './staff'
 import { mlbPct } from './standings'
 import { clubKey, type World } from './world'
@@ -126,11 +127,6 @@ export function reviewManagers(world: World, when: 'month' | 'end', note: Note, 
   const po = when === 'end' && world.postseason ? new Set(postseasonTeams(world.postseason)) : new Set<string>()
   for (const t of TEAMS) {
     const m = managerOf(world, t.id), fr = frontOf(world, t.id), rv = FRONT_REVIEW[fr.style]
-    if (when === 'end') {
-      const pct = mlbPct(world, t.id)
-      fr.lows = pct < 0.45 ? (fr.lows ?? 0) + 1 : 0
-      if (fr.style === 'winNow' && fr.lows >= 3 && createRng(hashSeed(world.seed, 'rebuildShift', t.id, world.year)).next() < 0.5) { fr.style = 'rebuild'; fr.lows = 0; fr.since = world.year }
-    }
     const g = gamesOf(world, t.id)
     if (g - (m.since === world.year ? m.from ?? 0 : 0) < (when === 'month' ? PROTECT_GAMES : PROTECT_END)) continue
     const score = reviewScore(world, t.id, expect[t.id]) + (po.has(t.id) ? PLAYOFF_BONUS : 0)
@@ -141,5 +137,6 @@ export function reviewManagers(world: World, when: 'month' | 'end', note: Note, 
     if (t.id !== world.me.teamId) notMine(events)
     done.push(t.id)
   }
+  if (when === 'end') shiftFronts(world, po, expect) // 성향은 이 시즌의 경질 판정이 끝난 뒤에 바뀐다
   return done
 }
