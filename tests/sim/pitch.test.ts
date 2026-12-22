@@ -2,7 +2,9 @@ import { afterAll, beforeAll, expect, test } from 'vitest'
 import { resolvePa, type PaContext } from '../../src/sim/pa'
 import { CELL_CLASS, CELLS, resolvePaPitches, type PitchRec } from '../../src/sim/pitch'
 import { simulateGame } from '../../src/sim/game'
+import { NEUTRAL } from '../../src/sim/env'
 import { createRng } from '../../src/sim/rng'
+import { TEAMS } from '../../src/data/teams'
 import { BASE_DIST, PITCHER_STYLES } from '../../src/sim/styles'
 import { indoor, makeSide, styledBatter, styledPitcher } from './fixtures'
 
@@ -31,11 +33,31 @@ test('25칸: 번호 7~9·12~14·17~19가 존이고 한가운데는 13번이다',
   expect(CELL_CLASS.filter(c => c === 'off')).toHaveLength(1)
 })
 
-test('중립 선수의 결과가 타석 단위 엔진과 같다(삼진·볼넷·투구 수·홈런·타율)', () => {
-  const old = rates(resolvePa, ctxWith()), now = rates(resolvePaPitches, ctxWith())
-  const near = (a: number, b: number, tol: number) => expect(Math.abs(a / b - 1)).toBeLessThan(tol)
-  near(now.k, old.k, 0.03); near(now.bb, old.bb, 0.06); near(now.pitches, old.pitches, 0.02); near(now.hr, old.hr, 0.07); near(now.avg, old.avg, 0.02)
+test('스타일·환경의 삼진·볼넷 배수가 옛 엔진과 비슷한 크기로 반영된다', () => {
+  const env = (k: number, bb: number) => ({ ...NEUTRAL, k, bb })
+  const at = (fn: typeof resolvePa, e: PaContext['env']) => rates(fn, { ...ctxWith(), env: e }, 60000, 5)
+  const base = rates(resolvePaPitches, ctxWith(), 60000, 5), k = at(resolvePaPitches, env(1.15, 1)), bb = at(resolvePaPitches, env(1, 1.25))
+  expect(k.k / base.k).toBeGreaterThan(1.1); expect(k.k / base.k).toBeLessThan(1.21)
+  expect(bb.bb / base.bb).toBeGreaterThan(1.15); expect(bb.bb / base.bb).toBeLessThan(1.32)
 }, 60000)
+
+test('리그 전체(무작위 스타일)에서 옛 엔진과 득점·삼진·볼넷·홈런·타율이 비슷하다', () => {
+  const sides = TEAMS.slice(0, 12).map((t, i) => makeSide(createRng(40 + i), t.id, { mean: 50 }))
+  const league = (engine: 'pa' | 'pitch') => {
+    const rng = createRng(1), t = { runs: 0, k: 0, bb: 0, hr: 0, h: 0, ab: 0, pa: 0, pit: 0 }
+    for (let i = 0; i < 1200; i++) {
+      const g = simulateGame({ home: sides[i % 12], away: sides[(i * 5 + 1) % 12 === i % 12 ? (i + 1) % 12 : (i * 5 + 1) % 12], weather: indoor, postseason: false, engine }, rng)
+      t.runs += g.homeRuns + g.awayRuns
+      for (const l of Object.values(g.batting)) { t.k += l.k; t.bb += l.bb; t.hr += l.hr; t.h += l.h; t.ab += l.ab; t.pa += l.pa }
+      for (const l of Object.values(g.pitching)) t.pit += l.pitches
+    }
+    return { runs: t.runs / 2400, k: t.k / t.pa, bb: t.bb / t.pa, hr: t.hr / 2400, avg: t.h / t.ab, pit: t.pit / t.pa }
+  }
+  const old = league('pa'), now = league('pitch'), near = (a: number, b: number, tol: number) => expect(Math.abs(a / b - 1)).toBeLessThan(tol)
+  near(now.runs, old.runs, 0.05); near(now.k, old.k, 0.05); near(now.bb, old.bb, 0.07); near(now.hr, old.hr, 0.08); near(now.avg, old.avg, 0.03)
+  // 타석당 투구 수는 옛 엔진이 반올림 때문에 스타일 배수로 부풀려져 있었다(리그 4.2). 새 엔진은 3.7~3.9로 현실에 가깝다
+  expect(now.pit).toBeGreaterThan(3.5); expect(now.pit).toBeLessThan(4.1)
+}, 120000)
 
 test('카운트 규칙: 볼 4개는 볼넷, 스트라이크 3개는 삼진이고, 2스트라이크 뒤의 파울은 삼진이 아니다', () => {
   const r = createRng(3), ctx = ctxWith()

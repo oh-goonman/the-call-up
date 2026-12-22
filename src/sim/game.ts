@@ -17,7 +17,7 @@ const IBB = { bat: 58, gap: 8 }
 /** 주자가 있는 타석마다 폭투·포일·보크가 나올 확률. 제구가 double만큼 낮을 때마다 두 배가 되고, pb는 포일(비자책) 몫 */
 const WILD = { base: 0.024, double: 25, pb: 0.13 }
 /** 투구 단위 엔진: 공이 바닥에 박히는 칸(격자 밖, 버리는 공, 존 바로 바깥)에서 주자가 있을 때 폭투·포일이 나올 확률, 견제, 보크 */
-export const PITCH_EVENTS = { wpOff: 0.075, wpWaste: 0.025, wpRing: 0.006, pickoff: 0.0015, balk: 0.0004, paPitches: 3.2 }
+export const PITCH_EVENTS = { wpOff: 0.068, wpWaste: 0.023, wpRing: 0.0055, pickoff: 0.0015, balk: 0.0004, paPitches: 3.4 }
 
 export type LineupSpot = { player: Player; position: Exclude<Position, 'P'> }
 export type TeamGameSide = {
