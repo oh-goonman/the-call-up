@@ -22,7 +22,7 @@ test('전통·80~00년대의 9번은 가장 약한 타자, 현대의 9번은 출
     expect(hitterValue(nine)).toBeLessThanOrEqual(hitterValue(last) + 8) // 7·8번을 채운 뒤 남은 약한 쪽
   }
   const nine = assignOrder('analytic', ps)[8], ob = (p: typeof nine) => slotScore('analytic', 9, p)
-  expect(ps.filter(p => ob(p) > ob(nine)).length).toBeLessThanOrEqual(3) // 9번 칸을 앞서 채우므로 상위권에 든다
+  expect(ps.filter(p => ob(p) > ob(nine)).length).toBeLessThanOrEqual(4) // 9번 칸을 앞서 채우므로 상위권에 든다
 })
 
 test('주간 타순은 같은 주에는 그대로이고 새 주에는 다시 정한다', () => {

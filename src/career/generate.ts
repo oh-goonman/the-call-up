@@ -136,6 +136,7 @@ function build(rng: Rng, o: {
       let raw = r(o.mean)
       if (k === 'control') controlDev = raw - (o.mean + talent)
       else if (k === 'command') raw += COMMAND_LINK * controlDev
+      if (o.mine) raw = clamp(raw, o.mean - MY_RATING_SPREAD, o.mean + MY_RATING_SPREAD) // 내 선수는 평균 근처에서만 바뀐다
       return [k, clampRating(raw + (alloc[k] ?? 0) - (PITCH_ALLOC_MEAN[k] ?? 0) + tilt)]
     })) as Record<PitchRating, number>
   }

@@ -9,6 +9,8 @@ import { TEAMS } from '../../src/data/teams'
 import { npcOf } from '../../src/npc/state'
 import { newWorld, playedLog } from './fixtures'
 import { FRONT_PROSPECT } from '../../src/career/front-prospect'
+import { FRONT_MOVE } from '../../src/career/front-move'
+for (const p of Object.values(FRONT_MOVE)) Object.assign(p, { swap: 1, dfa: 1, games: 1, mlb: 1, idle: 1, promote: 0, patience: 0, protect: 0 }) // 프런트 성향과 무관한 시험
 for (const p of Object.values(FRONT_PROSPECT)) Object.assign(p, { prospect: 1, protect: 0, lean: 0 })
 
 const trust = (w: World) => npcOf(w, 'manager').trust

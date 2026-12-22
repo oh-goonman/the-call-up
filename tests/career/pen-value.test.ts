@@ -4,6 +4,8 @@ import { refreshPen } from '../../src/career/pen'
 import { PEN } from '../../src/career/rules'
 import { clubKey, emptyStat, type PenRole } from '../../src/career/world'
 import { newWorld } from './fixtures'
+import { FRONT_MOVE } from '../../src/career/front-move'
+for (const p of Object.values(FRONT_MOVE)) Object.assign(p, { swap: 1, dfa: 1, games: 1, mlb: 1, idle: 1, promote: 0, patience: 0, protect: 0 }) // 프런트 성향과 무관한 시험
 
 test('성적이 있는 불펜 투수의 평가에는 보직 가치가 붙고, 다른 레벨과 견줄 때는 붙지 않는다', () => {
   const w = newWorld(1), key = clubKey(w.me.teamId, 'MLB')

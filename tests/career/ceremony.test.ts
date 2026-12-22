@@ -37,7 +37,7 @@ test('내가 받은 상은 시상식 항목에 표시하고 따로 알림을 만
   await runDay(w, D) // 1주차 시상 소식이 이때 나온다
   expect(w.news.some(n => n.kind === 'mine' && n.text.includes('MVP'))).toBe(true)
   expect(w.agenda?.items.some(i => i.kind === 'notice' && i.text.includes('수상했습니다')) ?? false).toBe(false)
-  delete w.agenda
+  delete w.agenda; delete w.intl // 대회 명단 발표가 겹치면 시상식 항목이 밀린다
   const mvp = (await openDay(w, D)).items.find(i => i.title === '시상식 · MVP')!
   expect(mvp.text).toContain('내 수상: ')
 })

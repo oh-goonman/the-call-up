@@ -41,10 +41,11 @@ export function strongMe(w: World): World {
 
 /** 비시즌 한 주. 국가대표 발탁이나 가을 리그 초청이 오면 거절하고 그 주를 마저 진행한다. */
 export async function nextWeek(w: World, d: Decisions): Promise<CareerEvent[]> {
-  const events = await advanceWeek(w, d)
+  const wk = w.offseasonWeek, events = await advanceWeek(w, d)
   if (w.afl) respondAfl(w, false)
   else if (w.intl) respondIntl(w, false)
   else return events
+  if (w.offseasonWeek !== wk) return events // 주를 넘긴 뒤에 뜬 초대는 답만 한다(주는 한 번에 한 주)
   return advanceWeek(w, d)
 }
 
