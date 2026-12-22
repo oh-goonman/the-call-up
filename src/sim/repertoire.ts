@@ -1,0 +1,91 @@
+import type { PitchRating, PitcherStyles, Player } from './types'
+import type { Rng } from './rng'
+
+/** 구종 9개. 패스트볼·브레이킹·오프스피드 세 계열 */
+export type PitchType = 'four' | 'two' | 'cutter' | 'slider' | 'curve' | 'sweeper' | 'change' | 'splitter' | 'fork'
+export type PitchFamily = 'fastball' | 'breaking' | 'offspeed'
+export type Repertoire = Partial<Record<PitchType, number>>   // 구종 → 숙련도 0~100
+
+export const PITCH_TYPES: PitchType[] = ['four', 'two', 'cutter', 'slider', 'curve', 'sweeper', 'change', 'splitter', 'fork']
+
+export type PitchTypeInfo = {
+  nameKo: string; family: PitchFamily
+  /** 구종 위력을 만드는 능력치 배합(합 1) */
+  mix: Partial<Record<PitchRating, number>>
+  /** 포심 대비 표시 구속 차이(mph) */
+  mph: number
+}
+
+export const PITCH_INFO: Record<PitchType, PitchTypeInfo> = {
+  four:     { nameKo: '포심 패스트볼', family: 'fastball', mix: { velocity: 0.6, stuff: 0.4 }, mph: 0 },
+  two:      { nameKo: '투심 패스트볼', family: 'fastball', mix: { movement: 0.5, velocity: 0.3, stuff: 0.2 }, mph: -1.5 },
+  cutter:   { nameKo: '커터', family: 'fastball', mix: { stuff: 0.4, movement: 0.3, velocity: 0.3 }, mph: -4 },
+  slider:   { nameKo: '슬라이더', family: 'breaking', mix: { stuff: 0.5, movement: 0.5 }, mph: -7 },
+  curve:    { nameKo: '커브', family: 'breaking', mix: { movement: 0.6, stuff: 0.4 }, mph: -13 },
+  sweeper:  { nameKo: '스위퍼', family: 'breaking', mix: { movement: 0.7, stuff: 0.3 }, mph: -9 },
+  change:   { nameKo: '체인지업', family: 'offspeed', mix: { movement: 0.5, stuff: 0.3, control: 0.2 }, mph: -9 },
+  splitter: { nameKo: '스플리터', family: 'offspeed', mix: { movement: 0.6, stuff: 0.4 }, mph: -8 },
+  fork:     { nameKo: '포크볼', family: 'offspeed', mix: { movement: 0.6, stuff: 0.4 }, mph: -8 },
+}
+
+export const FAMILY_KO: Record<PitchFamily, string> = { fastball: '패스트볼 계열', breaking: '브레이킹볼 계열', offspeed: '오프스피드 계열' }
+export const typesOf = (family: PitchFamily): PitchType[] => PITCH_TYPES.filter(t => PITCH_INFO[t].family === family)
+
+/** 숙련도: 주무기 / 나머지 / 팔색조는 모두 같은 값. 능력치와 무관한 정해진 값이다 */
+export const PROF = { main: 80, other: 45, arsenal: 65 } as const
+
+type S5 = NonNullable<PitcherStyles['s5']>
+/** 5축이 정하는 구종 수 범위: [주무기 밖 추가 최소, 최대] (팔색조는 3+2~4 = 5~7개) */
+export const REPERTOIRE_SIZE: Record<S5, [number, number]> = {
+  fastball: [2, 4], breaking: [2, 4], offspeed: [2, 4], arsenal: [5, 7],
+}
+/** 주무기가 될 수 있는 계열(팔색조는 주무기 없음) */
+export const MAIN_FAMILY: Record<S5, PitchFamily | null> = { fastball: 'fastball', breaking: 'breaking', offspeed: 'offspeed', arsenal: null }
+
+/** 구종 구성이 5축 규칙에 맞는지. 맞으면 null, 아니면 이유 */
+export function repertoireProblem(pitches: PitchType[], s5: S5): string | null {
+  if (new Set(pitches).size !== pitches.length) return '같은 구종을 두 번 고를 수 없습니다'
+  const [lo, hi] = REPERTOIRE_SIZE[s5]
+  if (pitches.length < lo || pitches.length > hi) return `구종은 ${lo}~${hi}개여야 합니다`
+  if (!pitches.some(t => PITCH_INFO[t].family === 'fastball')) return '패스트볼 계열 구종이 하나는 있어야 합니다'
+  const main = MAIN_FAMILY[s5]
+  if (main && !pitches.some(t => PITCH_INFO[t].family === main)) return `${FAMILY_KO[main]} 구종이 하나는 있어야 합니다`
+  return null
+}
+
+/** 고른 구종에 숙련도를 붙인다. 첫 주무기 계열 구종이 주무기(80) */
+export function buildRepertoire(pitches: PitchType[], s5: S5): Repertoire {
+  const main = MAIN_FAMILY[s5], out: Repertoire = {}
+  const mainPitch = main ? pitches.find(t => PITCH_INFO[t].family === main) : undefined
+  for (const t of pitches) out[t] = !main ? PROF.arsenal : t === mainPitch ? PROF.main : PROF.other
+  return out
+}
+
+/** 5축별 기본 구성(생성 화면의 처음 값) */
+export const DEFAULT_PITCHES: Record<S5, PitchType[]> = {
+  fastball: ['four', 'slider', 'change'], breaking: ['four', 'slider', 'curve'], offspeed: ['four', 'change', 'splitter'],
+  arsenal: ['four', 'two', 'slider', 'curve', 'change'],
+}
+
+/** AI 선수의 구종. 주무기 하나, 패스트볼 하나(주무기가 아니면), 나머지는 아무 구종 */
+export function randomRepertoire(rng: Rng, s5: S5): Repertoire {
+  const main = MAIN_FAMILY[s5], [lo, hi] = REPERTOIRE_SIZE[s5]
+  const n = lo + Math.floor(rng.next() * (hi - lo + 1))
+  const take = (pool: PitchType[], have: PitchType[]) => { const rest = pool.filter(t => !have.includes(t)); return rest[Math.floor(rng.next() * rest.length)] }
+  const picked: PitchType[] = []
+  if (main) picked.push(take(typesOf(main), picked))
+  if (!picked.some(t => PITCH_INFO[t].family === 'fastball')) picked.push(take(typesOf('fastball'), picked))
+  if (!main) while (picked.filter(t => PITCH_INFO[t].family === 'fastball').length < 1) picked.push(take(typesOf('fastball'), picked))
+  while (picked.length < n) picked.push(take(PITCH_TYPES, picked))
+  return buildRepertoire(picked, s5)
+}
+
+/** 선수의 구종 목록. 없으면(예전 저장·직접 만든 선수) 5축의 기본 구성 */
+export function repertoireOf(p: Pick<Player, 'repertoire' | 'pitchStyles'>): Repertoire {
+  if (p.repertoire) return p.repertoire
+  return buildRepertoire(DEFAULT_PITCHES[p.pitchStyles?.s5 ?? 'fastball'], p.pitchStyles?.s5 ?? 'fastball')
+}
+
+/** 구종 이름 나열(숙련도 높은 순) */
+export const repertoireText = (r: Repertoire): string =>
+  (Object.entries(r) as [PitchType, number][]).sort((a, b) => b[1] - a[1]).map(([t, v]) => `${PITCH_INFO[t].nameKo} ${v}`).join(' · ')

@@ -1,4 +1,5 @@
 import type { Nationality } from '../data/teams'
+import type { Repertoire } from './repertoire'
 
 export type BatRating = 'contact' | 'power' | 'eye' | 'speed' | 'fielding' | 'arm'
 export type PitchRating = 'velocity' | 'stuff' | 'movement' | 'control' | 'command' | 'stamina'
@@ -18,7 +19,7 @@ export type PitcherStyles = {
   s1: 'power' | 'command' | 'funky' | 'groundball' | 'flyball' | 'eater' | 'doctorK'
   s2: 'aggressive' | 'cat' | 'contact' | 'maxEffort' | 'tempo'
   s3: 'strikeout' | 'doublePlay' | 'mind' | 'calculated'
-  s5?: 'fastball' | 'breaking' | 'offspeed' | 'sinker'   // 결정구. 없으면 보정 없음
+  s5?: 'fastball' | 'breaking' | 'offspeed' | 'arsenal'   // 구종 구성(주무기 계열, 팔색조). 없으면 보정 없음
 }
 
 export type Player = {
@@ -35,6 +36,7 @@ export type Player = {
   pitch: Record<PitchRating, number> | null
   batStyles: BatterStyles
   pitchStyles: PitcherStyles | null
+  repertoire?: Repertoire | null  // 투수의 구종별 숙련도 0~100. 없으면 5축 기본 구성
   dist: BattedBallDist
   posSkill: Record<FieldPosition, number> | null
 }

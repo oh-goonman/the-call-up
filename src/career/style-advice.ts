@@ -17,7 +17,7 @@ const BAT_KEYS: Record<string, Rating[]> = {
 const PITCH_KEYS: Record<string, Rating[]> = {
   aggressive: ['control'], cat: ['command', 'stuff'], contact: ['movement'], maxEffort: ['velocity', 'stamina'], tempo: ['control'],
   strikeout: ['stuff', 'velocity'], doublePlay: ['movement'], mind: ['control'], calculated: ['control', 'command'],
-  fastball: ['velocity'], breaking: ['stuff'], offspeed: ['movement'], sinker: ['movement'],
+  fastball: ['velocity'], breaking: ['stuff'], offspeed: ['movement'], arsenal: ['movement'],
 }
 const EDGE = 3 // 내 능력 평균과 이만큼 벌어지면 잘 맞거나 우려된다
 

@@ -1,3 +1,4 @@
+import { DEFAULT_PITCHES, FAMILY_KO, MAIN_FAMILY, PITCH_INFO, PITCH_TYPES, REPERTOIRE_SIZE, repertoireOf, repertoireProblem, type PitchType } from '../../sim/repertoire'
 import { BATTER_STYLES, choices, PITCHER_STYLES, type StyleEffect } from '../../sim/styles'
 import { entryFor } from '../../career/draft'
 import { createCareer } from '../../career/late-entry'
@@ -58,7 +59,7 @@ export function renderCreate(ctx: Ctx): HTMLElement[] {
   const cur = (isP ? i.pitchStyles! : i.batStyles) as Record<'s1' | 's2' | 's3' | 's5', string>
   const axisField = (axis: 's1' | 's2' | 's3' | 's5', label: string) => field(label,
     dropdown(label, choices(styleTable[axis]).map(k => ({ value: k, label: styleTable[axis][k].nameKo, desc: styleTable[axis][k].descKo })), cur[axis], v => {
-      if (isP) i.pitchStyles = { ...i.pitchStyles!, [axis]: v } as never
+      if (isP) { i.pitchStyles = { ...i.pitchStyles!, [axis]: v } as never; if (axis === 's5') i.pitches = undefined } // 구종 구성은 5축이 바뀌면 기본값부터
       else i.batStyles = { ...i.batStyles, [axis]: v } as never
       ctx.refresh()
     }))
@@ -67,6 +68,15 @@ export function renderCreate(ctx: Ctx): HTMLElement[] {
     dropdown(AXIS_KO.s4, Object.entries(MENTAL_STYLES).map(([k, v]) => ({ value: k, label: v.nameKo, desc: v.descKo })), i.careerStyle!, v => set({ careerStyle: v as CareerStyle }))))
   styles.push(axisField('s5', AXIS5_KO[isP ? 'pitch' : 'bat']))
 
+  const s5 = (i.pitchStyles?.s5 ?? 'fastball') as keyof typeof DEFAULT_PITCHES
+  const picked = (): PitchType[] => i.pitches ?? DEFAULT_PITCHES[s5]
+  const pitchPicker = () => {
+    const bad = repertoireProblem(picked(), s5)
+    return [h('h3', {}, '구종'), h('p', {}, `${REPERTOIRE_SIZE[s5][0]}~${REPERTOIRE_SIZE[s5][1]}개 · 패스트볼 계열 하나 이상${MAIN_FAMILY[s5] ? ` · 주무기(${FAMILY_KO[MAIN_FAMILY[s5]!]})` : ''}`),
+      h('div', { className: 'tabs' }, ...PITCH_TYPES.map(t => h('button', { 'aria-pressed': String(picked().includes(t)),
+        onclick: () => set({ pitches: picked().includes(t) ? picked().filter(x => x !== t) : [...picked(), t] }) }, PITCH_INFO[t].nameKo))),
+      bad ? h('p', { className: 'bad' }, bad) : null]
+  }
   const level = startLevel(i.age)
   const player = () => createMyPlayer(myRng(d.seed), { ...i, name: i.name.trim() || '이름' }, level)
   const entryLines = () => {
@@ -112,11 +122,13 @@ export function renderCreate(ctx: Ctx): HTMLElement[] {
       select('투구', [['R', '우투'], ['L', '좌투']], i.throws, v => set({ throws: v as 'L' | 'R' })),
       aimsFor(i.position).length > 1 ? select('육성 지망', aimsFor(i.position).map(g => [g, GOAL_NAME[g]]), i.aim!, v => set({ aim: v as Goal })) : null,
       h('h3', {}, isP ? '투구 스타일' : '타격 스타일'), ...styles,
+      ...(isP ? pitchPicker() : []),
     ]
     if (d.step === 2) {
       const p = player()
       return [...entryLines(),
-        table(['능력치', '값'], (isP ? Object.entries(p.pitch!) : Object.entries(p.bat)).map(([k, v]) => [ratingLabel(k as never), v]))]
+        table(['능력치', '값'], (isP ? Object.entries(p.pitch!) : Object.entries(p.bat)).map(([k, v]) => [ratingLabel(k as never), v])),
+        ...(isP ? [h('h3', {}, '구종'), table(['구종', '숙련도'], Object.entries(repertoireOf(p)).map(([t, v]) => [PITCH_INFO[t as PitchType].nameKo, v]))] : [])]
     }
     return [
       h('h3', {}, '내 선수'),

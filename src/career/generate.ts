@@ -8,6 +8,7 @@ import type {
   BatRating, BattedBallDist, BatterStyles, FieldPosition, PitchRating, PitcherStyles, Player, Position,
 } from '../sim/types'
 import { ELIGIBLE_SKILL } from '../sim/types'
+import { buildRepertoire, DEFAULT_PITCHES, randomRepertoire, repertoireProblem, type PitchType } from '../sim/repertoire'
 import { clamp } from '../util'
 import { keysOf } from '../util'
 import { POSTING_MEAN, POSTING_MIN_AGE } from './rules'
@@ -43,6 +44,7 @@ const AGE_RANGE: Record<Level, [number, number]> = {
 export type MyPlayerInput = {
   name: string; position: Position; nationality: Nationality; age: number; heightCm: number; weightKg: number
   bats: 'L' | 'R' | 'S'; throws: 'L' | 'R'; batStyles: BatterStyles; pitchStyles: PitcherStyles | null
+  pitches?: PitchType[]   // 투수의 구종(없으면 5축 기본 구성)
   careerStyle?: CareerStyle
   aim?: Goal // 새 게임에서 고른 육성 지망
   route?: 'posting' // 자국 프로를 거쳐 진출. 없으면 아마추어
@@ -198,7 +200,11 @@ export function generatePlayer(rng: Rng, opts: { level: Level; position: Positio
   const s5 = pick(own, choices(BATTER_STYLES.s5))
   p.batStyles = { ...p.batStyles, s5 }
   if (!isP) for (const [k, v] of Object.entries(BATTER_STYLES.s5[s5].ratings ?? {})) p.bat[k as BatRating] = clampRating(p.bat[k as BatRating] + v)
-  if (p.pitchStyles) p.pitchStyles = { ...p.pitchStyles, s5: pick(own, keysOf(PITCHER_STYLES.s5)) }
+  if (p.pitchStyles) {
+    const s5 = pick(own, keysOf(PITCHER_STYLES.s5))
+    p.pitchStyles = { ...p.pitchStyles, s5 }
+    p.repertoire = randomRepertoire(own, s5)
+  }
   // 생성 야수의 10%는 다른 포지션 1~2개를 익힌 유틸리티 후보
   if (p.posSkill && rng.next() < 0.1) {
     const primary = p.position === 'DH' ? '1B' : (p.position as FieldPosition)
@@ -237,5 +243,9 @@ export function createMyPlayer(rng: Rng, input: MyPlayerInput, level: Level): Pl
     body: { heightCm: input.heightCm, weightKg: input.weightKg }, bats: input.bats, throws: input.throws,
     batStyles: input.batStyles, pitchStyles: input.position === 'P' ? input.pitchStyles : null,
   })
-  return { ...me, posSkill: mySkillFor(input.position) }
+  if (input.position !== 'P') return { ...me, posSkill: mySkillFor(input.position) }
+  const s5 = input.pitchStyles!.s5 ?? 'fastball', pitches = input.pitches ?? DEFAULT_PITCHES[s5]
+  const bad = repertoireProblem(pitches, s5)
+  if (bad) throw new Error(bad)
+  return { ...me, posSkill: null, repertoire: buildRepertoire(pitches, s5) }
 }

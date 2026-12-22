@@ -96,7 +96,7 @@ export const PITCHER_STYLES: Table<PitcherStyles> = {
     fastball: { nameKo: '패스트볼 계열', descKo: '직구와 그 변형을 주무기로 삼습니다', originalKo: '삼진↑ · 피홈런↑', pa: { k: 1.07, hr: 1.12 } },
     breaking: { nameKo: '브레이킹볼 계열', descKo: '슬라이더·커브 같은 휘는 공을 주무기로 삼습니다', originalKo: '승부처 삼진↑ · 볼넷과 부상↑', pa: { bb: 1.11 }, clutch: { k: 1.12 }, injury: 1.15 },
     offspeed: { nameKo: '오프스피드 계열', descKo: '체인지업 같은 느린 공을 주무기로 삼습니다', originalKo: '빗맞은 타구↑ 타순이 돌아도 강함 · 삼진↓', pa: { weak: 1.12, k: 0.93 } },
-    sinker: { nameKo: '싱커·스플리터 계열', descKo: '홈플레이트 앞에서 뚝 떨어지는 공을 주무기로 삼습니다', originalKo: '빗맞은 타구↑ · 피홈런↓ · 볼넷과 부상↑', pa: { weak: 1.06, hr: 0.9, bb: 1.06 }, injury: 1.1 },
+    arsenal: { nameKo: '팔색조', descKo: '많은 구종을 고르게 던져 타자가 노릴 공을 좁히지 못하게 합니다', originalKo: '구종 5~7개 · 고른 사용 · 타순이 돌아도 강함' },
   },
 }
 
