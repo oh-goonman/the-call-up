@@ -12,11 +12,11 @@ import type { InjurySpec, Rating, Talk, Terms } from './world'
 
 export const RATING_KO: Record<Rating, string> = {
   contact: '컨택', power: '파워', eye: '선구안', speed: '주력', fielding: '수비', arm: '송구',
-  velocity: '구속', stuff: '구위', movement: '무브먼트', control: '제구', stamina: '체력',
+  velocity: '구속', stuff: '구위', movement: '무브먼트', control: '제구', command: '커맨드', stamina: '체력',
 }
 
 type BatterBrief = { id: string; name: string; position: Position; bats: 'R' | 'L' | 'S'; contact: number; power: number; eye: number; speed: number; value: number }
-type PitcherBrief = { id: string; name: string; velocity: number; stuff: number; movement: number; control: number; stamina: number }
+type PitcherBrief = { id: string; name: string; velocity: number; stuff: number; movement: number; control: number; command: number; stamina: number }
 export type LineupCtx = {
   order: BatterBrief[]; myId: string
   bench: (BatterBrief & { canPlay: Position[] })[]

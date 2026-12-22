@@ -10,7 +10,7 @@ import { addNews, clubKey, type Boost, type MyAction, type Rating, type World } 
 import { clamp } from '../util'
 
 const BAT_KEYS: Rating[] = ['contact', 'power', 'eye', 'speed', 'fielding', 'arm']
-const PITCH_KEYS: Rating[] = ['velocity', 'stuff', 'movement', 'control', 'stamina']
+const PITCH_KEYS: Rating[] = ['velocity', 'stuff', 'movement', 'control', 'command', 'stamina']
 
 const me = (w: World): Player => w.players[w.me.playerId]
 
@@ -20,7 +20,7 @@ function effect(isPitcher: boolean, a: MyAction): { exp: Partial<Record<Rating, 
     case 'batting': return { exp: { contact: 4, power: 4, eye: 3 }, fatigue: 7 }
     case 'fielding': return { exp: { fielding: 4, arm: 2 }, fatigue: 6 }
     case 'conditioning': return { exp: isPitcher ? { stamina: 4 } : { speed: 4 }, fatigue: 8 }
-    case 'pitching': return { exp: { velocity: 3, stuff: 3, movement: 3, control: 3 }, fatigue: 7 }
+    case 'pitching': return { exp: { velocity: 3, stuff: 3, movement: 3, control: 3, command: 3 }, fatigue: 7 }
     case 'rest': return { exp: {}, fatigue: -30 }
     case 'allround': return { exp: Object.fromEntries((isPitcher ? PITCH_KEYS : BAT_KEYS).map(k => [k, isPitcher ? 2 : 1.5])), fatigue: 7 }
   }

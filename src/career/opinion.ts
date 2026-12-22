@@ -19,7 +19,7 @@ const FORM: Record<string, string> = {
 }
 const TECH: Record<string, string> = {
   contact: '삼진을 줄여야 합니다.', power: '장타가 나와 줘야 합니다.',
-  control: '볼넷부터 줄여야 합니다.', movement: '홈런을 덜 맞아야 합니다.',
+  control: '볼넷부터 줄여야 합니다.', command: '실투를 줄이고 노린 곳에 던져야 합니다.', movement: '홈런을 덜 맞아야 합니다.',
 }
 
 /** 신뢰도 구간별 첫 문장(낮은 쪽부터: 30 미만, 45 미만, 60 미만, 75 미만, 그 이상) */

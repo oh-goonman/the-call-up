@@ -13,7 +13,7 @@ type Pit5 = PitcherStyles['s5']
 const batter = (): Player => ({ ...generatePlayer(createRng(9), { level: 'MLB', position: '1B', mean: 50 }),
   bat: { contact: 50, power: 50, eye: 50, speed: 50, fielding: 50, arm: 50 }, batStyles: { s1: 'gap', s2: 'firstPitch', s3: 'calm' } })
 const pitcher = (s5?: Pit5): Player => ({ ...generatePlayer(createRng(8), { level: 'MLB', position: 'P', mean: 50 }),
-  pitch: { velocity: 50, stuff: 50, movement: 50, control: 50, stamina: 50 }, pitchStyles: { s1: 'command', s2: 'cat', s3: 'calculated', s5 } })
+  pitch: { velocity: 50, stuff: 50, movement: 50, control: 50, command: 50, stamina: 50 }, pitchStyles: { s1: 'command', s2: 'cat', s3: 'calculated', s5 } })
 const pas = (s5: Pit5, o: Partial<PaContext> = {}) => {
   const r = createRng(1), c: PaContext = { batter: batter(), pitcher: pitcher(s5), defenseFielding: 50, weather: indoor, clutch: false, timesFaced: 1, guessTarget: null, postseason: false, ...o }
   return Array.from({ length: 40000 }, () => resolvePa(c, r))

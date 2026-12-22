@@ -7,7 +7,7 @@ export type StyleAxis = 's1' | 's2' | 's3' | 's5'
 export type StyleOpinion = { tone: 'good' | 'ok' | 'bad'; line: string }
 
 const BAT: BatRating[] = ['contact', 'power', 'eye', 'speed', 'fielding', 'arm']
-const PITCH: PitchRating[] = ['velocity', 'stuff', 'movement', 'control', 'stamina']
+const PITCH: PitchRating[] = ['velocity', 'stuff', 'movement', 'control', 'command', 'stamina']
 /** 능력치 보정이 있는 스타일은 오르는 것이 핵심 능력이다. 보정이 없는 스타일은 여기 적는다. 둘 다 없으면 따지지 않는다 */
 const BAT_KEYS: Record<string, Rating[]> = {
   firstPitch: ['contact'], grind: ['eye'], speed: ['speed'], guess: ['eye'], onBase: ['eye'],
@@ -15,8 +15,8 @@ const BAT_KEYS: Record<string, Rating[]> = {
   gamble: ['speed', 'fielding'], steady: ['fielding'], smart: ['speed', 'fielding'],
 }
 const PITCH_KEYS: Record<string, Rating[]> = {
-  aggressive: ['control'], cat: ['control', 'stuff'], contact: ['movement'], maxEffort: ['velocity', 'stamina'], tempo: ['control'],
-  strikeout: ['stuff', 'velocity'], doublePlay: ['movement'], mind: ['control'], calculated: ['control'],
+  aggressive: ['control'], cat: ['command', 'stuff'], contact: ['movement'], maxEffort: ['velocity', 'stamina'], tempo: ['control'],
+  strikeout: ['stuff', 'velocity'], doublePlay: ['movement'], mind: ['control'], calculated: ['control', 'command'],
   fastball: ['velocity'], breaking: ['stuff'], offspeed: ['movement'], sinker: ['movement'],
 }
 const EDGE = 3 // 내 능력 평균과 이만큼 벌어지면 잘 맞거나 우려된다

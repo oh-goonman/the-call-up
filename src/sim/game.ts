@@ -138,7 +138,7 @@ type Side = {
   used: { p: Player; lead: number; runners: number; leftAhead: boolean }[]
 }
 
-const BAT_FORM = ['contact', 'power', 'eye'], PITCH_FORM = ['velocity', 'stuff', 'movement', 'control']
+const BAT_FORM = ['contact', 'power', 'eye'], PITCH_FORM = ['velocity', 'stuff', 'movement', 'control', 'command']
 
 /** 그날 컨디션은 모든 능력치에, 타격감·투구감(streak)은 타자의 타격 또는 투수의 투구에만 더한다. */
 export function withForm(p: Player, cond: Record<string, number> | undefined, streak?: Record<string, number>): Player {

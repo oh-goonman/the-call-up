@@ -115,7 +115,7 @@ test('overall: 99/1 경계와 투수·타자 구분', () => {
   const h = generatePlayer(r, { level: 'MLB', position: '1B' }), p = generatePlayer(r, { level: 'MLB', position: 'P' })
   expect(overall({ ...h, bat: { contact: 99, power: 99, eye: 99, speed: 99, fielding: 99, arm: 99 } })).toBeCloseTo(99, 6)
   expect(overall({ ...h, bat: { contact: 1, power: 1, eye: 1, speed: 1, fielding: 1, arm: 1 } })).toBeCloseTo(1, 6)
-  expect(overall({ ...p, pitch: { velocity: 99, stuff: 99, movement: 99, control: 99, stamina: 99 } })).toBeCloseTo(99, 6)
+  expect(overall({ ...p, pitch: { velocity: 99, stuff: 99, movement: 99, control: 99, command: 99, stamina: 99 } })).toBeCloseTo(99, 6)
   const mixed = { ...h, bat: { contact: 80, power: 60, eye: 40, speed: 50, fielding: 70, arm: 30 } }
   expect(overall(mixed)).toBeCloseTo(80 * .25 + 60 * .25 + 40 * .15 + 50 * .10 + 70 * .15 + 30 * .10, 6)
 })

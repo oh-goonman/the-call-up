@@ -96,6 +96,9 @@ function posSkillFor(position: Position): Record<FieldPosition, number> | null {
   return skill
 }
 
+/** 커맨드를 뽑을 때 제구의 편차(재능 몫을 뺀 것)를 이어받는 정도. 재능이 이미 모든 능력치에 공유되어 있어서(상관 약 0.41) 이 값으로 제구와 커맨드의 상관이 약 0.5가 된다 */
+const COMMAND_LINK = 0.15
+
 type Body = { heightCm: number; weightKg: number }
 
 function build(rng: Rng, o: {
@@ -117,12 +120,17 @@ function build(rng: Rng, o: {
 
   let pitch: Record<PitchRating, number> | null = null
   if (isP) {
-    const pitchKeys: PitchRating[] = ['velocity', 'stuff', 'movement', 'control', 'stamina']
+    const pitchKeys: PitchRating[] = ['velocity', 'stuff', 'movement', 'control', 'command', 'stamina']
     const alloc = PITCHER_STYLES.s1[o.pitchStyles!.s1].ratings ?? {}
     const hTilt = clamp(Math.round((o.body.heightCm - 188) / 5), -3, 3)
+    // 커맨드는 제구와 약하게 이어진다(상관 약 0.5)
+    let controlDev = 0
     pitch = Object.fromEntries(pitchKeys.map(k => {
       const tilt = k === 'velocity' ? hTilt : k === 'control' ? -hTilt : 0
-      return [k, clampRating(r(o.mean) + (alloc[k] ?? 0) + tilt)]
+      let raw = r(o.mean)
+      if (k === 'control') controlDev = raw - (o.mean + talent)
+      else if (k === 'command') raw += COMMAND_LINK * controlDev
+      return [k, clampRating(raw + (alloc[k] ?? 0) + tilt)]
     })) as Record<PitchRating, number>
   }
 
