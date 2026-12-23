@@ -22,16 +22,38 @@ test('리그 전체 분포는 고르고, 프런트 성향이 지도 방식과 �
   expect(rate('data', s => s.hitting === 'analytic')).toBeGreaterThan(rate('traditional', s => s.hitting === 'analytic') + 0.05)
   expect(rate('rebuild', s => s.focus === 'youth')).toBeGreaterThan(rate('winNow', s => s.focus === 'youth') + 0.1)
 })
-test('성향은 한마디와 의견 문구만 바꾸고 수락 확률은 바꾸지 않는다', () => {
+test('성향은 한마디와 의견 말투를 바꾸고, 강도는 피로 기준을 옮긴다', () => {
   const style = (patch: Partial<CoachStyle>) => { const w = newWorld(1); w.players[w.me.playerId].age = 22; Object.assign(coachOf(w, w.me.teamId).style, patch); return w }
   const hard = style({ hitting: 'analytic', intensity: 'hard' }), soft = style({ hitting: 'classic', intensity: 'soft', focus: 'youth' })
   expect(coachFlavor(hard)).toBe('수치로 확인하면서 고쳐 갑시다. 훈련은 충분히 해야 늡니다.')
   expect(coachFlavor(soft)).toBe('기본기를 반복하는 게 제일입니다. 몸이 먼저입니다. 무리하지 맙시다.')
   expect(opinionOf(hard, 'coach')).toContain('수치로 확인'); expect(opinionOf(soft, 'coach')).toContain('몸이 먼저입니다')
-  hard.status[hard.me.playerId].fatigue = 75; soft.status[soft.me.playerId].fatigue = 75
+  hard.status[hard.me.playerId].fatigue = 60; soft.status[soft.me.playerId].fatigue = 60   // 강훈련은 55 기준이 65로, 유연은 45로 옮겨 가 이 피로는 유연만 걱정한다
   const a = previewAsk(hard, 'mgr.start'), b = previewAsk(soft, 'mgr.start')
-  expect(a.p).toBe(b.p)
-  expect(a.opinions.find(o => o.role === 'coach')!.text).toMatch(/^강하게 가더라도 /); expect(b.opinions.find(o => o.role === 'coach')!.text).toMatch(/^무리하지 않는 쪽으로, /)
+  expect(a.opinions.find(o => o.role === 'coach')!.stance).toBeGreaterThan(b.opinions.find(o => o.role === 'coach')!.stance)
+  hard.status[hard.me.playerId].fatigue = 75; soft.status[soft.me.playerId].fatigue = 75
+  expect(previewAsk(hard, 'mgr.start').opinions.find(o => o.role === 'coach')!.text).toMatch(/^강하게 가더라도 /); expect(previewAsk(soft, 'mgr.start').opinions.find(o => o.role === 'coach')!.text).toMatch(/^무리하지 않는 쪽으로, /)
   const young = style({ intensity: 'normal', focus: 'youth' }); expect(coachFlavor(young)).toMatch(/젊을 때 기본을/)
   const old = style({ intensity: 'normal', focus: 'veteran' }); old.players[old.me.playerId].age = 33; expect(coachFlavor(old)).toMatch(/쌓은 경험을/)
+})
+
+import { COACH_FX, trainMult, trainRisk } from '../../src/career/coach-effect'
+import { applyAction } from '../../src/career/training'
+test('훈련 보너스: 강도·지도 방식·육성 철학이 더해지고 아무것도 깎지 않는다', () => {
+  const make = (patch: Partial<CoachStyle>, age = 22) => { const w = newWorld(1); w.players[w.me.playerId].age = age; Object.assign(coachOf(w, w.me.teamId).style, patch); return w }
+  const base = make({ hitting: 'classic', intensity: 'soft', focus: 'balanced' })
+  expect(trainMult(base, 'contact')).toBe(1); expect(trainMult(base, 'fielding')).toBeCloseTo(1.1)   // 고전형은 수비 훈련에만 보너스
+  const best = make({ hitting: 'analytic', intensity: 'hard', focus: 'youth' })
+  expect(trainMult(best, 'contact')).toBeCloseTo(1 + COACH_FX.intensityExp.hard + COACH_FX.method + COACH_FX.focus)
+  expect(trainMult(best, 'power')).toBeCloseTo(1 + COACH_FX.intensityExp.hard + COACH_FX.focus)   // 맞지 않는 능력치도 깎이지 않는다
+  const vet = make({ hitting: 'classic', intensity: 'soft', focus: 'youth' }, 34)
+  expect(trainMult(vet, 'contact')).toBe(1)                                                         // 유망주형 코치 밑의 베테랑도 효율이 그대로다
+  for (const intensity of ['hard', 'normal', 'soft'] as const) for (const focus of ['youth', 'balanced', 'veteran'] as const) for (const hitting of ['classic', 'specialist', 'analytic'] as const)
+    for (const r of ['contact', 'power', 'eye', 'speed', 'fielding', 'arm'] as const) expect(trainMult(make({ intensity, focus, hitting }, 28), r)).toBeGreaterThanOrEqual(1)
+  expect(trainRisk(best)).toBe(1.25); expect(trainRisk(base)).toBe(0.8)
+})
+test('훈련하면 코치 성향만큼 경험치가 더 쌓인다', () => {
+  const run = (patch: Partial<CoachStyle>) => { const w = newWorld(1); Object.assign(coachOf(w, w.me.teamId).style, patch); applyAction(w, { kind: 'batting' }); return w.status[w.me.playerId].exp.contact ?? 0 }
+  const lo = run({ hitting: 'classic', intensity: 'soft', focus: 'balanced' }), hi = run({ hitting: 'analytic', intensity: 'hard', focus: 'balanced' })
+  expect(lo).toBeGreaterThan(0); expect(hi / lo).toBeCloseTo(1 + COACH_FX.intensityExp.hard + COACH_FX.method)
 })

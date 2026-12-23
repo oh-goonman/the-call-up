@@ -1,7 +1,10 @@
+import { vi } from 'vitest'
 import { absDay } from '../../src/career/form'
 import { addBoost, applyAction, validateAction, weakestRatings } from '../../src/career/training'
 import type { MyAction, World } from '../../src/career/world'
 import { newWorld, pitcherInput } from './fixtures'
+
+vi.mock('../../src/career/coach-effect', async orig => ({ ...(await orig<typeof import('../../src/career/coach-effect')>()), trainMult: () => 1 }))   // 이 시험은 코치 성향과 무관한 훈련 값을 본다
 
 const me = (w: World) => w.players[w.me.playerId]
 const st = (w: World) => w.status[w.me.playerId]

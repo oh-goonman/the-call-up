@@ -1,8 +1,11 @@
+import { vi } from 'vitest'
 import { expect, test } from 'vitest'
 import { applyAction } from '../../src/career/training'
 import type { World } from '../../src/career/world'
 import { fromJson, toJson } from '../../src/save'
 import { newWorld, pitcherInput } from './fixtures'
+
+vi.mock('../../src/career/coach-effect', async orig => ({ ...(await orig<typeof import('../../src/career/coach-effect')>()), trainMult: () => 1 }))   // 이 시험은 코치 성향과 무관한 훈련 값을 본다
 
 const st = (w: World) => w.status[w.me.playerId]
 

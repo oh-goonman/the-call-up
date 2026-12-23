@@ -1,3 +1,4 @@
+import { trainMult } from './coach-effect'
 import { fromRole } from './news'
 import { absDay } from './form'
 import { fillPractice } from './positions'
@@ -111,7 +112,7 @@ export function applyAction(world: World, a: MyAction): void {
     const hits = (world.me.boosts ?? []).filter(b => b.until >= today && b.uses !== 0 && (b.rating === k || b.rating === 'all'))
     for (const b of hits) used.add(b)
     const mults = hits.map(b => b.mult) // 늘리는 효과는 가장 큰 것 하나, 줄이는 효과는 가장 작은 것을 곱한다
-    st.exp[k] = (st.exp[k] ?? 0) + v * Math.max(1, ...mults.filter(m => m >= 1)) * Math.min(1, ...mults)
+    st.exp[k] = (st.exp[k] ?? 0) + v * Math.max(1, ...mults.filter(m => m >= 1)) * Math.min(1, ...mults) * trainMult(world, k)   // 코치 성향 보너스
   }
   for (const b of used) if (b.uses !== undefined) b.uses--
   if (a.kind === 'rest') easeSlump(st, mentalOf(world, p.id).rest) // 부진 중의 휴식은 감을 더 빨리 돌려놓는다

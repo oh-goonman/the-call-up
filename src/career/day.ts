@@ -1,3 +1,4 @@
+import { trainRisk } from './coach-effect'
 import { absDay } from './form'
 import { adjustForStarter } from './platoon-order'
 import { merit } from './perf'
@@ -93,7 +94,7 @@ export function trainingHurt(world: World, action: MyAction, day: number): void 
   if (action.kind === 'rest') return
   const label = { batting: '타격', fielding: '수비', conditioning: '체력', pitching: '투구', allround: '종합' }[action.kind]
   const rng = createRng(hashSeed(world.seed, 'trainhurt', world.year, day))
-  injure(world, rng, id, `${label} 훈련`, { moment: 'training', pitches: 0, risk: INJURY_SHARE.training * injuryRisk(world), causes: trainingCauses(world.players[id], action.kind) })
+  injure(world, rng, id, `${label} 훈련`, { moment: 'training', pitches: 0, risk: INJURY_SHARE.training * injuryRisk(world) * trainRisk(world), causes: trainingCauses(world.players[id], action.kind) })
 }
 
 /** key는 그 경기의 난수 상태라 같은 날 두 경기가 같은 결과를 내지 않는다.
