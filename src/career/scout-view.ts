@@ -1,6 +1,7 @@
 import { KIND, addAgg, addRow, aggOf, emptyAgg, teamLabel, type ScoutAgg, type ScoutRow } from './scout'
 import { PITCH_INFO, PITCH_TYPES } from '../sim/repertoire'
 import { CELL_CLASS } from '../sim/pitch'
+import { DIR_KO, ZONE_KO, type Dir, type Zone } from '../sim/zones'
 import type { World } from './world'
 
 /** 분석 화면이 쓰는 계산. 내 선수의 기록만 본다 */
@@ -21,11 +22,11 @@ export function lineOf(a: ScoutAgg): string[] {
 export const SMALL = 15
 export const thin = (a: ScoutAgg): boolean => a.pa < SMALL
 
-export type Dim = 'team' | 'who' | 'park' | 'hand' | 'inn' | 'risp' | 'outs' | 'home' | 'lv'
-export const DIM_KO: Record<Dim, string> = { team: '상대 팀', who: '상대 선수', park: '구장', hand: '좌우', inn: '이닝', risp: '주자', outs: '아웃', home: '홈·원정', lv: '레벨' }
+export type Dim = 'team' | 'who' | 'park' | 'hand' | 'inn' | 'risp' | 'outs' | 'home' | 'lv' | 'dir' | 'zone'
+export const DIM_KO: Record<Dim, string> = { team: '상대 팀', who: '상대 선수', park: '구장', hand: '좌우', inn: '이닝', risp: '주자', outs: '아웃', home: '홈·원정', lv: '레벨', dir: '타구 방향', zone: '타구 구역' }
 const keyOf = (d: Dim, r: ScoutRow): string => d === 'team' ? r.opp : d === 'who' ? r.who : d === 'park' ? r.park : d === 'hand' ? r.hand
   : d === 'inn' ? (r.inn <= 3 ? '1~3회' : r.inn <= 6 ? '4~6회' : '7회 이후') : d === 'risp' ? (r.risp ? '득점권' : r.on ? '주자 있음(득점권 아님)' : '주자 없음')
-  : d === 'outs' ? `${r.outs}아웃` : d === 'home' ? (r.home ? '홈' : '원정') : r.lv
+  : d === 'outs' ? `${r.outs}아웃` : d === 'home' ? (r.home ? '홈' : '원정') : d === 'dir' ? (r.dr ?? '-') : d === 'zone' ? (r.z ?? '-') : r.lv
 
 /** 구분별 집계. 팀·구장·좌우는 3시즌이 지난 기록의 집계(old)도 합친다. 타석 많은 순 */
 export function groupBy(world: World, dim: Dim, rows = world.me.scout?.rows ?? []): { key: string; label: string; agg: ScoutAgg }[] {
@@ -35,7 +36,7 @@ export function groupBy(world: World, dim: Dim, rows = world.me.scout?.rows ?? [
     const [d, key] = k.split(':'); if (d !== dim) continue
     addAgg(map.get(key) ?? map.set(key, emptyAgg()).get(key)!, a)
   }
-  const label = (key: string): string => dim === 'team' || dim === 'park' ? teamLabel(key) : dim === 'who' ? (world.players[key]?.name ?? key) : dim === 'hand' ? (key === 'L' ? '좌' : key === 'R' ? '우' : '양') : key
+  const label = (key: string): string => dim === 'team' || dim === 'park' ? teamLabel(key) : dim === 'who' ? (world.players[key]?.name ?? key) : dim === 'hand' ? (key === 'L' ? '좌' : key === 'R' ? '우' : '양') : dim === 'dir' ? (DIR_KO[key as Dir] ?? '인플레이 아님') : dim === 'zone' ? (ZONE_KO[key as Zone] ?? '인플레이 아님') : key
   return [...map].map(([key, agg]) => ({ key, label: label(key), agg })).sort((a, b) => b.agg.pa - a.agg.pa)
 }
 
@@ -93,7 +94,7 @@ export function exitOf(r: ScoutRow, salt: number): string | null {
   if (!r.q || !r.bt) return null
   const base = { weak: 71, medium: 86, hard: 98, barrel: 105 }[r.q] ?? 85, la = { GB: -8, LD: 14, FB: 30, PU: 58 }[r.bt] ?? 10
   const j = (k: number) => (((r.d * 31 + salt * 17 + k * 13 + r.inn * 7) % 7) - 3)
-  return `${base + j(1)} mph · ${la + j(2) * 1.5}°`
+  return `${base + j(1)} mph · ${la + j(2) * 1.5}°${r.z ? ` · ${ZONE_KO[r.z as Zone]}` : ''}`
 }
 export function paText(r: ScoutRow): string {
   const NAME: Record<string, string> = { K: '삼진', BB: '볼넷', HBP: '몸에 맞는 공', '1B': '안타', '2B': '2루타', '3B': '3루타', HR: '홈런', OUT: '아웃' }

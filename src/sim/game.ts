@@ -3,6 +3,7 @@ import { ELIGIBLE_SKILL, type BatterStyles, type BattedBallType, type FieldPosit
 import { BATTER_STYLES, DEFENSE_RUN, PITCHER_STYLES } from './styles'
 import type { GamePlan, PenRole } from './plan'
 import { expectedContact, resolvePa, styleMods } from './pa'
+import { fielderAt, type Zone } from './zones'
 import { resolvePaPitches, type PitchHooks, type PitchRec } from './pitch'
 import { BENCH, pinchScore } from './bench'
 import type { Weather } from './weather'
@@ -72,7 +73,7 @@ export type GameResult = {
   paLog?: PaLogEntry[]         // 같은 선수가 관련된 타석의 결과와 기대 결과
 }
 /** 타석 기록 한 줄: 결과와, 인플레이면 그 타구의 기대 결과 [홈런, 1루타, 2루타, 3루타] 확률. risp는 득점권, on은 주자 수, rbi는 그 타석의 타점 */
-export type PaLogEntry = { batterId: string; pitcherId: string; o: string; bt?: string; q?: string; x?: [number, number, number, number]; risp: boolean; on: number; rbi: number }
+export type PaLogEntry = { batterId: string; pitcherId: string; o: string; bt?: string; q?: string; z?: string; dr?: string; x?: [number, number, number, number]; risp: boolean; on: number; rbi: number }
 /** 투구 기록 한 줄: 몇 번째 타석, 이닝, 타자·투수, 그리고 투구 자체 */
 export type PitchLogEntry = PitchRec & { pa: number; inning: number; outs: number; batterId: string; pitcherId: string }
 
@@ -407,6 +408,8 @@ class GameSim {
     if (bi >= 0) this.takeBase(bi, sub)
   }
 
+  /** 타구가 간 구역을 맡는 야수(구역이 없으면 종류별 가중 추첨) */
+  fielderFor(res: { bbType: BattedBallType | null; zone?: Zone }): FieldPosition { return res.zone ? fielderAt(res.zone, this.rng) : this.pickWeighted(res.bbType!) }
   pickWeighted(t: BattedBallType): FieldPosition {
     const entries = Object.entries(CHANCE_WEIGHTS[t]) as [FieldPosition, number][]
     let x = this.rng.next() * entries.reduce((a, [, v]) => a + v, 0)
@@ -655,7 +658,7 @@ class GameSim {
     const { f } = this.h, rng = this.rng, input = this.input
     let outcome: PaOutcome = res.outcome, ballAt: FieldPosition | undefined, robbed = false
     if (res.bbType && outcome !== 'HR' && f.order.some((p, i) => f.positions[i] !== 'DH' && defenseRun(p))) {
-      ballAt = this.pickWeighted(res.bbType)
+      ballAt = this.fielderFor(res)
       const i = f.positions.indexOf(ballAt), man = f.order[i], style = man && defenseRun(man)
       if (style && outcome !== 'OUT') {
         const reach = style.catch && Math.max(0, style.catch + (effectiveFielding(man, ballAt) - 50) * style.catchPerFielding)
@@ -666,7 +669,7 @@ class GameSim {
     }
     let fielder: Player | undefined
     if (outcome === 'OUT' || outcome === 'E') {
-      ballAt ??= this.pickWeighted(res.bbType!)
+      ballAt ??= this.fielderFor(res)
       fielder = f.order[f.positions.indexOf(ballAt)]
       if (fielder) {
         this.fieldingChances[fielder.id] = (this.fieldingChances[fielder.id] ?? 0) + 1
@@ -847,7 +850,7 @@ class GameSim {
     }
     if (rec) {
       const x = res.bbType && res.quality ? expectedContact(paCtx, styleMods(paCtx), res.bbType, res.quality) : undefined
-      this.paLog.push({ batterId: batter.id, pitcherId: f.pitcher.id, o: res.outcome, ...(res.bbType && { bt: res.bbType }), ...(res.quality && { q: res.quality }), ...(x && { x }), risp, on: onBase, rbi: line.rbi - rbi0 })
+      this.paLog.push({ batterId: batter.id, pitcherId: f.pitcher.id, o: res.outcome, ...(res.bbType && { bt: res.bbType }), ...(res.quality && { q: res.quality }), ...(res.zone && { z: res.zone, dr: res.dir }), ...(x && { x }), risp, on: onBase, rbi: line.rbi - rbi0 })
     }
     bump(pline, 'dfs', paCtx.defenseFielding - 50)
     this.injuries(batter, idx, res.pitches)

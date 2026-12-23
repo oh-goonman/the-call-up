@@ -2,6 +2,7 @@ import { platoonDelta } from './platoon'
 import type { Rng } from './rng'
 import type { BattedBallType, BatRating, PitchRating, PitcherStyles, Player, Quality } from './types'
 import { BATTER_STYLES, PITCHER_STYLES, type PaMods } from './styles'
+import { homerZone, pickDir, pickZone, zoneMods, type Dir, type Zone } from './zones'
 import { HIT_TABLE, LEAGUE, PITCHES_BY_OUTCOME, RATING_BETA } from './league'
 import { hrMultiplier, type Weather } from './weather'
 import { NEUTRAL, type Env } from './env'
@@ -14,7 +15,7 @@ export type PaContext = {
   env?: Env   // 리그 환경(레벨·시즌·구장). 없으면 중립
   batterBoost?: number; pitcherBoost?: number   // 큰경기형: 그 선수의 능력치 가산
 }
-export type PaResult = { outcome: PaOutcome; bbType: BattedBallType | null; quality: Quality | null; pitches: number }
+export type PaResult = { outcome: PaOutcome; bbType: BattedBallType | null; quality: Quality | null; pitches: number; zone?: Zone; dir?: Dir }
 
 const toOdds = (p: number) => p / (1 - p)
 
@@ -82,17 +83,17 @@ export function resolvePa(ctx: PaContext, rng: Rng): PaResult {
 
 
 /** 인플레이가 된 뒤: 타구 종류 → 타구 질 → 결과. 투구 단위 엔진은 공이 지나간 칸(loc)으로 타구 종류와 질을 기울인다 */
-export type ContactLoc = { typeMult: Record<BattedBallType, number>; qualityMult: Record<Quality, number> }
+export type ContactLoc = { typeMult: Record<BattedBallType, number>; qualityMult: Record<Quality, number>; lat?: number; lefty?: boolean }   // lat: 공이 지나간 칸의 몸쪽(+1)·바깥쪽(−1) 정도, lefty: 왼쪽 타석에 섰는가
 /** 타구(종류·질)가 정해진 뒤의 결과 확률: 홈런, 안타(홈런 제외), 안타 가운데 장타, 장타 가운데 3루타. 구장·날씨·수비·컨택·주력이 들어 있다 */
-export function contactOdds(ctx: PaContext, ms: ReturnType<typeof styleMods>, bbType: BattedBallType, quality: Quality): { hr: number; hit: number; xbh: number; triple: number } {
+export function contactOdds(ctx: PaContext, ms: ReturnType<typeof styleMods>, bbType: BattedBallType, quality: Quality, zm?: { hit: number; xbh: number; tri?: number }): { hr: number; hit: number; xbh: number; triple: number } {
   const { mult, batterDelta } = ms
   const env = ctx.env ?? NEUTRAL
   const bat = (k: BatRating) => ctx.batter.bat[k] + batterDelta
   const longBall = Math.exp((bat('power') - 50) / 45)
   const cell = HIT_TABLE[bbType][quality]
-  let hit = cell.hit * (1 - 0.003 * (ctx.defenseFielding - 50)) * (1 + 0.0032 * (bat('contact') - 50)) * mult('hit') * env.hit
+  let hit = cell.hit * (zm?.hit ?? 1) * (1 - 0.003 * (ctx.defenseFielding - 50)) * (1 + 0.0032 * (bat('contact') - 50)) * mult('hit') * env.hit
   if (bbType === 'GB' && (quality === 'weak' || quality === 'medium')) hit += (bat('speed') - 50) * 0.002 // 내야 안타
-  return { hr: cell.hr * longBall * hrMultiplier(ctx.weather) * mult('hr') * env.hr, hit, xbh: Math.min(1, cell.xbh * env.xbh), triple: cell.triple }
+  return { hr: cell.hr * longBall * hrMultiplier(ctx.weather) * mult('hr') * env.hr, hit, xbh: Math.min(1, cell.xbh * (zm?.xbh ?? 1) * env.xbh), triple: Math.min(0.5, cell.triple * (zm?.tri ?? 1)) }
 }
 
 /** 타구 하나의 기대 결과: [홈런, 1루타, 2루타, 3루타] 확률. 나머지는 아웃 */
@@ -124,9 +125,11 @@ export function resolveContact(ctx: PaContext, ms: ReturnType<typeof styleMods>,
   })
 
   // 결과: 확률은 contactOdds에서 나오고, 여기서는 그 확률대로 굴린다(굴리는 순서는 늘 같다)
-  const o = contactOdds(ctx, ms, bbType, quality)
-  const result = (outcome: PaOutcome): PaResult => ({ outcome, bbType, quality, pitches: pitchCount })
-  if (rng.next() < o.hr) return result('HR')
+  const lefty = loc?.lefty ?? (ctx.batter.bats === 'L' || (ctx.batter.bats === 'S' && ctx.pitcher.throws !== 'L'))
+  const dir = pickDir(ctx.batter.dist.pull, loc?.lat ?? 0, rng), zone = pickZone(bbType, dir, lefty, bat('contact'), rng)
+  const o = contactOdds(ctx, ms, bbType, quality, zoneMods(bbType, zone))
+  const result = (outcome: PaOutcome, z: Zone = zone): PaResult => ({ outcome, bbType, quality, pitches: pitchCount, zone: z, dir })
+  if (rng.next() < o.hr) return result('HR', homerZone(dir, lefty, rng))
   if (rng.next() >= o.hit) return result('OUT')
   if (rng.next() >= o.xbh) return result('1B')
   return result(rng.next() < o.triple ? '3B' : '2B')

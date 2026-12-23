@@ -12,7 +12,7 @@ export type ScoutRow = {
   opp: string; park: string; home: 0 | 1          // 상대 구단, 구장(홈팀), 내가 홈인가
   who: string; hand: 'L' | 'R' | 'S'               // 상대 선수와 그 선수의 손(투수는 던지는 손, 타자는 치는 쪽)
   inn: number; outs: number; risp: 0 | 1; on: number
-  o: string; bt?: string; q?: string; x?: [number, number, number, number]; rbi: number
+  o: string; bt?: string; q?: string; z?: string; dr?: string; x?: [number, number, number, number]; rbi: number
   p: number[][]                                    // 투구: [구종 번호, 칸(0~25), 구속×10, 결과 번호, 볼카운트(볼×3+스트라이크)]
 }
 export const KIND = ['B', 'C', 'S', 'F', 'X', 'H'] as const
@@ -54,7 +54,7 @@ export function recordScout(world: World, result: GameResult, game: { home: stri
     store.rows.push({
       y: world.year, d: world.dayIndex, lv: game.level, opp: home ? game.away : game.home, park: game.home, home: home as 0 | 1,
       who, hand, inn: first?.inning ?? 1, outs: first?.outs ?? 0, risp: e.risp ? 1 : 0, on: e.on, o: e.o,
-      ...(e.bt && { bt: e.bt }), ...(e.q && { q: e.q }), ...(e.x && { x: e.x.map(v => Math.round(v * 1000) / 1000) as ScoutRow['x'] }), rbi: e.rbi,
+      ...(e.bt && { bt: e.bt }), ...(e.q && { q: e.q }), ...(e.z && { z: e.z, dr: e.dr }), ...(e.x && { x: e.x.map(v => Math.round(v * 1000) / 1000) as ScoutRow['x'] }), rbi: e.rbi,
       p: pitches.map(t => [PITCH_TYPES.indexOf(t.type), t.cell, Math.round(t.mph * 10), KIND.indexOf(t.kind), t.b * 3 + t.s]),
     })
   })

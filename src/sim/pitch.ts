@@ -91,11 +91,12 @@ function mistake(cell: number, toMiddle: number, rng: Rng): number {
 }
 
 /** 타구가 지나간 칸이 타구 종류·질을 기울이는 배수 */
-function contactLoc(cell: number, ty: { gb: number; fb: number }): ContactLoc {
+function contactLoc(cell: number, ty: { gb: number; fb: number }, left: boolean): ContactLoc {
   const h = P.height[Math.floor(cell / 5)] ?? 0, cls = CELL_CLASS[cell]
   const typeMult = { GB: clamp(1 - h, 0.3, 2) * P.typeScale.GB * ty.gb, LD: P.typeScale.LD, FB: (1 + h) * P.typeScale.FB * ty.fb, PU: clamp(1 + 1.4 * h, 0.2, 3) * P.typeScale.PU }
   const q = P.quality[cls], s = P.qualityScale
-  return { typeMult, qualityMult: { weak: q.weak * s.weak, medium: q.medium * s.medium, hard: q.hard * s.hard, barrel: q.barrel * s.barrel } }
+  const col = cell % 5, lat = cell === OFF ? 0 : (left ? col - 2 : 2 - col) / 2 // 몸쪽 +1, 바깥쪽 −1
+  return { typeMult, qualityMult: { weak: q.weak * s.weak, medium: q.medium * s.medium, hard: q.hard * s.hard, barrel: q.barrel * s.barrel }, lat, lefty: left }
 }
 
 export type PitchKind = 'B' | 'C' | 'S' | 'F' | 'X' | 'H'   // 볼, 루킹 스트라이크, 헛스윙, 파울, 인플레이, 몸에 맞는 공
@@ -193,7 +194,7 @@ export function resolvePaPitches(ctx: PaContext, rng: Rng, log?: PitchRec[], hoo
     else if (kind === 'H') return { outcome: 'HBP', bbType: null, quality: null, pitches: n, balls: b, strikes: s }
     else if (kind === 'C' || kind === 'S') { if (++s === 3) return { outcome: 'K', bbType: null, quality: null, pitches: n, balls: b, strikes: s } }
     else if (kind === 'F') { if (s < 2) s++ }
-    else { const rc = resolveContact(ctx, ms, rng, n, contactLoc(cell, ty)); if (log) log[log.length - 1].res = rc.outcome; return { ...rc, balls: b, strikes: s } }
-    if (n >= 30) { const rc = resolveContact(ctx, ms, rng, n, contactLoc(cell, ty)); if (log) log[log.length - 1].res = rc.outcome; return { ...rc, balls: b, strikes: s } } // 파울이 끝없이 이어지는 일을 막는다
+    else { const rc = resolveContact(ctx, ms, rng, n, contactLoc(cell, ty, leftBat)); if (log) log[log.length - 1].res = rc.outcome; return { ...rc, balls: b, strikes: s } }
+    if (n >= 30) { const rc = resolveContact(ctx, ms, rng, n, contactLoc(cell, ty, leftBat)); if (log) log[log.length - 1].res = rc.outcome; return { ...rc, balls: b, strikes: s } } // 파울이 끝없이 이어지는 일을 막는다
   }
 }
