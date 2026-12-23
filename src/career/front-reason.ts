@@ -10,7 +10,7 @@ export type Fact = { key: string; text: string; side: Side }
 export type FrontMove = 'promote' | 'demote' | 'trade'
 
 /** 사실을 보여 줄 순서(앞일수록 먼저). 같은 방향 사실은 이 순서로 두 개만 쓴다 */
-const ORDER = ['recent', 'season', 'bench', 'spot', 'recall', 'games', 'option', 'policy', 'team']
+const ORDER = ['recent', 'season', 'bench', 'spot', 'recall', 'games', 'option', 'policy', 'team', 'form', 'vs', 'fatigue']
 
 const supports = (move: FrontMove): Side[] => (move === 'promote' ? ['up', 'both'] : ['down', 'both'])
 const opposes = (move: FrontMove): Side[] => (move === 'promote' ? ['stay', 'down'] : ['stay', 'up'])

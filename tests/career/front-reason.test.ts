@@ -32,3 +32,26 @@ test('최근·시즌 기록 문장: 타자는 타율, 투수는 평균자책점.
   playedLog(p, 12, { pitch: { ...emptyStat().pitch, outs: 9, bf: 12, h: 8, r: 6, er: 6 } as never })
   expect(recentFacts(p)?.text ?? '평균자책점').toContain('평균자책점')
 })
+
+import { usageReason } from '../../src/career/manager-reason'
+import { positionReason } from '../../src/career/positions'
+import type { GameEntry } from '../../src/career/world'
+const entry = (patch: Partial<GameEntry> = {}): GameEntry => ({ y: 2027, d: 10, club: 'X:MLB', played: false, started: false, slot: null, role: null, bat: null, pitch: null, ...patch })
+test('기용 변경의 근거: 결정 방향 사실 둘과 "다만" 하나, 같은 입력이면 같은 문장', () => {
+  const w = newWorld(1); w.players[w.me.playerId].bats = 'L'
+  playedLog(w, 12, { bat: { ...emptyStat().bat, pa: 4, ab: 4, h: 0 } })   // 최근 타율 .000
+  w.status[w.me.playerId].fatigue = 10
+  const down = usageReason(w, entry({ vs: 'L' }), 'down')
+  expect(down).toBe(usageReason(w, entry({ vs: 'L' }), 'down'))
+  expect(down).toMatch(/^최근 \d+경기 타율 \.000\(\d+타수 0안타\)입니다\. 상대 선발은 좌완입니다\. 다만 피로는 10로 낮은 편입니다\.$/)
+  expect(down).not.toMatch(BAD)
+  expect(usageReason(w, entry(), 'up')).toContain('다만 최근')
+})
+test('포지션 권유의 근거는 사정과 숙련도를 같은 틀로 말한다', () => {
+  const w = newWorld(1), p = w.players[w.me.playerId]
+  p.position = 'SS'; p.posSkill = { ...p.posSkill, '2B': 70 } as never; p.bat.arm = 30
+  expect(positionReason(w, { kind: 'change', position: '2B', reason: 'misfit' })).toBe('송구 능력치는 30입니다. 2루수 숙련도는 70입니다.')
+  const low = positionReason(w, { kind: 'expand', position: '3B', reason: 'opportunity' })
+  expect(low).toMatch(/^이 팀에는 3루수를 맡을 수 있는 선수가 \d+명뿐입니다\. (다만 )?3루수 숙련도는 /)
+  expect(low).not.toMatch(BAD)
+})

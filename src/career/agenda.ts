@@ -1,3 +1,4 @@
+import { positionReason } from './positions'
 import { eventWeek } from './world'
 import { teamDisplayName } from '../data/teams'
 import { welcomeOf } from './debut'
@@ -136,7 +137,7 @@ export const liveText = (world: World, item: AgendaItem): string => {
 function pendingText(world: World, kind: 'position' | 'pitchOffer' | 'consent' | 'trade' | 'choice'): string {
   const me = world.me
   if (kind === 'pitchOffer') return pitchOfferLine(world.me.pendingPitch!)
-  if (kind === 'position') return `감독이 ${POSITION_KO[me.pendingOffer!.position]} ${me.pendingOffer!.kind === 'change' ? '포지션 변경' : '연습'}을 권합니다`
+  if (kind === 'position') return `감독이 ${POSITION_KO[me.pendingOffer!.position]} ${me.pendingOffer!.kind === 'change' ? '포지션 변경' : '연습'}을 권합니다. ${positionReason(world, me.pendingOffer!)}`
   if (kind === 'consent') return `프런트가 마이너행(${teamDisplayName(me.teamId, me.pendingConsent!.to)})을 요청합니다. 동의가 필요합니다${me.pendingConsent!.reason === 'service' ? '. 서비스 5년 이상이라 거부할 수 있지만, 성적이 아주 나쁘면 40인에서 제외(DFA)될 수 있습니다' : ''}${me.pendingConsent!.why ? `. ${me.pendingConsent!.why}` : ''}`
   if (kind === 'trade') return `${teamDisplayName(me.pendingTrade!.to, me.level)} 트레이드(상대: ${world.players[me.pendingTrade!.swapped]?.name ?? '-'})를 추진합니다. 거부권이 있어 동의가 필요합니다${me.pendingTrade!.why ? `. ${me.pendingTrade!.why}` : ''}`
   return CHOICE_TEXT[me.choice!.kind]

@@ -33,7 +33,7 @@ import { absDay } from './form'
 import { fixNumbers } from './numbers'
 import { PITCH_OFFER_GAP, POSITION_OFFER_GAP } from './rules'
 import { pitchCandidate, pitchOfferLine, respondPitch } from './pitch-offer'
-import { positionCandidates } from './positions'
+import { positionCandidates, positionReason } from './positions'
 import { inMinorPost, minorGames, minorOutcome, seedMinorPost } from './minor-post'
 import { ROUND_KO, playPostseasonDay, postseasonTeams, seedPostseason, seriesGame } from './postseason'
 import { canTradeMe, runTrades } from './trade'
@@ -275,7 +275,7 @@ async function frontCheck(world: World, decisions: Decisions, free: boolean, not
     const candidates = p.position === 'P' || me.pendingOffer || recent ? [] : positionCandidates(world, p.id)
     if (candidates.length) {
       const a = await decisions.positionAdvice({ player: p, candidates })
-      if (a.pick) { me.pendingOffer = a.pick; me.posOfferedAt = absDay(world); remember(world, 'manager', '포지션 변경·확대를 권함'); note('positionOffer', a.line || '감독이 포지션 변경을 권합니다', 'manager') }
+      if (a.pick) { me.pendingOffer = a.pick; me.posOfferedAt = absDay(world); remember(world, 'manager', '포지션 변경·확대를 권함'); note('positionOffer', [a.line || '감독이 포지션 변경을 권합니다', positionReason(world, a.pick)].join(' '), 'manager') }
     }
     // 코치의 구종 제안(투수): 간격을 두고, 다른 제안이 걸려 있지 않을 때
     const lastPitch = me.pitchOfferedAt
