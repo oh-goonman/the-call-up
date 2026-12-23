@@ -82,3 +82,22 @@ test('근거는 옮기기 전의 사실로 쓴다(승격·강등 통보)', () =>
   expect(notes[0]).toContain('이 레벨에서 60경기를 뛰었습니다')     // 근거는 옮기기 전 레벨의 기록이다
   expect(notes[0]).toContain('다음 점검은 14일 뒤입니다')
 })
+
+import { answerChat, queueChat } from '../../src/career/chat'
+import { checkDue } from '../../src/career/front-reason'
+import { npcOf } from '../../src/npc/state'
+test('통보에 이의를 제기하면 프런트 -3, 감독 -1(30일에 한 번), 다음 점검이 7일 뒤로 당겨진다', () => {
+  const w = newWorld(1); w.phase = 'season'; w.dayIndex = 28
+  const f0 = npcOf(w, 'front').trust, m0 = npcOf(w, 'manager').trust
+  answerChat(w, queueChat(w, 'front.notice', '강등 통보').id, 'complain')
+  expect(npcOf(w, 'front').trust).toBe(f0 - 3); expect(npcOf(w, 'manager').trust).toBe(m0 - 1)
+  expect(w.me.recheck).toBe(35); expect(checkDue(35, w.me.recheck)).toBe(true); expect(checkDue(35)).toBe(false); expect(checkDue(42)).toBe(true)
+  expect(w.news.some(n => n.text.includes('7일 뒤 다시 점검'))).toBe(true)
+  w.dayIndex = 30; w.me.recheck = undefined                                 // 며칠 뒤 다른 통보에 또 이의를 제기
+  answerChat(w, queueChat(w, 'front.notice', '또 다른 통보').id, 'complain')
+  expect(npcOf(w, 'front').trust).toBe(f0 - 6); expect(npcOf(w, 'manager').trust).toBe(m0 - 1)   // 감독은 한 번만
+  expect(w.me.recheck).toBe(37)                                             // 정기 점검(42일)보다 이르므로 7일 뒤로 당겨진다
+  w.dayIndex = 40; w.me.recheck = undefined
+  answerChat(w, queueChat(w, 'front.notice', '세 번째').id, 'complain')
+  expect(w.me.recheck).toBeUndefined()                                      // 정기 점검(42일)이 7일 안이면 당기지 않는다
+})

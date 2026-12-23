@@ -1,3 +1,4 @@
+import { checkDue } from './front-reason'
 import { allStarReason } from './notice-reason'
 import { settleMinorContracts } from './minor-contract'
 import { LEVEL_NAME_KO, TEAMS, teamDisplayName, type Level } from '../data/teams'
@@ -259,7 +260,8 @@ function playToday(world: World, free: boolean, plan: { call?: ManagerCall; mySi
 /** 14일마다 프런트가 승격·강등·트레이드를 보고, 감독이 포지션을 권한다 */
 async function frontCheck(world: World, decisions: Decisions, free: boolean, note: Note, events: CareerEvent[]): Promise<void> {
   const me = world.me, player = () => world.players[me.playerId], status = () => world.status[me.playerId]
-  if (world.phase === 'season' && !free && world.dayIndex > 0 && world.dayIndex % GM_INTERVAL_DAYS === 0 && !status().il && !world.waivers.some(w => w.id === me.playerId)) {
+  if (world.phase === 'season' && !free && world.dayIndex > 0 && checkDue(world.dayIndex, me.recheck) && !status().il && !world.waivers.some(w => w.id === me.playerId)) {
+    delete me.recheck
     const p = player()
     const r = await decisions.front({ player: p, level: me.level, perfBonus: moveBonus(world), age: p.age, canTrade: canTradeMe(world), day: world.year + world.dayIndex, move: moveOf(world, me.teamId) })
     applyFront(world, r.move === 'trade' && !frontTradeAllowed(world) ? 'hold' : r.move, r.line, (kind, text, from, veto, official) => {

@@ -13,7 +13,7 @@ import { capPraise } from './perf'
 import { openTalk } from './negotiation'
 import { addPopularity } from './style'
 import { serviceYears } from './roster'
-import { ARB_MIN_SERVICE, ASK, MID_REVIEW, SLUMP_FX, TALK } from './rules'
+import { ARB_MIN_SERVICE, ASK, GM_INTERVAL_DAYS, MID_REVIEW, SLUMP_FX, TALK } from './rules'
 import { addBoost, weakestRatings } from './training'
 import { isPitcher, addNews, clubKey, type ClubKey, type PenRole, type Rating, type World } from './world'
 
@@ -309,7 +309,10 @@ export const TOPICS: Record<TopicId, Topic> = {
   'front.notice': {
     role: 'front', title: '통보', light: false, cool: null,
     options: opts(['ready', '각오를 다지겠습니다. 결정을 받아들이고 실력으로 다시 보여 드리겠습니다.', true], ['complain', '납득하기 어렵습니다. 왜 이런 결정이 나왔는지 설명해 주십시오.']),
-    apply(w, _, id) { adjustTrust(w, 'front', id === 'ready' ? N.accept : N.refused) },
+    apply(w, _, id) {
+      adjustTrust(w, 'front', id === 'ready' ? N.accept : N.refused)
+      if (id === 'complain') complainNotice(w)
+    },
   },
   'front.review': {
     role: 'front', title: '평가', light: true, cool: null,
@@ -337,6 +340,18 @@ export const TOPICS: Record<TopicId, Topic> = {
         queueChat(w, 'media.controversy', '트레이드를 요청했다는 이야기가 돌고 있습니다.')
     },
   },
+}
+
+/** 프런트 통보에 이의를 제기하면 결정은 그대로고, 감독 신뢰가 깎이고(30일에 한 번), 다음 점검이 앞당겨진다(그 사이 상황이 달라졌는지 규칙이 다시 본다) */
+export function complainNotice(w: World): void {
+  const { managerGap, managerTrust, recheck } = TALK.complain, now = absDay(w), last = w.me.complainAt
+  if (last === undefined || now - last >= managerGap) { adjustTrust(w, 'manager', managerTrust); w.me.complainAt = now }
+  if (w.phase !== 'season') return
+  const next = (Math.floor(w.dayIndex / GM_INTERVAL_DAYS) + 1) * GM_INTERVAL_DAYS, early = w.dayIndex + recheck
+  if (early < next && (w.me.recheck === undefined || w.me.recheck <= w.dayIndex)) {
+    w.me.recheck = early
+    addNews(w, `이의를 제기해 프런트가 ${recheck}일 뒤 다시 점검합니다`, 'mine', false, { ...fromRole(w, 'front'), bio: '' })
+  }
 }
 
 export function queueChat(world: World, topic: TopicId, facts: string, ctx: Chat['ctx'] = {}): Chat {

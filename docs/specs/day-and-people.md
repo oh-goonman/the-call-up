@@ -58,4 +58,4 @@
 - 원인 접속어와 조건 약속은 쓰지 않고, 내부 점수·금액은 말하지 않는다. 마이너행·트레이드 동의 요청은 `pendingConsent.why`·`pendingTrade.why`에 저장해 일정에도 보인다.
 - 감독 통보(선발 제외, 타순·보직 변경)도 같은 틀이다([manager-reason.ts](../../src/career/manager-reason.ts)). 사실은 최근 타율·평균자책점, 상대 선발의 손(`GameEntry.vs`), 피로. 경기 전 아침 면담에는 상대 선발을 모르므로 그 사실이 빠진다. 포지션 권유는 `positions.ts`의 `positionReason`(사유 3종 + 그 자리 숙련도).
 - 올스타 선정, 시즌 평가(`front.review`), 캠프 명단 발표도 같은 틀이다([notice-reason.ts](../../src/career/notice-reason.ts)). 프런트 통보의 근거는 **옮기기 전**의 사실로 쓴다(`applyFront`가 이동 전에 만든다).
-- 아직 없는 것: 이의 제기 개선.
+- 이의 제기(`front.notice`의 "납득하기 어렵습니다"): 프런트 −3(기존), 감독 −1(30일에 한 번, `me.complainAt`), 다음 점검을 7일 뒤로 당긴다(`me.recheck`, `checkDue`). 정기 점검이 7일 안에 있으면 당기지 않는다. 결정은 되돌리지 않는다.

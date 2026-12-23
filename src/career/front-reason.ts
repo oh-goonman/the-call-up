@@ -27,5 +27,8 @@ export function frontReason(facts: Fact[], move: FrontMove, nextCheck?: number):
   return out.join(' ')
 }
 
+/** 프런트 점검일인가: 14일마다, 그리고 이의 제기로 앞당긴 날 */
+export const checkDue = (dayIndex: number, recheck?: number): boolean => dayIndex % GM_INTERVAL_DAYS === 0 || recheck === dayIndex
+
 /** 지금부터 다음 점검까지 남은 일수. 점검은 GM_INTERVAL_DAYS마다 */
 export const daysToCheck = (dayIndex: number): number => GM_INTERVAL_DAYS - (dayIndex % GM_INTERVAL_DAYS)
