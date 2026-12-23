@@ -1,6 +1,7 @@
 import type { PitchFamily, PitchType } from '../sim/repertoire'
 import type { PitchOffer } from './pitch-offer'
 import type { PitchStat } from './pitch-stat'
+import type { XRec } from './slump'
 import type { RoleState, Plan, Role, Why } from './role'
 import type { Goal } from './goal'
 import type { AflRecord, AflState } from './afl'
@@ -170,6 +171,8 @@ export type MyState = {
   routine: { gameDay: MyAction; offDay: MyAction }
   pendingOffer: PositionCandidate | null   // 감독이 권한 포지션 제안
   posOfferedAt?: number                    // 시즌 중 마지막 포지션 권유(absDay)
+  xlog?: XRec[]                            // 내 선수가 관련된 타석의 결과와 기대 결과(부진 진단용, 최근 150타석)
+  diagAt?: number                          // 마지막 부진 진단(absDay)
   pendingPitch?: PitchOffer | null         // 코치가 권한 구종 습득·포기
   pitchOfferedAt?: number                  // 시즌 중 마지막 구종 제안(absDay)
   pitchStat?: Partial<Record<PitchType, PitchStat>>   // 구종별 내 투구 성적(해가 바뀌면 절반으로 줄인다)
@@ -289,7 +292,7 @@ const NEWS_LIMIT = 1500
 export const emptyBat = (): BattingLine => ({ pa: 0, ab: 0, h: 0, d: 0, t: 0, hr: 0, r: 0, rbi: 0, bb: 0, hbp: 0, k: 0, sb: 0, cs: 0, sh: 0, sf: 0, ph: 0, rab: 0, rh: 0, lab: 0,
   lh: 0, gb: 0, ld: 0, fb: 0, hard: 0, gidp: 0, e: 0, ast: 0, sbA: 0, csA: 0 })
 export const emptyPitch = (): PitchingLine => ({ outs: 0, h: 0, r: 0, bb: 0, k: 0, hr: 0, hbp: 0, pitches: 0, bf: 0, w: 0, l: 0, sv: 0, hld: 0, cg: 0, sho: 0, bs: 0, rab: 0, rh: 0,
-  lab: 0, lh: 0, gb: 0, ld: 0, fb: 0, hard: 0, qs: 0, ir: 0, irs: 0, ur: 0, wp: 0 })
+  lab: 0, lh: 0, gb: 0, ld: 0, fb: 0, hard: 0, qs: 0, ir: 0, irs: 0, ur: 0, wp: 0, lr: 0, lrs: 0, rs: 0, dfs: 0 })
 export const emptyStat = (): StatLine => ({ g: 0, gs: 0, bat: emptyBat(), pitch: emptyPitch(), field: 0 })
 export const freshStatus = (): PlayerStatus => ({
   fatigue: 0, injury: null, exp: {}, availableFromDay: -99, lastStartDay: -99, practice: [], adaptDays: 0, mlbSeasons: 0, proSeasons: 0,

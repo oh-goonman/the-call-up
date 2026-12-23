@@ -2,7 +2,7 @@ import { pick, type Rng } from './rng'
 import { ELIGIBLE_SKILL, type BatterStyles, type BattedBallType, type FieldPosition, type PitcherStyles, type Player, type Position } from './types'
 import { BATTER_STYLES, DEFENSE_RUN, PITCHER_STYLES } from './styles'
 import type { GamePlan, PenRole } from './plan'
-import { resolvePa } from './pa'
+import { expectedContact, resolvePa, styleMods } from './pa'
 import { resolvePaPitches, type PitchHooks, type PitchRec } from './pitch'
 import { BENCH, pinchScore } from './bench'
 import type { Weather } from './weather'
@@ -58,6 +58,8 @@ export type PitchingLine = { outs: number; h: number; r: number; bb: number; k: 
   // lab·lh는 좌타자 상대, ir·irs는 물려받은 주자와 그중 홈인
   rab?: number; rh?: number; lab?: number; lh?: number; gb?: number; ld?: number; fb?: number; hard?: number; qs?: number; ir?: number; irs?: number
   ur?: number     // 비자책 실점(자책점 = r − ur)
+  lr?: number; lrs?: number   // 내가 마운드를 내려가며 남긴 주자와 그중 득점한 주자(불펜 지원 평가)
+  rs?: number; dfs?: number   // 내가 경기에 있는 동안 우리 팀 득점, 상대한 타자마다 우리 수비력−50의 합(수비 지원 평가)
   wp?: number; bk?: number }   // 폭투·포일, 보크 횟수(보크는 투구 단위 엔진에서만)
 export type GameResult = {
   homeRuns: number; awayRuns: number; innings: number
@@ -67,7 +69,10 @@ export type GameResult = {
   halted?: 'called' | 'suspended'  // 비: called는 그대로 끝, suspended는 나중에 이어서
   winnerId: string | null; loserId: string | null
   pitchLog?: PitchLogEntry[]   // 투구 단위 엔진에서 pitchLogFor 선수가 관련된 타석의 투구들
+  paLog?: PaLogEntry[]         // 같은 선수가 관련된 타석의 결과와 기대 결과
 }
+/** 타석 기록 한 줄: 결과와, 인플레이면 그 타구의 기대 결과 [홈런, 1루타, 2루타, 3루타] 확률. risp는 득점권, on은 주자 수, rbi는 그 타석의 타점 */
+export type PaLogEntry = { batterId: string; pitcherId: string; o: string; x?: [number, number, number, number]; risp: boolean; on: number; rbi: number }
 /** 투구 기록 한 줄: 몇 번째 타석, 이닝, 타자·투수, 그리고 투구 자체 */
 export type PitchLogEntry = PitchRec & { pa: number; inning: number; outs: number; batterId: string; pitcherId: string }
 
@@ -201,7 +206,7 @@ class GameSim {
   shift: number
   starterScale: number
   h!: Half
-  pitchLog: PitchLogEntry[] = []; paCount = 0
+  pitchLog: PitchLogEntry[] = []; paLog: PaLogEntry[] = []; paCount = 0
   get pitchMode(): boolean { return this.input.engine !== 'pa' }
 
   constructor(private input: GameInput, private rng: Rng) {
@@ -337,7 +342,9 @@ class GameSim {
     const { b, f, onError } = this.h
     if (this.gameOver && !this.homerPlay) return // 끝내기 뒤 추가 득점 없음
     b.runs++
+    bump(this.pl(b.pitcher), 'rs')
     const resp = chargedPitcher(this.charged, runner, f.pitcher)
+    if (resp.id !== f.pitcher.id) bump(this.pl(resp), 'lrs')
     if (resp.id === f.pitcher.id) f.pitcherRuns++
     else bump(this.pl(f.pitcher), 'irs')
     this.bl(runner).r++
@@ -800,6 +807,7 @@ class GameSim {
       rng.next() < (b.plan.hitAndRunAggression / 100) * 0.15
 
     const clutch = !!(bases[1] || bases[2]) || lateClose
+    const onBase = bases.filter(Boolean).length, rbi0 = this.bl(batter).rbi
     const key = `${f.pitcher.id}|${batter.id}`
     const timesFaced = (this.faced.get(key) ?? 0) + 1
     this.faced.set(key, timesFaced)
@@ -837,6 +845,11 @@ class GameSim {
       if (risp) { bump(l, 'rab', ab); bump(l, 'rh', h) }
       if (lefty) { bump(l, 'lab', ab); bump(l, 'lh', h) }
     }
+    if (rec) {
+      const x = res.bbType && res.quality ? expectedContact(paCtx, styleMods(paCtx), res.bbType, res.quality) : undefined
+      this.paLog.push({ batterId: batter.id, pitcherId: f.pitcher.id, o: res.outcome, ...(x && { x }), risp, on: onBase, rbi: line.rbi - rbi0 })
+    }
+    bump(pline, 'dfs', paCtx.defenseFielding - 50)
     this.injuries(batter, idx, res.pitches)
     this.batIdx.set(b, (idx + 1) % 9)
   }
@@ -854,7 +867,7 @@ class GameSim {
       this.substitutions(idx, lead)
       const batter = b.order[idx]
       h.onError.delete(batter.id)
-      if (f.pitcher !== h.onMound) { bump(this.pl(f.pitcher), 'ir', h.bases.filter(Boolean).length); h.onMound = f.pitcher }
+      if (f.pitcher !== h.onMound) { bump(this.pl(f.pitcher), 'ir', h.bases.filter(Boolean).length); bump(this.pl(h.onMound), 'lr', h.bases.filter(Boolean).length); h.onMound = f.pitcher }
       const lateClose = this.inning >= this.reg - 2 && Math.abs(this.diff()) <= 2
       const byPitch = this.pitchMode // 투구 단위 엔진은 도루·폭투·번트를 타석 안의 투구마다 처리한다
       if (!byPitch && this.trySteal()) break
@@ -898,7 +911,7 @@ class GameSim {
     if (this.halted !== 'suspended') { this.decide(home, away); this.decide(away, home) }
     const halted = this.halted
     return { homeRuns: home.runs, awayRuns: away.runs, innings: this.inning, batting: this.batting, pitching: this.pitching, fieldingChances: this.fieldingChances,
-      great: this.great, walkOff: this.walkOffKind, ...(halted && { halted }), ...(this.pitchLog.length && { pitchLog: this.pitchLog }), winnerId: this.winner, loserId: this.loser }
+      great: this.great, walkOff: this.walkOffKind, ...(halted && { halted }), ...(this.pitchLog.length && { pitchLog: this.pitchLog }), ...(this.paLog.length && { paLog: this.paLog }), winnerId: this.winner, loserId: this.loser }
   }
 }
 

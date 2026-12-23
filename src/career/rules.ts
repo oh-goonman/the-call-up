@@ -223,6 +223,9 @@ export const MLB_PROMOTE_MARGIN = 2
 export const LEVEL_STAT_DISCOUNT = 0.5
 
 /** 감독·코치·기자 대화의 발생 조건과 효과 */
+/** 부진 진단 대화의 조치 효과(자신감·부담감은 −5~5 척도) */
+export const SLUMP_FX = { talk: 1.5, train: 0.7, relax: 2.5, own: 0.8, trust: 1.0, check: 0.5, accept: 0.5 } as const
+
 export const TALK = {
   logLimit: 200,
   minLog: 7,                                                      // 지금 클럽 기록이 이보다 적으면 대화가 없다

@@ -201,7 +201,7 @@ export function mediaTalks(world: World, report: DayReport, tone: 'great' | 'bad
 }
 
 /** 가벼운 대화를 남기는 순서: 성적, 코칭, 몸 관리, 평가, 이적, 논란. 나머지(인터뷰)는 맨 뒤 */
-const RANK = ['form.', 'coach.', 'medical.', 'front.review', 'front.trade', 'media.controversy']
+const RANK = ['slump.', 'form.', 'coach.', 'medical.', 'front.review', 'front.trade', 'media.controversy']
 const rank = (t: TopicId) => { const i = RANK.findIndex(prefix => t.startsWith(prefix)); return i < 0 ? RANK.length : i }
 
 /** day는 방금 치른 경기의 dayIndex. 빠르게 넘기기면 가벼운 대화는 바로 자동 대답한다 */
