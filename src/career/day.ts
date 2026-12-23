@@ -16,6 +16,7 @@ import { injuryRisk } from './medical'
 import { PITCHER_STYLES } from '../sim/styles'
 import { injuryMult } from '../sim/repertoire'
 import { blamePitch, isArmInjury, recordPitches } from './pitch-stat'
+import { recordPa } from './slump'
 import { MINOR_DOUBLEHEADER_INNINGS, SEPTEMBER, TRAVEL_FATIGUE, TRAVEL_MIN_HOURS } from './rules'
 import { levelBaselines } from './metrics'
 import { bigGameBoost } from './big-game'
@@ -162,20 +163,21 @@ export function playScheduledGame(world: World, g: ScheduledGame, day: number, o
   const home = prepared(g.home) ? home0 : adjustForStarter(world, home0, away0.startingPitcher), away = prepared(g.away) ? away0 : adjustForStarter(world, away0, home0.startingPitcher)
   const myStatus = world.status[world.me.playerId] // 경기 전에 본다: 경기 중에 다칠 수 있다
   const unavailable = myStatus.injury !== null || myStatus.il !== null
-  const condition: Record<string, number> = {}, streak: Record<string, number> = {}, consec: Record<string, number> = {}
+  const condition: Record<string, number> = {}, streak: Record<string, number> = {}, pressure: Record<string, number> = {}, consec: Record<string, number> = {}
   for (const p of [...sidePlayers(home), ...sidePlayers(away)]) {
     const st = world.status[p.id]
     condition[p.id] = conditionDelta(rng, st.fatigue, st.adaptDays)
     streak[p.id] = streakOf(st)
+    if (st.press) pressure[p.id] = st.press
     consec[p.id] = Math.max(0, penStreak(st, day) - (p.id === world.me.playerId && preparedForB2b(world, day) ? 1 : 0)) // 연투에 대비한 투수는 하루 덜 던진 것으로 본다
   }
   const weather = weatherFor(world.seed, world.year, day, g, o.makeup, world.calendar)
   const before = g.resume && new Set(g.resume.appeared) // 이어하기: 앞부분에 이미 나온 선수는 경기 수를 다시 세지 않는다
-  const result = simulateGame({ home, away, weather, postseason: o.postseason, condition, streak, consec, starterScale: g.level === 'MLB' ? undefined : MINOR_STARTER,
+  const result = simulateGame({ home, away, weather, postseason: o.postseason, condition, streak, pressure, consec, starterScale: g.level === 'MLB' ? undefined : MINOR_STARTER,
     running: g.level === 'MLB' ? undefined : { speed: LEVEL_MEAN[g.level] }, env: envFor(world.seed, world.year, g.level, g.home), innings: g.resume?.innings ?? o.innings,
     stopAfter: o.stopAfter, resume: g.resume, boost: boostOf(world, g, o.postseason), hurt: inGameHurt(world, day, rng.getState()),
-    pitchLogFor: world.players[world.me.playerId].position === 'P' ? world.me.playerId : undefined }, rng)
-  recordPitches(world, result.pitchLog)
+    pitchLogFor: world.me.playerId }, rng)
+  recordPitches(world, result.pitchLog); recordPa(world, result.paLog)
 
   const starters = new Set([...home.lineup, ...away.lineup].map(s => s.player.id).concat(home.startingPitcher.id, away.startingPitcher.id))
   // 오프너는 선발 자리에서 던졌어도 구원으로 쉰다(선발 등판 간격을 두지 않는다)

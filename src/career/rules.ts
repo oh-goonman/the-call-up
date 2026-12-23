@@ -223,6 +223,9 @@ export const MLB_PROMOTE_MARGIN = 2
 export const LEVEL_STAT_DISCOUNT = 0.5
 
 /** 감독·코치·기자 대화의 발생 조건과 효과 */
+/** 부진 진단 대화의 조치 효과(자신감·부담감은 −5~5 척도) */
+export const SLUMP_FX = { talk: 1.5, train: 0.7, relax: 2.5, own: 0.8, trust: 1.0, check: 0.5, accept: 0.5 } as const
+
 export const TALK = {
   logLimit: 200,
   minLog: 7,                                                      // 지금 클럽 기록이 이보다 적으면 대화가 없다
@@ -342,7 +345,7 @@ export const AGENT_TIERS = [
 ] as const
 export const AGENT_FEE_PCT = 5
 export const MINOR_STARTER = 0.8  // 마이너 선발의 투구 수 상한 배수: 실제 트리플A 선발은 한 경기 평균 4.3이닝, 메이저는 5.25이닝(2024)
-/** 타격감·투구감. 경기 결과가 평소보다 좋으면 오르고 나쁘면 내린다. keep은 하루마다 남는 비율, gain은 기대보다 더 낸(덜 맞은) 1루타당 오르는 값 */
+/** 자신감(타격감·투구감). 경기 결과가 평소보다 좋으면 오르고 나쁘면 내린다. keep은 하루마다 남는 비율, gain은 기대보다 더 낸(덜 맞은) 1루타당 오르는 값 */
 export const FORM = {
   max: 5, minSample: 40,              // 평소 성적을 알 만큼의 타석·상대 타자
   show: 2,                            // 이만큼은 쌓여야 흐름으로 본다(작은 오르내림은 보통)

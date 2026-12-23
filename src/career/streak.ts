@@ -7,7 +7,7 @@ import type { PlayerStatus, World } from './world'
 
 const clamp = (x: number) => Math.min(FORM.max, Math.max(-FORM.max, x))
 
-/** 타격감·투구감으로 지금 능력치에 더하는 값 */
+/** 자신감으로 지금 능력치에 더하는 값 */
 export const streakOf = (st: Pick<PlayerStatus, 'form'>): number =>
   Math.abs(st.form ?? 0) < FORM.show ? 0 : Math.trunc(st.form!)
 

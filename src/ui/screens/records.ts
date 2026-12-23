@@ -5,6 +5,7 @@ import { recordTables } from '../records'
 import { tabBar, tabbed } from '../shell'
 import type { Ctx } from '../app'
 import { h, table } from '../dom'
+import { pressLevel } from '../../career/pressure'
 import { emptyPitchStat, pitchLine } from '../../career/pitch-stat'
 import { FAMILY_KO, PITCH_INFO, repertoireOf, type PitchType } from '../../sim/repertoire'
 
@@ -52,7 +53,8 @@ function ratingsPane({ world }: Ctx): HTMLElement[] {
       return [PITCH_INFO[t as PitchType].nameKo + ((w.me.learning ?? []).includes(t as PitchType) ? ' (익히는 중)' : ''), FAMILY_KO[PITCH_INFO[t as PitchType].family], Math.floor(v), l.n, l.avg === null ? '-' : l.avg.toFixed(3).slice(1), l.whiff === null ? '-' : `${Math.round(l.whiff * 100)}%`]
     }))] : []),
     h('h3', {}, '선수 특징'), table(['항목', '내용'], [
-      ['경기력', h('span', { className: `form-chip ${form.tone}` }, form.label)],
+      ['자신감', h('span', { className: `form-chip ${form.tone}` }, form.label)],
+      ['부담감', h('span', { className: `form-chip ${pressLevel(w.status[w.me.playerId].press).tone}` }, pressLevel(w.status[w.me.playerId].press).label)],
       ...roleChips(shownRole(w) ?? {}).map(c => [c.title, h('span', { className: `form-chip ${c.tone}` }, c.label)]),
     ]),
   ]

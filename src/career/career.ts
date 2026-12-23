@@ -26,6 +26,8 @@ import { fromRole, noteInto, postIl, postMoves, postSeasonResult, snapMlb, type 
 import { runGmCheck } from './gm-ai'
 import { growWeek } from './growth'
 import { tickForm } from './streak'
+import { tickPressure } from './pressure'
+import { slumpTalks } from './slump'
 import { settleWaivers } from './waivers'
 import { absDay } from './form'
 import { fixNumbers } from './numbers'
@@ -215,7 +217,7 @@ function playToday(world: World, free: boolean, plan: { call?: ManagerCall; mySi
   const me = world.me, player = () => world.players[me.playerId], status = () => world.status[me.playerId]
   const { call, mySide, mySide2 } = plan
   let report: DayReport | null = null
-  tickForm(world)
+  tickForm(world); tickPressure(world)
   world.today = world.dayIndex
   if (world.phase === 'season') {
     report = playDay(world, { call, mySide, mySide2 })
@@ -432,7 +434,7 @@ async function stepDayInner(world: World, action: MyAction, decisions: Decisions
   pruneEffects(world)
   // 팀·레벨 이동까지 끝난 뒤에 연다. 기록은 옮기기 전 클럽의 것이라 옮긴 날은 판정하지 않는다
   if (report && !free && world.phase === 'season' && clubKey(me.teamId, me.level) === startClub)
-    events.push(...openTalks(world, [...managerTalks(world, report), ...coachTalks(world, report), ...mediaTalks(world, report, t, longSlump(world)), ...bodyTalks(world, report),
+    events.push(...openTalks(world, [...managerTalks(world, report), ...coachTalks(world, report), ...mediaTalks(world, report, t, longSlump(world)), ...bodyTalks(world, report), ...(report.myGame ? slumpTalks(world) : []),
       ...[report.myGame ? reviewTalk(world, 'mid') : null, tradeTalk(world), penTalk(world)].flatMap(p => p ?? [])], { fast: !!o.fast, day: report.dayIndex }))
   // 기록·면담·인터뷰가 지나간 뒤에 넣는다: 올스타전은 보여 주기만 한다
   if (report && allStar) report.myGame = allStar

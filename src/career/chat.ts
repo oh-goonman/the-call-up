@@ -13,13 +13,14 @@ import { capPraise } from './perf'
 import { openTalk } from './negotiation'
 import { addPopularity } from './style'
 import { serviceYears } from './roster'
-import { ARB_MIN_SERVICE, ASK, MID_REVIEW, TALK } from './rules'
-import { addBoost } from './training'
+import { ARB_MIN_SERVICE, ASK, MID_REVIEW, SLUMP_FX, TALK } from './rules'
+import { addBoost, weakestRatings } from './training'
 import { isPitcher, addNews, clubKey, type ClubKey, type PenRole, type Rating, type World } from './world'
 
 export type TopicId =
   | 'usage.bench' | 'usage.slot' | 'usage.pen'
   | 'form.shortCold' | 'form.shortHot' | 'form.longCold' | 'form.longHot'
+  | 'slump.body' | 'slump.confidence' | 'slump.pressure' | 'slump.luck' | 'slump.tactic' | 'slump.skill'
   | 'coach.direction' | 'coach.tech' | 'coach.position'
   | 'media.interview' | 'media.controversy'
   | 'medical.injury' | 'medical.rehab' | 'medical.fatigue' | 'medical.checkup'
@@ -131,6 +132,61 @@ export const TOPICS: Record<TopicId, Topic> = {
     apply(w, _, id) {
       if (id === 'more') addBoost(w, { rating: 'all', mult: TALK.trainingMult, until: until(w), uses: 1 })
       else { addUsage(w, { sit: [nextGame(w)] }); tire(w, N.restFatigue) }
+    },
+  },
+  // ---- 부진 원인 진단: 가장 큰 원인 하나로만 말한다(slump.ts) ----
+  'slump.body': {
+    role: 'medical', title: '부진 진단', light: true, cool: null,
+    options: opts(['rest', '쉬겠습니다. 몸부터 추스르고 다시 시작하겠습니다.'], ['push', '버티겠습니다. 이 정도는 뛸 수 있습니다.', true]),
+    apply(w, _, id) {
+      if (id === 'push') addRisk(w, M.fatigue.risk, M.fatigue.days)
+      else { addUsage(w, { sit: [nextGame(w)] }); tire(w, N.restFatigue) }
+    },
+  },
+  'slump.confidence': {
+    role: 'coach', title: '부진 진단', light: true, cool: null,
+    options: opts(['talk', '면담으로 생각을 정리하겠습니다. 무엇이 잘못됐는지 같이 짚어 주십시오.', true], ['train', '훈련으로 감을 되찾겠습니다. 더 해 보겠습니다.']),
+    apply(w, _, id) {
+      const st = mine(w)
+      if (id === 'talk') { st.form = Math.min(0, (st.form ?? 0) + SLUMP_FX.talk); adjustTrust(w, 'coach', N.accept) }
+      else { st.form = Math.min(0, (st.form ?? 0) + SLUMP_FX.train); boost(w, 'all') }
+    },
+  },
+  'slump.pressure': {
+    role: 'manager', title: '부진 진단', light: true, cool: null,
+    options: opts(['relax', '부담을 덜 수 있게 자리를 조정해 주십시오.'], ['own', '맡겨 주십시오. 이겨 내 보이겠습니다.', true]),
+    apply(w, _, id) {
+      const st = mine(w)
+      if (id === 'relax') { st.press = (st.press ?? 0) - SLUMP_FX.relax; demote(w) }
+      else { st.press = (st.press ?? 0) - SLUMP_FX.own; adjustTrust(w, 'manager', N.accept) }
+    },
+  },
+  'slump.luck': {
+    role: 'coach', title: '부진 진단', light: true, cool: null,
+    options: opts(['trust', '결과는 곧 따라올 겁니다. 하던 대로 가겠습니다.', true], ['check', '타구 질을 점검하는 훈련을 더 하겠습니다.']),
+    apply(w, _, id) {
+      const st = mine(w)
+      if (id === 'trust') st.form = Math.min(0, (st.form ?? 0) + SLUMP_FX.trust)
+      else { st.form = Math.min(0, (st.form ?? 0) + SLUMP_FX.check); boost(w, 'all') }
+    },
+  },
+  'slump.tactic': {
+    role: 'manager', title: '부진 진단', light: true, cool: null,
+    options: opts(['restore', '원래 자리로 돌려 주십시오. 익숙한 자리에서 해야 합니다.'], ['accept', '맡은 자리에서 해내겠습니다.', true]),
+    apply(w, _, id) {
+      if (id === 'accept') { mine(w).form = Math.min(0, (mine(w).form ?? 0) + SLUMP_FX.accept); adjustTrust(w, 'manager', N.accept); return }
+      if (!trustHigh(w, 'manager')) { adjustTrust(w, 'manager', N.refused); return }
+      if (w.me.usage) { delete w.me.usage.order; delete w.me.usage.bullpen }
+    },
+  },
+  'slump.skill': {
+    role: 'coach', title: '부진 진단', light: true, cool: null,
+    options: w => isPitcher(w, w.me.playerId)
+      ? opts(['basics', '약점부터 다시 다지겠습니다.', true], ['pitches', '구종 구성을 점검하겠습니다. 덜 익은 공을 어떻게 할지 정해 주십시오.'])()
+      : opts(['basics', '약점부터 다시 다지겠습니다.', true])(),
+    apply(w, _, id) {
+      if (id === 'pitches') delete w.me.pitchOfferedAt // 다음 점검에서 구종 제안을 바로 받을 수 있다
+      else boost(w, weakestRatings(w.players[w.me.playerId])[0])
     },
   },
   'form.shortHot': {
@@ -289,6 +345,7 @@ export function queueChat(world: World, topic: TopicId, facts: string, ctx: Chat
   const chat: Chat = { id: `${today}:${topic}`, topic, role, title, facts, line: null, ctx, club: clubKey(world.me.teamId, world.me.level) }
   world.me.chats = [...(world.me.chats ?? []), chat]
   world.me.cool = { ...world.me.cool, [topic]: today }
+  if (topic.startsWith('slump.')) world.me.diagAt = today // 부진 진단 간격을 센다
   return chat
 }
 

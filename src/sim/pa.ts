@@ -83,9 +83,26 @@ export function resolvePa(ctx: PaContext, rng: Rng): PaResult {
 
 /** 인플레이가 된 뒤: 타구 종류 → 타구 질 → 결과. 투구 단위 엔진은 공이 지나간 칸(loc)으로 타구 종류와 질을 기울인다 */
 export type ContactLoc = { typeMult: Record<BattedBallType, number>; qualityMult: Record<Quality, number> }
+/** 타구(종류·질)가 정해진 뒤의 결과 확률: 홈런, 안타(홈런 제외), 안타 가운데 장타, 장타 가운데 3루타. 구장·날씨·수비·컨택·주력이 들어 있다 */
+export function contactOdds(ctx: PaContext, ms: ReturnType<typeof styleMods>, bbType: BattedBallType, quality: Quality): { hr: number; hit: number; xbh: number; triple: number } {
+  const { mult, batterDelta } = ms
+  const env = ctx.env ?? NEUTRAL
+  const bat = (k: BatRating) => ctx.batter.bat[k] + batterDelta
+  const longBall = Math.exp((bat('power') - 50) / 45)
+  const cell = HIT_TABLE[bbType][quality]
+  let hit = cell.hit * (1 - 0.003 * (ctx.defenseFielding - 50)) * (1 + 0.0032 * (bat('contact') - 50)) * mult('hit') * env.hit
+  if (bbType === 'GB' && (quality === 'weak' || quality === 'medium')) hit += (bat('speed') - 50) * 0.002 // 내야 안타
+  return { hr: cell.hr * longBall * hrMultiplier(ctx.weather) * mult('hr') * env.hr, hit, xbh: Math.min(1, cell.xbh * env.xbh), triple: cell.triple }
+}
+
+/** 타구 하나의 기대 결과: [홈런, 1루타, 2루타, 3루타] 확률. 나머지는 아웃 */
+export function expectedContact(ctx: PaContext, ms: ReturnType<typeof styleMods>, bbType: BattedBallType, quality: Quality): [number, number, number, number] {
+  const o = contactOdds(ctx, ms, bbType, quality), hit = (1 - o.hr) * Math.min(1, Math.max(0, o.hit)), xbh = hit * o.xbh
+  return [o.hr, hit - xbh, xbh * (1 - o.triple), xbh * o.triple]
+}
+
 export function resolveContact(ctx: PaContext, ms: ReturnType<typeof styleMods>, rng: Rng, pitchCount: number, loc?: ContactLoc): PaResult {
   const { mult, batterDelta, pitcherDelta } = ms
-  const env = ctx.env ?? NEUTRAL
   const bat = (k: BatRating) => ctx.batter.bat[k] + batterDelta
   const pit = (k: PitchRating) => ctx.pitcher.pitch![k] + pitcherDelta
   // 2단계: 타구 종류
@@ -96,7 +113,6 @@ export function resolveContact(ctx: PaContext, ms: ReturnType<typeof styleMods>,
   // 3단계: 타구 질
   // 파워는 강한 타구(안타)보다 홈런 쪽에 크게 건다
   const edge = Math.exp((bat('power') - 50) / 100 - ((pit('stuff') + pit('movement')) / 2 - 50) / 50)
-  const longBall = Math.exp((bat('power') - 50) / 45)
   let weakMult = mult('weak')
   if (ctx.pitcher.pitchStyles!.s1 === 'funky' && ctx.timesFaced >= 3) weakMult = (weakMult / 1.2) * 1.05
   let hardMult = mult('hard')
@@ -107,13 +123,11 @@ export function resolveContact(ctx: PaContext, ms: ReturnType<typeof styleMods>,
     weak: (q.weak / edge) * weakMult * (loc?.qualityMult.weak ?? 1), medium: q.medium * (loc?.qualityMult.medium ?? 1), hard: q.hard * edge * hardMult * (loc?.qualityMult.hard ?? 1), barrel: q.barrel * edge * hardMult * (loc?.qualityMult.barrel ?? 1),
   })
 
-  // 결과
-  const cell = HIT_TABLE[bbType][quality]
+  // 결과: 확률은 contactOdds에서 나오고, 여기서는 그 확률대로 굴린다(굴리는 순서는 늘 같다)
+  const o = contactOdds(ctx, ms, bbType, quality)
   const result = (outcome: PaOutcome): PaResult => ({ outcome, bbType, quality, pitches: pitchCount })
-  if (rng.next() < cell.hr * longBall * hrMultiplier(ctx.weather) * mult('hr') * env.hr) return result('HR')
-  let hitP = cell.hit * (1 - 0.003 * (ctx.defenseFielding - 50)) * (1 + 0.0032 * (bat('contact') - 50)) * mult('hit') * env.hit
-  if (bbType === 'GB' && (quality === 'weak' || quality === 'medium')) hitP += (bat('speed') - 50) * 0.002 // 내야 안타
-  if (rng.next() >= hitP) return result('OUT')
-  if (rng.next() >= Math.min(1, cell.xbh * env.xbh)) return result('1B')
-  return result(rng.next() < cell.triple ? '3B' : '2B')
+  if (rng.next() < o.hr) return result('HR')
+  if (rng.next() >= o.hit) return result('OUT')
+  if (rng.next() >= o.xbh) return result('1B')
+  return result(rng.next() < o.triple ? '3B' : '2B')
 }
