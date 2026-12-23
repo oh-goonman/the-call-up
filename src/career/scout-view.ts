@@ -1,5 +1,6 @@
 import { KIND, addAgg, addRow, aggOf, emptyAgg, teamLabel, type ScoutAgg, type ScoutRow } from './scout'
 import { PITCH_INFO, PITCH_TYPES } from '../sim/repertoire'
+import { PEN_NAME } from './pen'
 import { CELL_CLASS } from '../sim/pitch'
 import { DIR_KO, ZONE_KO, type Dir, type Zone } from '../sim/zones'
 import type { World } from './world'
@@ -22,11 +23,18 @@ export function lineOf(a: ScoutAgg): string[] {
 export const SMALL = 15
 export const thin = (a: ScoutAgg): boolean => a.pa < SMALL
 
-export type Dim = 'team' | 'who' | 'park' | 'hand' | 'inn' | 'risp' | 'outs' | 'home' | 'lv' | 'dir' | 'zone'
-export const DIM_KO: Record<Dim, string> = { team: '상대 팀', who: '상대 선수', park: '구장', hand: '좌우', inn: '이닝', risp: '주자', outs: '아웃', home: '홈·원정', lv: '레벨', dir: '타구 방향', zone: '타구 구역' }
-const keyOf = (d: Dim, r: ScoutRow): string => d === 'team' ? r.opp : d === 'who' ? r.who : d === 'park' ? r.park : d === 'hand' ? r.hand
+export type Dim = 'team' | 'who' | 'park' | 'hand' | 'inn' | 'risp' | 'outs' | 'home' | 'lv' | 'dir' | 'zone' | 'slot' | 'entry' | 'pos' | 'role' | 'bases' | 'diff' | 'count' | 'form'
+export const DIM_KO: Record<Dim, string> = { team: '상대 팀', who: '상대 선수', park: '구장', hand: '좌우', inn: '이닝', risp: '주자', outs: '아웃', home: '홈·원정', lv: '레벨', dir: '타구 방향', zone: '타구 구역', slot: '타순', entry: '출전 방식', pos: '수비 위치', role: '보직', bases: '주자 배치', diff: '점수 차', count: '볼카운트', form: '자신감' }
+export const keyOf = (d: Dim, r: ScoutRow): string => d === 'team' ? r.opp : d === 'who' ? r.who : d === 'park' ? r.park : d === 'hand' ? r.hand
   : d === 'inn' ? (r.inn <= 3 ? '1~3회' : r.inn <= 6 ? '4~6회' : '7회 이후') : d === 'risp' ? (r.risp ? '득점권' : r.on ? '주자 있음(득점권 아님)' : '주자 없음')
-  : d === 'outs' ? `${r.outs}아웃` : d === 'home' ? (r.home ? '홈' : '원정') : d === 'dir' ? (r.dr ?? '-') : d === 'zone' ? (r.z ?? '-') : r.lv
+  : d === 'outs' ? `${r.outs}아웃` : d === 'home' ? (r.home ? '홈' : '원정') : d === 'dir' ? (r.dr ?? '-') : d === 'zone' ? (r.z ?? '-') : d === 'slot' ? (r.sl ? `${r.sl}번` : '-')
+  : d === 'entry' ? ({ S: '선발', PH: '대타', R: '교체 투입' }[r.en ?? 'S'] ?? '-') : d === 'pos' ? (r.ps ?? '-') : d === 'role' ? (r.rl === 'SP' ? '선발' : r.rl === 'RP' ? (r.pr ? (PEN_NAME[r.pr as keyof typeof PEN_NAME] ?? '구원') : '구원') : '-')
+  : d === 'bases' ? BASES_KO[r.bs ?? 0] : d === 'diff' ? diffKey(r.ld) : d === 'count' ? countKey(r) : d === 'form' ? formKey(r.cf) : r.lv
+
+const BASES_KO = ['주자 없음', '1루', '2루', '1·2루', '3루', '1·3루', '2·3루', '만루']
+const diffKey = (d?: number): string => d === undefined ? '-' : d >= 4 ? '4점 이상 앞섬' : d >= 1 ? '1~3점 앞섬' : d === 0 ? '동점' : d >= -3 ? '1~3점 뒤짐' : '4점 이상 뒤짐'
+const countKey = (r: ScoutRow): string => { const c = r.p.at(-1)?.[4]; return c === undefined ? '-' : `${Math.floor(c / 3)}-${c % 3}` } // 타석이 끝난 공을 던지기 전의 볼-스트라이크
+const formKey = (f?: number): string => f === undefined ? '-' : f >= 2 ? '호조(자신감 +2 이상)' : f <= -2 ? '부진(자신감 −2 이하)' : '보통'
 
 /** 구분별 집계. 팀·구장·좌우는 3시즌이 지난 기록의 집계(old)도 합친다. 타석 많은 순 */
 export function groupBy(world: World, dim: Dim, rows = world.me.scout?.rows ?? []): { key: string; label: string; agg: ScoutAgg }[] {

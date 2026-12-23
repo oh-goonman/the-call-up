@@ -45,7 +45,7 @@ function dimTable(ctx: Ctx, dim: Dim, rows: ScoutRow[]): HTMLElement {
 }
 
 function situationPane(ctx: Ctx, rows: ScoutRow[]): HTMLElement[] {
-  const dims: Dim[] = ['risp', 'inn', 'outs', 'hand', 'home', 'lv', 'dir', 'zone']
+  const dims: Dim[] = ['risp', 'bases', 'diff', 'count', 'inn', 'outs', 'hand', 'home', 'lv', 'slot', 'entry', 'pos', 'role', 'form', 'dir', 'zone']
   return [h('div', { className: 'field' }, h('span', {}, '구분'), dropdown('구분', dims.map(d => ({ value: d, label: DIM_KO[d] })), situation, v => { situation = v as Dim; ctx.refresh() })), dimTable(ctx, situation, rows)]
 }
 

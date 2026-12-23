@@ -78,7 +78,8 @@ export type GameResult = {
   paLog?: PaLogEntry[]         // 같은 선수가 관련된 타석의 결과와 기대 결과
 }
 /** 타석 기록 한 줄: 결과와, 인플레이면 그 타구의 기대 결과 [홈런, 1루타, 2루타, 3루타] 확률. risp는 득점권, on은 주자 수, rbi는 그 타석의 타점 */
-export type PaLogEntry = { batterId: string; pitcherId: string; o: string; bt?: string; q?: string; z?: string; dr?: string; x?: [number, number, number, number]; risp: boolean; on: number; rbi: number }
+/** bs: 주자 배치(1루 1, 2루 2, 3루 4), df: 타석 때 공격 팀 기준 점수 차, sl: 타순, en: 출전 방식(S 선발, PH 대타, R 교체로 들어온 뒤), ps: 타자의 수비 위치, sp: 투수가 선발인가 */
+export type PaLogEntry = { bs: number; df: number; sl: number; en: 'S' | 'PH' | 'R'; ps: string; sp: boolean; batterId: string; pitcherId: string; o: string; bt?: string; q?: string; z?: string; dr?: string; x?: [number, number, number, number]; risp: boolean; on: number; rbi: number }
 /** 투구 기록 한 줄: 몇 번째 타석, 이닝, 타자·투수, 그리고 투구 자체 */
 export type PitchLogEntry = PitchRec & { pa: number; inning: number; outs: number; batterId: string; pitcherId: string }
 
@@ -197,6 +198,7 @@ class GameSim {
   pitching: Record<string, PitchingLine> = {}
   fieldingChances: Record<string, number> = {}
   fielding: Record<string, Record<string, FieldLine>> = {}
+  starterIds = new Set<string>()
   fld(p: Player, pos: string): FieldLine { return ((this.fielding[p.id] ??= {})[pos] ??= emptyField()) }
   /** 포지션을 지키는 야수(DH는 수비가 없다) */
   playerAt(pos: FieldPosition): Player | undefined { const f = this.h.f; return f.order[f.positions.indexOf(pos)] }
@@ -240,6 +242,7 @@ class GameSim {
     for (const p of [...this.home.order, ...this.home.bench, ...this.away.order, ...this.away.bench])
       if (p.batStyles.s2 === 'guess') this.guess.set(p.id, pick(rng, s1Keys))
     this.reg = input.innings ?? 9; this.early = 9 - this.reg
+    for (const p of [...this.home.order, ...this.away.order]) this.starterIds.add(p.id) // 선발 라인업(출전 방식 기록용)
     if (input.resume) {
       const r = input.resume
       this.inning = r.inning + 1; this.home.runs = r.home; this.away.runs = r.away; this.winner = r.winner; this.loser = r.loser
@@ -862,6 +865,8 @@ class GameSim {
 
     const clutch = !!(bases[1] || bases[2]) || lateClose
     const onBase = bases.filter(Boolean).length, rbi0 = this.bl(batter).rbi
+    const bs = (bases[0] ? 1 : 0) | (bases[1] ? 2 : 0) | (bases[2] ? 4 : 0), df = this.diff()
+    const entry: 'S' | 'PH' | 'R' = this.starterIds.has(batter.id) ? 'S' : this.bl(batter).pa === 0 && (this.bl(batter).ph ?? 0) > 0 ? 'PH' : 'R'
     const key = `${f.pitcher.id}|${batter.id}`
     const timesFaced = (this.faced.get(key) ?? 0) + 1
     this.faced.set(key, timesFaced)
@@ -904,7 +909,7 @@ class GameSim {
     }
     if (rec) {
       const x = res.bbType && res.quality ? expectedContact(paCtx, styleMods(paCtx), res.bbType, res.quality) : undefined
-      this.paLog.push({ batterId: batter.id, pitcherId: f.pitcher.id, o: res.outcome, ...(res.bbType && { bt: res.bbType }), ...(res.quality && { q: res.quality }), ...(res.zone && { z: res.zone, dr: res.dir }), ...(x && { x }), risp, on: onBase, rbi: line.rbi - rbi0 })
+      this.paLog.push({ bs, df, sl: idx + 1, en: entry, ps: b.positions[idx], sp: f.used[0]?.p.id === f.pitcher.id, batterId: batter.id, pitcherId: f.pitcher.id, o: res.outcome, ...(res.bbType && { bt: res.bbType }), ...(res.quality && { q: res.quality }), ...(res.zone && { z: res.zone, dr: res.dir }), ...(x && { x }), risp, on: onBase, rbi: line.rbi - rbi0 })
     }
     bump(pline, 'dfs', paCtx.defenseFielding - 50)
     this.injuries(batter, idx, res.pitches)
