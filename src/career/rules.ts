@@ -307,7 +307,7 @@ export const ASK = {
 // ---- 비시즌 (주 번호는 0부터) ----
 export const TRADE_OPEN_WEEK = 3 // 비시즌 트레이드 시작 주: 답 없는 선택이 확정된 다음 주(FA 시장 직전). 현실은 월드시리즈 직후
 export const OFFSEASON = {
-  weeks: 20, meetings: 4, winter: 10, camp: 14, rules: 13,       // 윈터미팅, 1월, 스프링캠프 시작 주, 사무국의 규칙 변경 통보 주(캠프 바로 앞)
+  weeks: 20, council: 3, meetings: 4, winter: 10, camp: 14, rules: 13,       // 윈터미팅, 1월, 스프링캠프 시작 주, 사무국의 규칙 변경 통보 주(캠프 바로 앞)
   faDue: [6, 9] as const,                              // FA 첫 제안의 마감 주
   trainDays: 2,                                        // 비시즌 1주 훈련 = 시즌 중 훈련 며칠치
   squadGames: 3,                                       // 캠프 전주의 자체 청백전

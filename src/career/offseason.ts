@@ -1,3 +1,4 @@
+import { holdMeetings } from './meeting'
 import { fixNumbers } from './numbers'
 import type { Position } from '../sim/types'
 import { createRng, hashSeed } from '../sim/rng'
@@ -614,7 +615,10 @@ async function advanceWeekInner(world: World, decisions: Decisions, train?: () =
   } else if (week === last) {
     weekOpening(world, note, events)
     return events
-  } else if (week > 2) market(world, week)
+  } else if (week > 2) {
+    if (week === OFFSEASON.council) holdMeetings(world, 'winter') // FA 시장이 열리기 전에 구단 회의: 방침이 이번 겨울 영입에 반영된다
+    market(world, week)
+  }
   world.offseasonWeek++
   announceAwards(world, world.offseasonWeek)
   weekNotices(world, note, events)

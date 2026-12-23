@@ -23,7 +23,7 @@ export type Ruling = { state: string; by: Decider; policy: string; arg?: string 
 export type Rulings = Record<AgendaId, Ruling>
 export type Snap = { w: number; l: number; rs: number; ra: number }
 /** 구단 방침. 다음 회의까지 유효하다. snap은 그 회의 때의 순위표(다음 회의의 '최근 한 달'을 재는 기준) */
-export type Policy = { year: number; day: number; snap: Snap; rulings: Rulings }
+export type Policy = { year: number; day: number; snap: Snap; rulings: Rulings; winter?: true }
 
 /** 판정에 쓰는 팀 상태 */
 export type TeamState = {
@@ -90,7 +90,7 @@ const zOf = (vals: Record<string, number>): Record<string, number> => {
 }
 
 /** 30개 구단의 팀 상태를 한꺼번에 만든다(순위·표준 점수는 리그 전체가 필요하다) */
-export function teamStates(world: World): Record<string, TeamState> {
+export function teamStates(world: World, winter = false): Record<string, TeamState> {
   const expect = expectedPcts(world), ids = TEAMS.map(t => t.id)
   const per = (f: (id: string) => number) => Object.fromEntries(ids.map(id => [id, f(id)]))
   const gm = (id: string) => Math.max(1, snapOf(world, id).w + snapOf(world, id).l)
@@ -104,7 +104,8 @@ export function teamStates(world: World): Record<string, TeamState> {
     const n = now.w + now.l - prev.w - prev.l, rsT = now.rs ** 1.83, pyth = now.rs + now.ra ? rsT / (rsT + now.ra ** 1.83) : 0.5
     const gaps = BAT_POS.map(pos => ({ pos, gap: best(id, pos) - posMean[pos] })).sort((a, b) => a.gap - b.gap)
     out[id] = {
-      expect: expect[id], pct: m.pct, pyth, recent: n >= 10 ? (now.w - prev.w) / n : null,
+      expect: expect[id], pct: m.pct, pyth, recent: winter ? (now.w + now.l >= 40 ? m.pct : null) : n >= 10 ? (now.w - prev.w) / n : null,   // 겨울에는 지난 시즌 전체 승률로 부진·호조를 본다
+     
       runRank: rankOf(rs, id, true), raRank: rankOf(ra, id, false), batZ: bat[id], armZ: arm[id], weakPos: gaps[0] ?? null,
       coreAge: m.coreAge, young: m.young, farm: m.farm,
       fatigue: mlb.reduce((a, p) => a + world.status[p].fatigue, 0) / Math.max(1, mlb.length), hurt: mlb.filter(p => world.status[p].injury || world.status[p].il).length / Math.max(1, mlb.length),
@@ -114,13 +115,13 @@ export function teamStates(world: World): Record<string, TeamState> {
   return out
 }
 
-/** 한 달에 한 번: 30개 구단이 회의해 새 방침을 낸다. 시즌 첫 경기 전(경기 수 0)에는 열지 않는다 */
-export function holdMeetings(world: World): void {
-  const states = teamStates(world), policy = (world.policy ??= {})
+/** 시즌 중 한 달에 한 번, 비시즌 3주차(winter)에 한 번: 30개 구단이 회의해 새 방침을 낸다. 시즌 첫 경기 전(경기 수 0)에는 열지 않는다 */
+export function holdMeetings(world: World, kind: 'month' | 'winter' = 'month'): void {
+  const winter = kind === 'winter', states = teamStates(world, winter), policy = (world.policy ??= {})
   for (const t of TEAMS) {
     const s = states[t.id]
     if (!s.games) continue
-    policy[t.id] = { year: world.year, day: world.dayIndex, snap: snapOf(world, t.id), rulings: rule(s) }
-    if (t.id === world.me.teamId) postMinutes(world, policy[t.id].rulings)
+    policy[t.id] = { year: world.year, day: world.dayIndex, snap: snapOf(world, t.id), rulings: rule(s), ...(winter && { winter: true as const }) }
+    if (t.id === world.me.teamId) postMinutes(world, policy[t.id].rulings, winter)
   }
 }

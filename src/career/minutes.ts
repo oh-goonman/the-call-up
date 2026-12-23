@@ -80,7 +80,7 @@ export function minutesOf(rulings: Rulings): { lines: string[]; groups: NewsGrou
 }
 
 /** 내 구단의 회의록을 소식함(구단)에 올린다 */
-export function postMinutes(world: World, rulings: Rulings): void {
+export function postMinutes(world: World, rulings: Rulings, winter = false): void {
   const { lines, groups } = minutesOf(rulings)
-  addNews(world, `이번 달 구단 회의에서 ${groups.length}개 안건을 다뤘습니다`, 'club', false, { title: '월간 구단 회의록', lines, groups })
+  addNews(world, winter ? `겨울 구단 회의에서 ${groups.length}개 안건을 다뤘습니다` : `이번 달 구단 회의에서 ${groups.length}개 안건을 다뤘습니다`, 'club', false, { title: winter ? '겨울 구단 회의록' : '월간 구단 회의록', lines, groups })
 }

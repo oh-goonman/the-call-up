@@ -111,3 +111,17 @@ test('윈나우 쪽으로 기운 방침은 성향이 윈나우로 바뀔 확률�
   const count = (lean: 'winNow' | null) => { let n = 0; for (let i = 0; i < 4000; i++) if (nextStyle('develop', m, 'mid', createRng(i), lean) === 'winNow') n++; return n }
   expect(count('winNow')).toBeGreaterThan(count(null) * 1.5)
 })
+
+test('겨울 회의는 지난 시즌 전체 승률로 부진·호조를 보고, 방침은 다음 시즌 첫 월간 회의까지 이어진다', () => {
+  const w = newWorld(1)
+  for (const t of TEAMS) w.standings[clubKey(t.id, 'MLB')] = { w: 60, l: 100, rs: 600, ra: 760 }
+  holdMeetings(w, 'winter')
+  const p = w.policy![w.me.teamId]
+  expect(p.winter).toBe(true); expect(p.rulings.slump.state).not.toBe('none')   // 시즌 승률 .375는 기대(.5 안팎)에 한참 못 미친다
+  expect(w.news.filter(n => n.kind === 'club').at(-1)!.title).toBe('겨울 구단 회의록')
+  expect(activePolicy(w, w.me.teamId)).toBeDefined()
+  w.year++; expect(activePolicy(w, w.me.teamId)).toBeDefined()   // 다음 시즌 첫 달까지
+  w.year++; expect(activePolicy(w, w.me.teamId)).toBeUndefined()
+  w.year -= 2; holdMeetings(w)                                   // 월간 회의가 열리면 월간 방침이 대신한다
+  expect(w.policy![w.me.teamId].winter).toBeUndefined()
+})
