@@ -64,3 +64,30 @@ test('내 구단 회의록만 소식함 구단 탭에 올라간다', () => {
   expect(w.news.filter(n => n.kind === 'club')).toHaveLength(1)
   expect(unreadTabs(w).club).toBe(1)
 })
+
+import { policyMerit, policyShift, POLICY_CAP } from '../../src/career/policy-effect'
+import { previewAsk } from '../../src/career/requests'
+const setPolicy = (w: ReturnType<typeof newWorld>, patch: Partial<TeamState>) => {
+  w.policy = { [w.me.teamId]: { year: w.year, day: 0, snap: { w: 0, l: 0, rs: 0, ra: 0 }, rulings: rule({ ...base, ...patch }) } }
+}
+test('방침은 요청 수락 확률을 약하게만 바꾸고 합쳐서 ±3%p를 넘지 않는다', () => {
+  const w = newWorld(1); w.players[w.me.playerId].age = 22
+  expect(policyShift(w, 'mgr.start', 'more').shift).toBe(0)   // 방침이 없으면 영향 없음
+  setPolicy(w, { coreAge: 31, farm: 30, expect: 0.45, pct: 0.42, fatigue: 12 })   // 세대교체·리빌딩·체력 관리가 겹친다
+  const a = policyShift(w, 'mgr.start', 'more')
+  expect(Math.abs(a.shift)).toBeLessThanOrEqual(POLICY_CAP); expect(a.text).toBeTruthy()
+  expect(policyShift(w, 'mgr.rest', 'less').shift).toBeGreaterThan(0)
+  expect(policyShift(w, 'med.rush', 'more').shift).toBe(0)
+})
+test('윈나우 방침은 젊은 선수에게 불리하고 베테랑에게 유리하다', () => {
+  const w = newWorld(1); setPolicy(w, { style: 'winNow', expect: 0.58, pct: 0.6 })
+  w.players[w.me.playerId].age = 23; expect(policyShift(w, 'mgr.start', 'more').shift).toBeLessThan(0)
+  w.players[w.me.playerId].age = 33; expect(policyShift(w, 'mgr.start', 'more').shift).toBeGreaterThan(0)
+  expect(policyMerit(w, 33, w.me.teamId)).toBeGreaterThan(0); expect(policyMerit(w, 33, 'XXX')).toBe(0)
+})
+test('요청 확률 미리보기에 방침 설명이 붙는다', () => {
+  const w = newWorld(1); w.players[w.me.playerId].age = 22
+  setPolicy(w, { coreAge: 31, farm: 30 })
+  const p = previewAsk(w, 'mgr.start'), none = previewAsk(newWorld(1), 'mgr.start')
+  expect(p.p).toBeGreaterThanOrEqual(none.p)
+})

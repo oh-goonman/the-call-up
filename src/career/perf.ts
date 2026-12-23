@@ -1,6 +1,7 @@
 import { adjustTrust, npcOf } from '../npc/state'
 import { clamp } from '../util'
 import { luckPoints } from './analytics'
+import { policyMerit } from './policy-effect'
 import { overall } from './overall'
 import { clubLog } from './form'
 import { DEFAULT_BASE, era, hitterScore, metricSheet, statScore, totalBases, type Baseline } from './metrics'
@@ -63,6 +64,9 @@ function blend(world: World, id: string, now: number, count: number, min: number
 
 /** 구단과 감독이 선수를 평가하는 값: 능력치 + 성적. 위 레벨 자리를 견줄 때는 as에 그 레벨을 준다(아래 레벨의 호성적과 위 레벨의 부진은 깎는다) */
 export function merit(world: World, id: string, as?: Level): number {
+  return meritBase(world, id, as) + policyMerit(world, world.players[id].age, teamOf(world, id))   // 내 구단 선수에는 월간 회의 방침이 얹힌다
+}
+function meritBase(world: World, id: string, as?: Level): number {
   const ability = overall(world.players[id])
   if (id === world.me.playerId) return ability + evalBonus(world) + penBonus(world, id, world.me.level, as)
   if (!world.stats[id] && world.prev?.[id] === undefined) return ability
