@@ -20,7 +20,9 @@ const policyOf = (world: World, id: AgendaId): string | undefined => activePolic
 /** 젊게 가는 방침(세대교체·리빌딩·육성)이 선수 나이에 거는 쏠림. 윈나우는 반대 */
 function youthLean(world: World, age: number): number {
   const young = ['generation', 'rebuild', 'develop'].filter(id => on(world, id as AgendaId)).length
-  return (young ? (age <= 25 ? 1 : age >= 31 ? -0.7 : 0) : 0) + (on(world, 'winNow') ? (age >= 29 ? 0.7 : age <= 24 ? -0.7 : 0) : 0)
+  // 육성 방향 방침의 강도: 유망주형 코치는 젊은 선수 쪽을 조금 더, 베테랑형 코치는 조금 덜 민다(반대 연령대를 깎지는 않는다)
+  const dev = on(world, 'develop') && age <= 25 ? (activePolicy(world, world.me.teamId)?.develop.arg === 'youth' ? 0.2 : activePolicy(world, world.me.teamId)?.develop.arg === 'veteran' ? -0.2 : 0) : 0
+  return (young ? (age <= 25 ? 1 + dev : age >= 31 ? -0.7 : 0) : 0) + (on(world, 'winNow') ? (age >= 29 ? 0.7 : age <= 24 ? -0.7 : 0) : 0)
 }
 
 /** 요청 한 건에 얹히는 방침의 영향(확률에 더할 값)과 한 줄 설명 */

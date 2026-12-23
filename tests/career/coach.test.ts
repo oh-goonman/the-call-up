@@ -57,3 +57,39 @@ test('훈련하면 코치 성향만큼 경험치가 더 쌓인다', () => {
   const lo = run({ hitting: 'classic', intensity: 'soft', focus: 'balanced' }), hi = run({ hitting: 'analytic', intensity: 'hard', focus: 'balanced' })
   expect(lo).toBeGreaterThan(0); expect(hi / lo).toBeCloseTo(1 + COACH_FX.intensityExp.hard + COACH_FX.method)
 })
+
+import { pitchCandidate } from '../../src/career/pitch-offer'
+import { minutesOf } from '../../src/career/minutes'
+import { policyShift } from '../../src/career/policy-effect'
+import { rule, type TeamState } from '../../src/career/meeting'
+import { pitcherInput } from './fixtures'
+import { PITCH_INFO } from '../../src/sim/repertoire'
+
+test('구종 제안: 지도 방식이 어느 계열을 먼저 권하는지만 바꾼다', () => {
+  const pick = (pitching: CoachStyle['pitching']) => {
+    const w = newWorld(1, pitcherInput), p = w.players[w.me.playerId]
+    p.pitch = { velocity: 80, stuff: 80, movement: 80, control: 80, command: 80, stamina: 80 }
+    p.repertoire = { four: 70, slider: 60 }; Object.assign(coachOf(w, w.me.teamId).style, { pitching })
+    return pitchCandidate(w)
+  }
+  const fam = (t: ReturnType<typeof pick>) => t && PITCH_INFO[t.pitch].family
+  expect([fam(pick('classic')), fam(pick('specialist')), fam(pick('analytic'))]).toEqual(['fastball', 'breaking', 'offspeed'])
+})
+const base: TeamState = { expect: 0.5, pct: 0.5, pyth: 0.5, recent: 0.5, runRank: 15, raRank: 15, batZ: 0, armZ: 0, weakPos: { pos: 'SS', gap: -1 }, coreAge: 28, young: 6, farm: 25, fatigue: 8.5, hurt: 0.03, payRatio: 0.9, room: 1000, style: 'data', games: 60 }
+test('회의: 강훈련형 코치는 팀 피로를 더 참고, 유연형은 일찍 걱정하며 회의록에 코치의 방향이 남는다', () => {
+  const hard = rule({ ...base, coach: { hitting: 'classic', pitching: 'classic', intensity: 'hard', focus: 'balanced' } })
+  const soft = rule({ ...base, coach: { hitting: 'classic', pitching: 'classic', intensity: 'soft', focus: 'youth' } })
+  expect(hard.fatigue.state).toBe('none'); expect(soft.fatigue.state).toBe('on'); expect(soft.fatigue.arg).toBe('soft')
+  const text = minutesOf({ ...soft, develop: { ...soft.develop, state: 'on', arg: 'youth' } }).groups.flatMap(g => g.lines).join('\n')
+  expect(text).toContain('코치 · 훈련 강도 조절 — 강도를 낮추는 쪽'); expect(text).toContain('코치 · 육성 계획 수립 — 유망주 중심')
+  expect(rule(base).fatigue.state).toBe('on')   // 코치를 모르면 기존 기준(8)이라 8.5는 켜진다
+})
+test('육성 방향 방침: 유망주형 코치는 젊은 선수 쪽을 조금 더 밀고 베테랑형도 반대편을 깎지 않는다', () => {
+  const shift = (focus: CoachStyle['focus'], age: number) => {
+    const w = newWorld(1); w.players[w.me.playerId].age = age
+    w.policy = { [w.me.teamId]: { year: w.year, day: 0, snap: { w: 0, l: 0, rs: 0, ra: 0 }, rulings: rule({ ...base, fatigue: 1, farm: 40, coach: { hitting: 'classic', pitching: 'classic', intensity: 'normal', focus } }) } }
+    return policyShift(w, 'mgr.start', 'more').shift
+  }
+  expect(shift('youth', 22)).toBeGreaterThan(shift('balanced', 22)); expect(shift('balanced', 22)).toBeGreaterThan(shift('veteran', 22))
+  expect(shift('youth', 33)).toBe(shift('veteran', 33))   // 나이 든 선수는 코치 철학에 따라 달라지지 않는다
+})

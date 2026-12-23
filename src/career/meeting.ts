@@ -6,7 +6,7 @@ import { expectedPcts } from './manager-review'
 import { payrollRoom } from './market'
 import { teamStrength } from './offers'
 import { overall } from './overall'
-import { frontOf, type FrontStyle } from './staff'
+import { coachOf, frontOf, type CoachStyle, type FrontStyle } from './staff'
 import { clubKey, type World } from './world'
 
 /**
@@ -36,6 +36,7 @@ export type TeamState = {
   fatigue: number; hurt: number                      // 메이저 평균 피로, 부상자 비율
   payRatio: number; room: number
   style: FrontStyle; games: number
+  coach?: CoachStyle                                 // 그 구단 코치의 성향(체력·육성 안건에 쓴다)
 }
 const none = (by: Decider): Ruling => ({ state: 'none', by, policy: 'keep' })
 const LEAN: Partial<Record<FrontStyle, number>> = { winNow: 1, bigMarket: 0.5, rebuild: -1, develop: -0.5, smallMarket: -0.3 }
@@ -45,7 +46,8 @@ const clamp = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, x
 export function rule(s: TeamState): Rulings {
   const flow = s.recent === null ? 0 : s.recent - s.expect
   const luck = s.pct - s.pyth                      // 양수 = 득실에 비해 승수가 많다(운이 좋음)
-  const tired = s.fatigue >= 8 || s.hurt >= 0.08   // 메이저 평균 피로 8 이상(상위 15%쯤)이거나 부상자 8% 이상
+  const shift = s.coach?.intensity === 'hard' ? 1 : s.coach?.intensity === 'soft' ? -1 : 0   // 강훈련형 코치는 피로를 더 참고 유연형은 일찍 걱정한다
+  const tired = s.fatigue >= 8 + shift || s.hurt >= 0.08   // 메이저 평균 피로 8 이상(상위 15%쯤)이거나 부상자 8% 이상
   const weakSide = s.batZ <= s.armZ ? 'bats' : 'arms', weakZ = Math.min(s.batZ, s.armZ)
 
   const goal = s.expect >= 0.56 ? 'title' : s.expect >= 0.5 ? 'playoff' : s.expect >= 0.44 ? 'mid' : 'rebuild'
@@ -74,8 +76,8 @@ export function rule(s: TeamState): Rulings {
   const rebuild: Ruling = lean <= -1 ? { state: 'on', by: 'front', policy: 'longTerm' } : none('front')
 
   const tactics: Ruling = s.recent !== null && s.recent <= 0.4 ? { state: 'on', by: 'manager', policy: 'adjust', arg: weakSide } : none('manager')
-  const develop: Ruling = s.farm >= 33 || s.young >= 11 ? { state: 'on', by: 'coach+front', policy: 'push' } : none('coach+front')
-  const fatigue: Ruling = tired ? { state: 'on', by: 'manager+coach', policy: 'rest' } : none('manager+coach')
+  const develop: Ruling = s.farm >= 33 || s.young >= 11 ? { state: 'on', by: 'coach+front', policy: 'push', ...(s.coach && { arg: s.coach.focus }) } : none('coach+front')
+  const fatigue: Ruling = tired ? { state: 'on', by: 'manager+coach', policy: 'rest', ...(s.coach && { arg: s.coach.intensity }) } : none('manager+coach')
   const finance: Ruling = s.payRatio >= 1 ? { state: 'tight', by: 'front', policy: 'tighten' } : s.payRatio <= 0.8 ? { state: 'loose', by: 'front', policy: 'expand' } : none('front')
 
   return { goal: { state: goal, by: 'front', policy: goal }, slump, hot, balance, boost, generation, winNow, rebuild, tactics, develop, fatigue, finance }
@@ -109,7 +111,7 @@ export function teamStates(world: World, winter = false): Record<string, TeamSta
       runRank: rankOf(rs, id, true), raRank: rankOf(ra, id, false), batZ: bat[id], armZ: arm[id], weakPos: gaps[0] ?? null,
       coreAge: m.coreAge, young: m.young, farm: m.farm,
       fatigue: mlb.reduce((a, p) => a + world.status[p].fatigue, 0) / Math.max(1, mlb.length), hurt: mlb.filter(p => world.status[p].injury || world.status[p].il).length / Math.max(1, mlb.length),
-      payRatio: m.payRatio, room: payrollRoom(world, id), style: frontOf(world, id).style, games: now.w + now.l,
+      payRatio: m.payRatio, room: payrollRoom(world, id), style: frontOf(world, id).style, games: now.w + now.l, coach: coachOf(world, id).style,
     }
   }
   return out
