@@ -15,7 +15,7 @@ export function openAsk(ctx: Ctx, role: NpcRole): void {
   const show = (...nodes: (Node | null)[]) => body.replaceChildren(h('h3', {}, `${name}에게 요청`), ...nodes.filter((n): n is Node => n !== null))
   const again = h('div', { className: 'row' }, h('button', { type: 'button', onclick: () => list() }, '다른 요청'))
   const row = (a: Ask) => h('li', {}, h('button', { type: 'button', className: a.why ? 'off' : '', 'aria-disabled': String(!!a.why), onclick: () => { if (!a.why) void pick(a) } },
-    h('b', {}, a.label), a.why ? h('span', {}, a.why) : null))
+    h('b', {}, a.label), a.why ? h('span', {}, a.why) : a.hint ? h('span', { className: 'hint' }, a.hint) : null))
   const list = () => show(h('ul', { className: 'asks-list' }, ...asksFor(w, role).map(row)))
   const pick = async (a: Ask) => {
     let relineup = false
@@ -24,7 +24,8 @@ export function openAsk(ctx: Ctx, role: NpcRole): void {
       const r = await askNpc(w, ctx.router, a.id, a.arg)
       relineup = r.ok && LINEUP_ASKS.includes(a.id)
       show(h('p', { className: 'note' }, `요청: ${a.label}`), h('p', {}, `“${r.line}”`),
-        h('p', { className: r.ok ? 'event' : 'event loss' }, `${r.ok ? '수락' : '거절'}${r.effect ? ` · ${r.effect}` : ''}`), again)
+        h('p', { className: r.ok ? 'event' : 'event loss' }, `${r.ok ? '수락' : '거절'}${r.effect ? ` · ${r.effect}` : ''}`),
+        r.opinions ? h('p', { className: 'note' }, `의견 — ${r.opinions}`) : null, again)
     } catch (e) {
       show(h('p', { className: 'event loss' }, e instanceof Error ? e.message : '요청을 처리하지 못했습니다'), again)
     }
