@@ -5,6 +5,7 @@ import { easeSlump } from './streak'
 import { mentalOf } from './style'
 import { FIELD_POSITIONS } from './generate'
 import { ELIGIBLE_SKILL, type FieldPosition, type Player } from '../sim/types'
+import { pruneLearning } from './pitch-offer'
 import { POSITION_KO, TRAIN_PITCH_GAIN, TRAIN_SKILL_GAIN } from './rules'
 import { PITCH_INFO, repertoireOf, type PitchFamily, type PitchType } from '../sim/repertoire'
 import { addNews, clubKey, type Boost, type MyAction, type Rating, type World } from './world'
@@ -120,6 +121,7 @@ export function applyAction(world: World, a: MyAction): void {
   if (a.kind === 'pitching' && p.pitch) {
     const fam = a.family ?? mainFamily(p), rep = (p.repertoire ??= { ...repertoireOf(p) })
     for (const t of Object.keys(rep) as PitchType[]) if (PITCH_INFO[t].family === fam) rep[t] = Math.min(100, rep[t]! + TRAIN_PITCH_GAIN)
+    pruneLearning(world)
   }
   if (a.kind === 'fielding' && p.posSkill) {
     const targets = new Set<FieldPosition>(st.practice)

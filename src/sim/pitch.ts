@@ -1,5 +1,5 @@
 ﻿import type { Rng } from './rng'
-import { resolveContact, styleMods, type ContactLoc, type PaContext, type PaResult } from './pa'
+import { resolveContact, styleMods, type ContactLoc, type PaContext, type PaOutcome, type PaResult } from './pa'
 import { RATING_BETA } from './league'
 import { NEUTRAL } from './env'
 import type { BattedBallType, Quality } from './types'
@@ -99,7 +99,7 @@ function contactLoc(cell: number, ty: { gb: number; fb: number }): ContactLoc {
 }
 
 export type PitchKind = 'B' | 'C' | 'S' | 'F' | 'X' | 'H'   // 볼, 루킹 스트라이크, 헛스윙, 파울, 인플레이, 몸에 맞는 공
-export type PitchRec = { b: number; s: number; target: number; cell: number; mph: number; type: PitchType; kind: PitchKind }
+export type PitchRec = { b: number; s: number; target: number; cell: number; mph: number; type: PitchType; kind: PitchKind; res?: PaOutcome }
 export type PitchPa = PaResult & { balls: number; strikes: number; bunt?: true }
 /** 타석 도중에 일어나는 일(도루, 견제, 폭투 등)을 경기 쪽이 처리하는 자리. 'stop'이면 타석을 멈춘다(3아웃이나 끝내기) */
 export type PitchHooks = {
@@ -193,7 +193,7 @@ export function resolvePaPitches(ctx: PaContext, rng: Rng, log?: PitchRec[], hoo
     else if (kind === 'H') return { outcome: 'HBP', bbType: null, quality: null, pitches: n, balls: b, strikes: s }
     else if (kind === 'C' || kind === 'S') { if (++s === 3) return { outcome: 'K', bbType: null, quality: null, pitches: n, balls: b, strikes: s } }
     else if (kind === 'F') { if (s < 2) s++ }
-    else return { ...resolveContact(ctx, ms, rng, n, contactLoc(cell, ty)), balls: b, strikes: s }
-    if (n >= 30) return { ...resolveContact(ctx, ms, rng, n, contactLoc(cell, ty)), balls: b, strikes: s } // 파울이 끝없이 이어지는 일을 막는다
+    else { const rc = resolveContact(ctx, ms, rng, n, contactLoc(cell, ty)); if (log) log[log.length - 1].res = rc.outcome; return { ...rc, balls: b, strikes: s } }
+    if (n >= 30) { const rc = resolveContact(ctx, ms, rng, n, contactLoc(cell, ty)); if (log) log[log.length - 1].res = rc.outcome; return { ...rc, balls: b, strikes: s } } // 파울이 끝없이 이어지는 일을 막는다
   }
 }

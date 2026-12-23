@@ -5,6 +5,7 @@ import { recordTables } from '../records'
 import { tabBar, tabbed } from '../shell'
 import type { Ctx } from '../app'
 import { h, table } from '../dom'
+import { emptyPitchStat, pitchLine } from '../../career/pitch-stat'
 import { FAMILY_KO, PITCH_INFO, repertoireOf, type PitchType } from '../../sim/repertoire'
 
 // 화면을 다시 그려도 고른 탭과 펼친 상태가 남는다
@@ -46,7 +47,10 @@ function ratingsPane({ world }: Ctx): HTMLElement[] {
   const w = world!, form = formLevel(w)
   return [
     h('h3', {}, '능력치'), table(['능력치', '값', '지난 시즌 대비', '입단 대비', '다음 1점'], ratingRows(w)),
-    ...(w.players[w.me.playerId].position === 'P' ? [h('h3', {}, '구종'), table(['구종', '계열', '숙련도'], Object.entries(repertoireOf(w.players[w.me.playerId])).sort((a, b) => b[1] - a[1]).map(([t, v]) => [PITCH_INFO[t as PitchType].nameKo, FAMILY_KO[PITCH_INFO[t as PitchType].family], v]))] : []),
+    ...(w.players[w.me.playerId].position === 'P' ? [h('h3', {}, '구종'), table(['구종', '계열', '숙련도', '투구', '피안타율', '헛스윙률'], Object.entries(repertoireOf(w.players[w.me.playerId])).sort((a, b) => b[1] - a[1]).map(([t, v]) => {
+      const l = pitchLine(w.me.pitchStat?.[t as PitchType] ?? emptyPitchStat())
+      return [PITCH_INFO[t as PitchType].nameKo + ((w.me.learning ?? []).includes(t as PitchType) ? ' (익히는 중)' : ''), FAMILY_KO[PITCH_INFO[t as PitchType].family], Math.floor(v), l.n, l.avg === null ? '-' : l.avg.toFixed(3).slice(1), l.whiff === null ? '-' : `${Math.round(l.whiff * 100)}%`]
+    }))] : []),
     h('h3', {}, '선수 특징'), table(['항목', '내용'], [
       ['경기력', h('span', { className: `form-chip ${form.tone}` }, form.label)],
       ...roleChips(shownRole(w) ?? {}).map(c => [c.title, h('span', { className: `form-chip ${c.tone}` }, c.label)]),

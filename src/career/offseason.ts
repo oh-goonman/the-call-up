@@ -21,7 +21,9 @@ import { forceRetire, growWeek, growWorld, releaseAged } from './growth'
 import { seasonScore } from './perf'
 import { overall } from './overall'
 import { acceptCandidate, declineCandidate, positionCandidates } from './positions'
-import { clubLog, stintLog } from './form'
+import { absDay, clubLog, stintLog } from './form'
+import { evolveRepertoires, pitchCandidate, pitchOfferLine } from './pitch-offer'
+import { rollPitchStat } from './pitch-stat'
 import { buildSideFrom, rotationOf } from './lineup'
 import { myPenRole } from './pen'
 import { moveOf } from './front-move'
@@ -310,6 +312,7 @@ export function rebalanceOrg(world: World, teamId: string, fixed?: { mlb: string
 
 function startNextSeason(world: World): void {
   const rng = worldRng(world)
+  rollPitchStat(world); evolveRepertoires(world) // 구종 성적은 절반만 남기고, AI 투수의 구종을 한 해치 바꾼다
   world.year++; world.dayIndex = 0; world.phase = 'season'; world.offseasonWeek = 0
   world.scheduleSeed = Math.floor(rng.next() * 2 ** 32) >>> 0
   world.calendar = 3
@@ -465,6 +468,10 @@ async function weekWinter(world: World, decisions: Decisions, note: Note, events
   if (candidates.length) {
     const r = await decisions.positionAdvice({ player: p, candidates })
     if (r.pick) { world.me.pendingOffer = r.pick; remember(world, 'manager', '포지션 변경·확대를 권함'); note('positionOffer', r.line || '감독이 포지션 변경을 권합니다') }
+  }
+  if (p.position === 'P' && !world.me.pendingPitch) { // 비시즌에는 간격 없이 한 번 권한다
+    const c = pitchCandidate(world)
+    if (c) { world.me.pendingPitch = c; world.me.pitchOfferedAt = absDay(world); remember(world, 'coach', '구종 습득·포기를 권함'); note('pitchOffer', pitchOfferLine(c), 'coach') }
   }
   market(world, week)
   const signed = runIntlSigning(world).filter(x => x.teamId === world.me.teamId).length

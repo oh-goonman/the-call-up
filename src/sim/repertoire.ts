@@ -87,7 +87,7 @@ export function repertoireOf(p: Pick<Player, 'repertoire' | 'pitchStyles'>): Rep
 }
 
 /** 구종별 부상 배수(던질수록 몸에 무리): 브레이킹볼 1.15, 스플리터·포크 1.1. 숙련도로 가중한 평균 */
-const INJURY: Partial<Record<PitchType, number>> = { slider: 1.15, curve: 1.15, sweeper: 1.15, splitter: 1.1, fork: 1.1 }
+export const INJURY: Partial<Record<PitchType, number>> = { slider: 1.15, curve: 1.15, sweeper: 1.15, splitter: 1.1, fork: 1.1 }
 export function injuryMult(p: Pick<Player, 'repertoire' | 'pitchStyles'>): number {
   const r = repertoireOf(p); let w = 0, v = 0
   for (const t of Object.keys(r) as PitchType[]) { w += r[t]!; v += r[t]! * (INJURY[t] ?? 1) }

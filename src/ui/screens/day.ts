@@ -164,7 +164,7 @@ function itemPanel(ctx: Ctx, a: Agenda, item: AgendaItem): HTMLElement {
       case 'announce': if (item.ref === 'invite') return [button('참가', () => ctx.intl(true), 'secondary'), button('거절', () => ctx.intl(false))]
         return [answer('확인', 'ok', 'secondary')]
       case 'chat': return TOPICS[chat!.topic].options(w, chat!).map(o => h('button', { className: 'opt', 'data-opt': o.id, disabled: busy, onclick: () => ctx.resolve(item.id, o.id) }, o.label))
-      case 'position': case 'consent': case 'trade': return [answer('수락', 'yes', 'secondary'), answer('거절', 'no')]
+      case 'position': case 'pitchOffer': case 'consent': case 'trade': return [answer('수락', 'yes', 'secondary'), answer('거절', 'no')]
       case 'choice': return [answer(choice!.yes, 'yes', 'secondary'), answer('거절', 'no'), answer('나중에', 'later')]
       // 시즌 중 FA의 기한 마지막 날에는 넘길 수 없다
       case 'talk': return [mustDecide(w) ? null : answer('나중에', 'later')]

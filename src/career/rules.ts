@@ -48,7 +48,9 @@ export const ROTATION_SIZE = 5
 export const POSITION_KO: Record<Exclude<Position, 'P'>, string> = {
   C: '포수', '1B': '1루수', '2B': '2루수', '3B': '3루수', SS: '유격수', LF: '좌익수', CF: '중견수', RF: '우익수', DH: '지명타자',
 }
-export const POSITION_OFFER_GAP = 45 // 시즌 중 감독의 포지션 권유 간격(일)
+export const POSITION_OFFER_GAP = 30 // 시즌 중 감독의 포지션 권유 간격(일)
+export const LEARN_MAX = 2, LEARN_DONE = 45, LEARN_BASE = 20, LEARN_SIMILAR = 0.4  // 동시에 익히는 구종 수, 다 익힌 것으로 보는 숙련도, 새 구종 시작 숙련도(20 + 같은 계열 최고의 40%)
+export const PITCH_OFFER_GAP = 30 // 시즌 중 코치의 구종 제안 간격(일)
 export const CONVERT_SKILL = 40      // 포지션을 바꿨을 때의 시작 숙련도
 export const ABANDONED_SKILL = 60    // 포지션을 바꿔 버린 자리는 이 값까지 낮아진다(훈련·선발에서 빠짐)
 export const EXPAND_START_CAP = 60   // 확대는 가까운 자리라도 이 값부터 익힌다

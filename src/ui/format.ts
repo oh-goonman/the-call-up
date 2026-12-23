@@ -283,7 +283,7 @@ export const fastNotices = (world: World, before: ReadonlySet<NewsItem>, events:
 
 export const STOP_KO: Record<CareerEvent['kind'] | 'done', string> = {
   injury: '부상', recovered: '부상 회복', promotion: '승격', demotion: '강등', dfa: '40인에서 제외(DFA)', trade: '이적', allstar: '올스타 선정', postseason: '포스트시즌 진출',
-  phase: '시즌 단계 변경', positionOffer: '포지션 제안', consent: '동의 요청', retired: '은퇴', news: '소식', npc: 'NPC 대사', offer: '계약 제안', usage: '기용', chat: '대화', done: '요청한 만큼 진행했습니다',
+  phase: '시즌 단계 변경', positionOffer: '포지션 제안', pitchOffer: '구종 제안', consent: '동의 요청', retired: '은퇴', news: '소식', npc: 'NPC 대사', offer: '계약 제안', usage: '기용', chat: '대화', done: '요청한 만큼 진행했습니다',
 }
 
 export type RosterRow = { id: string; name: string; position: string; age: number; level: string; status: '현역' | 'IL' | '40인(마이너)'; serviceYears: number; optionsLeft: number }
