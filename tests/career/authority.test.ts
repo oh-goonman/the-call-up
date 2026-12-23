@@ -68,7 +68,7 @@ test('D-2b·c: 훈련은 감독·분석·프런트, 트레이드·연장은 감�
   const roles = (duty: Duty, arg?: string) => opinionsFor(w, duty, 'more', arg).opinions.map(o => o.role)
   expect(roles('trade')).toEqual(['manager', 'coach', 'analyst']); expect(roles('renew')).toEqual(['manager', 'coach', 'analyst'])
   expect(roles('training', 'batting')).toEqual(['manager', 'analyst']) // 프런트 △는 육성 계획이 있을 때만
-  w.me.role = { ...(w.me.role as never), plan: 'develop' } as never
+  w.me.role = { ...(w.me.role ?? {}), plan: 'develop' } as never
   expect(roles('training', 'batting')).toEqual(['manager', 'front', 'analyst'])
   st.fatigue = 80
   expect(opinionsFor(w, 'training', 'more', 'batting').opinions.find(o => o.role === 'manager')!.stance).toBeLessThan(0) // 피로가 높으면 훈련이 부담
