@@ -155,3 +155,13 @@ export function declineCandidate(world: World): void {
     addNews(world, '감독이 당분간 선발에서 자주 빼겠다고 합니다', 'mine', false, { ...fromRole(world, 'manager'), bio: '' })
   }
 }
+
+/** 포지션 권유의 근거 문단: 권하게 된 사정과 그 자리의 숙련도. 같은 틀로 쓰므로 사정이 달라도 문장 구조는 같다 */
+export function positionReason(world: World, c: PositionCandidate): string {
+  const p = world.players[world.me.playerId], to = POSITION_KO[c.position], skill = p.posSkill?.[c.position] ?? 0
+  const mates = world.clubs[clubOf(world, p.id)].map(id => world.players[id]).filter(q => q.id !== p.id && q.position !== 'P')
+  const why = c.reason === 'blocked' ? `${POSITION_KO[p.position as FieldPosition]}에는 평가가 더 높은 선수가 있습니다.`
+    : c.reason === 'misfit' ? (p.position === 'SS' ? `송구 능력치는 ${p.bat.arm}입니다.` : p.position === 'C' ? `수비 능력치는 ${p.bat.fielding}입니다.` : `주력 능력치는 ${p.bat.speed}입니다.`)
+    : `이 팀에는 ${to}를 맡을 수 있는 선수가 ${mates.filter(q => (q.posSkill?.[c.position] ?? 0) >= ELIGIBLE_SKILL).length}명뿐입니다.`
+  return `${why} ${skill < ELIGIBLE_SKILL ? '다만 ' : ''}${to} 숙련도는 ${skill}${skill < ELIGIBLE_SKILL ? '으로 아직 경기에서 맡을 수준은 아닙니다' : '입니다'}.`
+}

@@ -43,7 +43,7 @@ export type MyGameReport = {
   bat: BattingLine | null; pitch: PitchingLine | null
 } & MySpot
 /** 내 선수의 선발 여부, 타순(1~9), 투수 보직, 경기 전 부상·IL 여부 */
-type MySpot = { started: boolean; slot: number | null; pos?: FieldPosition | 'DH'; role: 'SP' | 'RP' | null; unavailable: boolean }
+type MySpot = { started: boolean; slot: number | null; pos?: FieldPosition | 'DH'; role: 'SP' | 'RP' | null; unavailable: boolean; vs?: 'L' | 'R' }   // vs: 상대 선발 투수의 손
 export type DayReport = { dayIndex: number; games: number; postponed: number; myGame: MyGameReport | null; myGame2?: MyGameReport; myInjury: InjurySpec | null; myRecovered: boolean }
 
 const sidePlayers = (s: TeamGameSide) => [...s.lineup.map(x => x.player), ...s.bench, s.startingPitcher, ...s.bullpen]
@@ -136,11 +136,11 @@ export function afterGame(world: World, result: GameResult, starterPitchers: Set
 }
 
 /** 그 경기에서 내 선수의 자리. unavailable은 경기 전에 본 값을 받는다(경기 중에 다칠 수 있다). */
-export function mySpot(world: World, side: TeamGameSide, result: GameResult, unavailable: boolean): MySpot {
+export function mySpot(world: World, side: TeamGameSide, result: GameResult, unavailable: boolean, foe?: TeamGameSide): MySpot {
   const id = world.me.playerId
   const i = side.lineup.findIndex(s => s.player.id === id), sp = side.startingPitcher.id === id
   return {
-    started: i >= 0 || sp, slot: i >= 0 ? i + 1 : null, ...(i >= 0 && { pos: side.lineup[i].position }), unavailable,
+    started: i >= 0 || sp, slot: i >= 0 ? i + 1 : null, ...(i >= 0 && { pos: side.lineup[i].position }), unavailable, ...(foe && i >= 0 && { vs: foe.startingPitcher.throws }),
     role: world.players[id].position !== 'P' ? null : sp ? 'SP' : id in result.pitching ? 'RP' : null,
   }
 }
@@ -215,7 +215,7 @@ export function playScheduledGame(world: World, g: ScheduledGame, day: number, o
     for (const [id, k] of [[result.winnerId, 'w'], [result.loserId, 'l']] as const) if (id && !(id in result.pitching) && world.players[id]) lineOf(world, id).pitch[k]++
   afterGame(world, result, starterPitchers, day, rng)
   if (result.great.includes(world.me.playerId)) addNews(world, '호수비를 펼쳤습니다')
-  const mine = mySpot(world, g.home === world.me.teamId ? home : away, result, unavailable)
+  const mine = mySpot(world, g.home === world.me.teamId ? home : away, result, unavailable, g.home === world.me.teamId ? away : home)
   // 선발로 선 자리는 뛰면서 익는다. 이어하기 경기는 이미 센 것이라 뺀다
   if (mine.pos && mine.pos !== 'DH' && !g.resume && (world.players[world.me.playerId].posSkill?.[mine.pos] ?? GAME_SKILL_CAP) < GAME_SKILL_CAP) gainPosSkill(world, mine.pos, GAME_SKILL_GAIN)
   return { result, weather, mine }

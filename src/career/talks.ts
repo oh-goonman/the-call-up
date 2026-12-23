@@ -1,3 +1,4 @@
+import { usageReason } from './manager-reason'
 import { npcOf } from '../npc/state'
 import { autoAnswer, chatGone, isCool, queueChat, TOPICS, type Chat, type TopicId } from './chat'
 import { RATING_KO } from './decisions'
@@ -17,6 +18,7 @@ import { ELIGIBLE_SKILL, type FieldPosition } from '../sim/types'
 export type Pending = { topic: TopicId; facts: string; ctx?: Chat['ctx'] } & ({ sev: number } | { p: number })
 
 const ROLE = { SP: '선발', RP: '불펜' }
+const joinFacts = (...parts: string[]): string => parts.filter(Boolean).join(' ')
 const avgText = (x: number) => x.toFixed(3).replace(/^0/, '')
 
 /** 오늘 경기에서 선발에서 빠졌거나 타순·보직이 바뀌었는지. 내가 고른 조정과 거기서 돌아온 것은 말하지 않는다 */
@@ -29,7 +31,7 @@ function usageTalk(world: World, today: GameEntry[], day: number, pre = false): 
     const last = before.filter(e => e.role).at(-1)
     const oldRole = last?.role, newRole = today.flatMap(e => e.role ?? []).at(-1)
     if (moved || last?.moved || !oldRole || !newRole || oldRole === newRole) return null
-    return { topic: 'usage.slot', facts: `보직이 ${ROLE[oldRole]}에서 ${ROLE[newRole]}으로 바뀌었습니다.`, ctx: { oldRole, newRole }, sev }
+    return { topic: 'usage.slot', facts: joinFacts(`보직이 ${ROLE[oldRole]}에서 ${ROLE[newRole]}으로 바뀌었습니다.`, usageReason(world, today.at(-1)!, newRole === 'RP' ? 'down' : 'up')), ctx: { oldRole, newRole }, sev }
   }
   if (!today.some(e => e.started)) {
     if (today.some(e => e.sat)) return null
@@ -37,12 +39,12 @@ function usageTalk(world: World, today: GameEntry[], day: number, pre = false): 
     const recent = startedRecently(world, of, day), run = benchStreak(world) + (pre ? today.length : 0)
     const facts = recent >= starts ? `최근 ${of}경기 중 ${recent}경기 선발이었는데 오늘은 선발에서 빠졌습니다.`
       : run >= streak && run - today.length < streak ? `${run}경기 연속 선발에서 빠졌습니다.` : null
-    return facts ? { topic: 'usage.bench', facts, sev } : null
+    return facts ? { topic: 'usage.bench', facts: joinFacts(facts, usageReason(world, today.at(-1)!, 'down')), sev } : null
   }
   const last = before.filter(e => e.started).at(-1)
   const oldSlot = last?.slot, newSlot = today.flatMap(e => (e.started ? e.slot ?? [] : [])).at(-1)
   if (moved || last?.moved || oldSlot == null || newSlot === undefined || Math.abs(newSlot - oldSlot) < TALK.slotMove) return null
-  return { topic: 'usage.slot', facts: `타순이 ${oldSlot}번에서 ${newSlot}번으로 바뀌었습니다.`, ctx: { oldSlot, newSlot }, sev }
+  return { topic: 'usage.slot', facts: joinFacts(`타순이 ${oldSlot}번에서 ${newSlot}번으로 바뀌었습니다.`, usageReason(world, today.at(-1)!, newSlot > oldSlot ? 'down' : 'up')), ctx: { oldSlot, newSlot }, sev }
 }
 
 /** 부상·IL이 아니고 오늘 경기 기록이 있다 */

@@ -140,6 +140,7 @@ export type GameEntry = {
   out?: true                              // 부상·IL 결장. 일정 화면에 점수만 남기고 기용 판단에서는 뺀다
   y: number; d: number; club: ClubKey; played: boolean; started: boolean; slot: number | null; role: 'SP' | 'RP' | null
   pos?: FieldPosition | 'DH'               // 선발 타자의 수비 위치(예전 기록에는 없음)
+  vs?: 'L' | 'R'                           // 선발 타자가 상대한 선발 투수의 손
   score?: [number, number]                 // 내 팀, 상대 점수(예전 기록·일시정지 경기에는 없음)
   bat: BattingLine | null; pitch: PitchingLine | null
 }
