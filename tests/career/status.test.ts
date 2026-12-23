@@ -29,10 +29,32 @@ test('부상 이름은 투수·타자와 시점에 맞게 나온다', () => {
     for (let i = 0; i < 4000; i++) seen.add(rollInjury(r, { pitcher, pitches: 100, fatigue: 100, risk: 1000, moment })!.name)
     return seen
   }
-  expect(new Set([...names(true), ...names(false)]).size).toBe(29)
+  expect(new Set([...names(true), ...names(false)]).size).toBe(30)
   expect(names(true).has('유구골 골절')).toBe(false)
   expect(names(false).has('팔꿈치 인대 파열')).toBe(false)
   expect(names(false, 'training').has('사구 타박상')).toBe(false)
   expect(names(false, 'after').has('뇌진탕')).toBe(false)
   expect(names(false, 'game').has('사구 타박상')).toBe(true)
+})
+
+import { PART_KO, causeNoun, howText, injuryLabel } from '../../src/career/injury-cause'
+const rolls = (o: Parameters<typeof rollInjury>[1], n = 4000) => { const r = createRng(7), out: NonNullable<ReturnType<typeof rollInjury>>[] = []; for (let i = 0; i < n * 20 && out.length < n; i++) { const s = rollInjury(r, { ...o, risk: 30 }); if (s) out.push(s) } return out }
+test('부상에는 부위와 원인이 붙고 원인에 맞는 부상이 뽑힌다', () => {
+  const pit = rolls({ pitcher: true, pitches: 500, fatigue: 50, moment: 'after', causes: [['pitch:slider', 1]] })
+  expect(pit.every(s => s.cause === 'pitch:slider' && s.part)).toBe(true)
+  expect(pit.filter(s => s.part === 'elbow' || s.part === 'forearm').length).toBeGreaterThan(pit.filter(s => s.part === 'hand').length)   // 슬라이더는 팔꿈치·전완 쪽
+  const hbp = rolls({ pitcher: false, pitches: 0, fatigue: 50, moment: 'game', causes: [['hbp', 1]] })
+  expect(hbp.every(s => s.cause === 'hbp' || s.cause === 'load')).toBe(true)
+  expect(hbp.some(s => s.name === '사구 타박상')).toBe(true)
+  expect(hbp.every(s => !['팔꿈치 염증', '손가락 물집'].includes(s.name)))   // 타자에게 투수 부상은 없다
+})
+test('원인에 맞는 부상이 없으면 피로·누적으로 본다', () => {
+  const s = rolls({ pitcher: true, pitches: 500, fatigue: 50, moment: 'training', causes: [['hbp', 1]] }, 200)
+  expect(s.every(x => x.cause === 'load')).toBe(true)
+})
+test('부상 설명과 이력 이름', () => {
+  expect(howText('5회', 'pitch:slider')).toBe('5회 슬라이더 투구 중')
+  expect(howText('경기 후', 'slide')).toBe('경기 후 검진(슬라이딩)')
+  expect(injuryLabel({ name: '팔꿈치 염증', part: 'elbow', cause: 'pitch:four' })).toBe(`팔꿈치 염증 (${PART_KO.elbow} · ${causeNoun('pitch:four')})`)
+  expect(injuryLabel({ name: '예전 부상' })).toBe('예전 부상')
 })
