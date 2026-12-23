@@ -101,7 +101,7 @@ export function resolveContact(ctx: PaContext, ms: ReturnType<typeof styleMods>,
   if (ctx.pitcher.pitchStyles!.s1 === 'funky' && ctx.timesFaced >= 3) weakMult = (weakMult / 1.2) * 1.05
   let hardMult = mult('hard')
   if (ctx.batter.batStyles.s2 === 'guess' && ctx.guessTarget) hardMult *= ctx.guessTarget === ctx.pitcher.pitchStyles!.s1 ? 1.25 : 0.92
-  if (ctx.pitcher.pitchStyles!.s5 === 'offspeed' && ctx.timesFaced >= 3) hardMult *= 0.92
+  if (ctx.pitcher.pitchStyles!.s5 === 'arsenal' && ctx.timesFaced >= 3) hardMult *= 0.92
   const q = LEAGUE.quality
   const quality = draw(rng, {
     weak: (q.weak / edge) * weakMult * (loc?.qualityMult.weak ?? 1), medium: q.medium * (loc?.qualityMult.medium ?? 1), hard: q.hard * edge * hardMult * (loc?.qualityMult.hard ?? 1), barrel: q.barrel * edge * hardMult * (loc?.qualityMult.barrel ?? 1),

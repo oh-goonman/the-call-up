@@ -55,7 +55,7 @@ export const PITCH_PARAMS = {
   sameHand: { breaking: 1.2, offspeed: 0.75 }, oppHand: { breaking: 0.85, offspeed: 1.3 }, fourBonus: 1.5,
   // 숙련도: 위력 배수 = profFloor + (1 − profFloor) × min(숙련도, 70) / 70, 사용 비중에는 숙련도/70(최대 1.15)을 곱한다
   profFloor: 0.7, typeMix: 0.5,
-  contactShift: 0.96, chaseScale: 1, foulScale: 1.6307, hbp: 0.004268, eyeChase: 1.2, eyeContact: -0.5, calledCommand: 0.1, contactBeta: 2.4, pitchBeta: 3.6,
+  contactShift: 1.0, chaseScale: 1, foulScale: 1.6307, hbp: 0.004268, eyeChase: 1.2, eyeContact: -0.5, calledCommand: 0.1, contactBeta: 2.4, pitchBeta: 3.6,
   // 높이: 위(0)에서 아래(4)로. 낮은 칸은 땅볼, 높은 칸은 뜬공·팝업
   height: [0.35, 0.18, 0, -0.18, -0.35],
   typeScale: { GB: 0.965, LD: 1.0014, FB: 1.03, PU: 0.9846 } as Record<BattedBallType, number>,
@@ -63,7 +63,7 @@ export const PITCH_PARAMS = {
     heart: { weak: 0.55, medium: 0.85, hard: 1.7, barrel: 2.6 }, edge: { weak: 1.05, medium: 1.05, hard: 0.95, barrel: 0.8 },
     ring: { weak: 1.5, medium: 1, hard: 0.65, barrel: 0.35 }, waste: { weak: 1.6, medium: 1, hard: 0.6, barrel: 0.3 }, off: { weak: 1.6, medium: 1, hard: 0.6, barrel: 0.3 },
   } as Record<CellClass, Record<Quality, number>>,
-  qualityScale: { weak: 1.1249, medium: 1.068, hard: 0.90, barrel: 0.76 } as Record<Quality, number>,
+  qualityScale: { weak: 1.1249, medium: 1.068, hard: 0.89, barrel: 0.71 } as Record<Quality, number>,
 }
 const P = PITCH_PARAMS
 
@@ -140,13 +140,16 @@ export function resolvePaPitches(ctx: PaContext, rng: Rng, log?: PitchRec[], hoo
   }
   const pw = new Map(kinds.map(t => [t, power(t)] as const))
   const baseShift = P.contactShift - u[0] + P.eyeContact * (bat('eye') - 50) / 50 + RATING_BETA * (P.contactBeta * (bat('contact') - 50)) / 50
+  const arsenal = ctx.pitcher.pitchStyles?.s5 === 'arsenal' // 팔색조는 구종을 고르게 쓴다(사용 비중의 제곱근)
   let b = 0, s = 0, n = 0
   for (;;) {
     if (hooks?.before?.(b, s, n + 1) === 'stop') return { stopped: true, pitches: n }
     n++
     // ⓪ 구종: 계열 비중 × 계열 안의 숙련도(포심 가산)
     const col = s === 2 ? 2 : b > s ? 1 : 0
-    let tot = 0; const wt = kinds.map(t => { const f = PITCH_INFO[t].family; let w = P.use[f][col] * (f === 'fastball' ? 1 : sameHand ? P.sameHand[f] : P.oppHand[f]) * Math.min(1.15, rep[t]! / 70) * (t === 'four' ? P.fourBonus : 1); tot += w; return w })
+    const raw = kinds.map(t => Math.min(1.15, rep[t]! / 70) * (t === 'four' ? P.fourBonus : 1)), fam = { fastball: 0, breaking: 0, offspeed: 0 }, top = { fastball: 0, breaking: 0, offspeed: 0 }
+    kinds.forEach((t, i) => { const f = PITCH_INFO[t].family; fam[f] += raw[i]; top[f] = Math.max(top[f], Math.min(1.15, rep[t]! / 70)) })
+    let tot = 0; const wt = kinds.map((t, i) => { const f = PITCH_INFO[t].family; const w = P.use[f][col] * (f === 'fastball' ? 1 : sameHand ? P.sameHand[f] : P.oppHand[f]) * top[f] * raw[i] / fam[f]; const v = arsenal ? Math.sqrt(w) : w; tot += v; return v })
     let pick = rng.next() * tot, ti = 0
     while (ti < kinds.length - 1 && pick >= wt[ti]) { pick -= wt[ti]; ti++ }
     const type = kinds[ti], ty = P.types[type]

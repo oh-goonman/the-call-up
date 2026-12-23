@@ -1,9 +1,14 @@
 import { expect, test } from 'vitest'
 import { createRng } from '../../src/sim/rng'
 import { PITCH_INFO, PROF, randomRepertoire, repertoireProblem, buildRepertoire, REPERTOIRE_SIZE, type PitchType } from '../../src/sim/repertoire'
+import { resolvePaPitches, type PitchRec } from '../../src/sim/pitch'
+import { PITCHER_STYLES } from '../../src/sim/styles'
+import { injuryMult } from '../../src/sim/repertoire'
+import { indoor, styledBatter, styledPitcher } from './fixtures'
 import { createMyPlayer } from '../../src/career/generate'
 import { newWorld } from '../career/fixtures'
 
+const paCtx = () => ({ batter: styledBatter('gap'), pitcher: styledPitcher('command'), defenseFielding: 50, weather: indoor, clutch: false, timesFaced: 1, guessTarget: null, postseason: false })
 const S5 = ['fastball', 'breaking', 'offspeed', 'arsenal'] as const
 const fam = (t: string) => PITCH_INFO[t as PitchType].family
 
@@ -30,4 +35,19 @@ test('내 선수: 고른 구종 검증과 숙련도 부여, 생성된 선수에�
   expect(buildRepertoire(['four', 'two', 'slider', 'curve', 'change'], 'arsenal').two).toBe(PROF.arsenal)
   const pit = Object.values(newWorld(3).players).filter(p => p.position === 'P')
   expect(pit.every(p => p.repertoire && Object.keys(p.repertoire).some(t => fam(t) === 'fastball'))).toBe(true)
+})
+
+test('5축: 확률 보정 없이 구종 구성이 성향을 만든다 — 팔색조는 고르게, 브레이킹 계열은 부상 배수가 크다', () => {
+  const fast = { four: 80, two: 45, change: 45 }, brk = { four: 45, slider: 80, curve: 45 }
+  expect(injuryMult({ repertoire: fast, pitchStyles: null })).toBeLessThan(injuryMult({ repertoire: brk, pitchStyles: null }))
+  expect(injuryMult({ repertoire: { four: 80 }, pitchStyles: null })).toBe(1)
+  const share = (s5: 'fastball' | 'arsenal', rep: Record<string, number>) => {
+    const ctx = { ...paCtx(), pitcher: { ...paCtx().pitcher, repertoire: rep, pitchStyles: { s1: 'power', s2: 'aggressive', s3: 'strikeout', s5 } as never } }
+    const log: PitchRec[] = [], r = createRng(5)
+    for (let i = 0; i < 4000; i++) resolvePaPitches(ctx, r, log)
+    return Object.keys(rep).map(t => log.filter(x => x.type === t).length / log.length)
+  }
+  const rep = { four: 65, two: 65, slider: 65, curve: 65, change: 65 }
+  expect(Math.max(...share('arsenal', rep)) - Math.min(...share('arsenal', rep))).toBeLessThan(Math.max(...share('fastball', rep)) - Math.min(...share('fastball', rep)))
+  expect(PITCHER_STYLES.s5.breaking.pa).toBeUndefined()
 })

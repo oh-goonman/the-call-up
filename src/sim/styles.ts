@@ -93,9 +93,9 @@ export const PITCHER_STYLES: Table<PitcherStyles> = {
     calculated: { nameKo: '계산형', descKo: '실점을 줄이는 길을 따져 가며 던집니다', originalKo: '최소 실점·계산적 승부형', clutch: { bb: 1.1, hr: 0.9, hard: 0.95 } },
   },
   s5: {
-    fastball: { nameKo: '패스트볼 계열', descKo: '직구와 그 변형을 주무기로 삼습니다', originalKo: '삼진↑ · 피홈런↑', pa: { k: 1.07, hr: 1.12 } },
-    breaking: { nameKo: '브레이킹볼 계열', descKo: '슬라이더·커브 같은 휘는 공을 주무기로 삼습니다', originalKo: '승부처 삼진↑ · 볼넷과 부상↑', pa: { bb: 1.11 }, clutch: { k: 1.12 }, injury: 1.15 },
-    offspeed: { nameKo: '오프스피드 계열', descKo: '체인지업 같은 느린 공을 주무기로 삼습니다', originalKo: '빗맞은 타구↑ 타순이 돌아도 강함 · 삼진↓', pa: { weak: 1.12, k: 0.93 } },
+    fastball: { nameKo: '패스트볼 계열', descKo: '직구와 그 변형을 주무기로 삼습니다', originalKo: '패스트볼류가 주무기 · 직구 비중↑' },
+    breaking: { nameKo: '브레이킹볼 계열', descKo: '슬라이더·커브 같은 휘는 공을 주무기로 삼습니다', originalKo: '브레이킹볼이 주무기 · 결정구로 삼진↑ · 부상↑' },
+    offspeed: { nameKo: '오프스피드 계열', descKo: '체인지업 같은 느린 공을 주무기로 삼습니다', originalKo: '오프스피드가 주무기 · 땅볼·빗맞은 타구↑ · 반대 손 타자에 강함' },
     arsenal: { nameKo: '팔색조', descKo: '많은 구종을 고르게 던져 타자가 노릴 공을 좁히지 못하게 합니다', originalKo: '구종 5~7개 · 고른 사용 · 타순이 돌아도 강함' },
   },
 }

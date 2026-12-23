@@ -14,6 +14,7 @@ import { createRng, hashSeed, type Rng } from '../sim/rng'
 import { applyManagerCall, buildSide, keepLineup, preparedForB2b, restoreSide, type ManagerCall, type SideSnapshot } from './lineup'
 import { injuryRisk } from './medical'
 import { PITCHER_STYLES } from '../sim/styles'
+import { injuryMult } from '../sim/repertoire'
 import { MINOR_DOUBLEHEADER_INNINGS, SEPTEMBER, TRAVEL_FATIGUE, TRAVEL_MIN_HOURS } from './rules'
 import { levelBaselines } from './metrics'
 import { bigGameBoost } from './big-game'
@@ -63,7 +64,7 @@ function addSplit(world: World, splits: SeasonLine[], level: Level, result: Game
 /** 다칠 확률의 배수: 내 선수의 몸 상태와 투구 스타일 */
 function riskOf(world: World, id: string, day: number, pitching: boolean): number {
   const styles = pitching ? world.players[id].pitchStyles : undefined
-  return (id === world.me.playerId ? injuryRisk(world, day) : 1) * ((styles?.s5 && PITCHER_STYLES.s5[styles.s5].injury) || 1) * ((styles && PITCHER_STYLES.s1[styles.s1].injury) || 1)
+  return (id === world.me.playerId ? injuryRisk(world, day) : 1) * (pitching ? injuryMult(world.players[id]) : 1) * ((styles && PITCHER_STYLES.s1[styles.s1].injury) || 1)
 }
 
 /** 다치지 않은 선수에게 부상을 굴려 붙인다. 다쳤으면 true */
