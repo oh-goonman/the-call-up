@@ -6,7 +6,7 @@ import { isObj } from '../util'
 import { buildRequest } from './prompts'
 import type { NpcRole } from './state'
 
-const TASK: Record<NpcRole, TaskKind> = { manager: 'manager', coach: 'manager', front: 'front', medical: 'medical', media: 'media', agent: 'front' }
+const TASK: Record<NpcRole, TaskKind> = { manager: 'manager', coach: 'manager', front: 'front', medical: 'medical', media: 'media', agent: 'front', analyst: 'manager' }
 
 const schema = (n: number): JsonSchema => ({ type: 'object', properties: { index: { type: 'integer', minimum: 0, maximum: n - 1 } }, required: ['index'] })
 const parse = (n: number) => (raw: unknown): { index: number } | null =>

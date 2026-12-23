@@ -2,6 +2,7 @@ import type { PitchFamily, PitchType } from '../sim/repertoire'
 import type { PitchOffer } from './pitch-offer'
 import type { PitchStat } from './pitch-stat'
 import type { XRec } from './slump'
+import type { ScoutStore } from './scout'
 import type { RoleState, Plan, Role, Why } from './role'
 import type { Goal } from './goal'
 import type { AflRecord, AflState } from './afl'
@@ -171,6 +172,7 @@ export type MyState = {
   routine: { gameDay: MyAction; offDay: MyAction }
   pendingOffer: PositionCandidate | null   // 감독이 권한 포지션 제안
   posOfferedAt?: number                    // 시즌 중 마지막 포지션 권유(absDay)
+  scout?: ScoutStore                       // 전력분석팀이 쌓는 내 선수의 타석·투구 기록(최근 3시즌 상세, 이전은 집계)
   xlog?: XRec[]                            // 내 선수가 관련된 타석의 결과와 기대 결과(부진 진단용, 최근 150타석)
   diagAt?: number                          // 마지막 부진 진단(absDay)
   pendingPitch?: PitchOffer | null         // 코치가 권한 구종 습득·포기

@@ -192,7 +192,7 @@ export function standingsRows(world: World, level: Level, league: 'AL' | 'NL'): 
     .map(({ teamId, team, w, l, pct }) => ({ teamId, team, w, l, pct }))
 }
 
-const NPC_ORDER: Exclude<NpcRole, 'agent'>[] = ['manager', 'coach', 'medical', 'front', 'media']
+const NPC_ORDER: Exclude<NpcRole, 'agent'>[] = ['manager', 'coach', 'medical', 'front', 'media', 'analyst']
 /** 기록 > 이력의 약력: 약력 문구가 있는 소식만, 오래된 것부터. 기사는 데뷔만 넣는다(첫 안타·시즌 기록까지 넣으면 표가 길어진다) */
 export const careerLog = (world: World): NewsItem[] => world.news.filter(n => n.bio && (n.kind !== 'media' || n.bio.endsWith('데뷔')))
   .map(n => ({ ...n, text: n.bio!, tag: undefined }))
@@ -516,7 +516,7 @@ const filledChips = (state: { role?: unknown; plan?: unknown; goal?: unknown; jo
   return ['기용 방침', '육성 계획', '육성 목표', '보직'].map(title => have.get(title) ?? { title, label: '-', tone: 'gray' })
 }
 
-const HANDLE: Record<NpcRole, string> = { manager: 'skipper', coach: 'coach', medical: 'med', front: 'front', media: 'beat', agent: 'agent' }
+const HANDLE: Record<NpcRole, string> = { manager: 'skipper', coach: 'coach', medical: 'med', front: 'front', media: 'beat', agent: 'agent', analyst: 'data' }
 /** 소식 카드의 글쓴이. 이적은 이적 속보, 사무국은 MLB 사무국, 내 선수 소식은 쓴 역할의 NPC(없으면 구단 공식 계정). */
 export function authorOf(world: World, n: NewsItem): { name: string; handle: string; avatar: 'league' | 'team' | 'letter' } {
   if (n.kind === 'office') return { name: 'MLB 사무국', handle: '@mlb_office', avatar: 'league' }

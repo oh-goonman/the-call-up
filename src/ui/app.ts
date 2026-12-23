@@ -24,13 +24,14 @@ import { renderSchedule } from './screens/schedule'
 import { renderMarket } from './screens/market'
 import { renderRoster } from './screens/roster'
 import { renderRecords } from './screens/records'
+import { renderAnalysis } from './screens/analysis'
 import { renderSettings } from './screens/settings'
 import { renderStart } from './screens/start'
 import { sideNav, teamAccent, teamColor, topBar } from './shell'
 import { hideTip, installTips } from './tooltip'
 import { TOUR, tourBox } from './tour'
 
-export type Screen = 'start' | 'create' | 'day' | 'schedule' | 'records' | 'league' | 'roster' | 'market' | 'agent' | 'inbox' | 'onboard' | 'settings'
+export type Screen = 'start' | 'create' | 'day' | 'schedule' | 'records' | 'league' | 'roster' | 'market' | 'agent' | 'analysis' | 'inbox' | 'onboard' | 'settings'
 export type UiState = { screen: Screen; message: string; busy: boolean; lastEvents: CareerEvent[]; stopNote: string; selected: MyAction | null; viewing?: string; unseen?: string; marketTab?: 'fa' | 'payroll'; inboxTab?: 'market' | 'office'; tour?: number; rosterTab?: 'mine' | 'forty'; rosterSort?: { col: number; dir: 1 | -1 }; contract?: string; clubView?: boolean; fieldingPos?: FieldPosition; pitchFamily?: PitchFamily }
 export type Ctx = {
   world: World | null; store: KeyValueStore; ui: UiState
@@ -45,7 +46,7 @@ export type Ctx = {
   intl(join: boolean): Promise<void>; finishIntl(): Promise<void>
 }
 
-const TABS: [Screen, string][] = [['day', '하루'], ['schedule', '일정'], ['records', '기록'], ['league', '순위'], ['roster', '선수단'], ['market', '이적시장'], ['agent', '에이전트'],
+const TABS: [Screen, string][] = [['day', '하루'], ['schedule', '일정'], ['records', '기록'], ['league', '순위'], ['roster', '선수단'], ['market', '이적시장'], ['agent', '에이전트'], ['analysis', '분석'],
   ['inbox', '소식함'], ['settings', '설정']]
 
 export function mountApp(root: HTMLElement, store: KeyValueStore): void {
@@ -80,7 +81,7 @@ export function mountApp(root: HTMLElement, store: KeyValueStore): void {
         root.append(sideNav(world, TABS.map(([s, label]) => h('button', { className: s === ui.screen ? 'tab on' : 'tab', disabled: ui.busy || touring, onclick: () => go(s) }, label,
           count[s] ? h('span', { className: 'badge', 'aria-label': `새 알림 ${count[s]}건` }, count[s]! > 99 ? '99+' : String(count[s])) : null))), ...(ui.screen === 'day' ? [] : [topBar(world, () => go('day'), ui.busy || touring)])) // 하루 화면의 상단 줄은 버튼이 있어 그 화면이 그린다
       }
-      const body = { day: renderDay, schedule: renderSchedule, records: renderRecords, league: renderLeague, roster: renderRoster, market: renderMarket, agent: renderAgent,
+      const body = { day: renderDay, schedule: renderSchedule, records: renderRecords, league: renderLeague, roster: renderRoster, market: renderMarket, agent: renderAgent, analysis: renderAnalysis,
         inbox: renderInbox, settings: renderSettings }[ui.screen]
       const main = body(ctx)
       // 안내 중에는 누를 것만 잠근다. main을 통째로 inert로 두면 목록이 휠로 스크롤되지 않는다
