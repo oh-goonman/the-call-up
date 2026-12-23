@@ -33,7 +33,7 @@ import { ARB_MIN_SERVICE, CONTRACT_MAX_YEARS, CORE_SLOTS, EXTRA_SLOTS, INFIELD, 
 import type { IntlRecord, IntlState } from './intl/tournament'
 import { fixNumbers } from './numbers'
 import { buildSchedule, type ScheduleDay, type ScheduledGame } from './schedule'
-import type { Coach, Front, Manager, ManagerStyle } from './staff'
+import type { Coach, CoachStyle, Front, Manager, ManagerStyle } from './staff'
 import type { Policy } from './meeting'
 
 export const SAVE_VERSION = 10
@@ -276,6 +276,8 @@ export type World = {
   fronts?: Record<string, Front>             // 구단별 프런트 성향(처음 부를 때 만든다)
   managers?: Record<string, Manager>       // 구단별 감독 성향
   coaches?: Record<string, Coach>          // 구단별 코치 성향
+  coachPool?: { name: string; style: CoachStyle; year: number; from: string }[]   // 구단을 떠나 새 팀을 기다리는 코치들
+  coachDue?: string[]                      // 감독이 바뀌어 다음 조직 재편에서 코치 교체를 따지는 구단
   managerPool?: { name: string; style: ManagerStyle; year: number; from: string }[]   // 경질돼 새 팀을 기다리는 감독들(후보 풀)
   allStars: { AL: string[]; NL: string[] } | null
   lastStats?: Record<string, StatLine>     // 지난 시즌 MLB·AAA 기록(선수 정보 창용). 시즌이 넘어갈 때 덮어쓴다
@@ -477,7 +479,7 @@ export function createWorld(input: { seed: number; me: MyPlayerInput; teamId?: s
       metTeam: team.id, peak: level, agent, talks: [], entry, earningsK: Math.round(entry.bonusK * (1 - agent.feePct / 100)), payments: [], seasonContract: null, extensionAsked: 0,
         freeAgent: absent, choice: null,
     },
-    draftOrder, freeAgents: [], waivers: [], npcs: {}, postseason: null, allStars: null, lastAwards: null, extraPicks: [], cbtPenalty: [], qoK: 0, news: [], openingTeam: {}, pen: {}, order: {}, fronts: {}, managers: {}, coaches: {}, managerPool: [], // 여기 두어야 저장을 열어도 키 순서가 같다
+    draftOrder, freeAgents: [], waivers: [], npcs: {}, postseason: null, allStars: null, lastAwards: null, extraPicks: [], cbtPenalty: [], qoK: 0, news: [], openingTeam: {}, pen: {}, order: {}, fronts: {}, managers: {}, coaches: {}, coachPool: [], coachDue: [], managerPool: [], // 여기 두어야 저장을 열어도 키 순서가 같다
     calendar: 3, schedule: buildSchedule(createRng(scheduleSeed), 3, 2027),
   }
   if (!absent) announceEntry(world)

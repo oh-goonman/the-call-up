@@ -1,3 +1,4 @@
+import { reviewCoaches } from './coach-turnover'
 import { holdMeetings } from './meeting'
 import { checkDue, frontReason, daysToCheck, type Fact, type FrontMove, type Side } from './front-reason'
 import { policyFact } from './policy-effect'
@@ -469,6 +470,11 @@ function weekContracts(world: World, note: Note, events: CareerEvent[]): void {
 async function weekReorg(world: World, decisions: Decisions, note: Note): Promise<void> {
   releaseAged(world)
   for (const t of TEAMS) rebalanceOrg(world, t.id)
+  for (const c of reviewCoaches(world)) {   // 코치 교체: 내 구단만 알린다(성향은 알리지 않는다)
+    if (c.teamId !== world.me.teamId) continue
+    world.me.pendingPitch = null; delete world.me.pitchOfferedAt   // 옛 코치의 제안은 거둔다
+    note('news', `코치가 바뀌었습니다: ${c.fired} → ${c.hired}`, 'coach')
+  }
   const p = me(world)
   if (isFreeAgent(world)) {
     const n = openFreeAgency(world).length

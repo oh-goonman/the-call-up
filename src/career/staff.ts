@@ -105,12 +105,13 @@ export const FOCUSES: Focus[] = ['youth', 'balanced', 'veteran']
  * n번째 코치의 성향. 지도 방식은 데이터형 프런트면 분석형이, 전통형 프런트면 고전형이 1.5배 나오고, 육성 철학은 리빌딩형 프런트면 유망주형이,
  * 윈나우형 프런트면 베테랑형이 2배 나온다. 두 쌍의 프런트 성향은 구단 수가 같아서 리그 전체 분포는 고르다. 훈련 강도는 고르게 나온다.
  */
-export function generateCoachStyle(seed: number, teamId: string, n: number, front: FrontStyle): CoachStyle {
+export function generateCoachStyle(seed: number, teamId: string, n: number, front: FrontStyle, prev?: CoachStyle): CoachStyle {
   const rng = createRng(hashSeed(seed, 'coach', teamId, n))
-  const era = (): Era => pickWeighted(rng, ERAS, [front === 'traditional' ? 1.5 : 1, 1, front === 'data' ? 1.5 : 1])
-  const hitting = era(), pitching = era()
-  const intensity = pickWeighted(rng, INTENSITIES, [1, 1, 1])
-  const focus = pickWeighted(rng, FOCUSES, [front === 'rebuild' ? 2 : 1, 1, front === 'winNow' ? 2 : 1])
+  const away = <T>(w: number, value: T, was?: T) => (was !== undefined && value === was ? w * 0.4 : w)   // 해임된 코치와 같은 값은 덜 나온다
+  const era = (was?: Era): Era => pickWeighted(rng, ERAS, [away(front === 'traditional' ? 1.5 : 1, 'classic', was), away(1, 'specialist', was), away(front === 'data' ? 1.5 : 1, 'analytic', was)])
+  const hitting = era(prev?.hitting), pitching = era(prev?.pitching)
+  const intensity = pickWeighted(rng, INTENSITIES, INTENSITIES.map(i => away(1, i, prev?.intensity)))
+  const focus = pickWeighted(rng, FOCUSES, [away(front === 'rebuild' ? 2 : 1, 'youth', prev?.focus), away(1, 'balanced', prev?.focus), away(front === 'winNow' ? 2 : 1, 'veteran', prev?.focus)])
   return { hitting, pitching, intensity, focus }
 }
 

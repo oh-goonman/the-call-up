@@ -133,6 +133,7 @@ export function reviewManagers(world: World, when: 'month' | 'end', note: Note, 
     const roll = createRng(hashSeed(world.seed, 'fire', t.id, world.year, when === 'month' ? g : 999)).next()
     if (roll >= fireChance(score, rv.patience, when === 'month' ? FIRE_MONTHLY * rv.monthly : 1)) continue
     const { fired, hired } = replaceManager(world, t.id), team = teamDisplayName(t.id, 'MLB')
+    ;(world.coachDue ??= []).includes(t.id) || world.coachDue.push(t.id)   // 새 감독은 코치를 따로 보고 싶어 할 수 있다(조직 재편에서 따진다)
     note('news', `${team}, ${fired} 감독 경질 — 새 감독에 ${hired} 선임`)
     if (t.id !== world.me.teamId) notMine(events)
     done.push(t.id)
