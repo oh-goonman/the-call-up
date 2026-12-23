@@ -155,16 +155,16 @@ export function newsWhen(n: Pick<NewsItem, 'year' | 'dayIndex' | 'week' | 'weekd
 }
 
 /** 소식함에 쌓이는 모든 소식(안 읽은 표시용): 이적시장, 사무국 */
-export type InboxTab = 'market' | 'office'
-const IN_TAB: Record<InboxTab, (n: NewsItem) => boolean> = { market: n => n.kind === 'transfer', office: n => n.kind === 'office' }
+export type InboxTab = 'market' | 'office' | 'club'
+const IN_TAB: Record<InboxTab, (n: NewsItem) => boolean> = { market: n => n.kind === 'transfer', office: n => n.kind === 'office', club: n => n.kind === 'club' }
 const fresh = (world: World, ...tabs: InboxTab[]) => world.news.filter(n => !n.read && tabs.some(t => IN_TAB[t](n)))
 
 /** 소식함 탭별 안 읽은 수 */
-export const unreadTabs = (world: World) => ({ market: fresh(world, 'market').length, office: fresh(world, 'office').length })
+export const unreadTabs = (world: World) => ({ market: fresh(world, 'market').length, office: fresh(world, 'office').length, club: fresh(world, 'club').length })
 
 /** 사이드바 뱃지 수. 하루는 소식이 아니라 답해야 하는 제안·선택을 센다. */
 export const unread = (world: World) => ({
-  inbox: fresh(world, 'market', 'office').length,
+  inbox: fresh(world, 'market', 'office', 'club').length,
   day: world.me.retired ? 0 : world.me.talks.filter(t => t.state === 'open' || t.state === 'final').length + (world.me.choice ? 1 : 0),
 })
 
@@ -201,6 +201,8 @@ export const careerLog = (world: World): NewsItem[] => world.news.filter(n => n.
 export const injuryRows = (world: World): string[][] => (world.me.injuries ?? []).map(r => [`${r.year}년 ${formatDate(r.dayIndex)}`, r.name, r.open ? '회복 중' : `${r.days}일`, r.il ? `${r.il}일 명단` : '－'])
 /** 소식함 'MLB' 탭: MLB 사무국의 통보와 리그 소식 */
 export const officeItems = (world: World): NewsItem[] => world.news.filter(n => n.kind === 'office').reverse()
+/** 소식함 '구단' 탭: 내 구단의 월간 회의록 */
+export const clubItems = (world: World): NewsItem[] => world.news.filter(n => n.kind === 'club').reverse()
 
 /** 기사 게시글 카드의 글쓴이 */
 export function tweetOf(world: World, item: NewsItem): { name: string; handle: string } {

@@ -44,3 +44,23 @@ test('월간 회의는 30개 구단의 방침을 남기고 다음 달에는 지�
   expect(w.policy![w.me.teamId].rulings.slump.state).not.toBe('none')
 })
 test('경기 전에는 회의가 없다', () => { const w = newWorld(1); holdMeetings(w); expect(w.policy).toEqual({}) })
+
+import { minutesOf } from '../../src/career/minutes'
+import { unreadTabs } from '../../src/ui/format'
+test('회의록은 해당 없는 안건을 한 줄로 묶고 결정자·주제·구간만 남긴다', () => {
+  const r = rule({ ...base, recent: 0.3, expect: 0.45, runRank: 25, raRank: 5, batZ: -1, payRatio: 1.1 })
+  const m = minutesOf(r), text = [...m.lines, ...m.groups.flatMap(g => [g.head, ...g.lines])].join('\n')
+  expect(m.groups.map(g => g.head)).toEqual(expect.arrayContaining(['시즌 목표', '팀 전체 부진', '투타 불균형', '재정 조정']))
+  expect(m.lines[0]).toMatch(/^해당 없음: .*팀 전체 호조/)
+  const slump = m.groups.find(g => g.head === '팀 전체 부진')!
+  expect(slump.lines[0]).toBe('결정: 프런트 — 전력 보강을 검토합니다')
+  expect(slump.lines.filter(l => l.endsWith('(결정)'))).toEqual(['프런트 · 전력 보강 검토 (결정)'])
+  expect(text).not.toMatch(/\d{2,}/)   // 수치(점수·금액)는 남기지 않는다
+})
+test('내 구단 회의록만 소식함 구단 탭에 올라간다', () => {
+  const w = newWorld(1)
+  for (const t of TEAMS) w.standings[clubKey(t.id, 'MLB')] = { w: 20, l: 20, rs: 180, ra: 180 }
+  holdMeetings(w)
+  expect(w.news.filter(n => n.kind === 'club')).toHaveLength(1)
+  expect(unreadTabs(w).club).toBe(1)
+})

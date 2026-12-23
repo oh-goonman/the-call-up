@@ -1,5 +1,6 @@
 import { TEAMS } from '../data/teams'
 import type { Position } from '../sim/types'
+import { postMinutes } from './minutes'
 import { metricsOf } from './front-shift'
 import { expectedPcts } from './manager-review'
 import { payrollRoom } from './market'
@@ -120,5 +121,6 @@ export function holdMeetings(world: World): void {
     const s = states[t.id]
     if (!s.games) continue
     policy[t.id] = { year: world.year, day: world.dayIndex, snap: snapOf(world, t.id), rulings: rule(s) }
+    if (t.id === world.me.teamId) postMinutes(world, policy[t.id].rulings)
   }
 }

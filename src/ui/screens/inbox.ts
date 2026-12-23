@@ -3,7 +3,7 @@ import type { NewsGroup, NewsItem, World } from '../../career/world'
 import type { Ctx } from '../app'
 import { h } from '../dom'
 import { emblem, leagueAvatar } from '../emblem'
-import { authorOf, bodyOf, marketPosts, newsWhen, officeItems, splitNames, unreadTabs } from '../format'
+import { authorOf, bodyOf, clubItems, marketPosts, newsWhen, officeItems, splitNames, unreadTabs } from '../format'
 import { showPlayer } from '../player-dialog'
 import { tabBar, tabbed } from '../shell'
 
@@ -49,12 +49,12 @@ export function noteFresh(items: NewsItem[]): void {
   opened.clear()
 }
 
-const TABS = [['market', '이적시장'], ['office', 'MLB']] as const
+const TABS = [['market', '이적시장'], ['office', 'MLB'], ['club', '구단']] as const
 
 export function renderInbox(ctx: Ctx): HTMLElement {
   const w = ctx.world!
   const tab = ctx.ui.inboxTab ?? 'market'
-  const items = tab === 'market' ? marketPosts(w) : officeItems(w)
+  const items = tab === 'market' ? marketPosts(w) : tab === 'club' ? clubItems(w) : officeItems(w)
   const count = unreadTabs(w)
   // 탭을 열면 저장에는 읽음으로 남으므로, 여기서는 이 탭의 굵은 표시를 지운다
   const unopened = (n: NewsItem) => fresh.has(dayKey(n)) && !opened.has(itemKey(n))

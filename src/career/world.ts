@@ -94,7 +94,7 @@ export type NewsGroup = { head: string; lines: string[] }
 /** days는 실제로 결장한 일수, il은 올랐던 부상자 명단의 일수, open은 아직 낫지 않음 */
 export type InjuryRecord = { year: number; dayIndex: number; name: string; days: number; il?: number; open?: true | boolean }
 export type NewsItem = {
-  year: number; dayIndex: number; week?: number; weekday?: number; text: string; kind?: 'transfer' | 'media' | 'mine' | 'office'
+  year: number; dayIndex: number; week?: number; weekday?: number; text: string; kind?: 'transfer' | 'media' | 'mine' | 'office' | 'club'
   read?: true; turning?: true; by?: { name: string; team: string }
   title?: string; lines?: string[]; groups?: NewsGroup[]
   from?: NpcRole                  // 글쓴이 역할(없으면 구단 공식 계정)
