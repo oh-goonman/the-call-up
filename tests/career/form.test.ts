@@ -27,7 +27,7 @@ test('경기를 하면 log에 선발 여부와 타순이 남는다', async () =>
 })
 test('투수는 선발이면 SP, 구원 등판이면 RP, 등판하지 않으면 null', async () => {
   const w = newWorld(1, pitcherInput)
-  for (let i = 0; i < 30; i++) await stepDay(w, rest, ruleDecisions)
+  for (let i = 0; i < 60; i++) await stepDay(w, rest, ruleDecisions)
   const log = w.me.log!
   for (const e of log) {
     expect(e.slot).toBeNull()

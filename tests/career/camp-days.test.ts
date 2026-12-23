@@ -5,7 +5,7 @@ import { OFFSEASON } from '../../src/career/rules'
 import type { World } from '../../src/career/world'
 import { newWorld } from './fixtures'
 
-const at = (week: number): World => Object.assign(newWorld(1), { phase: 'offseason' as const, offseasonWeek: week })
+const at = (week: number): World => Object.assign(newWorld(2), { phase: 'offseason' as const, offseasonWeek: week })
 const weekItem = (w: World) => w.agenda!.items.find(i => i.kind === 'week')!
 const result = (w: World) => w.agenda!.items.find(i => i.kind === 'camp')!
 

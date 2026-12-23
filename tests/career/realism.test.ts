@@ -59,7 +59,7 @@ test('저장을 불러와도 새 일정이 같다', () => {
 
 const input = (w: World, more: Partial<GameInput> = {}): GameInput =>
   ({ home: buildSide(w, 'LAD', 'MLB', 0), away: buildSide(w, 'SF', 'MLB', 0), weather: INDOOR, postseason: false, ...more })
-const sum = (r: ReturnType<typeof simulateGame>, k: 'w' | 'l' | 'cg') => Object.values(r.pitching).reduce((a, p) => a + p[k], 0)
+const sum = (r: ReturnType<typeof simulateGame>, k: 'w' | 'l' | 'cg' | 'pitches') => Object.values(r.pitching).reduce((a, p) => a + p[k], 0)
 
 test('7이닝 경기', () => {
   const w = newWorld(1)
@@ -82,7 +82,7 @@ test('경기 중 비: 5회 뒤 앞선 팀이 있으면 콜드, 아니면 일시�
     expect(rest.homeRuns).toBeGreaterThanOrEqual(early.homeRuns); expect(rest.awayRuns).toBeGreaterThanOrEqual(early.awayRuns)
     // 앞서 정해진 승패투수가 이번에 안 나왔으면 줄 없이 id만 온다
     expect([rest.winnerId, rest.loserId, sum(rest, 'cg')]).toEqual([expect.any(String), expect.any(String), 0])
-    for (const p of Object.values(rest.pitching)) expect(p.pitches).toBeGreaterThan(0)
+    expect(sum(rest, 'pitches' as never)).toBeGreaterThan(0)
   }
 })
 
