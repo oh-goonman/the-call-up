@@ -1,4 +1,4 @@
-import { aggOf, type ScoutAgg, type ScoutRow } from './scout'
+import { aggOf, W, type ScoutAgg, type ScoutRow } from './scout'
 import { gameId, roleOf, type Dim, type Role } from './scout-view'
 import { keyOf } from './scout-view'
 import type { StatLine, World } from './world'
@@ -40,12 +40,22 @@ export const xwobaOf = (a: ScoutAgg): number => (a.pa ? a.xw / a.pa : 0)
 // ---------- 성적 추세 ----------
 export type TrendPoint = { i: number; label: string; woba: number; pa: number }
 /** 최근 window경기 이동 평균(타석당 wOBA). 표본이 minPa 미만인 지점은 빼지 않고 pa로 알려 준다 */
-export function rolling(games: GameAgg[], window = 10): TrendPoint[] {
+export function rolling(games: GameAgg[], window = 10, metric: 'w' | 'xw' = 'w'): TrendPoint[] {
   return games.map((g, i) => {
-    const w = games.slice(Math.max(0, i - window + 1), i + 1), a = aggOf([]), n = w.reduce((s, x) => s + x.agg.pa, 0)
-    for (const x of w) { a.w += x.agg.w; a.pa += x.agg.pa }
-    return { i, label: `${g.y} ${g.d + 1}일째`, woba: n ? a.w / n : 0, pa: n }
+    const w = games.slice(Math.max(0, i - window + 1), i + 1), n = w.reduce((s, x) => s + x.agg.pa, 0), sum = w.reduce((s, x) => s + x.agg[metric], 0)
+    return { i, label: `${g.y} ${g.d + 1}일째`, woba: n ? sum / n : 0, pa: n }
   })
+}
+export type Block = { from: string; to: string; games: number; pa: number; woba: number; xwoba: number; avg: number }
+/** size경기씩 끊은 기간별 성적(마지막 묶음은 모자랄 수 있다) */
+export function blocks(games: GameAgg[], size = 15): Block[] {
+  const out: Block[] = []
+  for (let i = 0; i < games.length; i += size) {
+    const g = games.slice(i, i + size), a = aggOf([])
+    for (const x of g) for (const k of Object.keys(a) as (keyof ScoutAgg)[]) a[k] += x.agg[k]
+    out.push({ from: `${g[0].y} ${g[0].d + 1}일째`, to: `${g.at(-1)!.y} ${g.at(-1)!.d + 1}일째`, games: g.length, pa: a.pa, woba: wobaOf(a), xwoba: xwobaOf(a), avg: a.ab ? a.h / a.ab : 0 })
+  }
+  return out
 }
 export type Segment = { kind: 'hot' | 'cold'; from: number; to: number; woba: number; games: number }
 /** 전체 평균보다 delta 이상 좋거나(호조) 나쁜(부진) 이동 평균이 minGames경기 이상 이어진 구간. 투수는 허용 wOBA가 낮을수록 좋다 */
@@ -66,14 +76,19 @@ export function segments(points: TrendPoint[], role: Role, delta = 0.04, minGame
 }
 
 // ---------- 성적 일관성 ----------
-export type Consistency = { n: number; mean: number; sd: number; min: number; max: number; bins: { lo: number; hi: number; n: number }[] }
+export type Consistency = { n: number; mean: number; sd: number; min: number; max: number; bins: { lo: number; hi: number; n: number }[]; expectedSd: number; ratio: number; label: string }
 /** 경기별 wOBA(타석 minPa 이상인 경기)의 평균·표준편차와 분포. 분포는 0.1 간격 */
-export function consistency(games: GameAgg[], minPa = 2): Consistency {
+export function consistency(games: GameAgg[], minPa = 2, rows?: ScoutRow[]): Consistency {
   const v = games.filter(g => g.agg.pa >= minPa).map(g => wobaOf(g.agg))
   const n = v.length, mean = n ? v.reduce((a, x) => a + x, 0) / n : 0, sd = n > 1 ? Math.sqrt(v.reduce((a, x) => a + (x - mean) ** 2, 0) / (n - 1)) : 0
   const bins = Array.from({ length: 12 }, (_, i) => ({ lo: i * 0.1, hi: (i + 1) * 0.1, n: 0 }))
   for (const x of v) bins[Math.min(11, Math.floor(x / 0.1))].n++
-  return { n, mean, sd, min: n ? Math.min(...v) : 0, max: n ? Math.max(...v) : 0, bins }
+  // 운만으로 생기는 경기별 편차: 타석 하나의 wOBA 값 편차를 경기당 타석 수로 나눈다. 실제 편차가 이보다 크면 기복이 있는 것이다
+  const per = (rows ?? []).map(r => W[r.o] ?? 0), pm = per.length ? per.reduce((a, x) => a + x, 0) / per.length : 0
+  const pv = per.length > 1 ? per.reduce((a, x) => a + (x - pm) ** 2, 0) / (per.length - 1) : 0
+  const avgPa = games.length ? games.reduce((a, g) => a + g.agg.pa, 0) / games.length : 0, expectedSd = avgPa > 0 ? Math.sqrt(pv / avgPa) : 0, ratio = expectedSd ? sd / expectedSd : 0
+  const label = !rows || n < 10 ? '표본 부족' : ratio < 0.85 ? '매우 꾸준함' : ratio <= 1.15 ? '운으로 생기는 편차 수준' : ratio <= 1.4 ? '기복이 있는 편' : '기복이 큼'
+  return { n, mean, sd, min: n ? Math.min(...v) : 0, max: n ? Math.max(...v) : 0, bins, expectedSd, ratio, label }
 }
 
 // ---------- 운 변동성 ----------

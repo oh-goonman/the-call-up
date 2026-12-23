@@ -1,7 +1,8 @@
 import { npcOf } from '../../npc/state'
 import { opinionOf } from '../../career/opinion'
 import { DIM_KO, HEAT_KO, TYPE_HEAD, exitOf, gamesOf, gameId, groupBy, heatValue, heatmap, lineHead, lineOf, paText, pitchText, roleOf, seasonsOf, thin, totalOf, typeRows, type Dim, type HeatMetric, type Role } from '../../career/scout-view'
-import { competitiveness, luckRows, type LuckRow } from '../../career/report'
+import { blocks, competitiveness, consistency, luckRows, perGame, rolling, segments, wobaOf, type LuckRow } from '../../career/report'
+import { histogram, lineChart } from '../charts'
 import { recordTables } from '../records'
 import { POSITION_KO } from '../../career/rules'
 import { PITCH_INFO, PITCH_TYPES } from '../../sim/repertoire'
@@ -12,10 +13,11 @@ import { h, table } from '../dom'
 import { tabBar, tabbed } from '../shell'
 
 // 화면을 다시 그려도 고른 탭과 보기가 남는다
-type Top = 'report' | 'luck' | 'perf' | 'rank'
+type Top = 'report' | 'luck' | 'perf' | 'trend' | 'consistency' | 'rank'
 type Sub = 'team' | 'who' | 'situation' | 'park' | 'heat' | 'types' | 'replay'
+let win = 10
 let top: Top = 'report', sub: Sub = 'team', situation: Dim = 'risp', metric: HeatMetric = 'n', typeSel = 'all', season = 'all', game = ''
-const TOPS = [['report', '종합 성적'], ['luck', '운 변동성'], ['perf', '통합 경기력 분석'], ['rank', '상대적 경쟁력']] as const
+const TOPS = [['report', '종합 성적'], ['luck', '운 변동성'], ['perf', '통합 경기력 분석'], ['trend', '성적 추세'], ['consistency', '성적 일관성'], ['rank', '상대적 경쟁력']] as const
 const SUBS = [['team', '상대 팀'], ['who', '상대 선수'], ['situation', '상황'], ['park', '구장'], ['heat', '히트맵'], ['types', '구종'], ['replay', '복기']] as const
 
 export function renderAnalysis(ctx: Ctx): HTMLElement {
@@ -25,7 +27,7 @@ export function renderAnalysis(ctx: Ctx): HTMLElement {
   const bar = tabBar(TOPS, top, id => { top = id; ctx.refresh() })
   const head = [
     h('p', {}, `전력분석팀 ${analyst.name} · 신뢰 ${Math.round(analyst.trust)}`), h('p', { className: 'note' }, opinionOf(w, 'analyst')),
-    top === 'luck' || top === 'perf' ? h('div', { className: 'field' }, h('span', {}, '시즌'), dropdown('시즌', [{ value: 'all', label: '최근 3시즌' }, ...seasons.map(y => ({ value: String(y), label: `${y}년` }))], season,
+    top === 'luck' || top === 'perf' || top === 'trend' || top === 'consistency' ? h('div', { className: 'field' }, h('span', {}, '시즌'), dropdown('시즌', [{ value: 'all', label: '최근 3시즌' }, ...seasons.map(y => ({ value: String(y), label: `${y}년` }))], season,
       v => { season = v; ctx.refresh() })) : null,
   ]
   const none = h('p', {}, '아직 쌓인 자료가 없습니다. 경기에 나서면 타석과 투구가 기록됩니다.')
@@ -34,6 +36,8 @@ export function renderAnalysis(ctx: Ctx): HTMLElement {
     : top === 'rank' ? rankPane(w)
     : !hasScout ? [none]
     : top === 'luck' ? luckPane(w, rows, role)
+    : top === 'trend' ? trendPane(ctx, rows, role)
+    : top === 'consistency' ? consistencyPane(rows, role)
     : perfPane(ctx, rows, role)
   return tabbed('analysis', bar, h('div', { style: 'max-width:960px' }, ...head, ...body))
 }
@@ -82,6 +86,53 @@ function luckPane(w: NonNullable<Ctx['world']>, rows: ScoutRow[], role: Role): H
     }
   }
   return out
+}
+
+/** 성적 추세: 최근 N경기 이동 평균(타석당 wOBA)과 기대 wOBA, 호조·부진 구간 */
+function trendPane(ctx: Ctx, rows: ScoutRow[], role: Role): HTMLElement[] {
+  const games = perGame(rows)
+  if (games.length < 5) return [h('p', {}, '경기가 5경기 이상 쌓이면 추세를 볼 수 있습니다.')]
+  const pts = rolling(games, win), xs = rolling(games, win, 'xw'), segs = segments(pts, role)
+  const usable = pts.filter(p => p.pa >= 20), mean = usable.length ? usable.reduce((s, p) => s + p.woba * p.pa, 0) / usable.reduce((s, p) => s + p.pa, 0) : 0
+  const good = role === 'pit' ? '낮을수록 좋음' : '높을수록 좋음'
+  const from = Math.max(0, pts.findIndex(p => p.pa >= 20)) // 타석이 너무 적은 초반은 그래프에서 뺀다(값이 크게 튄다)
+  const chart = lineChart({
+    width: 760, series: [{ name: '실제', color: '#2563eb', values: pts.slice(from).map(p => p.woba) }, { name: '기대', color: '#f59e0b', dash: '5 4', values: xs.slice(from).map(p => p.woba) }],
+    xLabels: pts.slice(from).map(p => p.label), ref: { y: mean, label: '평균' },
+    bands: segs.filter(s => s.to >= from).map(s => ({ from: Math.max(s.from, from) - from, to: s.to - from, color: s.kind === 'hot' ? '#16a34a' : '#dc2626' })),
+  })
+  const legend = h('p', { className: 'note' }, `최근 ${win}경기 이동 평균 ${role === 'pit' ? '허용 wOBA' : 'wOBA'}(${good}). 파란 실선이 실제, 주황 점선이 타구 질로 본 기대, 초록 띠는 호조 구간, 빨간 띠는 부진 구간입니다.`)
+  const blk = blocks(games, 15)
+  return [
+    h('div', { className: 'field' }, h('span', {}, '이동 평균'), dropdown('이동 평균', [5, 10, 15, 20].map(n => ({ value: String(n), label: `최근 ${n}경기` })), String(win), v => { win = Number(v); ctx.refresh() })),
+    chart as unknown as HTMLElement, legend,
+    h('h3', {}, '호조·부진 구간'),
+    segs.length ? table(['구간', '종류', '경기 수', role === 'pit' ? '허용 wOBA' : 'wOBA'], segs.map(s => [`${pts[s.from].label} ~ ${pts[s.to].label}`, h('span', { className: `form-chip ${s.kind === 'hot' ? 'good' : 'bad'}` }, s.kind === 'hot' ? '호조' : '부진'), s.games, f3(s.woba)]))
+      : h('p', { className: 'note' }, '평균에서 뚜렷하게 벗어난 구간이 없습니다.'),
+    h('h3', {}, '15경기별 성적'),
+    table(['기간', '경기', '타석', role === 'pit' ? '허용 wOBA' : 'wOBA', '기대', role === 'pit' ? '피안타율' : '타율'], blk.map(b => [`${b.from} ~ ${b.to}`, b.games, b.pa, f3(b.woba), f3(b.xwoba), f3(b.avg)])),
+  ]
+}
+
+/** 성적 일관성: 경기별 wOBA의 분포와 표준편차, 운만으로 생기는 편차와의 비교 */
+function consistencyPane(rows: ScoutRow[], role: Role): HTMLElement[] {
+  const games = perGame(rows), c = consistency(games, 2, rows)
+  if (c.n < 10) return [h('p', {}, '타석이 2번 이상인 경기가 10경기 이상 쌓이면 일관성을 볼 수 있습니다.')]
+  const hi = games.filter(g => g.agg.pa >= 2 && wobaOf(g.agg) >= 0.5).length, lo = games.filter(g => g.agg.pa >= 2 && wobaOf(g.agg) <= 0.15).length
+  return [
+    histogram({ width: 760, bins: c.bins, mean: c.mean, sd: c.sd, fmt: v => f3(v) }) as unknown as HTMLElement,
+    h('p', { className: 'note' }, `경기별 ${role === 'pit' ? '허용 wOBA' : 'wOBA'}의 분포입니다(타석 2번 이상인 경기). 파란 띠는 평균 ±표준편차입니다.`),
+    h('h3', {}, '변동성'),
+    table(['지표', '값'], [
+      ['경기 수', c.n], ['평균', f3(c.mean)], ['표준편차', f3(c.sd)], ['최저 · 최고', `${f3(c.min)} · ${f3(c.max)}`],
+      [role === 'pit' ? '허용이 많았던 경기(.500 이상)' : '폭발한 경기(.500 이상)', `${hi}경기 (${Math.round((hi / c.n) * 100)}%)`],
+      [role === 'pit' ? '잘 막은 경기(.150 이하)' : '부진한 경기(.150 이하)', `${lo}경기 (${Math.round((lo / c.n) * 100)}%)`],
+      ['운으로 생기는 표준편차', f3(c.expectedSd)],
+      ['실제 ÷ 운으로 생기는 편차', c.ratio.toFixed(2)],
+      ['판정', h('span', { className: `form-chip ${c.ratio < 0.85 ? 'best' : c.ratio <= 1.15 ? 'normal' : c.ratio <= 1.4 ? 'bad' : 'worst'}` }, c.label)],
+    ]),
+    h('p', { className: 'note' }, '한 경기는 타석이 적어서 평균이 같아도 경기별 성적은 크게 흔들립니다. 그 흔들림(운으로 생기는 편차)보다 실제가 크면 기복이 있는 것이고, 작으면 꾸준한 것입니다.'),
+  ]
 }
 
 /** 통합 경기력 분석: 상대·상황·구장·히트맵·구종·복기 */

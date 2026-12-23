@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { byCount, competitiveness, consistency, filterRows, luckRows, perGame, rolling, segments, wobaOf } from '../../src/career/report'
+import { blocks, byCount, competitiveness, consistency, filterRows, luckRows, perGame, rolling, segments, wobaOf } from '../../src/career/report'
 import { aggOf, recordScout, type ScoutRow } from '../../src/career/scout'
 import { groupBy } from '../../src/career/scout-view'
 import { emptyStat } from '../../src/career/world'
@@ -47,8 +47,18 @@ test('경기별 집계·추세 구간·일관성', () => {
   const roll = rolling(games, 5), seg = segments(roll, 'bat', 0.1, 4)
   expect(seg.some(s => s.kind === 'hot')).toBe(true); expect(seg.some(s => s.kind === 'cold')).toBe(true)
   expect(segments(roll, 'pit', 0.1, 4).map(s => s.kind)).toEqual(seg.map(s => s.kind === 'hot' ? 'cold' : 'hot')) // 투수는 허용이 적을수록 좋다
-  const c = consistency(games)
+  const c = consistency(games, 2, rows)
   expect(c.n).toBe(31); expect(c.sd).toBeGreaterThan(0.2); expect(c.bins.reduce((a, b) => a + b.n, 0)).toBe(31)
+  expect(c.ratio).toBeGreaterThan(1.15) // 호조·부진 구간이 있어 운으로 생기는 편차보다 크다
+  expect(c.label).toMatch(/기복/)
+  // 같은 확률로 흩어진 경기는 운으로 생기는 편차 수준
+  const flat: ScoutRow[] = []
+  for (let d = 0; d < 60; d++) for (let i = 0; i < 4; i++) flat.push(row({ d, opp: `T${d}`, o: (d * 4 + i) % 4 === 0 ? '1B' : 'OUT' }))
+  expect(consistency(perGame(flat), 2, flat).ratio).toBeLessThan(0.85) // 일부러 고르게 만든 기록은 오히려 꾸준하다
+  expect(consistency(games).label).toBe('표본 부족') // 기록(rows) 없이 부르면 판정하지 않는다
+  expect(rolling(games, 5, 'xw')[10].woba).toBeCloseTo(rolling(games, 5)[10].woba) // 기대 값이 없는 기록(볼넷·삼진 등)은 실제와 같다
+  const bl = blocks(games, 15)
+  expect(bl.map(b => b.games)).toEqual([15, 15, 1]); expect(bl[0].pa).toBe(60); expect(bl[0].woba).toBeCloseTo(0.22)
   expect(wobaOf(aggOf(rows.slice(0, 4)))).toBeCloseTo(0.88 / 4)
 })
 
