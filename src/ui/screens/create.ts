@@ -1,3 +1,4 @@
+import { NATIONALITY_KO } from '../../data/teams'
 import { DEFAULT_PITCHES, FAMILY_KO, MAIN_FAMILY, PITCH_INFO, PITCH_TYPES, REPERTOIRE_SIZE, repertoireOf, repertoireProblem, type PitchType } from '../../sim/repertoire'
 import { BATTER_STYLES, choices, PITCHER_STYLES, type StyleEffect } from '../../sim/styles'
 import { entryFor } from '../../career/draft'
@@ -16,7 +17,7 @@ import { TEAM_ACCENT, TEAM_COLOR } from '../emblem'
 import { introNav, navStep } from '../shell'
 import { dropdown } from '../dropdown'
 import { stepper } from '../stepper'
-import { AXIS5_KO, AXIS_KO, formatEntry, formatSalary, NATIONALITY_KO, ratingLabel } from '../format'
+import { AXIS5_KO, AXIS_KO, formatEntry, formatSalary, ratingLabel } from '../format'
 import { aimsFor, GOAL_NAME, type Goal } from '../../career/goal'
 
 const seed = () => crypto.getRandomValues(new Uint32Array(1))[0]

@@ -10,9 +10,9 @@ export type ScheduledGame = {
   from?: number      // 다시 잡힌 경기의 원래 날
   resume?: Resume    // 경기 중 비로 멈춘 경기를 이어서 치른다
 }
-export type Resume = { inning: number; home: number; away: number; winner: string | null; loser: string | null; innings: number; appeared: string[] }
+type Resume = { inning: number; home: number; away: number; winner: string | null; loser: string | null; innings: number; appeared: string[] }
 /** 달력 2: 마이너 6연전·낮은 우천 확률·경기 중 비. 달력 3: 거기에 메이저 상대 편성(지구·리그·인터리그 비율). 없으면 그전 규칙(저장은 다음 시즌부터 최신이 된다) */
-export type Calendar = 2 | 3 | undefined
+type Calendar = 2 | 3 | undefined
 export type ScheduleDay = { kind: 'game' | 'off' | 'allstar'; month: number; dom: number; games: ScheduledGame[] }
 
 const MONTH_LEN: Record<number, number> = { 3: 31, 4: 30, 5: 31, 6: 30, 7: 31, 8: 31, 9: 30, 10: 31, 11: 30 }

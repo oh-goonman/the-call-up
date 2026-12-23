@@ -96,7 +96,7 @@ export type NewsGroup = { head: string; lines: string[] }
 /** transfer는 이적시장 탭, bio가 있으면 기록의 약력 표, office(MLB 사무국 통보)는 MLB 탭.
  *  title이 있으면 목록에는 제목만 나오고 누르면 본문·lines·groups를 모달로 보여 준다. groups의 첫 칸이 내 구단이고 나머지는 접힌다. */
 /** days는 실제로 결장한 일수, il은 올랐던 부상자 명단의 일수, open은 아직 낫지 않음 */
-export type InjuryRecord = { year: number; dayIndex: number; name: string; days: number; il?: number; open?: true | boolean; part?: InjuryPart; cause?: string; scar?: string }
+type InjuryRecord = { year: number; dayIndex: number; name: string; days: number; il?: number; open?: true | boolean; part?: InjuryPart; cause?: string; scar?: string }
 export type NewsItem = {
   year: number; dayIndex: number; week?: number; weekday?: number; text: string; kind?: 'transfer' | 'media' | 'mine' | 'office' | 'club'
   read?: true; turning?: true; by?: { name: string; team: string }
@@ -156,7 +156,7 @@ export type UsageMod = {                          // 날짜는 모두 absDay
 export type TradeSweet = { kind: 'retain'; pct: number } | { kind: 'cash'; amountK: number }
 export type { PenRole }
 /** 클럽의 불펜 보직(매주 갱신). prev는 지난 배정으로, 바뀐 선수를 알아낼 때 쓴다 */
-export type PenState = { year: number; day: number; roles: Record<string, PenRole>; prev: Record<string, PenRole> }
+type PenState = { year: number; day: number; roles: Record<string, PenRole>; prev: Record<string, PenRole> }
 export type Boost = { rating: Rating | 'all'; mult: number; until: number; uses?: number }
 export type CareerStyle = 'steady' | 'streaky' | 'rebound' | 'bigGame'
 /** age는 마지막으로 뛴 시즌의 나이 */
@@ -335,6 +335,17 @@ export function worldRng(world: World): Rng {
   }
 }
 
+/** 내 선수와 그 상태 */
+export const myPlayer = (w: World): Player => w.players[w.me.playerId]
+export const myStatus = (w: World): PlayerStatus => w.status[w.me.playerId]
+
+/** 시즌 기록들의 합 */
+export function sumSeasons(lines: SeasonLine[]): StatLine {
+  const s = emptyStat()
+  for (const { stat } of lines) { s.g += stat.g; s.gs += stat.gs; s.field += stat.field; addBatting(s.bat, stat.bat); addPitching(s.pitch, stat.pitch) }
+  return s
+}
+
 export function statOf(world: World, id: string): StatLine {
   return (world.stats[id] ??= emptyStat())
 }
@@ -479,7 +490,7 @@ export function createWorld(input: { seed: number; me: MyPlayerInput; teamId?: s
       metTeam: team.id, peak: level, agent, talks: [], entry, earningsK: Math.round(entry.bonusK * (1 - agent.feePct / 100)), payments: [], seasonContract: null, extensionAsked: 0,
         freeAgent: absent, choice: null,
     },
-    draftOrder, freeAgents: [], waivers: [], npcs: {}, postseason: null, allStars: null, lastAwards: null, extraPicks: [], cbtPenalty: [], qoK: 0, news: [], openingTeam: {}, pen: {}, order: {}, fronts: {}, managers: {}, coaches: {}, coachPool: [], coachDue: [], managerPool: [], // 여기 두어야 저장을 열어도 키 순서가 같다
+    draftOrder, freeAgents: [], waivers: [], npcs: {}, postseason: null, allStars: null, lastAwards: null, extraPicks: [], cbtPenalty: [], qoK: 0, news: [], openingTeam: {}, pen: {}, order: {}, fronts: {}, managers: {}, coaches: {}, coachPool: [], coachDue: [], policy: {}, managerPool: [], // 여기 두어야 저장을 열어도 키 순서가 같다
     calendar: 3, schedule: buildSchedule(createRng(scheduleSeed), 3, 2027),
   }
   if (!absent) announceEntry(world)

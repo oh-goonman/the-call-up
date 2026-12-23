@@ -2,7 +2,7 @@ import { expect, test } from 'vitest'
 import { stepDay } from '../../src/career/career'
 import { ruleDecisions } from '../../src/career/decisions'
 import { addRow, aggOf, emptyAgg, recordScout, rollScout, type ScoutRow } from '../../src/career/scout'
-import { exitOf, gamesOf, groupBy, heatmap, heatValue, lineHead, lineOf, roleOf, typeRows } from '../../src/career/scout-view'
+import { exitOf, gamesOf, groupBy, heatmap, heatValue, lineHead, lineOf, roleOf } from '../../src/career/scout-view'
 import type { GameResult } from '../../src/sim/game'
 import { newWorld } from './fixtures'
 
@@ -45,8 +45,6 @@ test('히트맵·구종 표·복기', () => {
   expect(hm.total).toBe(11); expect(hm.cells[12].n).toBe(7); expect(hm.cells[20].wh).toBe(2)
   expect(heatValue(hm.cells[12], 'n', hm.total)).toBeCloseTo(7 / 11); expect(heatValue(hm.cells[20], 'whiff', hm.total)).toBeNull() // 표본 5 미만
   expect(heatValue(hm.cells[12], 'hit', hm.total)).toBe(0) // 안타는 슬라이더(칸 6)에서
-  const t = typeRows(rows)
-  expect(t[0][0]).toBe('포심 패스트볼'); expect(t[0][1]).toBe('7')
   expect(gamesOf(rows)).toHaveLength(1)
   expect(exitOf(row({ o: 'OUT', q: 'barrel', bt: 'FB' }), 0)).toMatch(/^\d+ mph · [\d.]+°$/)
   expect(aggOf(rows).pa).toBe(8)

@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { blocks, byCount, competitiveness, consistency, filterRows, luckRows, perGame, rolling, segments, wobaOf } from '../../src/career/report'
+import { blocks, competitiveness, consistency, filterRows, luckRows, perGame, rolling, segments, wobaOf } from '../../src/career/report'
 import { aggOf, recordScout, type ScoutRow } from '../../src/career/scout'
 import { groupBy } from '../../src/career/scout-view'
 import { emptyStat } from '../../src/career/world'
@@ -62,13 +62,11 @@ test('경기별 집계·추세 구간·일관성', () => {
   expect(wobaOf(aggOf(rows.slice(0, 4)))).toBeCloseTo(0.88 / 4)
 })
 
-test('운 변동성 표와 볼카운트별 투구', () => {
+test('운 변동성 표', () => {
   const rows = [row({ o: 'OUT', q: 'hard', bt: 'LD', x: [0.1, 0.5, 0.1, 0] }), row({ o: 'HR', x: [0.6, 0.2, 0.1, 0] }), row({ o: 'K' })]
   const t = luckRows(aggOf(rows)), by = Object.fromEntries(t.map(x => [x.label, x]))
   expect(by['홈런'].actual).toBe(1); expect(by['홈런'].expected).toBeCloseTo(0.7)
   expect(by['타율'].actual).toBeCloseTo(1 / 3); expect(by['wOBA'].expected).toBeGreaterThan(0)
-  const c = byCount([row({ o: 'K', p: [[0, 12, 940, 2, 0], [0, 12, 940, 2, 3], [0, 12, 940, 3, 6]] })])
-  expect(c.find(x => x.count === '0-0')).toMatchObject({ n: 1, whiff: 1 }); expect(c.map(x => x.count)).toEqual(['0-0', '1-0', '2-0'])
 })
 
 test('상대적 경쟁력: 리그 평균·같은 포지션 평균과 백분위', () => {
@@ -116,5 +114,5 @@ test('비교 줄과 수비·주루 줄', async () => {
   expect(league[1]).toBe('.278'); expect(league[7]).toBe('20%'); expect(baselineLine(w, 'team')![0]).toMatch(/명$/)
   const st = (w.stats[me] ??= emptyStat())
   st.fld = { SS: { opp: 50, out: 40, e: 2, xo: 38.4, po: 20, a: 30 } }; st.bat.sb = 3; st.bat.cs = 1; st.bat.xbo = 10; st.bat.xb = 4
-  expect(fieldingRows(w)[0].slice(0, 4)).toEqual(['SS', 50, 40, '80%']); expect(runningRow(w)).toEqual([3, 1, '75%', 10, 4, '40%', 0])
+  expect(fieldingRows(w)[0].slice(0, 4)).toEqual(['유격수', 50, 40, '80%']); expect(runningRow(w)).toEqual([3, 1, '75%', 10, 4, '40%', 0])
 })

@@ -15,7 +15,7 @@ import type { World } from './world'
  * 7~8번(현대는 6~8번) 안에서 상성이 좋은 타자를 앞에 둔다. 전통 감독은 보지 않는다.
  * 내 선수는 건드리지 않는다(아침에 알린 선발 여부와 타순이 달라지지 않게).
  */
-export const PLATOON_START = { specialist: { gain: 7, max: 1 }, analytic: { gain: 5, max: 2 } } as const
+const PLATOON_START = { specialist: { gain: 7, max: 1 }, analytic: { gain: 5, max: 2 } } as const
 const REORDER = { specialist: [6, 7], analytic: [5, 6, 7] } as const
 
 const value = (p: Player, pitcher: Player, weight: number) => hitterValue(p) + weight * platoonDelta(p, pitcher)

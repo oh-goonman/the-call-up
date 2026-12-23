@@ -13,6 +13,10 @@ const nice = (lo: number, hi: number): [number, number] => { const pad = (hi - l
 
 export type Series = { name: string; color: string; values: number[]; dash?: string }
 /** 꺾은선 그래프. x는 순서(경기 번호), bands는 x 구간을 칠하고, ref는 가로 기준선 */
+/** 차트 바깥 틀 */
+const chartFrame = (W: number, H: number, kids: (SVGElement | null)[]): SVGElement =>
+  svg('svg', { width: W, height: H, viewBox: `0 0 ${W} ${H}`, role: 'img', style: 'max-width:100%;height:auto;background:#fff;border:1px solid #e5e7eb;border-radius:8px' }, ...kids)
+
 export function lineChart(o: { width?: number; height?: number; series: Series[]; xLabels: string[]; bands?: { from: number; to: number; color: string }[]; ref?: { y: number; label: string }; yFmt?: (v: number) => string }): SVGElement {
   const W = o.width ?? 620, H = o.height ?? 240, n = o.xLabels.length, fmt = o.yFmt ?? (v => v.toFixed(3).replace(/^0/, ''))
   const all = o.series.flatMap(s => s.values).concat(o.ref ? [o.ref.y] : []), [lo, hi] = nice(Math.min(...all), Math.max(...all))
@@ -26,7 +30,7 @@ export function lineChart(o: { width?: number; height?: number; series: Series[]
     ...o.series.map(s => svg('polyline', { points: s.values.map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' '), fill: 'none', stroke: s.color, 'stroke-width': 2, 'stroke-dasharray': s.dash, 'stroke-linejoin': 'round' })),
     ...[0, Math.floor((n - 1) / 2), n - 1].filter((v, i, a) => n > 0 && a.indexOf(v) === i).map(i => svg('text', { x: x(i), y: H - 6, 'text-anchor': i === 0 ? 'start' : i === n - 1 ? 'end' : 'middle', 'font-size': 11, fill: '#667085' }, o.xLabels[i])),
   ]
-  return svg('svg', { width: W, height: H, viewBox: `0 0 ${W} ${H}`, role: 'img', style: 'max-width:100%;height:auto;background:#fff;border:1px solid #e5e7eb;border-radius:8px' }, ...kids)
+  return chartFrame(W, H, kids)
 }
 
 /** 분포도(막대 그래프). bins는 [lo, hi) 구간별 경기 수, mean과 ±sd를 겹쳐 그린다 */
@@ -42,5 +46,5 @@ export function histogram(o: { width?: number; height?: number; bins: { lo: numb
     svg('line', { x1: M.l, x2: W - M.r, y1: H - M.b, y2: H - M.b, stroke: '#9ca3af' }),
     ...o.bins.filter((_, i) => i % 2 === 0).map(b => svg('text', { x: x(b.lo), y: H - 8, 'text-anchor': 'middle', 'font-size': 11, fill: '#667085' }, fmt(b.lo))),
   ]
-  return svg('svg', { width: W, height: H, viewBox: `0 0 ${W} ${H}`, role: 'img', style: 'max-width:100%;height:auto;background:#fff;border:1px solid #e5e7eb;border-radius:8px' }, ...kids)
+  return chartFrame(W, H, kids)
 }

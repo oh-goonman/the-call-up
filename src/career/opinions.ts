@@ -1,3 +1,4 @@
+import { clamp } from '../util'
 import { fatigueShift } from './coach-effect'
 import { coachTone } from './coach-voice'
 import { analyticsWeight } from './analytics'
@@ -14,10 +15,9 @@ import type { World } from './world'
 export type Opinion = { role: Staff; stake: '○' | '△'; stance: number; text: string; shift: number }
 export type Direction = 'more' | 'less'
 /** 분석팀 의견의 최대치는 구단의 분석 활용 비중에 비례한다(신뢰가 아니라 구단 성향·시장이 정한다) */
-export const ANALYST_W = 0.16
+const ANALYST_W = 0.16
 export const OPINION_W = 0.08 // 인물 한 명의 의견이 수락 확률에 얹는 최대치
 
-const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x))
 
 /** 코치: 몸 상태(피로)로 본다. 더 뛰겠다는 요청에는 피로가 걸리고, 덜 뛰겠다는 요청에는 피로가 이유가 된다 */
 function coachView(world: World, dir: Direction): { stance: number; text: string } {

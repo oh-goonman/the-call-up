@@ -1,10 +1,8 @@
-import type { NpcRole } from '../npc/state'
-
 /**
  * 주변인물 4자의 권한 표. 업무마다 ● 최종 결정권, ○ 의견 제시권, △ 필요시 관여, — 관여하지 않음.
  * 요청은 ●에게 가고, ○와 △의 의견은 수락 확률에 얹힌다(opinions.ts).
  */
-export type Stake = '●' | '○' | '△' | '—'
+type Stake = '●' | '○' | '△' | '—'
 export type Staff = 'manager' | 'coach' | 'front' | 'analyst'
 export const STAFF: Staff[] = ['manager', 'coach', 'front', 'analyst']
 
@@ -34,4 +32,3 @@ export type Duty = keyof typeof DUTIES
 export const stakeOf = (duty: Duty, who: Staff): Stake => DUTIES[duty].s[STAFF.indexOf(who)]
 export const deciders = (duty: Duty): Staff[] => STAFF.filter(r => stakeOf(duty, r) === '●')
 export const advisers = (duty: Duty): Staff[] => STAFF.filter(r => stakeOf(duty, r) === '○')
-export const isStaff = (r: NpcRole): r is Staff => (STAFF as string[]).includes(r)

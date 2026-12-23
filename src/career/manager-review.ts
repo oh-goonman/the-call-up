@@ -8,7 +8,7 @@ import type { Note } from './news'
 import { overall } from './overall'
 import { postseasonTeams } from './postseason'
 import { shiftFronts } from './front-shift'
-import { styleWeights, DOMAINS, frontOf, generateManagerStyle, managerOf, type Era, type FrontStyle, type ManagerStyle } from './staff'
+import { normalizeStyles, pickWeighted, DOMAINS, frontOf, generateManagerStyle, managerOf, type Era, type FrontStyle, type ManagerStyle } from './staff'
 import { mlbPct } from './standings'
 import { clubKey, type World } from './world'
 
@@ -16,7 +16,7 @@ import { clubKey, type World } from './world'
  * 프런트가 감독을 평가해 경질하고 새 감독을 앉힌다. 한 달에 한 번(시즌 중)과 정규시즌이 끝날 때 본다.
  * 평가는 전력으로 본 기대 승률에 실제 승률이 얼마나 못 미쳤는가이고, 감독 성향은 평가에 쓰지 않는다. 난수는 모두 시드에서 나온다.
  */
-export type ReviewParams = {
+type ReviewParams = {
   patience: number  // 클수록 나쁜 성적을 더 참는다(점수 단위)
   monthly: number   // 시즌 중 월간 평가에서 경질하는 정도의 배수. 시즌 끝에는 모두 같다
 }
@@ -29,18 +29,12 @@ const RAW: Record<FrontStyle, ReviewParams> = {
   bigMarket:   { patience: -0.015, monthly: 1.3 },
   smallMarket: { patience: 0.005,  monthly: 1.0 },
 }
-function normalized(): Record<FrontStyle, ReviewParams> {
-  const w = styleWeights(), total = Object.values(w).reduce((a, b) => a + b, 0), styles = Object.keys(RAW) as FrontStyle[]
-  const mean = (k: keyof ReviewParams) => styles.reduce((s, st) => s + RAW[st][k] * w[st], 0) / total
-  const out = {} as Record<FrontStyle, ReviewParams>
-  for (const st of styles) out[st] = { patience: RAW[st].patience - mean('patience'), monthly: RAW[st].monthly / mean('monthly') }
-  return out
-}
+const normalized = (): Record<FrontStyle, ReviewParams> => normalizeStyles(RAW, { mult: ['monthly'], add: ['patience'] })
 export const FRONT_REVIEW = normalized()
 
-export const FIRE_CENTER = -0.072     // 이 점수에서 경질 확률이 절반(월간은 monthly 배수 전)이다
-export const FIRE_SCALE = 0.015
-export const FIRE_MONTHLY = 0.4
+const FIRE_CENTER = -0.072     // 이 점수에서 경질 확률이 절반(월간은 monthly 배수 전)이다
+const FIRE_SCALE = 0.015
+const FIRE_MONTHLY = 0.4
 const CONFIDENCE_GAMES = 40         // 경기 수가 이만큼일 때 성적을 절반만 믿는다
 const PROTECT_GAMES = 60            // 선임 뒤 이 경기 수 동안은 월간 평가에서 경질하지 않는다
 const PROTECT_END = 40
@@ -99,9 +93,7 @@ const PREF: Partial<Record<FrontStyle, Era>> = { data: 'analytic', traditional: 
 const hirePick = (world: World, teamId: string, list: Candidate[], rng: Rng): Candidate => {
   const pref = PREF[frontOf(world, teamId).style]
   const w = list.map(c => 1 + (pref ? 0.5 * DOMAINS.filter(d => c.style[d] === pref).length : 0))
-  let r = rng.next() * w.reduce((a, b) => a + b, 0)
-  for (let i = 0; i < list.length; i++) { r -= w[i]; if (r <= 0) return list[i] }
-  return list[list.length - 1]
+  return pickWeighted(rng, list, w)
 }
 
 /** 감독을 갈아 끼운다: 옛 감독은 풀로, 새 감독은 신뢰 50으로 시작한다. 새 감독의 이름을 돌려준다 */

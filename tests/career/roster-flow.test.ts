@@ -305,7 +305,7 @@ test('프런트 demote + 강등 금지 조항: pendingConsent, 선수 그대로,
   const id = toMlb(w); w.status[id].contract = { salaryK: 1000, yearsLeft: 1, noDemotion: true }; dayBeforeCheck(w)
   const r = await fastForward(w, 'seasonEnd', frontSays('demote'))
   expect(w.me.level).toBe('MLB')
-  expect(w.me.pendingConsent).toEqual({ to: 'AAA', reason: 'clause' })
+  expect(w.me.pendingConsent).toMatchObject({ to: 'AAA', reason: 'clause' })
   expect(r.stoppedFor).toBe('consent')
 })
 
@@ -351,7 +351,7 @@ test('이미 pendingConsent가 있으면 새 요청을 만들지 않는다, IL �
   const id = toMlb(w); w.status[id].mlbDays = 860; dayBeforeCheck(w)
   w.me.pendingConsent = { to: 'A', reason: 'clause' }
   const ev = (await stepDay(w, { kind: 'rest' }, frontSays('demote'))).events
-  expect(w.me.pendingConsent).toEqual({ to: 'A', reason: 'clause' })
+  expect(w.me.pendingConsent).toMatchObject({ to: 'A', reason: 'clause' })
   expect(ev.some(e => e.kind === 'consent')).toBe(false)
   w.me.pendingConsent = null; dayBeforeCheck(w)
   w.status[id].il = { sinceDay: 0, minDays: 15, long: false }

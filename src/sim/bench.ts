@@ -5,8 +5,8 @@ import type { Player } from './types'
  * 감독의 벤치 활용 성향(전통·80~00년대·현대)이 정하는 대타·대주자·대수비 기준. 고정 문턱이 아니라 그 순간의 이득으로 정한다.
  * 이득 = (대타 후보의 타격 점수 + 상성) − (지금 타자의 타격 점수 + 상성). 능력치 표준편차가 약 5라서 문턱도 그 눈금이다.
  */
-export type BenchEra = 'classic' | 'specialist' | 'analytic'
-export type BenchParams = {
+type BenchEra = 'classic' | 'specialist' | 'analytic'
+type BenchParams = {
   gain: number          // 대타 이득 문턱
   clutch: number        // 득점권이거나 접전 후반일 때 문턱에서 더 빼는 값
   from: number          // 대타·대주자를 보는 첫 이닝

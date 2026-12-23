@@ -117,7 +117,6 @@ export const TEAM_BUDGET_JITTER = 0.05
 export const INITIAL_SPEND = 0.95             // 새 게임의 구단 연봉 총액 = 예산 x 이 값
 export const TEAM_BUDGET_MID_K = 210_000     // 입단 제안에서 부유한 구단인지 가르는 기준
 export const FA_SIGN_MARGIN = 3
-export const FA_SIGN_PER_WEEK = 2
 export const FA_RETIRE_AGE = 37
 export const FA_ASK_SPREAD = 0.1
 export const FA_POOL_MAX = 60

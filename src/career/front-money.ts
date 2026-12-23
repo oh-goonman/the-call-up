@@ -1,14 +1,14 @@
 import { TEAMS } from '../data/teams'
 import { TEAM_BUDGET_K } from './rules'
 import { actingStyle } from './front-context'
-import { frontProbs, type FrontStyle } from './staff'
+import { frontProbs, normalizeStyles, type FrontStyle } from './staff'
 import type { World } from './world'
 
 /**
  * 프런트 성향이 재정에 주는 태도. 시장 규모 등급의 예산과 사치세 기준선은 그대로 두고, 얼마나 쓰려 하는지만 바꾼다.
  * 1보다 크면 예산보다 더 쓰려는 구단(사치세도 감수하는 쪽)이고, 값은 예산 크기로 가중한 리그 평균이 1이 되게 보정해서 리그 전체 연봉 총액이 유지된다.
  */
-export type MoneyParams = {
+type MoneyParams = {
   spend: number   // 예산의 얼마까지 쓰려 하는가(연봉 여력·초기 연봉 총액에 곱한다)
 }
 const RAW: Record<FrontStyle, MoneyParams> = {
@@ -28,14 +28,7 @@ export function budgetWeights(): Record<FrontStyle, number> {
   return w
 }
 
-function normalized(): Record<FrontStyle, MoneyParams> {
-  const w = budgetWeights(), total = Object.values(w).reduce((a, b) => a + b, 0)
-  const styles = Object.keys(RAW) as FrontStyle[]
-  const mean = (k: keyof MoneyParams) => styles.reduce((s, st) => s + RAW[st][k] * w[st], 0) / total
-  const out = {} as Record<FrontStyle, MoneyParams>
-  for (const st of styles) out[st] = { spend: RAW[st].spend / mean('spend') }
-  return out
-}
+const normalized = (): Record<FrontStyle, MoneyParams> => normalizeStyles(RAW, { mult: ['spend'], weights: budgetWeights() })
 export const FRONT_MONEY = normalized()
 
 export const moneyOf = (world: World, teamId: string): MoneyParams => FRONT_MONEY[actingStyle(world, teamId)]

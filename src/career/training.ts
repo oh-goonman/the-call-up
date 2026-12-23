@@ -9,13 +9,12 @@ import { ELIGIBLE_SKILL, type FieldPosition, type Player } from '../sim/types'
 import { pruneLearning } from './pitch-offer'
 import { POSITION_KO, TRAIN_PITCH_GAIN, TRAIN_SKILL_GAIN } from './rules'
 import { PITCH_INFO, repertoireOf, type PitchFamily, type PitchType } from '../sim/repertoire'
-import { addNews, clubKey, type Boost, type MyAction, type Rating, type World } from './world'
+import { myPlayer, addNews, clubKey, type Boost, type MyAction, type Rating, type World } from './world'
 import { clamp } from '../util'
 
 const BAT_KEYS: Rating[] = ['contact', 'power', 'eye', 'speed', 'fielding', 'arm']
 const PITCH_KEYS: Rating[] = ['velocity', 'stuff', 'movement', 'control', 'command', 'stamina']
 
-const me = (w: World): Player => w.players[w.me.playerId]
 
 /** 이 행동으로 얻는 경험치와 피로 변화. */
 function effect(isPitcher: boolean, a: MyAction): { exp: Partial<Record<Rating, number>>; fatigue: number } {
@@ -34,7 +33,7 @@ export const trainedRatings = (isPitcher: boolean, kind: MyAction['kind']): Rati
 
 /** 지금 훈련 배율이 붙어 있는 훈련 종류 */
 export function boostedKinds(world: World): MyAction['kind'][] {
-  const today = absDay(world), isP = me(world).position === 'P'
+  const today = absDay(world), isP = myPlayer(world).position === 'P'
   const on = (world.me.boosts ?? []).filter(b => b.until >= today && b.uses !== 0 && b.mult > 1)
   return (['batting', 'fielding', 'conditioning', 'pitching', 'allround'] as const).filter(k => trainedRatings(isP, k).some(r => on.some(b => b.rating === r || b.rating === 'all')))
 }
@@ -64,7 +63,7 @@ export function pruneEffects(world: World): void {
 
 /** 할 수 없는 이유(한국어) 또는 null. */
 export function validateAction(world: World, a: MyAction): string | null {
-  const p = me(world)
+  const p = myPlayer(world)
   const isP = p.position === 'P'
   if (isP && (a.kind === 'batting' || a.kind === 'fielding')) return `투수는 ${a.kind === 'batting' ? '타격' : '수비'} 훈련을 할 수 없습니다`
   if (!isP && a.kind === 'pitching') return '야수는 투구 훈련을 할 수 없습니다'
@@ -92,7 +91,7 @@ export function mainFamily(p: Player): PitchFamily {
 
 /** 내 선수의 포지션 숙련도를 올린다. 연습하던 포지션이 뛸 수 있는 수준이 되면 알린다. */
 export function gainPosSkill(world: World, pos: FieldPosition, amount: number): void {
-  const p = me(world), st = world.status[p.id]
+  const p = myPlayer(world), st = world.status[p.id]
   if (!p.posSkill) return
   p.posSkill[pos] = Math.min(100, p.posSkill[pos] + amount)
   if (st.practice.includes(pos) && p.posSkill[pos] >= ELIGIBLE_SKILL) {
@@ -105,7 +104,7 @@ export function gainPosSkill(world: World, pos: FieldPosition, amount: number): 
 export function applyAction(world: World, a: MyAction): void {
   const why = validateAction(world, a)
   if (why) throw new Error(why)
-  const p = me(world), st = world.status[p.id]
+  const p = myPlayer(world), st = world.status[p.id]
   const { exp, fatigue } = effect(p.position === 'P', a)
   const today = absDay(world), used = new Set<Boost>()
   for (const [k, v] of Object.entries(exp) as [Rating, number][]) {

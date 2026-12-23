@@ -2,12 +2,12 @@
 import { metricSheet, DEFAULT_BASE } from '../career/metrics'
 import { posKo } from '../career/rules'
 import { TOURNAMENT_KO } from '../career/intl/offseason'
-import { addBatting, addPitching, emptyStat, statOf, type SeasonLine, type StatLine, type World } from '../career/world'
+import { sumSeasons, statOf, type SeasonLine, type StatLine, type World } from '../career/world'
 import { LEVELS, NATIONALITY_KO, teamById } from '../data/teams'
 import { formatEntry, formatSalary, newsWhen } from './format'
 import { statValue } from './records'
 
-export const END_REASON = { own: '스스로 미국 생활을 마치기로 했습니다.', unsigned: '계약하자는 구단이 없었습니다.', age: '더는 선수 생활을 이어가기 어려웠습니다.' } as const
+const END_REASON = { own: '스스로 미국 생활을 마치기로 했습니다.', unsigned: '계약하자는 구단이 없었습니다.', age: '더는 선수 생활을 이어가기 어려웠습니다.' } as const
 
 /** 끝난 뒤에 고르는 길. [제목, [저장 값, 이름, 한 줄]] */
 export const PATHS: [string, [string, string, string][]][] = [
@@ -20,18 +20,12 @@ export const pathName = (id: string): string => {
   return league ? `${league[1]} ${league[2]} 도전` : PATHS[0][1].find(p => p[0] === id)?.[1] ?? ''
 }
 
-export type Scene = { title: string; big: string; small: string[]; clubs?: { teamId: string; name: string; years: string }[] }
+type Scene = { title: string; big: string; small: string[]; clubs?: { teamId: string; name: string; years: string }[] }
 
 const INTL_KO = { champion: '우승', runnerUp: '준우승', semi: '4강', quarter: '8강', group: '조별 탈락' } as const
 const INTL_ORDER = Object.keys(INTL_KO)
 const team = (id: string) => teamById(id).nameKo
 const n = (x: number) => x.toLocaleString('en-US')
-
-function sum(lines: SeasonLine[]): StatLine {
-  const s = emptyStat()
-  for (const { stat } of lines) { s.g += stat.g; s.gs += stat.gs; s.field += stat.field; addBatting(s.bat, stat.bat); addPitching(s.pitch, stat.pitch) }
-  return s
-}
 
 function facts(w: World) {
   const id = w.me.playerId, player = w.players[id], isP = player.position === 'P'
@@ -85,7 +79,7 @@ export function scenes(w: World): Scene[] {
     const best = f.mlb.length ? f.mlb : (() => { const level = f.lines.map(l => l.level).sort((a, b) => LEVELS.indexOf(a) - LEVELS.indexOf(b))[0]; return f.lines.filter(l => l.level === level) })()
     const years = [...new Set(best.map(l => l.year))].map(year => ({ year, lines: best.filter(l => l.year === year) }))
     const pick = years.reduce((a, b) => (f.war(b.lines) > f.war(a.lines) ? b : a))
-    const s = sum(pick.lines)
+    const s = sumSeasons(pick.lines)
     out.push({ title: '최고의 해', big: String(pick.year), small: [f.isP ? `${value(s, 'W')}승 · 평균자책 ${value(s, 'ERA')} · ${value(s, 'SO')}탈삼진` : `타율 ${value(s, 'AVG')} · ${value(s, 'HR')}홈런 · ${value(s, 'RBI')}타점`] })
   }
   const [big, ...rest] = honors(w)
@@ -97,7 +91,7 @@ export function scenes(w: World): Scene[] {
   }
   if (f.clubs.length) out.push({ title: '입었던 유니폼', big: `${f.clubs.length}개`, small: [], clubs: f.clubs })
   if (f.top.length) {
-    const s = sum(f.top)
+    const s = sumSeasons(f.top)
     out.push({ title: f.mlb.length ? 'MLB 통산' : '마이너 통산', big: `${n(s.g)}경기`, small: [f.isP ? `${value(s, 'W')}승 ${value(s, 'L')}패 ${value(s, 'SV')}세이브 · ${value(s, 'SO')}탈삼진` : `${n(s.bat.h)}안타 · ${n(s.bat.hr)}홈런 · ${n(s.bat.rbi)}타점`] })
   }
   out.push({ title: '미국에서의 시간', big: `${f.year - f.first + 1}년`, small: ['수고했습니다.'] })
@@ -115,8 +109,8 @@ export function careerCard(w: World): Card {
   const cols: [string, string][] = f.isP ? [['경기', 'G'], ['승', 'W'], ['패', 'L'], ['세이브', 'SV'], ['이닝', 'IP'], ['탈삼진', 'SO'], ['평균자책', 'ERA']]
     : [['경기', 'G'], ['타율', 'AVG'], ['안타', 'H'], ['홈런', 'HR'], ['타점', 'RBI'], ['도루', 'SB'], ['OPS', 'OPS']]
   const clubCols = cols.filter(([, k]) => (f.isP ? ['G', 'W', 'L', 'SV', 'ERA'] : ['G', 'AVG', 'HR', 'RBI', 'OPS']).includes(k))
-  const cells = (ls: SeasonLine[], list: [string, string][]) => { const s = sum(ls); return list.map(([, k]) => (ls.length ? statValue(s, f.isP, k) : '-')) }
-  const shown = [...f.clubs].sort((a, b) => sum(b.lines).g - sum(a.lines).g).slice(0, 5).sort((a, b) => a.from - b.from)
+  const cells = (ls: SeasonLine[], list: [string, string][]) => { const s = sumSeasons(ls); return list.map(([, k]) => (ls.length ? statValue(s, f.isP, k) : '-')) }
+  const shown = [...f.clubs].sort((a, b) => sumSeasons(b.lines).g - sumSeasons(a.lines).g).slice(0, 5).sort((a, b) => a.from - b.from)
 
   const road: [number, string][] = [[f.first, w.me.entry.kind === 'draft' ? `${w.me.entry.round}라운드 ${w.me.entry.pick}순위 입단` : '입단']]
   if (f.mlb.length) road.push([Math.min(...f.mlb.map(l => l.year)), 'MLB 데뷔'])

@@ -1,3 +1,5 @@
+import { mean } from '../util'
+import { POSITION_KO } from './rules'
 import { aggOf, W, type ScoutAgg, type ScoutRow } from './scout'
 import { gameId, roleOf, type Dim, type Role } from './scout-view'
 import { keyOf } from './scout-view'
@@ -6,7 +8,7 @@ import type { StatLine, World } from './world'
 /** 분석 보고서 구역별 계산. 화면 없이 숫자만 만든다(표시는 화면이 한다) */
 
 // ---------- 필터 ----------
-export type FilterSpec = {
+type FilterSpec = {
   dims?: Partial<Record<Dim, string[]>>   // 구분별로 고른 값(키는 scout-view의 keyOf와 같다). 여러 개면 그중 하나
   from?: number; to?: number               // 기간(연×1000+일째, 양 끝 포함)
   lastGames?: number                       // 가장 최근 N경기
@@ -26,7 +28,7 @@ export function filterRows(rows: ScoutRow[], spec: FilterSpec = {}): ScoutRow[] 
 }
 
 // ---------- 경기별 집계 ----------
-export type GameAgg = { id: string; y: number; d: number; opp: string; home: 0 | 1; agg: ScoutAgg }
+type GameAgg = { id: string; y: number; d: number; opp: string; home: 0 | 1; agg: ScoutAgg }
 /** 경기 순서대로 경기별 집계(타자는 내 타석, 투수는 내가 상대한 타석) */
 export function perGame(rows: ScoutRow[]): GameAgg[] {
   const byId = new Map<string, ScoutRow[]>()
@@ -38,7 +40,7 @@ export const wobaOf = (a: ScoutAgg): number => (a.pa ? a.w / a.pa : 0)
 export const xwobaOf = (a: ScoutAgg): number => (a.pa ? a.xw / a.pa : 0)
 
 // ---------- 성적 추세 ----------
-export type TrendPoint = { i: number; label: string; woba: number; pa: number }
+type TrendPoint = { i: number; label: string; woba: number; pa: number }
 /** 최근 window경기 이동 평균(타석당 wOBA). 표본이 minPa 미만인 지점은 빼지 않고 pa로 알려 준다 */
 export function rolling(games: GameAgg[], window = 10, metric: 'w' | 'xw' = 'w'): TrendPoint[] {
   return games.map((g, i) => {
@@ -46,7 +48,7 @@ export function rolling(games: GameAgg[], window = 10, metric: 'w' | 'xw' = 'w')
     return { i, label: `${g.y} ${g.d + 1}일째`, woba: n ? sum / n : 0, pa: n }
   })
 }
-export type Block = { from: string; to: string; games: number; pa: number; woba: number; xwoba: number; avg: number }
+type Block = { from: string; to: string; games: number; pa: number; woba: number; xwoba: number; avg: number }
 /** size경기씩 끊은 기간별 성적(마지막 묶음은 모자랄 수 있다) */
 export function blocks(games: GameAgg[], size = 15): Block[] {
   const out: Block[] = []
@@ -57,7 +59,7 @@ export function blocks(games: GameAgg[], size = 15): Block[] {
   }
   return out
 }
-export type Segment = { kind: 'hot' | 'cold'; from: number; to: number; woba: number; games: number }
+type Segment = { kind: 'hot' | 'cold'; from: number; to: number; woba: number; games: number }
 /** 전체 평균보다 delta 이상 좋거나(호조) 나쁜(부진) 이동 평균이 minGames경기 이상 이어진 구간. 투수는 허용 wOBA가 낮을수록 좋다 */
 export function segments(points: TrendPoint[], role: Role, delta = 0.04, minGames = 5, minPa = 20): Segment[] {
   const usable = points.filter(p => p.pa >= minPa)
@@ -76,7 +78,7 @@ export function segments(points: TrendPoint[], role: Role, delta = 0.04, minGame
 }
 
 // ---------- 성적 일관성 ----------
-export type Consistency = { n: number; mean: number; sd: number; min: number; max: number; bins: { lo: number; hi: number; n: number }[]; expectedSd: number; ratio: number; label: string }
+type Consistency = { n: number; mean: number; sd: number; min: number; max: number; bins: { lo: number; hi: number; n: number }[]; expectedSd: number; ratio: number; label: string }
 /** 경기별 wOBA(타석 minPa 이상인 경기)의 평균·표준편차와 분포. 분포는 0.1 간격 */
 export function consistency(games: GameAgg[], minPa = 2, rows?: ScoutRow[]): Consistency {
   const v = games.filter(g => g.agg.pa >= minPa).map(g => wobaOf(g.agg))
@@ -106,7 +108,7 @@ export function luckRows(a: ScoutAgg): LuckRow[] {
 }
 
 // ---------- 상대적 경쟁력 ----------
-export type Compare = { label: string; value: number; league: number; team: number; pos: number; pctLeague: number; pctPos: number; better: 'high' | 'low'; n: number }
+type Compare = { label: string; value: number; league: number; team: number; pos: number; pctLeague: number; pctPos: number; better: 'high' | 'low'; n: number }
 type Metric = { label: string; better: 'high' | 'low'; of: (s: StatLine) => number | null }
 const woba = (b: StatLine['bat']): number => { const s = b.h - b.d - b.t - b.hr; return b.pa ? (0.69 * b.bb + 0.72 * b.hbp + 0.88 * s + 1.25 * b.d + 1.58 * b.t + 2.04 * b.hr) / b.pa : 0 }
 const BAT: Metric[] = [
@@ -124,7 +126,6 @@ const PIT: Metric[] = [
   { label: '피안타율', better: 'low', of: s => { const ab = s.pitch.bf - s.pitch.bb - s.pitch.hbp; return ab > 0 ? s.pitch.h / ab : 0 } },
   { label: '피출루율', better: 'low', of: s => (s.pitch.bf ? (s.pitch.h + s.pitch.bb + s.pitch.hbp) / s.pitch.bf : 0) },
 ]
-const mean = (v: number[]) => (v.length ? v.reduce((a, x) => a + x, 0) / v.length : 0)
 /** 내 성적과 리그·팀·같은 포지션(투수는 선발·구원) 평균, 백분위. 메이저 구단 선수 가운데 타석(타자 상대)이 많은 쪽 40% 이상(투수는 25%)만 모집단 */
 export function competitiveness(world: World): { role: Role; group: string; rows: Compare[] } | null {
   const me = world.me.playerId, mine = world.stats[me], role = roleOf(world), isP = role === 'pit'
@@ -145,21 +146,9 @@ export function competitiveness(world: World): { role: Role; group: string; rows
   return { role, group: isP ? myGroup : world.players[me].position, rows }
 }
 
-// ---------- 볼카운트별 투구 ----------
-export type CountRow = { count: string; n: number; swing: number; whiff: number; inplay: number }
-/** 볼카운트(볼-스트라이크)별 투구 수, 스윙률, 헛스윙률(휘두른 공 중), 인플레이율 */
-export function byCount(rows: ScoutRow[]): CountRow[] {
-  const m = new Map<string, { n: number; sw: number; wh: number; ip: number }>()
-  for (const r of rows) for (const p of r.p) {
-    const k = `${Math.floor(p[4] / 3)}-${p[4] % 3}`, x = m.get(k) ?? m.set(k, { n: 0, sw: 0, wh: 0, ip: 0 }).get(k)!
-    x.n++; const kind = p[3]; if (kind === 2 || kind === 3 || kind === 4) x.sw++; if (kind === 2) x.wh++; if (kind === 4) x.ip++
-  }
-  return [...m].map(([count, x]) => ({ count, n: x.n, swing: x.n ? x.sw / x.n : 0, whiff: x.sw ? x.wh / x.sw : 0, inplay: x.n ? x.ip / x.n : 0 })).sort((a, b) => a.count.localeCompare(b.count))
-}
-
 // ---------- 투구 단위 지표(통합 경기력 분석) ----------
 const SW = [2, 3, 4], isSwing = (k: number) => SW.includes(k) // 헛스윙 S(2)·파울 F(3)·인플레이 X(4)
-export type PitchSummary = { pitches: number; swing: number; contact: number; whiff: number; strike: number; mph: number; inplay: number }
+type PitchSummary = { pitches: number; swing: number; contact: number; whiff: number; strike: number; mph: number; inplay: number }
 /** 투구 전체 요약: 스윙률(투구 대비), 컨택률(스윙 대비), 헛스윙률(스윙 대비), 스트라이크율(투구 대비), 평균 구속, 인플레이율 */
 export function pitchSummary(rows: ScoutRow[]): PitchSummary {
   let n = 0, sw = 0, ct = 0, wh = 0, st = 0, mph = 0, ip = 0
@@ -174,8 +163,8 @@ export function shapes(rows: ScoutRow[]): { n: number; type: Record<string, numb
   const norm = (o: Record<string, number>) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, n ? v / n : 0]))
   return { n, type: norm(type), dir: norm(dir), hard: n ? hard / n : 0 }
 }
-export type PitchGroup = { label: string; n: number; share: number; mph: number; swing: number; contact: number; whiff: number; strike: number; bip: number; hit: number }
-export const SPEED_BUCKETS = ['80 미만', '80~85', '85~90', '90~95', '95 이상']
+type PitchGroup = { label: string; n: number; share: number; mph: number; swing: number; contact: number; whiff: number; strike: number; bip: number; hit: number }
+const SPEED_BUCKETS = ['80 미만', '80~85', '85~90', '90~95', '95 이상']
 const speedKey = (mph: number) => SPEED_BUCKETS[mph < 80 ? 0 : mph < 85 ? 1 : mph < 90 ? 2 : mph < 95 ? 3 : 4]
 /** 구종별·구속 구간별 투구 지표. types를 주면 그 구종(번호)만 본다. hit은 그 투구로 끝난 인플레이 가운데 안타(홈런 포함) 비율 */
 export function pitchGroups(rows: ScoutRow[], by: 'type' | 'speed', label: (t: number) => string, types?: number[]): PitchGroup[] {
@@ -218,7 +207,7 @@ export function baselineLine(world: World, who: 'league' | 'team' | 'pos'): stri
 export function fieldingRows(world: World): (string | number)[][] {
   const fld = world.stats[world.me.playerId]?.fld ?? {}
   return Object.entries(fld).filter(([, l]) => l.opp + l.po + l.a > 0).sort((a, b) => b[1].opp - a[1].opp).map(([pos, l]) => [
-    pos, l.opp, l.out, l.opp ? `${Math.round((l.out / l.opp) * 100)}%` : '-', l.e, l.xo.toFixed(1), `${l.out - l.xo >= 0 ? '+' : ''}${(l.out - l.xo).toFixed(1)}`, l.po, l.a])
+    POSITION_KO[pos as keyof typeof POSITION_KO] ?? pos, l.opp, l.out, l.opp ? `${Math.round((l.out / l.opp) * 100)}%` : '-', l.e, l.xo.toFixed(1), `${l.out - l.xo >= 0 ? '+' : ''}${(l.out - l.xo).toFixed(1)}`, l.po, l.a])
 }
 /** 주루 줄(올 시즌): 도루, 도루 실패, 성공률, 추가 진루 기회·성공·성공률, 진루사 */
 export function runningRow(world: World): (string | number)[] | null {

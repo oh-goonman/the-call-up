@@ -22,3 +22,6 @@ export const cell = (label: string, ...body: (Node | string)[]) => h('div', {}, 
 export const table = (head: (string | Node)[], rows: (string | number | Node)[][]): HTMLElement =>
   h('div', { className: 'scroll' }, h('table', {}, h('thead', {}, h('tr', {}, ...head.map(t => h('th', {}, t)))),
     h('tbody', {}, ...rows.map(r => h('tr', {}, ...r.map(c => h('td', {}, c instanceof Node ? c : String(c))))))))
+
+/** 이름 칸과 내용 칸 두 줄짜리 표의 한 행 */
+export const kvRow = (label: string, ...body: (Node | string)[]): HTMLElement => h('tr', {}, h('td', {}, label), h('td', {}, ...body))

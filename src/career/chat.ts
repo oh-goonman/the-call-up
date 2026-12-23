@@ -15,7 +15,7 @@ import { addPopularity } from './style'
 import { serviceYears } from './roster'
 import { ARB_MIN_SERVICE, ASK, GM_INTERVAL_DAYS, MID_REVIEW, SLUMP_FX, TALK } from './rules'
 import { addBoost, weakestRatings } from './training'
-import { isPitcher, addNews, clubKey, type ClubKey, type PenRole, type Rating, type World } from './world'
+import { myStatus, isPitcher, addNews, clubKey, type ClubKey, type PenRole, type Rating, type World } from './world'
 
 export type TopicId =
   | 'usage.bench' | 'usage.slot' | 'usage.pen'
@@ -27,7 +27,7 @@ export type TopicId =
   | 'front.notice' | 'front.review' | 'front.trade'
   | 'debut.hello' | 'debut.strength' | 'debut.goal' | 'meet.team'
 export type Chat = { id: string; topic: TopicId; role: NpcRole; title: string; facts: string; line: string | null; ctx: Record<string, number | string>; club?: ClubKey }
-export type ChatOption = { id: string; label: string; auto?: true }
+type ChatOption = { id: string; label: string; auto?: true }
 type Topic = {
   role: NpcRole; title: string; light: boolean; cool: number | null
   stop?: CareerEvent['kind'] // 가볍지 않은 대화의 이벤트 종류. 기본 'usage'
@@ -42,10 +42,9 @@ const M = TALK.medical
 const opts = (...list: [id: string, label: string, auto?: true][]) => (): ChatOption[] =>
   list.map(([id, label, auto]) => ({ id, label, ...(auto && { auto }) }))
 
-const mine = (w: World) => w.status[w.me.playerId]
 const until = (w: World, days = TALK.effectDays) => absDay(w) + days
 const nextGame = (w: World) => absDay(w, nextGameDay(w))
-const tire = (w: World, d: number) => { mine(w).fatigue = Math.min(100, Math.max(0, mine(w).fatigue + d)) }
+const tire = (w: World, d: number) => { myStatus(w).fatigue = Math.min(100, Math.max(0, myStatus(w).fatigue + d)) }
 const move = (w: World, delta: number) => addUsage(w, { order: { delta, until: until(w) } })
 const boost = (w: World, rating: Rating | 'all', days?: number) => addBoost(w, { rating, mult: TALK.trainingMult, until: until(w, days) })
 /** 타자는 타순을 내리고 투수는 불펜으로 */
@@ -57,7 +56,7 @@ function startPlan(w: World, plan: Plan, ctx: Chat['ctx']): void {
   if (plan === 'develop') { addUsage(w, { sit: every(D.sitEvery, D.planDays) }); boost(w, 'all', D.planDays) }
   else if (plan === 'rebuild') { addUsage(w, { sit: every(D.rebuildEvery, D.days) }); boost(w, ctx.weak as Rating, D.planDays) }
   // 야수의 진로 재설계는 목표가 바뀌는 것으로 충분하다(연습은 목표가 챙긴다)
-  else if (plan === 'convert' && ctx.goal === 'starter') { boost(w, 'stamina', D.planDays); mine(w).exp.stamina = (mine(w).exp.stamina ?? 0) + D.stamina }
+  else if (plan === 'convert' && ctx.goal === 'starter') { boost(w, 'stamina', D.planDays); myStatus(w).exp.stamina = (myStatus(w).exp.stamina ?? 0) + D.stamina }
 }
 
 /** 기자회견의 세 태도. 인기와 신뢰 가운데 무엇을 얻을지 고른다 */
@@ -147,7 +146,7 @@ export const TOPICS: Record<TopicId, Topic> = {
     role: 'coach', title: '부진 진단', light: true, cool: null,
     options: opts(['talk', '면담으로 생각을 정리하겠습니다. 무엇이 잘못됐는지 같이 짚어 주십시오.', true], ['train', '훈련으로 감을 되찾겠습니다. 더 해 보겠습니다.']),
     apply(w, _, id) {
-      const st = mine(w)
+      const st = myStatus(w)
       if (id === 'talk') { st.form = Math.min(0, (st.form ?? 0) + SLUMP_FX.talk); adjustTrust(w, 'coach', N.accept) }
       else { st.form = Math.min(0, (st.form ?? 0) + SLUMP_FX.train); boost(w, 'all') }
     },
@@ -156,7 +155,7 @@ export const TOPICS: Record<TopicId, Topic> = {
     role: 'manager', title: '부진 진단', light: true, cool: null,
     options: opts(['relax', '부담을 덜 수 있게 자리를 조정해 주십시오.'], ['own', '맡겨 주십시오. 이겨 내 보이겠습니다.', true]),
     apply(w, _, id) {
-      const st = mine(w)
+      const st = myStatus(w)
       if (id === 'relax') { st.press = (st.press ?? 0) - SLUMP_FX.relax; demote(w) }
       else { st.press = (st.press ?? 0) - SLUMP_FX.own; adjustTrust(w, 'manager', N.accept) }
     },
@@ -165,7 +164,7 @@ export const TOPICS: Record<TopicId, Topic> = {
     role: 'coach', title: '부진 진단', light: true, cool: null,
     options: opts(['trust', '결과는 곧 따라올 겁니다. 하던 대로 가겠습니다.', true], ['check', '타구 질을 점검하는 훈련을 더 하겠습니다.']),
     apply(w, _, id) {
-      const st = mine(w)
+      const st = myStatus(w)
       if (id === 'trust') st.form = Math.min(0, (st.form ?? 0) + SLUMP_FX.trust)
       else { st.form = Math.min(0, (st.form ?? 0) + SLUMP_FX.check); boost(w, 'all') }
     },
@@ -174,7 +173,7 @@ export const TOPICS: Record<TopicId, Topic> = {
     role: 'manager', title: '부진 진단', light: true, cool: null,
     options: opts(['restore', '원래 자리로 돌려 주십시오. 익숙한 자리에서 해야 합니다.'], ['accept', '맡은 자리에서 해내겠습니다.', true]),
     apply(w, _, id) {
-      if (id === 'accept') { mine(w).form = Math.min(0, (mine(w).form ?? 0) + SLUMP_FX.accept); adjustTrust(w, 'manager', N.accept); return }
+      if (id === 'accept') { myStatus(w).form = Math.min(0, (myStatus(w).form ?? 0) + SLUMP_FX.accept); adjustTrust(w, 'manager', N.accept); return }
       if (!trustHigh(w, 'manager')) { adjustTrust(w, 'manager', N.refused); return }
       if (w.me.usage) { delete w.me.usage.order; delete w.me.usage.bullpen }
     },
@@ -231,14 +230,14 @@ export const TOPICS: Record<TopicId, Topic> = {
     apply(w, { ctx }, id) {
       if (id === 'own') return adjustTrust(w, 'coach', N.ownForm)
       boost(w, ctx.rating as Rating)
-      mine(w).adaptDays = Math.max(mine(w).adaptDays, N.adaptDays)
+      myStatus(w).adaptDays = Math.max(myStatus(w).adaptDays, N.adaptDays)
     },
   },
   'coach.position': {
     role: 'coach', title: '코칭', light: true, cool: TALK.cool.position,
     options: opts(['continue', '계속 연습하겠습니다. 나갈 수 있는 자리를 하나라도 더 늘리고 싶습니다.', true], ['focus', '본 포지션에 집중하겠습니다. 한 자리를 확실히 제 것으로 만들고 싶습니다.']),
     apply(w, { ctx }, id) {
-      const pos = ctx.pos as FieldPosition, st = mine(w)
+      const pos = ctx.pos as FieldPosition, st = myStatus(w)
       if (id === 'continue') boost(w, 'fielding')
       else { st.practice = st.practice.filter(p => p !== pos); st.exp.fielding = (st.exp.fielding ?? 0) + N.fieldingExp }
       w.me.posMark = { ...w.me.posMark, [pos]: w.players[w.me.playerId].posSkill![pos] }
@@ -320,7 +319,7 @@ export const TOPICS: Record<TopicId, Topic> = {
     apply(w, { ctx }, id) {
       if (id === 'meet') return adjustTrust(w, 'front', TALK.review.meet)
       if (!ctx.good) return adjustTrust(w, 'front', TALK.review.better)
-      const st = mine(w)
+      const st = myStatus(w)
       // 연장 요청과 같은 조건. extensionAsked는 쓰지 않는다
       const ok = serviceYears(st) >= ARB_MIN_SERVICE && st.contract && st.contract.yearsLeft <= 2
         && roll(w, 'review.ext', w.dayIndex) < TALK.review.p && openTalk(w, 'extension', w.me.teamId, null)
@@ -343,7 +342,7 @@ export const TOPICS: Record<TopicId, Topic> = {
 }
 
 /** 프런트 통보에 이의를 제기하면 결정은 그대로고, 감독 신뢰가 깎이고(30일에 한 번), 다음 점검이 앞당겨진다(그 사이 상황이 달라졌는지 규칙이 다시 본다) */
-export function complainNotice(w: World): void {
+function complainNotice(w: World): void {
   const { managerGap, managerTrust, recheck } = TALK.complain, now = absDay(w), last = w.me.complainAt
   if (last === undefined || now - last >= managerGap) { adjustTrust(w, 'manager', managerTrust); w.me.complainAt = now }
   if (w.phase !== 'season') return

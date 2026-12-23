@@ -1,3 +1,4 @@
+import { clamp } from '../util'
 ﻿import type { Rng } from './rng'
 import { resolveContact, styleMods, type ContactLoc, type PaContext, type PaOutcome, type PaResult } from './pa'
 import { RATING_BETA } from './league'
@@ -10,8 +11,8 @@ import { PITCH_INFO, repertoireOf, type PitchType } from './repertoire'
  * 칸은 5×5 격자(포수 시점): 번호 1~25는 위에서 아래, 왼쪽에서 오른쪽 순서이고 가운데 3×3(7~9, 12~14, 17~19)이 스트라이크존이다.
  * 코드의 칸 번호는 0~24(번호 − 1), 격자 밖(큰 실수)은 OFF(25)다. 투구마다 구종도 고른다(투수의 구종 목록·숙련도·카운트·타자 좌우로) — 구종은 위력, 존을 노리는 몫, 낮게 던지는 정도, 유인구에 속는 정도, 컨택, 땅볼·뜬공 성향을 바꾼다.
  */
-export const OFF = 25
-export type CellClass = 'heart' | 'edge' | 'ring' | 'waste' | 'off'
+const OFF = 25
+type CellClass = 'heart' | 'edge' | 'ring' | 'waste' | 'off'
 export const CELLS: Record<Exclude<CellClass, 'off'>, number[]> = {
   heart: [12],
   edge: [6, 7, 8, 11, 13, 16, 17, 18],
@@ -22,7 +23,7 @@ export const CELL_CLASS: CellClass[] = Array.from({ length: 26 }, (_, c) =>
   c === OFF ? 'off' : (Object.keys(CELLS) as (keyof typeof CELLS)[]).find(k => CELLS[k].includes(c))!)
 
 /** 모든 값은 리그 평균(능력치 50 기준)에 맞춰 보정한다(tests/sim/pitch.test.ts의 보정 시험). */
-export const PITCH_PARAMS = {
+const PITCH_PARAMS = {
   // 목표: 존 안을 노리는 몫(카운트별), 그 가운데 한가운데 몫, 존 밖 가운데 버리는 공의 몫
   zone0: 0.595, zoneBehind: 0.08, zoneAhead: 0.09, heart0: 0.20, heartBehind: 0.03, waste0: 0.15, wasteAhead: 0.12,
   // 커맨드: 목표에서 한 칸 벗어날 확률과 한가운데 실투가 될 확률(50일 때, 이만큼 낮을 때마다 2배)
@@ -67,7 +68,6 @@ export const PITCH_PARAMS = {
 }
 const P = PITCH_PARAMS
 
-const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x))
 const logit = (p: number) => Math.log(p / (1 - p)), sigmoid = (x: number) => 1 / (1 + Math.exp(-x))
 
 const sgn = (x: number) => (x > 0 ? 1 : x < 0 ? -1 : 0)
@@ -99,9 +99,9 @@ function contactLoc(cell: number, ty: { gb: number; fb: number }, left: boolean)
   return { typeMult, qualityMult: { weak: q.weak * s.weak, medium: q.medium * s.medium, hard: q.hard * s.hard, barrel: q.barrel * s.barrel }, lat, lefty: left }
 }
 
-export type PitchKind = 'B' | 'C' | 'S' | 'F' | 'X' | 'H'   // 볼, 루킹 스트라이크, 헛스윙, 파울, 인플레이, 몸에 맞는 공
+type PitchKind = 'B' | 'C' | 'S' | 'F' | 'X' | 'H'   // 볼, 루킹 스트라이크, 헛스윙, 파울, 인플레이, 몸에 맞는 공
 export type PitchRec = { b: number; s: number; target: number; cell: number; mph: number; type: PitchType; kind: PitchKind; res?: PaOutcome }
-export type PitchPa = PaResult & { balls: number; strikes: number; bunt?: true }
+type PitchPa = PaResult & { balls: number; strikes: number; bunt?: true }
 /** 타석 도중에 일어나는 일(도루, 견제, 폭투 등)을 경기 쪽이 처리하는 자리. 'stop'이면 타석을 멈춘다(3아웃이나 끝내기) */
 export type PitchHooks = {
   before?: (b: number, s: number, pitchNo: number) => 'stop' | void   // 투구 전: 도루, 견제, 보크
@@ -109,10 +109,10 @@ export type PitchHooks = {
   bunt?: boolean       // 이 타석은 번트를 댄다
   hitAndRun?: boolean  // 주자가 달리니 타자는 스윙 쪽으로 기운다
 }
-export type Stopped = { stopped: true; pitches: number }
+type Stopped = { stopped: true; pitches: number }
 
 /** 표시용 구속(mph). 구속 능력치 50이 약 93.5이고 10점에 3mph. 경기 결과에는 쓰지 않는다 */
-export const mphOf = (velocity: number, n = 0): number => Math.round((93.5 + 0.3 * (velocity - 50) + ((n * 7) % 5 - 2) * 0.3) * 10) / 10
+const mphOf = (velocity: number, n = 0): number => Math.round((93.5 + 0.3 * (velocity - 50) + ((n * 7) % 5 - 2) * 0.3) * 10) / 10
 
 export function resolvePaPitches(ctx: PaContext, rng: Rng, log?: PitchRec[]): PitchPa
 export function resolvePaPitches(ctx: PaContext, rng: Rng, log: PitchRec[] | undefined, hooks: PitchHooks): PitchPa | Stopped

@@ -1,10 +1,11 @@
-import { usageReason } from './manager-reason'
+import { rate3, joinText } from '../util'
 import { npcOf } from '../npc/state'
 import { autoAnswer, chatGone, isCool, queueChat, TOPICS, type Chat, type TopicId } from './chat'
 import { RATING_KO } from './decisions'
 import type { DayReport } from './day'
 import type { CareerEvent } from './events'
 import { absDay, baselineAvg, benchStreak, clubLog, fireP, hitWindow, inningsText, persona, roll, startedRecently, startsWindow, stintLog } from './form'
+import { usageReason } from './manager-reason'
 import { PEN_NAME, PEN_RANK, roTo } from './pen'
 import { perfBonus } from './perf'
 import { POSITION_KO, TALK } from './rules'
@@ -18,8 +19,6 @@ import { ELIGIBLE_SKILL, type FieldPosition } from '../sim/types'
 export type Pending = { topic: TopicId; facts: string; ctx?: Chat['ctx'] } & ({ sev: number } | { p: number })
 
 const ROLE = { SP: '선발', RP: '불펜' }
-const joinFacts = (...parts: string[]): string => parts.filter(Boolean).join(' ')
-const avgText = (x: number) => x.toFixed(3).replace(/^0/, '')
 
 /** 오늘 경기에서 선발에서 빠졌거나 타순·보직이 바뀌었는지. 내가 고른 조정과 거기서 돌아온 것은 말하지 않는다 */
 /** pre: 경기 전 아침에 라인업으로 짐작한 기록이라 아직 기록(log)에 들어 있지 않다 */
@@ -31,7 +30,7 @@ function usageTalk(world: World, today: GameEntry[], day: number, pre = false): 
     const last = before.filter(e => e.role).at(-1)
     const oldRole = last?.role, newRole = today.flatMap(e => e.role ?? []).at(-1)
     if (moved || last?.moved || !oldRole || !newRole || oldRole === newRole) return null
-    return { topic: 'usage.slot', facts: joinFacts(`보직이 ${ROLE[oldRole]}에서 ${ROLE[newRole]}으로 바뀌었습니다.`, usageReason(world, today.at(-1)!, newRole === 'RP' ? 'down' : 'up')), ctx: { oldRole, newRole }, sev }
+    return { topic: 'usage.slot', facts: joinText(`보직이 ${ROLE[oldRole]}에서 ${ROLE[newRole]}으로 바뀌었습니다.`, usageReason(world, today.at(-1)!, newRole === 'RP' ? 'down' : 'up')), ctx: { oldRole, newRole }, sev }
   }
   if (!today.some(e => e.started)) {
     if (today.some(e => e.sat)) return null
@@ -39,12 +38,12 @@ function usageTalk(world: World, today: GameEntry[], day: number, pre = false): 
     const recent = startedRecently(world, of, day), run = benchStreak(world) + (pre ? today.length : 0)
     const facts = recent >= starts ? `최근 ${of}경기 중 ${recent}경기 선발이었는데 오늘은 선발에서 빠졌습니다.`
       : run >= streak && run - today.length < streak ? `${run}경기 연속 선발에서 빠졌습니다.` : null
-    return facts ? { topic: 'usage.bench', facts: joinFacts(facts, usageReason(world, today.at(-1)!, 'down')), sev } : null
+    return facts ? { topic: 'usage.bench', facts: joinText(facts, usageReason(world, today.at(-1)!, 'down')), sev } : null
   }
   const last = before.filter(e => e.started).at(-1)
   const oldSlot = last?.slot, newSlot = today.flatMap(e => (e.started ? e.slot ?? [] : [])).at(-1)
   if (moved || last?.moved || oldSlot == null || newSlot === undefined || Math.abs(newSlot - oldSlot) < TALK.slotMove) return null
-  return { topic: 'usage.slot', facts: joinFacts(`타순이 ${oldSlot}번에서 ${newSlot}번으로 바뀌었습니다.`, usageReason(world, today.at(-1)!, newSlot > oldSlot ? 'down' : 'up')), ctx: { oldSlot, newSlot }, sev }
+  return { topic: 'usage.slot', facts: joinText(`타순이 ${oldSlot}번에서 ${newSlot}번으로 바뀌었습니다.`, usageReason(world, today.at(-1)!, newSlot > oldSlot ? 'down' : 'up')), ctx: { oldSlot, newSlot }, sev }
 }
 
 /** 부상·IL이 아니고 오늘 경기 기록이 있다 */
@@ -85,7 +84,7 @@ export function formTalk(world: World, longOnly = false, log = clubLog(world)): 
     const avg = w.h / w.ab, slump = rule.slump + adj - wait, high = rule.hot + adj
     const line = avg < slump ? slump : avg >= high ? high : null
     if (line === null) return null
-    return { topic: line === slump ? cold : hot, facts: `최근 ${w.n}경기 타율 ${avgText(avg)}(${w.ab}타수 ${w.h}안타)`, sev: Math.abs(avg - line) / TALK.fire.avgDiff }
+    return { topic: line === slump ? cold : hot, facts: `최근 ${w.n}경기 타율 ${rate3(avg)}(${w.ab}타수 ${w.h}안타)`, sev: Math.abs(avg - line) / TALK.fire.avgDiff }
   }
   return hit(TALK.longHit, 'form.longCold', 'form.longHot') ?? (longOnly ? null : hit(TALK.shortHit, 'form.shortCold', 'form.shortHot'))
 }

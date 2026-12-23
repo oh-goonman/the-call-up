@@ -8,7 +8,7 @@ export type Repertoire = Partial<Record<PitchType, number>>   // 구종 → 숙�
 
 export const PITCH_TYPES: PitchType[] = ['four', 'two', 'cutter', 'slider', 'curve', 'sweeper', 'change', 'splitter', 'fork']
 
-export type PitchTypeInfo = {
+type PitchTypeInfo = {
   nameKo: string; family: PitchFamily
   /** 구종 위력을 만드는 능력치 배합(합 1) */
   mix: Partial<Record<PitchRating, number>>
@@ -29,7 +29,7 @@ export const PITCH_INFO: Record<PitchType, PitchTypeInfo> = {
 }
 
 export const FAMILY_KO: Record<PitchFamily, string> = { fastball: '패스트볼 계열', breaking: '브레이킹볼 계열', offspeed: '오프스피드 계열' }
-export const typesOf = (family: PitchFamily): PitchType[] => PITCH_TYPES.filter(t => PITCH_INFO[t].family === family)
+const typesOf = (family: PitchFamily): PitchType[] => PITCH_TYPES.filter(t => PITCH_INFO[t].family === family)
 
 /** 숙련도: 주무기 / 나머지 / 팔색조는 모두 같은 값. 능력치와 무관한 정해진 값이다 */
 export const PROF = { main: 80, other: 45, arsenal: 65 } as const
@@ -94,6 +94,3 @@ export function injuryMult(p: Pick<Player, 'repertoire' | 'pitchStyles'>): numbe
   return w ? v / w : 1
 }
 
-/** 구종 이름 나열(숙련도 높은 순) */
-export const repertoireText = (r: Repertoire): string =>
-  (Object.entries(r) as [PitchType, number][]).sort((a, b) => b[1] - a[1]).map(([t, v]) => `${PITCH_INFO[t].nameKo} ${v}`).join(' · ')

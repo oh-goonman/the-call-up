@@ -1,5 +1,5 @@
 import { expectedPcts, fireChance, FRONT_REVIEW, replaceManager, reviewManagers, reviewScore } from '../../src/career/manager-review'
-import { styleWeights } from '../../src/career/front-move'
+import { styleWeights } from '../../src/career/staff'
 import { managerOf, type FrontStyle } from '../../src/career/staff'
 import type { CareerEvent } from '../../src/career/events'
 import { npcOf } from '../../src/npc/state'

@@ -1,6 +1,6 @@
 import { h } from './dom'
 
-export type StepOpts = { min: number; max?: number; step?: number; disabled?: boolean }
+type StepOpts = { min: number; max?: number; step?: number; disabled?: boolean }
 
 /** 한 칸 올리거나 내린 값. 부동소수점 꼬리는 잘라 낸다 */
 export function stepValue(text: string, dir: 1 | -1, { min, max = Infinity, step = 1 }: StepOpts): string {

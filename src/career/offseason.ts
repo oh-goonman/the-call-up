@@ -1,3 +1,4 @@
+import { joinText } from '../util'
 import { reviewCoaches } from './coach-turnover'
 import { holdMeetings } from './meeting'
 import { checkDue, frontReason, daysToCheck, type Fact, type FrontMove, type Side } from './front-reason'
@@ -7,7 +8,7 @@ import type { Position } from '../sim/types'
 import { createRng, hashSeed } from '../sim/rng'
 import { agentPerks, promoteAgent } from './agents'
 import { defaultChoice, offerMinorOptout } from './choices'
-import { capPraise, levelPerfBonus, moveBonus, perfBonus, merit, recentFacts, seasonFacts } from './perf'
+import { capPraise, levelPerfBonus, moveBonus, merit, recentFacts, seasonFacts } from './perf'
 import { LEVELS, NATIONALITY_KO, teamDisplayName, TEAMS, type Level, type Nationality } from '../data/teams'
 import type { Player } from '../sim/types'
 import { noteFront, adjustTrust, remember } from '../npc/state'
@@ -54,10 +55,8 @@ import { announceAwards } from './awards'
 import { bodyCheck } from './career'
 import { markOpening } from './qo'
 import { fromRole, noteInto, moveNews, ownerMap, playerLabel, postByClub, type Note } from './news'
-import { addNews, stamp, type CareerEnd, clubKey, freshStatus, worldRng, type World } from './world'
+import { myPlayer, addNews, stamp, type CareerEnd, clubKey, freshStatus, worldRng, type World } from './world'
 
-export { perfBonus }
-const me = (w: World): Player => w.players[w.me.playerId]
 
 /** 내 선수를 같은 구단의 다른 레벨로 옮긴다. 목표 레벨에서 같은 종류 중 overall이 가장 낮은 선수와 자리를 맞바꾼다. */
 export function moveMe(world: World, to: Level, consented = false): boolean {
@@ -102,7 +101,7 @@ const tagTransfer = (world: World, tag: string) => { const n = world.news.at(-1)
 /** 메이저에 내 자리를 차지할 만한가: 같은 포지션(없으면 야수 전체)에서 가장 약한 선수보다 MLB_PROMOTE_MARGIN 이상 나아야 한다. */
 function beatsMajorLeaguer(world: World): boolean {
   const rival = majorRival(world)
-  return !rival || overall(me(world)) + moveBonus(world) >= merit(world, rival.id) + MLB_PROMOTE_MARGIN * moveOf(world, world.me.teamId).mlb
+  return !rival || overall(myPlayer(world)) + moveBonus(world) >= merit(world, rival.id) + MLB_PROMOTE_MARGIN * moveOf(world, world.me.teamId).mlb
 }
 
 /** to 레벨에 가면 뛸 자리가 있는가: 타자는 선발 라인업, 투수는 선발 로테이션이나 마무리·필승조에 들어야 한다. */
@@ -150,14 +149,14 @@ export function frontTradeAllowed(world: World): boolean {
 }
 
 /** 통보 근거로 쓸 수 있는 확인된 사실들 */
-function frontFacts(world: World): Fact[] {
+function frontFacts(world: World, move: FrontMove): Fact[] {
   const me = world.me, st = world.status[me.playerId], i = LEVELS.indexOf(me.level), out: Fact[] = []
   const tone = (t: number): Side => (t > 0 ? 'up' : t < 0 ? 'down' : 'both')   // 평범한 기록은 어느 쪽 결정에도 그대로 말한다
   const recent = recentFacts(world), season = seasonFacts(world)
   if (recent) out.push({ key: 'recent', text: recent.text, side: tone(recent.tone) })
   if (season) out.push({ key: 'season', text: season.text, side: tone(season.tone) })
   if (idle(world)) out.push({ key: 'bench', text: '최근 경기 대부분에 출전하지 못했습니다.', side: 'down' })
-  if (i < LEVELS.length - 1) out.push({ key: 'spot', text: hasSpot(world, LEVELS[i + 1]) ? '윗 레벨에 뛸 자리가 있습니다.' : '윗 레벨에는 지금 뛸 자리가 없습니다.', side: hasSpot(world, LEVELS[i + 1]) ? 'up' : 'stay' })
+  if (move === 'promote' && i < LEVELS.length - 1) { const spot = hasSpot(world, LEVELS[i + 1]); out.push({ key: 'spot', text: spot ? '윗 레벨에 뛸 자리가 있습니다.' : '윗 레벨에는 지금 뛸 자리가 없습니다.', side: spot ? 'up' : 'stay' }) }   // 자리 확인은 라인업을 짜 보는 일이라 승격일 때만 한다(다른 통보는 월드를 건드리지 않는다)
   const wait = me.level === 'AAA' ? recallWait(world, me.playerId) : 0
   if (wait > 0) out.push({ key: 'recall', text: `재호출은 ${wait}일 뒤부터 가능합니다.`, side: 'stay' })
   const kind = world.players[me.playerId].position === 'P' ? 'pitcher' : 'hitter', here = clubLog(world).filter(e => e.played).length, need = minGames(world, MOVE_MIN_GAMES[kind])
@@ -169,9 +168,7 @@ function frontFacts(world: World): Fact[] {
   if (w + l >= 30) out.push({ key: 'team', text: `팀은 ${w}승 ${l}패입니다.`, side: w / (w + l) < 0.5 ? 'down' : 'stay' })
   return out
 }
-export const reasonOf = (world: World, move: FrontMove): string => frontReason(frontFacts(world), move, world.phase === 'season' && checkDue(world.dayIndex, world.me.recheck) ? daysToCheck(world.dayIndex) : undefined)   // 점검일에 나온 통보만 다음 점검을 말한다
-/** 근거 문단, 대사 순으로 이어 붙인다 */
-const joinText = (...parts: string[]): string => parts.filter(Boolean).join(' ')
+export const reasonOf = (world: World, move: FrontMove): string => frontReason(frontFacts(world, move), move, world.phase === 'season' && checkDue(world.dayIndex, world.me.recheck) ? daysToCheck(world.dayIndex) : undefined)   // 점검일에 나온 통보만 다음 점검을 말한다
 
 /** 프런트 결정을 내 선수에게 적용한다. 강등이 막히면 동의 요청이나 소식으로 돌린다. */
 export function applyFront(world: World, move: 'promote' | 'demote' | 'hold' | 'trade', line: string,
@@ -254,7 +251,7 @@ export function respondPosition(world: World, accept: boolean): void {
 function retire(world: World, reason: CareerEnd['reason']): void {
   // 비시즌 1주차에 나이를 먹은 뒤라면 마지막으로 뛴 시즌의 나이는 한 살 적다
   const grown = reason === 'age' || (world.phase === 'offseason' && world.offseasonWeek >= 2)
-  world.me.end = { reason, ...stamp(world), age: me(world).age - (grown ? 1 : 0) }
+  world.me.end = { reason, ...stamp(world), age: myPlayer(world).age - (grown ? 1 : 0) }
   world.me.retired = true; world.me.freeAgent = false; world.me.talks = []; world.me.choice = null; world.me.pendingTrade = null
   payOutstanding(world)
 }
@@ -456,7 +453,7 @@ function market(world: World, week: number): void {
 /** 1주차: 선수 성장, 은퇴, 계약 정산 */
 function weekContracts(world: World, note: Note, events: CareerEvent[]): void {
   growWorld(world)
-  if (forceRetire(me(world))) { retire(world, 'age'); note('retired', '더 이상 선수 생활을 이어가기 어렵습니다. 미국에서의 야구를 마칩니다') }
+  if (forceRetire(myPlayer(world))) { retire(world, 'age'); note('retired', '더 이상 선수 생활을 이어가기 어렵습니다. 미국에서의 야구를 마칩니다') }
   const c = settleContracts(world)
   if (world.me.choice?.kind === 'option' || world.me.choice?.kind === 'optout') note('offer', world.me.choice.kind === 'option' ? '옵션을 행사할지 정해야 합니다. 다음 주까지 답하지 않으면 옵션 연봉이 시장 가치 이상일 때만 행사합니다'
     : '옵트아웃으로 FA가 될 수 있습니다. 다음 주까지 답하지 않으면 계약을 유지합니다')
@@ -475,7 +472,7 @@ async function weekReorg(world: World, decisions: Decisions, note: Note): Promis
     world.me.pendingPitch = null; delete world.me.pitchOfferedAt   // 옛 코치의 제안은 거둔다
     note('news', `코치가 바뀌었습니다: ${c.fired} → ${c.hired}`, 'coach')
   }
-  const p = me(world)
+  const p = myPlayer(world)
   if (isFreeAgent(world)) {
     const n = openFreeAgency(world).length
     if (n) note('offer', `${n}개 구단이 FA 계약을 제안했습니다`)
@@ -500,7 +497,7 @@ function weekMeetings(world: World, note: Note, events: CareerEvent[], week: num
 
 /** 겨울 주: 포지션 권유, 시장, 국제 계약, 연장 제안, 마지막 FA 제안 */
 async function weekWinter(world: World, decisions: Decisions, note: Note, events: CareerEvent[], week: number, last: number): Promise<void> {
-  const p = me(world)
+  const p = myPlayer(world)
   const candidates = p.position === 'P' || world.me.pendingOffer ? [] : positionCandidates(world, p.id)
   if (candidates.length) {
     const r = await decisions.positionAdvice({ player: p, candidates })

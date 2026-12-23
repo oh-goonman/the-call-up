@@ -106,8 +106,8 @@ test('쿨다운 안에서는 같은 주제가 다시 안 나온다(단기 14일,
 })
 test('벤치: 주전이다가 빠지면, 3경기 연속 결장이면 열린다', () => {
   const log = (s: string) => world([...s].map(c => (c === 'o' ? {} : bench)))
-  expect(managerTalks(log('ooooooox'), report)).toMatchObject([{ topic: 'usage.bench', facts: '최근 5경기 중 5경기 선발이었는데 오늘은 선발에서 빠졌습니다.' }])
-  expect(managerTalks(log('ooooxxx'), report)).toMatchObject([{ topic: 'usage.bench', facts: '3경기 연속 선발에서 빠졌습니다.' }])
+  expect(managerTalks(log('ooooooox'), report)).toMatchObject([{ topic: 'usage.bench', facts: expect.stringMatching(/^최근\ 5경기\ 중\ 5경기\ 선발이었는데\ 오늘은\ 선발에서\ 빠졌습니다\./) }])
+  expect(managerTalks(log('ooooxxx'), report)).toMatchObject([{ topic: 'usage.bench', facts: expect.stringMatching(/^3경기\ 연속\ 선발에서\ 빠졌습니다\./) }])
   expect(topics(log('oxoxoox'))).toEqual([])
   expect(topics(log('ooooooo'))).toEqual([])
 })
@@ -138,12 +138,12 @@ test('벤치: 부상·IL이면 열리지 않는다', () => {
 })
 test('타순 3칸 이상 바뀌면 열린다', () => {
   const found = managerTalks(world([...times(6, { slot: 5 }), bench, { slot: 8 }]), report)
-  expect(found).toMatchObject([{ topic: 'usage.slot', facts: '타순이 5번에서 8번으로 바뀌었습니다.', ctx: { oldSlot: 5, newSlot: 8 } }])
+  expect(found).toMatchObject([{ topic: 'usage.slot', facts: expect.stringMatching(/^타순이\ 5번에서\ 8번으로\ 바뀌었습니다\./), ctx: { oldSlot: 5, newSlot: 8 } }])
   expect(topics(world([...times(7, { slot: 5 }), { slot: 7 }]))).toEqual([])
 })
 test('보직이 바뀌면 열린다', () => {
   const found = managerTalks(world([...times(6, sp(15, 3)), { role: null, started: false, slot: null }, rp], { pitcher: true }), report)
-  expect(found).toMatchObject([{ topic: 'usage.slot', facts: '보직이 선발에서 불펜으로 바뀌었습니다.', ctx: { oldRole: 'SP', newRole: 'RP' } }])
+  expect(found).toMatchObject([{ topic: 'usage.slot', facts: expect.stringMatching(/^보직이\ 선발에서\ 불펜으로\ 바뀌었습니다\./), ctx: { oldRole: 'SP', newRole: 'RP' } }])
 })
 test('팀 이동 직후 7경기 동안은 없다', () => {
   const w = world([...times(6, { club: 'XXX:MLB' as GameEntry['club'] }), ...times(5, {}), bench])

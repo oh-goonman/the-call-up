@@ -1,5 +1,5 @@
 import type { GameResult } from '../sim/game'
-import { PITCH_TYPES, type PitchType } from '../sim/repertoire'
+import { PITCH_TYPES } from '../sim/repertoire'
 import { WOBA, WOBA_X } from '../sim/woba'
 import { teamDisplayName } from '../data/teams'
 import { clubKey, type World } from './world'
@@ -81,5 +81,4 @@ export function rollScout(world: World): void {
   })
 }
 
-export const typeName = (i: number): PitchType => PITCH_TYPES[i]
 export const teamLabel = (id: string): string => { try { return teamDisplayName(id, 'MLB') } catch { return id } }

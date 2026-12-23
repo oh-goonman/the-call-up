@@ -1,3 +1,4 @@
+import { POSITION_OFFER_GAP } from '../../src/career/rules'
 import { expect, test } from 'vitest'
 import { stepDay } from '../../src/career/career'
 import { ruleDecisions } from '../../src/career/decisions'
@@ -69,7 +70,7 @@ test('선발로 나간 경기에서 그 자리의 숙련도가 오른다', async
   expect(starts - gained).toBeLessThanOrEqual(3)
 })
 
-test('AI 없이도 감독이 권유하고, 45일 안에는 다시 권하지 않는다', async () => {
+test('AI 없이도 감독이 권유하고, 권유 간격 안에는 다시 권하지 않는다', async () => {
   const w = newWorld(1, { position: 'SS' })
   const offers: number[] = []
   for (let i = 0; i < 100; i++) {
@@ -77,5 +78,5 @@ test('AI 없이도 감독이 권유하고, 45일 안에는 다시 권하지 않�
     if (r.events.some(e => e.kind === 'positionOffer')) { offers.push(w.dayIndex); w.me.pendingOffer = null }
   }
   expect(offers.length).toBeGreaterThanOrEqual(2)
-  for (let i = 1; i < offers.length; i++) expect(offers[i] - offers[i - 1]).toBeGreaterThanOrEqual(45)
+  for (let i = 1; i < offers.length; i++) expect(offers[i] - offers[i - 1]).toBeGreaterThanOrEqual(POSITION_OFFER_GAP)
 })

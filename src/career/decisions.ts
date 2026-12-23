@@ -24,8 +24,8 @@ export type LineupCtx = {
   npcTeam?: string // 대표팀 감독에게 물을 때(intl-<국적>)
 }
 /** move: 그 구단 프런트 성향이 바꾼 기준(promote는 승격 점수 문턱을 낮추는 값, patience는 강등 전에 기다리는 정도를 늘리는 값) */
-export type FrontContext = { player: Player; level: Level; perfBonus: number; age: number; canTrade: boolean; day?: number; move?: { promote: number; patience: number } }
-export type NegotiateCtx = { teamId: string; kind: Talk['kind']; round: number; demand: Terms; cap: Terms; trust: number }
+type FrontContext = { player: Player; level: Level; perfBonus: number; age: number; canTrade: boolean; day?: number; move?: { promote: number; patience: number } }
+type NegotiateCtx = { teamId: string; kind: Talk['kind']; round: number; demand: Terms; cap: Terms; trust: number }
 /** NPC가 맡는 결정. 계획 3에서 LLM 구현이 같은 인터페이스로 들어오고, 실패하면 ruleDecisions로 돌아간다. */
 export type Decisions = {
   medical(ctx: { injury: InjurySpec; fatigue: number; day?: number }): Promise<{ recoveryDays: number; line: string }>

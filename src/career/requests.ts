@@ -1,4 +1,4 @@
-import { isPitcher, addNews, clubKey, type MyAction, type PenRole, type World } from './world'
+import { isPitcher, addNews, clubKey, myStatus, type MyAction, type PenRole, type World } from './world'
 import { myPenRole, PEN_NAME, PEN_RANK, penFit, roTo } from './pen'
 import { penStreak } from './status'
 import { adjustTrust, npcOf, remember, ROLE_KO, type NpcRole } from '../npc/state'
@@ -23,13 +23,13 @@ import type { Duty } from './authority'
 import { streakOf } from './streak'
 
 export type RequestId = 'mgr.start' | 'mgr.role' | 'mgr.slot' | 'mgr.rotation' | 'mgr.b2b' | 'mgr.rest' | 'coach.focus' | 'front.trade' | 'front.extend' | 'med.rush' | 'med.delay' | 'med.program'
-export type FocusKind = Exclude<MyAction['kind'], 'rest'>
+type FocusKind = Exclude<MyAction['kind'], 'rest'>
 export type { PenRole }
 /** 요청에 딸린 선택값: 집중 훈련 종류, 타순 방향, 불펜 보직 */
 export type Arg = FocusKind | 'up' | 'down' | PenRole
 /** why가 null이면 지금 할 수 있다. 할 수 없으면 사람이 읽을 이유 */
 export type Ask = { id: RequestId; role: NpcRole; label: string; arg?: Arg; why: string | null; hint?: string }
-export type AskResult = { id: RequestId; role: NpcRole; label: string; ok: boolean; key: string; effect: string; opinions?: string }
+type AskResult = { id: RequestId; role: NpcRole; label: string; ok: boolean; key: string; effect: string; opinions?: string }
 
 const FOCUS_KO: Record<FocusKind, string> = { batting: '타격', fielding: '수비', conditioning: '컨디셔닝', pitching: '투구', allround: '종합' }
 const PEN_KO = PEN_NAME
@@ -71,7 +71,6 @@ const opinionLine = (op: NonNullable<ReturnType<typeof opinionPlan>>): string =>
 const N = TALK.answer, M = TALK.medical
 const T = (w: World, role: NpcRole) => npcOf(w, role).trust
 const me = (w: World) => w.players[w.me.playerId]
-const st = (w: World) => w.status[w.me.playerId]
 const inSeason = (w: World) => w.phase === 'season' || w.phase === 'postseason'
 /** 지금 클럽에서 다치지 않은 다른 야수 */
 const otherHitters = (w: World) => (w.clubs[clubKey(w.me.teamId, w.me.level)] ?? []).filter(id => id !== w.me.playerId && !isPitcher(w, id) && !w.status[id].injury && w.status[id].il === null)
@@ -160,7 +159,7 @@ const DEFS: Record<RequestId, Def> = {
     apply(w) {
       const first = nextGameDay(w)
       addUsage(w, { sit: Array.from({ length: ASK.rotation.games }, (_, i) => absDay(w, first + i)) })
-      st(w).fatigue = clamp(st(w).fatigue + N.restFatigue, 0, 100)
+      myStatus(w).fatigue = clamp(myStatus(w).fatigue + N.restFatigue, 0, 100)
       return '다음 등판을 한 번 거릅니다'
     },
   },
@@ -170,11 +169,11 @@ const DEFS: Record<RequestId, Def> = {
       if (!inSeason(w)) return '시즌 중에만 할 수 있습니다'
       const day = nextGameDay(w)
       if (w.me.usage?.b2b === absDay(w, day)) return '다음 경기는 이미 연투에 대비하고 있습니다'
-      if (penStreak(st(w), day) >= ASK.b2b.max) return `이미 ${ASK.b2b.max}연투를 했습니다. 하루는 쉬어야 합니다`
+      if (penStreak(myStatus(w), day) >= ASK.b2b.max) return `이미 ${ASK.b2b.max}연투를 했습니다. 하루는 쉬어야 합니다`
       return null
     },
     decide(w) {
-      const t = T(w, 'manager'), f = st(w).fatigue
+      const t = T(w, 'manager'), f = myStatus(w).fatigue
       return { p: clamp(0.55 + (t - 50) / 160 - Math.max(0, f - 60) / 150, 0.1, 0.9), yes: t >= 60 ? 'trust' : 'ok', no: f >= 70 ? 'tired' : t < 40 ? 'lowTrust' : 'need' }
     },
     apply(w) {
@@ -192,12 +191,12 @@ const DEFS: Record<RequestId, Def> = {
       return null
     },
     decide(w) {
-      const t = T(w, 'manager'), perf = levelPerfBonus(w, w.me.playerId), f = st(w).fatigue
+      const t = T(w, 'manager'), perf = levelPerfBonus(w, w.me.playerId), f = myStatus(w).fatigue
       return { p: clamp(0.4 + (t - 50) / 200 + f / 250 - perf * 0.1, 0.1, 0.9), yes: f >= 60 ? 'tired' : t >= 60 ? 'trust' : 'ok', no: perf >= 1 ? 'hot' : t < 40 ? 'lowTrust' : 'need' }
     },
     apply(w) {
       addUsage(w, { sit: [absDay(w, nextGameDay(w))] })
-      st(w).fatigue = clamp(st(w).fatigue + N.restFatigue, 0, 100)
+      myStatus(w).fatigue = clamp(myStatus(w).fatigue + N.restFatigue, 0, 100)
       return '다음 경기를 쉽니다'
     },
   },
@@ -243,8 +242,8 @@ const DEFS: Record<RequestId, Def> = {
     role: 'front', label: '연장 계약을 문의드립니다', cool: ASK.extend.cool as [number, number], penalty: ASK.extend.penalty, applies: () => true,
     why(w) {
       if (isFreeAgent(w) || w.me.retired) return '소속 팀이 없습니다'
-      const c = st(w).contract
-      if (!c || serviceYears(st(w)) < ARB_MIN_SERVICE || c.yearsLeft > 2) return `서비스 타임 ${ARB_MIN_SERVICE}년 이상, 남은 계약 2년 이하일 때 할 수 있습니다`
+      const c = myStatus(w).contract
+      if (!c || serviceYears(myStatus(w)) < ARB_MIN_SERVICE || c.yearsLeft > 2) return `서비스 타임 ${ARB_MIN_SERVICE}년 이상, 남은 계약 2년 이하일 때 할 수 있습니다`
       const s = findTalk(w, w.me.teamId)?.state
       if (s === 'open' || s === 'final') return '이미 협상 중입니다'
       return null
@@ -290,8 +289,8 @@ const DEFS: Record<RequestId, Def> = {
   },
   'med.program': {
     role: 'medical', label: '관리 프로그램을 받고 싶습니다', cool: ASK.program.cool as [number, number], penalty: ASK.program.penalty, applies: () => true,
-    why(w) { return st(w).injury ? '부상 중에는 할 수 없습니다' : null },
-    decide(w) { const t = T(w, 'medical'); return { p: clamp(0.8 + (t - 50) / 250, 0.3, 0.95), yes: st(w).fatigue >= 60 ? 'tired' : 'ok', no: 'busy' } },
+    why(w) { return myStatus(w).injury ? '부상 중에는 할 수 없습니다' : null },
+    decide(w) { const t = T(w, 'medical'); return { p: clamp(0.8 + (t - 50) / 250, 0.3, 0.95), yes: myStatus(w).fatigue >= 60 ? 'tired' : 'ok', no: 'busy' } },
     apply(w) {
       const { train, risk, days } = M.checkup
       addBoost(w, { rating: 'all', mult: train, until: absDay(w) + days })

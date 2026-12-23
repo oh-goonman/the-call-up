@@ -1,3 +1,4 @@
+import { joinText, mean } from '../util'
 import { allStarReason } from './notice-reason'
 import { TEAMS, teamDisplayName } from '../data/teams'
 import { earnedRuns, simulateGame, type BattingLine, type PitchingLine } from '../sim/game'
@@ -15,7 +16,7 @@ import { mlbPct } from './standings'
 import { isRookie, isPitcher, addNews, clubKey, emptyStat, worldRng, type NewsGroup, type StatLine, type World } from './world'
 import { FIELD_POSITIONS as FIELD } from './generate'
 
-export type LeagueId = 'AL' | 'NL'
+type LeagueId = 'AL' | 'NL'
 export type AwardResult = {
   year: number; league: LeagueId
   mvp: string; cyYoung: string; roy: string; reliever: string
@@ -110,7 +111,7 @@ export function announceAllStars(world: World): void {
     text: `${lg} ${starGroup(world.players[id].position)}: ${playerLabel(world, id)}`,
   })))
   postByClub(world, '올스타전 선정 명단', entries)
-  if (s.AL.concat(s.NL).includes(world.me.playerId)) addNews(world, ['올스타에 선정됐습니다.', allStarReason(world)].filter(Boolean).join(' '), undefined, true, { ...fromRole(world, 'manager'), bio: '올스타 선정' })
+  if (s.AL.concat(s.NL).includes(world.me.playerId)) addNews(world, joinText('올스타에 선정됐습니다.', allStarReason(world)), undefined, true, { ...fromRole(world, 'manager'), bio: '올스타 선정' })
 }
 
 /** 발표한 올스타(없으면 지금 뽑아)로 한 경기를 한다. 스탯·순위는 건드리지 않는다. mine은 내 선수가 뽑혀 뛸 수 있었을 때의 결과 */
@@ -171,7 +172,7 @@ export function computeAwards(world: World): AwardResult[] {
 
     const gloveScore = (id: string, pos: FieldPosition | 'UT') => {
       const p = world.players[id]
-      const skill = pos === 'UT' ? avg(eligiblePositions(p).map(x => p.posSkill![x])) : p.posSkill![pos]
+      const skill = pos === 'UT' ? mean(eligiblePositions(p).map(x => p.posSkill![x])) : p.posSkill![pos]
       return (p.bat.fielding * skill) / 100 * 0.6 + st(id).field * 0.1 + st(id).g * 0.05
     }
     const glove: Record<string, string> = {}, slug: Record<string, string> = {}
@@ -260,4 +261,3 @@ export function ceremonyCards(world: World, week: number): { title: string; text
   })
 }
 
-const avg = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0)

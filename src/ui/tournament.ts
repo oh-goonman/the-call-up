@@ -10,7 +10,8 @@ import type { Ctx } from './app'
 import type { CalDay } from './calendar'
 import { h, table } from './dom'
 import { aflEmblem, nationEmblem } from './emblem'
-import { intlHeader, NATIONALITY_KO, nationalTeamName } from './format'
+import { NATIONALITY_KO } from '../data/teams'
+import { intlHeader, nationalTeamName } from './format'
 
 /** 대회 날짜별 이름: 조별 리그 뒤에 (네 조면 8강,) 4강, 결승. 16개국 프리미어12는 2라운드, 슈퍼라운드, 결승 */
 const roundNames = (s: IntlState): string[] => {

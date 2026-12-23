@@ -156,7 +156,7 @@ export function newsWhen(n: Pick<NewsItem, 'year' | 'dayIndex' | 'week' | 'weekd
 }
 
 /** 소식함에 쌓이는 모든 소식(안 읽은 표시용): 이적시장, 사무국 */
-export type InboxTab = 'market' | 'office' | 'club'
+type InboxTab = 'market' | 'office' | 'club'
 const IN_TAB: Record<InboxTab, (n: NewsItem) => boolean> = { market: n => n.kind === 'transfer', office: n => n.kind === 'office', club: n => n.kind === 'club' }
 const fresh = (world: World, ...tabs: InboxTab[]) => world.news.filter(n => !n.read && tabs.some(t => IN_TAB[t](n)))
 
@@ -271,7 +271,6 @@ export function saveSummary(world: World): { teamId: string; nation: Nationality
   }
 }
 
-export { NATIONALITY_KO }
 export const ACTION_KO: Record<MyAction['kind'], string> = {
   batting: '타격 훈련', fielding: '수비 훈련', conditioning: '컨디셔닝', pitching: '투구 훈련', rest: '휴식', allround: '종합 훈련',
 }
@@ -291,7 +290,7 @@ export const STOP_KO: Record<CareerEvent['kind'] | 'done', string> = {
   phase: '시즌 단계 변경', positionOffer: '포지션 제안', pitchOffer: '구종 제안', consent: '동의 요청', retired: '은퇴', news: '소식', npc: 'NPC 대사', offer: '계약 제안', usage: '기용', chat: '대화', done: '요청한 만큼 진행했습니다',
 }
 
-export type RosterRow = { id: string; name: string; position: string; age: number; level: string; status: '현역' | 'IL' | '40인(마이너)'; serviceYears: number; optionsLeft: number }
+type RosterRow = { id: string; name: string; position: string; age: number; level: string; status: '현역' | 'IL' | '40인(마이너)'; serviceYears: number; optionsLeft: number }
 /** 소속 팀 40인 명단 전부. 현역 → IL → 마이너 순, 같은 그룹 안에서는 overall 내림차순. */
 export function rosterRows(world: World, teamId: string): RosterRow[] {
   const levelOf = (id: string) => LEVELS.find(l => world.clubs[clubKey(teamId, l)]?.includes(id))
@@ -459,7 +458,7 @@ export function contractItems(world: World): { key: string; tag: string; label: 
   return [...talks, ...(choice ? [{ key: 'choice', tag: '선택', label: choice.title }] : [])]
 }
 
-export type DayRow = { item: AgendaItem; label: string } | { key: string; tag: string; label: string }
+type DayRow = { item: AgendaItem; label: string } | { key: string; tag: string; label: string }
 
 /** 하루의 일정 목록 한 줄씩. 답할 수 있는 계약은 지금 처리 중인 것만 일정 항목으로, 나머지는 계약 줄로 한 번만 보인다. */
 export function dayRows(world: World, items: AgendaItem[]): DayRow[] {

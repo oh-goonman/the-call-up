@@ -1,9 +1,10 @@
+import { WOBA_MILLI } from '../sim/woba'
 import { clamp } from '../util'
 import { frontOf, managerOf, marketOf, type Era, type FrontStyle } from './staff'
 import type { StatLine, World } from './world'
 
 /** 분석 활용도: 구단이 분석 자료를 얼마나 판단에 쓰는지. 자료 자체는 모든 구단에 똑같이 공개된다 */
-export type Usage = 'thin' | 'normal' | 'deep'
+type Usage = 'thin' | 'normal' | 'deep'
 export const USAGE_W: Record<Usage, number> = { thin: 0.3, normal: 0.6, deep: 0.9 }
 export const USAGE_LABEL: Record<Usage, string> = { thin: '얇음', normal: '보통', deep: '두터움' }
 
@@ -42,7 +43,7 @@ export function luckPoints(world: World, stat: StatLine, isP: boolean, teamId: s
   if (!teamId) return 0
   const l = isP ? stat.pitch : stat.bat, n = l.xn ?? 0, base = isP ? stat.pitch.bf : stat.bat.pa
   if (!n || !base) return 0
-  const gap = ((isP ? (l.ww ?? 0) - (l.xw ?? 0) : (l.xw ?? 0) - (l.ww ?? 0))) / base   // 양수 = 운이 나빴다
+  const gap = ((isP ? (l.ww ?? 0) - (l.xw ?? 0) : (l.xw ?? 0) - (l.ww ?? 0))) / WOBA_MILLI / base   // 양수 = 운이 나빴다
   const w = analyticsWeight(world, teamId, isP ? 'pitching' : 'order') * (n / (n + MIN_BIP))
   return clamp(w * (isP ? PITCH_CONV : HIT_CONV) * gap, -1, 1)
 }

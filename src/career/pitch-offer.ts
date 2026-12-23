@@ -71,7 +71,7 @@ export function pitchCandidate(world: World): PitchOffer | null {
   return null
 }
 
-export function acceptPitch(world: World, o: PitchOffer): void {
+function acceptPitch(world: World, o: PitchOffer): void {
   const p = world.players[world.me.playerId], rep = (p.repertoire ??= { ...repertoireOf(p) })
   if (o.kind === 'learn') {
     rep[o.pitch] = startProficiency(rep, o.pitch); (world.me.learning ??= []).push(o.pitch)

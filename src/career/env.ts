@@ -21,8 +21,8 @@ export const SEASON = { sigma: 0.035, max: 0.07, k: -0.18, bb: 0.3, hr: 0.96, hi
 // ---- 규칙 상태: 공인구·스트라이크존 ----
 /** 사건은 상태를 한 단계 옮긴다. 상태는 되돌아가지 않고, 시드·연도로만 계산하니 저장하지 않는다 */
 export const RULES = { first: 2028, chance: 0.3, rest: 2, max: 2, bias: 0.15, react: 1.5, cap: 0.09 }
-export type RuleState = { ball: number; size: number; height: number }
-export type RuleEvent = { kind: keyof RuleState; dir: 1 | -1 }
+type RuleState = { ball: number; size: number; height: number }
+type RuleEvent = { kind: keyof RuleState; dir: 1 | -1 }
 /** 한 단계가 올라갈 때의 환경 배수 변화 */
 const RULE_STEP: Record<keyof RuleState, Partial<Env>> = {
   ball: { hr: 0.07, xbh: 0.02, hit: 0.007 },

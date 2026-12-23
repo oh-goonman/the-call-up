@@ -1,3 +1,4 @@
+import { clamp } from '../util'
 import type { RequestId } from './requests'
 import type { Direction } from './opinions'
 import type { AgendaId } from './meeting'
@@ -9,7 +10,6 @@ import type { World } from './world'
  * 요청 수락 확률에는 한 방침당 ±2~3%p, 합쳐서 ±3%p까지만 얹힌다. 선수 평가에는 ±0.5점을 얹는다.
  */
 export const POLICY_CAP = 0.03
-const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x))
 
 const on = (world: World, id: AgendaId): boolean => {
   const r = activePolicy(world, world.me.teamId)?.[id]

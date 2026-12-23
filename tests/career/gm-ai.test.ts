@@ -5,7 +5,7 @@ import { runFreeAgency, runGmCheck } from '../../src/career/gm-ai'
 import { releaseToPool } from '../../src/career/freeagents'
 import { overall } from '../../src/career/overall'
 import { payroll, payrollRoom, salaryOf } from '../../src/career/market'
-import { FA_POOL_MAX, FA_RETIRE_AGE, FA_SIGN_MARGIN, FA_SIGN_PER_WEEK, MIN_SALARY_K, ROSTER_FORTY } from '../../src/career/rules'
+import { FA_POOL_MAX, FA_RETIRE_AGE, FA_SIGN_MARGIN, MIN_SALARY_K, ROSTER_FORTY } from '../../src/career/rules'
 import { rosterProblems } from '../../src/career/roster'
 import { TEAMS } from '../../src/data/teams'
 import { clubKey, type World } from '../../src/career/world'
@@ -147,10 +147,10 @@ describe('runFreeAgency', () => {
     expect(r.signed.every(x => x.teamId === 'BOS')).toBe(true)
     expect(rosterProblems(w)).toEqual([])
   })
-  it('구단당 한 번에 FA_SIGN_PER_WEEK건까지', () => {
+  it('구단당 한 번에 성향이 정한 건수까지', () => {
     const w = newWorld(); pool(w, 4)
     const r = runFreeAgency(w)
-    expect(r.signed.length).toBe(FA_SIGN_PER_WEEK)
+    expect(r.signed.length).toBe(2)   // 이 시험의 구단 성향은 주당 2건
     expect(rosterProblems(w)).toEqual([])
   })
   it('예산이 모자라면 영입하지 않는다', () => {

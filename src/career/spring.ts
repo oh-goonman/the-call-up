@@ -1,4 +1,4 @@
-import { eventWeek } from './world'
+import { myPlayer, eventWeek } from './world'
 import { aflBonus } from './afl'
 import { LEVELS, TEAMS, teamDisplayName, type Level } from '../data/teams'
 import { canPlayAt, simulateGame, type LineupSpot, type TeamGameSide } from '../sim/game'
@@ -15,12 +15,11 @@ import { cutCampDay } from './spring-roster'
 import { OFFSEASON } from './rules'
 import { addBatting, addNews, addPitching, clubKey, emptyStat, worldRng, type CampState, type StatLine, type World } from './world'
 
-const me = (w: World): Player => w.players[w.me.playerId]
 
 /** 메이저에서 내가 밀어낼 자리: 같은 포지션(없으면 야수 전체)에서 가장 약한 선수 */
 export function majorRival(world: World): Player | null {
   const id = world.me.playerId, team = world.me.teamId
-  const rival = replaceable(world, team, me(world).position, 'MLB')
+  const rival = replaceable(world, team, myPlayer(world).position, 'MLB')
     ?? world.clubs[clubKey(team, 'MLB')].filter(x => x !== id && world.players[x].position !== 'P')
       .sort((a, b) => merit(world, a) - merit(world, b))[0]
   return rival ? world.players[rival] : null
@@ -170,7 +169,7 @@ export function playCampDay(world: World): { title: string; text: string; cutMe?
   const bat = result.batting[id], pitch = result.pitching[id]
   if (bat) addBatting(today.bat, bat)
   if (pitch) addPitching(today.pitch, pitch)
-  const isP = me(world).position === 'P'
+  const isP = myPlayer(world).position === 'P'
   const [runs, against] = home ? [result.homeRuns, result.awayRuns] : [result.awayRuns, result.homeRuns]
   const [us, them] = squad ? ['청팀', '백팀'] : [teamDisplayName(team, level), teamDisplayName(opp.teamId, level)]
   const lines = [`${us} ${runs} : ${against} ${them} (${runs > against ? '승' : runs < against ? '패' : '무'})`, `내 기록: ${bat || pitch ? record(isP, today) : '출전하지 않았습니다'}`]

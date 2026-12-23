@@ -1,5 +1,5 @@
 import { FRONT_PROSPECT } from '../../src/career/front-prospect'
-import { styleWeights } from '../../src/career/front-move'
+import { styleWeights } from '../../src/career/staff'
 import { teamMode } from '../../src/career/trade'
 import type { FrontStyle } from '../../src/career/staff'
 import { newWorld } from './fixtures'

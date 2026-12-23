@@ -85,7 +85,7 @@ export function resolvePa(ctx: PaContext, rng: Rng): PaResult {
 
 /** 인플레이가 된 뒤: 타구 종류 → 타구 질 → 결과. 투구 단위 엔진은 공이 지나간 칸(loc)으로 타구 종류와 질을 기울인다 */
 /** 타구가 간 구역을 맡는 야수(들)의 수비력. 갭은 두 야수의 평균. 위치별 수비력이 없으면 팀 평균 */
-export function zoneDefense(ctx: PaContext, zone: Zone): number {
+function zoneDefense(ctx: PaContext, zone: Zone): number {
   if (!ctx.fielders) return ctx.defenseFielding
   const r = ZONE_FIELDERS[zone].flatMap(p => ctx.fielders![p] ?? [])
   return r.length ? r.reduce((a, x) => a + x, 0) / r.length : ctx.defenseFielding
@@ -93,7 +93,7 @@ export function zoneDefense(ctx: PaContext, zone: Zone): number {
 
 export type ContactLoc = { typeMult: Record<BattedBallType, number>; qualityMult: Record<Quality, number>; lat?: number; lefty?: boolean }   // lat: 공이 지나간 칸의 몸쪽(+1)·바깥쪽(−1) 정도, lefty: 왼쪽 타석에 섰는가
 /** 타구(종류·질)가 정해진 뒤의 결과 확률: 홈런, 안타(홈런 제외), 안타 가운데 장타, 장타 가운데 3루타. 구장·날씨·수비·컨택·주력이 들어 있다 */
-export function contactOdds(ctx: PaContext, ms: ReturnType<typeof styleMods>, bbType: BattedBallType, quality: Quality, zm?: { hit: number; xbh: number; tri?: number }, defense = ctx.defenseFielding): { hr: number; hit: number; xbh: number; triple: number } {
+function contactOdds(ctx: PaContext, ms: ReturnType<typeof styleMods>, bbType: BattedBallType, quality: Quality, zm?: { hit: number; xbh: number; tri?: number }, defense = ctx.defenseFielding): { hr: number; hit: number; xbh: number; triple: number } {
   const { mult, batterDelta } = ms
   const env = ctx.env ?? NEUTRAL
   const bat = (k: BatRating) => ctx.batter.bat[k] + batterDelta

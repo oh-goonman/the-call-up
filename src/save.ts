@@ -1,4 +1,5 @@
-import { SAVE_VERSION, type World } from './career/world'
+import { SAVE_VERSION, emptyBat, emptyPitch, type StatLine, type World } from './career/world'
+import { emptyField } from './sim/game'
 import { myAgent } from './career/agents'
 import { initializeMinorContracts } from './career/minor-contract'
 import { fixNumbers } from './career/numbers'
@@ -17,14 +18,32 @@ export const SAVE_MESSAGES = {
   invalid: '저장 데이터를 읽을 수 없습니다. 파일이 깨졌거나 이 게임의 저장이 아닙니다.',
   full: '저장 공간이 부족합니다. 파일로 내보내기를 이용해 주세요.',
 }
-export type LoadResult = { ok: true; world: World } | { ok: false; reason: 'invalid' | 'version' }
+type LoadResult = { ok: true; world: World } | { ok: false; reason: 'invalid' | 'version' }
 
 
 /** 일정은 scheduleSeed로 다시 만들 수 있어 저장하지 않는다. */
 export function toJson(world: World): string {
   const { schedule: _schedule, ...rest } = world
   void _schedule
-  return JSON.stringify(rest)
+  return JSON.stringify({ ...rest, stats: sparseStats(world.stats), ...(world.lastStats && { lastStats: sparseStats(world.lastStats) }) })
+}
+
+/**
+ * 선수 기록(올 시즌, 지난 시즌)은 0인 칸을 빼고 저장한다. 선수마다 수십 칸이 거의 0이라 저장 크기의 큰 몫이다.
+ * 타격 pa·투구 outs는 0이어도 남겨서 줄의 종류를 알 수 있게 한다. 불러올 때 빠진 칸을 0으로 채운다.
+ */
+const sparse = <T extends object>(line: T, keep: string[] = []): T =>
+  Object.fromEntries(Object.entries(line).filter(([k, v]) => v !== 0 || keep.includes(k))) as T
+function sparseStats(stats: Record<string, StatLine>): Record<string, StatLine> {
+  const out: Record<string, StatLine> = {}
+  for (const [id, s] of Object.entries(stats)) out[id] = { ...s, bat: sparse(s.bat, ['pa']), pitch: sparse(s.pitch, ['outs']), ...(s.fld && { fld: Object.fromEntries(Object.entries(s.fld).map(([pos, l]) => [pos, sparse(l)])) }) }
+  return out
+}
+function fillStats(stats: Record<string, StatLine>): void {
+  for (const s of Object.values(stats)) {
+    s.bat = { ...emptyBat(), ...s.bat }; s.pitch = { ...emptyPitch(), ...s.pitch }
+    if (s.fld) for (const pos of Object.keys(s.fld)) s.fld[pos] = { ...emptyField(), ...s.fld[pos] }
+  }
 }
 
 /** 6주 비시즌으로 저장한 게임의 주 번호와 협상 마감을 20주로 옮긴다 */
@@ -48,6 +67,8 @@ export function fromJson(text: string): LoadResult {
   if (!isObj(status) || !Object.keys(players).every(id => { const s = status[id]; return isObj(s) && typeof s.proSeasons === 'number' })) return { ok: false, reason: 'invalid' }
   if (!Object.values(clubs).every(ids => Array.isArray(ids) && ids.every(id => typeof id === 'string' && id in players))) return { ok: false, reason: 'invalid' }
   const world = raw as unknown as World
+  if (isObj(raw.stats)) fillStats(world.stats)
+  if (isObj(raw.lastStats)) fillStats(world.lastStats!)
   initializeMinorContracts(world)
   if (world.offseasonWeeks !== OFFSEASON.weeks) toWeekly(world)
   if (world.me.chats) world.me.chats = world.me.chats.filter(c => !['meet.role', 'meet.plan'].includes(c.topic as string)) // 둘로 나뉘어 있던 옛 면담

@@ -4,16 +4,13 @@ import { AFL_TEAMS } from '../career/afl'
 import { TOURNAMENT_KO } from '../career/intl/offseason'
 import { earnedRuns } from '../sim/game'
 import type { IntlResult } from '../career/intl/tournament'
-import { DEFAULT_BASE, metricSheet } from '../career/metrics'
+import { DEFAULT_BASE, metricSheet, per, rate } from '../career/metrics'
 import { addBatting, addPitching, emptyBat, emptyPitch, emptyStat, statOf, type SeasonLine, type StatLine, type World } from '../career/world'
 
 type Row = (string | number)[]
 const INTL_RESULT_KO: Record<IntlResult, string> = { champion: '우승', runnerUp: '준우승', semi: '4강', quarter: '8강', group: '조별 탈락' }
 /** partial: 승패·세이브를 적기 전의 기록이 섞여 있다 */
 type Line = { year: number; teamId: string; level: Level | null; stat: StatLine; partial: boolean }
-
-const rate = (a: number, b: number) => (b ? (a / b).toFixed(3).replace(/^0/, '') : '-')
-const per = (a: number, b: number, digits = 2) => (b ? (a / b).toFixed(digits) : '-')
 
 const HITTER: [string, (s: StatLine) => string | number][] = [
   ['G', s => s.g], ['PA', s => s.bat.pa], ['AB', s => s.bat.ab], ['R', s => s.bat.r], ['H', s => s.bat.h], ['2B', s => s.bat.d], ['3B', s => s.bat.t], ['HR', s => s.bat.hr],

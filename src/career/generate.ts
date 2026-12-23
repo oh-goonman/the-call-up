@@ -20,7 +20,6 @@ const RATING_SD = Math.sqrt(49 - TALENT_SD ** 2)
 // 내 선수는 다시 뽑아도 나이대 평균 ±MY_RATING_SPREAD 안에서만 바뀐다(스타일·체격 보정은 따로)
 const MY_RATING_SD = 3
 const MY_RATING_SPREAD = 5
-export { ELIGIBLE_SKILL }
 
 export const FIELD_POSITIONS: readonly FieldPosition[] = ['C', '1B', '2B', '3B', 'SS', 'LF', 'CF', 'RF']
 const INFIELD: readonly FieldPosition[] = ['1B', '2B', '3B', 'SS']

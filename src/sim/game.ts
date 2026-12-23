@@ -5,7 +5,7 @@ import { BATTER_STYLES, DEFENSE_RUN, PITCHER_STYLES } from './styles'
 import type { GamePlan, PenRole } from './plan'
 import { expectedContact, expectedOut, resolvePa, styleMods } from './pa'
 import { fielderAt, KIND_OF, type Zone } from './zones'
-import { WOBA, xwoba } from './woba'
+import { WOBA, WOBA_MILLI, xwoba } from './woba'
 import { resolvePaPitches, type PitchHooks, type PitchRec } from './pitch'
 import { BENCH, pinchScore } from './bench'
 import type { Weather } from './weather'
@@ -21,7 +21,7 @@ const IBB = { bat: 58, gap: 8 }
 /** 주자가 있는 타석마다 폭투·포일·보크가 나올 확률. 제구가 double만큼 낮을 때마다 두 배가 되고, pb는 포일(비자책) 몫 */
 const WILD = { base: 0.024, double: 25, pb: 0.13 }
 /** 투구 단위 엔진: 공이 바닥에 박히는 칸(격자 밖, 버리는 공, 존 바로 바깥)에서 주자가 있을 때 폭투·포일이 나올 확률, 견제, 보크 */
-export const PITCH_EVENTS = { wpOff: 0.068, wpWaste: 0.023, wpRing: 0.0055, pickoff: 0.0015, balk: 0.0004, paPitches: 3.4 }
+const PITCH_EVENTS = { wpOff: 0.068, wpWaste: 0.023, wpRing: 0.0055, pickoff: 0.0015, balk: 0.0004, paPitches: 3.4 }
 
 export type LineupSpot = { player: Player; position: Exclude<Position, 'P'> }
 export type TeamGameSide = {
@@ -55,7 +55,7 @@ export type BattingLine = {
   ibb?: number; sb3?: number // 고의4구(bb에도 든다), 3루 도루 성공(sb에도 든다)
   ast?: number; sbA?: number; csA?: number   // 외야수 보살, 포수의 도루 허용·저지
   po?: number   // 견제사(투구 단위 엔진에서만)
-  xw?: number; ww?: number; xn?: number   // 인플레이 타구의 기대 wOBA 합, 실제 wOBA 합, 타구 수(투수는 허용한 쪽). 운 변동성 평가용
+  xw?: number; ww?: number; xn?: number   // 인플레이 타구의 기대 wOBA 합, 실제 wOBA 합(둘 다 WOBA_MILLI배 정수), 타구 수(투수는 허용한 쪽). 운 변동성 평가용
   xbo?: number; xb?: number; oob?: number   // 추가 진루 기회(단타·2루타 때 앞 주자가 더 갈 수 있는 경우)·성공, 진루하다 송구에 잡힌 수
 }
 export type PitchingLine = { xw?: number; ww?: number; xn?: number; outs: number; h: number; r: number; bb: number; k: number; hr: number; hbp: number; pitches: number; bf: number; w: number; l: number; sv: number; hld: number; cg: number; sho: number
@@ -920,7 +920,7 @@ class GameSim {
     bump(pline, 'dfs', paCtx.defenseFielding - 50)
     if (res.bbType && res.quality) { // 타구 질로 본 기대 wOBA와 실제 wOBA(실책은 아웃과 같다). 선수 평가에서 운을 가려낼 때 쓴다
       const xv = xwoba(expectedContact(paCtx, styleMods(paCtx), res.bbType, res.quality)), av = WOBA[outcome] ?? 0
-      for (const l of [line, pline]) { bump(l, 'xw', xv); bump(l, 'ww', av); bump(l, 'xn') }
+      for (const l of [line, pline]) { bump(l, 'xw', Math.round(xv * WOBA_MILLI)); bump(l, 'ww', Math.round(av * WOBA_MILLI)); bump(l, 'xn') }
     }
     this.injuries(batter, idx, res.pitches, rec && { types: rec.reduce<HurtEvent['types']>((a, x) => { a[x.type] = (a[x.type] ?? 0) + 1; return a }, {}), swings: rec.filter(x => x.kind === 'S' || x.kind === 'F' || x.kind === 'X').length, fouls: rec.filter(x => x.kind === 'F').length, hbp: res.outcome === 'HBP' })
     this.batIdx.set(b, (idx + 1) % 9)

@@ -65,7 +65,7 @@ export const mayRefuse = (st: PlayerStatus): boolean => serviceYears(st) >= OPTI
 /** 거부하는 선수를 구단이 DFA할 만큼 성적이 나쁜가 */
 export const badlyPlaying = (world: World, id: string): boolean => perfBonus(world, id) <= VETERAN_DFA_PERF
 
-export type DemoteCheck = { ok: true } | { ok: false; reason: 'option' | 'clause' | 'rule5' | 'service' }
+type DemoteCheck = { ok: true } | { ok: false; reason: 'option' | 'clause' | 'rule5' | 'service' }
 
 /** 내 선수를 마이너로 내릴 수 있는지. 40인 소속의 MLB 선수에게만 규칙이 적용된다. */
 export function canSendDown(world: World, id: string): DemoteCheck {

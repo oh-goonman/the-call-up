@@ -1,5 +1,5 @@
 import { actingStyle } from './front-context'
-import { styleWeights, type FrontStyle } from './staff'
+import { normalizeStyles, type FrontStyle } from './staff'
 import type { World } from './world'
 
 /**
@@ -30,21 +30,7 @@ const RAW: Record<FrontStyle, MoveParams> = {
   smallMarket: { swap: 0.90, dfa: 1.20, games: 1.00, mlb: 1.0, idle: 1.0, promote: 0.5, patience: 0,  protect: 1 },   // 저연봉 콜업 적극, 고연봉 부진은 못 내림
 }
 
-/** 성향별 구단 수의 기대값(프런트 생성 분포와 같다) */
-export { styleWeights } from './staff'
-
-function normalized(): Record<FrontStyle, MoveParams> {
-  const w = styleWeights(), total = Object.values(w).reduce((a, b) => a + b, 0)
-  const mean = (k: keyof MoveParams) => (Object.keys(RAW) as FrontStyle[]).reduce((s, st) => s + RAW[st][k] * w[st], 0) / total
-  const out = {} as Record<FrontStyle, MoveParams>
-  for (const st of Object.keys(RAW) as FrontStyle[]) {
-    const p = { ...RAW[st] }
-    for (const k of MULT) p[k] = RAW[st][k] / mean(k)
-    for (const k of ADD) p[k] = RAW[st][k] - mean(k)
-    out[st] = p
-  }
-  return out
-}
+const normalized = (): Record<FrontStyle, MoveParams> => normalizeStyles(RAW, { mult: MULT, add: ADD })
 export const FRONT_MOVE = normalized()
 
 /** 그 구단 프런트의 승격·강등 기준값 */

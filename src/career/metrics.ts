@@ -1,7 +1,7 @@
 import { earnedRuns, type BattingLine, type PitchingLine } from '../sim/game'
 import { LEVELS, TEAMS, type Level } from '../data/teams'
 import { clubKey, type StatLine, type World } from './world'
-import { clamp } from '../util'
+import { clamp, rate3 } from '../util'
 
 /** 성적에서 계산하는 지표와 평가 점수(−4~4). 레벨 평균과 견준다. */
 export type Baseline = { woba: number; era: number; fipc: number; err?: number }   // err: 수비 기회당 실책(예전 저장에는 없다)
@@ -67,10 +67,9 @@ export function levelBaselines(world: World): Record<Level, Baseline> {
   return out
 }
 
-const f3 = (x: number) => x.toFixed(3).replace(/^(-?)0/, '$1')
 const pct = (a: number, b: number) => (b ? `${(a / b * 100).toFixed(1)}%` : '-')
-const rate = (a: number, b: number) => (b ? f3(a / b) : '-')
-const per = (a: number, b: number, digits = 2) => (b ? (a / b).toFixed(digits) : '-')
+export const rate = (a: number, b: number) => (b ? rate3(a / b) : '-')
+export const per = (a: number, b: number, digits = 2) => (b ? (a / b).toFixed(digits) : '-')
 
 /** 대체 선수보다 더한 승수(약식). pos는 자리 보정(풀타임 600타석 기준 득점) */
 function war(s: StatLine, pitcher: boolean, base: Baseline, pos = 0): number {
@@ -95,7 +94,7 @@ export function metricSheet(s: StatLine, pitcher: boolean, base: Baseline, pos =
   const b = s.bat, types = n(b.gb) + n(b.ld) + n(b.fb), w = woba(b)
   return [
     ['ISO', rate(totalBases(b) - b.h, b.ab)], ['BABIP', rate(b.h - b.hr, b.ab - b.k - b.hr + b.sf)], ['BB%', pct(b.bb, b.pa)], ['K%', pct(b.k, b.pa)], ['BB/K', per(b.bb, b.k)],
-    ['SB%', pct(b.sb, b.sb + b.cs)], ['wOBA', obpDen(b) ? f3(w) : '-'], ['wRC+', b.pa ? Math.round(Math.max(0, ((w - base.woba) / 1.25 + 0.115) / 0.115 * 100)) : '-'],
+    ['SB%', pct(b.sb, b.sb + b.cs)], ['wOBA', obpDen(b) ? rate3(w) : '-'], ['wRC+', b.pa ? Math.round(Math.max(0, ((w - base.woba) / 1.25 + 0.115) / 0.115 * 100)) : '-'],
     ['Hard%', pct(n(b.hard), types)], ['GB%', pct(n(b.gb), types)], ['LD%', pct(n(b.ld), types)],
     ['RISP', rate(n(b.rh), n(b.rab))], ['vsL', rate(n(b.lh), n(b.lab))], ['vsR', rate(b.h - n(b.lh), n(b.lab) ? b.ab - n(b.lab) : 0)], ['GIDP', n(b.gidp)], ['E', n(b.e)],
       ['FPCT', rate(s.field - n(b.e), s.field)], ['AST', n(b.ast)], ['RTO%', rate(n(b.csA), n(b.csA) + n(b.sbA))],

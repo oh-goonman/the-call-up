@@ -1,7 +1,6 @@
 import { raceOf } from './front-context'
 import { mentalOf } from './style'
 import type { World } from './world'
-export { pressureDelta } from '../sim/pressure'
 
 /**
  * 부담감(−5~+5, 0이 보통). 자신감과 같은 척도다. +는 압박이 큰 쪽이고 승부처(득점권·후반 접전)에서만 능력치에서 깎인다.

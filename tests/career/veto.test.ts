@@ -42,7 +42,7 @@ describe('트레이드 거부권', () => {
     applyFront(w, 'trade', '대사', (k, t, _f, v) => { notes.push([k, t]); veto = v })
     expect(veto).toBe(true)
     expect(w.me.teamId).toBe(mine); expect(JSON.stringify(w.clubs)).toBe(clubs)
-    expect(w.me.pendingTrade).toEqual({ to: y, swapped: b })
+    expect(w.me.pendingTrade).toMatchObject({ to: y, swapped: b })   // why(근거 문단)는 따로 시험한다
     expect(notes).toHaveLength(1); expect(notes[0][0]).toBe('consent'); expect(notes[0][1]).toContain('거부권')
     expect(canTradeMe(w)).toBe(false)
     applyFront(w, 'trade', '대사', (k, t) => notes.push([k, t]))
