@@ -15,7 +15,9 @@ import { applyManagerCall, buildSide, keepLineup, preparedForB2b, restoreSide, t
 import { injuryRisk } from './medical'
 import { PITCHER_STYLES } from '../sim/styles'
 import { injuryMult } from '../sim/repertoire'
-import { blamePitch, isArmInjury, recordPitches } from './pitch-stat'
+import { recordPitches } from './pitch-stat'
+import { afterCauses, campCauses, howText, inGameCauses, trainingCauses, type Causes } from './injury-cause'
+import type { PitchType } from '../sim/repertoire'
 import { recordPa } from './slump'
 import { recordScout } from './scout'
 import { MINOR_DOUBLEHEADER_INNINGS, SEPTEMBER, TRAVEL_FATIGUE, TRAVEL_MIN_HOURS } from './rules'
@@ -71,13 +73,13 @@ function riskOf(world: World, id: string, day: number, pitching: boolean): numbe
 }
 
 /** 다치지 않은 선수에게 부상을 굴려 붙인다. 다쳤으면 true */
-function injure(world: World, rng: Rng, id: string, how: string, o: { moment: InjuryMoment; pitches: number; risk: number }): boolean {
+function injure(world: World, rng: Rng, id: string, where: string, o: { moment: InjuryMoment; pitches: number; risk: number; causes: Causes }): boolean {
   const st = world.status[id]
   if (st.injury) return false
   const spec = rollInjury(rng, { ...o, pitcher: world.players[id].position === 'P', fatigue: st.fatigue })
   if (!spec) return false
-  st.injury = { name: spec.name, daysLeft: midpointDays(spec), spec, how }
-  if (id === world.me.playerId && isArmInjury(spec.name) && (how.includes('투구') || (o.moment === 'after' && world.players[id].position === 'P'))) blamePitch(world) // 던지다 다친 부상은 구종에 돌린다
+  st.injury = { name: spec.name, daysLeft: midpointDays(spec), spec, how: howText(where, spec.cause) }
+  if (id === world.me.playerId && spec.cause?.startsWith('pitch:')) (world.me.pitchHurt ??= []).push({ year: world.year, type: spec.cause.slice(6) as PitchType }) // 그 구종을 던지다 다친 부상
   return true
 }
 
@@ -87,17 +89,17 @@ export function trainingHurt(world: World, action: MyAction, day: number): void 
   if (action.kind === 'rest') return
   const label = { batting: '타격', fielding: '수비', conditioning: '체력', pitching: '투구', allround: '종합' }[action.kind]
   const rng = createRng(hashSeed(world.seed, 'trainhurt', world.year, day))
-  injure(world, rng, id, `${label} 훈련 중`, { moment: 'training', pitches: 0, risk: INJURY_SHARE.training * injuryRisk(world) })
+  injure(world, rng, id, `${label} 훈련`, { moment: 'training', pitches: 0, risk: INJURY_SHARE.training * injuryRisk(world), causes: trainingCauses(world.players[id], action.kind) })
 }
 
 /** key는 그 경기의 난수 상태라 같은 날 두 경기가 같은 결과를 내지 않는다.
  * 경기 중 부상: 타석마다 굴린다. 타석당 투구 수는 20배 해 넣고, 나누는 수(타자 2.3, 투수 12)는 시즌 부상 수가 경기 뒤에만 굴리던 때와 같아지게 실측으로 정했다 */
 export function inGameHurt(world: World, day: number, ...key: (string | number)[]): NonNullable<GameInput['hurt']> {
   const rng = createRng(hashSeed(world.seed, 'gamehurt', world.year, day, ...key))
-  return (p, pitching, pitches, inning, onBase) => {
+  return (p, pitching, pitches, inning, onBase, ev) => {
     const share = p.id === world.me.playerId ? INJURY_SHARE.game : INJURY_SHARE.aiGame
-    return injure(world, rng, p.id, `${inning}회 ${pitching ? '투구' : onBase ? '주루' : '타석'} 중`,
-      { moment: 'game', pitches: pitches * 20, risk: riskOf(world, p.id, day, pitching) * share / (pitching ? 12 : 2.3) })
+    return injure(world, rng, p.id, `${inning}회`,
+      { moment: 'game', pitches: pitches * 20, risk: riskOf(world, p.id, day, pitching) * share / (pitching ? 12 : 2.3), causes: inGameCauses(p, pitching, onBase, world.status[p.id].fatigue, ev) })
   }
 }
 
@@ -107,7 +109,7 @@ export function aiCampHurt(world: World): void {
     if (t.id === world.me.teamId) continue
     const rng = createRng(hashSeed(world.seed, 'camphurt', world.year, world.offseasonWeek, t.id))
     for (const id of [...world.clubs[clubKey(t.id, 'MLB')], ...world.clubs[clubKey(t.id, 'AAA')]])
-      if (injure(world, rng, id, '스프링캠프 중', { moment: 'game', pitches: 0, risk: CAMP_AI_RISK })) world.status[id].injury!.camp = true
+      if (injure(world, rng, id, '스프링캠프', { moment: 'game', pitches: 0, risk: CAMP_AI_RISK, causes: campCauses(world.players[id]) })) world.status[id].injury!.camp = true
   }
 }
 
@@ -125,7 +127,7 @@ export function afterGame(world: World, result: GameResult, starterPitchers: Set
       st.lastPitchDay = day
     }
     const share = id === world.me.playerId ? INJURY_SHARE.after : INJURY_SHARE.aiAfter
-    injure(world, rng, id, '경기 후 검진', { moment: 'after', pitches, risk: riskOf(world, id, day, pitcher) * share })
+    injure(world, rng, id, '경기 후', { moment: 'after', pitches, risk: riskOf(world, id, day, pitcher) * share, causes: afterCauses(world.players[id], result.batting[id], pitches, result.fieldingChances[id] ?? 0, st.fatigue) })
   }
 }
 

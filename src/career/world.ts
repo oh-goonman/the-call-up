@@ -40,7 +40,10 @@ export const SAVE_VERSION = 10
 export type ClubKey = string
 export const clubKey = (teamId: string, level: Level): ClubKey => `${teamId}:${level}`
 export type Rating = BatRating | PitchRating
-export type InjurySpec = { name: string; severity: 'minor' | 'moderate' | 'major'; minDays: number; maxDays: number }
+/** 부상 부위 9곳 */
+export type InjuryPart = 'shoulder' | 'elbow' | 'forearm' | 'hand' | 'trunk' | 'leg' | 'knee' | 'ankle' | 'head'
+/** part·cause는 부위와 원인(구종 'pitch:slider', 스윙 'swing', 사구 'hbp' 등). 예전 저장에는 없다 */
+export type InjurySpec = { name: string; severity: 'minor' | 'moderate' | 'major'; minDays: number; maxDays: number; part?: InjuryPart; cause?: string }
 export type PlayerStatus = {
   minorContract?: { entryYear: number; entryAge: number; seasons: number; seasonsLeft: number; bonusK: number; fortyYear?: number; settledYear?: number }
   optionAssignment?: { year: number; count: number; day: number }
@@ -92,7 +95,7 @@ export type NewsGroup = { head: string; lines: string[] }
 /** transfer는 이적시장 탭, bio가 있으면 기록의 약력 표, office(MLB 사무국 통보)는 MLB 탭.
  *  title이 있으면 목록에는 제목만 나오고 누르면 본문·lines·groups를 모달로 보여 준다. groups의 첫 칸이 내 구단이고 나머지는 접힌다. */
 /** days는 실제로 결장한 일수, il은 올랐던 부상자 명단의 일수, open은 아직 낫지 않음 */
-export type InjuryRecord = { year: number; dayIndex: number; name: string; days: number; il?: number; open?: true | boolean }
+export type InjuryRecord = { year: number; dayIndex: number; name: string; days: number; il?: number; open?: true | boolean; part?: InjuryPart; cause?: string }
 export type NewsItem = {
   year: number; dayIndex: number; week?: number; weekday?: number; text: string; kind?: 'transfer' | 'media' | 'mine' | 'office' | 'club'
   read?: true; turning?: true; by?: { name: string; team: string }

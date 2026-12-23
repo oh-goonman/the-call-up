@@ -1,5 +1,4 @@
-import { createRng, hashSeed } from '../sim/rng'
-import { INJURY, PITCH_TYPES, repertoireOf, type PitchType } from '../sim/repertoire'
+import type { PitchType } from '../sim/repertoire'
 import type { PitchLogEntry } from '../sim/game'
 import type { World } from './world'
 
@@ -39,21 +38,4 @@ export function pitchTotal(world: World): PitchStat {
   const t = emptyPitchStat()
   for (const s of Object.values(world.me.pitchStat ?? {})) for (const k of Object.keys(t) as (keyof PitchStat)[]) t[k] += s![k]
   return t
-}
-
-/** 구종에 돌릴 수 있는 팔·손 부상(임시 규칙: 부상 개편 때 원인 행위로 대체한다) */
-const ARM_INJURIES = new Set(['손가락 물집', '손톱 깨짐', '전완근 뭉침', '어깨 뻐근함', '팔꿈치 염증', '어깨 근육 염좌', '광배근 손상', '팔꿈치 인대 파열', '어깨 관절와순 손상', '회전근개 파열'])
-export const isArmInjury = (name: string): boolean => ARM_INJURIES.has(name)
-
-/** 던지는 중 다친 부상을 구종에 돌린다: 많이 던지고 몸에 무리가 가는 구종일수록 원인일 가능성이 크다 */
-export function blamePitch(world: World): void {
-  const p = world.players[world.me.playerId]
-  if (p.position !== 'P') return
-  const rep = repertoireOf(p), stat = world.me.pitchStat ?? {}
-  const types = PITCH_TYPES.filter(t => rep[t] !== undefined)
-  const w = types.map(t => ((stat[t]?.n ?? 0) + 20 * (rep[t]! / 70)) * (INJURY[t] ?? 1))
-  const rng = createRng(hashSeed(world.seed, 'hurtpitch', world.year, world.dayIndex, (world.me.pitchHurt ?? []).length))
-  let u = rng.next() * w.reduce((a, b) => a + b, 0), i = 0
-  while (i < types.length - 1 && u >= w[i]) { u -= w[i]; i++ }
-  ;(world.me.pitchHurt ??= []).push({ year: world.year, type: types[i] })
 }

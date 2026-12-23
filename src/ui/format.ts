@@ -1,3 +1,4 @@
+import { injuryLabel } from '../career/injury-cause'
 import { USAGE_LABEL, usageOf } from '../career/analytics'
 import { keyStats } from './records'
 import { shownNumber } from '../career/numbers'
@@ -198,7 +199,7 @@ const NPC_ORDER: Exclude<NpcRole, 'agent'>[] = ['manager', 'coach', 'medical', '
 export const careerLog = (world: World): NewsItem[] => world.news.filter(n => n.bio && (n.kind !== 'media' || n.bio.endsWith('데뷔')))
   .map(n => ({ ...n, text: n.bio!, tag: undefined }))
 /** 기록 화면의 부상 이력: 날짜, 부상, 결장, 부상자 명단 */
-export const injuryRows = (world: World): string[][] => (world.me.injuries ?? []).map(r => [`${r.year}년 ${formatDate(r.dayIndex)}`, r.name, r.open ? '회복 중' : `${r.days}일`, r.il ? `${r.il}일 명단` : '－'])
+export const injuryRows = (world: World): string[][] => (world.me.injuries ?? []).map(r => [`${r.year}년 ${formatDate(r.dayIndex)}`, injuryLabel(r), r.open ? '회복 중' : `${r.days}일`, r.il ? `${r.il}일 명단` : '－'])
 /** 소식함 'MLB' 탭: MLB 사무국의 통보와 리그 소식 */
 export const officeItems = (world: World): NewsItem[] => world.news.filter(n => n.kind === 'office').reverse()
 /** 소식함 '구단' 탭: 내 구단의 월간 회의록 */

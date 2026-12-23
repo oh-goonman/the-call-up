@@ -1,4 +1,5 @@
 import { pick, type Rng } from './rng'
+import type { PitchType } from './repertoire'
 import { ELIGIBLE_SKILL, type BatterStyles, type BattedBallType, type FieldPosition, type PitcherStyles, type Player, type Position } from './types'
 import { BATTER_STYLES, DEFENSE_RUN, PITCHER_STYLES } from './styles'
 import type { GamePlan, PenRole } from './plan'
@@ -41,7 +42,7 @@ export type GameInput = {
   exhibition?: boolean // 올스타 방식: 선발 2이닝·구원 1이닝씩 불펜 순서대로, 벤치 타자는 6회에 모두 교체
   starterOuts?: number // exhibition에서 선발이 잡는 아웃 수. 없으면 6
   /** 타석이 끝날 때 타자와 투수를 다쳤는지 묻는다(바꿀 선수가 있을 때만). true면 교체한다 */
-  hurt?: (p: Player, pitching: boolean, pitches: number, inning: number, onBase: boolean) => boolean
+  hurt?: (p: Player, pitching: boolean, pitches: number, inning: number, onBase: boolean, ev?: HurtEvent) => boolean
   engine?: 'pa' | 'pitch'   // 타석 계산 방식. 없으면 투구 단위. 'pa'(타석 단위)는 보정 기준과 시험용으로만 남겨 둔 옛 방식이다
   pitchLogFor?: string      // 이 선수가 타석이나 마운드에 있는 동안의 투구 기록을 남긴다
 }
@@ -83,6 +84,8 @@ export type GameResult = {
 /** bs: 주자 배치(1루 1, 2루 2, 3루 4), df: 타석 때 공격 팀 기준 점수 차, sl: 타순, en: 출전 방식(S 선발, PH 대타, R 교체로 들어온 뒤), ps: 타자의 수비 위치, sp: 투수가 선발인가 */
 export type PaLogEntry = { bs: number; df: number; sl: number; en: 'S' | 'PH' | 'R'; ps: string; sp: boolean; batterId: string; pitcherId: string; o: string; bt?: string; q?: string; z?: string; dr?: string; x?: [number, number, number, number]; risp: boolean; on: number; rbi: number }
 /** 투구 기록 한 줄: 몇 번째 타석, 이닝, 타자·투수, 그리고 투구 자체 */
+/** 타석 하나에서 일어난 일(부상의 원인을 가리는 데 쓴다): 던진 구종별 수, 스윙·파울·사구 */
+export type HurtEvent = { types: Partial<Record<PitchType, number>>; swings: number; fouls: number; hbp: boolean }
 export type PitchLogEntry = PitchRec & { pa: number; inning: number; outs: number; batterId: string; pitcherId: string }
 
 /** 2아웃 전 땅볼 아웃(병살 아님) 때 주자 이동. 밀리는 주자는 반드시 진루, 아니면 prob 확률로 진루. */
@@ -444,14 +447,14 @@ class GameSim {
     this.charged.set(next.id, chargedPitcher(this.charged, runner, f.pitcher))
     if (onError.has(runner.id)) onError.add(next.id); else onError.delete(next.id)
   }
-  injuries(batter: Player, idx: number, pitches: number): void {
+  injuries(batter: Player, idx: number, pitches: number, ev?: HurtEvent): void {
     const { input, usedPitchers, inning } = this, { b, f, bases } = this.h
     if (!input.hurt || this.gameOver) return
-    if (!f.mustPull && f.bullpen.some(p => !usedPitchers.has(p.id)) && input.hurt(f.pitcher, true, pitches, inning, false)) f.mustPull = true
+    if (!f.mustPull && f.bullpen.some(p => !usedPitchers.has(p.id)) && input.hurt(f.pitcher, true, pitches, inning, false, ev)) f.mustPull = true
     const sub = b.bench.find(p => canPlayAt(p, b.positions[idx]))
     if (!sub) return
     const bi = bases.findIndex(r => r?.id === batter.id)
-    if (!input.hurt(batter, false, 0, inning, bi >= 0)) return
+    if (!input.hurt(batter, false, 0, inning, bi >= 0, ev)) return
     b.order[idx] = sub; b.bench = b.bench.filter(p => p !== sub)
     this.bl(sub) // 타석이 없어도 출전 기록에 잡히게
     if (bi >= 0) this.takeBase(bi, sub)
@@ -881,7 +884,8 @@ class GameSim {
       batterBoost: (input.boost?.id === batter.id ? input.boost.amount : 0) + (clutch ? pressureDelta(input.pressure?.[batter.id]) : 0),
       pitcherBoost: (input.boost?.id === f.pitcher.id ? input.boost.amount : 0) - this.tired(f) - this.worn(f.pitcher) + (clutch ? pressureDelta(input.pressure?.[f.pitcher.id]) : 0),
     }
-    const rec: PitchRec[] | undefined = this.pitchMode && input.pitchLogFor && (input.pitchLogFor === batter.id || input.pitchLogFor === f.pitcher.id) ? [] : undefined
+    const logging = this.pitchMode && input.pitchLogFor && (input.pitchLogFor === batter.id || input.pitchLogFor === f.pitcher.id)
+    const rec: PitchRec[] | undefined = logging || (this.pitchMode && input.hurt) ? [] : undefined   // 부상 원인을 가리려면 구종을 알아야 한다(기록은 난수를 쓰지 않는다)
     let res: ReturnType<typeof resolvePa>
     if (this.pitchMode) {
       const hooks: PitchHooks = { bunt: this.wantsBunt(batter, lateClose), hitAndRun, before: () => this.beforePitch(), after: cell => this.pitchWild(cell) }
@@ -890,7 +894,7 @@ class GameSim {
       if (r.bunt) { this.resolveBunt(batter, idx, r.pitches); return }
       res = r
     } else res = resolvePa(paCtx, rng)
-    if (rec) { this.paCount++; for (const x of rec) this.pitchLog.push({ ...x, pa: this.paCount, inning: this.inning, outs: this.h.outs, batterId: batter.id, pitcherId: f.pitcher.id }) }
+    if (rec && logging) { this.paCount++; for (const x of rec) this.pitchLog.push({ ...x, pa: this.paCount, inning: this.inning, outs: this.h.outs, batterId: batter.id, pitcherId: f.pitcher.id }) }
 
     const line = this.bl(batter), pline = this.pl(f.pitcher)
     const risp = !!(bases[1] || bases[2]), ab0 = line.ab, h0 = line.h
@@ -909,7 +913,7 @@ class GameSim {
       if (risp) { bump(l, 'rab', ab); bump(l, 'rh', h) }
       if (lefty) { bump(l, 'lab', ab); bump(l, 'lh', h) }
     }
-    if (rec) {
+    if (logging) {
       const x = res.bbType && res.quality ? expectedContact(paCtx, styleMods(paCtx), res.bbType, res.quality) : undefined
       this.paLog.push({ bs, df, sl: idx + 1, en: entry, ps: b.positions[idx], sp: f.used[0]?.p.id === f.pitcher.id, batterId: batter.id, pitcherId: f.pitcher.id, o: res.outcome, ...(res.bbType && { bt: res.bbType }), ...(res.quality && { q: res.quality }), ...(res.zone && { z: res.zone, dr: res.dir }), ...(x && { x }), risp, on: onBase, rbi: line.rbi - rbi0 })
     }
@@ -918,7 +922,7 @@ class GameSim {
       const xv = xwoba(expectedContact(paCtx, styleMods(paCtx), res.bbType, res.quality)), av = WOBA[outcome] ?? 0
       for (const l of [line, pline]) { bump(l, 'xw', xv); bump(l, 'ww', av); bump(l, 'xn') }
     }
-    this.injuries(batter, idx, res.pitches)
+    this.injuries(batter, idx, res.pitches, rec && { types: rec.reduce<HurtEvent['types']>((a, x) => { a[x.type] = (a[x.type] ?? 0) + 1; return a }, {}), swings: rec.filter(x => x.kind === 'S' || x.kind === 'F' || x.kind === 'X').length, fouls: rec.filter(x => x.kind === 'F').length, hbp: res.outcome === 'HBP' })
     this.batIdx.set(b, (idx + 1) % 9)
   }
 

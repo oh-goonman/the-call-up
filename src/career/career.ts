@@ -179,7 +179,7 @@ export async function bodyCheck(world: World, decisions: Decisions, hadInjury: b
   const status = () => world.status[world.me.playerId]
   const inj = status().injury
   if (inj && !hadInjury) {
-    ;(world.me.injuries ??= []).push({ year: world.year, dayIndex: newsDay(world), name: inj.name, days: 0, open: true })
+    ;(world.me.injuries ??= []).push({ year: world.year, dayIndex: newsDay(world), name: inj.name, days: 0, open: true, ...(inj.spec.part && { part: inj.spec.part, cause: inj.spec.cause }) })
     const m = await decisions.medical({ injury: inj.spec, fatigue: status().fatigue, day: world.year + world.dayIndex })
     inj.daysLeft = clamp(Math.round(m.recoveryDays), inj.spec.minDays, inj.spec.maxDays)
     remember(world, 'medical', `${inj.name}으로 쉬어야 함`)
