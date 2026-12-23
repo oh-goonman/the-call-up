@@ -3,7 +3,7 @@ import { ELIGIBLE_SKILL, type BatterStyles, type BattedBallType, type FieldPosit
 import { BATTER_STYLES, DEFENSE_RUN, PITCHER_STYLES } from './styles'
 import type { GamePlan, PenRole } from './plan'
 import { expectedContact, expectedOut, resolvePa, styleMods } from './pa'
-import { fielderAt, type Zone } from './zones'
+import { fielderAt, KIND_OF, type Zone } from './zones'
 import { resolvePaPitches, type PitchHooks, type PitchRec } from './pitch'
 import { BENCH, pinchScore } from './bench'
 import type { Weather } from './weather'
@@ -53,6 +53,7 @@ export type BattingLine = {
   ibb?: number; sb3?: number // 고의4구(bb에도 든다), 3루 도루 성공(sb에도 든다)
   ast?: number; sbA?: number; csA?: number   // 외야수 보살, 포수의 도루 허용·저지
   po?: number   // 견제사(투구 단위 엔진에서만)
+  xbo?: number; xb?: number; oob?: number   // 추가 진루 기회(단타·2루타 때 앞 주자가 더 갈 수 있는 경우)·성공, 진루하다 송구에 잡힌 수
 }
 export type PitchingLine = { outs: number; h: number; r: number; bb: number; k: number; hr: number; hbp: number; pitches: number; bf: number; w: number; l: number; sv: number; hld: number; cg: number; sho: number
   bs?: number     // 블론 세이브(예전 저장에는 없다)
@@ -130,6 +131,7 @@ const PINCH_MARGIN = 5
 const WORN = [0, 2, 5]
 /** 롱릴리프·스윙맨은 구원이어도 이만큼 던진다(다른 구원은 30구) */
 const BULK_PITCHES = 60
+const ADV_FIX = 1.13 // 구역별 진루 배수의 평균 보정(시즌 측정으로 맞춘다)
 const PITCH_EXTEND = 4, PITCH_THIRD = 13
 /** 마지막 이닝에 선발이 이만큼 던졌으면 이닝 시작에 마무리로 바꾼다(구원 투수는 투구 수와 상관없이 바꾼다) */
 const CLOSER_STARTER_PITCHES = 75
@@ -389,16 +391,38 @@ class GameSim {
   armOf(p: Player | undefined): number { return p ? this.level(p.bat.arm) - 50 : 0 }
   outfielder(): Player { const f = this.h.f; return f.order[f.positions.indexOf(pick(this.rng, ['LF', 'CF', 'RF'] as const))] }
   /** 안타 때의 추가 진루. 도박형만 잡혀 죽을 수 있다 */
-  extra(base: number, runner: Player, of: Player | undefined): 'go' | 'stay' | 'out' {
-    const style = defenseRun(runner), rng = this.rng
-    const p = clamp(adv(base, runner) + (style?.extraBase ?? 0) - this.armOf(of) * 0.004, 0, 0.98)
+  extra(base: number, runner: Player, of: Player | undefined, to: 'third' | 'home' = 'home', zf = 1): 'go' | 'stay' | 'out' {
+    const style = defenseRun(runner), rng = this.rng, line = this.bl(runner)
+    bump(line, 'xbo')
+    const p = clamp(adv(base, runner) * zf + (style?.extraBase ?? 0) - this.armOf(of) * 0.004, 0, 0.98)
     const u = rng.next()
-    const nailed = (): 'out' => { if (of) bump(this.bl(of), 'ast'); return 'out' }
+    // 송구에 잡힘: 던진 야수는 보살, 받은 야수(3루수 또는 포수)는 풋아웃
+    const nailed = (): 'out' => {
+      bump(line, 'oob')
+      if (of) { bump(this.bl(of), 'ast'); this.fld(of, this.posOf(of)).a++ }
+      const rec = this.playerAt(to === 'home' ? 'C' : '3B'); if (rec) this.fld(rec, to === 'home' ? 'C' : '3B').po++
+      return 'out'
+    }
+    const go = (): 'go' => { bump(line, 'xb'); return 'go' }
     // 뛰어도 외야수의 송구에 잡힐 수 있다
-    if (u < p) return !this.gameOver && rng.next() < clamp(0.015 + this.armOf(of) * 0.001, 0, 0.06) ? nailed() : 'go'
+    if (u < p) return !this.gameOver && rng.next() < clamp(0.015 + this.armOf(of) * 0.001, 0, 0.06) ? nailed() : go()
     if (!style?.thrownOut || this.gameOver) return 'stay'
     const out = Math.max(style.minOut, style.thrownOut - (runner.bat.speed - 50) * style.outPerSpeed)
     return u >= 1 - Math.min(1 - p, out) ? nailed() : 'stay'
+  }
+  /** 추가 진루를 시도할 때 주자의 진루 폭에 곱하는 구역별 배수: 야수 정면 단타는 덜 가고, 갭·선상 타구는 더 간다. 평균은 시즌 측정으로 맞춘다 */
+  advZone(zone: Zone | undefined, hit: 'single' | 'double'): number {
+    if (!zone) return 1
+    const k = KIND_OF[zone], t = hit === 'single'
+      ? { in: 0.55, ifgap: 0.75, ifline: 0.8, of: 1, ofgap: 1.25, ofline: 1.2 } : { in: 1, ifgap: 1, ifline: 1, of: 0.9, ofgap: 1.15, ofline: 1.1 }
+    return t[k] * ADV_FIX
+  }
+  posOf(p: Player): FieldPosition { const f = this.h.f; return f.positions[f.order.indexOf(p)] as FieldPosition }
+  /** 도루 저지: 포수가 보살, 베이스를 지킨 야수가 풋아웃(2루는 유격수·2루수가 번갈아, 3루는 3루수) */
+  creditCaughtStealing(from: number, runner: Player): void {
+    const catcher = this.playerAt('C'); if (catcher) this.fld(catcher, 'C').a++
+    const pos: FieldPosition = from ? '3B' : (runner.id.length % 2 ? 'SS' : '2B'), cover = this.playerAt(pos)
+    if (cover) this.fld(cover, pos).po++
   }
   stealSuccess(runner: Player): boolean {
     const f = this.h.f
@@ -582,7 +606,7 @@ class GameSim {
   doSteal(from: number, runner: Player): void {
     const { bases } = this.h
     bases[from] = null
-    if (this.stealSuccess(runner)) { bases[from + 1] = runner; this.bl(runner).sb++; if (from) bump(this.bl(runner), 'sb3') } else { this.bl(runner).cs++; this.recordOut() }
+    if (this.stealSuccess(runner)) { bases[from + 1] = runner; this.bl(runner).sb++; if (from) bump(this.bl(runner), 'sb3') } else { this.bl(runner).cs++; this.recordOut(); this.creditCaughtStealing(from, runner) }
   }
   /** 도루 시도(2루, 또는 1루가 비었을 때 3루). 시도했고 그 때문에 3아웃이 되면 true */
   trySteal(): boolean {
@@ -641,6 +665,7 @@ class GameSim {
     if (!bases.some(Boolean)) return
     if (bases[0] && rng.next() < E.pickoff) {
       const r = bases[0]; bases[0] = null; bump(this.bl(r), 'po'); this.recordOut()
+      this.fld(f.pitcher, 'P').a++; { const first = this.playerAt('1B'); if (first) this.fld(first, '1B').po++ } // 견제사: 투수 보살, 1루수 풋아웃
       if (this.h.outs >= 3) return 'stop'
     }
     if (rng.next() < E.balk) { if (this.advanceRunners(false, 'bk')) return 'stop'; void f }
@@ -714,7 +739,7 @@ class GameSim {
         { const c = this.playerAt('C'); if (c) this.fld(c, 'C').po++ } // 삼진은 포수의 풋아웃
         if (hitAndRun && this.h.outs < 3 && bases[0]) {
           const runner = bases[0]; bases[0] = null
-          if (this.stealSuccess(runner)) { bases[1] = runner; this.bl(runner).sb++ } else { this.bl(runner).cs++; this.recordOut() }
+          if (this.stealSuccess(runner)) { bases[1] = runner; this.bl(runner).sb++ } else { this.bl(runner).cs++; this.recordOut(); this.creditCaughtStealing(0, runner) }
         }
         break
       }
@@ -752,7 +777,7 @@ class GameSim {
         if (r3) score(r3, batter)
         if (r2) score(r2, batter)
         if (r1) {
-          const go = hitAndRun ? 'go' : this.extra(0.45, r1, this.outfielder())
+          const go = hitAndRun ? 'go' : this.extra(0.45, r1, handler, 'home', this.advZone(res.zone, 'double'))
           if (go === 'go') score(r1, batter); else if (go === 'stay') bases[2] = r1; else this.recordOut()
         }
         bases[1] = batter
@@ -763,14 +788,14 @@ class GameSim {
         line.ab++; line.h++; pline.h++
         const [r1, r2, r3] = bases
         bases.fill(null)
-        const of = this.outfielder()
+        const zf = this.advZone(res.zone, 'single') // 공을 잡아 던지는 야수는 그 구역을 맡은 야수
         if (r3) score(r3, batter)
         if (r2) {
-          const go = this.extra(0.62, r2, of)
+          const go = this.extra(0.62, r2, handler, 'home', zf)
           if (go === 'go') score(r2, batter); else if (go === 'stay') bases[2] = r2; else this.recordOut()
         }
         if (r1 && this.h.outs < 3) { // 앞 주자가 세 번째 아웃이면 끝
-          const go = bases[2] ? 'stay' : hitAndRun ? 'go' : this.extra(0.3, r1, of)
+          const go = bases[2] ? 'stay' : hitAndRun ? 'go' : this.extra(0.3, r1, handler, 'third', zf)
           if (go === 'go') bases[2] = r1; else if (go === 'stay') bases[1] = r1; else this.recordOut()
         }
         bases[0] = batter
@@ -790,7 +815,7 @@ class GameSim {
       case 'OUT': {
         const before = this.h.outs
         if (res.bbType === 'FB' && bases[2] && before < 2 &&
-          rng.next() < clamp((0.7 + (bases[2].bat.speed - 50) * 0.004 - this.armOf(this.outfielder()) * 0.005) * (b3?.sacFly ?? 1), 0, 0.98)) {
+          rng.next() < clamp((0.7 + (bases[2].bat.speed - 50) * 0.004 - this.armOf(handler) * 0.005) * (b3?.sacFly ?? 1), 0, 0.98)) {
           line.sf++; this.recordOut(); this.creditOut(res.bbType, handler, at)
           const r3 = bases[2]; bases[2] = null
           score(r3, batter)
@@ -818,7 +843,7 @@ class GameSim {
         }
         // 뜬공 태그업: 2루 주자 3루 진루
         if (this.h.outs < 3 && res.bbType === 'FB' && bases[1] && !bases[2]) {
-          const go = this.extra(0.3, bases[1], this.outfielder())
+          const go = this.extra(0.3, bases[1], handler, 'third')
           if (go === 'go') bases[2] = bases[1]
           if (go !== 'stay') bases[1] = null
           if (go === 'out') this.recordOut()

@@ -49,11 +49,34 @@ test('수비 기록: 기회·아웃·실책·풋아웃·보살이 앞뒤가 맞�
   }
   const mid = run(50)
   expect(mid.e).toBe(mid.eBat) // 실책은 타자 쪽 기록과 같다
-  expect(mid.po).toBeGreaterThan(mid.outs * 0.95); expect(mid.po).toBeLessThanOrEqual(mid.outs + mid.k) // 풋아웃은 아웃 수 안팎(주자 아웃은 아직 없다)
+  expect(mid.po).toBeGreaterThan(mid.outs * 0.98); expect(mid.po).toBeLessThanOrEqual(mid.outs) // 풋아웃은 아웃 수와 거의 같다(번트·일부 아웃만 빠짐)
   expect(mid.a).toBeGreaterThan(mid.outs * 0.15)
   expect(Math.abs(mid.out / mid.xo - 1)).toBeLessThan(0.04) // 평균 수비력 팀의 아웃은 기대 아웃과 비슷하다
   const good = run(75), bad = run(25)
   expect(good.out / good.opp).toBeGreaterThan(bad.out / bad.opp + 0.03)
   expect(good.out / good.xo).toBeGreaterThan(1.02); expect(bad.out / bad.xo).toBeLessThan(0.98)
   expect(good.runsAgainst).toBeLessThan(bad.runsAgainst)
+}, 120000)
+
+test('진루: 추가 진루 기회·성공·주루사가 기록되고, 어깨가 좋은 수비는 진루를 막는다. 도루 저지·견제사도 풋아웃·보살이 붙는다', () => {
+  const run = (arm: number) => {
+    const home = sideWith(1, 'LAD', 50), away = sideWith(2, 'SF', 50), rng = createRng(11)
+    for (const l of home.lineup) l.player.bat = { ...l.player.bat, arm }
+    const t = { xbo: 0, xb: 0, oob: 0, ast: 0, cs: 0, csA: 0, catcherA: 0, a: 0 }
+    for (let i = 0; i < 700; i++) {
+      const g = simulateGame({ home, away, weather: indoor, postseason: false }, rng)
+      for (const [id, l] of Object.entries(g.batting)) {
+        if (home.lineup.some(x => x.player.id === id)) { t.ast += l.ast ?? 0; t.csA += l.csA ?? 0 } // 홈 수비의 보살·도루 저지
+        else { t.xbo += l.xbo ?? 0; t.xb += l.xb ?? 0; t.oob += l.oob ?? 0; t.cs += l.cs } // 원정 주자의 진루
+      }
+      for (const [id, byPos] of Object.entries(g.fielding ?? {})) if (home.lineup.some(x => x.player.id === id)) t.a += Object.values(byPos).reduce((a, l) => a + l.a, 0)
+    }
+    return t
+  }
+  const weak = run(20), strong = run(80)
+  expect(weak.xb + weak.oob).toBeLessThanOrEqual(weak.xbo)
+  expect(weak.xbo).toBeGreaterThan(1500); expect(weak.xb / weak.xbo).toBeGreaterThan(0.3); expect(weak.xb / weak.xbo).toBeLessThan(0.55)
+  expect(strong.xb / strong.xbo).toBeLessThan(weak.xb / weak.xbo) // 어깨가 좋으면 덜 간다
+  expect(strong.oob).toBeGreaterThan(weak.oob) // 더 잡는다
+  expect(strong.a).toBeGreaterThan(weak.a * 0.9) // 보살은 어깨 좋은 쪽이 같거나 많다
 }, 120000)
