@@ -2,7 +2,7 @@ import { expect, test } from 'vitest'
 import { opinionOf } from '../../src/career/opinion'
 import { absDay } from '../../src/career/form'
 import { addRisk } from '../../src/career/medical'
-import { clubKey, type World } from '../../src/career/world'
+import { clubKey, type World, myPlayer, myStatus } from '../../src/career/world'
 import { npcOf } from '../../src/npc/state'
 import { newWorld, pitcherInput, playedLog } from './fixtures'
 
@@ -51,18 +51,16 @@ function says(role: 'manager' | 'coach' | 'medical' | 'front', cases: [string, (
     expect(opinionOf(w, role)).toContain(text)
   }
 }
-const me = (w: World) => w.players[w.me.playerId]
-const st = (w: World) => w.status[w.me.playerId]
 const rate = (w: World, all: number, patch: Record<string, number> = {}) => {
-  const r = me(w).bat as unknown as Record<string, number>
+  const r = myPlayer(w).bat as unknown as Record<string, number>
   for (const k of Object.keys(r)) r[k] = patch[k] ?? all
   w.me.startRatings = { ...r }
 }
 
 test('감독: 부상, 벤치, 타격 흐름, 연습 포지션', () => {
   says('manager', [
-    ['회복할 때까지', w => { st(w).injury = injured('minor', 5) }],
-    ['부상자 명단', w => { st(w).il = { sinceDay: 0, minDays: 10, long: false } }],
+    ['회복할 때까지', w => { myStatus(w).injury = injured('minor', 5) }],
+    ['부상자 명단', w => { myStatus(w).il = { sinceDay: 0, minDays: 10, long: false } }],
     ['10경기째 벤치', w => playedLog(w, 10, { started: false, played: false })],
     ['뜨겁', w => playedLog(w, 10, { bat: bat(4, 2) })],
     ['타이밍', w => playedLog(w, 10, { bat: bat(4, 0) })],
@@ -70,7 +68,7 @@ test('감독: 부상, 벤치, 타격 흐름, 연습 포지션', () => {
     ['오래가고', w => playedLog(w, 30, { bat: bat(4, 0) })],
     ['삼진', w => playedLog(w, 15, { bat: bat(4, 1, 2) })],
     ['장타', w => playedLog(w, 20, { bat: bat(4, 1) })],
-    ['유격수 연습', w => { playedLog(w, 3); st(w).practice = ['SS'] }],
+    ['유격수 연습', w => { playedLog(w, 3); myStatus(w).practice = ['SS'] }],
   ])
 })
 
@@ -85,26 +83,26 @@ test('감독: 선발 투수의 최근 흐름과 제구', () => {
 
 test('코치: 적응, 훈련 효과, 성장, 약점과 강점, 나이', () => {
   says('coach', [
-    ['적응', w => { st(w).adaptDays = 12 }],
+    ['적응', w => { myStatus(w).adaptDays = 12 }],
     ['훈련의 효과', w => { w.me.boosts = [{ rating: 'all', mult: 1.2, until: absDay(w) + 3 }] }],
-    ['올랐', w => { rate(w, 50); me(w).bat.power = 60 }],
+    ['올랐', w => { rate(w, 50); myPlayer(w).bat.power = 60 }],
     ['많이 처집니다', w => rate(w, 55, { power: 30 })],
     ['무기', w => rate(w, 60, { power: 75 })],
     ['어립니다', w => rate(w, 50)],
-    ['나이를 생각', w => { rate(w, 50); me(w).age = 34 }],
-    ['다음 과제', w => { rate(w, 50); me(w).age = 27 }],
+    ['나이를 생각', w => { rate(w, 50); myPlayer(w).age = 34 }],
+    ['다음 과제', w => { rate(w, 50); myPlayer(w).age = 27 }],
   ])
 })
 
 test('메디컬: 부상 정도와 재활 단계, 명단, 피로, 나이', () => {
   says('medical', [
-    ['큰 부상', w => { st(w).injury = injured('major', 40) }],
-    ['가벼운 부상', w => { st(w).injury = injured('minor', 5) }],
-    ['절반', w => { st(w).injury = injured('moderate', 15); w.me.health = { injury: { total: 40 } } }],
-    ['앞당기', w => { st(w).injury = injured('moderate', 15); w.me.health = { injury: { total: 40, rushed: true } } }],
-    ['명단 기간', w => { st(w).il = { sinceDay: 0, minDays: 10, long: false } }],
-    ['적당한', w => { st(w).fatigue = 40 }],
-    ['회복에 더', w => { me(w).age = 36 }],
+    ['큰 부상', w => { myStatus(w).injury = injured('major', 40) }],
+    ['가벼운 부상', w => { myStatus(w).injury = injured('minor', 5) }],
+    ['절반', w => { myStatus(w).injury = injured('moderate', 15); w.me.health = { injury: { total: 40 } } }],
+    ['앞당기', w => { myStatus(w).injury = injured('moderate', 15); w.me.health = { injury: { total: 40, rushed: true } } }],
+    ['명단 기간', w => { myStatus(w).il = { sinceDay: 0, minDays: 10, long: false } }],
+    ['적당한', w => { myStatus(w).fatigue = 40 }],
+    ['회복에 더', w => { myPlayer(w).age = 36 }],
   ])
 })
 
@@ -112,8 +110,8 @@ test('프런트: 이적 요청, 협상, 계약, 옵션, 성적 다섯 단계, �
   says('front', [
     ['이적 요청', w => { w.me.tradeRequest = { club: clubKey(w.me.teamId, w.me.level), until: absDay(w) + 5 } }],
     ['협상', w => { w.me.talks = [{ state: 'open' } as never] }],
-    ['마지막 해', w => { st(w).contract = { salaryK: 1000, yearsLeft: 1 } }],
-    ['옵션이 얼마', w => { w.forty[w.me.teamId].push(w.me.playerId); st(w).optionsUsed = 2 }],
+    ['마지막 해', w => { myStatus(w).contract = { salaryK: 1000, yearsLeft: 1 } }],
+    ['옵션이 얼마', w => { w.forty[w.me.teamId].push(w.me.playerId); myStatus(w).optionsUsed = 2 }],
     ['관심', w => { w.me.popularity = 80 }],
     ['위 레벨', w => hitting(w, 40, 20)],
     ['기대 이상', w => hitting(w, 100, 40)],

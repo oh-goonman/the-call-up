@@ -7,15 +7,14 @@ import { clubKey, emptyStat, type World } from '../../src/career/world'
 import { overall } from '../../src/career/overall'
 import type { Level } from '../../src/data/teams'
 import { FRONT_MOVE } from '../../src/career/front-move'
-import { newWorld, pitcherInput, playedLog } from './fixtures'
+import { newWorld, pitcherInput, playedLog, setAllRatings } from './fixtures'
 
 // 이 시험은 최소 경기 수 자체를 확인하므로 프런트 성향 배수를 없앤다(성향별 차이는 front-move.test.ts에서 본다)
 for (const p of Object.values(FRONT_MOVE)) Object.assign(p, { swap: 1, dfa: 1, games: 1, mlb: 1, idle: 1, promote: 0, patience: 0, protect: 0 })
 
 const move = (w: World, m: 'promote' | 'demote') => { const before = w.me.level; applyFront(w, m, '', () => {}); return w.me.level !== before }
-const setAll = (w: World, id: string, v: number) => { const p = w.players[id]; for (const r of [p.bat, p.pitch]) if (r) for (const k of Object.keys(r)) (r as unknown as Record<string, number>)[k] = v }
 /** 윗 레벨에도 뛸 자리가 있는 선수 */
-const strong = (w: World) => { setAll(w, w.me.playerId, 70); return w }
+const strong = (w: World) => { setAllRatings(w, w.me.playerId, 70); return w }
 const split = (w: World, level: Level, patch: { g?: number; pa?: number; h?: number; year?: number } = {}) => {
   const stat = emptyStat()
   stat.g = patch.g ?? 0
@@ -77,11 +76,11 @@ test('메이저 승격은 내 포지션 메이저 선수보다 2 이상 나아�
   expect(move(w, 'promote')).toBe(true) // AAA
   playedLog(w, 60)
   const me = w.players[w.me.playerId]
-  for (const id of w.clubs[clubKey(w.me.teamId, 'MLB')]) if (w.players[id].position === me.position) setAll(w, id, 55)
-  setAll(w, me.id, 56)
+  for (const id of w.clubs[clubKey(w.me.teamId, 'MLB')]) if (w.players[id].position === me.position) setAllRatings(w, id, 55)
+  setAllRatings(w, me.id, 56)
   expect(overall(me)).toBeCloseTo(56, 6)
   expect(move(w, 'promote')).toBe(false)
-  setAll(w, me.id, 57)
+  setAllRatings(w, me.id, 57)
   expect(move(w, 'promote')).toBe(true)
   expect(w.me.level).toBe('MLB')
 })
@@ -110,10 +109,10 @@ test('윗 레벨에 뛸 자리가 없으면 승격하지 않는다', () => {
   for (const input of [{ age: 23 }, { ...pitcherInput, age: 23 }]) {
     const w = newWorld(1, input)
     playedLog(w, 90)
-    for (const id of w.clubs[clubKey(w.me.teamId, 'AAA')]) setAll(w, id, 60)
-    setAll(w, w.me.playerId, 50)
+    for (const id of w.clubs[clubKey(w.me.teamId, 'AAA')]) setAllRatings(w, id, 60)
+    setAllRatings(w, w.me.playerId, 50)
     expect(move(w, 'promote')).toBe(false)
-    setAll(w, w.me.playerId, 70)
+    setAllRatings(w, w.me.playerId, 70)
     expect(move(w, 'promote')).toBe(true)
   }
 })

@@ -5,11 +5,10 @@ import { aimsFor, type Goal } from '../../src/career/goal'
 import { rotationOf } from '../../src/career/lineup'
 import { requestPosition, requestRole } from '../../src/career/positions'
 import { coachProposal, styleOpinion } from '../../src/career/style-advice'
-import { clubKey, type World } from '../../src/career/world'
+import { clubKey, type World, myPlayer } from '../../src/career/world'
 import type { Position } from '../../src/sim/types'
 import { newWorld, pitcherInput } from './fixtures'
 
-const me = (w: World) => w.players[w.me.playerId]
 const myClub = (w: World) => w.clubs[clubKey(w.me.teamId, w.me.level)]
 const offseason = (w: World) => { w.phase = 'offseason'; w.offseasonWeek = 0 }
 
@@ -22,13 +21,13 @@ test('보직 요청: 불펜은 항상, 선발은 체력이 레벨 평균 이상�
   expect(requestRole(w, 'starter').ok).toBe(false) // 이미 선발
   expect(requestRole(w, 'reliever')).toEqual({ ok: true })
   expect(w.me.goal).toBe('reliever')
-  me(w).pitch!.stamina = 80
+  myPlayer(w).pitch!.stamina = 80
   expect(rotationOf(w, myClub(w)).map(p => p.id)).not.toContain(w.me.playerId)
   expect(requestRole(w, 'starter').reason).toContain('이번 비시즌')
   delete w.me.roleAsked
-  me(w).pitch!.stamina = 20
+  myPlayer(w).pitch!.stamina = 20
   expect(requestRole(w, 'starter').reason).toContain('체력')
-  me(w).pitch!.stamina = 80
+  myPlayer(w).pitch!.stamina = 80
   expect(requestRole(w, 'starter')).toEqual({ ok: true })
   const h = newWorld(1); offseason(h)
   expect(requestRole(h, 'reliever').reason).toContain('투수')
@@ -38,7 +37,7 @@ test('보직 요청: 불펜은 항상, 선발은 체력이 레벨 평균 이상�
 function meet(aim: Goal, o: { position?: Position; age?: number; diff?: number; rival?: number; low?: Partial<Record<'fielding' | 'stamina', number>>; posting?: boolean } = {}) {
   const position = o.position ?? 'SS', pitcher = position === 'P'
   const w = newWorld(1, pitcher ? { ...pitcherInput, aim } : { position, aim })
-  const p = me(w), mean = LEVEL_MEAN[w.me.level], fill = (r: object, v: number) => { for (const k of Object.keys(r)) (r as Record<string, number>)[k] = v }
+  const p = myPlayer(w), mean = LEVEL_MEAN[w.me.level], fill = (r: object, v: number) => { for (const k of Object.keys(r)) (r as Record<string, number>)[k] = v }
   p.age = o.age ?? 19
   fill(pitcher ? p.pitch! : p.bat, mean + (o.diff ?? 0))
   if (o.low?.fielding !== undefined) p.bat.fielding = mean + o.low.fielding
@@ -108,22 +107,22 @@ test('포지션 요청은 팀 사정을 본다: 그 자리에 나보다 나은 �
   const r = requestPosition(w, w.me.playerId, 'change', '3B')
   expect(r.ok).toBe(false); expect(r.reason).toContain(other.name)
   st.practice = ['2B', '3B']
-  me(w).posSkill!.LF = 45
+  myPlayer(w).posSkill!.LF = 45
   expect(requestPosition(w, w.me.playerId, 'expand', 'LF').reason).toContain('2곳')
 })
 
 test('포지션 요청은 비시즌에 한 번. 거절된 요청은 세지 않는다', () => {
   const w = newWorld(1); offseason(w)
-  me(w).posSkill!.LF = 10; me(w).posSkill!.RF = 45
+  myPlayer(w).posSkill!.LF = 10; myPlayer(w).posSkill!.RF = 45
   expect(requestPosition(w, w.me.playerId, 'expand', 'LF').reason).toContain('기본기')
   expect(requestPosition(w, w.me.playerId, 'expand', 'RF')).toEqual({ ok: true })
-  me(w).posSkill!['2B'] = 45
+  myPlayer(w).posSkill!['2B'] = 45
   expect(requestPosition(w, w.me.playerId, 'expand', '2B').reason).toContain('이번 비시즌')
 })
 
 test('코치 의견: 핵심 능력이 내 평균보다 3 이상 높으면 잘 맞음, 낮으면 우려', () => {
   const w = newWorld(1)
-  Object.assign(me(w).bat, { contact: 40, power: 60, eye: 50, speed: 50, fielding: 50, arm: 50 })
+  Object.assign(myPlayer(w).bat, { contact: 40, power: 60, eye: 50, speed: 50, fielding: 50, arm: 50 })
   expect(styleOpinion(w, 's1', 'power')).toMatchObject({ tone: 'good' })
   expect(styleOpinion(w, 's1', 'contact')).toMatchObject({ tone: 'bad' })
   expect(styleOpinion(w, 's1', 'eye')).toMatchObject({ tone: 'ok' })
@@ -132,7 +131,7 @@ test('코치 의견: 핵심 능력이 내 평균보다 3 이상 높으면 잘 �
 
 test('1축이 우려이고 잘 맞는 것이 있으면 코치가 권한다', () => {
   const w = newWorld(1)
-  Object.assign(me(w).bat, { contact: 30, power: 70, eye: 50, speed: 50, fielding: 50, arm: 50 })
-  me(w).batStyles = { ...me(w).batStyles, s1: 'contact' }
+  Object.assign(myPlayer(w).bat, { contact: 30, power: 70, eye: 50, speed: 50, fielding: 50, arm: 50 })
+  myPlayer(w).batStyles = { ...myPlayer(w).batStyles, s1: 'contact' }
   expect(coachProposal(w)).toBe('power')
 })

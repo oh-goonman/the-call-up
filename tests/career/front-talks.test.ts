@@ -7,7 +7,7 @@ import { pursueTrade, reviewTalk, tradeTalk } from '../../src/career/front-talks
 import { openTalks } from '../../src/career/talks'
 import { moveMe } from '../../src/career/offseason'
 import { OPTION_YEARS, SERVICE_DAYS_PER_YEAR } from '../../src/career/rules'
-import { clubKey, emptyStat, type World } from '../../src/career/world'
+import { clubKey, emptyStat, type World, myStatus } from '../../src/career/world'
 import { TEAMS } from '../../src/data/teams'
 import { npcOf } from '../../src/npc/state'
 import { newWorld, playedLog, nextWeek, strongMe } from './fixtures'
@@ -72,7 +72,6 @@ test('일정에서는 프런트: 통보 항목', async () => {
   expect(items).toContainEqual(expect.objectContaining({ kind: 'chat', from: 'front', title: '통보' }))
 })
 
-const me = (w: World) => w.status[w.me.playerId]
 const club = (w: World) => clubKey(w.me.teamId, w.me.level)
 const rated = (w: World, value: number) => {
   const p = w.players[w.me.playerId]
@@ -88,7 +87,7 @@ const benched = (w: World, n: number) => {
 const veteran = (w: World, wins = 24, losses = 36, years = 3) => {
   moveMe(w, 'MLB')
   w.standings[club(w)] = { ...w.standings[club(w)], w: wins, l: losses }
-  me(w).mlbDays = years * SERVICE_DAYS_PER_YEAR
+  myStatus(w).mlbDays = years * SERVICE_DAYS_PER_YEAR
   return w
 }
 
@@ -152,8 +151,8 @@ test('빠르게 넘기기는 meet으로 자동 처리', async () => {
 /** 연장 조건(서비스 3년, 잔여 2년)을 갖추고 연장 굴림이 want를 만족하는 날 */
 const extendable = (years = 3, yearsLeft = 2, want = (r: number) => r < 0.5) => {
   const w = newWorld(1)
-  me(w).mlbDays = years * SERVICE_DAYS_PER_YEAR
-  me(w).contract = { salaryK: 1000, yearsLeft }
+  myStatus(w).mlbDays = years * SERVICE_DAYS_PER_YEAR
+  myStatus(w).contract = { salaryK: 1000, yearsLeft }
   w.dayIndex = 100
   while (!want(roll(w, 'review.ext', w.dayIndex))) w.dayIndex++
   return w
@@ -194,7 +193,7 @@ test('tradeTalk 조건', () => {
   for (const [seasons, found] of [[4, true], [3, false]] as const) {
     const w = newWorld(1)
     moveMe(w, 'AAA')
-    me(w).proSeasons = seasons
+    myStatus(w).proSeasons = seasons
     expect(tradeTalk(w) !== null).toBe(found)
   }
   expect(tradeTalk(veteran(newWorld(1)))).not.toBeNull()
@@ -207,7 +206,7 @@ test('트레이드 마감 뒤·요청 중·IL·재발 방지 기간이면 대화
   for (const block of [
     (w: World) => { w.dayIndex = 180 },
     (w: World) => { w.me.tradeRequest = { club: club(w), until: absDay(w) + 30 } },
-    (w: World) => { me(w).il = { days: 10 } as never },
+    (w: World) => { myStatus(w).il = { days: 10 } as never },
     (w: World) => { w.me.cool = { 'front.trade': absDay(w) - 89 } },
   ]) {
     const w = benched(newWorld(1), 10)
@@ -315,7 +314,7 @@ test('pursueTrade: 받는 팀이 없으면 소식 없이 요청이 남는다', (
 
 test('pursueTrade: 거부권이면 동의 요청 하나, 다시 불러도 늘지 않는다', () => {
   const w = requested()
-  me(w).mlbDays = 10 * SERVICE_DAYS_PER_YEAR
+  myStatus(w).mlbDays = 10 * SERVICE_DAYS_PER_YEAR
   w.me.teamSince = w.year - 10
   expect(pursue(w)).toEqual([expect.stringMatching(/^consent\|/)])
   expect(w.me.pendingTrade).not.toBeNull()
@@ -334,7 +333,7 @@ test('pursueTrade: 기한이 지났거나 클럽이 바뀌면 요청을 지운�
 test('stepDay가 이적 대화를 열고 요청한 트레이드를 시도한다', async () => {
   const w = benched(newWorld(1), 10)
   moveMe(w, 'AAA')
-  me(w).proSeasons = 4
+  myStatus(w).proSeasons = 4
   for (let i = 0; i < 10 && !w.me.cool?.['front.trade']; i++) await stepDay(w, { kind: 'rest' }, ruleDecisions)
   expect(w.me.cool?.['front.trade']).toBeDefined()
 

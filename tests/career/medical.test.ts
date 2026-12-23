@@ -1,3 +1,4 @@
+import { myStatus } from '../../src/career/world'
 import { vi } from 'vitest'
 import { playDay } from '../../src/career/day'
 import { absDay, roll } from '../../src/career/form'
@@ -73,7 +74,6 @@ const hurt = (w: World, daysLeft: number, o: { total?: number; min?: number; max
   w.status[w.me.playerId].injury = { name: '염좌', daysLeft, spec: { name: '염좌', severity: 'major', minDays: o.min ?? 11, maxDays: o.max ?? 120 } }
   w.me.health = { ...w.me.health, injury: { total: o.total ?? daysLeft } }
 }
-const st = (w: World) => w.status[w.me.playerId]
 /** 대화를 붙여 대답한다 */
 const answer = (w: World, topic: 'medical.injury' | 'medical.rehab', id: string) => {
   const chat = queueChat(w, topic, '사실')
@@ -95,7 +95,7 @@ async function injured(w: World) {
 test('부상이 나면 메디컬 대화가 붙은 injury 이벤트', async () => {
   const w = strongMe(newWorld(1)), e = await injured(w)
   expect(e).toMatchObject({ kind: 'injury', from: 'medical', text: '진단입니다' })
-  const chat = w.me.chats!.find(c => c.id === e.chat)!, inj = st(w).injury!
+  const chat = w.me.chats!.find(c => c.id === e.chat)!, inj = myStatus(w).injury!
   expect(chat).toMatchObject({ topic: 'medical.injury', role: 'medical', title: '부상', line: '진단입니다', facts: `${inj.how} · ${inj.name}: 약 ${inj.daysLeft}일` })
   expect(w.me.health!.injury).toEqual({ total: inj.daysLeft })
 })
@@ -104,7 +104,7 @@ test('빨리 복귀는 남은 일수를 줄이되 minDays 아래로는 안 간�
     const w = newWorld(1)
     hurt(w, left, { min })
     answer(w, 'medical.injury', 'rush')
-    expect(st(w).injury!.daysLeft).toBe(want)
+    expect(myStatus(w).injury!.daysLeft).toBe(want)
     // 일수가 줄지 않으면 재발 위험도 없다
     expect(w.me.health!.injury!.rushed).toBe(want < left ? true : undefined)
   }
@@ -114,7 +114,7 @@ test('회복 처리: rushed 위험과 긴 부상의 적응 기간', () => {
     const w = newWorld(1)
     w.me.health = { injury: { total, rushed: true, ...(slow && { slow: true as const }) } }
     onRecovery(w); onRecovery(w)
-    expect(st(w).adaptDays).toBe(days)
+    expect(myStatus(w).adaptDays).toBe(days)
     expect(w.me.health.risk).toEqual([{ mult: 1.6, until: absDay(w) + 30 }])
     expect(w.me.health.injury).toBeUndefined()
   }
@@ -127,8 +127,8 @@ test('stepDay에서 회복하면 복귀 처리를 한다', async () => {
   hurt(w, 1, { total: 40 })
   w.me.health!.injury!.rushed = true
   await stepDay(w, { kind: 'rest' }, ruleDecisions)
-  expect(st(w).injury).toBeNull()
-  expect(st(w).adaptDays).toBe(10)
+  expect(myStatus(w).injury).toBeNull()
+  expect(myStatus(w).adaptDays).toBe(10)
   expect(injuryRisk(w)).toBeCloseTo(1.6)
 })
 test('새 부상은 health.injury를 다시 만든다', () => {
@@ -142,9 +142,9 @@ test('부상이 끝난 뒤의 대답은 무시', () => {
   for (const [topic, id] of [['medical.injury', 'rush'], ['medical.rehab', 'hard']] as const) {
     const w = newWorld(1)
     w.me.health = { injury: { total: 40 } }
-    const before = JSON.stringify([st(w), w.me.health])
+    const before = JSON.stringify([myStatus(w), w.me.health])
     answer(w, topic, id)
-    expect(JSON.stringify([st(w), w.me.health])).toBe(before)
+    expect(JSON.stringify([myStatus(w), w.me.health])).toBe(before)
     expect(w.me.chats).toEqual([])
   }
 })
@@ -152,7 +152,7 @@ test('재활은 절반이 지나면 한 번', () => {
   const w = newWorld(1)
   hurt(w, 21, { total: 40 })
   expect(rehabTalk(w)).toBeNull()
-  st(w).injury!.daysLeft = 20
+  myStatus(w).injury!.daysLeft = 20
   const p = rehabTalk(w)!
   expect(p.topic).toBe('medical.rehab')
   const [e] = openTalks(w, [p], { fast: true, day: w.dayIndex })
@@ -176,7 +176,7 @@ test('강하게: 25%는 길어지고 나머지는 짧아진다', () => {
     w.dayIndex = dayWhere(bad)
     hurt(w, left, { total: 40, max })
     answer(w, 'medical.rehab', 'hard')
-    expect([bad, left, st(w).injury!.daysLeft]).toEqual([bad, left, want])
+    expect([bad, left, myStatus(w).injury!.daysLeft]).toEqual([bad, left, want])
     expect(w.me.health!.injury!.rehab).toBe(true)
   }
 })
@@ -204,9 +204,9 @@ const chatOn = (w: World, topic: 'medical.fatigue' | 'medical.checkup', id: stri
 
 test('피로 80부터, 10일 안에는 다시 나오지 않는다', () => {
   const w = newWorld(1)
-  st(w).fatigue = 79
+  myStatus(w).fatigue = 79
   expect(body(w)).toEqual([])
-  st(w).fatigue = 80
+  myStatus(w).fatigue = 80
   expect(body(w)).toEqual(['medical.fatigue'])
   w.me.cool = { 'medical.fatigue': absDay(w) - 9 }
   expect(body(w)).toEqual([])
@@ -215,9 +215,9 @@ test('피로 80부터, 10일 안에는 다시 나오지 않는다', () => {
 })
 test('쉬겠습니다는 다음 경기 선발 제외와 피로 감소, 괜찮습니다는 3일 위험', () => {
   const a = newWorld(1)
-  st(a).fatigue = 85
+  myStatus(a).fatigue = 85
   chatOn(a, 'medical.fatigue', 'rest')
-  expect(st(a).fatigue).toBe(65)
+  expect(myStatus(a).fatigue).toBe(65)
   expect(a.me.usage!.sit).toHaveLength(1)
   expect(injuryRisk(a)).toBe(1)
   const b = newWorld(1)
@@ -249,17 +249,17 @@ test('관리 프로그램은 21일 훈련 효과와 위험을 줄이고, 지금�
 test('부상·IL이면 피로·검진이 없다', () => {
   const w = newWorld(1)
   w.dayIndex = 40
-  st(w).fatigue = 90
-  st(w).il = { sinceDay: 30, minDays: 10, long: false }
+  myStatus(w).fatigue = 90
+  myStatus(w).il = { sinceDay: 30, minDays: 10, long: false }
   expect(body(w)).toEqual([])
-  st(w).il = null
+  myStatus(w).il = null
   hurt(w, 20, { total: 40 })
   expect(body(w)).toEqual(['medical.rehab'])
 })
 test('빠르게 넘기기는 피로 대화를 만들지 않고 검진은 자동', () => {
   const w = newWorld(1)
   w.dayIndex = 30
-  st(w).fatigue = 90
+  myStatus(w).fatigue = 90
   const events = openTalks(w, bodyTalks(w, reportOn(w)), { fast: true, day: 30 })
   expect([events, w.me.chats]).toEqual([[], []])
   expect(w.me.cool).toEqual({ 'medical.checkup': absDay(w) })

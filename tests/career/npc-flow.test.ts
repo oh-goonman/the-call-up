@@ -6,9 +6,8 @@ import { playPostseasonDay, seedPostseason } from '../../src/career/postseason'
 import { clubKey, type World } from '../../src/career/world'
 import { TEAMS } from '../../src/data/teams'
 import { npcOf } from '../../src/npc/state'
-import { newWorld, pitcherInput, playedLog, strongMe } from './fixtures'
+import { newWorld, pitcherInput, playedLog, strongMe, REST } from './fixtures'
 
-const REST = { kind: 'rest' } as const
 async function toGameDay(w: World, wantNoGame = false): Promise<void> {
   for (let i = 0; i < 40; i++) {
     const b = dayBrief(w)

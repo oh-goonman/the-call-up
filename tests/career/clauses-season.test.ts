@@ -12,18 +12,14 @@ import { MINOR_LEVEL_SALARY_K, MINOR_SALARY_K, SERVICE_DAYS_PER_YEAR } from '../
 import { settleWaivers } from '../../src/career/waivers'
 import { clubKey, type Contract, type Terms, type World } from '../../src/career/world'
 import { loadWorld, saveWorld, toJson, type KeyValueStore } from '../../src/save'
-import { newWorld, nextWeek } from './fixtures'
+import { newWorld, nextWeek, setAllRatings } from './fixtures'
 
-const rate = (w: World, id: string, v: number) => {
-  const p = w.players[id]
-  for (const r of [p.bat, p.pitch ?? {}] as Record<string, number>[]) for (const k of Object.keys(r)) r[k] = v
-}
 const faTalks = (w: World) => w.me.talks.filter(t => t.kind === 'fa' && (t.state === 'open' || t.state === 'final'))
 
 /** AAA의 40인 밖 선수. */
 function outOfForty(contract: Contract, years: number, rating: number) {
   const w = newWorld(), id = w.me.playerId
-  rate(w, id, rating)
+  setAllRatings(w, id, rating)
   moveMe(w, 'AAA')
   removeFromForty(w, w.me.teamId, id)
   w.status[id].mlbDays = years * SERVICE_DAYS_PER_YEAR
@@ -34,7 +30,7 @@ function outOfForty(contract: Contract, years: number, rating: number) {
 describe('계약 조항 시즌 통합', () => {
   it('조항 계약으로 두 시즌+비시즌을 아무 선택 없이 돌려도 끝까지 진행, rosterProblems [], earningsK 증가', async () => {
     const w = newWorld(), id = w.me.playerId
-    rate(w, id, 70)
+    setAllRatings(w, id, 70)
     moveMe(w, 'MLB')
     addToForty(w, w.me.teamId, id)
     w.status[id].mlbDays = 7 * SERVICE_DAYS_PER_YEAR
@@ -68,7 +64,7 @@ describe('계약 조항 시즌 통합', () => {
   it('선택 대기 중 저장→불러오기 후 같은 응답은 같은 결과', async () => {
     const expiring = (contract: Partial<Contract>) => () => {
       const w = newWorld(), id = w.me.playerId
-      rate(w, id, 70)
+      setAllRatings(w, id, 70)
       addToForty(w, w.me.teamId, id)
       w.status[id].mlbDays = 7 * SERVICE_DAYS_PER_YEAR
       w.status[id].contract = { salaryK: 1000, yearsLeft: 1, ...contract }
@@ -83,7 +79,7 @@ describe('계약 조항 시즌 통합', () => {
         const { w, id } = outOfForty({ salaryK: 2000, yearsLeft: 3 }, 4, 20)
         w.waivers.push({ id, teamId: w.me.teamId, sinceDay: 0 })
         settleWaivers(w, () => {}, { all: true })
-        rate(w, id, 70)
+        setAllRatings(w, id, 70)
         return w
       },
       minorOptout: () => {
@@ -110,11 +106,11 @@ describe('계약 조항 시즌 통합', () => {
   it('outright 거부 → 마이너 서명 → 옵트아웃 → 재계약 연쇄', async () => {
     const { w, id } = outOfForty({ salaryK: 2000, yearsLeft: 3 }, 6, 20)
     // MLB 자리를 모두 채워 마이너 제안만 오게 한다
-    for (const [k, ids] of Object.entries(w.clubs)) if (k.endsWith(':MLB')) for (const x of ids) rate(w, x, 90)
+    for (const [k, ids] of Object.entries(w.clubs)) if (k.endsWith(':MLB')) for (const x of ids) setAllRatings(w, x, 90)
     w.waivers.push({ id, teamId: w.me.teamId, sinceDay: 0 })
     settleWaivers(w, () => {}, { all: true })
     expect(w.me.choice).toEqual({ kind: 'outright' })
-    rate(w, id, 43)
+    setAllRatings(w, id, 43)
 
     const signMinor = () => {
       expect(w.me.freeAgent).toBe(true)

@@ -1,8 +1,8 @@
 import { changeStyle, fastForward, perfBonus, rebalanceOrg, requestRetire, respondPosition, stepDay, stopEvent, STOP_KINDS, dayBrief, type CareerEvent, summarize } from '../../src/career/career'
 import { ruleDecisions, type Decisions } from '../../src/career/decisions'
-import { clubKey, emptyStat, type World } from '../../src/career/world'
+import { clubKey, emptyStat, myPlayer } from '../../src/career/world'
 import { pitcherValue } from '../../src/career/overall'
-import { newWorld, pitcherInput, playedLog, nextWeek, strongMe, clubPitchers, clubSize } from './fixtures'
+import { newWorld, pitcherInput, playedLog, nextWeek, strongMe, clubPitchers, clubSize, REST } from './fixtures'
 import { vi } from 'vitest'
 import { seedPostseason } from '../../src/career/postseason'
 
@@ -14,13 +14,11 @@ vi.mock('../../src/career/status', async orig => {
 })
 
 const fake = (over: Partial<Decisions> = {}): Decisions => ({ ...ruleDecisions, ...over })
-const rest = { kind: 'rest' } as const
-const me = (w: World) => w.players[w.me.playerId]
 const ev = (kind: CareerEvent['kind']): CareerEvent => ({ kind, text: kind })
 
 test('stepDay: 하루가 지나고 내 경기 기록이 report에 있다', async () => {
   const w = newWorld(1)
-  const { report, events } = await stepDay(w, rest, ruleDecisions)
+  const { report, events } = await stepDay(w, REST, ruleDecisions)
   expect(w.dayIndex).toBe(1); expect(report!.dayIndex).toBe(0); expect(report!.myGame).not.toBeNull()
   expect(Array.isArray(events)).toBe(true)
 })
@@ -33,10 +31,10 @@ test('(RF5) 불가능한 행동은 Error이고 월드가 그대로다', async ()
 test('부상: 가짜 medical이 범위 밖 일수를 주면 [min,max]로 잘린다', async () => {
   for (const [ask, want] of [[999, 10], [0, 2], [5, 5]] as const) {
     const w = newWorld(1)
-    me(w).bat = { contact: 99, power: 99, eye: 99, speed: 99, fielding: 99, arm: 99 }
+    myPlayer(w).bat = { contact: 99, power: 99, eye: 99, speed: 99, fielding: 99, arm: 99 }
     force.injury = true
     let got: CareerEvent | undefined
-    for (let i = 0; i < 6 && !got; i++) got = (await stepDay(w, rest, fake({ medical: async () => ({ recoveryDays: ask, line: '진단' }) }))).events.find(e => e.kind === 'injury')
+    for (let i = 0; i < 6 && !got; i++) got = (await stepDay(w, REST, fake({ medical: async () => ({ recoveryDays: ask, line: '진단' }) }))).events.find(e => e.kind === 'injury')
     force.injury = false
     expect(got).toBeDefined()
     expect(got!.from).toBe('medical')
@@ -91,20 +89,20 @@ test('(RF3) 한 시즌 전체: 정규시즌 → 포스트시즌 → 비시즌 20
   const all = [...Object.values(w.clubs).flat(), ...w.freeAgents]
   expect(new Set(all).size).toBe(all.length); expect(all.sort()).toEqual(Object.keys(w.players).sort())
   for (const p of Object.values(w.players)) for (const v of [...Object.values(p.bat), ...Object.values(p.pitch ?? {})]) { expect(v).toBeGreaterThanOrEqual(1); expect(v).toBeLessThanOrEqual(99) }
-  expect(w.players[w.me.playerId]).toBeDefined(); expect(me(w).age).toBe(20)
+  expect(w.players[w.me.playerId]).toBeDefined(); expect(myPlayer(w).age).toBe(20)
   expect(w.clubs[clubKey(w.me.teamId, w.me.level)]).toContain(w.me.playerId)
   for (const s of Object.values(w.status)) { expect(s.fatigue).toBe(0); expect(s.availableFromDay).toBe(-99) }
-  await stepDay(w, rest, ruleDecisions) // 다음 시즌도 바로 진행된다
+  await stepDay(w, REST, ruleDecisions) // 다음 시즌도 바로 진행된다
   expect(w.dayIndex).toBe(1)
 }, 240_000)
 test('(RF3) 내 선수가 강제 은퇴하면 이후 진행 함수가 바로 반환한다', async () => {
   const w = newWorld(1)
-  w.phase = 'offseason'; w.offseasonWeek = 1; me(w).age = 44
+  w.phase = 'offseason'; w.offseasonWeek = 1; myPlayer(w).age = 44
   const events = await nextWeek(w, ruleDecisions)
   expect(w.me.retired).toBe(true); expect(events.some(e => e.kind === 'retired')).toBe(true)
   const week = w.offseasonWeek
   expect(await nextWeek(w, ruleDecisions)).toEqual([]); expect(w.offseasonWeek).toBe(week)
-  expect(await stepDay(w, rest, ruleDecisions)).toEqual({ report: null, events: [] })
+  expect(await stepDay(w, REST, ruleDecisions)).toEqual({ report: null, events: [] })
   expect(await fastForward(w, 'seasonEnd', ruleDecisions)).toEqual({ days: 0, stoppedFor: 'retired', events: [] })
 })
 test('requestRetire는 미국 생활을 끝내고 소식을 남긴다', () => {
@@ -133,24 +131,24 @@ test('changeStyle: 비시즌 전반에만, 축마다 한 번, 투수·타자 스
   const w = newWorld(1)
   expect(changeStyle(w, 's1', 'power').ok).toBe(false) // 시즌 중
   w.phase = 'offseason'
-  const cur = me(w).batStyles.s1, other = cur === 'power' ? 'gap' : 'power'
+  const cur = myPlayer(w).batStyles.s1, other = cur === 'power' ? 'gap' : 'power'
   expect(changeStyle(w, 's1', 'nonsense').ok).toBe(false)
   expect(changeStyle(w, 's1', 'funky').ok).toBe(false) // 투수 스타일은 타자에게 불가
   expect(changeStyle(w, 's1', cur).ok).toBe(false)
-  expect(changeStyle(w, 's1', other)).toEqual({ ok: true }); expect(me(w).batStyles.s1).toBe(other)
-  const d = me(w).dist; expect(d.GB + d.LD + d.FB + d.PU).toBeCloseTo(1, 6)
+  expect(changeStyle(w, 's1', other)).toEqual({ ok: true }); expect(myPlayer(w).batStyles.s1).toBe(other)
+  const d = myPlayer(w).dist; expect(d.GB + d.LD + d.FB + d.PU).toBeCloseTo(1, 6)
   expect(changeStyle(w, 's1', cur).ok).toBe(false)           // 같은 축은 한 번
-  expect(changeStyle(w, 's2', me(w).batStyles.s2 === 'grind' ? 'speed' : 'grind').ok).toBe(true)
+  expect(changeStyle(w, 's2', myPlayer(w).batStyles.s2 === 'grind' ? 'speed' : 'grind').ok).toBe(true)
   w.offseasonWeek = 14
-  expect(changeStyle(w, 's3', me(w).batStyles.s3 === 'calm' ? 'oppo' : 'calm').ok).toBe(false)
+  expect(changeStyle(w, 's3', myPlayer(w).batStyles.s3 === 'calm' ? 'oppo' : 'calm').ok).toBe(false)
   const p = newWorld(1, pitcherInput); p.phase = 'offseason'
-  expect(changeStyle(p, 's1', 'gap').ok).toBe(false); expect(changeStyle(p, 's1', me(p).pitchStyles!.s1 === 'funky' ? 'command' : 'funky').ok).toBe(true)
+  expect(changeStyle(p, 's1', 'gap').ok).toBe(false); expect(changeStyle(p, 's1', myPlayer(p).pitchStyles!.s1 === 'funky' ? 'command' : 'funky').ok).toBe(true)
 })
 test('승격: 가짜 front가 promote를 주면 레벨이 한 단계 오르고 클럽 인원이 유지된다', async () => {
   const w = strongMe(newWorld(2)); playedLog(w, 90)
   const d = fake({ front: async () => ({ move: 'promote', line: '승격!' }) })
   const events: CareerEvent[] = []
-  for (let i = 0; i < 14; i++) events.push(...(await stepDay(w, rest, d)).events)
+  for (let i = 0; i < 14; i++) events.push(...(await stepDay(w, REST, d)).events)
   expect(events.some(e => e.kind === 'promotion')).toBe(true)
   expect(w.me.level).toBe('A+')
   for (const l of ['A', 'A+'] as const) expect(w.clubs[clubKey(w.me.teamId, l)]).toHaveLength(clubSize(l))
@@ -161,14 +159,14 @@ test('포지션 제안: 가짜 positionAdvice가 pick을 주면 pendingOffer가 
   w.players[w.me.playerId].bat.arm = 20
   const pick = { kind: 'change', position: '2B', reason: 'misfit' } as const
   const events: CareerEvent[] = []
-  for (let i = 0; i < 14; i++) events.push(...(await stepDay(w, rest, fake({ positionAdvice: async () => ({ pick, line: '2루 어때?' }) }))).events)
+  for (let i = 0; i < 14; i++) events.push(...(await stepDay(w, REST, fake({ positionAdvice: async () => ({ pick, line: '2루 어때?' }) }))).events)
   expect(events.some(e => e.kind === 'positionOffer')).toBe(true); expect(w.me.pendingOffer).toEqual(pick)
   respondPosition(w, false); expect(w.me.pendingOffer).toBeNull()
-  w.me.pendingOffer = pick; respondPosition(w, true); expect(me(w).position).toBe('2B')
+  w.me.pendingOffer = pick; respondPosition(w, true); expect(myPlayer(w).position).toBe('2B')
 })
 test('같은 선택이면 같은 결과(결정성)', async () => {
   const a = newWorld(1), b = newWorld(1)
-  for (let i = 0; i < 20; i++) { await stepDay(a, rest, ruleDecisions); await stepDay(b, rest, ruleDecisions) }
+  for (let i = 0; i < 20; i++) { await stepDay(a, REST, ruleDecisions); await stepDay(b, REST, ruleDecisions) }
   expect(JSON.stringify(a)).toBe(JSON.stringify(b))
 })
 test('perfBonus: 표본이 작으면 0, 좋은 타자는 +, 나쁜 투수는 −', () => {
