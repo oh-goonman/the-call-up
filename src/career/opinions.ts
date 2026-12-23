@@ -20,7 +20,8 @@ function coachView(world: World, dir: Direction): { stance: number; text: string
   const more = dir === 'more' ? 1 : -1
   if (f >= 70) return { stance: -more, text: '피로가 많이 쌓여서 무리하는 건 걱정됩니다' }
   if (f >= 55) return { stance: -0.5 * more, text: '몸이 조금 무거운 편입니다' }
-  if (f <= 30) return { stance: 0.5 * more, text: '몸 상태가 좋아서 더 뛰어도 됩니다' }
+  if (dir === 'more' && f <= 30) return { stance: 0.5, text: '몸 상태가 좋아서 더 뛰어도 됩니다' }
+  if (dir === 'less' && f <= 15) return { stance: -0.5, text: '몸이 가벼운데 굳이 쉴 필요가 있나 싶습니다' } // 쉬겠다는 요청에 대한 반대는 정말 쌩쌩할 때만
   return { stance: 0, text: '몸 상태는 무난합니다' }
 }
 
