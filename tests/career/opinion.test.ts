@@ -137,3 +137,13 @@ test('비시즌의 감독은 지난 시즌 기용 빈도로 말하지 않는다'
   expect(opinionOf(w, 'manager')).not.toContain('등판 기회')
   expect(opinionOf(w, 'manager')).toContain('개막')
 })
+
+import { opposedBy, type Opinion } from '../../src/career/opinions'
+const op = (role: Opinion['role'], stance: number): Opinion => ({ role, stake: '○', stance, text: '', shift: 0 })
+test('의견이 갈린 요청에서만 반대한 사람(결정자·분석팀 제외)의 신뢰가 전이된다', () => {
+  expect(opposedBy([op('coach', -1), op('analyst', 1)], 'manager')).toEqual(['coach'])
+  expect(opposedBy([op('coach', -1), op('front', -0.5)], 'manager')).toEqual([])           // 다 반대면 갈리지 않았다
+  expect(opposedBy([op('coach', -1), op('analyst', 1)], 'coach')).toEqual([])              // 결정자는 기존 패널티가 있다
+  expect(opposedBy([op('analyst', -1), op('coach', 1)], 'manager')).toEqual([])            // 분석팀은 신뢰가 없다
+  expect(opposedBy([op('coach', -0.3), op('front', 1)], 'manager')).toEqual([])            // 약한 반대는 제외
+})

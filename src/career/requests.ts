@@ -18,7 +18,7 @@ import { isFreeAgent } from './my-contract'
 import { addBoost, trainedRatings, validateAction } from './training'
 import { clamp } from '../util'
 import { policyShift } from './policy-effect'
-import { opinionsFor, opinionText, type Direction } from './opinions'
+import { opinionsFor, opposedBy, opinionText, type Direction } from './opinions'
 import type { Duty } from './authority'
 import { streakOf } from './streak'
 
@@ -342,11 +342,13 @@ export function ask(world: World, id: RequestId, arg?: Arg): AskResult {
   let ok = roll(world, `ask.${id}`, world.dayIndex) < p, reason = ok ? yes : no, effect: string | null = null
   if (ok) { effect = d.apply(world, arg); if (effect === null) { ok = false; reason = no } }
   if (!ok) adjustTrust(world, d.role, d.penalty)
+  const opposed = op ? opposedBy(op.opinions, d.role) : []   // 신뢰 전이: 의견이 갈린 요청에서 반대한 사람은 내가 반대편을 들었다고 느낀다
+  for (const role of opposed) adjustTrust(world, role, -1)
   world.me.askUntil = { ...world.me.askUntil, [keyOf(id, arg)]: absDay(world) + d.cool[ok ? 0 : 1] }
   const label = arg ? d.options?.(world).find(o => o.arg === arg)?.label ?? d.label : d.label
   remember(world, d.role, `요청: ${label} → ${ok ? '수락' : '거절'}`)
   addNews(world, `${ROLE_KO[d.role]}에게 요청: ${label} → ${ok ? '수락' : '거절'}`)
-  return { id, role: d.role, label, ok, key: `${d.lines ?? id}.${ok ? 'yes' : 'no'}.${reason}`, effect: ok ? effect! : d.penalty ? `${ROLE_KO[d.role]} 신뢰 ${d.penalty}` : '', ...(op && (op.opinions.length || op.policy) && { opinions: opinionLine(op) }) }
+  return { id, role: d.role, label, ok, key: `${d.lines ?? id}.${ok ? 'yes' : 'no'}.${reason}`, effect: ok ? effect! : d.penalty ? `${ROLE_KO[d.role]} 신뢰 ${d.penalty}` : '', ...(op && (op.opinions.length || op.policy) && { opinions: opinionLine(op) + (opposed.length ? ` · 반대한 ${opposed.map(r => ROLE_KO[r]).join('·')} 신뢰 −1` : '') }) }
 }
 
 /** 이 결과에 쓸 수 있는 대답 후보(따뜻한 말투부터) */
