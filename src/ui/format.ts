@@ -1,3 +1,4 @@
+import { USAGE_LABEL, usageOf } from '../career/analytics'
 import { keyStats } from './records'
 import { shownNumber } from '../career/numbers'
 import { minorContractOf } from '../career/minor-contract'
@@ -208,8 +209,9 @@ export function tweetOf(world: World, item: NewsItem): { name: string; handle: s
 }
 
 /** 소식함의 NPC 표: 소속 팀 기준 5역할. 처음 보는 NPC는 이때 만들어진다. */
-export function formatNpcRows(world: World): { key: NpcRole; role: string; name: string; trust: number; opinion: string }[] {
-  return NPC_ORDER.map(r => { const n = npcOf(world, r); return { key: r, role: ROLE_KO[r], name: n.name, trust: Math.round(n.trust), opinion: opinionOf(world, r) } })
+export function formatNpcRows(world: World): { key: NpcRole; role: string; name: string; trust: number | string; opinion: string }[] {
+  // 분석팀은 신뢰가 아니라 구단의 분석 활용도를 보여 준다
+  return NPC_ORDER.map(r => { const n = npcOf(world, r); return { key: r, role: ROLE_KO[r], name: n.name, trust: r === 'analyst' ? USAGE_LABEL[usageOf(world, world.me.teamId)] : Math.round(n.trust), opinion: opinionOf(world, r) } })
 }
 
 /** 설정 입력의 문제(저장 전에 막는다). */

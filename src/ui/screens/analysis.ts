@@ -1,7 +1,8 @@
+import { USAGE_LABEL, usageOf } from '../../career/analytics'
 import { npcOf } from '../../npc/state'
 import { opinionOf } from '../../career/opinion'
 import { DIM_KO, HEAT_KO, exitOf, gamesOf, gameId, groupBy, heatValue, heatmap, lineHead, lineOf, paText, pitchText, roleOf, seasonsOf, thin, totalOf, type Dim, type HeatMetric, type Role } from '../../career/scout-view'
-import { baselineLine, blocks, competitiveness, consistency, fieldingRows, filterRows, luckRows, perGame, pitchGroups, pitchSummary, rolling, runningRow, segments, shapes, wobaOf, type LuckRow } from '../../career/report'
+import { baselineLine, blocks, competitiveness, consistency, fieldingRows, filterRows, luckRows, perGame, pitchGroups, pitchSummary, rolling, runningRow, segments, shapes, wobaOf, xwobaOf, type LuckRow } from '../../career/report'
 import { histogram, lineChart } from '../charts'
 import { recordTables } from '../records'
 import { POSITION_KO } from '../../career/rules'
@@ -21,12 +22,12 @@ const TOPS = [['report', '종합 성적'], ['luck', '운 변동성'], ['perf', '
 const SUBS = [['table', '조회(영역·필터·그룹)'], ['replay', '복기']] as const
 
 export function renderAnalysis(ctx: Ctx): HTMLElement {
-  const w = ctx.world!, role = roleOf(w), analyst = npcOf(w, 'analyst')
+  const w = ctx.world!, role = roleOf(w), analyst = npcOf(w, 'analyst'), usage = usageOf(w, w.me.teamId)
   const seasons = seasonsOf(w)
   const all = w.me.scout?.rows ?? [], rows = season === 'all' ? all : all.filter(r => String(r.y) === season)
   const bar = tabBar(TOPS, top, id => { top = id; ctx.refresh() })
   const head = [
-    h('p', {}, `전력분석팀 ${analyst.name} · 신뢰 ${Math.round(analyst.trust)}`), h('p', { className: 'note' }, opinionOf(w, 'analyst')),
+    h('p', {}, `전력분석팀 ${analyst.name} · 분석 활용도: ${USAGE_LABEL[usage]}`), h('p', { className: 'note' }, opinionOf(w, 'analyst')),
     top === 'luck' || top === 'perf' || top === 'trend' || top === 'consistency' ? h('div', { className: 'field' }, h('span', {}, '시즌'), dropdown('시즌', [{ value: 'all', label: '최근 3시즌' }, ...seasons.map(y => ({ value: String(y), label: `${y}년` }))], season,
       v => { season = v; ctx.refresh() })) : null,
   ]
@@ -85,7 +86,20 @@ function luckPane(w: NonNullable<Ctx['world']>, rows: ScoutRow[], role: Role): H
       out.push(h('h3', {}, '팀 지원(성적표에 영향)'), table(['구분', '내 경우', '평균', '판정'], support), h('p', { className: 'note' }, '팀에 달린 일이라 내 능력과는 별개입니다.'))
     }
   }
+  out.push(...teamNote(w, agg, role))
   return out
+}
+
+/** 분석팀 소견: 자료는 같고, 구단의 분석 활용도에 따라 얼마나 깊이 해석해 주는지가 다르다 */
+function teamNote(w: NonNullable<Ctx['world']>, agg: ReturnType<typeof aggOf>, role: Role): HTMLElement[] {
+  const usage = usageOf(w, w.me.teamId), pa = agg.pa
+  if (!pa || agg.bip < 15) return []
+  const gap = (xwobaOf(agg) - wobaOf(agg)) * (role === 'pit' ? -1 : 1)   // 양수 = 운이 나빴다
+  const verdict = gap > 0.02 ? '타구 질에 비해 결과가 나빴습니다. 기대 성적은 더 좋습니다' : gap < -0.02 ? '결과가 타구 질보다 좋았습니다. 운이 따른 면이 큽니다' : '결과가 타구 질과 비슷합니다'
+  const lines = [verdict + '.']
+  if (usage !== 'thin') lines.push(`wOBA 기준 차이 ${signed(-gap * (role === 'pit' ? -1 : 1))}, 인플레이 타구 ${agg.bip}개를 근거로 했습니다. ${Math.abs(gap) > 0.02 ? '이 차이는 시간이 지나면 줄어드는 경향이 있습니다.' : ''}`)
+  if (usage === 'deep') lines.push(`구단은 이 자료를 ${gap > 0.02 ? '출전·승강 판단에서 불운을 감안하는 쪽으로' : gap < -0.02 ? '출전·승강 판단에서 호성적을 일부만 인정하는 쪽으로' : '그대로'} 반영합니다.`)
+  return [h('h3', {}, `분석팀 소견 (활용도 ${USAGE_LABEL[usage]})`), ...lines.map(t => h('p', { className: 'note' }, t))]
 }
 
 /** 성적 추세: 최근 N경기 이동 평균(타석당 wOBA)과 기대 wOBA, 호조·부진 구간 */

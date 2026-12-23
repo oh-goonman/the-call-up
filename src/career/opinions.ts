@@ -1,3 +1,4 @@
+import { analyticsWeight } from './analytics'
 import { npcOf, ROLE_KO } from '../npc/state'
 import { STAFF, stakeOf, type Duty, type Staff } from './authority'
 import { expectedQuality, expectedTrend, luckGap } from './slump'
@@ -10,6 +11,8 @@ import type { World } from './world'
 /** 의견 한 줄: 누가, ○인지 △인지, 요청에 찬성(+)·반대(−)하는 정도(−1~1), 말, 확률에 얹히는 값 */
 export type Opinion = { role: Staff; stake: '○' | '△'; stance: number; text: string; shift: number }
 export type Direction = 'more' | 'less'
+/** 분석팀 의견의 최대치는 구단의 분석 활용 비중에 비례한다(신뢰가 아니라 구단 성향·시장이 정한다) */
+export const ANALYST_W = 0.16
 export const OPINION_W = 0.08 // 인물 한 명의 의견이 수락 확률에 얹는 최대치
 
 const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x))
@@ -97,7 +100,7 @@ export function opinionsFor(world: World, duty: Duty, dir: Direction, arg?: stri
   const out: Opinion[] = []
   const push = (role: Staff, stake: '○' | '△', v: View | null) => {
     if (!v) return
-    out.push({ role, stake, stance: v.stance, text: v.text, shift: OPINION_W * (stake === '○' ? 0.5 + npcOf(world, role).trust / 100 : 1) * v.stance })
+    out.push({ role, stake, stance: v.stance, text: v.text, shift: (role === 'analyst' ? ANALYST_W * analyticsWeight(world, world.me.teamId, world.players[world.me.playerId].position === 'P' ? 'pitching' : 'order') : OPINION_W * (stake === '○' ? 0.5 + npcOf(world, role).trust / 100 : 1)) * v.stance })
   }
   for (const role of STAFF) {
     const stake = stakeOf(duty, role)

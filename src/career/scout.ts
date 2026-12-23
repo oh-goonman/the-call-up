@@ -1,5 +1,6 @@
 import type { GameResult } from '../sim/game'
 import { PITCH_TYPES, type PitchType } from '../sim/repertoire'
+import { WOBA, WOBA_X } from '../sim/woba'
 import { teamDisplayName } from '../data/teams'
 import { clubKey, type World } from './world'
 
@@ -24,8 +25,8 @@ export type ScoutAgg = { xhr: number; bn: number; bh: number; xbh: number; pa: n
 export const emptyAgg = (): ScoutAgg => ({ xhr: 0, bn: 0, bh: 0, xbh: 0, pa: 0, ab: 0, h: 0, tb: 0, bb: 0, hbp: 0, k: 0, hr: 0, rbi: 0, w: 0, xw: 0, xh: 0, xtb: 0, bip: 0, hard: 0, xn: 0 })
 export type ScoutStore = { rows: ScoutRow[]; old?: Record<string, ScoutAgg> }   // old 키: 'team:NYY' 'park:NYY' 'hand:L'
 
-export const W: Record<string, number> = { BB: 0.69, HBP: 0.72, '1B': 0.88, '2B': 1.25, '3B': 1.58, HR: 2.04 }
-const WX = [2.04, 0.88, 1.25, 1.58]
+export const W = WOBA
+const WX = WOBA_X
 const TB: Record<string, number> = { '1B': 1, '2B': 2, '3B': 3, HR: 4 }
 
 export function addRow(a: ScoutAgg, r: Pick<ScoutRow, 'o' | 'x' | 'q' | 'bt' | 'rbi'>): void {

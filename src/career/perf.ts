@@ -1,5 +1,6 @@
 import { adjustTrust, npcOf } from '../npc/state'
 import { clamp } from '../util'
+import { luckPoints } from './analytics'
 import { overall } from './overall'
 import { clubLog } from './form'
 import { DEFAULT_BASE, era, hitterScore, metricSheet, statScore, totalBases, type Baseline } from './metrics'
@@ -20,7 +21,7 @@ export function levelOf(world: World, id: string): Level {
   return key ? key.slice(key.indexOf(':') + 1) as Level : 'MLB'
 }
 /** 선수가 지금 속한 클럽. 소속이 없으면 undefined */
-function seatOf(world: World, id: string): ClubKey | undefined {
+export function seatOf(world: World, id: string): ClubKey | undefined {
   let seats = seatCache.get(world.clubs)
   if (!seats) seatCache.set(world.clubs, seats = new Map())
   let key = seats.get(id)
@@ -39,6 +40,12 @@ function penBonus(world: World, id: string, at: Level, as?: Level): number {
   const key = seatOf(world, id), role = key && world.pen[key]?.roles[id]
   return role ? PEN.value[role] : 0
 }
+/** 선수 소속 구단 id */
+const teamOf = (world: World, id: string): string | undefined => { const k = seatOf(world, id); return k?.slice(0, k.indexOf(':')) }
+/** 운을 가린 성적 점수: 기본 점수에 구단의 분석 활용도만큼 기대 성적과 실제 성적의 차이를 반영한다 */
+const scored = (world: World, id: string, s: StatLine, isP: boolean, base: Baseline): number =>
+  statScore(s, isP, base) + luckPoints(world, s, isP, teamOf(world, id))
+
 /** 선수가 마지막으로 있던 클럽. 구단 판단마다 수천 번 찾아서 기억해 두고, 쓸 때마다 맞는지 본다 */
 const seatCache = new WeakMap<World['clubs'], Map<string, ClubKey>>()
 const baseOf = (world: World, level: Level): Baseline => world.lg?.[level] ?? DEFAULT_BASE
@@ -68,14 +75,14 @@ export function merit(world: World, id: string, as?: Level): number {
 /** 올 시즌 지표로 만든 성적 점수(지난 시즌 제외). 표본이 작으면 0 */
 export function seasonScore(world: World, id: string, level?: Level): number {
   const isP = world.players[id].position === 'P', s = world.stats[id]
-  return s && sample(isP, s) >= minSample(isP) ? statScore(s, isP, baseOf(world, level ?? levelOf(world, id))) : 0
+  return s && sample(isP, s) >= minSample(isP) ? scored(world, id, s, isP, baseOf(world, level ?? levelOf(world, id))) : 0
 }
 
 /** 성적 보정(−4~4): 올 시즌 지표와 지난 시즌 점수. 월드를 바꾸지 않는다. */
 export function perfBonus(world: World, id: string, level?: Level): number {
   const isP = world.players[id].position === 'P', s = world.stats[id]
   const count = s ? sample(isP, s) : 0
-  return blend(world, id, count ? statScore(s!, isP, baseOf(world, level ?? levelOf(world, id))) : 0, count, minSample(isP))
+  return blend(world, id, count ? scored(world, id, s!, isP, baseOf(world, level ?? levelOf(world, id))) : 0, count, minSample(isP))
 }
 
 /** 지금 클럽의 최근 타석으로 만든 내 타자 성적 보정(−4~4). 타석이 적으면 그만큼 줄인다. */
@@ -129,7 +136,7 @@ export function levelPerfBonus(world: World, id: string): number {
   for (const { level, stat } of splits) {
     const n = sample(isP, stat)
     if (!n) continue
-    const raw = statScore(stat, isP, baseOf(world, level)), below = here - LEVELS.indexOf(level)
+    const raw = scored(world, id, stat, isP, baseOf(world, level)), below = here - LEVELS.indexOf(level)
     // 아래 레벨의 호성적과 윗 레벨의 부진만 깎는다
     const discounted = below > 0 ? raw > 0 : below < 0 && raw < 0
     total += n; sum += n * raw * (discounted ? LEVEL_STAT_DISCOUNT ** Math.abs(below) : 1)
