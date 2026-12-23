@@ -55,3 +55,30 @@ test('포지션 권유의 근거는 사정과 숙련도를 같은 틀로 말한�
   expect(low).toMatch(/^이 팀에는 3루수를 맡을 수 있는 선수가 \d+명뿐입니다\. (다만 )?3루수 숙련도는 /)
   expect(low).not.toMatch(BAD)
 })
+
+import { allStarReason, campReason, reviewReason } from '../../src/career/notice-reason'
+test('시즌 평가·올스타·캠프 명단의 근거도 같은 틀이다', () => {
+  const w = newWorld(1)
+  playedLog(w, 25, { bat: { ...emptyStat().bat, pa: 4, ab: 4, h: 2 } })
+  w.stats[w.me.playerId] = { ...emptyStat(), g: 70, bat: { ...emptyStat().bat, pa: 280, ab: 250, h: 80, bb: 25, d: 15, hr: 10 } }
+  const mid = reviewReason(w, 'mid', 2)
+  expect(mid).toMatch(/^최근 100타석 타율 \.500/); expect(mid).toContain('올 시즌 70경기 타율 .320')
+  expect(mid).not.toMatch(BAD)
+  expect(reviewReason(w, 'end', 0)).not.toContain('최근')   // 종료 평가는 시즌 전체만 본다
+  const star = allStarReason(w)
+  expect(star).toContain('150타석'); expect(star).not.toMatch(BAD)
+  const camp = campReason(w)
+  expect(camp).toContain('40인 명단'); expect(camp).not.toMatch(BAD)
+})
+
+import { applyFront } from '../../src/career/offseason'
+test('근거는 옮기기 전의 사실로 쓴다(승격·강등 통보)', () => {
+  const w = newWorld(1)
+  w.phase = 'season'; w.dayIndex = 28
+  playedLog(w, 60, { bat: { ...emptyStat().bat, pa: 4, ab: 4, h: 1 } })
+  const here = w.me.level, notes: string[] = []
+  applyFront(w, 'demote', '대사', (_k, text) => notes.push(text))
+  expect(w.me.level).not.toBe(here)                                  // 실제로 옮겼는데
+  expect(notes[0]).toContain('이 레벨에서 60경기를 뛰었습니다')     // 근거는 옮기기 전 레벨의 기록이다
+  expect(notes[0]).toContain('다음 점검은 14일 뒤입니다')
+})

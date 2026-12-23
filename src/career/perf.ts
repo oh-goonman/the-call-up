@@ -216,3 +216,12 @@ export function seasonFacts(world: World): { text: string; tone: -1 | 0 | 1 } | 
   const tone = score >= 0.7 ? 1 : score <= -0.7 ? -1 : 0
   return { text: isP ? `올 시즌 ${sheet.G}경기 평균자책점 ${sheet.ERA}입니다.` : `올 시즌 ${sheet.G}경기 타율 ${String(sheet.AVG).replace(/^0\./, '.')}, OPS ${String(sheet.OPS).replace(/^0\./, '.')}입니다.`, tone }
 }
+
+/** 한 시즌 기록을 한 줄로(통보 근거용): 타자 "68경기 타율 .251, OPS .671", 투수 "16경기 평균자책점 2.45". 기록이 없으면 null */
+export function lineSummary(s: StatLine | undefined, isP: boolean): { text: string; tone: -1 | 0 | 1 } | null {
+  if (!s?.g || sample(isP, s) < minSample(isP)) return null
+  const score = statScore(s, isP, DEFAULT_BASE), tone = score >= 0.7 ? 1 : score <= -0.7 ? -1 : 0
+  if (isP) return { text: `${s.g}경기 평균자책점 ${era(s.pitch).toFixed(2)}`, tone }
+  const b = s.bat, avg = b.ab ? b.h / b.ab : 0, ops = b.ab ? (b.h + b.bb + b.hbp) / (b.ab + b.bb + b.hbp + b.sf) + totalBases(b) / b.ab : 0
+  return { text: `${s.g}경기 타율 ${avg.toFixed(3).replace(/^0/, '')}, OPS ${ops.toFixed(3).replace(/^0/, '')}`, tone }
+}

@@ -113,7 +113,7 @@ test('평가는 능력치가 아니라 시즌 성적으로 세 단계로 갈리�
     if (line) w.stats[w.me.playerId] = { ...emptyStat(), g: 70, bat: { ...emptyStat().bat, pa: 300, ab: 270, ...lines[line] } }
     const talk = reviewTalk(w, 'end')!
     expect(talk.ctx).toEqual(ctx)
-    expect(talk.facts).toBe(`시즌 종료 평가: ${text}`)
+    expect(talk.facts).toMatch(new RegExp(`^시즌 종료 평가: ${text}\\.`))
     w.dayIndex = 100
     expect(reviewTalk(w, 'mid')!.facts).toContain(`시즌 중간 평가: ${text}`)
   }
@@ -302,7 +302,7 @@ test('pursueTrade: 정해진 요일에 굴림이 통과한 날만 시도하고 �
   const w = requested(), team = w.me.teamId
   const notes = pursue(w)
   expect(w.me.teamId).not.toBe(team)
-  expect(notes).toEqual([expect.stringMatching(/^trade\|.*트레이드됐습니다\.$/)])
+  expect(notes).toEqual([expect.stringMatching(/^trade\|.*트레이드됐습니다\./)])
   expect(w.me.tradeRequest).toBeUndefined()
 })
 

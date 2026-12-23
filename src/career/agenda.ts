@@ -1,3 +1,4 @@
+import { campReason } from './notice-reason'
 import { positionReason } from './positions'
 import { eventWeek } from './world'
 import { teamDisplayName } from '../data/teams'
@@ -238,8 +239,9 @@ function addPending(world: World, items: AgendaItem[]): void {
 /** 캠프 명단 발표와 함께 내가 어느 캠프로 가는지 알린다 */
 function campNotice(world: World): string {
   const camp = campOf(world)
-  return `메이저리그 스프링캠프 명단이 발표됐습니다. ${camp === 'MLB' ? '메이저 캠프에 합류합니다.'
+  const text = `메이저리그 스프링캠프 명단이 발표됐습니다. ${camp === 'MLB' ? '메이저 캠프에 합류합니다.'
     : camp ? `명단에 들지 못해 ${camp} 캠프로 합류합니다.` : '부상으로 캠프 경기에는 나가지 않습니다.'}`
+  return [text, campReason(world)].filter(Boolean).join(' ')
 }
 
 /** 비시즌 한 주의 일정. 답할 것을 먼저 두고, 마지막 '이번 주' 항목에서 주를 넘긴다. */
