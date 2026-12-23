@@ -88,3 +88,34 @@ export function styleWeights(): Record<FrontStyle, number> {
   for (const t of TEAMS) { const p = frontProbs(t.id); for (const s of Object.keys(w) as FrontStyle[]) w[s] += p[s] }
   return w
 }
+
+/**
+ * 코치 성향(구단마다 한 명). 사용자에게 직접 보이지 않는 내부 값이고, 한마디와 요청 의견 문구에서 드러난다.
+ * 지도 방식은 감독의 Era를 그대로 쓴다(타격·투구 따로). 훈련 강도는 훈련 경험치와 훈련 중 부상을, 육성 철학은 어느 연령대의 훈련 경험치에 보너스를 줄지를 정한다.
+ * 효과는 모두 보너스뿐이고 다른 쪽을 깎지 않는다(C-2에서 적용). 구단 시드로 정해져서 같은 시드면 항상 같다.
+ */
+export type Intensity = 'hard' | 'normal' | 'soft'
+export type Focus = 'youth' | 'balanced' | 'veteran'
+export type CoachStyle = { hitting: Era; pitching: Era; intensity: Intensity; focus: Focus }
+export type Coach = { style: CoachStyle; since: number; n: number }
+export const INTENSITIES: Intensity[] = ['hard', 'normal', 'soft']
+export const FOCUSES: Focus[] = ['youth', 'balanced', 'veteran']
+
+/**
+ * n번째 코치의 성향. 지도 방식은 데이터형 프런트면 분석형이, 전통형 프런트면 고전형이 1.5배 나오고, 육성 철학은 리빌딩형 프런트면 유망주형이,
+ * 윈나우형 프런트면 베테랑형이 2배 나온다. 두 쌍의 프런트 성향은 구단 수가 같아서 리그 전체 분포는 고르다. 훈련 강도는 고르게 나온다.
+ */
+export function generateCoachStyle(seed: number, teamId: string, n: number, front: FrontStyle): CoachStyle {
+  const rng = createRng(hashSeed(seed, 'coach', teamId, n))
+  const era = (): Era => pickWeighted(rng, ERAS, [front === 'traditional' ? 1.5 : 1, 1, front === 'data' ? 1.5 : 1])
+  const hitting = era(), pitching = era()
+  const intensity = pickWeighted(rng, INTENSITIES, [1, 1, 1])
+  const focus = pickWeighted(rng, FOCUSES, [front === 'rebuild' ? 2 : 1, 1, front === 'winNow' ? 2 : 1])
+  return { hitting, pitching, intensity, focus }
+}
+
+/** 그 구단의 코치. 처음 부르면 첫 코치를 만들어 world.coaches에 넣는다 */
+export function coachOf(world: World, teamId: string): Coach {
+  const coaches = (world.coaches ??= {})
+  return (coaches[teamId] ??= { style: generateCoachStyle(world.seed, teamId, 1, frontOf(world, teamId).style), since: world.year, n: 1 })
+}

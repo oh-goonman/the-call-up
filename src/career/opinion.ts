@@ -1,3 +1,4 @@
+import { coachFlavor } from './coach-voice'
 import { npcOf, type NpcRole } from '../npc/state'
 import { absDay, benchStreak, clubLog } from './form'
 import { evalBonus } from './perf'
@@ -129,5 +130,5 @@ const DETAIL: Record<Speaker, (world: World) => string> = { manager: usage, coac
 /** 감독·코치·메디컬·프런트·기자가 지금 내 선수를 보는 생각 */
 export function opinionOf(world: World, role: Exclude<NpcRole, 'agent'>): string {
   if (role === 'media') return mediaLine(world)
-  return `${TRUST[role][band(npcOf(world, role).trust)]} ${DETAIL[role](world)}`
+  return [TRUST[role][band(npcOf(world, role).trust)], DETAIL[role](world), role === 'coach' ? coachFlavor(world) : ''].filter(Boolean).join(' ')
 }
