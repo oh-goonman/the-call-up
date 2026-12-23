@@ -115,3 +115,9 @@ export function opinionsFor(world: World, duty: Duty, dir: Direction, arg?: stri
 }
 
 export const opinionText = (o: Opinion[]): string => o.map(x => `${ROLE_KO[x.role]}: ${x.text}`).join(' · ')
+
+/** 요청에서 의견이 갈렸을 때 내가 한쪽 편을 든 대가: 반대한 사람(결정자와 분석팀 제외)의 신뢰가 깎인다. 갈리지 않았으면 없다 */
+export function opposedBy(opinions: Opinion[], decider: string): Staff[] {
+  const split = opinions.some(o => o.stance >= 0.5)
+  return split ? opinions.filter(o => o.role !== 'analyst' && o.role !== decider && o.stance <= -0.5).map(o => o.role) : []
+}
