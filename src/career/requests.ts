@@ -17,6 +17,7 @@ import { canTradeMe } from './trade'
 import { isFreeAgent } from './my-contract'
 import { addBoost, trainedRatings, validateAction } from './training'
 import { clamp } from '../util'
+import { policyShift } from './policy-effect'
 import { opinionsFor, opinionText, type Direction } from './opinions'
 import type { Duty } from './authority'
 import { streakOf } from './streak'
@@ -58,7 +59,14 @@ function dutyOf(w: World, id: RequestId, arg?: Arg): { duty: Duty; dir: Directio
   if (!b) return null
   return { duty: id.startsWith('mgr.') && form <= -2 ? 'slumpUse' : id.startsWith('mgr.') && form >= 2 ? 'hotUse' : b[0], dir: b[1] }
 }
-const opinionPlan = (w: World, id: RequestId, arg?: Arg) => { const x = dutyOf(w, id, arg); return x ? opinionsFor(w, x.duty, x.dir, arg) : null }
+/** 의견들과 구단 방침이 더하는 값. 방침이 영향을 주면 policy에 설명이 붙는다 */
+const opinionPlan = (w: World, id: RequestId, arg?: Arg): (ReturnType<typeof opinionsFor> & { policy?: string }) | null => {
+  const x = dutyOf(w, id, arg)
+  if (!x) return null
+  const op = opinionsFor(w, x.duty, x.dir, arg), pol = policyShift(w, id, x.dir)
+  return { ...op, delta: op.delta + pol.shift, ...(pol.text && { policy: pol.text }) }
+}
+const opinionLine = (op: NonNullable<ReturnType<typeof opinionPlan>>): string => [op.opinions.length ? opinionText(op.opinions) : '', op.policy ?? ''].filter(Boolean).join(' · ')
 
 const N = TALK.answer, M = TALK.medical
 const T = (w: World, role: NpcRole) => npcOf(w, role).trust
@@ -312,7 +320,7 @@ function whyNot(w: World, id: RequestId, arg?: Arg): string | null {
 export function asksFor(world: World, role: NpcRole): Ask[] {
   return ORDER.filter(id => DEFS[id].role === role && DEFS[id].applies(world)).flatMap((id): Ask[] => {
     const d = DEFS[id]
-    const hint = (arg?: Arg) => { const op = opinionPlan(world, id, arg); return op?.opinions.length ? { hint: opinionText(op.opinions) } : {} }
+    const hint = (arg?: Arg) => { const op = opinionPlan(world, id, arg); return op && (op.opinions.length || op.policy) ? { hint: opinionLine(op) } : {} }
     if (!d.options) return [{ id, role, label: d.label, why: whyNot(world, id), ...hint() }]
     return d.options(world).map(o => ({ id, role, label: o.label, arg: o.arg, why: whyNot(world, id, o.arg), ...hint(o.arg) }))
   })
@@ -338,7 +346,7 @@ export function ask(world: World, id: RequestId, arg?: Arg): AskResult {
   const label = arg ? d.options?.(world).find(o => o.arg === arg)?.label ?? d.label : d.label
   remember(world, d.role, `요청: ${label} → ${ok ? '수락' : '거절'}`)
   addNews(world, `${ROLE_KO[d.role]}에게 요청: ${label} → ${ok ? '수락' : '거절'}`)
-  return { id, role: d.role, label, ok, key: `${d.lines ?? id}.${ok ? 'yes' : 'no'}.${reason}`, effect: ok ? effect! : d.penalty ? `${ROLE_KO[d.role]} 신뢰 ${d.penalty}` : '', ...(op?.opinions.length && { opinions: opinionText(op.opinions) }) }
+  return { id, role: d.role, label, ok, key: `${d.lines ?? id}.${ok ? 'yes' : 'no'}.${reason}`, effect: ok ? effect! : d.penalty ? `${ROLE_KO[d.role]} 신뢰 ${d.penalty}` : '', ...(op && (op.opinions.length || op.policy) && { opinions: opinionLine(op) }) }
 }
 
 /** 이 결과에 쓸 수 있는 대답 후보(따뜻한 말투부터) */
