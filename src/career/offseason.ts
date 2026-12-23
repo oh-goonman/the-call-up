@@ -25,6 +25,7 @@ import { absDay, clubLog, stintLog } from './form'
 import { evolveRepertoires, pitchCandidate, pitchOfferLine } from './pitch-offer'
 import { rollPitchStat } from './pitch-stat'
 import { resetSlump } from './slump'
+import { rollScout } from './scout'
 import { buildSideFrom, rotationOf } from './lineup'
 import { myPenRole } from './pen'
 import { moveOf } from './front-move'
@@ -313,7 +314,7 @@ export function rebalanceOrg(world: World, teamId: string, fixed?: { mlb: string
 
 function startNextSeason(world: World): void {
   const rng = worldRng(world)
-  rollPitchStat(world); evolveRepertoires(world); resetSlump(world) // 구종 성적은 절반만 남기고, AI 투수의 구종을 한 해치 바꾼다
+  rollPitchStat(world); evolveRepertoires(world); resetSlump(world); rollScout(world) // 구종 성적은 절반만 남기고, AI 투수의 구종을 한 해치 바꾼다
   world.year++; world.dayIndex = 0; world.phase = 'season'; world.offseasonWeek = 0
   world.scheduleSeed = Math.floor(rng.next() * 2 ** 32) >>> 0
   world.calendar = 3

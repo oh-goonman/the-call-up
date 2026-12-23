@@ -2,13 +2,14 @@ import type { PitchFamily, PitchType } from '../sim/repertoire'
 import type { PitchOffer } from './pitch-offer'
 import type { PitchStat } from './pitch-stat'
 import type { XRec } from './slump'
+import type { ScoutStore } from './scout'
 import type { RoleState, Plan, Role, Why } from './role'
 import type { Goal } from './goal'
 import type { AflRecord, AflState } from './afl'
 import { createRng, hashSeed, pick, rngFromState, type Rng } from '../sim/rng'
 import { LEVELS, TEAMS, teamDisplayName, type Level, teamById } from '../data/teams'
 import type { BatRating, FieldPosition, PitchRating, Player } from '../sim/types'
-import type { BattingLine, PitchingLine } from '../sim/game'
+import { emptyField, type BattingLine, type FieldLine, type PitchingLine } from '../sim/game'
 import type { PenRole } from '../sim/plan'
 import { createMyPlayer, extraPlayers, generatePlayer, type MyPlayerInput } from './generate'
 import { overall } from './overall'
@@ -77,7 +78,12 @@ export type PlayerStatus = {
   outrighted: boolean                      // 아웃라이트로 40인에서 제외된 적 있음
   contract: Contract | null                // null = 기본 계약(40인이면 최저 연봉, 아니면 마이너 연봉)
 }
-export type StatLine = { g: number; gs: number; bat: BattingLine; pitch: PitchingLine; field: number }
+export type StatLine = { g: number; gs: number; bat: BattingLine; pitch: PitchingLine; field: number; fld?: Record<string, FieldLine> }   // fld: 포지션별 수비 기록(풋아웃·보살·기대 아웃 포함, 예전 저장에는 없음)
+/** 수비 기록을 더한다 */
+export function addFld(line: StatLine, from: Record<string, FieldLine>): void {
+  const to = (line.fld ??= {})
+  for (const [pos, l] of Object.entries(from)) { const t = (to[pos] ??= emptyField()); for (const k of Object.keys(t) as (keyof FieldLine)[]) t[k] += l[k] }
+}
 /** list는 메이저 캠프 명단(시범경기 명단), cut은 말소된 선수, apps는 청백전·시범경기 출전 수, stats는 메이저 시범경기 성적 */
 export type CampState = { team: string; list: string[]; cut: string[]; hurt?: string[]; apps: Record<string, number>; stats: Record<string, StatLine> }
 export type Standing = { w: number; l: number; rs: number; ra: number; last?: string }   // last: 최근 10경기 결과(W/L)
@@ -171,6 +177,7 @@ export type MyState = {
   routine: { gameDay: MyAction; offDay: MyAction }
   pendingOffer: PositionCandidate | null   // 감독이 권한 포지션 제안
   posOfferedAt?: number                    // 시즌 중 마지막 포지션 권유(absDay)
+  scout?: ScoutStore                       // 전력분석팀이 쌓는 내 선수의 타석·투구 기록(최근 3시즌 상세, 이전은 집계)
   xlog?: XRec[]                            // 내 선수가 관련된 타석의 결과와 기대 결과(부진 진단용, 최근 150타석)
   diagAt?: number                          // 마지막 부진 진단(absDay)
   pendingPitch?: PitchOffer | null         // 코치가 권한 구종 습득·포기
@@ -290,7 +297,7 @@ export type World = {
 const NEWS_LIMIT = 1500
 
 export const emptyBat = (): BattingLine => ({ pa: 0, ab: 0, h: 0, d: 0, t: 0, hr: 0, r: 0, rbi: 0, bb: 0, hbp: 0, k: 0, sb: 0, cs: 0, sh: 0, sf: 0, ph: 0, rab: 0, rh: 0, lab: 0,
-  lh: 0, gb: 0, ld: 0, fb: 0, hard: 0, gidp: 0, e: 0, ast: 0, sbA: 0, csA: 0 })
+  lh: 0, gb: 0, ld: 0, fb: 0, hard: 0, gidp: 0, e: 0, ast: 0, sbA: 0, csA: 0, xbo: 0, xb: 0, oob: 0 })
 export const emptyPitch = (): PitchingLine => ({ outs: 0, h: 0, r: 0, bb: 0, k: 0, hr: 0, hbp: 0, pitches: 0, bf: 0, w: 0, l: 0, sv: 0, hld: 0, cg: 0, sho: 0, bs: 0, rab: 0, rh: 0,
   lab: 0, lh: 0, gb: 0, ld: 0, fb: 0, hard: 0, qs: 0, ir: 0, irs: 0, ur: 0, wp: 0, lr: 0, lrs: 0, rs: 0, dfs: 0 })
 export const emptyStat = (): StatLine => ({ g: 0, gs: 0, bat: emptyBat(), pitch: emptyPitch(), field: 0 })

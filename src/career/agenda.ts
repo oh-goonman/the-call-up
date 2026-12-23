@@ -96,7 +96,7 @@ export async function skipWeeks(world: World, decisions: Decisions): Promise<Car
     if (world.offseasonWeek >= OFFSEASON.camp - 1 || world.agenda!.items.length > 1 || !canPlay(world)) return events
   }
 }
-const ROLE_TITLE: Record<NpcRole, string> = { manager: '기용', coach: '코칭', medical: '부상', media: '기사', front: '통보', agent: '계약' }
+const ROLE_TITLE: Record<NpcRole, string> = { manager: '기용', coach: '코칭', medical: '부상', media: '기사', front: '통보', agent: '계약', analyst: '분석' }
 const CHOICE_TEXT: Record<Choice['kind'], string> = {
   option: '계약 옵션을 행사할지 정해야 합니다', optout: '옵트아웃할지 정해야 합니다',
   outright: '아웃라이트를 거부하고 FA가 될 수 있습니다', minorOptout: '마이너 계약을 옵트아웃하고 FA가 될 수 있습니다',

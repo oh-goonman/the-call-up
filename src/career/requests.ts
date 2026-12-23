@@ -17,6 +17,9 @@ import { canTradeMe } from './trade'
 import { isFreeAgent } from './my-contract'
 import { addBoost, trainedRatings, validateAction } from './training'
 import { clamp } from '../util'
+import { opinionsFor, opinionText, type Direction } from './opinions'
+import type { Duty } from './authority'
+import { streakOf } from './streak'
 
 export type RequestId = 'mgr.start' | 'mgr.role' | 'mgr.slot' | 'mgr.rotation' | 'mgr.b2b' | 'mgr.rest' | 'coach.focus' | 'front.trade' | 'front.extend' | 'med.rush' | 'med.delay' | 'med.program'
 export type FocusKind = Exclude<MyAction['kind'], 'rest'>
@@ -24,8 +27,8 @@ export type { PenRole }
 /** 요청에 딸린 선택값: 집중 훈련 종류, 타순 방향, 불펜 보직 */
 export type Arg = FocusKind | 'up' | 'down' | PenRole
 /** why가 null이면 지금 할 수 있다. 할 수 없으면 사람이 읽을 이유 */
-export type Ask = { id: RequestId; role: NpcRole; label: string; arg?: Arg; why: string | null }
-export type AskResult = { id: RequestId; role: NpcRole; label: string; ok: boolean; key: string; effect: string }
+export type Ask = { id: RequestId; role: NpcRole; label: string; arg?: Arg; why: string | null; hint?: string }
+export type AskResult = { id: RequestId; role: NpcRole; label: string; ok: boolean; key: string; effect: string; opinions?: string }
 
 const FOCUS_KO: Record<FocusKind, string> = { batting: '타격', fielding: '수비', conditioning: '컨디셔닝', pitching: '투구', allround: '종합' }
 const PEN_KO = PEN_NAME
@@ -42,6 +45,21 @@ function penStanding(w: World): { rank: number; role: PenRole } {
   const role: PenRole = set && set.until >= absDay(w) ? set.role : myPenRole(w) ?? (rank === 0 ? 'closer' : rank <= 2 ? 'setup' : pool.length > 3 && rank === pool.length - 1 ? 'long' : 'middle')
   return { rank, role }
 }
+/** 기용 요청이 권한 표의 어느 업무인지와 방향(더 뛰겠다/덜 뛰겠다). 부진·호조 중이면 그 업무로 바뀐다. 해당 없으면 null */
+function dutyOf(w: World, id: RequestId, arg?: Arg): { duty: Duty; dir: Direction } | null {
+  const form = streakOf(w.status[w.me.playerId])
+  const base: Partial<Record<RequestId, [Duty, Direction]>> = {
+    'mgr.start': ['start', 'more'], 'mgr.rotation': ['start', 'less'], 'mgr.rest': ['start', 'less'],
+    'mgr.slot': ['order', arg === 'down' ? 'less' : 'more'],
+    'coach.focus': ['training', 'more'], 'front.trade': ['trade', 'more'], 'front.extend': ['renew', 'more'],
+    'mgr.role': ['penRole', arg && PEN_RANK[arg as PenRole] > PEN_RANK[penStanding(w).role] ? 'less' : 'more'],
+  }
+  const b = base[id]
+  if (!b) return null
+  return { duty: id.startsWith('mgr.') && form <= -2 ? 'slumpUse' : id.startsWith('mgr.') && form >= 2 ? 'hotUse' : b[0], dir: b[1] }
+}
+const opinionPlan = (w: World, id: RequestId, arg?: Arg) => { const x = dutyOf(w, id, arg); return x ? opinionsFor(w, x.duty, x.dir, arg) : null }
+
 const N = TALK.answer, M = TALK.medical
 const T = (w: World, role: NpcRole) => npcOf(w, role).trust
 const me = (w: World) => w.players[w.me.playerId]
@@ -294,16 +312,25 @@ function whyNot(w: World, id: RequestId, arg?: Arg): string | null {
 export function asksFor(world: World, role: NpcRole): Ask[] {
   return ORDER.filter(id => DEFS[id].role === role && DEFS[id].applies(world)).flatMap((id): Ask[] => {
     const d = DEFS[id]
-    if (!d.options) return [{ id, role, label: d.label, why: whyNot(world, id) }]
-    return d.options(world).map(o => ({ id, role, label: o.label, arg: o.arg, why: whyNot(world, id, o.arg) }))
+    const hint = (arg?: Arg) => { const op = opinionPlan(world, id, arg); return op?.opinions.length ? { hint: opinionText(op.opinions) } : {} }
+    if (!d.options) return [{ id, role, label: d.label, why: whyNot(world, id), ...hint() }]
+    return d.options(world).map(o => ({ id, role, label: o.label, arg: o.arg, why: whyNot(world, id, o.arg), ...hint(o.arg) }))
   })
+}
+
+/** 요청하지 않고 수락 확률만 본다: 기본 확률, 의견이 더한 값, 최종 확률. 측정과 시험용 */
+export function previewAsk(world: World, id: RequestId, arg?: Arg): { base: number; delta: number; p: number; opinions: ReturnType<typeof opinionsFor>['opinions'] } {
+  const base = DEFS[id].decide(world, arg).p, op = opinionPlan(world, id, arg)
+  return { base, delta: op && base > 0 ? clamp(base + op.delta, 0.03, 0.95) - base : 0, p: op && base > 0 ? clamp(base + op.delta, 0.03, 0.95) : base, opinions: op?.opinions ?? [] }
 }
 
 /** 요청한다. 할 수 없으면 던진다(화면은 asksFor의 why를 먼저 본다) */
 export function ask(world: World, id: RequestId, arg?: Arg): AskResult {
   const why = whyNot(world, id, arg)
   if (why) throw new Error(why)
-  const d = DEFS[id], { p, yes, no } = d.decide(world, arg)
+  const d = DEFS[id], { p: base, yes, no } = d.decide(world, arg)
+  const op = opinionPlan(world, id, arg)
+  const p = op && base > 0 ? clamp(base + op.delta, 0.03, 0.95) : base // 신뢰가 너무 낮은 것 같은 하드 조건(확률 0)은 의견으로 뒤집지 못한다
   let ok = roll(world, `ask.${id}`, world.dayIndex) < p, reason = ok ? yes : no, effect: string | null = null
   if (ok) { effect = d.apply(world, arg); if (effect === null) { ok = false; reason = no } }
   if (!ok) adjustTrust(world, d.role, d.penalty)
@@ -311,7 +338,7 @@ export function ask(world: World, id: RequestId, arg?: Arg): AskResult {
   const label = arg ? d.options?.(world).find(o => o.arg === arg)?.label ?? d.label : d.label
   remember(world, d.role, `요청: ${label} → ${ok ? '수락' : '거절'}`)
   addNews(world, `${ROLE_KO[d.role]}에게 요청: ${label} → ${ok ? '수락' : '거절'}`)
-  return { id, role: d.role, label, ok, key: `${d.lines ?? id}.${ok ? 'yes' : 'no'}.${reason}`, effect: ok ? effect! : d.penalty ? `${ROLE_KO[d.role]} 신뢰 ${d.penalty}` : '' }
+  return { id, role: d.role, label, ok, key: `${d.lines ?? id}.${ok ? 'yes' : 'no'}.${reason}`, effect: ok ? effect! : d.penalty ? `${ROLE_KO[d.role]} 신뢰 ${d.penalty}` : '', ...(op?.opinions.length && { opinions: opinionText(op.opinions) }) }
 }
 
 /** 이 결과에 쓸 수 있는 대답 후보(따뜻한 말투부터) */

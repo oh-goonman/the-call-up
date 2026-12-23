@@ -44,9 +44,9 @@ import { formatNpcRows, settingsErrors } from '../../src/ui/format'
 import { DEFAULT_SETTINGS } from '../../src/llm/settings'
 import { toJson } from '../../src/save'
 
-test('formatNpcRows: 5개 역할, 신뢰도가 0~100 정수', () => {
+test('formatNpcRows: 6개 역할, 신뢰도가 0~100 정수', () => {
   const rows = formatNpcRows(newWorld(1))
-  expect(rows.map(r => r.role)).toEqual(['감독', '코치', '메디컬', '프런트', '기자'])
+  expect(rows.map(r => r.role)).toEqual(['감독', '코치', '메디컬', '프런트', '기자', '분석팀'])
   for (const r of rows) { expect(Number.isInteger(r.trust)).toBe(true); expect(r.trust).toBeGreaterThanOrEqual(0); expect(r.trust).toBeLessThanOrEqual(100); expect(r.name).toContain(' ') }
 })
 test('formatNpcRows: 팀이 바뀌면 다른 이름', () => {

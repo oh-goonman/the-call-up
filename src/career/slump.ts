@@ -28,6 +28,31 @@ const expectedW = (r: XRec) => (r.x ? r.x.reduce((a, p, i) => a + p * WX[i], 0) 
 const bases = (o: string) => ({ '1B': 1, '2B': 2, '3B': 3, HR: 4 } as Record<string, number>)[o] ?? 0
 const isHit = (o: string) => bases(o) > 0
 
+/** 최근 구간에서 기대보다 결과가 얼마나 나빴나(타석당 wOBA 값, +면 불운·−면 행운)와 표본 신뢰도. 인플레이 타구가 8개 미만이면 null */
+export function luckGap(world: World): { g: number; rel: number } | null {
+  const log = world.me.xlog ?? [], pitcher = world.players[world.me.playerId].position === 'P'
+  const recent = log.slice(-(pitcher ? 25 : 40)), bip = recent.filter(r => r.x)
+  if (bip.length < 8) return null
+  const aw = recent.reduce((a, r) => a + actualW(r), 0), xw = recent.reduce((a, r) => a + expectedW(r), 0)
+  return { g: (pitcher ? -1 : 1) * (xw - aw) / recent.length, rel: bip.length / (bip.length + 20) }
+}
+
+/** 기대 성적의 수준: 최근 구간의 타석당 기대 wOBA 값이 리그 평균(.31)보다 얼마나 좋은가(투수는 허용이 적을수록 +). 표본이 적으면 null */
+export function expectedQuality(world: World): { q: number; rel: number } | null {
+  const log = world.me.xlog ?? [], pitcher = world.players[world.me.playerId].position === 'P'
+  const recent = log.slice(-(pitcher ? 25 : 40)), bip = recent.filter(r => r.x)
+  if (bip.length < 8) return null
+  return { q: (pitcher ? -1 : 1) * (recent.reduce((a, r) => a + expectedW(r), 0) / recent.length - 0.31), rel: bip.length / (bip.length + 20) }
+}
+/** 기대 성적의 흐름: 최근 구간이 그 이전보다 좋아졌으면 +, 나빠졌으면 −. 이전 기록이 40타석 미만이면 null */
+export function expectedTrend(world: World): number | null {
+  const log = world.me.xlog ?? [], pitcher = world.players[world.me.playerId].position === 'P', k = pitcher ? 25 : 40
+  const recent = log.slice(-k), before = log.slice(0, -k)
+  if (before.length < 40 || recent.filter(r => r.x).length < 8) return null
+  const m = (xs: XRec[]) => xs.reduce((a, r) => a + expectedW(r), 0) / xs.length
+  return (pitcher ? -1 : 1) * (m(recent) - m(before))
+}
+
 export type Luck = { score: number; label: string; detail: string }
 const clamp01 = (x: number) => Math.min(1, Math.max(0, x))
 

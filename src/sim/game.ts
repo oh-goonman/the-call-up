@@ -2,7 +2,8 @@ import { pick, type Rng } from './rng'
 import { ELIGIBLE_SKILL, type BatterStyles, type BattedBallType, type FieldPosition, type PitcherStyles, type Player, type Position } from './types'
 import { BATTER_STYLES, DEFENSE_RUN, PITCHER_STYLES } from './styles'
 import type { GamePlan, PenRole } from './plan'
-import { expectedContact, resolvePa, styleMods } from './pa'
+import { expectedContact, expectedOut, resolvePa, styleMods } from './pa'
+import { fielderAt, KIND_OF, type Zone } from './zones'
 import { resolvePaPitches, type PitchHooks, type PitchRec } from './pitch'
 import { BENCH, pinchScore } from './bench'
 import type { Weather } from './weather'
@@ -52,6 +53,7 @@ export type BattingLine = {
   ibb?: number; sb3?: number // 고의4구(bb에도 든다), 3루 도루 성공(sb에도 든다)
   ast?: number; sbA?: number; csA?: number   // 외야수 보살, 포수의 도루 허용·저지
   po?: number   // 견제사(투구 단위 엔진에서만)
+  xbo?: number; xb?: number; oob?: number   // 추가 진루 기회(단타·2루타 때 앞 주자가 더 갈 수 있는 경우)·성공, 진루하다 송구에 잡힌 수
 }
 export type PitchingLine = { outs: number; h: number; r: number; bb: number; k: number; hr: number; hbp: number; pitches: number; bf: number; w: number; l: number; sv: number; hld: number; cg: number; sho: number
   bs?: number     // 블론 세이브(예전 저장에는 없다)
@@ -61,9 +63,13 @@ export type PitchingLine = { outs: number; h: number; r: number; bb: number; k: 
   lr?: number; lrs?: number   // 내가 마운드를 내려가며 남긴 주자와 그중 득점한 주자(불펜 지원 평가)
   rs?: number; dfs?: number   // 내가 경기에 있는 동안 우리 팀 득점, 상대한 타자마다 우리 수비력−50의 합(수비 지원 평가)
   wp?: number; bk?: number }   // 폭투·포일, 보크 횟수(보크는 투구 단위 엔진에서만)
+/** 야수 한 명의 한 포지션 수비 기록: 기회(그 야수가 맡은 인플레이 타구), 아웃, 실책, 기대 아웃(평균 수비력 기준), 풋아웃, 보살 */
+export type FieldLine = { opp: number; out: number; e: number; xo: number; po: number; a: number }
+export const emptyField = (): FieldLine => ({ opp: 0, out: 0, e: 0, xo: 0, po: 0, a: 0 })
 export type GameResult = {
   homeRuns: number; awayRuns: number; innings: number
   batting: Record<string, BattingLine>; pitching: Record<string, PitchingLine>; fieldingChances: Record<string, number>
+  fielding?: Record<string, Record<string, FieldLine>>   // 선수 → 포지션 → 수비 기록
   walkOff: 'HR' | 'other' | null
   great: string[]   // 도박형의 호수비를 한 선수(한 번마다 하나)
   halted?: 'called' | 'suspended'  // 비: called는 그대로 끝, suspended는 나중에 이어서
@@ -72,7 +78,7 @@ export type GameResult = {
   paLog?: PaLogEntry[]         // 같은 선수가 관련된 타석의 결과와 기대 결과
 }
 /** 타석 기록 한 줄: 결과와, 인플레이면 그 타구의 기대 결과 [홈런, 1루타, 2루타, 3루타] 확률. risp는 득점권, on은 주자 수, rbi는 그 타석의 타점 */
-export type PaLogEntry = { batterId: string; pitcherId: string; o: string; x?: [number, number, number, number]; risp: boolean; on: number; rbi: number }
+export type PaLogEntry = { batterId: string; pitcherId: string; o: string; bt?: string; q?: string; z?: string; dr?: string; x?: [number, number, number, number]; risp: boolean; on: number; rbi: number }
 /** 투구 기록 한 줄: 몇 번째 타석, 이닝, 타자·투수, 그리고 투구 자체 */
 export type PitchLogEntry = PitchRec & { pa: number; inning: number; outs: number; batterId: string; pitcherId: string }
 
@@ -125,6 +131,7 @@ const PINCH_MARGIN = 5
 const WORN = [0, 2, 5]
 /** 롱릴리프·스윙맨은 구원이어도 이만큼 던진다(다른 구원은 30구) */
 const BULK_PITCHES = 60
+const ADV_FIX = 1.13 // 구역별 진루 배수의 평균 보정(시즌 측정으로 맞춘다)
 const PITCH_EXTEND = 4, PITCH_THIRD = 13
 /** 마지막 이닝에 선발이 이만큼 던졌으면 이닝 시작에 마무리로 바꾼다(구원 투수는 투구 수와 상관없이 바꾼다) */
 const CLOSER_STARTER_PITCHES = 75
@@ -175,7 +182,7 @@ type PaCtx = {
   batter: Player; line: BattingLine; pline: PitchingLine; res: ReturnType<typeof resolvePa>; hitAndRun: boolean
   b3: (typeof BATTER_STYLES.s3)[BatterStyles['s3']]['clutch'] | undefined
   p3: (typeof PITCHER_STYLES.s3)[PitcherStyles['s3']]['clutch'] | undefined
-  fielder: Player | undefined
+  fielder: Player | undefined; handler: Player | undefined; at: FieldPosition | undefined
 }
 /** 한 번의 공격(초 또는 말)의 상태 */
 type Half = {
@@ -189,6 +196,22 @@ class GameSim {
   batting: Record<string, BattingLine> = {}
   pitching: Record<string, PitchingLine> = {}
   fieldingChances: Record<string, number> = {}
+  fielding: Record<string, Record<string, FieldLine>> = {}
+  fld(p: Player, pos: string): FieldLine { return ((this.fielding[p.id] ??= {})[pos] ??= emptyField()) }
+  /** 포지션을 지키는 야수(DH는 수비가 없다) */
+  playerAt(pos: FieldPosition): Player | undefined { const f = this.h.f; return f.order[f.positions.indexOf(pos)] }
+  /** 풋아웃·보살 기록. 땅볼은 처리한 야수가 보살하고 1루수가 풋아웃, 그 밖의 타구는 처리한 야수가 풋아웃 */
+  creditOut(bb: BattedBallType | null, handler: Player | undefined, at: FieldPosition | undefined, dp = false): void {
+    if (!handler || !at) return
+    if (bb === 'GB') {
+      const first = this.playerAt('1B')
+      if (at !== '1B') { this.fld(handler, at).a++; if (first) this.fld(first, '1B').po++ } else this.fld(handler, at).po++
+      if (dp) { // 병살: 중간에 한 번 더 돌린다(유격수가 처리했으면 2루수, 아니면 유격수)
+        const pivotPos: FieldPosition = at === 'SS' ? '2B' : 'SS', pivot = this.playerAt(pivotPos)
+        if (pivot && pivot !== handler) { const l = this.fld(pivot, pivotPos); l.po++; l.a++ }
+      }
+    } else this.fld(handler, at).po++
+  }
   great: string[] = []
   home: Side; away: Side
   batIdx: Map<Side, number>
@@ -368,16 +391,38 @@ class GameSim {
   armOf(p: Player | undefined): number { return p ? this.level(p.bat.arm) - 50 : 0 }
   outfielder(): Player { const f = this.h.f; return f.order[f.positions.indexOf(pick(this.rng, ['LF', 'CF', 'RF'] as const))] }
   /** 안타 때의 추가 진루. 도박형만 잡혀 죽을 수 있다 */
-  extra(base: number, runner: Player, of: Player | undefined): 'go' | 'stay' | 'out' {
-    const style = defenseRun(runner), rng = this.rng
-    const p = clamp(adv(base, runner) + (style?.extraBase ?? 0) - this.armOf(of) * 0.004, 0, 0.98)
+  extra(base: number, runner: Player, of: Player | undefined, to: 'third' | 'home' = 'home', zf = 1): 'go' | 'stay' | 'out' {
+    const style = defenseRun(runner), rng = this.rng, line = this.bl(runner)
+    bump(line, 'xbo')
+    const p = clamp(adv(base, runner) * zf + (style?.extraBase ?? 0) - this.armOf(of) * 0.004, 0, 0.98)
     const u = rng.next()
-    const nailed = (): 'out' => { if (of) bump(this.bl(of), 'ast'); return 'out' }
+    // 송구에 잡힘: 던진 야수는 보살, 받은 야수(3루수 또는 포수)는 풋아웃
+    const nailed = (): 'out' => {
+      bump(line, 'oob')
+      if (of) { bump(this.bl(of), 'ast'); this.fld(of, this.posOf(of)).a++ }
+      const rec = this.playerAt(to === 'home' ? 'C' : '3B'); if (rec) this.fld(rec, to === 'home' ? 'C' : '3B').po++
+      return 'out'
+    }
+    const go = (): 'go' => { bump(line, 'xb'); return 'go' }
     // 뛰어도 외야수의 송구에 잡힐 수 있다
-    if (u < p) return !this.gameOver && rng.next() < clamp(0.015 + this.armOf(of) * 0.001, 0, 0.06) ? nailed() : 'go'
+    if (u < p) return !this.gameOver && rng.next() < clamp(0.015 + this.armOf(of) * 0.001, 0, 0.06) ? nailed() : go()
     if (!style?.thrownOut || this.gameOver) return 'stay'
     const out = Math.max(style.minOut, style.thrownOut - (runner.bat.speed - 50) * style.outPerSpeed)
     return u >= 1 - Math.min(1 - p, out) ? nailed() : 'stay'
+  }
+  /** 추가 진루를 시도할 때 주자의 진루 폭에 곱하는 구역별 배수: 야수 정면 단타는 덜 가고, 갭·선상 타구는 더 간다. 평균은 시즌 측정으로 맞춘다 */
+  advZone(zone: Zone | undefined, hit: 'single' | 'double'): number {
+    if (!zone) return 1
+    const k = KIND_OF[zone], t = hit === 'single'
+      ? { in: 0.55, ifgap: 0.75, ifline: 0.8, of: 1, ofgap: 1.25, ofline: 1.2 } : { in: 1, ifgap: 1, ifline: 1, of: 0.9, ofgap: 1.15, ofline: 1.1 }
+    return t[k] * ADV_FIX
+  }
+  posOf(p: Player): FieldPosition { const f = this.h.f; return f.positions[f.order.indexOf(p)] as FieldPosition }
+  /** 도루 저지: 포수가 보살, 베이스를 지킨 야수가 풋아웃(2루는 유격수·2루수가 번갈아, 3루는 3루수) */
+  creditCaughtStealing(from: number, runner: Player): void {
+    const catcher = this.playerAt('C'); if (catcher) this.fld(catcher, 'C').a++
+    const pos: FieldPosition = from ? '3B' : (runner.id.length % 2 ? 'SS' : '2B'), cover = this.playerAt(pos)
+    if (cover) this.fld(cover, pos).po++
   }
   stealSuccess(runner: Player): boolean {
     const f = this.h.f
@@ -407,6 +452,8 @@ class GameSim {
     if (bi >= 0) this.takeBase(bi, sub)
   }
 
+  /** 타구가 간 구역을 맡는 야수(구역이 없으면 종류별 가중 추첨) */
+  fielderFor(res: { bbType: BattedBallType | null; zone?: Zone }): FieldPosition { return res.zone ? fielderAt(res.zone, this.rng) : this.pickWeighted(res.bbType!) }
   pickWeighted(t: BattedBallType): FieldPosition {
     const entries = Object.entries(CHANCE_WEIGHTS[t]) as [FieldPosition, number][]
     let x = this.rng.next() * entries.reduce((a, [, v]) => a + v, 0)
@@ -559,7 +606,7 @@ class GameSim {
   doSteal(from: number, runner: Player): void {
     const { bases } = this.h
     bases[from] = null
-    if (this.stealSuccess(runner)) { bases[from + 1] = runner; this.bl(runner).sb++; if (from) bump(this.bl(runner), 'sb3') } else { this.bl(runner).cs++; this.recordOut() }
+    if (this.stealSuccess(runner)) { bases[from + 1] = runner; this.bl(runner).sb++; if (from) bump(this.bl(runner), 'sb3') } else { this.bl(runner).cs++; this.recordOut(); this.creditCaughtStealing(from, runner) }
   }
   /** 도루 시도(2루, 또는 1루가 비었을 때 3루). 시도했고 그 때문에 3아웃이 되면 true */
   trySteal(): boolean {
@@ -618,6 +665,7 @@ class GameSim {
     if (!bases.some(Boolean)) return
     if (bases[0] && rng.next() < E.pickoff) {
       const r = bases[0]; bases[0] = null; bump(this.bl(r), 'po'); this.recordOut()
+      this.fld(f.pitcher, 'P').a++; { const first = this.playerAt('1B'); if (first) this.fld(first, '1B').po++ } // 견제사: 투수 보살, 1루수 풋아웃
       if (this.h.outs >= 3) return 'stop'
     }
     if (rng.next() < E.balk) { if (this.advanceRunners(false, 'bk')) return 'stop'; void f }
@@ -651,11 +699,12 @@ class GameSim {
   }
 
   /** 도박형·안정형 야수에게 간 타구는 결과가 바뀔 수 있다. 그런 야수가 없으면 난수를 더 뽑지 않는다. 처리 못 한 타구의 수비수·실책도 여기서 정한다 */
-  fieldBall(res: ReturnType<typeof resolvePa>): { outcome: PaOutcome; fielder: Player | undefined } {
+  fieldBall(res: ReturnType<typeof resolvePa>, xo = 0): { outcome: PaOutcome; fielder: Player | undefined; handler: Player | undefined; at: FieldPosition | undefined } {
     const { f } = this.h, rng = this.rng, input = this.input
-    let outcome: PaOutcome = res.outcome, ballAt: FieldPosition | undefined, robbed = false
-    if (res.bbType && outcome !== 'HR' && f.order.some((p, i) => f.positions[i] !== 'DH' && defenseRun(p))) {
-      ballAt = this.pickWeighted(res.bbType)
+    let outcome: PaOutcome = res.outcome, robbed = false
+    // 구역을 맡은 야수(홈런은 담장을 넘어가 수비가 없다). 이 야수의 기회로 센다
+    const ballAt: FieldPosition | undefined = res.bbType && outcome !== 'HR' ? this.fielderFor(res) : undefined
+    if (ballAt && outcome !== 'HR' && f.order.some((p, i) => f.positions[i] !== 'DH' && defenseRun(p))) {
       const i = f.positions.indexOf(ballAt), man = f.order[i], style = man && defenseRun(man)
       if (style && outcome !== 'OUT') {
         const reach = style.catch && Math.max(0, style.catch + (effectiveFielding(man, ballAt) - 50) * style.catchPerFielding)
@@ -664,28 +713,33 @@ class GameSim {
         else if (style.cut && outcome !== '1B' && rng.next() < style.cut) outcome = outcome === '3B' ? '2B' : '1B'
       } else if (style?.drop && rng.next() < style.drop) outcome = 'E'
     }
+    const handler = ballAt ? f.order[f.positions.indexOf(ballAt)] : undefined
     let fielder: Player | undefined
-    if (outcome === 'OUT' || outcome === 'E') {
-      ballAt ??= this.pickWeighted(res.bbType!)
-      fielder = f.order[f.positions.indexOf(ballAt)]
-      if (fielder) {
-        this.fieldingChances[fielder.id] = (this.fieldingChances[fielder.id] ?? 0) + 1
-        if (outcome === 'OUT' && !robbed && rng.next() < errorChance(effectiveFielding(fielder, ballAt as Exclude<Position, 'P'>)) * (input.env?.err ?? 1)) outcome = 'E'
-      }
+    if (ballAt && handler && (outcome === 'OUT' || outcome === 'E')) {
+      fielder = handler
+      this.fieldingChances[fielder.id] = (this.fieldingChances[fielder.id] ?? 0) + 1
+      if (outcome === 'OUT' && !robbed && rng.next() < errorChance(effectiveFielding(fielder, ballAt as Exclude<Position, 'P'>)) * (input.env?.err ?? 1)) outcome = 'E'
     }
-    return { outcome, fielder }
+    if (ballAt && handler) { // 수비 기록: 기회, 기대 아웃, 실책(아웃은 주자 처리 뒤 풋아웃·보살과 함께 센다)
+      const l = this.fld(handler, ballAt)
+      l.opp++; l.xo += xo
+      if (outcome === 'E') l.e++
+      else if (outcome === 'OUT') l.out++
+    }
+    return { outcome, fielder, handler, at: ballAt }
   }
 
   /** 타석 결과를 주자·기록에 반영한다 */
   applyOutcome(outcome: PaOutcome, pa: PaCtx): void {
-    const { f, bases } = this.h, { batter, line, pline, res, hitAndRun, b3, p3, fielder } = pa
+    const { f, bases } = this.h, { batter, line, pline, res, hitAndRun, b3, p3, fielder, handler, at } = pa
     const { rng, charged } = this, score = (r: Player, bt: Player | null) => this.score(r, bt)
     switch (outcome) {
       case 'K': {
         line.ab++; line.k++; pline.k++; this.recordOut()
+        { const c = this.playerAt('C'); if (c) this.fld(c, 'C').po++ } // 삼진은 포수의 풋아웃
         if (hitAndRun && this.h.outs < 3 && bases[0]) {
           const runner = bases[0]; bases[0] = null
-          if (this.stealSuccess(runner)) { bases[1] = runner; this.bl(runner).sb++ } else { this.bl(runner).cs++; this.recordOut() }
+          if (this.stealSuccess(runner)) { bases[1] = runner; this.bl(runner).sb++ } else { this.bl(runner).cs++; this.recordOut(); this.creditCaughtStealing(0, runner) }
         }
         break
       }
@@ -723,7 +777,7 @@ class GameSim {
         if (r3) score(r3, batter)
         if (r2) score(r2, batter)
         if (r1) {
-          const go = hitAndRun ? 'go' : this.extra(0.45, r1, this.outfielder())
+          const go = hitAndRun ? 'go' : this.extra(0.45, r1, handler, 'home', this.advZone(res.zone, 'double'))
           if (go === 'go') score(r1, batter); else if (go === 'stay') bases[2] = r1; else this.recordOut()
         }
         bases[1] = batter
@@ -734,14 +788,14 @@ class GameSim {
         line.ab++; line.h++; pline.h++
         const [r1, r2, r3] = bases
         bases.fill(null)
-        const of = this.outfielder()
+        const zf = this.advZone(res.zone, 'single') // 공을 잡아 던지는 야수는 그 구역을 맡은 야수
         if (r3) score(r3, batter)
         if (r2) {
-          const go = this.extra(0.62, r2, of)
+          const go = this.extra(0.62, r2, handler, 'home', zf)
           if (go === 'go') score(r2, batter); else if (go === 'stay') bases[2] = r2; else this.recordOut()
         }
         if (r1 && this.h.outs < 3) { // 앞 주자가 세 번째 아웃이면 끝
-          const go = bases[2] ? 'stay' : hitAndRun ? 'go' : this.extra(0.3, r1, of)
+          const go = bases[2] ? 'stay' : hitAndRun ? 'go' : this.extra(0.3, r1, handler, 'third', zf)
           if (go === 'go') bases[2] = r1; else if (go === 'stay') bases[1] = r1; else this.recordOut()
         }
         bases[0] = batter
@@ -761,8 +815,8 @@ class GameSim {
       case 'OUT': {
         const before = this.h.outs
         if (res.bbType === 'FB' && bases[2] && before < 2 &&
-          rng.next() < clamp((0.7 + (bases[2].bat.speed - 50) * 0.004 - this.armOf(this.outfielder()) * 0.005) * (b3?.sacFly ?? 1), 0, 0.98)) {
-          line.sf++; this.recordOut()
+          rng.next() < clamp((0.7 + (bases[2].bat.speed - 50) * 0.004 - this.armOf(handler) * 0.005) * (b3?.sacFly ?? 1), 0, 0.98)) {
+          line.sf++; this.recordOut(); this.creditOut(res.bbType, handler, at)
           const r3 = bases[2]; bases[2] = null
           score(r3, batter)
           break
@@ -773,7 +827,7 @@ class GameSim {
           const turn = 1 + keystone.reduce((a, p) => a + this.armOf(p), 0) / (keystone.length || 1) * 0.006
           const dpP = 0.6 * turn * s2Mod(batter, 'dp') * (b3?.dp ?? 1) * (p3?.dp ?? 1) * (1 - (batter.bat.speed - 50) * 0.006)
           if (rng.next() < dpP) {
-            bases[0] = null; this.recordOut(2); bump(line, 'gidp')
+            bases[0] = null; this.recordOut(2); bump(line, 'gidp'); this.creditOut(res.bbType, handler, at, true)
             if (this.h.outs < 3) {
               if (bases[2]) { const r3 = bases[2]; bases[2] = null; score(r3, null) }
               if (bases[1]) { bases[2] = bases[1]; bases[1] = null }
@@ -781,7 +835,7 @@ class GameSim {
             break
           }
         }
-        this.recordOut()
+        this.recordOut(); this.creditOut(res.bbType, handler, at)
         if (this.h.outs < 3 && res.bbType === 'GB') {
           const moved = advanceOnGroundOut(bases, rng, r => adv(0.5, r, b3?.advance ?? 1))
           bases.splice(0, 3, ...moved.bases)
@@ -789,7 +843,7 @@ class GameSim {
         }
         // 뜬공 태그업: 2루 주자 3루 진루
         if (this.h.outs < 3 && res.bbType === 'FB' && bases[1] && !bases[2]) {
-          const go = this.extra(0.3, bases[1], this.outfielder())
+          const go = this.extra(0.3, bases[1], handler, 'third')
           if (go === 'go') bases[2] = bases[1]
           if (go !== 'stay') bases[1] = null
           if (go === 'out') this.recordOut()
@@ -811,9 +865,11 @@ class GameSim {
     const key = `${f.pitcher.id}|${batter.id}`
     const timesFaced = (this.faced.get(key) ?? 0) + 1
     this.faced.set(key, timesFaced)
-    const defense = f.order.map((p, i) => effectiveFielding(p, f.positions[i])).filter((_, i) => f.positions[i] !== 'DH')
+    const fielders: Partial<Record<FieldPosition, number>> = {}
+    f.order.forEach((p, i) => { const pos = f.positions[i]; if (pos !== 'DH') fielders[pos as FieldPosition] = effectiveFielding(p, pos) })
+    const defense = Object.values(fielders) as number[]
     const paCtx = {
-      batter, pitcher: f.pitcher, defenseFielding: defense.reduce((a, x) => a + x, 0) / defense.length,
+      batter, pitcher: f.pitcher, defenseFielding: defense.reduce((a, x) => a + x, 0) / defense.length, fielders,
       weather: input.weather, clutch, timesFaced, guessTarget: this.guess.get(batter.id) ?? null, postseason: input.postseason, env: input.env,
       batterBoost: (input.boost?.id === batter.id ? input.boost.amount : 0) + (clutch ? pressureDelta(input.pressure?.[batter.id]) : 0),
       pitcherBoost: (input.boost?.id === f.pitcher.id ? input.boost.amount : 0) - this.tired(f) - this.worn(f.pitcher) + (clutch ? pressureDelta(input.pressure?.[f.pitcher.id]) : 0),
@@ -838,8 +894,9 @@ class GameSim {
     const b3 = clutch ? BATTER_STYLES.s3[batter.batStyles.s3].clutch : undefined
     const p3 = clutch ? PITCHER_STYLES.s3[f.pitcher.pitchStyles!.s3].clutch : undefined
 
-    const { outcome, fielder } = this.fieldBall(res)
-    this.applyOutcome(outcome, { batter, line, pline, res, hitAndRun, b3, p3, fielder })
+    const xo = res.zone && res.bbType && res.quality ? expectedOut(paCtx, styleMods(paCtx), res.bbType, res.quality, res.zone) * (1 - errorChance(50) * (input.env?.err ?? 1)) : 0
+    const { outcome, fielder, handler, at } = this.fieldBall(res, xo)
+    this.applyOutcome(outcome, { batter, line, pline, res, hitAndRun, b3, p3, fielder, handler, at })
     for (const [l, lefty] of [[line, leftArm], [pline, leftBat]] as const) {
       const ab = line.ab - ab0, h = line.h - h0
       if (risp) { bump(l, 'rab', ab); bump(l, 'rh', h) }
@@ -847,7 +904,7 @@ class GameSim {
     }
     if (rec) {
       const x = res.bbType && res.quality ? expectedContact(paCtx, styleMods(paCtx), res.bbType, res.quality) : undefined
-      this.paLog.push({ batterId: batter.id, pitcherId: f.pitcher.id, o: res.outcome, ...(x && { x }), risp, on: onBase, rbi: line.rbi - rbi0 })
+      this.paLog.push({ batterId: batter.id, pitcherId: f.pitcher.id, o: res.outcome, ...(res.bbType && { bt: res.bbType }), ...(res.quality && { q: res.quality }), ...(res.zone && { z: res.zone, dr: res.dir }), ...(x && { x }), risp, on: onBase, rbi: line.rbi - rbi0 })
     }
     bump(pline, 'dfs', paCtx.defenseFielding - 50)
     this.injuries(batter, idx, res.pitches)
@@ -910,7 +967,7 @@ class GameSim {
     }
     if (this.halted !== 'suspended') { this.decide(home, away); this.decide(away, home) }
     const halted = this.halted
-    return { homeRuns: home.runs, awayRuns: away.runs, innings: this.inning, batting: this.batting, pitching: this.pitching, fieldingChances: this.fieldingChances,
+    return { homeRuns: home.runs, awayRuns: away.runs, innings: this.inning, batting: this.batting, pitching: this.pitching, fieldingChances: this.fieldingChances, fielding: this.fielding,
       great: this.great, walkOff: this.walkOffKind, ...(halted && { halted }), ...(this.pitchLog.length && { pitchLog: this.pitchLog }), ...(this.paLog.length && { paLog: this.paLog }), winnerId: this.winner, loserId: this.loser }
   }
 }
