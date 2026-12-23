@@ -1,16 +1,19 @@
 import { createRng, hashSeed } from '../sim/rng'
-import { PITCH_INFO, PITCH_TYPES, REPERTOIRE_SIZE, repertoireOf, repertoireProblem, type PitchType, type Repertoire } from '../sim/repertoire'
+import { PITCH_INFO, PITCH_TYPES, REPERTOIRE_SIZE, repertoireOf, repertoireProblem, type PitchFamily, type PitchType, type Repertoire } from '../sim/repertoire'
 import { capPraise } from './perf'
 import { fromRole } from './news'
 import { LEVEL_MEAN } from './generate'
 import { LEARN_BASE, LEARN_DONE, LEARN_MAX, LEARN_SIMILAR } from './rules'
 import { pitchLine, pitchTotal } from './pitch-stat'
+import { coachOf, type Era } from './staff'
 import { adjustTrust, remember } from '../npc/state'
 import { addNews, type World } from './world'
 
 /** 코치가 권하는 구종 습득·포기. why는 권하는 이유(화면에 그대로 보인다) */
 export type PitchOffer = { kind: 'learn' | 'drop'; pitch: PitchType; why: string }
 
+const LIKES: Record<Era, PitchFamily> = { classic: 'fastball', specialist: 'breaking', analytic: 'offspeed' }
+const LIKE_BONUS = 3
 const nameOf = (t: PitchType) => PITCH_INFO[t].nameKo
 /** 구종의 위력 점수: 그 구종의 능력치 배합으로 본 투수의 수준 */
 const fit = (p: { pitch: Record<string, number> | null }, t: PitchType): number => {
@@ -58,10 +61,12 @@ export function pitchCandidate(world: World): PitchOffer | null {
 
   // 습득: 자리가 있고 동시에 익히는 구종이 2개 미만이며, 능력치가 잘 맞는 구종
   if (have.length < hi && learning.length < LEARN_MAX) {
+    // 코치의 지도 방식이 어느 계열을 먼저 권하는지만 바꾼다(권할 만한 기준은 그대로): 고전은 패스트볼, 전문은 브레이킹, 분석은 오프스피드
+    const like = LIKES[coachOf(world, world.me.teamId).style.pitching]
     const pool = PITCH_TYPES.filter(t => rep[t] === undefined)
-      .map(t => ({ t, v: fit(p as never, t) })).sort((a, b) => b.v - a.v || PITCH_TYPES.indexOf(a.t) - PITCH_TYPES.indexOf(b.t))
-    const best = pool[0]
-    if (best && best.v >= LEVEL_MEAN[world.me.level] + 3) return { kind: 'learn', pitch: best.t, why: `${nameOf(best.t)}: 지금 능력치라면 이 구종이 잘 맞습니다(위력 ${Math.round(best.v)})` }
+      .map(t => ({ t, v: fit(p as never, t) })).sort((a, b) => (b.v + (PITCH_INFO[b.t].family === like ? LIKE_BONUS : 0)) - (a.v + (PITCH_INFO[a.t].family === like ? LIKE_BONUS : 0)) || PITCH_TYPES.indexOf(a.t) - PITCH_TYPES.indexOf(b.t))
+    const best = pool.find(x => x.v >= LEVEL_MEAN[world.me.level] + 3)
+    if (best) return { kind: 'learn', pitch: best.t, why: `${nameOf(best.t)}: 지금 능력치라면 이 구종이 잘 맞습니다(위력 ${Math.round(best.v)})` }
   }
   return null
 }

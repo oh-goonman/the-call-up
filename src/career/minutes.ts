@@ -68,13 +68,19 @@ function data(id: AgendaId, r: Ruling): string {
   }
 }
 
+/** 코치가 낸 의견의 방향(체력 관리·육성 방향 안건): 훈련 강도와 육성 철학이 드러난다 */
+const COACH_LEAN: Partial<Record<AgendaId, Record<string, string>>> = {
+  fatigue: { hard: '현재 강도를 유지하는 쪽', soft: '강도를 낮추는 쪽' },
+  develop: { youth: '유망주 중심', veteran: '기존 선수 중심' },
+}
+
 /** 한 달 회의의 회의록. 해당 없는 안건은 접어 한 줄로 묶는다 */
 export function minutesOf(rulings: Rulings): { lines: string[]; groups: NewsGroup[] } {
   const live = AGENDAS.filter(id => rulings[id].state !== 'none'), idle = AGENDAS.filter(id => rulings[id].state === 'none')
   const groups = live.map(id => {
     const r = rulings[id], by = ROLES_OF(r.by)
     return { head: AGENDA_KO[id], lines: [`결정: ${BY_KO[r.by]} — ${result(id, r)}`, `분석팀 자료 · ${data(id, r)}`,
-      ...(Object.keys(ROLE_KO) as Role[]).map(role => `${ROLE_KO[role]} · ${TOPIC[id][role]}${by.includes(role) ? ' (결정)' : ''}`)] }
+      ...(Object.keys(ROLE_KO) as Role[]).map(role => `${ROLE_KO[role]} · ${TOPIC[id][role]}${role === 'coach' && r.arg && COACH_LEAN[id]?.[r.arg] ? ` — ${COACH_LEAN[id]![r.arg]}` : ''}${by.includes(role) ? ' (결정)' : ''}`)] }
   })
   return { lines: idle.length ? [`해당 없음: ${idle.map(id => AGENDA_KO[id]).join(', ')}`] : [], groups }
 }
