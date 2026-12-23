@@ -2,8 +2,8 @@ import type { Position } from '../sim/types'
 import type { Rulings } from './meeting'
 import type { World } from './world'
 
-/** 구단의 현재 방침. 올 시즌에 낸 것만 유효하다(비시즌은 마지막 회의의 방침이 이어진다) */
-export const activePolicy = (world: World, teamId: string): Rulings | undefined => { const p = world.policy?.[teamId]; return p && p.year === world.year ? p.rulings : undefined }
+/** 구단의 현재 방침. 올해 낸 것이 유효하고, 겨울 회의 방침은 다음 시즌 첫 월간 회의까지 이어진다 */
+export const activePolicy = (world: World, teamId: string): Rulings | undefined => { const p = world.policy?.[teamId]; return p && (p.year === world.year || (p.winter && p.year + 1 === world.year)) ? p.rulings : undefined }   // 겨울 방침은 다음 시즌 첫 월간 회의까지 이어진다
 /** AI 구단에 방침 효과를 연결하는 스위치(리그 평균 측정용) */
 export const AI_EFFECT = { on: true }
 
