@@ -34,6 +34,7 @@ import type { IntlRecord, IntlState } from './intl/tournament'
 import { fixNumbers } from './numbers'
 import { buildSchedule, type ScheduleDay, type ScheduledGame } from './schedule'
 import type { Front, Manager, ManagerStyle } from './staff'
+import type { Policy } from './meeting'
 
 export const SAVE_VERSION = 10
 export type ClubKey = string
@@ -93,7 +94,7 @@ export type NewsGroup = { head: string; lines: string[] }
 /** days는 실제로 결장한 일수, il은 올랐던 부상자 명단의 일수, open은 아직 낫지 않음 */
 export type InjuryRecord = { year: number; dayIndex: number; name: string; days: number; il?: number; open?: true | boolean }
 export type NewsItem = {
-  year: number; dayIndex: number; week?: number; weekday?: number; text: string; kind?: 'transfer' | 'media' | 'mine' | 'office'
+  year: number; dayIndex: number; week?: number; weekday?: number; text: string; kind?: 'transfer' | 'media' | 'mine' | 'office' | 'club'
   read?: true; turning?: true; by?: { name: string; team: string }
   title?: string; lines?: string[]; groups?: NewsGroup[]
   from?: NpcRole                  // 글쓴이 역할(없으면 구단 공식 계정)
@@ -264,6 +265,7 @@ export type World = {
   prev?: Record<string, number>            // 지난 시즌 성적 점수
   order?: Record<ClubKey, { year: number; day: number; ids: string[] }>   // 클럽별 이번 주 타순(1~9번 선수 id)
   pen?: Record<ClubKey, PenState>          // 클럽별 불펜 보직(예전 저장에는 없고 시즌 첫날에 채운다)
+  policy?: Record<string, Policy>          // 구단별 월간 회의 방침(30일 유효)
   fronts?: Record<string, Front>             // 구단별 프런트 성향(처음 부를 때 만든다)
   managers?: Record<string, Manager>       // 구단별 감독 성향
   managerPool?: { name: string; style: ManagerStyle; year: number; from: string }[]   // 경질돼 새 팀을 기다리는 감독들(후보 풀)

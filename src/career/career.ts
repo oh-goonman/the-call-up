@@ -45,6 +45,7 @@ import { coachTalks, longSlump, managerTalks, mediaTalks, openTalks, penTalk } f
 import { rehabDown, withRehab } from './rehab'
 import { ensurePen } from './pen'
 import { adjustForStarter } from './platoon-order'
+import { holdMeetings } from './meeting'
 import { reviewManagers } from './manager-review'
 import { moveOf } from './front-move'
 import { AGENT_EXTEND_DAY, AUTO_REST_FATIGUE, CBT_HARD_OVER_K, DRAFT_LOTTERY_PICKS, CBT_THRESHOLD_K, GM_INTERVAL_DAYS, IL_LONG_DAYS, POSITION_KO, SEPTEMBER } from './rules'
@@ -196,7 +197,7 @@ export function seasonDayStart(world: World, note: Note, events: CareerEvent[]):
   const me = world.me
   let halfTime = false, allStar: MyGameReport | null = null
   ensurePen(world) // 불펜 보직은 매주 첫날에 다시 정한다
-  if (world.dayIndex > 0 && dateOfDay(world.dayIndex).dom === 1) reviewManagers(world, 'month', note, events) // 프런트의 월간 감독 평가
+  if (world.dayIndex > 0 && dateOfDay(world.dayIndex).dom === 1) { reviewManagers(world, 'month', note, events); holdMeetings(world) } // 프런트의 월간 감독 평가, 4자 회의
   if (me.strategy === 'extend' && world.dayIndex >= AGENT_EXTEND_DAY && requestExtension(world).ok) note('offer', '에이전트가 구단에 연장 계약을 요청했습니다')
   const kind = world.schedule[world.dayIndex]?.kind
   if (world.schedule[world.dayIndex + 1]?.kind === 'allstar') {

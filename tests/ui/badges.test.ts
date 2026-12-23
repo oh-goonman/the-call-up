@@ -11,9 +11,9 @@ test('새 소식 수를 탭별로 세고, 본 탭의 것만 지운다', () => {
   expect(unread(w)).toEqual({ inbox: 0, day: 0 })
   addNews(w, '이적', 'transfer'); addNews(w, '재계약', 'transfer', true); addNews(w, '부상', 'mine'); addNews(w, '통보', 'office'); addNews(w, '호수비를 펼쳤습니다')
   expect(unread(w)).toEqual({ inbox: 3, day: 0 }) // 탭이 없는 소식은 세지 않는다
-  expect(unreadTabs(w)).toEqual({ market: 2, office: 1 })
+  expect(unreadTabs(w)).toEqual({ market: 2, office: 1, club: 0 })
   expect(markRead(w, 'inbox', 'market')).toBe(true)
-  expect(unreadTabs(w)).toEqual({ market: 0, office: 1 })
+  expect(unreadTabs(w)).toEqual({ market: 0, office: 1, club: 0 })
   expect(unread(w).inbox).toBe(1)
   expect(markRead(w, 'inbox', 'market')).toBe(false)
   expect(markRead(w, 'market', 'market')).toBe(false) // 이적시장 화면에는 소식이 없다

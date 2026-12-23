@@ -80,7 +80,7 @@ const coreOf = (world: World, teamId: string): { age: number; reliance: number }
   return { age: core.reduce((s, p) => s + p.age, 0) / Math.max(1, core.length), reliance: core.filter(p => p.age <= 25).length / Math.max(1, core.length) }
 }
 
-function metricsOf(world: World, teamId: string, expect: number, playoff: boolean): ShiftMetrics {
+export function metricsOf(world: World, teamId: string, expect: number, playoff: boolean): ShiftMetrics {
   const fr = frontOf(world, teamId), mlb = world.clubs[clubKey(teamId, 'MLB')].map(id => world.players[id]), core = coreOf(world, teamId)
   const pay = payroll(world, teamId), budget = effectiveBudget(world, teamId) || 1, pct = mlbPct(world, teamId)
   const farm = LEVELS.filter(l => l !== 'MLB').flatMap(l => world.clubs[clubKey(teamId, l)].map(id => ({ p: world.players[id], l })))

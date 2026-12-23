@@ -1,0 +1,66 @@
+import { AGENDAS, holdMeetings, rule, type TeamState } from '../../src/career/meeting'
+import { clubKey } from '../../src/career/world'
+import { TEAMS } from '../../src/data/teams'
+import { newWorld } from './fixtures'
+
+const base: TeamState = { expect: 0.5, pct: 0.5, pyth: 0.5, recent: 0.5, runRank: 15, raRank: 15, batZ: 0, armZ: 0, weakPos: { pos: 'SS', gap: -1 },
+  coreAge: 28, young: 6, farm: 25, fatigue: 4, hurt: 0.03, payRatio: 0.9, room: 1000, style: 'data', games: 60 }
+const on = (s: Partial<TeamState>) => rule({ ...base, ...s })
+
+test('평범한 팀은 12개 안건이 모두 판정되고 대부분 해당 없음이다', () => {
+  const r = on({})
+  expect(Object.keys(r).sort()).toEqual([...AGENDAS].sort())
+  for (const id of ['slump', 'hot', 'balance', 'boost', 'tactics', 'develop', 'fatigue', 'finance', 'winNow', 'rebuild'] as const) expect(r[id].state).toBe('none')
+  expect(r.goal.policy).toBe('playoff')
+})
+test('부진과 호조는 동시에 켜지지 않고 원인으로 결정자가 정해진다', () => {
+  for (const recent of [0.1, 0.3, 0.5, 0.7, 0.9]) expect(on({ recent }).slump.state === 'none' || on({ recent }).hot.state === 'none').toBe(true)
+  expect(on({ recent: 0.3, expect: 0.45 }).slump).toMatchObject({ arg: 'roster', by: 'front' })
+  expect(on({ recent: 0.3, fatigue: 12 }).slump).toMatchObject({ arg: 'condition', by: 'manager+coach' })
+  expect(on({ recent: 0.3 }).slump).toMatchObject({ arg: 'tactics', by: 'manager' })
+  expect(on({ recent: 0.8, pct: 0.62, pyth: 0.53 }).hot).toMatchObject({ arg: 'luck', by: 'front' })
+  expect(on({ recent: 0.8, pct: 0.58, pyth: 0.58 }).hot).toMatchObject({ arg: 'skill', by: 'manager' })
+})
+test('윈나우와 리빌딩은 한쪽만 켜진다', () => {
+  expect(on({ style: 'winNow', expect: 0.57 }).winNow.state).toBe('on'); expect(on({ style: 'winNow', expect: 0.57 }).rebuild.state).toBe('none')
+  expect(on({ style: 'rebuild', expect: 0.43, pct: 0.4 }).rebuild.state).toBe('on'); expect(on({ style: 'rebuild', expect: 0.43, pct: 0.4 }).winNow.state).toBe('none')
+})
+test('투타 불균형·전력 보강·재정·체력 판정', () => {
+  expect(on({ runRank: 25, raRank: 5, batZ: -1 }).balance).toMatchObject({ arg: 'bats', by: 'front' })
+  expect(on({ runRank: 5, raRank: 20, armZ: 0.2 }).balance).toMatchObject({ arg: 'arms', by: 'manager' })
+  expect(on({ weakPos: { pos: 'C', gap: -8 } }).boost).toMatchObject({ state: 'need', arg: 'C' })
+  expect(on({ weakPos: { pos: 'C', gap: -8 }, room: -1 }).boost.state).toBe('none')
+  expect(on({ payRatio: 1.05 }).finance.policy).toBe('tighten'); expect(on({ payRatio: 0.7 }).finance.policy).toBe('expand')
+  expect(on({ fatigue: 10 }).fatigue.by).toBe('manager+coach')
+})
+test('월간 회의는 30개 구단의 방침을 남기고 다음 달에는 지난 회의 이후만 잰다', () => {
+  const w = newWorld(1)
+  for (const t of TEAMS) w.standings[clubKey(t.id, 'MLB')] = { w: 20, l: 20, rs: 180, ra: 180 }
+  holdMeetings(w)
+  expect(Object.keys(w.policy!)).toHaveLength(30)
+  const k = clubKey(w.me.teamId, 'MLB'); w.standings[k] = { w: 20 + 3, l: 20 + 17, rs: 200, ra: 260 }
+  holdMeetings(w)
+  expect(w.policy![w.me.teamId].snap).toMatchObject({ w: 23, l: 37 })
+  expect(w.policy![w.me.teamId].rulings.slump.state).not.toBe('none')
+})
+test('경기 전에는 회의가 없다', () => { const w = newWorld(1); holdMeetings(w); expect(w.policy).toEqual({}) })
+
+import { minutesOf } from '../../src/career/minutes'
+import { unreadTabs } from '../../src/ui/format'
+test('회의록은 해당 없는 안건을 한 줄로 묶고 결정자·주제·구간만 남긴다', () => {
+  const r = rule({ ...base, recent: 0.3, expect: 0.45, runRank: 25, raRank: 5, batZ: -1, payRatio: 1.1 })
+  const m = minutesOf(r), text = [...m.lines, ...m.groups.flatMap(g => [g.head, ...g.lines])].join('\n')
+  expect(m.groups.map(g => g.head)).toEqual(expect.arrayContaining(['시즌 목표', '팀 전체 부진', '투타 불균형', '재정 조정']))
+  expect(m.lines[0]).toMatch(/^해당 없음: .*팀 전체 호조/)
+  const slump = m.groups.find(g => g.head === '팀 전체 부진')!
+  expect(slump.lines[0]).toBe('결정: 프런트 — 전력 보강을 검토합니다')
+  expect(slump.lines.filter(l => l.endsWith('(결정)'))).toEqual(['프런트 · 전력 보강 검토 (결정)'])
+  expect(text).not.toMatch(/\d{2,}/)   // 수치(점수·금액)는 남기지 않는다
+})
+test('내 구단 회의록만 소식함 구단 탭에 올라간다', () => {
+  const w = newWorld(1)
+  for (const t of TEAMS) w.standings[clubKey(t.id, 'MLB')] = { w: 20, l: 20, rs: 180, ra: 180 }
+  holdMeetings(w)
+  expect(w.news.filter(n => n.kind === 'club')).toHaveLength(1)
+  expect(unreadTabs(w).club).toBe(1)
+})
