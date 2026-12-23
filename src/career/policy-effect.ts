@@ -50,3 +50,11 @@ export function policyShift(world: World, id: RequestId, dir: Direction): { shif
 export function policyMerit(world: World, age: number, teamId: string | undefined): number {
   return teamId === world.me.teamId ? 0.5 * clamp(youthLean(world, age), -1, 1) : 0
 }
+
+/** 구단 방침이 이 선수에게 걸리는 방향을 한 문장으로(통보 근거용). 걸리지 않으면 null */
+export function policyFact(world: World): { text: string; side: 'up' | 'down' } | null {
+  const lean = youthLean(world, world.players[world.me.playerId].age)
+  if (!lean) return null
+  const youth = ['generation', 'rebuild', 'develop'].some(id => on(world, id as AgendaId))
+  return { text: youth ? '구단은 지금 젊은 선수의 기회를 늘리는 방침입니다.' : '구단은 지금 전력을 우선하는 방침입니다.', side: lean > 0 ? 'up' : 'down' }
+}
