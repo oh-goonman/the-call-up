@@ -34,6 +34,7 @@ import { asksFor } from '../../career/requests'
 import { openAsk } from '../ask-dialog'
 import { openDialog } from '../modal'
 import { formLevel } from '../format'
+import { pressLevel } from '../../career/pressure'
 import { seasonLine } from '../records'
 import { currentMonth, scheduleMonths, scheduleRows } from '../schedule'
 import { keysOf } from '../../util'
@@ -368,9 +369,9 @@ export function renderDay(ctx: Ctx): HTMLElement {
   // 상단 줄과 몸 상태·계약 표
   const row = (label: string, ...body: (Node | string)[]) => h('tr', {}, h('td', {}, label), h('td', {}, ...body))
   const rows = (...r: HTMLElement[]) => h('table', { className: 'kv' }, h('tbody', {}, ...r))
-  const form = formLevel(w)
+  const form = formLevel(w), press = pressLevel(w.status[me.id].press)
   const status = [
-    rows(row('피로', `${Math.round(b.fatigue)}/100`), row('경기력', h('span', { className: `form-chip ${form.tone}` }, form.label)),
+    rows(row('피로', `${Math.round(b.fatigue)}/100`), row('자신감', h('span', { className: `form-chip ${form.tone}` }, form.label)), row('부담감', h('span', { className: `form-chip ${press.tone}` }, press.label)),
       row('부상', b.injury ? `${b.injury} (${w.status[me.id].injury!.daysLeft}일 남음)` : '없음')),
   ]
   const contract = [

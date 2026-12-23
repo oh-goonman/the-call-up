@@ -26,6 +26,7 @@ import { fromRole, noteInto, postIl, postMoves, postSeasonResult, snapMlb, type 
 import { runGmCheck } from './gm-ai'
 import { growWeek } from './growth'
 import { tickForm } from './streak'
+import { tickPressure } from './pressure'
 import { settleWaivers } from './waivers'
 import { absDay } from './form'
 import { fixNumbers } from './numbers'
@@ -215,7 +216,7 @@ function playToday(world: World, free: boolean, plan: { call?: ManagerCall; mySi
   const me = world.me, player = () => world.players[me.playerId], status = () => world.status[me.playerId]
   const { call, mySide, mySide2 } = plan
   let report: DayReport | null = null
-  tickForm(world)
+  tickForm(world); tickPressure(world)
   world.today = world.dayIndex
   if (world.phase === 'season') {
     report = playDay(world, { call, mySide, mySide2 })

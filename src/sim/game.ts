@@ -8,6 +8,7 @@ import { BENCH, pinchScore } from './bench'
 import type { Weather } from './weather'
 import type { Env } from './env'
 import { clamp } from '../util'
+import { pressureDelta } from './pressure'
 import { keysOf } from '../util'
 
 /** 1루 주자가 타석마다 2루를 훔치려 들 확률. 주력이 double만큼 오를 때마다 두 배가 된다 */
@@ -24,7 +25,7 @@ export type TeamGameSide = {
   teamId: string; lineup: LineupSpot[]; bench: Player[]; startingPitcher: Player; bullpen: Player[]; plan: GamePlan
 }
 export type GameInput = {
-  home: TeamGameSide; away: TeamGameSide; weather: Weather; postseason: boolean; condition?: Record<string, number>; streak?: Record<string, number>
+  home: TeamGameSide; away: TeamGameSide; weather: Weather; postseason: boolean; condition?: Record<string, number>; streak?: Record<string, number>; pressure?: Record<string, number>   // pressure: 부담감(−5~5). 승부처에서만 능력치에 반영
   consec?: Record<string, number>            // 투수가 오늘 전까지 이어 던진 일수. 없으면 0
   starterScale?: number                      // 선발의 투구 수 상한 배수. 없으면 1(메이저)
   running?: { speed: number }   // 그 리그의 보통 능력치(도루·체력·어깨의 기준). 없으면 메이저
@@ -806,7 +807,8 @@ class GameSim {
     const paCtx = {
       batter, pitcher: f.pitcher, defenseFielding: defense.reduce((a, x) => a + x, 0) / defense.length,
       weather: input.weather, clutch, timesFaced, guessTarget: this.guess.get(batter.id) ?? null, postseason: input.postseason, env: input.env,
-      batterBoost: input.boost?.id === batter.id ? input.boost.amount : 0, pitcherBoost: (input.boost?.id === f.pitcher.id ? input.boost.amount : 0) - this.tired(f) - this.worn(f.pitcher),
+      batterBoost: (input.boost?.id === batter.id ? input.boost.amount : 0) + (clutch ? pressureDelta(input.pressure?.[batter.id]) : 0),
+      pitcherBoost: (input.boost?.id === f.pitcher.id ? input.boost.amount : 0) - this.tired(f) - this.worn(f.pitcher) + (clutch ? pressureDelta(input.pressure?.[f.pitcher.id]) : 0),
     }
     const rec: PitchRec[] | undefined = this.pitchMode && input.pitchLogFor && (input.pitchLogFor === batter.id || input.pitchLogFor === f.pitcher.id) ? [] : undefined
     let res: ReturnType<typeof resolvePa>

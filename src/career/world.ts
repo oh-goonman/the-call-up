@@ -54,7 +54,8 @@ export type PlayerStatus = {
   streak?: number
   practice: FieldPosition[]                // 연습 포지션
   adaptDays: number                        // 스타일 변경 적응 남은 일수
-  form?: number   // 타격감·투구감(−5~5, 0은 지운다)
+  press?: number   // 부담감(−5~5, 0은 지운다). 승부처에서만 능력치에서 깎인다. 메이저 구단 선수와 내 선수만 계산한다
+  form?: number   // 자신감(−5~5, 0은 지운다). 타격감·투구감을 이어받은 값이고 능력치에 그대로 더해진다
   returnDay?: number   // 부상에서 돌아온 날(absDay): 복귀 직후 며칠은 감독이 하위 타선에 둔다
   mlbSeasons: number
   mlbAb?: number; mlbOuts?: number             // 지난 시즌까지의 통산 MLB 타수·아웃(신인 자격)

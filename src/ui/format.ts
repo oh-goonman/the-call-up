@@ -493,7 +493,7 @@ export function nextAgentLine(tier: 0 | 1 | 2): string {
   return next ? `시장 가치가 ${formatSalary(next.minValueK)} 이상이면 다음 비시즌에 ${next.title} 에이전트가 맡습니다.` : '가장 높은 단계입니다.'
 }
 
-/** 경기력 다섯 단계와 칩 색. 폭과 남은 기간은 보여 주지 않는다. */
+/** 자신감 다섯 단계와 칩 색. 폭과 남은 기간은 보여 주지 않는다. */
 export function formLevel(world: World): { label: string; tone: 'best' | 'good' | 'normal' | 'bad' | 'worst' } {
   const d = streakOf(world.status[world.me.playerId])
   return d >= 4 ? { label: '최상', tone: 'best' } : d > 0 ? { label: '좋음', tone: 'good' } : d === 0 ? { label: '보통', tone: 'normal' }

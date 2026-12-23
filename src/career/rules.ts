@@ -342,7 +342,7 @@ export const AGENT_TIERS = [
 ] as const
 export const AGENT_FEE_PCT = 5
 export const MINOR_STARTER = 0.8  // 마이너 선발의 투구 수 상한 배수: 실제 트리플A 선발은 한 경기 평균 4.3이닝, 메이저는 5.25이닝(2024)
-/** 타격감·투구감. 경기 결과가 평소보다 좋으면 오르고 나쁘면 내린다. keep은 하루마다 남는 비율, gain은 기대보다 더 낸(덜 맞은) 1루타당 오르는 값 */
+/** 자신감(타격감·투구감). 경기 결과가 평소보다 좋으면 오르고 나쁘면 내린다. keep은 하루마다 남는 비율, gain은 기대보다 더 낸(덜 맞은) 1루타당 오르는 값 */
 export const FORM = {
   max: 5, minSample: 40,              // 평소 성적을 알 만큼의 타석·상대 타자
   show: 2,                            // 이만큼은 쌓여야 흐름으로 본다(작은 오르내림은 보통)

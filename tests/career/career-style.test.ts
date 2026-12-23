@@ -3,7 +3,7 @@ import { changeStyle } from '../../src/career/career'
 import { ruleDecisions } from '../../src/career/decisions'
 import { FORM } from '../../src/career/rules'
 import { easeSlump, tickForm, updateForm } from '../../src/career/streak'
-import { mentalOf } from '../../src/career/style'
+import { aiMentalStyle, mentalOf, MENTAL_STYLES } from '../../src/career/style'
 import { applyAction } from '../../src/career/training'
 import { emptyBat, emptyStat, type CareerStyle, type World } from '../../src/career/world'
 import { newWorld, nextWeek, pitcherInput } from './fixtures'
@@ -20,11 +20,11 @@ function hotDay(w: World, hit: number): number {
   return st(w).form!
 }
 
-test('멘탈이 없거나 옛 값이면 보정 없음, 남의 선수는 늘 없음', () => {
-  const none = { gain: 1, gainUp: 1, slump: 1, rest: 1 }
+test('멘탈이 없거나 옛 값이면 보정 없음, 남의 선수는 id에서 정한 멘탈', () => {
+  const none = { gain: 1, gainUp: 1, slump: 1, rest: 1, press: 1 }
   expect(mentalOf(styled(), styled().me.playerId)).toEqual(none)
   expect(mentalOf(styled('grinder' as CareerStyle), styled().me.playerId)).toEqual(none)
-  expect(mentalOf(styled('streaky'), 'someone-else')).toEqual(none)
+  expect(mentalOf(styled('streaky'), 'someone-else')).toEqual({ ...none, ...MENTAL_STYLES[aiMentalStyle('someone-else')] }) // 내 멘탈과 무관하다
 })
 
 test('감의 폭: 꾸준형 ×0.6, 기복형 ×1.4, 회복형은 오를 때만 ×0.9', () => {

@@ -8,6 +8,7 @@ import { overall } from './overall'
 import { GM_INTERVAL_DAYS } from './rules'
 import { processIL } from './roster'
 import { tickForm } from './streak'
+import { tickPressure } from './pressure'
 import { runTrades } from './trade'
 import { pruneEffects } from './training'
 import { settleWaivers } from './waivers'
@@ -43,7 +44,7 @@ export async function createCareer(input: { seed: number; me: MyPlayerInput; tea
 function leagueDay(world: World): void {
   const events: CareerEvent[] = [], note = noteInto(world, events)
   seasonDayStart(world, note, events)
-  tickForm(world)
+  tickForm(world); tickPressure(world)
   world.today = world.dayIndex
   playDay(world)
   if (world.dayIndex % 7 === 0) growWeek(world)
