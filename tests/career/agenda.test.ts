@@ -13,10 +13,9 @@ import { teamDisplayName, TEAMS } from '../../src/data/teams'
 import { npcOf } from '../../src/npc/state'
 import { fromJson, toJson } from '../../src/save'
 import { addRisk } from '../../src/career/medical'
-import { newWorld, pitcherInput, strongMe } from './fixtures'
+import { newWorld, pitcherInput, strongMe, REST } from './fixtures'
 
 const D = ruleDecisions
-const REST = { kind: 'rest' } as const
 const kinds = (w: World) => w.agenda!.items.map(i => i.kind)
 async function toDay(w: World, want: (b: ReturnType<typeof dayBrief>) => boolean): Promise<void> {
   for (let i = 0; i < 150; i++) {

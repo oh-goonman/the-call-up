@@ -1,13 +1,9 @@
 import { expect, test } from 'vitest'
 import { rosterProblems } from '../../src/career/roster'
 import { tradeMe } from '../../src/career/trade'
-import { clubKey, type World } from '../../src/career/world'
-import { newWorld } from './fixtures'
+import { clubKey } from '../../src/career/world'
+import { newWorld, setAllRatings } from './fixtures'
 
-const setAll = (w: World, id: string, v: number) => {
-  const p = w.players[id]
-  for (const r of [p.bat, p.pitch ?? {}] as Record<string, number>[]) for (const k of Object.keys(r)) r[k] = v
-}
 
 /** 상대 구단의 선수가 나보다 조금 낫다: 맞바꾸려면 내 구단이 값을 얹어야 한다. */
 function world(vs: number, veto: boolean) {
@@ -16,7 +12,7 @@ function world(vs: number, veto: boolean) {
   const y = mine === 'BOS' ? 'NYY' : 'BOS'
   const b = w.clubs[clubKey(y, w.me.level)].find(id => w.players[id].position !== 'P' && id !== me)!
   w.players[b].position = w.players[me].position
-  setAll(w, me, 50); setAll(w, b, vs); w.players[me].age = 30; w.players[b].age = 30
+  setAllRatings(w, me, 50); setAllRatings(w, b, vs); w.players[me].age = 30; w.players[b].age = 30
   w.status[me].contract = { salaryK: 3000, yearsLeft: 2, ...(veto && { noTrade: true }) }
   w.cash = { [mine]: 100000 } // 얹을 현금이 있어야 한다
   return { w, mine, y, me, b }

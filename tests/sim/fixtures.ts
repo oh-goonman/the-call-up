@@ -30,7 +30,7 @@ import { BASE_DIST, BATTER_STYLES, PITCHER_STYLES } from '../../src/sim/styles'
 import type { BatterStyles, PitcherStyles } from '../../src/sim/types'
 import { TEAMS } from '../../src/data/teams'
 
-export type LeagueStats = { obp: number; slg: number; bbRate: number; hrRate: number; avg: number; runsPerTeamGame: number; kRate: number; babip: number; sbPerTeamGame: number; sbSuccess: number }
+type LeagueStats = { obp: number; slg: number; bbRate: number; hrRate: number; avg: number; runsPerTeamGame: number; kRate: number; babip: number; sbPerTeamGame: number; sbSuccess: number }
 
 export function runLeague(rng: Rng, games: number): LeagueStats {
   const sides = TEAMS.map(t => makeSide(rng, t.id, { mean: 50 }))

@@ -52,3 +52,17 @@ export async function nextWeek(w: World, d: Decisions): Promise<CareerEvent[]> {
 /** 레벨별 클럽 정원과 그중 투수 */
 export const clubSize = (level: keyof typeof EXTRA_SLOTS): number => HITTER_SLOTS.length + PITCHER_COUNT + EXTRA_SLOTS[level].hit + EXTRA_SLOTS[level].pit
 export const clubPitchers = (level: keyof typeof EXTRA_SLOTS): number => PITCHER_COUNT + EXTRA_SLOTS[level].pit
+
+/** 선수의 능력치를 모두 v로(타격·투구 양쪽) */
+export function setAllRatings(w: World, id: string, v: number): void {
+  const p = w.players[id]
+  for (const r of [p.bat, p.pitch ?? {}] as Record<string, number>[]) for (const k of Object.keys(r)) r[k] = v
+}
+/** 선수의 능력치를 포지션에 맞는 쪽(투수는 투구, 야수는 타격)만 v로 */
+export function setRatings(w: World, id: string, v: number): void {
+  const p = w.players[id], o = (p.position === 'P' ? p.pitch : p.bat) as unknown as Record<string, number>
+  for (const k of Object.keys(o)) o[k] = v
+}
+
+/** 하루를 쉬는 행동 */
+export const REST = { kind: 'rest' } as const

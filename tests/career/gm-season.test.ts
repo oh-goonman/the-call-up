@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { newWorld, nextWeek } from './fixtures'
+import { newWorld, nextWeek, REST } from './fixtures'
 import { clubKey, type World } from '../../src/career/world'
 import { rosterProblems } from '../../src/career/roster'
 import { runTrades } from '../../src/career/trade'
@@ -13,7 +13,6 @@ import { ruleDecisions } from '../../src/career/decisions'
 import { FRONT_PROSPECT } from '../../src/career/front-prospect'
 for (const p of Object.values(FRONT_PROSPECT)) Object.assign(p, { prospect: 1, protect: 0, lean: 0 })
 
-const rest = { kind: 'rest' } as const
 const orgs = (w: World) => TEAMS.map(t => LEVELS.flatMap(l => w.clubs[clubKey(t.id, l)]).sort().join(','))
 const aiMlb = (w: World) => w.clubs[clubKey(TEAMS.find(t => t.id !== w.me.teamId)!.id, 'MLB')].filter(id => id !== w.me.playerId && w.status[id].il === null)[0]
 
@@ -22,7 +21,7 @@ test('구단 운영 AI 한 시즌: DFA 발생·웨이버 7일 이내 결판, 마
   const dfaIds = new Set<string>()
   let deadlineChecked = false, early = orgs(w), tradedEarly = false
   for (let day = 1; w.phase !== 'offseason' && day < 600; day++) {
-    await stepDay(w, rest, ruleDecisions, { fast: true })
+    await stepDay(w, REST, ruleDecisions, { fast: true })
     for (const x of w.waivers) dfaIds.add(x.id)
     expect(w.waivers.every(x => w.dayIndex - x.sinceDay < DFA_DAYS + 1)).toBe(true)
     if (w.phase === 'season') {
@@ -75,7 +74,7 @@ test('구단 운영 AI 한 시즌: DFA 발생·웨이버 7일 이내 결판, 마
 
 test('웨이버 대기 중 저장·불러오기: 이후 진행이 원본과 같다', async () => {
   const w = newWorld(2)
-  for (let i = 0; i < 3; i++) await stepDay(w, rest, ruleDecisions, { fast: true })
+  for (let i = 0; i < 3; i++) await stepDay(w, REST, ruleDecisions, { fast: true })
   const id = aiMlb(w)
   dfa(w, TEAMS.find(t => w.clubs[clubKey(t.id, 'MLB')].includes(id))!.id, id)
   const r = fromJson(toJson(w))
@@ -84,8 +83,8 @@ test('웨이버 대기 중 저장·불러오기: 이후 진행이 원본과 같�
   const b = r.world
   expect(b.waivers).toEqual(w.waivers)
   for (let i = 0; i < DFA_DAYS + 6; i++) {
-    await stepDay(w, rest, ruleDecisions, { fast: true })
-    await stepDay(b, rest, ruleDecisions, { fast: true })
+    await stepDay(w, REST, ruleDecisions, { fast: true })
+    await stepDay(b, REST, ruleDecisions, { fast: true })
     expect(b.waivers).toEqual(w.waivers)
     expect(b.forty).toEqual(w.forty)
     expect(orgs(b)).toEqual(orgs(w))

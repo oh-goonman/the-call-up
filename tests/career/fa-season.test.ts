@@ -1,5 +1,5 @@
 import { expect, test, vi } from 'vitest'
-import { newWorld, nextWeek } from './fixtures'
+import { newWorld, nextWeek, REST } from './fixtures'
 import { clubKey, type World } from '../../src/career/world'
 import { addToForty, rosterProblems } from '../../src/career/roster'
 import { stepDay } from '../../src/career/career'
@@ -26,12 +26,11 @@ vi.mock('../../src/career/gm-ai', async orig => {
   }
 })
 
-const rest = { kind: 'rest' } as const
 const snap = (w: World) => JSON.stringify([w.freeAgents, w.forty, Object.values(w.status).map(s => s.contract)])
 
 async function playSeason(w: World) {
   for (let day = 1; w.phase !== 'offseason' && day < 700; day++) {
-    await stepDay(w, rest, ruleDecisions, { fast: true })
+    await stepDay(w, REST, ruleDecisions, { fast: true })
     if (day % 30 === 0) expect(rosterProblems(w)).toEqual([])
   }
   expect(w.phase).toBe('offseason')

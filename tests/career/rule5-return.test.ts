@@ -13,7 +13,7 @@ import { canTradeMe, runTrades, tradeMe } from '../../src/career/trade'
 import { claimants } from '../../src/career/waivers'
 import { clubKey, clubOf, type World } from '../../src/career/world'
 import { LEVELS, teamDisplayName, TEAMS, type Level } from '../../src/data/teams'
-import { newWorld, playedLog } from './fixtures'
+import { newWorld, playedLog, setRatings } from './fixtures'
 import { FRONT_PROSPECT } from '../../src/career/front-prospect'
 import { FRONT_MOVE } from '../../src/career/front-move'
 for (const p of Object.values(FRONT_MOVE)) Object.assign(p, { swap: 1, dfa: 1, games: 1, mlb: 1, idle: 1, promote: 0, patience: 0, protect: 0 })
@@ -23,7 +23,6 @@ const ov = (w: World, id: string) => overall(w.players[id])
 const club = (w: World, t: string, lv: Level) => w.clubs[clubKey(t, lv)]
 const kinds = (w: World) => Object.fromEntries(Object.entries(w.clubs).map(([k, ids]) =>
   [k, [ids.length, ids.filter(id => w.players[id].position === 'P').length]]))
-const setAll = (w: World, id: string, v: number) => { const p = w.players[id]; const o = (p.position === 'P' ? p.pitch : p.bat) as unknown as Record<string, number>; for (const k of Object.keys(o)) o[k] = v }
 const noneEligible = (w: World) => { for (const s of Object.values(w.status)) s.proSeasons = 0 }
 const makeStar = (w: World, id: string, like: string) => {
   Object.assign(w.players[id], structuredClone(w.players[like]), { id, age: 24 })
@@ -44,7 +43,7 @@ function picked(mine = false) {
 
 test('returnRule5: 원소속 AAA로 돌아가고 인원 구성과 명단 규칙이 유지된다', () => {
   const { w, id, from, to } = picked()
-  setAll(w, id, 1) // 다른 구단이 웨이버로 데려가지 않게
+  setRatings(w, id, 1) // 다른 구단이 웨이버로 데려가지 않게
   const before = kinds(w)
   expect(returnRule5(w, id)).toBe(true)
   expect(club(w, from, 'AAA')).toContain(id)
@@ -61,7 +60,7 @@ test('returnRule5: 바꿀 상대가 없으면 false, 상태 불변', () => {
   const b = picked()
   b.w.waivers = club(b.w, b.from, 'AAA').map(id => ({ id, teamId: b.from, sinceDay: 0 }))
   for (const { w, id } of [a, b]) {
-    setAll(w, id, 1)
+    setRatings(w, id, 1)
     const before = structuredClone(w)
     expect(returnRule5(w, id)).toBe(false)
     expect(w).toEqual(before)
@@ -71,7 +70,7 @@ test('returnRule5: 바꿀 상대가 없으면 false, 상태 불변', () => {
 test('강등 불가 사유는 rule5, 프런트 강등은 원소속 반환', () => {
   const { w, id, from } = picked(true)
   expect(canSendDown(w, id)).toEqual({ ok: false, reason: 'rule5' })
-  setAll(w, id, 1)
+  setRatings(w, id, 1)
   const notes: [string, string][] = []
   playedLog(w, 20)
   applyFront(w, 'demote', 'x', (k, t) => notes.push([k, t]))
@@ -84,9 +83,9 @@ test('강등 불가 사유는 rule5, 프런트 강등은 원소속 반환', () =
 test('GM 점검: RULE5_MARGIN만큼 더 나아야 반환한다', () => {
   for (const extra of [-1, 0]) {
     const { w, id, from, to } = picked()
-    setAll(w, id, 40)
-    for (const x of club(w, to, 'AAA')) setAll(w, x, 20)
-    setAll(w, club(w, to, 'AAA').find(x => w.players[x].position === w.players[id].position)!, 40 + GM_SWAP_MARGIN + RULE5_MARGIN + extra)
+    setRatings(w, id, 40)
+    for (const x of club(w, to, 'AAA')) setRatings(w, x, 20)
+    setRatings(w, club(w, to, 'AAA').find(x => w.players[x].position === w.players[id].position)!, 40 + GM_SWAP_MARGIN + RULE5_MARGIN + extra)
     runGmCheck(w)
     expect(club(w, extra ? to : from, extra ? 'MLB' : 'AAA')).toContain(id)
     expect(rosterProblems(w)).toEqual([])
@@ -95,7 +94,7 @@ test('GM 점검: RULE5_MARGIN만큼 더 나아야 반환한다', () => {
 
 test('IL 복귀 때 다른 후보가 있으면 룰5 선수는 내려가지 않는다', () => {
   const { w, id, to } = picked()
-  setAll(w, id, 1)
+  setRatings(w, id, 1)
   const hurt = club(w, to, 'MLB').find(x => x !== id && w.players[x].position !== 'P')!
   w.status[hurt].injury = { name: 'x', daysLeft: 20 } as never
   processIL(w)
@@ -117,7 +116,7 @@ test('트레이드 대상이 아니다', () => {
   Object.assign(o.standings[clubKey('NYY', 'MLB')], { w: 30, l: 70 })
   const a = club(o, 'NYY', 'AA').find(x => o.players[x].position !== 'P')!
   const b = club(o, 'BOS', 'AA').find(x => o.players[x].position === o.players[a].position)!
-  setAll(o, b, 50); setAll(o, a, 54); o.players[a].age = 34; o.players[b].age = 20
+  setRatings(o, b, 50); setRatings(o, a, 54); o.players[a].age = 34; o.players[b].age = 20
   for (const x of Object.values(o.clubs).flat()) if (x !== a && x !== b) o.status[x].injury = { name: 'x', daysLeft: 999 } as never
   let state = 1
   while (!runTrades({ ...structuredClone(o), rngState: state }).length) state++
@@ -137,7 +136,7 @@ test('시즌이 모두 끝나면 rule5 표시가 사라진다', async () => {
 
 test('FA 영입에 밀려나지 않는다', () => {
   const { w, id, to } = picked()
-  setAll(w, id, 1)
+  setRatings(w, id, 1)
   const fa = club(w, 'LAD', 'AAA').find(x => w.players[x].position === w.players[id].position)!
   releaseToPool(w, 'LAD', fa)
   expect(signFreeAgent(w, to, fa, null, 'MLB').released).not.toBe(id)
@@ -149,7 +148,7 @@ test('내 FA 계약에도 밀려나지 않는다(같은 포지션·다른 야수
   const hitters = club(w, t, w.me.level).filter(x => w.players[x].position !== 'P')
   const keep = hitters.filter(x => w.players[x].position === w.players[w.me.playerId].position)
   keep.push(hitters.filter(x => !keep.includes(x))[0])
-  for (const x of keep) { setAll(w, x, 1); w.status[x].rule5 = { from: 'LAD' } }
+  for (const x of keep) { setRatings(w, x, 1); w.status[x].rule5 = { from: 'LAD' } }
   w.me.freeAgent = true
   w.me.talks = [{ kind: 'fa', teamId: t, round: 1, state: 'open', terms: { years: 1, salaryK: 1000 }, history: [], deadlineWeek: null }]
   signWith(w, t)
@@ -159,7 +158,7 @@ test('내 FA 계약에도 밀려나지 않는다(같은 포지션·다른 야수
 test('웨이버 청구 교환에 나가지 않는다', () => {
   const w = newWorld(1)
   const id = club(w, 'NYY', 'MLB')[0]
-  setAll(w, id, 99)
+  setRatings(w, id, 99)
   const waiver = { id, teamId: 'NYY', sinceDay: 0 }
   const c = claimants(w, waiver)!
   w.status[c.swapOut].rule5 = { from: 'LAD' }
@@ -170,7 +169,7 @@ test('내 선수 이동의 맞교환 상대가 되지 않는다', () => {
   const w = newWorld(1), me = w.me.playerId
   const up = LEVELS[LEVELS.indexOf(w.me.level) + 1]
   const x = club(w, w.me.teamId, up).find(y => (w.players[y].position === 'P') === (w.players[me].position === 'P'))!
-  setAll(w, x, 1); w.status[x].rule5 = { from: 'LAD' }
+  setRatings(w, x, 1); w.status[x].rule5 = { from: 'LAD' }
   moveMe(w, up)
   expect(club(w, w.me.teamId, up)).toContain(x)
 })
@@ -181,11 +180,11 @@ test('지명 때 방금 AAA로 내려간 선수는 꽉 찬 40인에서 밀려나
   const id = club(w, 'LAD', 'ROK').find(x => x !== w.me.playerId && w.players[x].position !== 'P')!
   makeStar(w, id, best(w, w.players[id].position))
   const to = w.draftOrder.find(t => t !== 'LAD')!, pos = w.players[id].position
-  for (const x of club(w, to, 'AA')) { if (w.forty[to].length >= ROSTER_FORTY) break; setAll(w, x, 99); w.forty[to].push(x) }
+  for (const x of club(w, to, 'AA')) { if (w.forty[to].length >= ROSTER_FORTY) break; setRatings(w, x, 99); w.forty[to].push(x) }
   const m = club(w, to, 'MLB').filter(x => w.players[x].position === pos && canSendDown(w, x).ok).sort((a, b) => ov(w, a) - ov(w, b))[0]
-  setAll(w, m, 1)
+  setRatings(w, m, 1)
   for (const x of club(w, to, 'AAA')) removeFromForty(w, to, x)
-  for (const x of club(w, to, 'A+')) { if (w.forty[to].length >= ROSTER_FORTY) break; setAll(w, x, 99); w.forty[to].push(x) }
+  for (const x of club(w, to, 'A+')) { if (w.forty[to].length >= ROSTER_FORTY) break; setRatings(w, x, 99); w.forty[to].push(x) }
   expect(w.forty[to]).toHaveLength(ROSTER_FORTY)
   expect(runRule5(w)[0]).toMatchObject({ id, to })
   expect(club(w, to, 'AAA')).toContain(m)
@@ -196,9 +195,9 @@ test('GM 점검: 룰5 투수가 최저여도 다음 투수의 교체를 막지 �
   const w = newWorld(1)
   const t = TEAMS[0].id, isP = (x: string) => w.players[x].position === 'P' && x !== w.me.playerId
   const [r, m] = club(w, t, 'MLB').filter(isP), c = club(w, t, 'AAA').find(isP)!
-  for (const x of club(w, t, 'MLB')) setAll(w, x, 80)
-  for (const x of club(w, t, 'AAA')) setAll(w, x, 20)
-  setAll(w, r, 50); setAll(w, m, 51); setAll(w, c, 51 + GM_SWAP_MARGIN + 0.5) // 0.5: 가중합의 부동소수 오차
+  for (const x of club(w, t, 'MLB')) setRatings(w, x, 80)
+  for (const x of club(w, t, 'AAA')) setRatings(w, x, 20)
+  setRatings(w, r, 50); setRatings(w, m, 51); setRatings(w, c, 51 + GM_SWAP_MARGIN + 0.5) // 0.5: 가중합의 부동소수 오차
   w.status[r].rule5 = { from: TEAMS[1].id }
   w.status[m].optionsUsed = 0; w.status[m].mlbDays = 0
   expect(50 + GM_SWAP_MARGIN + RULE5_MARGIN).toBeGreaterThan(51 + GM_SWAP_MARGIN + 0.5)

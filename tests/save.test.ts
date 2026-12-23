@@ -5,7 +5,7 @@ import { stepDay } from '../src/career/career'
 import { playDay } from '../src/career/day'
 import { ruleDecisions } from '../src/career/decisions'
 import { SAVE_VERSION, type World } from '../src/career/world'
-import { newWorld } from './career/fixtures'
+import { newWorld, REST } from './career/fixtures'
 
 class MemStore implements KeyValueStore {
   data = new Map<string, string>()
@@ -13,8 +13,7 @@ class MemStore implements KeyValueStore {
   setItem(k: string, v: string) { this.data.set(k, v) }
   removeItem(k: string) { this.data.delete(k) }
 }
-const rest = { kind: 'rest' } as const
-const days = async (w: World, n: number) => { for (let i = 0; i < n; i++) await stepDay(w, rest, ruleDecisions) }
+const days = async (w: World, n: number) => { for (let i = 0; i < n; i++) await stepDay(w, REST, ruleDecisions) }
 
 test('(RF2) toJson → fromJson 왕복하면 players·clubs·stats·me가 같고 schedule이 같다', async () => {
   const w = newWorld(1)

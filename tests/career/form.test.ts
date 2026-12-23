@@ -4,9 +4,8 @@ import { ruleDecisions } from '../../src/career/decisions'
 import { absDay, baselineAvg, benchStreak, clubLog, fireP, hitWindow, persona, recordGame, roll, startedRecently, startsWindow, stintLog, trustHigh } from '../../src/career/form'
 import { clubKey, emptyBat, emptyPitch, emptyStat, type GameEntry, type World } from '../../src/career/world'
 import { npcOf } from '../../src/npc/state'
-import { newWorld, pitcherInput, strongMe } from './fixtures'
+import { newWorld, pitcherInput, strongMe, REST } from './fixtures'
 
-const rest = { kind: 'rest' } as const
 const entry = (w: World, patch: Partial<GameEntry> = {}): GameEntry => ({
   y: w.year, d: 0, club: clubKey(w.me.teamId, w.me.level), played: true, started: true, slot: 1, role: null, bat: null, pitch: null, ...patch,
 })
@@ -15,7 +14,7 @@ const pit = (outs: number, r: number) => ({ ...emptyPitch(), outs, r, bb: 1, hr:
 
 test('경기를 하면 log에 선발 여부와 타순이 남는다', async () => {
   const w = strongMe(newWorld(1))
-  for (let i = 0; i < 10; i++) await stepDay(w, rest, ruleDecisions)
+  for (let i = 0; i < 10; i++) await stepDay(w, REST, ruleDecisions)
   const log = w.me.log!
   expect(log.length).toBeGreaterThan(3)
   for (const e of log) {
@@ -27,7 +26,7 @@ test('경기를 하면 log에 선발 여부와 타순이 남는다', async () =>
 })
 test('투수는 선발이면 SP, 구원 등판이면 RP, 등판하지 않으면 null', async () => {
   const w = newWorld(2, pitcherInput)
-  for (let i = 0; i < 60; i++) await stepDay(w, rest, ruleDecisions)
+  for (let i = 0; i < 60; i++) await stepDay(w, REST, ruleDecisions)
   const log = w.me.log!
   for (const e of log) {
     expect(e.slot).toBeNull()

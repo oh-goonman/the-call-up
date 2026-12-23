@@ -2,40 +2,39 @@ import { expect, test } from 'vitest'
 import { buildSide } from '../../src/career/lineup'
 import { acceptCandidate, requestPosition } from '../../src/career/positions'
 import { trainablePositions } from '../../src/career/training'
-import { clubKey, type World } from '../../src/career/world'
+import { clubKey, type World, myPlayer } from '../../src/career/world'
 import type { FieldPosition } from '../../src/sim/types'
 import { newWorld, playedLog } from './fixtures'
 
 const shortstop = () => newWorld(1, { position: 'SS', age: 23 })
-const me = (w: World) => w.players[w.me.playerId]
 const move = (w: World, kind: 'change' | 'expand', position: FieldPosition) => acceptCandidate(w, w.me.playerId, { kind, position, reason: 'opportunity' })
-const can = (w: World) => trainablePositions(me(w), w.status[w.me.playerId].practice)
+const can = (w: World) => trainablePositions(myPlayer(w), w.status[w.me.playerId].practice)
 
 test('변경하면 버린 포지션은 60이 되어 훈련에서 빠지고, 돌아갈 때는 60에서 시작한다', () => {
   const w = shortstop()
   move(w, 'change', '2B')
-  expect([me(w).position, me(w).posSkill!.SS, me(w).posSkill!['2B']]).toEqual(['2B', 60, 80]) // 가까운 자리는 높게 시작
+  expect([myPlayer(w).position, myPlayer(w).posSkill!.SS, myPlayer(w).posSkill!['2B']]).toEqual(['2B', 60, 80]) // 가까운 자리는 높게 시작
   expect(can(w)).toEqual(['2B'])
-  me(w).posSkill!['2B'] = 100
+  myPlayer(w).posSkill!['2B'] = 100
   move(w, 'change', 'SS')
-  expect([me(w).position, me(w).posSkill!.SS, me(w).posSkill!['2B']]).toEqual(['SS', 60, 60])
+  expect([myPlayer(w).position, myPlayer(w).posSkill!.SS, myPlayer(w).posSkill!['2B']]).toEqual(['SS', 60, 60])
   expect(can(w)).toEqual(['SS'])
 })
 
 test('먼 자리로 바꾸면 40, 확대는 가까워도 60부터', () => {
   const far = shortstop(); move(far, 'change', 'CF')
-  expect(me(far).posSkill!.CF).toBe(40)
+  expect(myPlayer(far).posSkill!.CF).toBe(40)
   const w = shortstop(); move(w, 'expand', '2B')
-  expect([me(w).position, me(w).posSkill!.SS, me(w).posSkill!['2B']]).toEqual(['SS', 80, 60])
+  expect([myPlayer(w).position, myPlayer(w).posSkill!.SS, myPlayer(w).posSkill!['2B']]).toEqual(['SS', 80, 60])
   expect(can(w)).toEqual(['2B', 'SS'])
 })
 
 test('확대로 익힌 자리는 변경해도 남고, 그 자리로 변경 요청도 할 수 있다', () => {
   const w = shortstop(); w.phase = 'offseason'
-  move(w, 'expand', '3B'); me(w).posSkill!['3B'] = 75; w.status[w.me.playerId].practice = []
+  move(w, 'expand', '3B'); myPlayer(w).posSkill!['3B'] = 75; w.status[w.me.playerId].practice = []
   for (const q of Object.values(w.players)) if (q.id !== w.me.playerId && q.position === '3B') for (const k of Object.keys(q.bat)) q.bat[k as keyof typeof q.bat] = 20 // 팀 사정으로 거절되지 않게
   expect(requestPosition(w, w.me.playerId, 'change', '3B')).toEqual({ ok: true })
-  expect([me(w).position, me(w).posSkill!['3B'], me(w).posSkill!.SS]).toEqual(['3B', 75, 60])
+  expect([myPlayer(w).position, myPlayer(w).posSkill!['3B'], myPlayer(w).posSkill!.SS]).toEqual(['3B', 75, 60])
 })
 
 /** 나보다 훨씬 나은 선수들 사이 */
@@ -65,6 +64,6 @@ test('확대 연습 자리는 다섯 경기에 한 번 선발', () => {
 
 test('70을 넘어도 80까지는 선발 보장이 이어진다', () => {
   const w = shortstop(); weak(w); move(w, 'change', 'CF')
-  me(w).posSkill!.CF = 75; w.status[w.me.playerId].practice = []
+  myPlayer(w).posSkill!.CF = 75; w.status[w.me.playerId].practice = []
   expect(spot(w)).toBe('CF')
 })

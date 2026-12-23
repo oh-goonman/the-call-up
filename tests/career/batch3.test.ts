@@ -8,13 +8,9 @@ import { returnRule5 } from '../../src/career/rule5'
 import { dfa, resolveWaivers } from '../../src/career/waivers'
 import { clubKey, emptyStat, statOf, type World } from '../../src/career/world'
 import { TEAMS } from '../../src/data/teams'
-import { newWorld } from './fixtures'
+import { newWorld, setAllRatings } from './fixtures'
 
 const SEASON = 172
-const setAll = (w: World, id: string, v: number) => {
-  const p = w.players[id]
-  for (const r of [p.bat, p.pitch ?? {}] as Record<string, number>[]) for (const k of Object.keys(r)) r[k] = v
-}
 /** 타격 성적을 아주 나쁘게 */
 const slump = (w: World, id: string) => { const s = statOf(w, id); s.g = 80; s.bat = { ...emptyStat().bat, pa: 300, ab: 290, h: 30, k: 120 } }
 const mlbHitter = (w: World, team: string) => w.clubs[clubKey(team, 'MLB')].find(id => w.players[id].position !== 'P' && id !== w.me.playerId)!
@@ -66,7 +62,7 @@ test('QO 거절 선수를 영입한 구단은 2라운드 지명권을 잃는다'
 
 test('QO 거절 선수에게 다른 구단은 덜 제시한다', () => {
   const w = newWorld(1), me = w.me.playerId, other = TEAMS.find(t => t.id !== w.me.teamId)!.id
-  setAll(w, me, 66); w.players[me].age = 27
+  setAllRatings(w, me, 66); w.players[me].age = 27
   const plain = teamCap(w, other, 'fa')!
   w.status[me].qoFrom = w.me.teamId
   expect(teamCap(w, other, 'fa')!.salaryK).toBeLessThan(plain.salaryK)
@@ -74,7 +70,7 @@ test('QO 거절 선수에게 다른 구단은 덜 제시한다', () => {
 
 test('DFA: 청구가 없으면 5년 이상 선수는 방출된다', () => {
   const w = newWorld(1), t = TEAMS.find(x => x.id !== w.me.teamId)!.id, id = mlbHitter(w, t)
-  setAll(w, id, 5); vet(w, id)
+  setAllRatings(w, id, 5); vet(w, id)
   dfa(w, t, id)
   resolveWaivers(w, { all: true })
   expect(w.freeAgents).toContain(id)
@@ -85,7 +81,7 @@ test('DFA 대기 중에 트레이드되기도 한다: 원 소속은 선수를 �
   let traded = 0, claimed = 0
   for (let seed = 1; seed <= 20; seed++) {
     const w = newWorld(seed), t = TEAMS.find(x => x.id !== w.me.teamId)!.id, id = mlbHitter(w, t)
-    setAll(w, id, 90); vet(w, id, 4)
+    setAllRatings(w, id, 90); vet(w, id, 4)
     for (const x of TEAMS) w.standings[clubKey(x.id, 'MLB')] = { w: 50, l: 30, rs: 0, ra: 0 } // 모두 우승을 노린다
     dfa(w, t, id)
     const r = resolveWaivers(w, { all: true })
@@ -100,7 +96,7 @@ test('DFA 대기 중에 트레이드되기도 한다: 원 소속은 선수를 �
 test('룰5 선수를 돌려보낼 때 다른 구단이 웨이버로 데려갈 수 있다', () => {
   for (const good of [true, false]) {
     const w = newWorld(1), [to, from] = w.draftOrder.filter(t => t !== w.me.teamId), id = mlbHitter(w, to)
-    setAll(w, id, good ? 90 : 5); w.status[id].rule5 = { from }
+    setAllRatings(w, id, good ? 90 : 5); w.status[id].rule5 = { from }
     expect(returnRule5(w, id)).toBe(true)
     const now = TEAMS.find(t => w.clubs[clubKey(t.id, 'MLB')].includes(id))?.id
     if (good) { expect(now).toBeDefined(); expect([to, from]).not.toContain(now); expect(w.status[id].rule5).toEqual({ from }) }

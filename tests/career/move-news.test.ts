@@ -5,14 +5,13 @@ import { runRule5 } from '../../src/career/rule5'
 import { dfa, resolveWaivers } from '../../src/career/waivers'
 import { addNews, clubKey, type World } from '../../src/career/world'
 import { teamDisplayName } from '../../src/data/teams'
-import { newWorld } from './fixtures'
+import { newWorld, setRatings } from './fixtures'
 import { FRONT_PROSPECT } from '../../src/career/front-prospect'
 for (const p of Object.values(FRONT_PROSPECT)) Object.assign(p, { prospect: 1, protect: 0, lean: 0 })
 
 const team = (id: string) => teamDisplayName(id, 'MLB')
 const other = (w: World, ...not: string[]) => ['NYY', 'LAD', 'BOS', 'SEA'].find(t => t !== w.me.teamId && !not.includes(t))!
 const moves = (w: World) => w.news.filter(n => n.kind === 'transfer').map(n => n.text)
-const setAll = (w: World, id: string, v: number) => { const p = w.players[id]; const o = (p.position === 'P' ? p.pitch : p.bat) as unknown as Record<string, number>; for (const k of Object.keys(o)) o[k] = v }
 
 test('FA 계약은 팀·이름·조건이, 밀려난 40인 선수는 방출로 소식에 남는다', () => {
   const w = newWorld(1), a = other(w), b = other(w, a)
@@ -34,7 +33,7 @@ test('마이너 계약으로 흡수하는 영입은 FA 계약 소식이 없다',
 test('웨이버 영입은 원소속과 새 팀이 소식에 남는다', () => {
   const w = newWorld(1), a = other(w)
   const id = w.clubs[clubKey(a, 'MLB')].find(x => x !== w.me.playerId)!
-  setAll(w, id, 90)
+  setRatings(w, id, 90)
   dfa(w, a, id)
   const [c] = resolveWaivers(w, { all: true }).claimed
   expect(moves(w)).toContain(`웨이버 영입: ${team(a)} → ${team(c.to)} — ${w.players[id].name}`)

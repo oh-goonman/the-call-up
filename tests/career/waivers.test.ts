@@ -8,7 +8,7 @@ import { rosterProblems } from '../../src/career/roster'
 import { fromJson, toJson } from '../../src/save'
 import { clubKey, clubOf, type World } from '../../src/career/world'
 import { TEAMS } from '../../src/data/teams'
-import { newWorld, playedLog, nextWeek } from './fixtures'
+import { newWorld, playedLog, nextWeek, setRatings } from './fixtures'
 import { FRONT_PROSPECT } from '../../src/career/front-prospect'
 import { FRONT_MOVE } from '../../src/career/front-move'
 for (const p of Object.values(FRONT_MOVE)) Object.assign(p, { swap: 1, dfa: 1, games: 1, mlb: 1, idle: 1, promote: 0, patience: 0, protect: 0 }) // 프런트 성향과 무관한 시험
@@ -16,7 +16,6 @@ for (const p of Object.values(FRONT_PROSPECT)) Object.assign(p, { prospect: 1, p
 
 const mlb = (w: World, t: string) => w.clubs[clubKey(t, 'MLB')]
 const aaa = (w: World, t: string) => w.clubs[clubKey(t, 'AAA')]
-const setAll = (w: World, id: string, v: number) => { const p = w.players[id]; const o = (p.position === 'P' ? p.pitch : p.bat) as unknown as Record<string, number>; for (const k of Object.keys(o)) o[k] = v }
 const pick = (w: World, t: string, p: boolean) => mlb(w, t).find(id => (w.players[id].position === 'P') === p && id !== w.me.playerId)!
 
 describe('dfa', () => {
@@ -73,7 +72,7 @@ describe('claimants', () => {
     // 두 구단의 최저를 낮춘다
     for (const t of ['BOS', 'TOR']) {
       const x = worst(t)
-      setAll(w, x, 1)
+      setRatings(w, x, 1)
     }
     expect(overall(w.players[id])).toBeGreaterThanOrEqual(overall(w.players[worst('BOS')]) + 2)
     w.standings[clubKey('BOS', 'MLB')] = { w: 10, l: 30, rs: 0, ra: 0 }
@@ -91,7 +90,7 @@ describe('resolveWaivers', () => {
     const w = newWorld(), id = pick(w, 'NYY', true)
     dfa(w, 'NYY', id)
     const x = aaa(w, 'BOS').find(y => w.players[y].position === 'P' && y !== w.me.playerId)!
-    setAll(w, x, 1)
+    setRatings(w, x, 1)
     for (const t of TEAMS) w.standings[clubKey(t.id, 'MLB')] = { w: 40, l: 0, rs: 0, ra: 0 }
     w.standings[clubKey('BOS', 'MLB')] = { w: 0, l: 40, rs: 0, ra: 0 }
     w.forty.BOS = w.forty.BOS.filter(y => y !== x)
@@ -105,7 +104,7 @@ describe('resolveWaivers', () => {
   })
   const lowered = (w: World, t: string) => {
     const x = aaa(w, t).find(id => w.players[id].position === 'P' && id !== w.me.playerId)!
-    setAll(w, x, 1)
+    setRatings(w, x, 1)
     return x
   }
   it('6일은 대기, 7일에 청구', () => {
@@ -162,7 +161,7 @@ describe('resolveWaivers', () => {
       w.forty.NYY = w.forty.NYY.filter(x => x !== other); w.forty.NYY.push(me.playerId)
     }
     w.players[me.playerId].pitch = { ...w.players[other].pitch! }
-    setAll(w, me.playerId, 99)
+    setRatings(w, me.playerId, 99)
     me.level = 'MLB'
     dfa(w, 'NYY', me.playerId)
     expect(me.level).toBe('AAA')
@@ -201,7 +200,7 @@ describe('내 선수의 웨이버 정산', () => {
   })
   it('청구되면 pendingOffer·pendingConsent가 지워진다', () => {
     const w = newWorld(1)
-    const id = dfaMe(w); setAll(w, id, 99)
+    const id = dfaMe(w); setRatings(w, id, 99)
     w.me.pendingOffer = 'CF' as never; w.me.pendingConsent = { to: 'AAA', reason: 'option' } as never
     dfa(w, w.me.teamId, id)
     const r = resolveWaivers(w, { all: true })

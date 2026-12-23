@@ -7,13 +7,12 @@ import { rosterProblems } from '../../src/career/roster'
 import { TRADE_MARGIN, TRADES_PER_CHECK } from '../../src/career/rules'
 import { TEAMS } from '../../src/data/teams'
 import { clubOf, clubKey, type World } from '../../src/career/world'
-import { newWorld } from './fixtures'
+import { newWorld, setRatings } from './fixtures'
 import { FRONT_PROSPECT } from '../../src/career/front-prospect'
 for (const p of Object.values(FRONT_PROSPECT)) Object.assign(p, { prospect: 1, protect: 0, lean: 0 })
 
 const dayOf = (month: number, dom: number) => { for (let i = 0; i < 400; i++) { const d = dateOfDay(i); if (d.month === month && d.dom === dom) return i } throw new Error('no day') }
 const setRecord = (w: World, t: string, wins: number, losses: number) => { Object.assign(w.standings[clubKey(t, 'MLB')], { w: wins, l: losses }) }
-const setAll = (w: World, id: string, v: number) => { const p = w.players[id]; const o = (p.position === 'P' ? p.pitch : p.bat) as unknown as Record<string, number>; for (const k of Object.keys(o)) o[k] = v }
 const aa = (w: World, t: string) => w.clubs[clubKey(t, 'AA')]
 const teamOf = (w: World, id: string) => { const k = clubOf(w, id); return k.slice(0, k.lastIndexOf(':')) }
 const hurt = (w: World, id: string) => { w.status[id].injury = { name: 'x', daysLeft: 999, spec: { name: 'x', severity: 'minor', minDays: 1, maxDays: 999 } } }
@@ -26,7 +25,7 @@ function pairWorld() {
   setRecord(w, 'NYY', 30, 70)
   const a = aa(w, 'NYY').find(id => w.players[id].position !== 'P')!
   const b = aa(w, 'BOS').find(id => w.players[id].position === w.players[a].position)!
-  setAll(w, b, 50); setAll(w, a, 54); w.players[a].age = 34; w.players[b].age = 20
+  setRatings(w, b, 50); setRatings(w, a, 54); w.players[a].age = 34; w.players[b].age = 20
   for (const id of allIds(w)) if (id !== a && id !== b && id !== w.me.playerId) hurt(w, id)
   // 파트너 추첨이 무작위라, 이 쌍이 만나는 RNG 상태를 결정적으로 찾아 둔다
   for (let st = 1; st < 2000; st++) { const c = structuredClone(w); c.rngState = st; if (runTrades(c).length) { w.rngState = st; break } }
@@ -42,7 +41,7 @@ describe('teamMode / teamValue', () => {
   })
   it('contend는 overall 그대로, rebuild는 어린 선수를 더 쳐준다', () => {
     const w = newWorld(), [a, b] = aa(w, 'NYY').filter(id => w.players[id].position !== 'P')
-    setAll(w, a, 50); setAll(w, b, 50); w.players[a].age = 20; w.players[b].age = 36
+    setRatings(w, a, 50); setRatings(w, b, 50); w.players[a].age = 20; w.players[b].age = 36
     expect(teamValue(w, 'NYY', a)).toBe(overall(w.players[a]))
     setRecord(w, 'NYY', 40, 60)
     expect(teamValue(w, 'NYY', a)).toBeGreaterThan(teamValue(w, 'NYY', b))
@@ -73,7 +72,7 @@ describe('runTrades', () => {
   })
   it('마진 미달이면 성사되지 않는다', () => {
     const { w, a, b } = pairWorld()
-    setAll(w, a, 50); w.players[a].age = 30; w.players[b].age = 30 // 두 구단 모두 이득 없음
+    setRatings(w, a, 50); w.players[a].age = 30; w.players[b].age = 30 // 두 구단 모두 이득 없음
     expect(runTrades(w)).toEqual([])
   })
   it('여러 팀: 구단당 한 번, 상한 이하, 양쪽 마진 충족', () => {
@@ -134,7 +133,7 @@ function meWorld() {
   setRecord(w, mine, 30, 70)
   const b = w.clubs[clubKey(y, lv)].find(id => w.players[id].position !== 'P')!
   w.players[b].position = w.players[me].position
-  setAll(w, b, 50); setAll(w, me, 54); w.players[me].age = 34; w.players[b].age = 20
+  setRatings(w, b, 50); setRatings(w, me, 54); w.players[me].age = 34; w.players[b].age = 20
   // 선수 능력치 편차가 커서 다른 구단에도 맞교환 상대가 생기니, Y 말고는 부상으로 막아 둔다
   for (const t of TEAMS) if (t.id !== mine && t.id !== y) for (const id of w.clubs[clubKey(t.id, lv)]) hurt(w, id)
   return { w, mine, y, lv, me, b }

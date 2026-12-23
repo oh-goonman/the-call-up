@@ -7,17 +7,13 @@ import { openFreeAgency, signWith } from '../../src/career/my-contract'
 import { moveMe } from '../../src/career/offseason'
 import { removeFromForty, rosterProblems } from '../../src/career/roster'
 import { MINOR_SALARY_K, SERVICE_DAYS_PER_YEAR } from '../../src/career/rules'
-import { clubKey, type Contract, type World } from '../../src/career/world'
-import { newWorld, nextWeek } from './fixtures'
+import { clubKey, type Contract } from '../../src/career/world'
+import { newWorld, nextWeek, setAllRatings } from './fixtures'
 
-const rate = (w: World, id: string, v: number) => {
-  const p = w.players[id]
-  for (const r of [p.bat, p.pitch ?? {}] as Record<string, number>[]) for (const k of Object.keys(r)) r[k] = v
-}
 const MINOR: Contract = { salaryK: MINOR_SALARY_K, yearsLeft: 1, minor: true }
 function setup(contract: Contract = { ...MINOR }, years = 6, rating = 40) {
   const w = newWorld(), id = w.me.playerId
-  rate(w, id, rating)
+  setAllRatings(w, id, rating)
   moveMe(w, 'AAA')
   removeFromForty(w, w.me.teamId, id)
   w.status[id].mlbDays = years * SERVICE_DAYS_PER_YEAR
@@ -101,7 +97,7 @@ describe('이전 리뷰 수정', () => {
     openFreeAgency(w)
     const team = w.me.talks.find(t => t.teamId !== w.me.teamId)!.teamId
     const waived = w.clubs[clubKey(team, w.me.level)].find(x => w.players[x].position === 'SS')!
-    rate(w, waived, 1)
+    setAllRatings(w, waived, 1)
     removeFromForty(w, team, waived)
     w.waivers.push({ id: waived, teamId: team, sinceDay: 0 })
     signWith(w, team)

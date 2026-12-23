@@ -8,16 +8,12 @@ import { addToForty, canSendDown, rosterProblems, swapPlayers } from '../../src/
 import { NEG_TRUST_VETO, SERVICE_DAYS_PER_YEAR } from '../../src/career/rules'
 import { dateOfDay } from '../../src/career/schedule'
 import { canTradeMe, hasVeto, respondTrade, tradeMe } from '../../src/career/trade'
-import { clubKey, type World } from '../../src/career/world'
+import { clubKey } from '../../src/career/world'
 import { npcOf } from '../../src/npc/state'
 import { fromJson, toJson } from '../../src/save'
-import { newWorld } from './fixtures'
+import { newWorld, setAllRatings } from './fixtures'
 
 const dayOf = (month: number, dom: number) => { let i = 0; while (dateOfDay(i).month !== month || dateOfDay(i).dom !== dom) i++; return i }
-const setAll = (w: World, id: string, v: number) => {
-  const p = w.players[id]
-  for (const r of [p.bat, p.pitch ?? {}] as Record<string, number>[]) for (const k of Object.keys(r)) r[k] = v
-}
 const contract = { salaryK: 1000, yearsLeft: 3 }
 
 /** trade.test.ts의 meWorld와 같은 구도: 내 선수와 다른 구단 Y의 한 명만 맞교환 가능. 거부권 조항 있음. */
@@ -28,7 +24,7 @@ function vetoWorld() {
   w.standings[clubKey(mine, 'MLB')] = { w: 30, l: 70, rs: 0, ra: 0 }
   const b = w.clubs[clubKey(y, lv)].find(id => w.players[id].position !== 'P')!
   w.players[b].position = w.players[me].position
-  setAll(w, b, 50); setAll(w, me, 54); w.players[me].age = 34; w.players[b].age = 20
+  setAllRatings(w, b, 50); setAllRatings(w, me, 54); w.players[me].age = 34; w.players[b].age = 20
   w.status[me].contract = { ...contract, noTrade: true }
   return { w, mine, y, lv, me, b }
 }
