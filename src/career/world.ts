@@ -164,7 +164,7 @@ export type MyState = {
   careerStyle?: CareerStyle                // 4축 멘탈. 없거나 옛 값이면 보정 없음(예전 저장)
   playerId: string; teamId: string; level: Level; popularity: number      // 0~100
   teamSince: number                        // 지금 구단에 온 해(10-5 거부권)
-  pendingTrade: { to: string; swapped: string; sweet?: TradeSweet } | null   // 거부권 때문에 동의를 기다리는 트레이드
+  pendingTrade: { to: string; swapped: string; sweet?: TradeSweet; why?: string } | null   // 거부권 때문에 동의를 기다리는 트레이드
   seasons: SeasonLine[]; awards: string[]
   splits?: SeasonLine[]                    // 내 기록을 연도·구단·레벨별로 나눈 것(예전 저장에는 없음)
   aim?: Goal                                // 새 게임에서 고른 육성 지망. 첫 면담에서 감독이 따져 본다
@@ -190,7 +190,7 @@ export type MyState = {
   pitchStat?: Partial<Record<PitchType, PitchStat>>   // 구종별 내 투구 성적(해가 바뀌면 절반으로 줄인다)
   pitchHurt?: { year: number; type: PitchType }[]     // 투구 중 부상을 구종에 돌린 기록
   learning?: PitchType[]                   // 새로 익히는 구종(최대 2개). 숙련도가 충분해지면 빠진다
-  pendingConsent: { to: Level; reason: 'service' | 'clause' } | null   // 프런트가 요청한 마이너행(본인 동의 대기)
+  pendingConsent: { to: Level; reason: 'service' | 'clause'; why?: string } | null   // 프런트가 요청한 마이너행(본인 동의 대기)
   bench?: { year: number; club: ClubKey }   // 막힌 자리 권유를 거절한 해와 클럽(출장 감소)
   retired: boolean
   end?: CareerEnd                          // 미국 생활이 끝난 때와 이유(예전 저장에는 없음)

@@ -196,3 +196,23 @@ export function statSheet(world: World, id: string): Record<string, string | num
     : [['G', s.g], ['PA', b.pa], ['AVG', b.ab ? (b.h / b.ab).toFixed(3) : '-'], ['OPS', b.ab ? ((b.h + b.bb + b.hbp) / (b.ab + b.bb + b.hbp + b.sf) + totalBases(b) / b.ab).toFixed(3) : '-'], ['HR', b.hr], ['RBI', b.rbi], ['SB', b.sb], ['BB', b.bb], ['SO', b.k]]
   return Object.fromEntries([...basic, ...metricSheet(s, isP, baseOf(world, levelOf(world, id)))])
 }
+
+/** 지금 클럽의 최근 기록을 한 줄로: 보여 줄 문장과 좋고 나쁨(−1·0·1). 기록이 모자라면 null */
+export function recentFacts(world: World): { text: string; tone: -1 | 0 | 1 } | null {
+  const id = world.me.playerId, isP = world.players[id].position === 'P', stat = recentStat(world, isP)
+  const n = sample(isP, stat)
+  if (n < (isP ? 30 : 40)) return null
+  const score = statScore(stat, isP, baseOf(world, world.me.level)), tone = score >= 0.7 ? 1 : score <= -0.7 ? -1 : 0
+  if (isP) return { text: `최근 ${Math.round(stat.pitch.outs / 3 * 10) / 10}이닝 평균자책점 ${era(stat.pitch).toFixed(2)}입니다.`, tone }
+  const b = stat.bat
+  return { text: `최근 ${b.pa}타석 타율 ${(b.ab ? b.h / b.ab : 0).toFixed(3).replace(/^0/, '')}(${b.ab}타수 ${b.h}안타)입니다.`, tone }
+}
+
+/** 올 시즌 이 레벨의 기록을 한 줄로 */
+export function seasonFacts(world: World): { text: string; tone: -1 | 0 | 1 } | null {
+  const id = world.me.playerId, isP = world.players[id].position === 'P', sheet = statSheet(world, id)
+  const score = seasonScore(world, id, world.me.level), stat = world.stats[id]
+  if (!sheet.G || !stat || sample(isP, stat) < minSample(isP)) return null
+  const tone = score >= 0.7 ? 1 : score <= -0.7 ? -1 : 0
+  return { text: isP ? `올 시즌 ${sheet.G}경기 평균자책점 ${sheet.ERA}입니다.` : `올 시즌 ${sheet.G}경기 타율 ${String(sheet.AVG).replace(/^0\./, '.')}, OPS ${String(sheet.OPS).replace(/^0\./, '.')}입니다.`, tone }
+}
