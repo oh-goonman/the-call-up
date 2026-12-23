@@ -5,7 +5,8 @@ import { easeSlump } from './streak'
 import { mentalOf } from './style'
 import { FIELD_POSITIONS } from './generate'
 import { ELIGIBLE_SKILL, type FieldPosition, type Player } from '../sim/types'
-import { POSITION_KO, TRAIN_SKILL_GAIN } from './rules'
+import { POSITION_KO, TRAIN_PITCH_GAIN, TRAIN_SKILL_GAIN } from './rules'
+import { PITCH_INFO, repertoireOf, type PitchFamily, type PitchType } from '../sim/repertoire'
 import { addNews, clubKey, type Boost, type MyAction, type Rating, type World } from './world'
 import { clamp } from '../util'
 
@@ -66,6 +67,7 @@ export function validateAction(world: World, a: MyAction): string | null {
   if (isP && (a.kind === 'batting' || a.kind === 'fielding')) return `투수는 ${a.kind === 'batting' ? '타격' : '수비'} 훈련을 할 수 없습니다`
   if (!isP && a.kind === 'pitching') return '야수는 투구 훈련을 할 수 없습니다'
   if (a.kind === 'fielding' && a.position !== undefined && !(FIELD_POSITIONS as readonly string[]).includes(a.position)) return '수비 훈련 포지션이 올바르지 않습니다'
+  if (a.kind === 'pitching' && a.family !== undefined && !trainableFamilies(p).includes(a.family)) return '던지지 않는 구종 계열은 훈련할 수 없습니다'
   if (a.kind === 'fielding' && a.position && !trainablePositions(p, world.status[p.id].practice).includes(a.position)) return '포지션 변경이나 확대가 확정돼야 그 포지션을 훈련할 수 있습니다'
   if (world.status[p.id].injury && a.kind !== 'rest') return '부상 중에는 휴식만 할 수 있습니다'
   return null
@@ -74,6 +76,17 @@ export function validateAction(world: World, a: MyAction): string | null {
 /** 수비 훈련을 고를 수 있는 포지션: 주 포지션, 연습 중(변경·확대 확정), 이미 소화할 수 있는 곳 */
 export const trainablePositions = (p: Player, practice: FieldPosition[]): FieldPosition[] =>
   p.posSkill ? FIELD_POSITIONS.filter(x => x === p.position || practice.includes(x) || p.posSkill![x] >= ELIGIBLE_SKILL) : []
+
+/** 투구 훈련을 고를 수 있는 구종 계열: 지금 던지는 구종이 있는 계열 */
+export const trainableFamilies = (p: Player): PitchFamily[] => {
+  const have = new Set(Object.keys(repertoireOf(p)).map(t => PITCH_INFO[t as PitchType].family))
+  return (['fastball', 'breaking', 'offspeed'] as const).filter(f => have.has(f))
+}
+/** 고르지 않으면 주무기(숙련도가 가장 높은 구종)의 계열 */
+export function mainFamily(p: Player): PitchFamily {
+  const r = repertoireOf(p), top = (Object.keys(r) as PitchType[]).sort((a, b) => r[b]! - r[a]!)[0]
+  return PITCH_INFO[top].family
+}
 
 /** 내 선수의 포지션 숙련도를 올린다. 연습하던 포지션이 뛸 수 있는 수준이 되면 알린다. */
 export function gainPosSkill(world: World, pos: FieldPosition, amount: number): void {
@@ -104,6 +117,10 @@ export function applyAction(world: World, a: MyAction): void {
   if (world.me.boosts) world.me.boosts = world.me.boosts.filter(b => b.uses !== 0)
   st.fatigue = clamp(st.fatigue + fatigue, 0, 100)
 
+  if (a.kind === 'pitching' && p.pitch) {
+    const fam = a.family ?? mainFamily(p), rep = (p.repertoire ??= { ...repertoireOf(p) })
+    for (const t of Object.keys(rep) as PitchType[]) if (PITCH_INFO[t].family === fam) rep[t] = Math.min(100, rep[t]! + TRAIN_PITCH_GAIN)
+  }
   if (a.kind === 'fielding' && p.posSkill) {
     const targets = new Set<FieldPosition>(st.practice)
     const chosen = a.position ?? FIELD_POSITIONS.find(x => x === p.position) // 고르지 않으면 주 포지션

@@ -1,7 +1,8 @@
 import { keyStats } from './records'
 import { shownNumber } from '../career/numbers'
 import { minorContractOf } from '../career/minor-contract'
-import { trainablePositions } from '../career/training'
+import { trainableFamilies, trainablePositions } from '../career/training'
+import { FAMILY_KO, PITCH_INFO, repertoireOf, type PitchFamily, type PitchType } from '../sim/repertoire'
 import { PLAN_NAME, ROLE_NAME, type Plan, type Role } from '../career/role'
 import { GOAL_NAME, type Goal } from '../career/goal'
 import { inMinorPost } from '../career/minor-post'
@@ -59,8 +60,8 @@ export function intlHeader(world: World, day = world.afl?.day ?? world.intl?.day
   return `${month}월 ${first + day}일 · ${TOURNAMENT_KO[s.kind]} · ${day + 1}일차`
 }
 
-export const dayAction = (kind: MyAction['kind'], position?: FieldPosition): MyAction =>
-  kind === 'fielding' && position ? { kind, position } : { kind }
+export const dayAction = (kind: MyAction['kind'], position?: FieldPosition, family?: PitchFamily): MyAction =>
+  kind === 'fielding' && position ? { kind, position } : kind === 'pitching' && family ? { kind, family } : { kind }
 
 /** 루틴 선택지. 지금 고른 루틴은 못 하는 상태여도 남긴다(빠지면 select가 빈칸이 된다). */
 export const routineKinds = (world: World, slot: 'gameDay' | 'offDay'): MyAction['kind'][] =>
@@ -87,6 +88,15 @@ export function choiceView(world: World): { title: string; text: string; yes: st
 }
 
 export const agendaLabel = (item: AgendaItem): string => item.from ? `${ROLE_KO[item.from]}: ${item.title}` : item.title
+
+/** 투구 훈련 구종 계열 선택지(계열의 평균 숙련도를 같이 보인다). */
+export const pitchFamilyOptions = (p: Player): [string, string][] => {
+  const r = repertoireOf(p)
+  return trainableFamilies(p).map((f): [string, string] => {
+    const v = (Object.keys(r) as PitchType[]).filter(t => PITCH_INFO[t].family === f).map(t => r[t]!)
+    return [f, `${FAMILY_KO[f]} (숙련 ${Math.floor(v.reduce((a, b) => a + b, 0) / v.length)})`]
+  })
+}
 
 /** 수비 훈련 포지션 선택지. 투수처럼 수비 숙련도가 없으면 빈 목록. */
 export const fieldingOptions = (p: Player, practice: FieldPosition[]): [string, string][] =>

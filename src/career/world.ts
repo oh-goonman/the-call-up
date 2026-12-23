@@ -1,3 +1,4 @@
+import type { PitchFamily } from '../sim/repertoire'
 import type { RoleState, Plan, Role, Why } from './role'
 import type { Goal } from './goal'
 import type { AflRecord, AflState } from './afl'
@@ -93,7 +94,7 @@ export type NewsItem = {
 }
 export type MyAction =
   | { kind: 'batting' } | { kind: 'fielding'; position?: FieldPosition } | { kind: 'conditioning' }
-  | { kind: 'pitching' } | { kind: 'rest' } | { kind: 'allround' }
+  | { kind: 'pitching'; family?: PitchFamily } | { kind: 'rest' } | { kind: 'allround' }
 export type SeasonLine = { year: number; teamId: string; level: Level; stat: StatLine; ratings?: Partial<Record<Rating, number>> }
 export type Agent = { name: string; feePct: number; tier: 0 | 1 | 2 }
 export type Incentive = { kind: 'pa' | 'ip' | 'g' | 'allstar' | 'award'; target: number; bonusK: number }

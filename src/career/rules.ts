@@ -57,6 +57,7 @@ export const REPS_EVERY = { primary: 2, practice: 5, backup: 3 }
 export const BACKUP_GAP = 3          // 화면의 오버롤 차이가 이 안이면 backup 보장
 export const GAME_SKILL_GAIN = 0.5   // 선발 한 경기에 오르는 숙련도(화면에는 정수만 보인다)
 export const TRAIN_SKILL_GAIN = 1.5  // 수비 훈련 한 번에 오르는 숙련도
+export const TRAIN_PITCH_GAIN = 1.5  // 투구 훈련 한 번에 고른 계열 구종들의 숙련도가 오르는 양
 export const GAME_SKILL_CAP = 80     // 선발 출전만으로 오르는 숙련도 상한
 export const OPTION_CONSENT_SERVICE = 5     // 이 서비스 연차부터 마이너행을 거부할 수 있다
 export const VETERAN_DFA_PERF = -2          // 거부하는 선수는 성적 점수가 이 이하면 DFA한다
