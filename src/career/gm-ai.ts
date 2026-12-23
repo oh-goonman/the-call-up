@@ -1,3 +1,4 @@
+import { boostMargin } from './policy-ai'
 import { moveOf } from './front-move'
 import { signOf } from './front-sign'
 import { contextOf } from './front-context'
@@ -76,7 +77,7 @@ export function runFreeAgency(world: World, o: { final?: boolean } = {}): { sign
       const sg = signOf(world, t)
       if ((count[t] ?? 0) >= sg.perWeek) continue
       const w = replaceable(world, t, world.players[f].position, 'MLB')
-      if (!w || ov(f) + sg.age * (30 - world.players[f].age) / 10 < ov(w) + FA_SIGN_MARGIN + sg.margin + contextOf(world, t).margin) continue
+      if (!w || ov(f) + sg.age * (30 - world.players[f].age) / 10 < ov(w) + FA_SIGN_MARGIN + sg.margin + contextOf(world, t).margin + boostMargin(world, t, world.players[f].position)) continue
       const u = createRng(hashSeed(world.seed, 'ask', f, t, world.year)).next() * 2 - 1
       const qoFrom = world.status[f].qoFrom
       const ask = Math.max(MIN_SALARY_K, Math.round(mv.get(f)! * (1 + FA_ASK_SPREAD * u) * (qoFrom && qoFrom !== t ? QO_SIGN_DISCOUNT : 1)))

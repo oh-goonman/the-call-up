@@ -10,6 +10,7 @@ import {
   TEAM_BUDGET_JITTER, TEAM_BUDGET_K, UTILITY_BONUS,
 } from './rules'
 import { moneyOf } from './front-money'
+import { financeFactor } from './policy-ai'
 import { clubKey, type World } from './world'
 
 /** 현재 연봉. 계약이 없으면 40인은 최저, 그 밖은 마이너 연봉. */
@@ -87,7 +88,7 @@ export function cbtTax(world: World, teamId: string): number {
 
 /** 예산 여유. 트레이드로 받은 현금은 더하고 준 현금은 뺀다. */
 /** 구단이 쓰려는 예산: 시장 규모 예산에 프런트 성향의 지출 의지를 곱한 값 */
-export const effectiveBudget = (world: World, teamId: string): number => Math.round(teamBudget(world, teamId) * moneyOf(world, teamId).spend * contextOf(world, teamId).spend) // 성향 × 순위권 상황
+export const effectiveBudget = (world: World, teamId: string): number => Math.round(teamBudget(world, teamId) * moneyOf(world, teamId).spend * contextOf(world, teamId).spend * financeFactor(world, teamId)) // 성향 × 순위권 상황
 
 export function payrollRoom(world: World, teamId: string): number {
   return effectiveBudget(world, teamId) - payroll(world, teamId) - cbtTax(world, teamId) + (world.cash?.[teamId] ?? 0)

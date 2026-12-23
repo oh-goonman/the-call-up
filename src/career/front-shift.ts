@@ -1,3 +1,4 @@
+import { shiftLean } from './policy-ai'
 import { TEAMS } from '../data/teams'
 import { createRng, hashSeed, type Rng } from '../sim/rng'
 import { overall } from './overall'
@@ -60,16 +61,17 @@ function situational(m: ShiftMetrics, rng: Rng): FrontStyle {
 }
 
 /** 한 구단의 다음 성향. 바뀌지 않으면 null. 난수는 인자로 받아 결정성을 호출한 쪽이 지킨다 */
-export function nextStyle(style: FrontStyle, m: ShiftMetrics, market: 'big' | 'mid' | 'small', rng: Rng): FrontStyle | null {
+export function nextStyle(style: FrontStyle, m: ShiftMetrics, market: 'big' | 'mid' | 'small', rng: Rng, lean: 'winNow' | 'rebuild' | null = null): FrontStyle | null {
   if (m.tenure < MIN_TENURE) return null
   const marketStyle: FrontStyle | null = market === 'big' ? 'bigMarket' : market === 'small' ? 'smallMarket' : null
   // 시장형으로 돌아오는 길: 큰 시장은 돈을 쓸 때, 작은 시장은 아낄 때
   if (marketStyle && style !== marketStyle && rng.next() < P.marketReturn && (market === 'big' ? m.payRatio >= 0.95 : m.payRatio <= 0.9)) return marketStyle
   if (style === 'data') return rng.next() < P.dataHazard ? situational(m, rng) : null
-  const n = TRIGGERS[style](m).length, route = ROUTES[style]
+  const route = ROUTES[style], toward = lean && lean !== style && [...route.main, ...route.side].includes(lean)
+  const n = TRIGGERS[style](m).length + (toward ? 1 : 0)   // 월간 회의 방침이 그쪽으로 기울었으면 전환 조건을 하나 더 맞춘 것으로 본다
   if (rng.next() >= (n >= 2 ? P.many : n === 1 ? P.one : P.none)) return null
   const side = route.side.length && rng.next() >= P.mainShare
-  const to = pickOf(rng, side ? route.side : route.main)
+  const to = toward && rng.next() < 0.6 ? lean! : pickOf(rng, side ? route.side : route.main)
   return to === style ? null : to
 }
 
@@ -101,7 +103,7 @@ export function shiftFronts(world: World, playoffTeams: Set<string>, expect: Rec
     fr.lows = pct < 0.45 ? (fr.lows ?? 0) + 1 : 0
     fr.misses = expect[t.id] >= 0.52 && !playoff ? (fr.misses ?? 0) + 1 : 0
     const m = metricsOf(world, t.id, expect[t.id], playoff)
-    const to = nextStyle(fr.style, m, marketOf(t.id), createRng(hashSeed(world.seed, 'frontShift', t.id, world.year)))
+    const to = nextStyle(fr.style, m, marketOf(t.id), createRng(hashSeed(world.seed, 'frontShift', t.id, world.year)), shiftLean(world, t.id))
     fr.pay = payroll(world, t.id)
     if (to) { fr.style = to; fr.since = world.year; fr.lows = 0; fr.misses = 0; changed.push(t.id) }
   }

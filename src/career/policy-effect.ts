@@ -1,6 +1,7 @@
 import type { RequestId } from './requests'
 import type { Direction } from './opinions'
 import type { AgendaId } from './meeting'
+import { activePolicy } from './policy-ai'
 import type { World } from './world'
 
 /**
@@ -11,10 +12,10 @@ export const POLICY_CAP = 0.03
 const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x))
 
 const on = (world: World, id: AgendaId): boolean => {
-  const r = world.policy?.[world.me.teamId]?.rulings[id]
+  const r = activePolicy(world, world.me.teamId)?.[id]
   return !!r && r.state !== 'none' && !(id === 'generation' && r.state === 'young')
 }
-const policyOf = (world: World, id: AgendaId): string | undefined => world.policy?.[world.me.teamId]?.rulings[id].policy
+const policyOf = (world: World, id: AgendaId): string | undefined => activePolicy(world, world.me.teamId)?.[id].policy
 
 /** 젊게 가는 방침(세대교체·리빌딩·육성)이 선수 나이에 거는 쏠림. 윈나우는 반대 */
 function youthLean(world: World, age: number): number {
