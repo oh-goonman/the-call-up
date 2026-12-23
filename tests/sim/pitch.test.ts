@@ -110,3 +110,25 @@ test('투구 단위 엔진: 도루·폭투·번트·견제를 타석 안에서 �
   const near = (a: number, b: number, tol: number) => expect(Math.abs(a / b - 1)).toBeLessThan(tol)
   near(now.sb + now.cs, old.sb + old.cs, 0.2); near(now.wp, old.wp, 0.25); near(now.sh, old.sh, 0.4)
 }, 120000)
+
+test('구종: 카운트와 숙련도에 따라 고르고, 구속은 구종마다 다르다', () => {
+  const rec = (rep: Record<string, number>) => {
+    const ctx = ctxWith(); (ctx.pitcher as { repertoire?: unknown }).repertoire = rep
+    const r = createRng(11), log: PitchRec[] = []
+    for (let i = 0; i < 6000; i++) resolvePaPitches(ctx, r, log)
+    return log
+  }
+  const log = rec({ four: 80, slider: 45, curve: 45 })
+  const share = (xs: PitchRec[], t: string) => xs.filter(x => x.type === t).length / xs.length
+  expect(new Set(log.map(x => x.type))).toEqual(new Set(['four', 'slider', 'curve']))
+  expect(share(log.filter(x => x.s === 2), 'four')).toBeLessThan(share(log.filter(x => x.s < 2 && x.b > x.s), 'four')) // 2스트라이크엔 변화구가 늘고, 타자 유리 카운트엔 직구가 는다
+  const mph = (t: string) => log.filter(x => x.type === t).reduce((a, x) => a + x.mph, 0) / log.filter(x => x.type === t).length
+  expect(mph('four')).toBeGreaterThan(mph('slider') + 5); expect(mph('slider')).toBeGreaterThan(mph('curve') + 3)
+  const low = rec({ four: 80, slider: 15 }), high = rec({ four: 80, slider: 80 })
+  expect(share(high, 'slider')).toBeGreaterThan(share(low, 'slider') * 1.4) // 숙련도가 높을수록 더 던진다
+})
+
+test('구종 위력: 숙련도가 낮으면 같은 구종이 덜 통한다', () => {
+  const k = (prof: number) => { const ctx = ctxWith({ stuff: 70, movement: 70 }); (ctx.pitcher as { repertoire?: unknown }).repertoire = { slider: prof }; return rates(resolvePaPitches, ctx, 60000, 9).k }
+  expect(k(80)).toBeGreaterThan(k(20) + 0.01)
+}, 60000)
