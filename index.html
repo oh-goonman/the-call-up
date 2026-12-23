@@ -442,6 +442,21 @@
         .dcols { grid-template-columns: clamp(220px, 22vw, 320px) minmax(0, 1fr) clamp(280px, 22vw, 340px) }
         .dcols > div:last-child { grid-column: auto; border-top: 0 }
       }
+          /* 구종 방사형 선택(선수 생성) */
+      .wheel-box { max-width: 420px; margin: 8px auto 4px }
+      .wheel-head { min-height: 3.8em; padding: 0 4px; text-align: center; font-size: 15px; line-height: 1.45; color: var(--gray-800) }
+      .wheel { position: relative; margin: 0 auto }
+      .wheel-lines { position: absolute; left: 0; top: 0; pointer-events: none }
+      .wheel-lines line { stroke: var(--blue-200); stroke-width: 3; stroke-linecap: round }
+      .wheel-lines line.on { stroke: #e8870e }
+      .wheel .node { position: absolute; width: 58px; height: 58px; padding: 0; border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+        font-size: 12px; line-height: 1.1; background: #fff; border: 2px solid var(--blue-200); color: var(--gray-800) }
+      .wheel .node b { font-size: 15px }
+      .wheel .node[aria-pressed="true"] { background: #f59a1f; border-color: #c46d00; color: #fff }
+      .wheel .node.main { box-shadow: 0 0 0 3px #fff, 0 0 0 5px #c46d00 }
+      .wheel .node[aria-disabled="true"] { cursor: not-allowed; background: var(--gray-100); border-color: var(--gray-200); color: var(--gray-400) }
+      .wheel .node[aria-disabled="true"][aria-pressed="true"] { background: #f59a1f; border-color: #c46d00; color: #fff; opacity: .9 }
+      .wheel .node:focus-visible { outline: 3px solid var(--blue-500); outline-offset: 3px }
     </style>
   </head>
   <body>

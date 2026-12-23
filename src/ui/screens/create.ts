@@ -1,5 +1,6 @@
+import { pitchWheel } from '../pitch-wheel'
 import { NATIONALITY_KO } from '../../data/teams'
-import { buildRepertoire, DEFAULT_PITCHES, FAMILY_KO, MAIN_FAMILY, OTHER_PROF, PITCH_INFO, PITCH_TYPES, REPERTOIRE_SIZE, repertoireOf, repertoireProblem, type PitchType } from '../../sim/repertoire'
+import { DEFAULT_PITCHES, FAMILY_KO, MAIN_FAMILY, OTHER_PROF, PITCH_INFO, REPERTOIRE_SIZE, repertoireOf, repertoireProblem, type PitchType } from '../../sim/repertoire'
 import { BATTER_STYLES, choices, PITCHER_STYLES, type StyleEffect } from '../../sim/styles'
 import { entryFor } from '../../career/draft'
 import { createCareer } from '../../career/late-entry'
@@ -74,9 +75,8 @@ export function renderCreate(ctx: Ctx): HTMLElement[] {
   const pitchPicker = () => {
     const bad = repertoireProblem(picked(), s5)
     return [h('h3', {}, '구종'), h('p', {}, `${REPERTOIRE_SIZE[s5][0]}~${REPERTOIRE_SIZE[s5][1]}개 · 패스트볼 계열 하나 이상${MAIN_FAMILY[s5] ? ` · 주무기(${FAMILY_KO[MAIN_FAMILY[s5]!]})` : ''}`),
-      h('div', { className: 'tabs' }, ...PITCH_TYPES.map(t => h('button', { 'aria-pressed': String(picked().includes(t)),
-        onclick: () => set({ pitches: picked().includes(t) ? picked().filter(x => x !== t) : [...picked(), t] }) }, PITCH_INFO[t].nameKo))),
-      MAIN_FAMILY[s5] ? h('p', { className: 'note' }, `주무기 외 구종은 적게 고를수록 숙련도가 높습니다(1개 ${OTHER_PROF[1]} · 2개 ${OTHER_PROF[2]} · 3개 ${OTHER_PROF[3]}).${bad ? '' : ` 지금: ${Object.entries(buildRepertoire(picked(), s5)).map(([t, v]) => `${PITCH_INFO[t as PitchType].nameKo} ${v}`).join(' · ')}`}`) : null,
+      pitchWheel({ picked: picked(), s5, throws: i.throws, onToggle: t => set({ pitches: picked().includes(t) ? picked().filter(x => x !== t) : [...picked(), t] }) }),
+      MAIN_FAMILY[s5] ? h('p', { className: 'note' }, `주무기 외 구종은 적게 고를수록 숙련도가 높습니다(1개 ${OTHER_PROF[1]} · 2개 ${OTHER_PROF[2]} · 3개 ${OTHER_PROF[3]}). 고른 구종 안의 숫자가 숙련도입니다.`) : null,
       bad ? h('p', { className: 'bad' }, bad) : null]
   }
   const level = startLevel(i.age)
