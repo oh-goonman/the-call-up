@@ -91,3 +91,23 @@ test('요청 확률 미리보기에 방침 설명이 붙는다', () => {
   const p = previewAsk(w, 'mgr.start'), none = previewAsk(newWorld(1), 'mgr.start')
   expect(p.p).toBeGreaterThanOrEqual(none.p)
 })
+
+import { AI_EFFECT, activePolicy, boostMargin, financeFactor, shiftLean } from '../../src/career/policy-ai'
+import { nextStyle, type ShiftMetrics } from '../../src/career/front-shift'
+import { createRng } from '../../src/sim/rng'
+test('AI 구단에도 방침이 작게 작용한다: 예산·영입 마진·성향 전환', () => {
+  const w = newWorld(1), other = TEAMS.find(t => t.id !== w.me.teamId)!.id
+  expect(financeFactor(w, other)).toBe(1); expect(boostMargin(w, other, 'C')).toBe(0); expect(shiftLean(w, other)).toBeNull()
+  const pol = (patch: Partial<TeamState>) => { w.policy = { [other]: { year: w.year, day: 0, snap: { w: 0, l: 0, rs: 0, ra: 0 }, rulings: rule({ ...base, ...patch }) } } }
+  pol({ payRatio: 1.1, weakPos: { pos: 'C', gap: -8 }, style: 'winNow', expect: 0.58, pct: 0.6 })
+  expect(financeFactor(w, other)).toBe(0.97); expect(boostMargin(w, other, 'C')).toBeLessThan(0); expect(boostMargin(w, other, 'SS')).toBe(0); expect(shiftLean(w, other)).toBe('winNow')
+  w.year++; expect(activePolicy(w, other)).toBeUndefined()   // 지난 시즌의 방침은 이어지지 않는다
+  w.year--
+  AI_EFFECT.on = false
+  try { expect(financeFactor(w, other)).toBe(1); expect(boostMargin(w, other, 'C')).toBe(0); expect(shiftLean(w, other)).toBeNull() } finally { AI_EFFECT.on = true }
+})
+test('윈나우 쪽으로 기운 방침은 성향이 윈나우로 바뀔 확률을 높인다', () => {
+  const m: ShiftMetrics = { coreAge: 27, expect: 0.5, pct: 0.5, playoff: false, payRatio: 0.9, payDrop: 0, young: 3, farm: 5, reliance: 0.2, lows: 0, misses: 0, tenure: 5 }
+  const count = (lean: 'winNow' | null) => { let n = 0; for (let i = 0; i < 4000; i++) if (nextStyle('develop', m, 'mid', createRng(i), lean) === 'winNow') n++; return n }
+  expect(count('winNow')).toBeGreaterThan(count(null) * 1.5)
+})
