@@ -1,3 +1,4 @@
+import { allStarReason } from './notice-reason'
 import { settleMinorContracts } from './minor-contract'
 import { LEVEL_NAME_KO, TEAMS, teamDisplayName, type Level } from '../data/teams'
 import { midReview } from './debut'
@@ -202,7 +203,7 @@ export function seasonDayStart(world: World, note: Note, events: CareerEvent[]):
   const kind = world.schedule[world.dayIndex]?.kind
   if (world.schedule[world.dayIndex + 1]?.kind === 'allstar') {
     announceAllStars(world)
-    if ([...world.allStars!.AL, ...world.allStars!.NL].includes(me.playerId)) events.push({ kind: 'allstar', text: '올스타에 선정됐습니다' })
+    if ([...world.allStars!.AL, ...world.allStars!.NL].includes(me.playerId)) events.push({ kind: 'allstar', text: ['올스타에 선정됐습니다.', allStarReason(world)].filter(Boolean).join(' ') })
     // 지명 id는 저장하지 않는다. 국제 계약이 하위 라운드 신인을 지울 수 있다
     const picks = runAmateurDraft(world)
     const told = (label: string, p: (typeof picks)[number] | undefined) => { if (p) { note('news', `${label}: ${teamDisplayName(p.teamId, 'MLB')}, ${world.players[p.id].name} 지명`); notMine(events) } }
