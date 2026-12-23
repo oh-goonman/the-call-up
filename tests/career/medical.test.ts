@@ -1,3 +1,4 @@
+import { vi } from 'vitest'
 import { playDay } from '../../src/career/day'
 import { absDay, roll } from '../../src/career/form'
 import { fastAgenda } from '../../src/career/agenda'
@@ -13,6 +14,8 @@ import type { DayReport } from '../../src/career/day'
 import { addBoost, applyAction, pruneEffects } from '../../src/career/training'
 import { createRng } from '../../src/sim/rng'
 import { newWorld, strongMe } from './fixtures'
+
+vi.mock('../../src/career/coach-effect', async orig => ({ ...(await orig<typeof import('../../src/career/coach-effect')>()), trainMult: () => 1 }))   // 이 시험은 코치 성향과 무관한 훈련 값을 본다
 
 test('injuryRisk는 유효한 배수를 곱한다', () => {
   const w = newWorld(1)
