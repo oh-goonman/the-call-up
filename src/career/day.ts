@@ -27,7 +27,7 @@ import { lineOf, rehabDown, startRehab, tickRehab } from './rehab'
 import { accrueDay } from './roster'
 import { streakOf, updateForm } from './streak'
 import { conditionDelta, midpointDays, gameFatigue, penStreak, pitcherRest, rollInjury, type InjuryMoment } from './status'
-import { addBatting, addNews, addPitching, clubKey, emptyStat, worldRng, type ClubKey, type MyAction, type World, type SeasonLine } from './world'
+import { addBatting, addFld, addNews, addPitching, clubKey, emptyStat, worldRng, type ClubKey, type MyAction, type World, type SeasonLine } from './world'
 import { clamp } from '../util'
 
 export type MyGameReport = {
@@ -190,6 +190,7 @@ export function playScheduledGame(world: World, g: ScheduledGame, day: number, o
     for (const [id, l] of Object.entries(result.batting)) addBatting(lineOf(world, id).bat, l)
     for (const [id, l] of Object.entries(result.pitching)) addPitching(lineOf(world, id).pitch, l)
     for (const [id, n] of Object.entries(result.fieldingChances)) lineOf(world, id).field += n
+    for (const [id, byPos] of Object.entries(result.fielding ?? {})) addFld(lineOf(world, id), byPos)
     if (g.level === 'MLB') { // 신인 자격에 쓰는 메이저 타수·아웃
       for (const [id, l] of Object.entries(result.batting)) world.status[id].seasonMlbAb = (world.status[id].seasonMlbAb ?? 0) + l.ab
       for (const [id, l] of Object.entries(result.pitching)) world.status[id].seasonMlbOuts = (world.status[id].seasonMlbOuts ?? 0) + l.outs

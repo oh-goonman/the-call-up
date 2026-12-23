@@ -9,7 +9,7 @@ import type { AflRecord, AflState } from './afl'
 import { createRng, hashSeed, pick, rngFromState, type Rng } from '../sim/rng'
 import { LEVELS, TEAMS, teamDisplayName, type Level, teamById } from '../data/teams'
 import type { BatRating, FieldPosition, PitchRating, Player } from '../sim/types'
-import type { BattingLine, PitchingLine } from '../sim/game'
+import { emptyField, type BattingLine, type FieldLine, type PitchingLine } from '../sim/game'
 import type { PenRole } from '../sim/plan'
 import { createMyPlayer, extraPlayers, generatePlayer, type MyPlayerInput } from './generate'
 import { overall } from './overall'
@@ -78,7 +78,12 @@ export type PlayerStatus = {
   outrighted: boolean                      // 아웃라이트로 40인에서 제외된 적 있음
   contract: Contract | null                // null = 기본 계약(40인이면 최저 연봉, 아니면 마이너 연봉)
 }
-export type StatLine = { g: number; gs: number; bat: BattingLine; pitch: PitchingLine; field: number }
+export type StatLine = { g: number; gs: number; bat: BattingLine; pitch: PitchingLine; field: number; fld?: Record<string, FieldLine> }   // fld: 포지션별 수비 기록(풋아웃·보살·기대 아웃 포함, 예전 저장에는 없음)
+/** 수비 기록을 더한다 */
+export function addFld(line: StatLine, from: Record<string, FieldLine>): void {
+  const to = (line.fld ??= {})
+  for (const [pos, l] of Object.entries(from)) { const t = (to[pos] ??= emptyField()); for (const k of Object.keys(t) as (keyof FieldLine)[]) t[k] += l[k] }
+}
 /** list는 메이저 캠프 명단(시범경기 명단), cut은 말소된 선수, apps는 청백전·시범경기 출전 수, stats는 메이저 시범경기 성적 */
 export type CampState = { team: string; list: string[]; cut: string[]; hurt?: string[]; apps: Record<string, number>; stats: Record<string, StatLine> }
 export type Standing = { w: number; l: number; rs: number; ra: number; last?: string }   // last: 최근 10경기 결과(W/L)

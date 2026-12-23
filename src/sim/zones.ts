@@ -70,7 +70,7 @@ export const MEAN_PULL = 0.4
 const dirMix = (pull: number, oppoShare = 0.42): Record<Dir, number> => ({ pull, center: (1 - pull) * (1 - oppoShare), oppo: (1 - pull) * oppoShare })
 
 /** 정규화에 쓰는 리그 보정(정규화 뒤에도 남는 평균 오차를 시즌 측정으로 맞춘 값) */
-const HIT_FIX = 1.012, TRI_FIX = 1.08
+const HIT_FIX = 1.008, TRI_FIX = 1.08
 /** 타구 종류별로 평균 안타 확률, 안타 가운데 장타 확률, 장타 가운데 3루타 확률이 1이 되도록 한 구역 보정 */
 const NORM: Record<BattedBallType, { hit: number; xbh: number; tri: number }> = (() => {
   const out = {} as Record<BattedBallType, { hit: number; xbh: number; tri: number }>
