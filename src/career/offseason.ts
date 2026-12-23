@@ -1,5 +1,5 @@
 import { holdMeetings } from './meeting'
-import { frontReason, daysToCheck, type Fact, type FrontMove, type Side } from './front-reason'
+import { checkDue, frontReason, daysToCheck, type Fact, type FrontMove, type Side } from './front-reason'
 import { policyFact } from './policy-effect'
 import { fixNumbers } from './numbers'
 import type { Position } from '../sim/types'
@@ -33,7 +33,7 @@ import { buildSideFrom, rotationOf } from './lineup'
 import { myPenRole } from './pen'
 import { moveOf } from './front-move'
 import { CORE_SLOTS, EXTRA_SLOTS, HITTER_SLOTS, INFIELD, OUTFIELD, MIN_SALARY_K, MOVE_MIN_GAMES, IDLE_DEMOTE, PEN, PITCHER_COUNT, PROMOTE_MIN_GAMES, MLB_PROMOTE_MARGIN, AFL, INTL,
-  GM_INTERVAL_DAYS, OFFSEASON, TRADE_OPEN_WEEK, TRADES_PER_CHECK, UNPLAYED_TRADE_P, SAME_YEAR_TRADE_P, TALK } from './rules'
+  OFFSEASON, TRADE_OPEN_WEEK, TRADES_PER_CHECK, UNPLAYED_TRADE_P, SAME_YEAR_TRADE_P, TALK } from './rules'
 import { ruleNews, ruleOf } from './env'
 import { buildSchedule } from './schedule'
 import { campRoster, finishCampWeek, majorRival, openCamp } from './spring'
@@ -168,7 +168,7 @@ function frontFacts(world: World): Fact[] {
   if (w + l >= 30) out.push({ key: 'team', text: `팀은 ${w}승 ${l}패입니다.`, side: w / (w + l) < 0.5 ? 'down' : 'stay' })
   return out
 }
-export const reasonOf = (world: World, move: FrontMove): string => frontReason(frontFacts(world), move, world.phase === 'season' && world.dayIndex % GM_INTERVAL_DAYS === 0 ? daysToCheck(world.dayIndex) : undefined)   // 점검일에 나온 통보만 다음 점검을 말한다
+export const reasonOf = (world: World, move: FrontMove): string => frontReason(frontFacts(world), move, world.phase === 'season' && checkDue(world.dayIndex, world.me.recheck) ? daysToCheck(world.dayIndex) : undefined)   // 점검일에 나온 통보만 다음 점검을 말한다
 /** 근거 문단, 대사 순으로 이어 붙인다 */
 const joinText = (...parts: string[]): string => parts.filter(Boolean).join(' ')
 

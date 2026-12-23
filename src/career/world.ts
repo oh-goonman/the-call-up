@@ -191,6 +191,8 @@ export type MyState = {
   pitchStat?: Partial<Record<PitchType, PitchStat>>   // 구종별 내 투구 성적(해가 바뀌면 절반으로 줄인다)
   pitchHurt?: { year: number; type: PitchType }[]     // 투구 중 부상을 구종에 돌린 기록
   learning?: PitchType[]                   // 새로 익히는 구종(최대 2개). 숙련도가 충분해지면 빠진다
+  recheck?: number                         // 프런트 통보에 이의를 제기해 앞당긴 점검일(dayIndex)
+  complainAt?: number                      // 마지막 이의 제기 absDay(감독 신뢰 전이는 30일에 한 번)
   pendingConsent: { to: Level; reason: 'service' | 'clause'; why?: string } | null   // 프런트가 요청한 마이너행(본인 동의 대기)
   bench?: { year: number; club: ClubKey }   // 막힌 자리 권유를 거절한 해와 클럽(출장 감소)
   retired: boolean

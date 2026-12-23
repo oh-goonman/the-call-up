@@ -227,6 +227,7 @@ export const LEVEL_STAT_DISCOUNT = 0.5
 export const SLUMP_FX = { talk: 1.5, train: 0.7, relax: 2.5, own: 0.8, trust: 1.0, check: 0.5, accept: 0.5 } as const
 
 export const TALK = {
+  complain: { recheck: 7, managerTrust: -1, managerGap: 30 },   // 프런트 통보에 이의 제기: 7일 뒤 재점검, 감독 신뢰 -1(30일에 한 번)
   logLimit: 200,
   minLog: 7,                                                      // 지금 클럽 기록이 이보다 적으면 대화가 없다
   lightPerDay: 2,
