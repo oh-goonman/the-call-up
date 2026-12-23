@@ -62,3 +62,23 @@ test('요청: 의견이 힌트와 결과에 나오고, 신뢰가 낮아 확률 0
   const r = ask(w, 'mgr.start')
   expect(r.ok).toBe(false); expect(r.opinions).toContain('분석팀')
 })
+
+test('D-2b·c: 훈련은 감독·분석·프런트, 트레이드·연장은 감독·코치·분석이 의견을 낸다', () => {
+  const w = newWorld(1), st = w.status[w.me.playerId]
+  const roles = (duty: Duty, arg?: string) => opinionsFor(w, duty, 'more', arg).opinions.map(o => o.role)
+  expect(roles('trade')).toEqual(['manager', 'coach', 'analyst']); expect(roles('renew')).toEqual(['manager', 'coach', 'analyst'])
+  expect(roles('training', 'batting')).toEqual(['manager', 'analyst']) // 프런트 △는 육성 계획이 있을 때만
+  w.me.role = { ...(w.me.role as never), plan: 'develop' } as never
+  expect(roles('training', 'batting')).toEqual(['manager', 'front', 'analyst'])
+  st.fatigue = 80
+  expect(opinionsFor(w, 'training', 'more', 'batting').opinions.find(o => o.role === 'manager')!.stance).toBeLessThan(0) // 피로가 높으면 훈련이 부담
+  expect(opinionsFor(w, 'training', 'more', 'fielding').opinions.find(o => o.role === 'analyst')!.stance).toBe(0) // 수비는 자료가 없다
+  // 기대 성적이 좋으면 분석팀은 연장에 찬성, 트레이드에는 반대
+  w.me.xlog = Array.from({ length: 40 }, () => rec('2B', [0.2, 0.4, 0.2, 0.02]))
+  expect(opinionsFor(w, 'renew', 'more').opinions.find(o => o.role === 'analyst')!.stance).toBeGreaterThan(0)
+  expect(opinionsFor(w, 'trade', 'more').opinions.find(o => o.role === 'analyst')!.stance).toBeLessThan(0)
+  // 기대 성적이 떨어지는 중이면 분석팀은 훈련에 찬성
+  w.me.xlog = [...Array.from({ length: 60 }, () => rec('2B', [0.2, 0.4, 0.2, 0.02])), ...Array.from({ length: 40 }, () => rec('OUT', [0.0, 0.1, 0.02, 0]))]
+  expect(opinionsFor(w, 'training', 'more', 'batting').opinions.find(o => o.role === 'analyst')!.stance).toBe(1)
+  expect(asksFor(w, 'front').find(a => a.id === 'front.extend')).toBeDefined()
+})

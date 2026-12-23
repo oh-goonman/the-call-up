@@ -1,6 +1,8 @@
 import { npcOf, ROLE_KO } from '../npc/state'
-import { advisers, stakeOf, type Duty, type Staff } from './authority'
-import { luckGap } from './slump'
+import { STAFF, stakeOf, type Duty, type Staff } from './authority'
+import { expectedQuality, expectedTrend, luckGap } from './slump'
+import { benchStreak, startedRecently } from './form'
+import { levelPerfBonus } from './perf'
 import { streakOf } from './streak'
 import { optionLimitReached, optionsLeft } from './roster'
 import type { World } from './world'
@@ -39,17 +41,71 @@ function frontView(world: World, dir: Direction): { stance: number; text: string
   return { stance: -1, text: '부진이 길어져 마이너에서 정비하는 안을 검토 중입니다' }
 }
 
-/** 업무와 방향에 대한 ○·△ 의견들과 수락 확률에 더할 값. ●(결정자)의 판단은 기존 공식이 한다 */
-export function opinionsFor(world: World, duty: Duty, dir: Direction): { opinions: Opinion[]; delta: number } {
-  const out: Opinion[] = []
-  for (const role of advisers(duty)) {
-    if (role !== 'coach' && role !== 'analyst') continue
-    const v = role === 'coach' ? coachView(world, dir) : analystView(world, dir)
-    out.push({ role, stake: '○', stance: v.stance, text: v.text, shift: OPINION_W * (0.5 + npcOf(world, role).trust / 100) * v.stance })
+type View = { stance: number; text: string }
+/** 지금 주전으로 뛰고 있는가(타자: 최근 5경기 4번 이상 선발, 투수: 선발 로테이션이거나 자주 등판) */
+const regular = (world: World) => benchStreak(world) < 1 && startedRecently(world, 5) >= 4
+/** 분석팀: 기대 성적의 수준. 좋은 성적이 예상되면 +(붙잡을 가치), 나쁘면 − */
+function analystQuality(world: World): View {
+  const x = expectedQuality(world)
+  if (!x) return { stance: 0, text: '아직 자료가 부족해 판단하기 어렵습니다' }
+  const s = clamp(x.q / 0.04, -1, 1) * x.rel
+  return x.q > 0.015 ? { stance: s, text: '타구 질로 본 기대 성적이 좋습니다' } : x.q < -0.015 ? { stance: s, text: '타구 질로 본 기대 성적이 아쉽습니다' } : { stance: 0, text: '기대 성적은 평균 수준입니다' }
+}
+
+/** 집중 훈련(코치가 결정): 감독은 일정과 피로, 분석팀은 기대 성적의 흐름, 프런트는 육성 계획 */
+function trainingView(world: World, role: Staff, kind: string): View | null {
+  const f = world.status[world.me.playerId].fatigue
+  if (role === 'manager') {
+    if (f >= 65) return { stance: -0.5, text: '경기 일정에 지장이 가지 않을지 걱정됩니다' }
+    if (benchStreak(world) >= 2) return { stance: 0.5, text: '경기에 못 나가는 동안 훈련으로 다듬는 건 좋습니다' }
+    return { stance: 0, text: '일정상 문제는 없습니다' }
   }
-  if (stakeOf(duty, 'front') === '△') {
-    const v = frontView(world, dir)
-    if (v) out.push({ role: 'front', stake: '△', stance: v.stance, text: v.text, shift: OPINION_W * v.stance })
+  if (role === 'analyst') {
+    if (kind === 'fielding' || kind === 'conditioning') return { stance: 0, text: '이 훈련은 제 자료로는 판단하기 어렵습니다' }
+    const t = expectedTrend(world)
+    if (t === null) return { stance: 0, text: '아직 자료가 부족해 판단하기 어렵습니다' }
+    return t < -0.02 ? { stance: 1, text: '최근 기대 성적이 떨어져 손볼 필요가 있습니다' } : t > 0.02 ? { stance: -0.3, text: '최근 기대 성적이 올라오는 중이라 지금은 두고 봐도 됩니다' } : { stance: 0, text: '기대 성적은 큰 변화가 없습니다' }
+  }
+  if (role === 'front') { // △: 육성 중인 선수일 때만
+    const plan = world.me.role?.plan
+    return plan === 'develop' || plan === 'rebuild' ? { stance: 1, text: '육성 계획에 맞는 훈련입니다' } : null
+  }
+  return null
+}
+
+/** 트레이드 요청(프런트가 결정): 구단이 나를 붙잡고 싶어 하는지 */
+function tradeView(world: World, role: Staff): View | null {
+  const age = world.players[world.me.playerId].age
+  if (role === 'manager') return regular(world) && levelPerfBonus(world, world.me.playerId) >= 0 ? { stance: -1, text: '주전으로 필요한 선수입니다' } : benchStreak(world) >= 3 ? { stance: 0.5, text: '자리를 마련해 주기 어렵다면 보내는 것도 방법입니다' } : { stance: 0, text: '특별한 의견은 없습니다' }
+  if (role === 'coach') return age <= 24 ? { stance: -0.5, text: '더 키우고 싶은 선수입니다' } : age >= 31 ? { stance: 0.3, text: '뛸 기회를 찾는 편이 나을 수도 있습니다' } : { stance: 0, text: '특별한 의견은 없습니다' }
+  if (role === 'analyst') { const v = analystQuality(world); return { stance: -v.stance * 0.5, text: v.stance > 0 ? '기대 성적이 좋아 구단이 놓치기 싫어할 선수입니다' : v.stance < 0 ? '기대 성적으로는 이적도 방법입니다' : v.text } }
+  return null
+}
+
+/** 연장 계약 문의(프런트가 결정): 구단이 묶어 둘 만한 선수인지 */
+function renewView(world: World, role: Staff): View | null {
+  const age = world.players[world.me.playerId].age
+  if (role === 'manager') return regular(world) && levelPerfBonus(world, world.me.playerId) >= 1 ? { stance: 1, text: '꼭 붙잡아야 할 선수입니다' } : benchStreak(world) >= 3 ? { stance: -0.5, text: '지금 자리에서는 쓰임이 많지 않습니다' } : { stance: 0, text: '특별한 의견은 없습니다' }
+  if (role === 'coach') return age <= 29 ? { stance: 0.5, text: '아직 성장할 여지가 있어 묶어 둘 만합니다' } : age >= 33 ? { stance: -0.5, text: '나이에 따른 하락이 걱정됩니다' } : { stance: 0, text: '특별한 의견은 없습니다' }
+  if (role === 'analyst') return analystQuality(world)
+  return null
+}
+
+/** 업무와 방향에 대한 ○·△ 의견들과 수락 확률에 더할 값. ●(결정자)의 판단은 기존 공식이 한다. arg는 집중 훈련 종류 같은 요청의 선택값 */
+export function opinionsFor(world: World, duty: Duty, dir: Direction, arg?: string): { opinions: Opinion[]; delta: number } {
+  const out: Opinion[] = []
+  const push = (role: Staff, stake: '○' | '△', v: View | null) => {
+    if (!v) return
+    out.push({ role, stake, stance: v.stance, text: v.text, shift: OPINION_W * (stake === '○' ? 0.5 + npcOf(world, role).trust / 100 : 1) * v.stance })
+  }
+  for (const role of STAFF) {
+    const stake = stakeOf(duty, role)
+    if (stake !== '○' && stake !== '△') continue
+    if (duty === 'training') push(role, stake, trainingView(world, role, arg ?? ''))
+    else if (duty === 'trade') push(role, stake, tradeView(world, role))
+    else if (duty === 'renew') push(role, stake, renewView(world, role))
+    else if (stake === '○') { if (role === 'coach') push(role, stake, coachView(world, dir)); else if (role === 'analyst') push(role, stake, analystView(world, dir)) }
+    else if (role === 'front') push(role, stake, frontView(world, dir))
   }
   return { opinions: out, delta: out.reduce((a, o) => a + o.shift, 0) }
 }

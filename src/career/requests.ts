@@ -51,13 +51,14 @@ function dutyOf(w: World, id: RequestId, arg?: Arg): { duty: Duty; dir: Directio
   const base: Partial<Record<RequestId, [Duty, Direction]>> = {
     'mgr.start': ['start', 'more'], 'mgr.rotation': ['start', 'less'], 'mgr.rest': ['start', 'less'],
     'mgr.slot': ['order', arg === 'down' ? 'less' : 'more'],
+    'coach.focus': ['training', 'more'], 'front.trade': ['trade', 'more'], 'front.extend': ['renew', 'more'],
     'mgr.role': ['penRole', arg && PEN_RANK[arg as PenRole] > PEN_RANK[penStanding(w).role] ? 'less' : 'more'],
   }
   const b = base[id]
   if (!b) return null
-  return { duty: form <= -2 ? 'slumpUse' : form >= 2 ? 'hotUse' : b[0], dir: b[1] }
+  return { duty: id.startsWith('mgr.') && form <= -2 ? 'slumpUse' : id.startsWith('mgr.') && form >= 2 ? 'hotUse' : b[0], dir: b[1] }
 }
-const opinionPlan = (w: World, id: RequestId, arg?: Arg) => { const x = dutyOf(w, id, arg); return x ? opinionsFor(w, x.duty, x.dir) : null }
+const opinionPlan = (w: World, id: RequestId, arg?: Arg) => { const x = dutyOf(w, id, arg); return x ? opinionsFor(w, x.duty, x.dir, arg) : null }
 
 const N = TALK.answer, M = TALK.medical
 const T = (w: World, role: NpcRole) => npcOf(w, role).trust
@@ -315,6 +316,12 @@ export function asksFor(world: World, role: NpcRole): Ask[] {
     if (!d.options) return [{ id, role, label: d.label, why: whyNot(world, id), ...hint() }]
     return d.options(world).map(o => ({ id, role, label: o.label, arg: o.arg, why: whyNot(world, id, o.arg), ...hint(o.arg) }))
   })
+}
+
+/** 요청하지 않고 수락 확률만 본다: 기본 확률, 의견이 더한 값, 최종 확률. 측정과 시험용 */
+export function previewAsk(world: World, id: RequestId, arg?: Arg): { base: number; delta: number; p: number; opinions: ReturnType<typeof opinionsFor>['opinions'] } {
+  const base = DEFS[id].decide(world, arg).p, op = opinionPlan(world, id, arg)
+  return { base, delta: op && base > 0 ? clamp(base + op.delta, 0.03, 0.95) - base : 0, p: op && base > 0 ? clamp(base + op.delta, 0.03, 0.95) : base, opinions: op?.opinions ?? [] }
 }
 
 /** 요청한다. 할 수 없으면 던진다(화면은 asksFor의 why를 먼저 본다) */
