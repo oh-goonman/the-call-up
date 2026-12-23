@@ -1,3 +1,6 @@
+import type { PitchFamily, PitchType } from '../sim/repertoire'
+import type { PitchOffer } from './pitch-offer'
+import type { PitchStat } from './pitch-stat'
 import type { RoleState, Plan, Role, Why } from './role'
 import type { Goal } from './goal'
 import type { AflRecord, AflState } from './afl'
@@ -93,7 +96,7 @@ export type NewsItem = {
 }
 export type MyAction =
   | { kind: 'batting' } | { kind: 'fielding'; position?: FieldPosition } | { kind: 'conditioning' }
-  | { kind: 'pitching' } | { kind: 'rest' } | { kind: 'allround' }
+  | { kind: 'pitching'; family?: PitchFamily } | { kind: 'rest' } | { kind: 'allround' }
 export type SeasonLine = { year: number; teamId: string; level: Level; stat: StatLine; ratings?: Partial<Record<Rating, number>> }
 export type Agent = { name: string; feePct: number; tier: 0 | 1 | 2 }
 export type Incentive = { kind: 'pa' | 'ip' | 'g' | 'allstar' | 'award'; target: number; bonusK: number }
@@ -166,6 +169,11 @@ export type MyState = {
   routine: { gameDay: MyAction; offDay: MyAction }
   pendingOffer: PositionCandidate | null   // 감독이 권한 포지션 제안
   posOfferedAt?: number                    // 시즌 중 마지막 포지션 권유(absDay)
+  pendingPitch?: PitchOffer | null         // 코치가 권한 구종 습득·포기
+  pitchOfferedAt?: number                  // 시즌 중 마지막 구종 제안(absDay)
+  pitchStat?: Partial<Record<PitchType, PitchStat>>   // 구종별 내 투구 성적(해가 바뀌면 절반으로 줄인다)
+  pitchHurt?: { year: number; type: PitchType }[]     // 투구 중 부상을 구종에 돌린 기록
+  learning?: PitchType[]                   // 새로 익히는 구종(최대 2개). 숙련도가 충분해지면 빠진다
   pendingConsent: { to: Level; reason: 'service' | 'clause' } | null   // 프런트가 요청한 마이너행(본인 동의 대기)
   bench?: { year: number; club: ClubKey }   // 막힌 자리 권유를 거절한 해와 클럽(출장 감소)
   retired: boolean

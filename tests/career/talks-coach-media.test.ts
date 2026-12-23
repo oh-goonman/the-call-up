@@ -173,7 +173,7 @@ test('media: 장기 부진인 날 논란이 열릴 수 있고 쿨다운 45일', 
 })
 test('media: 크게 활약·부진한 날은 기사 없이 인기·신뢰만 바뀐다', async () => {
   const media = vi.fn(async () => ({ popularityDelta: 4 }))
-  const w = newWorld(1)
+  const w = newWorld(2)
   for (let i = 0; i < 40 && !media.mock.calls.length; i++) {
     while (!todaysGame(w)) w.dayIndex++
     const popularity = w.me.popularity, trust = npcOf(w, 'manager').trust

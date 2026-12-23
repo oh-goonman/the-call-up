@@ -1,13 +1,14 @@
-import type { Rng } from './rng'
-import { resolveContact, styleMods, type ContactLoc, type PaContext, type PaResult } from './pa'
+﻿import type { Rng } from './rng'
+import { resolveContact, styleMods, type ContactLoc, type PaContext, type PaOutcome, type PaResult } from './pa'
 import { RATING_BETA } from './league'
 import { NEUTRAL } from './env'
 import type { BattedBallType, Quality } from './types'
+import { PITCH_INFO, repertoireOf, type PitchType } from './repertoire'
 
 /**
  * 투구 단위 타석 계산. 투구마다 ① 투수가 목표 칸을 고르고 ② 커맨드·제구로 실제 칸이 정해지고 ③ 타자가 스윙·컨택·판정으로 반응한다.
  * 칸은 5×5 격자(포수 시점): 번호 1~25는 위에서 아래, 왼쪽에서 오른쪽 순서이고 가운데 3×3(7~9, 12~14, 17~19)이 스트라이크존이다.
- * 코드의 칸 번호는 0~24(번호 − 1), 격자 밖(큰 실수)은 OFF(25)다. 구종은 아직 하나뿐이라 투구 기록의 구종 칸은 비워 둔다.
+ * 코드의 칸 번호는 0~24(번호 − 1), 격자 밖(큰 실수)은 OFF(25)다. 투구마다 구종도 고른다(투수의 구종 목록·숙련도·카운트·타자 좌우로) — 구종은 위력, 존을 노리는 몫, 낮게 던지는 정도, 유인구에 속는 정도, 컨택, 땅볼·뜬공 성향을 바꾼다.
  */
 export const OFF = 25
 export type CellClass = 'heart' | 'edge' | 'ring' | 'waste' | 'off'
@@ -23,7 +24,7 @@ export const CELL_CLASS: CellClass[] = Array.from({ length: 26 }, (_, c) =>
 /** 모든 값은 리그 평균(능력치 50 기준)에 맞춰 보정한다(tests/sim/pitch.test.ts의 보정 시험). */
 export const PITCH_PARAMS = {
   // 목표: 존 안을 노리는 몫(카운트별), 그 가운데 한가운데 몫, 존 밖 가운데 버리는 공의 몫
-  zone0: 0.5694, zoneBehind: 0.08, zoneAhead: 0.09, heart0: 0.20, heartBehind: 0.03, waste0: 0.15, wasteAhead: 0.12,
+  zone0: 0.595, zoneBehind: 0.08, zoneAhead: 0.09, heart0: 0.20, heartBehind: 0.03, waste0: 0.15, wasteAhead: 0.12,
   // 커맨드: 목표에서 한 칸 벗어날 확률과 한가운데 실투가 될 확률(50일 때, 이만큼 낮을 때마다 2배)
   // 제구: 존을 노린 공이 존 밖으로 한 칸 빠질 확률, 격자 밖으로 크게 빠질 확률(각각 50일 때, 이만큼 낮을 때마다 2배)
   err0: 0.40, errDiv: 30, toMiddle: 0.5, meatball0: 0.05, meatballDiv: 15, zoneMiss0: 0.12, zoneMissDiv: 16, zoneControl: 0.10, gross0: 0.010, grossDiv: 18,
@@ -37,15 +38,32 @@ export const PITCH_PARAMS = {
   // 투구 수 배수는 따로 옮기지 않는다: 파울을 늘리면 삼진이 크게 늘어서 균형을 깨기 때문이다(구종이 들어오면 타석의 길이로 다시 본다)
   knobInv: [[3.3924, 0.2752, 0], [0.0151, 0.2439, 0], [0, 0, 0]] as number[][],
   foul2: 0.06,
-  contactShift: 0.8225, chaseScale: 1, foulScale: 1.6307, hbp: 0.004268, eyeChase: 1.2, eyeContact: -0.5, calledCommand: 0.1, contactBeta: 2.4, pitchBeta: 2.6,
+  // 구종별 효과: zone 존을 노리는 몫 배수, row 목표를 아래(+)·위(−)로 옮길 확률, chase 존 밖 스윙 배수, contact 컨택 로짓 이동(+ 맞히기 쉬움), gb 땅볼 배수, fb 뜬공 배수
+  types: {
+    four:     { zone: 1.10, row: -0.30, chase: 0.90, contact: 0.20, gb: 0.95, fb: 1.06 },
+    two:      { zone: 1.05, row: 0.20, chase: 0.95, contact: 0.25, gb: 1.12, fb: 0.95 },
+    cutter:   { zone: 1.00, row: 0.00, chase: 1.00, contact: 0.15, gb: 1.05, fb: 0.98 },
+    slider:   { zone: 0.92, row: 0.40, chase: 1.15, contact: -0.20, gb: 1.00, fb: 1.00 },
+    curve:    { zone: 0.88, row: 0.60, chase: 1.10, contact: -0.15, gb: 1.05, fb: 0.97 },
+    sweeper:  { zone: 0.88, row: 0.40, chase: 1.15, contact: -0.25, gb: 1.00, fb: 1.00 },
+    change:   { zone: 0.92, row: 0.50, chase: 1.10, contact: -0.10, gb: 1.08, fb: 0.96 },
+    splitter: { zone: 0.85, row: 0.90, chase: 1.25, contact: -0.20, gb: 1.20, fb: 0.90 },
+    fork:     { zone: 0.82, row: 1.00, chase: 1.25, contact: -0.25, gb: 1.20, fb: 0.90 },
+  } as Record<PitchType, { zone: number; row: number; chase: number; contact: number; gb: number; fb: number }>,
+  // 구종 고르기: 계열별 기본 비중(일반 / 타자가 유리한 카운트 / 2스트라이크), 같은 손 타자·반대 손 타자 보정, 계열 안의 포심 가산
+  use: { fastball: [0.52, 0.66, 0.36], breaking: [0.27, 0.20, 0.38], offspeed: [0.21, 0.14, 0.26] } as Record<'fastball' | 'breaking' | 'offspeed', number[]>,
+  sameHand: { breaking: 1.2, offspeed: 0.75 }, oppHand: { breaking: 0.85, offspeed: 1.3 }, fourBonus: 1.5,
+  // 숙련도: 위력 배수 = profFloor + (1 − profFloor) × min(숙련도, 70) / 70, 사용 비중에는 숙련도/70(최대 1.15)을 곱한다
+  profFloor: 0.7, typeMix: 0.5,
+  contactShift: 1.0, chaseScale: 1, foulScale: 1.6307, hbp: 0.004268, eyeChase: 1.2, eyeContact: -0.5, calledCommand: 0.1, contactBeta: 2.4, pitchBeta: 3.6,
   // 높이: 위(0)에서 아래(4)로. 낮은 칸은 땅볼, 높은 칸은 뜬공·팝업
   height: [0.35, 0.18, 0, -0.18, -0.35],
-  typeScale: { GB: 1.0082, LD: 1.0014, FB: 0.999, PU: 0.9846 } as Record<BattedBallType, number>,
+  typeScale: { GB: 0.965, LD: 1.0014, FB: 1.03, PU: 0.9846 } as Record<BattedBallType, number>,
   quality: {
     heart: { weak: 0.55, medium: 0.85, hard: 1.7, barrel: 2.6 }, edge: { weak: 1.05, medium: 1.05, hard: 0.95, barrel: 0.8 },
     ring: { weak: 1.5, medium: 1, hard: 0.65, barrel: 0.35 }, waste: { weak: 1.6, medium: 1, hard: 0.6, barrel: 0.3 }, off: { weak: 1.6, medium: 1, hard: 0.6, barrel: 0.3 },
   } as Record<CellClass, Record<Quality, number>>,
-  qualityScale: { weak: 1.1249, medium: 1.068, hard: 0.8594, barrel: 0.68 } as Record<Quality, number>,
+  qualityScale: { weak: 1.1249, medium: 1.068, hard: 0.89, barrel: 0.71 } as Record<Quality, number>,
 }
 const P = PITCH_PARAMS
 
@@ -73,15 +91,15 @@ function mistake(cell: number, toMiddle: number, rng: Rng): number {
 }
 
 /** 타구가 지나간 칸이 타구 종류·질을 기울이는 배수 */
-function contactLoc(cell: number): ContactLoc {
+function contactLoc(cell: number, ty: { gb: number; fb: number }): ContactLoc {
   const h = P.height[Math.floor(cell / 5)] ?? 0, cls = CELL_CLASS[cell]
-  const typeMult = { GB: clamp(1 - h, 0.3, 2) * P.typeScale.GB, LD: P.typeScale.LD, FB: (1 + h) * P.typeScale.FB, PU: clamp(1 + 1.4 * h, 0.2, 3) * P.typeScale.PU }
+  const typeMult = { GB: clamp(1 - h, 0.3, 2) * P.typeScale.GB * ty.gb, LD: P.typeScale.LD, FB: (1 + h) * P.typeScale.FB * ty.fb, PU: clamp(1 + 1.4 * h, 0.2, 3) * P.typeScale.PU }
   const q = P.quality[cls], s = P.qualityScale
   return { typeMult, qualityMult: { weak: q.weak * s.weak, medium: q.medium * s.medium, hard: q.hard * s.hard, barrel: q.barrel * s.barrel } }
 }
 
 export type PitchKind = 'B' | 'C' | 'S' | 'F' | 'X' | 'H'   // 볼, 루킹 스트라이크, 헛스윙, 파울, 인플레이, 몸에 맞는 공
-export type PitchRec = { b: number; s: number; target: number; cell: number; mph: number; kind: PitchKind }
+export type PitchRec = { b: number; s: number; target: number; cell: number; mph: number; type: PitchType; kind: PitchKind; res?: PaOutcome }
 export type PitchPa = PaResult & { balls: number; strikes: number; bunt?: true }
 /** 타석 도중에 일어나는 일(도루, 견제, 폭투 등)을 경기 쪽이 처리하는 자리. 'stop'이면 타석을 멈춘다(3아웃이나 끝내기) */
 export type PitchHooks = {
@@ -101,60 +119,81 @@ export function resolvePaPitches(ctx: PaContext, rng: Rng, log?: PitchRec[], hoo
   const ms = styleMods(ctx), { batterDelta, pitcherDelta } = ms
   const bat = (k: 'contact' | 'eye') => ctx.batter.bat[k] + batterDelta
   const pit = ctx.pitcher.pitch!
-  const control = pit.control + pitcherDelta, command = pit.command + pitcherDelta
   const pq = 0.45 * (pit.stuff + pitcherDelta) + 0.55 * (pit.velocity + pitcherDelta) // 투수가 공으로 이기는 힘(움직임은 타구 질에 쓴다)
+  const control = pit.control + pitcherDelta, command = pit.command + pitcherDelta
   const err = clamp(P.err0 * 2 ** ((50 - command) / P.errDiv), 0.03, 0.9), meatball = clamp(P.meatball0 * 2 ** ((50 - command) / P.meatballDiv), 0.005, 0.4), zoneMiss = clamp(P.zoneMiss0 * 2 ** ((50 - control) / P.zoneMissDiv), 0.003, 0.7)
   const gross = clamp(P.gross0 * 2 ** ((50 - control) / P.grossDiv), 0.001, 0.15)
   const env = ctx.env ?? NEUTRAL, mK = ms.mult('k') * env.k, mBB = ms.mult('bb') * env.bb, mP = ms.mult('pitches')
   const t = [Math.log(mK), Math.log(mBB), Math.log(mP)], inv = P.knobInv
   const u = [0, 1, 2].map(i => inv[i][0] * t[0] + inv[i][1] * t[1] + inv[i][2] * t[2])   // 손잡이 이동량
   const foulScale = P.foulScale * Math.exp(u[2]), zoneBB = -u[1]
-  const contactShift = P.contactShift - u[0] + P.eyeContact * (bat('eye') - 50) / 50 + RATING_BETA * (P.contactBeta * (bat('contact') - 50) - P.pitchBeta * (pq - 50)) / 50
   const eyeFactor = Math.exp(-P.eyeChase * (bat('eye') - 50) / 50)
   const leftBat = ctx.batter.bats === 'L' || (ctx.batter.bats === 'S' && ctx.pitcher.throws !== 'L'), insideCol = leftBat ? 4 : 0
 
+  // 투수의 구종별 위력(숙련도 반영)과 사용 가능한 구종 목록
+  const rep = repertoireOf(ctx.pitcher), kinds = Object.keys(rep) as PitchType[], sameHand = (ctx.batter.bats === 'L' || (ctx.batter.bats === 'S' && ctx.pitcher.throws !== 'L')) === (ctx.pitcher.throws === 'L')
+  const power = (t: PitchType) => {
+    const mix = PITCH_INFO[t].mix; let v = 0
+    for (const k in mix) v += mix[k as keyof typeof mix]! * (pit[k as keyof typeof pit] + pitcherDelta)
+    v = (1 - P.typeMix) * pq + P.typeMix * v // 구속·구위는 모든 구종에 조금씩 통하고, 구종마다의 배합이 그 위에 얹힌다
+    return 50 + (v - 50) * (P.profFloor + (1 - P.profFloor) * Math.min(rep[t]!, 70) / 70)
+  }
+  const pw = new Map(kinds.map(t => [t, power(t)] as const))
+  const baseShift = P.contactShift - u[0] + P.eyeContact * (bat('eye') - 50) / 50 + RATING_BETA * (P.contactBeta * (bat('contact') - 50)) / 50
+  const arsenal = ctx.pitcher.pitchStyles?.s5 === 'arsenal' // 팔색조는 구종을 고르게 쓴다(사용 비중의 제곱근)
   let b = 0, s = 0, n = 0
   for (;;) {
     if (hooks?.before?.(b, s, n + 1) === 'stop') return { stopped: true, pitches: n }
     n++
+    // ⓪ 구종: 계열 비중 × 계열 안의 숙련도(포심 가산)
+    const col = s === 2 ? 2 : b > s ? 1 : 0
+    const raw = kinds.map(t => Math.min(1.15, rep[t]! / 70) * (t === 'four' ? P.fourBonus : 1)), fam = { fastball: 0, breaking: 0, offspeed: 0 }, top = { fastball: 0, breaking: 0, offspeed: 0 }
+    kinds.forEach((t, i) => { const f = PITCH_INFO[t].family; fam[f] += raw[i]; top[f] = Math.max(top[f], Math.min(1.15, rep[t]! / 70)) })
+    let tot = 0; const wt = kinds.map((t, i) => { const f = PITCH_INFO[t].family; const w = P.use[f][col] * (f === 'fastball' ? 1 : sameHand ? P.sameHand[f] : P.oppHand[f]) * top[f] * raw[i] / fam[f]; const v = arsenal ? Math.sqrt(w) : w; tot += v; return v })
+    let pick = rng.next() * tot, ti = 0
+    while (ti < kinds.length - 1 && pick >= wt[ti]) { pick -= wt[ti]; ti++ }
+    const type = kinds[ti], ty = P.types[type]
     // ① 목표
-    const z = clamp(P.zone0 + zoneBB + P.zoneControl * (control - 50) / 50 + P.zoneBehind * b - P.zoneAhead * s, 0.25, 0.92)
+    const z = clamp((P.zone0 + zoneBB + P.zoneControl * (control - 50) / 50 + P.zoneBehind * b - P.zoneAhead * s) * ty.zone, 0.25, 0.92)
     const heart = z * clamp(P.heart0 + P.heartBehind * b, 0.1, 0.5), out = 1 - z, waste = out * clamp(P.waste0 + P.wasteAhead * s, 0.05, 0.6)
     const u = rng.next()
     const targetClass: Exclude<CellClass, 'off'> = u < heart ? 'heart' : u < z ? 'edge' : u < z + (out - waste) ? 'ring' : 'waste'
-    const list = CELLS[targetClass], target = list.length === 1 ? list[0] : list[Math.floor(rng.next() * list.length)]
+    const list = CELLS[targetClass]
+    let target = list.length === 1 ? list[0] : list[Math.floor(rng.next() * list.length)]
+    if (ty.row && rng.next() < Math.abs(ty.row)) { const r = Math.floor(target / 5) + (ty.row > 0 ? 1 : -1); if (r >= 0 && r <= 4) target = r * 5 + target % 5 } // 구종에 따라 목표가 아래·위로 옮겨 간다
+    const tc = CELL_CLASS[target] as Exclude<CellClass, 'off'>
     // ② 실제 칸
     let cell = target
     if (rng.next() < gross) cell = OFF
-    else if ((targetClass === 'heart' || targetClass === 'edge') && rng.next() < zoneMiss) cell = outward(target, rng)
+    else if ((tc === 'heart' || tc === 'edge') && rng.next() < zoneMiss) cell = outward(target, rng)
     else if (rng.next() < meatball) cell = 12 // 실투: 한가운데로 몰린 공
     else if (rng.next() < err) cell = mistake(target, P.toMiddle, rng)
     const cls = CELL_CLASS[cell], inZone = cls === 'heart' || cls === 'edge'
     // ③ 타자
     let swing = P.swing[cls]
     if (inZone) { if (b === 3 && s < 2) swing *= 0.55; else if (b === 0 && s === 0) swing *= 0.85; if (s === 2) swing *= 1.2; if (hooks?.hitAndRun) swing *= 1.18; swing = Math.min(0.97, swing) }
-    else { swing = Math.min(0.9, swing * P.chaseScale * eyeFactor * (s === 2 ? 1.2 : 1) * (hooks?.hitAndRun ? 1.35 : 1)) }
+    else { swing = Math.min(0.9, swing * P.chaseScale * ty.chase * eyeFactor * (s === 2 ? 1.2 : 1) * (hooks?.hitAndRun ? 1.35 : 1)) }
     let kind: PitchKind
     if (hooks?.bunt && rng.next() < P.buntSwing[cls]) {
       // 번트: 헛스윙, 파울(2스트라이크면 삼진), 페어는 경기 쪽이 처리한다
       const u = rng.next()
       if (u < P.buntMiss) kind = 'S'
       else if (u < P.buntMiss + P.buntFoul) kind = s === 2 ? 'S' : 'F'
-      else { if (log) log.push({ b, s, target, cell, mph: mphOf(pit.velocity, n), kind: 'X' }); return { outcome: 'OUT', bbType: null, quality: null, pitches: n, balls: b, strikes: s, bunt: true } }
+      else { if (log) log.push({ b, s, target, cell, mph: mphOf(pit.velocity, n) + Math.round(PITCH_INFO[type].mph * 10) / 10, type, kind: 'X' }); return { outcome: 'OUT', bbType: null, quality: null, pitches: n, balls: b, strikes: s, bunt: true } }
     } else if (rng.next() < swing) {
-      if (rng.next() >= sigmoid(logit(P.contact[cls]) + contactShift)) kind = 'S'
+      if (rng.next() >= sigmoid(logit(P.contact[cls]) + baseShift + ty.contact - RATING_BETA * P.pitchBeta * (pw.get(type)! - 50) / 50)) kind = 'S'
       else kind = rng.next() < clamp(P.foul[cls] * foulScale + (s === 2 ? P.foul2 : 0), 0, 0.85) ? 'F' : 'X'
     } else if (rng.next() < P.called[cls] + (cls === 'edge' ? P.calledCommand * (command - 50) / 50 : 0)) kind = 'C'
     else if (!inZone && cell % 5 === insideCol && rng.next() < P.hbp * 2 ** ((50 - control) / 22) * 5) kind = 'H'
     else kind = 'B'
-    if (log) log.push({ b, s, target, cell, mph: mphOf(pit.velocity, n), kind })
+    if (log) log.push({ b, s, target, cell, mph: mphOf(pit.velocity, n) + Math.round(PITCH_INFO[type].mph * 10) / 10, type, kind })
     if (hooks?.after?.(cell, kind) === 'stop') return { stopped: true, pitches: n }
 
     if (kind === 'B') { if (++b === 4) return { outcome: 'BB', bbType: null, quality: null, pitches: n, balls: b, strikes: s } }
     else if (kind === 'H') return { outcome: 'HBP', bbType: null, quality: null, pitches: n, balls: b, strikes: s }
     else if (kind === 'C' || kind === 'S') { if (++s === 3) return { outcome: 'K', bbType: null, quality: null, pitches: n, balls: b, strikes: s } }
     else if (kind === 'F') { if (s < 2) s++ }
-    else return { ...resolveContact(ctx, ms, rng, n, contactLoc(cell)), balls: b, strikes: s }
-    if (n >= 30) return { ...resolveContact(ctx, ms, rng, n, contactLoc(cell)), balls: b, strikes: s } // 파울이 끝없이 이어지는 일을 막는다
+    else { const rc = resolveContact(ctx, ms, rng, n, contactLoc(cell, ty)); if (log) log[log.length - 1].res = rc.outcome; return { ...rc, balls: b, strikes: s } }
+    if (n >= 30) { const rc = resolveContact(ctx, ms, rng, n, contactLoc(cell, ty)); if (log) log[log.length - 1].res = rc.outcome; return { ...rc, balls: b, strikes: s } } // 파울이 끝없이 이어지는 일을 막는다
   }
 }

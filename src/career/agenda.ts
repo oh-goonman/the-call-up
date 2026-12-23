@@ -21,6 +21,7 @@ import { rosterLines, type RosterLine } from './roster-lines'
 import { TOURNAMENT_KO } from './intl/offseason'
 import { faOffers, isFreeAgent, mustDecide } from './my-contract'
 import { advanceWeek, respondConsent, respondPosition } from './offseason'
+import { pitchOfferLine, respondPitch } from './pitch-offer'
 import { OFFSEASON, POSITION_KO, EARLY_CAMP } from './rules'
 import { campDays, campGameNo, campOf, campRoster, playCampDay } from './spring'
 import { fixNumbers, keepMyNumber, setMyNumber } from './numbers'
@@ -28,7 +29,7 @@ import { respondTrade } from './trade'
 import { applyAction, validateAction } from './training'
 import type { Choice, MyAction, NewsGroup, NewsItem, Talk, World } from './world'
 
-export type AgendaKind = 'meeting' | 'training' | 'game' | 'notice' | 'position' | 'consent' | 'trade' | 'choice' | 'talk' | 'chat' | 'week' | 'announce' | 'offmeet' | 'award' | 'camp' | 'number' | 'earlycamp'
+export type AgendaKind = 'meeting' | 'training' | 'game' | 'notice' | 'position' | 'pitchOffer' | 'consent' | 'trade' | 'choice' | 'talk' | 'chat' | 'week' | 'announce' | 'offmeet' | 'award' | 'camp' | 'number' | 'earlycamp'
 export type AgendaItem = { id: string; kind: AgendaKind; from?: NpcRole; title: string; text: string; done: boolean; ref?: string; roster?: RosterLine[]; groups?: NewsGroup[] }
 export type Agenda = {
   year: number; dayIndex: number; stage: 'morning' | 'evening'; planned: boolean; items: AgendaItem[]
@@ -40,7 +41,7 @@ export type Agenda = {
 }
 
 const TITLE: Record<AgendaKind, string> = {
-  meeting: '팀 미팅', training: '훈련', game: '경기', notice: '', position: '기용', consent: '통보', trade: '이적', choice: '계약', talk: '계약', chat: '대화', week: '비시즌', announce: '명단 발표',
+  meeting: '팀 미팅', training: '훈련', game: '경기', notice: '', position: '기용', pitchOffer: '구종', consent: '통보', trade: '이적', choice: '계약', talk: '계약', chat: '대화', week: '비시즌', announce: '명단 발표',
     offmeet: '비시즌 면담', award: '시상식', camp: '경기 결과', number: '등번호', earlycamp: '조기 캠프',
 }
 const WEEK_TEXT: Record<number, string> = {
@@ -132,8 +133,9 @@ export const liveText = (world: World, item: AgendaItem): string => {
   return t ? talkText(t) : item.text
 }
 
-function pendingText(world: World, kind: 'position' | 'consent' | 'trade' | 'choice'): string {
+function pendingText(world: World, kind: 'position' | 'pitchOffer' | 'consent' | 'trade' | 'choice'): string {
   const me = world.me
+  if (kind === 'pitchOffer') return pitchOfferLine(world.me.pendingPitch!)
   if (kind === 'position') return `감독이 ${POSITION_KO[me.pendingOffer!.position]} ${me.pendingOffer!.kind === 'change' ? '포지션 변경' : '연습'}을 권합니다`
   if (kind === 'consent') return `프런트가 마이너행(${teamDisplayName(me.teamId, me.pendingConsent!.to)})을 요청합니다. 동의가 필요합니다${me.pendingConsent!.reason === 'service' ? '. 서비스 5년 이상이라 거부할 수 있지만, 성적이 아주 나쁘면 40인에서 제외(DFA)될 수 있습니다' : ''}`
   if (kind === 'trade') return `${teamDisplayName(me.pendingTrade!.to, me.level)} 트레이드(상대: ${world.players[me.pendingTrade!.swapped]?.name ?? '-'})를 추진합니다. 거부권이 있어 동의가 필요합니다`
@@ -219,7 +221,7 @@ async function startEventDay(world: World, decisions: Decisions): Promise<Agenda
   return a
 }
 
-function pend(world: World, items: AgendaItem[], kind: 'position' | 'consent' | 'trade' | 'choice', from: NpcRole): void {
+function pend(world: World, items: AgendaItem[], kind: 'position' | 'pitchOffer' | 'consent' | 'trade' | 'choice', from: NpcRole): void {
   add(items, kind, pendingText(world, kind), { from })
 }
 
@@ -253,6 +255,7 @@ function startWeek(world: World): Agenda {
   addPending(world, items)
   addNumber(world, items)
   if (me.pendingOffer) pend(world, items, 'position', 'manager')
+  if (me.pendingPitch) pend(world, items, 'pitchOffer', 'coach')
   for (const c of ceremonyCards(world, week)) add(items, 'award', c.text, { title: c.title, groups: c.groups })
   // 스타일·보직·포지션은 비시즌을 여는 면담에서 한 번 정한다
   if (week === 0 && !me.offMet && !isFreeAgent(world))
@@ -319,6 +322,7 @@ async function planDay(world: World, a: Agenda, decisions: Decisions): Promise<v
   const body = bodyTalks(world, { dayIndex: world.dayIndex, myGame: playing.length ? { postponed: false } : null } as unknown as DayReport)
   addMorningTalks(world, items, [...(usage ? [usage] : []), ...body])
   if (me.pendingOffer) pend(world, items, 'position', 'manager')
+  if (me.pendingPitch) pend(world, items, 'pitchOffer', 'coach')
   if (me.ilNotice) { delete me.ilNotice; if (world.status[me.playerId].il) add(items, 'notice', '정밀 검사 결과에 따라 부상자 명단에 올랐습니다', { from: 'medical', title: ROLE_TITLE.medical }) }
   addTraining(world, a)
   const stars = world.phase === 'season' && world.schedule[world.dayIndex]?.kind === 'allstar' && !injury ? world.allStars : null
@@ -349,6 +353,7 @@ export function isDone(world: World, item: AgendaItem): boolean {
   switch (item.kind) {
     case 'announce': return item.ref === 'invite' && !invitePending(world)
     case 'position': return !me.pendingOffer
+    case 'pitchOffer': return !me.pendingPitch
     case 'consent': return !me.pendingConsent
     case 'trade': return !me.pendingTrade
     case 'choice': return !me.choice
@@ -397,7 +402,7 @@ export function resolveItem(world: World, id: string, answer: string): void {
     item.done = true
     return
   }
-  const allowed = kind === 'position' || kind === 'consent' || kind === 'trade' ? ['yes', 'no']
+  const allowed = kind === 'position' || kind === 'pitchOffer' || kind === 'consent' || kind === 'trade' ? ['yes', 'no']
     : kind === 'choice' ? ['yes', 'no', 'later']
     : kind === 'talk' ? (mustDecide(world) ? [] : ['ok', 'later']) // 시즌 중 FA의 기한 마지막 날에는 미룰 수 없다
     : kind === 'earlycamp' ? ['join', 'skip']
@@ -405,6 +410,7 @@ export function resolveItem(world: World, id: string, answer: string): void {
   if (!allowed.includes(answer)) throw new Error(`할 수 없는 대답입니다: ${answer}`)
   const yes = answer === 'yes'
   if (kind === 'position') respondPosition(world, yes)
+  else if (kind === 'pitchOffer') respondPitch(world, yes)
   else if (kind === 'consent') respondConsent(world, yes)
   else if (kind === 'trade') respondTrade(world, yes)
   else if (kind === 'choice') { if (answer === 'later') world.me.seenChoice = choiceKey(world); else respondChoice(world, yes) }
@@ -521,7 +527,7 @@ export async function fastAgenda(world: World, mode: FastMode, decisions: Decisi
 }
 
 // 기사(media 소식)는 읽을거리라 일정에 넣지 않고 소식함에만 둔다
-const isItemEvent = (e: CareerEvent) => (!!e.from && !(e.kind === 'news' && e.from === 'media')) || e.kind === 'consent' || e.kind === 'positionOffer'
+const isItemEvent = (e: CareerEvent) => (!!e.from && !(e.kind === 'news' && e.from === 'media')) || e.kind === 'consent' || e.kind === 'positionOffer' || e.kind === 'pitchOffer'
 
 /** 대사(from)와 대답할 선택이 있는 이벤트만 일정 항목이 된다. 지금 일정 뒤에 붙일 항목을 돌려준다. */
 export function itemsFromEvents(world: World, events: CareerEvent[]): AgendaItem[] {
@@ -530,7 +536,7 @@ export function itemsFromEvents(world: World, events: CareerEvent[]): AgendaItem
   for (const e of events) {
     if (!isItemEvent(e)) continue
     // 프런트의 동의 요청은 트레이드(veto 표시)와 마이너행 둘 중 하나, 말하는 사람이 없는 동의 요청은 계약 선택
-    const kind: AgendaKind = e.kind === 'positionOffer' && me.pendingOffer ? 'position'
+    const kind: AgendaKind = e.kind === 'pitchOffer' && me.pendingPitch ? 'pitchOffer' : e.kind === 'positionOffer' && me.pendingOffer ? 'position'
       : e.kind !== 'consent' ? 'notice'
       : !e.from ? (me.choice ? 'choice' : 'notice')
       : me.pendingTrade && e.veto ? 'trade'

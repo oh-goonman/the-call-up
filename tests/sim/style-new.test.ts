@@ -34,11 +34,9 @@ test('출루지향은 볼넷·안타↑ 홈런↓', () => {
   expect(rate(on, is('HR'))).toBeLessThan(rate(base, is('HR')))
 })
 
-test('닥터K는 삼진이 늘고, 싱커는 빗맞은 타구↑ 홈런↓', () => {
-  const base = pas({}), k = pas({ pitcher: pitcher({ s1: 'doctorK' }) }), sk = pas({ pitcher: pitcher({ s5: 'sinker' }) })
+test('닥터K는 삼진이 늘어난다', () => {
+  const base = pas({}), k = pas({ pitcher: pitcher({ s1: 'doctorK' }) })
   expect(rate(k, is('K'))).toBeGreaterThan(rate(base, is('K')))
-  expect(rate(sk, weak)).toBeGreaterThan(rate(base, weak))
-  expect(rate(sk, is('HR'))).toBeLessThan(rate(base, is('HR')))
 })
 
 test('완급조절은 투구 수가 줄고 빗맞은·강한 타구가 늘며, 수비요정은 강타구가 줄어든다', () => {
@@ -55,9 +53,8 @@ test('지능형은 수비·주루 표가 있고 주루사가 도박형보다 적
   expect(BATTER_STYLES.s5.smart.pa?.steal).toBe(1.05)
 })
 
-test('이닝이터는 부상 ×0.85, 싱커는 ×1.1', () => {
+test('이닝이터는 부상 ×0.85', () => {
   expect(PITCHER_STYLES.s1.eater.injury).toBe(0.85)
-  expect(PITCHER_STYLES.s5.sinker.injury).toBe(1.1)
 })
 
 test('큰경기형 가산: 타자는 타자 능력이, 투수는 투수 능력이 오른다', () => {

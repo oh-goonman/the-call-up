@@ -19,22 +19,17 @@ const pas = (s5: Pit5, o: Partial<PaContext> = {}) => {
   return Array.from({ length: 40000 }, () => resolvePa(c, r))
 }
 const rate = (rs: PaResult[], f: (x: PaResult) => boolean) => rs.filter(f).length / rs.length
-const k = (x: PaResult) => x.outcome === 'K'
 const solid = (x: PaResult) => x.quality === 'hard' || x.quality === 'barrel'
 
-test('결정구마다 타석 확률이 달라진다', () => {
-  const base = pas(undefined), fast = pas('fastball'), brk = pas('breaking'), off = pas('offspeed')
-  expect(rate(fast, k)).toBeGreaterThan(rate(base, k))
-  expect(rate(fast, x => x.outcome === 'HR')).toBeGreaterThan(rate(base, x => x.outcome === 'HR'))
-  expect(rate(brk, x => x.outcome === 'BB')).toBeGreaterThan(rate(base, x => x.outcome === 'BB'))
-  expect(rate(pas('breaking', { clutch: true }), k)).toBeGreaterThan(rate(pas(undefined, { clutch: true }), k))
-  expect(rate(off, k)).toBeLessThan(rate(base, k))
-  expect(rate(pas('offspeed', { timesFaced: 3 }), solid)).toBeLessThan(rate(off, solid))
+test('투수 5축은 확률 보정이 아니라 구종 구성이다 — 팔색조만 타순이 돌아도 강타구가 늘지 않는다', () => {
+  for (const k of ['fastball', 'breaking', 'offspeed', 'arsenal'] as const) { expect(PITCHER_STYLES.s5[k].pa).toBeUndefined(); expect(PITCHER_STYLES.s5[k].clutch).toBeUndefined() }
+  const ars = pas('arsenal'), off = pas('fastball')
+  expect(rate(pas('arsenal', { timesFaced: 3 }), solid)).toBeLessThan(rate(ars, solid))
+  expect(rate(pas('fastball', { timesFaced: 3 }), solid)).toBeCloseTo(rate(off, solid), 2)
 })
-test('작전수행은 도루·진루를 바꾸지 않고, 브레이킹볼은 부상 위험이 있다', () => {
+test('작전수행은 도루·진루를 바꾸지 않는다', () => {
   expect(BATTER_STYLES.s2.speed.pa).not.toHaveProperty('steal')
   expect(BATTER_STYLES.s2.speed.pa).not.toHaveProperty('advance')
-  expect(PITCHER_STYLES.s5.breaking.injury).toBe(1.15)
 })
 
 const withS5 = (side: TeamGameSide, s5: Bat5): TeamGameSide => {

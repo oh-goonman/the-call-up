@@ -870,7 +870,7 @@ class GameSim {
     if (pl(starter).outs >= 18 && earnedRuns(pl(starter)) <= 3) pl(starter).qs = 1
     if (s.used.length === 1 && !this.input.resume) { pl(starter).cg = 1; if (other.runs === 0) pl(starter).sho = 1 }
     // 홀드는 팀이 져도 남는다. 패전을 안은 투수는 리드를 지키지 못한 것이다
-    for (const x of s.used.slice(1, -1)) if (saveSituation(x) && x.leftAhead && pl(x.p).outs > 0 && x.p.id !== this.loser) pl(x.p).hld = 1
+    for (const x of s.used.slice(1, -1)) if (saveSituation(x) && x.leftAhead && pl(x.p).outs > 0 && x.p.id !== this.loser && !pl(x.p).bs) pl(x.p).hld = 1
     if (s.runs < other.runs) { this.credit(this.loser!, 'l'); return }
     // 선발은 5이닝(7이닝 경기는 4이닝)을 채워야 승리. 못 채우면 가장 오래 던진 구원 투수
     const won = this.winner === starter.id && pl(starter).outs < (reg === 9 ? 15 : 12) && s.used.length > 1

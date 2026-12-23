@@ -13,7 +13,8 @@ import { requestPosition, requestRole } from '../../career/positions'
 import { campDays } from '../../career/spring'
 import { coachProposal, styleOpinion } from '../../career/style-advice'
 import { OFFSEASON, POSITION_KO } from '../../career/rules'
-import { boostedKinds, trainedRatings, validateAction } from '../../career/training'
+import { boostedKinds, mainFamily, trainedRatings, validateAction } from '../../career/training'
+import type { PitchFamily } from '../../sim/repertoire'
 import type { DayReport, MyGameReport } from '../../career/day'
 import type { MyAction, NewsGroup, World } from '../../career/world'
 import { npcOf, ROLE_KO } from '../../npc/state'
@@ -24,7 +25,7 @@ import { h, table } from '../dom'
 import { act, choiceBody, talkBody } from '../talk-panel'
 import { dropdown } from '../dropdown'
 import { aflEmblem, emblem, nationEmblem } from '../emblem'
-import { ACTION_KO, AXIS5_KO, AXIS_KO, choiceView, contractItems, dayRows, dayAction, dayHeader, fieldingOptions, formatBatLine, formatDate, formatNpcRows, formatPitchLine,
+import { ACTION_KO, AXIS5_KO, AXIS_KO, choiceView, contractItems, dayRows, dayAction, dayHeader, fieldingOptions, pitchFamilyOptions, formatBatLine, formatDate, formatNpcRows, formatPitchLine,
   intlHeader, NATIONALITY_KO, ratingLabel, nationalTeam, needsOpenDay, routineKinds, serviceLabel, contractLine, dayNotices, roleChips } from '../format'
 import { shownRole } from '../../career/role'
 import { shownJob } from '../../career/job'
@@ -163,7 +164,7 @@ function itemPanel(ctx: Ctx, a: Agenda, item: AgendaItem): HTMLElement {
       case 'announce': if (item.ref === 'invite') return [button('참가', () => ctx.intl(true), 'secondary'), button('거절', () => ctx.intl(false))]
         return [answer('확인', 'ok', 'secondary')]
       case 'chat': return TOPICS[chat!.topic].options(w, chat!).map(o => h('button', { className: 'opt', 'data-opt': o.id, disabled: busy, onclick: () => ctx.resolve(item.id, o.id) }, o.label))
-      case 'position': case 'consent': case 'trade': return [answer('수락', 'yes', 'secondary'), answer('거절', 'no')]
+      case 'position': case 'pitchOffer': case 'consent': case 'trade': return [answer('수락', 'yes', 'secondary'), answer('거절', 'no')]
       case 'choice': return [answer(choice!.yes, 'yes', 'secondary'), answer('거절', 'no'), answer('나중에', 'later')]
       // 시즌 중 FA의 기한 마지막 날에는 넘길 수 없다
       case 'talk': return [mustDecide(w) ? null : answer('나중에', 'later')]
@@ -228,7 +229,7 @@ function recentGames(w: World): HTMLElement {
 
 function trainingPicker(ctx: Ctx, a: Agenda): HTMLElement {
   const w = ctx.world!, busy = ctx.ui.busy
-  const act = (k: MyAction['kind']): MyAction => dayAction(k, ctx.ui.fieldingPos)
+  const act = (k: MyAction['kind']): MyAction => dayAction(k, ctx.ui.fieldingPos, ctx.ui.pitchFamily)
   const usable = (k: MyAction['kind']) => validateAction(w, act(k)) === null
   const routine = a.items.some(i => i.kind === 'game') ? w.me.routine.gameDay : w.me.routine.offDay
   const picked = (ctx.ui.selected ?? routine).kind
@@ -244,6 +245,10 @@ function trainingPicker(ctx: Ctx, a: Agenda): HTMLElement {
       dropdown('훈련 포지션', fieldingOptions(w.players[w.me.playerId], w.status[w.me.playerId].practice).map(([value, label]) => ({ value, label })),
         ctx.ui.fieldingPos ?? w.players[w.me.playerId].position,
         v => { ctx.ui.fieldingPos = v as FieldPosition; ctx.ui.selected = act('fielding'); ctx.refresh() }, busy)) : null,
+    chosen.kind === 'pitching' ? h('div', { className: 'field' }, h('span', {}, '훈련 구종 계열'),
+      dropdown('훈련 구종 계열', pitchFamilyOptions(w.players[w.me.playerId]).map(([value, label]) => ({ value, label })),
+        ctx.ui.pitchFamily ?? mainFamily(w.players[w.me.playerId]),
+        v => { ctx.ui.pitchFamily = v as PitchFamily; ctx.ui.selected = act('pitching'); ctx.refresh() }, busy)) : null,
     h('button', { id: 'decide', className: 'primary', disabled: busy, onclick: () => ctx.chooseTraining(chosen) }, '결정'))
 }
 

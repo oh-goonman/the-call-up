@@ -10,6 +10,7 @@ import { loadSettings, sanitizeSettings, saveSettings, type LlmSettings } from '
 import type { MyAction, World } from '../career/world'
 import { loadWorld, saveWorld, type KeyValueStore } from '../save'
 import { h } from './dom'
+import type { PitchFamily } from '../sim/repertoire'
 import { fastNotices, markRead, STOP_KO, unread } from './format'
 import { progressDone, progressStart } from './progress'
 import { renderAgent } from './screens/agent'
@@ -30,7 +31,7 @@ import { hideTip, installTips } from './tooltip'
 import { TOUR, tourBox } from './tour'
 
 export type Screen = 'start' | 'create' | 'day' | 'schedule' | 'records' | 'league' | 'roster' | 'market' | 'agent' | 'inbox' | 'onboard' | 'settings'
-export type UiState = { screen: Screen; message: string; busy: boolean; lastEvents: CareerEvent[]; stopNote: string; selected: MyAction | null; viewing?: string; unseen?: string; marketTab?: 'fa' | 'payroll'; inboxTab?: 'market' | 'office'; tour?: number; rosterTab?: 'mine' | 'forty'; rosterSort?: { col: number; dir: 1 | -1 }; contract?: string; clubView?: boolean; fieldingPos?: FieldPosition }
+export type UiState = { screen: Screen; message: string; busy: boolean; lastEvents: CareerEvent[]; stopNote: string; selected: MyAction | null; viewing?: string; unseen?: string; marketTab?: 'fa' | 'payroll'; inboxTab?: 'market' | 'office'; tour?: number; rosterTab?: 'mine' | 'forty'; rosterSort?: { col: number; dir: 1 | -1 }; contract?: string; clubView?: boolean; fieldingPos?: FieldPosition; pitchFamily?: PitchFamily }
 export type Ctx = {
   world: World | null; store: KeyValueStore; ui: UiState
   go(screen: Screen): void; refresh(): void; say(message: string): void; setWorld(w: World | null): void
@@ -121,7 +122,7 @@ export function mountApp(root: HTMLElement, store: KeyValueStore): void {
   const endQuiet = async () => { const events = await finishQuietDay(world!, decide()); if (events) take(events) }
   const ctxOf = (): Ctx => ({
     world, store, ui, settings, router, setSettings: s => { settings = sanitizeSettings(s); saveSettings(store, settings) }, go, refresh: render, say: m => { ui.message = m; render() },
-    setWorld: w => { world = w; if (w && !w.me.role && !w.me.debut) w.me.review = true; take(); ui.fieldingPos = undefined; void autosave() }, // 새로 만들거나 불러온 게임은 바로 저장한다
+    setWorld: w => { world = w; if (w && !w.me.role && !w.me.debut) w.me.review = true; take(); ui.fieldingPos = undefined; ui.pitchFamily = undefined; void autosave() }, // 새로 만들거나 불러온 게임은 바로 저장한다
     run,
     // 화면이 자동으로 부른다. 직전 진행의 요약·이벤트는 남긴다
     afterRequest: relineup => run(async () => { if (relineup) await refreshLineup(world!, decide()) }),

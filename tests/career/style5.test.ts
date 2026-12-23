@@ -9,7 +9,7 @@ test('AI 선수는 5축을 받고 내 선수는 고른 값 그대로', () => {
   const bat = new Set(ai.filter(p => p.position !== 'P').map(p => p.batStyles.s5))
   const pit = new Set(ai.filter(p => p.position === 'P').map(p => p.pitchStyles!.s5))
   expect([...bat].sort()).toEqual(['balanced', 'cannon', 'defender', 'runner'])
-  expect([...pit].sort()).toEqual(['breaking', 'fastball', 'offspeed', 'sinker'])
+  expect([...pit].sort()).toEqual(['arsenal', 'breaking', 'fastball', 'offspeed'])
   expect(w.players[w.me.playerId].batStyles.s5).toBeUndefined()
 })
 test('5축 변경: 비시즌에 한 번, 타구 분포는 그대로, 다음 시즌에 적응 기간', async () => {

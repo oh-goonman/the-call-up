@@ -1,7 +1,8 @@
 import { keyStats } from './records'
 import { shownNumber } from '../career/numbers'
 import { minorContractOf } from '../career/minor-contract'
-import { trainablePositions } from '../career/training'
+import { trainableFamilies, trainablePositions } from '../career/training'
+import { FAMILY_KO, PITCH_INFO, repertoireOf, type PitchFamily, type PitchType } from '../sim/repertoire'
 import { PLAN_NAME, ROLE_NAME, type Plan, type Role } from '../career/role'
 import { GOAL_NAME, type Goal } from '../career/goal'
 import { inMinorPost } from '../career/minor-post'
@@ -59,8 +60,8 @@ export function intlHeader(world: World, day = world.afl?.day ?? world.intl?.day
   return `${month}월 ${first + day}일 · ${TOURNAMENT_KO[s.kind]} · ${day + 1}일차`
 }
 
-export const dayAction = (kind: MyAction['kind'], position?: FieldPosition): MyAction =>
-  kind === 'fielding' && position ? { kind, position } : { kind }
+export const dayAction = (kind: MyAction['kind'], position?: FieldPosition, family?: PitchFamily): MyAction =>
+  kind === 'fielding' && position ? { kind, position } : kind === 'pitching' && family ? { kind, family } : { kind }
 
 /** 루틴 선택지. 지금 고른 루틴은 못 하는 상태여도 남긴다(빠지면 select가 빈칸이 된다). */
 export const routineKinds = (world: World, slot: 'gameDay' | 'offDay'): MyAction['kind'][] =>
@@ -87,6 +88,15 @@ export function choiceView(world: World): { title: string; text: string; yes: st
 }
 
 export const agendaLabel = (item: AgendaItem): string => item.from ? `${ROLE_KO[item.from]}: ${item.title}` : item.title
+
+/** 투구 훈련 구종 계열 선택지(계열의 평균 숙련도를 같이 보인다). */
+export const pitchFamilyOptions = (p: Player): [string, string][] => {
+  const r = repertoireOf(p)
+  return trainableFamilies(p).map((f): [string, string] => {
+    const v = (Object.keys(r) as PitchType[]).filter(t => PITCH_INFO[t].family === f).map(t => r[t]!)
+    return [f, `${FAMILY_KO[f]} (숙련 ${Math.floor(v.reduce((a, b) => a + b, 0) / v.length)})`]
+  })
+}
 
 /** 수비 훈련 포지션 선택지. 투수처럼 수비 숙련도가 없으면 빈 목록. */
 export const fieldingOptions = (p: Player, practice: FieldPosition[]): [string, string][] =>
@@ -273,7 +283,7 @@ export const fastNotices = (world: World, before: ReadonlySet<NewsItem>, events:
 
 export const STOP_KO: Record<CareerEvent['kind'] | 'done', string> = {
   injury: '부상', recovered: '부상 회복', promotion: '승격', demotion: '강등', dfa: '40인에서 제외(DFA)', trade: '이적', allstar: '올스타 선정', postseason: '포스트시즌 진출',
-  phase: '시즌 단계 변경', positionOffer: '포지션 제안', consent: '동의 요청', retired: '은퇴', news: '소식', npc: 'NPC 대사', offer: '계약 제안', usage: '기용', chat: '대화', done: '요청한 만큼 진행했습니다',
+  phase: '시즌 단계 변경', positionOffer: '포지션 제안', pitchOffer: '구종 제안', consent: '동의 요청', retired: '은퇴', news: '소식', npc: 'NPC 대사', offer: '계약 제안', usage: '기용', chat: '대화', done: '요청한 만큼 진행했습니다',
 }
 
 export type RosterRow = { id: string; name: string; position: string; age: number; level: string; status: '현역' | 'IL' | '40인(마이너)'; serviceYears: number; optionsLeft: number }

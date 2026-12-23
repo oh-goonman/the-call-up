@@ -14,6 +14,8 @@ import { createRng, hashSeed, type Rng } from '../sim/rng'
 import { applyManagerCall, buildSide, keepLineup, preparedForB2b, restoreSide, type ManagerCall, type SideSnapshot } from './lineup'
 import { injuryRisk } from './medical'
 import { PITCHER_STYLES } from '../sim/styles'
+import { injuryMult } from '../sim/repertoire'
+import { blamePitch, isArmInjury, recordPitches } from './pitch-stat'
 import { MINOR_DOUBLEHEADER_INNINGS, SEPTEMBER, TRAVEL_FATIGUE, TRAVEL_MIN_HOURS } from './rules'
 import { levelBaselines } from './metrics'
 import { bigGameBoost } from './big-game'
@@ -63,7 +65,7 @@ function addSplit(world: World, splits: SeasonLine[], level: Level, result: Game
 /** 다칠 확률의 배수: 내 선수의 몸 상태와 투구 스타일 */
 function riskOf(world: World, id: string, day: number, pitching: boolean): number {
   const styles = pitching ? world.players[id].pitchStyles : undefined
-  return (id === world.me.playerId ? injuryRisk(world, day) : 1) * ((styles?.s5 && PITCHER_STYLES.s5[styles.s5].injury) || 1) * ((styles && PITCHER_STYLES.s1[styles.s1].injury) || 1)
+  return (id === world.me.playerId ? injuryRisk(world, day) : 1) * (pitching ? injuryMult(world.players[id]) : 1) * ((styles && PITCHER_STYLES.s1[styles.s1].injury) || 1)
 }
 
 /** 다치지 않은 선수에게 부상을 굴려 붙인다. 다쳤으면 true */
@@ -73,6 +75,7 @@ function injure(world: World, rng: Rng, id: string, how: string, o: { moment: In
   const spec = rollInjury(rng, { ...o, pitcher: world.players[id].position === 'P', fatigue: st.fatigue })
   if (!spec) return false
   st.injury = { name: spec.name, daysLeft: midpointDays(spec), spec, how }
+  if (id === world.me.playerId && isArmInjury(spec.name) && (how.includes('투구') || (o.moment === 'after' && world.players[id].position === 'P'))) blamePitch(world) // 던지다 다친 부상은 구종에 돌린다
   return true
 }
 
@@ -170,7 +173,9 @@ export function playScheduledGame(world: World, g: ScheduledGame, day: number, o
   const before = g.resume && new Set(g.resume.appeared) // 이어하기: 앞부분에 이미 나온 선수는 경기 수를 다시 세지 않는다
   const result = simulateGame({ home, away, weather, postseason: o.postseason, condition, streak, consec, starterScale: g.level === 'MLB' ? undefined : MINOR_STARTER,
     running: g.level === 'MLB' ? undefined : { speed: LEVEL_MEAN[g.level] }, env: envFor(world.seed, world.year, g.level, g.home), innings: g.resume?.innings ?? o.innings,
-    stopAfter: o.stopAfter, resume: g.resume, boost: boostOf(world, g, o.postseason), hurt: inGameHurt(world, day, rng.getState()) }, rng)
+    stopAfter: o.stopAfter, resume: g.resume, boost: boostOf(world, g, o.postseason), hurt: inGameHurt(world, day, rng.getState()),
+    pitchLogFor: world.players[world.me.playerId].position === 'P' ? world.me.playerId : undefined }, rng)
+  recordPitches(world, result.pitchLog)
 
   const starters = new Set([...home.lineup, ...away.lineup].map(s => s.player.id).concat(home.startingPitcher.id, away.startingPitcher.id))
   // 오프너는 선발 자리에서 던졌어도 구원으로 쉰다(선발 등판 간격을 두지 않는다)
