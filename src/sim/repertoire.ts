@@ -32,7 +32,10 @@ export const FAMILY_KO: Record<PitchFamily, string> = { fastball: '패스트볼 
 const typesOf = (family: PitchFamily): PitchType[] => PITCH_TYPES.filter(t => PITCH_INFO[t].family === family)
 
 /** 숙련도: 주무기 / 나머지 / 팔색조는 모두 같은 값. 능력치와 무관한 정해진 값이다 */
-export const PROF = { main: 80, other: 45, arsenal: 65 } as const
+export const PROF = { main: 80, arsenal: 65 } as const
+/** 주무기 외 구종의 숙련도: 적게 고를수록 높다(주무기 외 구종이 1·2·3개일 때). 팔색조는 해당 없다. AI 선수도 같다(리그 평균 영향은 득점 약 −1%) */
+export const OTHER_PROF: Record<number, number> = { 1: 60, 2: 50, 3: 40 }
+export const otherProf = (others: number): number => OTHER_PROF[Math.min(3, Math.max(1, others))]
 
 type S5 = NonNullable<PitcherStyles['s5']>
 /** 5축이 정하는 구종 수 범위: [주무기 밖 추가 최소, 최대] (팔색조는 3+2~4 = 5~7개) */
@@ -57,7 +60,8 @@ export function repertoireProblem(pitches: PitchType[], s5: S5): string | null {
 export function buildRepertoire(pitches: PitchType[], s5: S5): Repertoire {
   const main = MAIN_FAMILY[s5], out: Repertoire = {}
   const mainPitch = main ? pitches.find(t => PITCH_INFO[t].family === main) : undefined
-  for (const t of pitches) out[t] = !main ? PROF.arsenal : t === mainPitch ? PROF.main : PROF.other
+  const others = pitches.filter(t => t !== mainPitch).length
+  for (const t of pitches) out[t] = !main ? PROF.arsenal : t === mainPitch ? PROF.main : otherProf(others)
   return out
 }
 

@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import { createRng } from '../../src/sim/rng'
-import { PITCH_INFO, PROF, randomRepertoire, repertoireProblem, buildRepertoire, REPERTOIRE_SIZE, type PitchType } from '../../src/sim/repertoire'
+import { PITCH_INFO, OTHER_PROF, PROF, otherProf, randomRepertoire, repertoireProblem, buildRepertoire, REPERTOIRE_SIZE, type PitchType } from '../../src/sim/repertoire'
 import { resolvePaPitches, type PitchRec } from '../../src/sim/pitch'
 import { PITCHER_STYLES } from '../../src/sim/styles'
 import { injuryMult } from '../../src/sim/repertoire'
@@ -20,7 +20,7 @@ test('AI 구종 구성: 5축별 개수·패스트볼 포함·숙련도 값', () 
     expect(types.length).toBeGreaterThanOrEqual(lo); expect(types.length).toBeLessThanOrEqual(hi)
     const vals = Object.values(r)
     if (s5 === 'arsenal') expect(new Set(vals)).toEqual(new Set([PROF.arsenal]))
-    else { expect(vals.filter(v => v === PROF.main)).toHaveLength(1); expect(vals.filter(v => v === PROF.other)).toHaveLength(types.length - 1) }
+    else { expect(vals.filter(v => v === PROF.main)).toHaveLength(1); expect(vals.filter(v => v === otherProf(types.length - 1))).toHaveLength(types.length - 1) }
   }
 })
 
@@ -28,7 +28,7 @@ test('내 선수: 고른 구종 검증과 숙련도 부여, 생성된 선수에�
   const base = { name: '투수', position: 'P' as const, nationality: 'KOR' as const, age: 19, heightCm: 185, weightKg: 85, bats: 'R' as const, throws: 'R' as const,
     batStyles: { s1: 'contact', s2: 'speed', s3: 'calm' } as never, pitchStyles: { s1: 'power', s2: 'aggressive', s3: 'strikeout', s5: 'breaking' } as never }
   const ok = createMyPlayer(createRng(1), { ...base, pitches: ['four', 'curve', 'change'] }, 'AA')
-  expect(ok.repertoire).toEqual({ four: PROF.other, curve: PROF.main, change: PROF.other })
+  expect(ok.repertoire).toEqual({ four: OTHER_PROF[2], curve: PROF.main, change: OTHER_PROF[2] })
   expect(() => createMyPlayer(createRng(1), { ...base, pitches: ['four', 'change'] }, 'AA')).toThrow('브레이킹볼')
   expect(() => createMyPlayer(createRng(1), { ...base, pitches: ['slider', 'curve'] }, 'AA')).toThrow('패스트볼')
   expect(createMyPlayer(createRng(1), base, 'AA').repertoire).toBeTruthy() // 고르지 않으면 기본 구성
@@ -50,4 +50,14 @@ test('5축: 확률 보정 없이 구종 구성이 성향을 만든다 — 팔색
   const rep = { four: 65, two: 65, slider: 65, curve: 65, change: 65 }
   expect(Math.max(...share('arsenal', rep)) - Math.min(...share('arsenal', rep))).toBeLessThan(Math.max(...share('fastball', rep)) - Math.min(...share('fastball', rep)))
   expect(PITCHER_STYLES.s5.breaking.pa).toBeUndefined()
+})
+
+test('주무기 외 구종은 적게 고를수록 숙련도가 높고, 팔색조는 값이 같다', () => {
+  expect([OTHER_PROF[1], OTHER_PROF[2], OTHER_PROF[3]]).toEqual([60, 50, 40])
+  const one = buildRepertoire(['four', 'slider'], 'fastball'), two = buildRepertoire(['four', 'slider', 'change'], 'fastball'), three = buildRepertoire(['four', 'slider', 'change', 'curve'], 'fastball')
+  expect(one).toEqual({ four: PROF.main, slider: 60 }); expect(two).toEqual({ four: PROF.main, slider: 50, change: 50 }); expect(three).toEqual({ four: PROF.main, slider: 40, change: 40, curve: 40 })
+  // 주무기가 패스트볼이 아니면 필수 패스트볼도 주무기 외 구종으로 센다
+  expect(buildRepertoire(['four', 'slider'], 'breaking')).toEqual({ four: 60, slider: PROF.main })
+  expect(Object.values(buildRepertoire(['four', 'two', 'slider', 'curve', 'change'], 'arsenal'))).toEqual([65, 65, 65, 65, 65])
+  expect(otherProf(0)).toBe(60); expect(otherProf(9)).toBe(40)   // 범위 밖은 가장 가까운 값
 })
