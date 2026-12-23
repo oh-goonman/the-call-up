@@ -15,6 +15,7 @@ import { applyManagerCall, buildSide, keepLineup, preparedForB2b, restoreSide, t
 import { injuryRisk } from './medical'
 import { PITCHER_STYLES } from '../sim/styles'
 import { injuryMult } from '../sim/repertoire'
+import { scarOf } from './injury-scar'
 import { recordPitches } from './pitch-stat'
 import { afterCauses, campCauses, howText, inGameCauses, trainingCauses, type Causes } from './injury-cause'
 import type { PitchType } from '../sim/repertoire'
@@ -28,7 +29,7 @@ import { findMakeupDay, stopInning, travelHours, weatherFor, type ScheduledGame 
 import { lineOf, rehabDown, startRehab, tickRehab } from './rehab'
 import { accrueDay } from './roster'
 import { streakOf, updateForm } from './streak'
-import { conditionDelta, midpointDays, gameFatigue, penStreak, pitcherRest, rollInjury, type InjuryMoment } from './status'
+import { INJURY_FX, conditionDelta, midpointDays, gameFatigue, penStreak, pitcherRest, rollInjury, type InjuryMoment } from './status'
 import { addBatting, addFld, addNews, addPitching, clubKey, emptyStat, worldRng, type ClubKey, type MyAction, type World, type SeasonLine } from './world'
 import { clamp } from '../util'
 
@@ -76,8 +77,11 @@ function riskOf(world: World, id: string, day: number, pitching: boolean): numbe
 function injure(world: World, rng: Rng, id: string, where: string, o: { moment: InjuryMoment; pitches: number; risk: number; causes: Causes }): boolean {
   const st = world.status[id]
   if (st.injury) return false
-  const spec = rollInjury(rng, { ...o, pitcher: world.players[id].position === 'P', fatigue: st.fatigue })
+  const now = absDay(world), recent = (st.hist ?? []).filter(h => now - h.day <= 365)
+  const prone = INJURY_FX.recur && recent.some(h => h.major)   // 큰 부상을 겪은 몸은 조금 더 다치기 쉽다
+  const spec = rollInjury(rng, { ...o, risk: o.risk * (prone ? 1.2 : 1), pitcher: world.players[id].position === 'P', fatigue: st.fatigue, recent })
   if (!spec) return false
+  if (spec.part) st.hist = [...recent, { part: spec.part, day: now, major: spec.severity === 'major' }].slice(-6)
   st.injury = { name: spec.name, daysLeft: midpointDays(spec), spec, how: howText(where, spec.cause) }
   if (id === world.me.playerId && spec.cause?.startsWith('pitch:')) (world.me.pitchHurt ??= []).push({ year: world.year, type: spec.cause.slice(6) as PitchType }) // 그 구종을 던지다 다친 부상
   return true
@@ -236,7 +240,7 @@ export function endOfDay(world: World, playedIds: Set<string>, ids = Object.keys
       const record = id === world.me.playerId ? world.me.injuries?.at(-1) : undefined
       if (record?.open) record.days++
       st.injury.daysLeft--
-      if (st.injury.daysLeft <= 0) { if (st.injury.long) startRehab(world, id); st.injury = null; st.returnDay = absDay(world); if (id === world.me.playerId) myRecovered = true }
+      if (st.injury.daysLeft <= 0) { if (st.injury.long) startRehab(world, id); const scar = scarOf(world, id, st.injury.spec); if (scar && record) record.scar = scar; st.injury = null; st.returnDay = absDay(world); if (id === world.me.playerId) myRecovered = true }
     }
     if (st.adaptDays > 0) st.adaptDays--
   }

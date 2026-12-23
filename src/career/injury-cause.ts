@@ -1,3 +1,5 @@
+import { RATING_KO } from './injury-scar'
+import type { Rating } from './world'
 import type { HurtEvent } from '../sim/game'
 import { INJURY, PITCH_INFO, PITCH_TYPES, repertoireOf, type PitchType } from '../sim/repertoire'
 import type { Player } from '../sim/types'
@@ -53,4 +55,4 @@ export const howText = (where: string, cause: string | undefined): string => !ca
 
 export const PART_KO: Record<string, string> = { shoulder: '어깨', elbow: '팔꿈치', forearm: '전완·손목', hand: '손·손가락', trunk: '허리·옆구리', leg: '햄스트링·종아리', knee: '무릎', ankle: '발목', head: '머리' }
 /** 부상 이력의 이름: "팔꿈치 염증 (팔꿈치 · 슬라이더 투구)" */
-export const injuryLabel = (r: { name: string; part?: string; cause?: string }): string => r.part ? `${r.name} (${PART_KO[r.part]}${r.cause ? ` · ${causeNoun(r.cause)}` : ''})` : r.name
+export const injuryLabel = (r: { name: string; part?: string; cause?: string; scar?: string }): string => (r.part ? `${r.name} (${PART_KO[r.part]}${r.cause ? ` · ${causeNoun(r.cause)}` : ''})` : r.name) + (r.scar ? ` · ${RATING_KO[r.scar as Rating] ?? r.scar} 저하` : '')
