@@ -56,7 +56,15 @@ const PITCH_GROUP: Record<string, string> = { four: 'fast', two: 'fast', cutter:
  * moment를 주면 그때 생길 수 있는 부상 가운데서 고른다. 확률을 시점별로 나누는 것은 부르는 쪽이 risk로 한다.
  * causes는 그 상황에서 부상의 원인이 될 수 있는 것과 가중. 부상이 나면 그 가운데 하나를 뽑고 그 원인에 맞는 부상을 고른다(맞는 게 없으면 피로·누적으로 본다)
  */
-export function rollInjury(rng: Rng, o: { pitcher: boolean; pitches: number; fatigue: number; risk?: number; moment?: InjuryMoment; causes?: [cause: string, weight: number][] }): InjurySpec | null {
+/** 부위별 회복 일수 배수와 몇몇 큰 부상의 배수. 팔꿈치·무릎은 길고 손·머리는 짧다 */
+export const PART_DAYS: Record<InjuryPart, number> = { shoulder: 1.1, elbow: 1.15, forearm: 1, hand: 0.9, trunk: 1, leg: 1, knee: 1.2, ankle: 0.9, head: 0.9 }
+const NAME_DAYS: Record<string, number> = { '팔꿈치 인대 파열': 1.25, '십자인대 파열': 1.2, '아킬레스건 파열': 1.15 }
+/** 개편 효과를 켜고 끄는 스위치(측정용) */
+export const INJURY_FX = { recur: true, days: true, scar: true }
+/** 같은 부위를 다시 다칠 위험: 1년 안에 다쳤던 부위는 3배(큰 부상이었으면 4배)로 뽑힌다 */
+const RECUR = 3, RECUR_MAJOR = 4
+
+export function rollInjury(rng: Rng, o: { pitcher: boolean; pitches: number; fatigue: number; risk?: number; moment?: InjuryMoment; causes?: [cause: string, weight: number][]; recent?: { part: InjuryPart; major: boolean }[] }): InjurySpec | null {
   const p = (o.pitcher ? 0.003 + o.pitches * 0.00005 + o.fatigue * 0.00003 : 0.002 + o.fatigue * 0.00003) * (o.risk ?? 1)
   if (rng.next() >= p) return null
   const u = rng.next()
@@ -76,11 +84,13 @@ export function rollInjury(rng: Rng, o: { pitcher: boolean; pitches: number; fat
   }
   if (!entries.length) entries = pool
   const parts = cause ? PITCH_PARTS[PITCH_GROUP[cause.slice(6)]] : undefined
-  const weights = entries.map(e => (parts ? parts[e[3]] ?? 0.3 : 1))
+  const recur = (part: InjuryPart) => { const r = INJURY_FX.recur ? (o.recent ?? []).filter(x => x.part === part) : []; return r.length ? (r.some(x => x.major) ? RECUR_MAJOR : RECUR) : 1 }
+  const weights = entries.map(e => (parts ? parts[e[3]] ?? 0.3 : 1) * recur(e[3]))
   let y = rng.next() * weights.reduce((a, b) => a + b, 0), k = 0
   while (k < entries.length - 1 && (y -= weights[k]) >= 0) k++
   const e = entries[k]
-  return { name: e[0], severity, minDays: t.min, maxDays: t.max, part: e[3], ...(cause && { cause }) }
+  const m = INJURY_FX.days ? PART_DAYS[e[3]] * (NAME_DAYS[e[0]] ?? 1) : 1
+  return { name: e[0], severity, minDays: Math.round(t.min * m), maxDays: Math.round(t.max * m), part: e[3], ...(cause && { cause }) }
 }
 
 export const midpointDays = (s: InjurySpec): number => Math.round((s.minDays + s.maxDays) / 2)

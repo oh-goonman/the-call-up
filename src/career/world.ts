@@ -48,6 +48,7 @@ export type PlayerStatus = {
   minorContract?: { entryYear: number; entryAge: number; seasons: number; seasonsLeft: number; bonusK: number; fortyYear?: number; settledYear?: number }
   optionAssignment?: { year: number; count: number; day: number }
   fatigue: number                          // 0~100
+  hist?: { part: InjuryPart; day: number; major: boolean }[]   // 최근 1년의 부상 부위(같은 부위 재발 위험). 최대 6개
   number?: number                          // 등번호(클럽 안에서 겹치지 않는다)
   numberClub?: string                      // 그 번호를 받은 클럽
   injury: { name: string; daysLeft: number; spec: InjurySpec; how?: string; camp?: true; fresh?: true; long?: true } | null
@@ -95,7 +96,7 @@ export type NewsGroup = { head: string; lines: string[] }
 /** transfer는 이적시장 탭, bio가 있으면 기록의 약력 표, office(MLB 사무국 통보)는 MLB 탭.
  *  title이 있으면 목록에는 제목만 나오고 누르면 본문·lines·groups를 모달로 보여 준다. groups의 첫 칸이 내 구단이고 나머지는 접힌다. */
 /** days는 실제로 결장한 일수, il은 올랐던 부상자 명단의 일수, open은 아직 낫지 않음 */
-export type InjuryRecord = { year: number; dayIndex: number; name: string; days: number; il?: number; open?: true | boolean; part?: InjuryPart; cause?: string }
+export type InjuryRecord = { year: number; dayIndex: number; name: string; days: number; il?: number; open?: true | boolean; part?: InjuryPart; cause?: string; scar?: string }
 export type NewsItem = {
   year: number; dayIndex: number; week?: number; weekday?: number; text: string; kind?: 'transfer' | 'media' | 'mine' | 'office' | 'club'
   read?: true; turning?: true; by?: { name: string; team: string }

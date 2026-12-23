@@ -58,3 +58,33 @@ test('부상 설명과 이력 이름', () => {
   expect(injuryLabel({ name: '팔꿈치 염증', part: 'elbow', cause: 'pitch:four' })).toBe(`팔꿈치 염증 (${PART_KO.elbow} · ${causeNoun('pitch:four')})`)
   expect(injuryLabel({ name: '예전 부상' })).toBe('예전 부상')
 })
+
+import { scarOf } from '../../src/career/injury-scar'
+import { INJURY_FX, PART_DAYS } from '../../src/career/status'
+import { newWorld } from './fixtures'
+test('부위별 회복 일수: 팔꿈치 인대는 길고 손가락은 짧다', () => {
+  const days = (name: string) => { const s = rolls({ pitcher: true, pitches: 500, fatigue: 50, moment: 'after', causes: [['pitch:four', 1]] }, 3000).find(x => x.name === name); return s ? [s.minDays, s.maxDays] : null }
+  expect(days('팔꿈치 인대 파열')).toEqual([Math.round(41 * PART_DAYS.elbow * 1.25), Math.round(120 * PART_DAYS.elbow * 1.25)])
+  expect(days('손가락 물집')).toEqual([Math.round(2 * PART_DAYS.hand), Math.round(10 * PART_DAYS.hand)])
+})
+test('1년 안에 다친 부위는 더 자주 다시 뽑힌다', () => {
+  const share = (recent?: { part: 'elbow'; major: boolean }[]) => { const s = rolls({ pitcher: true, pitches: 500, fatigue: 50, moment: 'after', causes: [['pitch:four', 1]], recent }, 3000); return s.filter(x => x.part === 'elbow').length / s.length }
+  expect(share([{ part: 'elbow', major: false }])).toBeGreaterThan(share() * 1.5)
+  expect(share([{ part: 'elbow', major: true }])).toBeGreaterThan(share([{ part: 'elbow', major: false }]))
+})
+test('큰 부상 뒤 후유증: 팔은 구속·구위, 하체는 주력. 작은 부상은 없다', () => {
+  const w = newWorld(1), me = w.me.playerId
+  const major = (part: 'elbow' | 'knee' | 'head' | 'hand') => ({ name: 'x', severity: 'major' as const, minDays: 41, maxDays: 120, part })
+  let hit = 0, none = 0
+  for (let d = 0; d < 300; d++) { w.dayIndex = d; if (scarOf(w, me, major('elbow'))) hit++; if (scarOf(w, me, { ...major('elbow'), severity: 'minor' })) none++ }
+  expect(none).toBe(0)
+  const isP = w.players[me].position === 'P'
+  expect(hit).toBeGreaterThan(isP ? 90 : 60)   // 투수는 팔꿈치 50%, 타자는 팔꿈치(송구) 50%
+  w.status[me].prog = {}
+  const k = (() => { for (let d = 0; d < 300; d++) { w.dayIndex = d; const r = scarOf(w, me, major(isP ? 'elbow' : 'knee')); if (r) return r } return null })()
+  expect(k).toBe(isP ? ((w.status[me].prog!.velocity ?? 0) < 0 ? 'velocity' : 'stuff') : 'speed')
+  expect(Object.values(w.status[me].prog!).some(v => v! < 0)).toBe(true)
+  for (let d = 0; d < 100; d++) { w.dayIndex = d; expect(scarOf(w, me, major('head'))).toBeNull() }
+  INJURY_FX.scar = false
+  try { expect(scarOf(w, me, major('elbow'))).toBeNull() } finally { INJURY_FX.scar = true }
+})

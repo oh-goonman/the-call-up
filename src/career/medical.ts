@@ -1,3 +1,4 @@
+import { PART_KO } from './injury-cause'
 import { isCool } from './chat'
 import type { DayReport } from './day'
 import { absDay, roll } from './form'
@@ -72,7 +73,7 @@ export function delayReturn(world: World): boolean {
 export function rehabTalk(world: World): Pending | null {
   const injury = world.status[world.me.playerId].injury, care = world.me.health?.injury
   if (!injury || !care || care.rehab || care.total < TALK.medical.longDays || injury.daysLeft > care.total / 2) return null
-  return { topic: 'medical.rehab', facts: `${injury.name}: 재활 절반이 지났습니다. 약 ${injury.daysLeft}일 남았습니다.`, p: 1 }
+  return { topic: 'medical.rehab', facts: `${injury.name}${injury.spec.part ? `(${PART_KO[injury.spec.part]})` : ''}: 재활 절반이 지났습니다. 약 ${injury.daysLeft}일 남았습니다.`, p: 1 }
 }
 
 /** 검진일: 시즌 from일째 뒤의 첫 경기, 그 뒤 gap~gap+spread-1일마다. 지난해 검진은 없던 것으로 친다 */
