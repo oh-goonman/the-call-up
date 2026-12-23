@@ -44,7 +44,7 @@ const INJURIES: Record<InjurySpec['severity'], { list: Entry[]; min: number; max
 }
 
 /** 부상의 원인 → 태그 */
-export const causeTag = (cause: string): string => cause.startsWith('pitch:') ? 'a' : ({ load: 'l', swing: 'w', hbp: 'h', foul: 'f', fielding: 'g', diving: 'd', throw: 't', slide: 's', sprint: 'r', collision: 'c' } as Record<string, string>)[cause] ?? 'l'
+const causeTag = (cause: string): string => cause.startsWith('pitch:') ? 'a' : ({ load: 'l', swing: 'w', hbp: 'h', foul: 'f', fielding: 'g', diving: 'd', throw: 't', slide: 's', sprint: 'r', collision: 'c' } as Record<string, string>)[cause] ?? 'l'
 /** 구종별로 던지는 팔의 어느 부위가 다치기 쉬운가(가중) */
 const PITCH_PARTS: Record<string, Partial<Record<InjuryPart, number>>> = {
   fast: { elbow: 3, shoulder: 3, forearm: 1, hand: 0.5, trunk: 0.5 }, break: { elbow: 3, forearm: 2, shoulder: 1, hand: 0.5, trunk: 0.5 },

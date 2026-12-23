@@ -1,3 +1,4 @@
+import { clamp } from '../util'
 import { TEAMS } from '../data/teams'
 import type { Position } from '../sim/types'
 import { postMinutes } from './minutes'
@@ -21,7 +22,7 @@ export type Decider = 'front' | 'manager' | 'coach' | 'manager+coach' | 'coach+f
 /** state가 'none'이면 이 안건은 해당 없음이고 방침은 현 상태 유지다 */
 export type Ruling = { state: string; by: Decider; policy: string; arg?: string }
 export type Rulings = Record<AgendaId, Ruling>
-export type Snap = { w: number; l: number; rs: number; ra: number }
+type Snap = { w: number; l: number; rs: number; ra: number }
 /** 구단 방침. 다음 회의까지 유효하다. snap은 그 회의 때의 순위표(다음 회의의 '최근 한 달'을 재는 기준) */
 export type Policy = { year: number; day: number; snap: Snap; rulings: Rulings; winter?: true }
 
@@ -40,7 +41,6 @@ export type TeamState = {
 }
 const none = (by: Decider): Ruling => ({ state: 'none', by, policy: 'keep' })
 const LEAN: Partial<Record<FrontStyle, number>> = { winNow: 1, bigMarket: 0.5, rebuild: -1, develop: -0.5, smallMarket: -0.3 }
-const clamp = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, x))
 
 /** 팀 상태 → 12개 안건 판정. 같은 입력이면 같은 결과 */
 export function rule(s: TeamState): Rulings {
@@ -92,7 +92,7 @@ const zOf = (vals: Record<string, number>): Record<string, number> => {
 }
 
 /** 30개 구단의 팀 상태를 한꺼번에 만든다(순위·표준 점수는 리그 전체가 필요하다) */
-export function teamStates(world: World, winter = false): Record<string, TeamState> {
+function teamStates(world: World, winter = false): Record<string, TeamState> {
   const expect = expectedPcts(world), ids = TEAMS.map(t => t.id)
   const per = (f: (id: string) => number) => Object.fromEntries(ids.map(id => [id, f(id)]))
   const gm = (id: string) => Math.max(1, snapOf(world, id).w + snapOf(world, id).l)

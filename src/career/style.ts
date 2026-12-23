@@ -2,7 +2,7 @@ import { createRng, hashSeed } from '../sim/rng'
 import type { CareerStyle, World } from './world'
 
 /** 감(타격감·투구감)의 움직임에 곱하는 값. 없는 값은 1 */
-export type MentalMods = { gain: number; gainUp: number; slump: number; rest: number; press: number; pressRate?: number; bigGame?: true }
+type MentalMods = { gain: number; gainUp: number; slump: number; rest: number; press: number; pressRate?: number; bigGame?: true }
 const NONE: MentalMods = { gain: 1, gainUp: 1, slump: 1, rest: 1, press: 1 }
 /** 큰경기형이 큰 경기에서 받는 능력치 가산 */
 export const BIG_GAME_BOOST = 3

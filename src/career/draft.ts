@@ -66,7 +66,7 @@ export function nextDraftOrder(world: World): string[] {
   return [...top, ...early, ...free.filter(id => !early.includes(id)), ...TEAMS.map(t => t.id).filter(id => playoff.has(id)).sort(byRecord)]
 }
 
-export type Prospect = { nationality: Nationality; age: number; mean: number; bonusK?: number }
+type Prospect = { nationality: Nationality; age: number; mean: number; bonusK?: number }
 
 /** 신인을 구단 ROK의 최저 평가(나이 많으면 더 낮게 친다) 선수 자리에 같은 포지션으로 넣고 추가된 id를 돌려준다. 자리보다 많은 신인은 버린다. */
 export function intake(world: World, rng: Rng, teamId: string, prospects: Prospect[], usedNames: Set<string>): string[] {
@@ -93,14 +93,7 @@ export function intake(world: World, rng: Rng, teamId: string, prospects: Prospe
 const namesOf = (world: World): Set<string> => new Set(Object.values(world.players).map(p => p.name))
 
 export const pickKey = (year: number, round: number, orig: string): string => `${year}:${round}:${orig}`
-export const pickOwner = (world: World, year: number, round: number, orig: string): string => world.pickOwners?.[pickKey(year, round, orig)] ?? orig
-
-/** 다음에 열리는 드래프트의 해. 드래프트는 올스타 휴식 때 열린다(비시즌이면 다음 시즌 7월). */
-export function nextDraftYear(world: World): number {
-  if (world.phase !== 'season') return world.year + 1
-  const allstar = world.schedule.findIndex(d => d.kind === 'allstar')
-  return allstar >= 0 && world.dayIndex >= allstar - 1 ? world.year + 1 : world.year
-}
+const pickOwner = (world: World, year: number, round: number, orig: string): string => world.pickOwners?.[pickKey(year, round, orig)] ?? orig
 
 /** 전체 지명 순번별 팀 id: 1라운드(사치세 팀 하락) → PPI → 보상 → 2라운드부터. 트레이드된 지명권은 가진 팀 이름으로 바뀐다. */
 export function draftSequence(world: World): string[] {

@@ -1,13 +1,13 @@
+import { rate3 } from '../util'
 import { totalBases, era } from '../career/metrics'
 import { addBatting, addPitching, clubKey, emptyStat, type StatLine, type World } from '../career/world'
 import { TEAMS, type Level } from '../data/teams'
 
-export type LeaderRow = { rank: number; id: string; name: string; teamId: string; value: string; me: boolean }
-export type Board = { title: string; rows: LeaderRow[]; note?: string }
+type LeaderRow = { rank: number; id: string; name: string; teamId: string; value: string; me: boolean }
+type Board = { title: string; rows: LeaderRow[]; note?: string }
 
 type Cat = { title: string; get: (s: StatLine) => number; text: (x: number) => string; low?: true; qualify?: (s: StatLine, games: number) => boolean }
 const count = (x: number) => String(x)
-const rate = (x: number) => x.toFixed(3).replace(/^0/, '')
 /** 규정타석·규정이닝: 팀 경기 수 × 3.1타석, × 1이닝 */
 const byPa = (s: StatLine, games: number) => s.bat.pa >= games * 3.1
 const byOuts = (s: StatLine, games: number) => s.pitch.outs >= games * 3
@@ -16,10 +16,10 @@ const ops = ({ bat: b }: StatLine) => {
   return (den ? (b.h + b.bb + b.hbp) / den : 0) + (b.ab ? totalBases(b) / b.ab : 0)
 }
 const BATTING: Cat[] = [
-  { title: '타율', get: s => (s.bat.ab ? s.bat.h / s.bat.ab : 0), text: rate, qualify: byPa },
+  { title: '타율', get: s => (s.bat.ab ? s.bat.h / s.bat.ab : 0), text: rate3, qualify: byPa },
   { title: '홈런', get: s => s.bat.hr, text: count },
   { title: '타점', get: s => s.bat.rbi, text: count },
-  { title: 'OPS', get: ops, text: rate, qualify: byPa },
+  { title: 'OPS', get: ops, text: rate3, qualify: byPa },
   { title: '도루', get: s => s.bat.sb, text: count },
 ]
 const PITCHING: Cat[] = [

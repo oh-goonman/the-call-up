@@ -1,3 +1,4 @@
+import { clamp } from '../util'
 import type { Rng } from './rng'
 import type { BattedBallType, FieldPosition } from './types'
 
@@ -9,7 +10,7 @@ import type { BattedBallType, FieldPosition } from './types'
 export const ZONES = ['L3', '3B', 'G36', 'SS', 'GM', '2B', 'G12', '1B', 'L1', 'C', 'LFL', 'LF', 'LC', 'CF', 'RC', 'RF', 'RFL'] as const
 export type Zone = (typeof ZONES)[number]
 export type Dir = 'pull' | 'center' | 'oppo'
-export const DIRS: Dir[] = ['pull', 'center', 'oppo']
+const DIRS: Dir[] = ['pull', 'center', 'oppo']
 export const ZONE_KO: Record<Zone, string> = {
   L3: '3루 선상', '3B': '3루수', G36: '3유간', SS: '유격수', GM: '센터라인', '2B': '2루수', G12: '1-2간', '1B': '1루수', L1: '1루 선상', C: '포수 앞',
   LFL: '좌익 선상', LF: '좌익수', LC: '좌중간', CF: '중견수', RC: '우중간', RF: '우익수', RFL: '우익 선상',
@@ -66,7 +67,7 @@ const RAW: Record<BattedBallType, Record<Kind, [hit: number, xbh: number, triple
 }
 
 /** 방향 비율의 평균 모양(정규화에 쓴다): 당겨침은 타자의 성향, 나머지는 가운데 58%·밀어침 42% */
-export const MEAN_PULL = 0.4
+const MEAN_PULL = 0.4
 const dirMix = (pull: number, oppoShare = 0.42): Record<Dir, number> => ({ pull, center: (1 - pull) * (1 - oppoShare), oppo: (1 - pull) * oppoShare })
 
 /** 정규화에 쓰는 리그 보정(정규화 뒤에도 남는 평균 오차를 시즌 측정으로 맞춘 값) */
@@ -95,7 +96,6 @@ export function zoneMods(t: BattedBallType, z: Zone): { hit: number; xbh: number
   return { hit: (mh / NORM[t].hit) * (t === 'PU' ? 1 : HIT_FIX), xbh: mx / NORM[t].xbh, tri: (mt / NORM[t].tri) * (t === 'LD' || t === 'FB' ? TRI_FIX : 1) }
 }
 
-const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x))
 /** 방향: 당겨치는 성향에, 몸쪽 공(lat +1)이면 당기고 바깥쪽 공(−1)이면 민다 */
 export function pickDir(pull: number, lat: number, rng: Rng): Dir {
   const p = clamp(pull + 0.12 * lat, 0.05, 0.85), mix = dirMix(p, clamp(0.42 - 0.2 * lat, 0.1, 0.8)), u = rng.next()

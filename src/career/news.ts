@@ -82,7 +82,7 @@ export function postIl(world: World, il: { placed: string[]; activated: string[]
   ])
 }
 
-export type MlbSnap = Record<string, { mlb: Set<string>; aaa: Set<string> }>
+type MlbSnap = Record<string, { mlb: Set<string>; aaa: Set<string> }>
 /** 하루가 시작될 때의 메이저·AAA 명단 */
 export const snapMlb = (world: World): MlbSnap =>
   Object.fromEntries(TEAMS.map(t => [t.id, { mlb: new Set(world.clubs[clubKey(t.id, 'MLB')]), aaa: new Set(world.clubs[clubKey(t.id, 'AAA')]) }]))

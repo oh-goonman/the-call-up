@@ -1,4 +1,5 @@
-import { callJson, isObj, type FetchLike, type LlmClient } from './types'
+import { isObj } from '../util'
+import { callJson, type FetchLike, type LlmClient } from './types'
 
 const ENDPOINT = 'https://generativelanguage.googleapis.com/v1beta/models'
 

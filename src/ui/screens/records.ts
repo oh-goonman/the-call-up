@@ -1,6 +1,6 @@
 import { careerLog, contractLine, formatBatLine, formatEntry, formatPitchLine, formLevel, injuryRows, newsWhen, ratingRows, roleChips } from '../format'
 import { isFreeAgent } from '../../career/my-contract'
-import { POSITION_KO } from '../../career/rules'
+import { fieldingRows, runningRow } from '../../career/report'
 import { shownRole } from '../../career/role'
 import { recordTables } from '../records'
 import { tabBar, tabbed } from '../shell'
@@ -20,20 +20,6 @@ export function renderRecords(ctx: Ctx): HTMLElement {
   return tabbed('records', bar, ...(tab === 'stats' ? statsPane(ctx) : tab === 'ratings' ? ratingsPane(ctx) : historyPane(ctx)).map(n => n && (tab === 'stats' ? n : h('div', { className: 'narrow' }, n))))
 }
 
-/** 올 시즌 포지션별 수비 기록 줄: 기회, 아웃, 처리율, 실책, 기대 아웃(평균 수비력 기준), 기대 대비 아웃, 풋아웃, 보살 */
-function fieldRows(w: NonNullable<Ctx['world']>): (string | number)[][] {
-  const fld = w.stats[w.me.playerId]?.fld ?? {}
-  return Object.entries(fld).filter(([, l]) => l.opp + l.po + l.a > 0).sort((a, b) => b[1].opp - a[1].opp).map(([pos, l]) => [
-    POSITION_KO[pos as keyof typeof POSITION_KO] ?? pos, l.opp, l.out, l.opp ? `${Math.round((l.out / l.opp) * 100)}%` : '-', l.e, l.xo.toFixed(1), `${l.out - l.xo >= 0 ? '+' : ''}${(l.out - l.xo).toFixed(1)}`, l.po, l.a])
-}
-
-/** 올 시즌 주루 줄: 도루, 도루 실패, 성공률, 추가 진루 기회·성공·성공률, 진루하다 송구에 잡힌 수. 기록이 없으면 null */
-function runRow(w: NonNullable<Ctx['world']>): (string | number)[] | null {
-  const b = w.stats[w.me.playerId]?.bat
-  if (!b || b.sb + b.cs + (b.xbo ?? 0) === 0) return null
-  return [b.sb, b.cs, b.sb + b.cs ? `${Math.round((b.sb / (b.sb + b.cs)) * 100)}%` : '-', b.xbo ?? 0, b.xb ?? 0, b.xbo ? `${Math.round(((b.xb ?? 0) / b.xbo) * 100)}%` : '-', b.oob ?? 0]
-}
-
 function statsPane({ world }: Ctx): (HTMLElement | null)[] {
   const w = world!, me = w.players[w.me.playerId]
   const { head: names, tips, season, career, post, titles, intl, afl, advanced } = recordTables(w)
@@ -46,10 +32,10 @@ function statsPane({ world }: Ctx): (HTMLElement | null)[] {
     advanced.rows.length ? h('details', { open: showAdvanced, ontoggle: (e: Event) => { showAdvanced = (e.target as HTMLDetailsElement).open } },
       h('summary', {}, '세부 지표'),
       table(['연도', '소속', '레벨', ...advanced.head.map(n => h('abbr', { 'data-tip': advanced.tips[n], tabIndex: 0 }, n))], advanced.rows)) : null,
-    fieldRows(w).length ? h('h3', {}, '수비 세부(올 시즌)') : null,
-    fieldRows(w).length ? table(['포지션', '기회', '아웃', '처리율', '실책', '기대 아웃', '기대 대비', '풋아웃', '보살'], fieldRows(w)) : null,
-    runRow(w) ? h('h3', {}, '주루 세부(올 시즌)') : null,
-    runRow(w) ? table(['도루', '도루 실패', '도루 성공률', '추가 진루 기회', '추가 진루', '추가 진루율', '진루사'], [runRow(w)!]) : null,
+    fieldingRows(w).length ? h('h3', {}, '수비 세부(올 시즌)') : null,
+    fieldingRows(w).length ? table(['포지션', '기회', '아웃', '처리율', '실책', '기대 아웃', '기대 대비', '풋아웃', '보살'], fieldingRows(w)) : null,
+    runningRow(w) ? h('h3', {}, '주루 세부(올 시즌)') : null,
+    runningRow(w) ? table(['도루', '도루 실패', '도루 성공률', '추가 진루 기회', '추가 진루', '추가 진루율', '진루사'], [runningRow(w)!]) : null,
     post.length || titles.length ? h('h3', {}, '포스트시즌') : null,
     titles.length ? h('p', {}, titles.join(' · ')) : null,
     post.length ? table(['연도', '소속', '레벨', ...head()], post) : null,

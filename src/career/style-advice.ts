@@ -3,8 +3,8 @@ import type { BatRating, PitchRating } from '../sim/types'
 import { RATING_KO } from './decisions'
 import { type Rating, type World } from './world'
 
-export type StyleAxis = 's1' | 's2' | 's3' | 's5'
-export type StyleOpinion = { tone: 'good' | 'ok' | 'bad'; line: string }
+type StyleAxis = 's1' | 's2' | 's3' | 's5'
+type StyleOpinion = { tone: 'good' | 'ok' | 'bad'; line: string }
 
 const BAT: BatRating[] = ['contact', 'power', 'eye', 'speed', 'fielding', 'arm']
 const PITCH: PitchRating[] = ['velocity', 'stuff', 'movement', 'control', 'command', 'stamina']

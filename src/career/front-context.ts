@@ -8,8 +8,8 @@ import { clubKey, type World } from './world'
  * 경쟁권(포스트시즌 마지노선 안팎)이면 지금 이기려고 쓰고, 탈락권이면 아끼고 미래를 본다.
  * 시즌 초(표본이 작을 때)는 모두 중립이다. 부상·정원·규정 같은 규칙이 늘 이 보정보다 앞선다.
  */
-export type Race = 'contend' | 'mid' | 'out'
-export type Context = {
+type Race = 'contend' | 'mid' | 'out'
+type Context = {
   race: Race
   spend: number      // 연봉 여력에 곱한다
   margin: number     // FA 영입 마진에 더한다(음수면 적극적)

@@ -14,7 +14,7 @@ import { clubKey, type ClubKey, type World } from './world'
  * 점수는 모두 능력치 눈금(0~100 안팎)이다. 종합 타격 능력(hitterValue)은 돈이 아니라 타격·수비 능력치의 가중합이다.
  * 매주 모든 클럽의 타순을 다시 정해 world.order에 저장하고, 그날 나오는 선수는 저장된 순서대로 세운다.
  */
-export const ORDER_DAYS = 7
+const ORDER_DAYS = 7
 export const GUT = 3                // 감독마다 선수에게 갖는 호불호의 크기(점수)
 const SLUMP_MIN = 2.5, SLUMP_SPAN = 2 // 타격감이 이만큼 나빠야(−5~5) 감독이 주중에 타순을 바꾼다: 인내심이 낮을수록 빨리 바꾼다
 const SLOTS = 9
@@ -103,7 +103,7 @@ function regulars(world: World, ids: string[], level: Level): Player[] {
 }
 
 /** 모든 클럽의 타순을 다시 정한다(주 1회) */
-export function refreshOrder(world: World): void {
+function refreshOrder(world: World): void {
   const ord = (world.order ??= {})
   for (const key of Object.keys(world.clubs) as ClubKey[]) {
     const [teamId] = key.split(':'), level = key.split(':')[1] as Level

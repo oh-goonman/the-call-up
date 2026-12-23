@@ -1,7 +1,7 @@
 import { currentSlot, freeSlot, fromJson, hasSave, lastSlot, loadWorld, SAVE_KEYS, SAVE_MESSAGES, useSlot } from '../../save'
 import type { Ctx } from '../app'
 import { ask } from '../ask'
-import { h } from '../dom'
+import { h, kvRow } from '../dom'
 import { emblem, nationEmblem } from '../emblem'
 import { saveSummary } from '../format'
 import { introNav } from '../shell'
@@ -31,7 +31,7 @@ function savedInfo(ctx: Ctx, slot: number): HTMLElement {
     if (!r) return
     if (!r.ok) return box.append(h('p', { className: 'note' }, SAVE_MESSAGES[r.reason]), h('div', { className: 'row' }, remove()))
     const s = saveSummary(r.world)
-    const row = (label: string, ...body: (Node | string)[]) => h('tr', {}, h('td', {}, label), h('td', {}, ...body))
+    const row = kvRow
     box.append(h('table', {}, h('tbody', {}, row('선수', s.player),
       row('소속', ...(s.nation ? [nationEmblem(s.nation)] : r.world.me.retired || r.world.me.freeAgent ? [] : [emblem(s.teamId)]), s.team), row('시점', s.when))), h('div', { className: 'row' }, h('button', { className: 'primary', onclick: () => resume(ctx, slot) }, '이어하기'), remove()))
   })

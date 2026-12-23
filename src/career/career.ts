@@ -1,5 +1,3 @@
-import { checkDue } from './front-reason'
-import { allStarReason } from './notice-reason'
 import { settleMinorContracts } from './minor-contract'
 import { LEVEL_NAME_KO, TEAMS, teamDisplayName, type Level } from '../data/teams'
 import { midReview } from './debut'
@@ -56,19 +54,22 @@ import { addPopularity } from './style'
 import { applyAction, pruneEffects, validateAction } from './training'
 import { milestones } from './milestones'
 import { addNews, clubKey, myRatings, statOf, type MyAction, type Phase, type World, newsDay } from './world'
-import { clamp } from '../util'
+import { clamp, joinText } from '../util'
+import { checkDue } from './front-reason'
+import { allStarReason } from './notice-reason'
 
 export * from './events'
 export { changeStyle } from './style-change'
-export { advanceWeek, perfBonus, rebalanceOrg, requestRetire, respondConsent, respondPosition } from './offseason'
+export { advanceWeek, rebalanceOrg, requestRetire, respondConsent, respondPosition } from './offseason'
+export { perfBonus } from './perf'
 export { respondPitch }
 
-export type StepResult = { report: DayReport | null; events: CareerEvent[] }
+type StepResult = { report: DayReport | null; events: CareerEvent[] }
 /** 아침에 이미 정한 값: 다시 묻지 않는다 */
-export type Prepared = { call: ManagerCall | null; mySide: SideSnapshot | null; mySide2?: SideSnapshot }
+type Prepared = { call: ManagerCall | null; mySide: SideSnapshot | null; mySide2?: SideSnapshot }
 export type FastMode = 'nextGame' | 'week' | 'nextEvent' | 'seasonEnd'
 type DayGame = { opponent: string; home: boolean; weather: Weather | null }
-export type DayBrief = {
+type DayBrief = {
   dayIndex: number; month: number; dom: number; phase: Phase; teamId: string; level: Level; fatigue: number; injury: string | null; rehab?: true
   game: DayGame | null; games: DayGame[]; actions: MyAction['kind'][]
 }
@@ -204,7 +205,7 @@ export function seasonDayStart(world: World, note: Note, events: CareerEvent[]):
   const kind = world.schedule[world.dayIndex]?.kind
   if (world.schedule[world.dayIndex + 1]?.kind === 'allstar') {
     announceAllStars(world)
-    if ([...world.allStars!.AL, ...world.allStars!.NL].includes(me.playerId)) events.push({ kind: 'allstar', text: ['올스타에 선정됐습니다.', allStarReason(world)].filter(Boolean).join(' ') })
+    if ([...world.allStars!.AL, ...world.allStars!.NL].includes(me.playerId)) events.push({ kind: 'allstar', text: joinText('올스타에 선정됐습니다.', allStarReason(world)) })
     // 지명 id는 저장하지 않는다. 국제 계약이 하위 라운드 신인을 지울 수 있다
     const picks = runAmateurDraft(world)
     const told = (label: string, p: (typeof picks)[number] | undefined) => { if (p) { note('news', `${label}: ${teamDisplayName(p.teamId, 'MLB')}, ${world.players[p.id].name} 지명`); notMine(events) } }

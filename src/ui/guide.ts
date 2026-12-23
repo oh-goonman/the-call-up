@@ -2,7 +2,7 @@ import { RATING_MAX, RATING_MIN } from '../career/generate'
 import { AUTO_REST_FATIGUE } from '../career/rules'
 
 export type GuideVisual = 'ladder' | 'scale' | 'fatigue' | 'roles' | 'form' | 'entry'
-export type GuideSection = { title: string; lines: string[]; visual?: GuideVisual }
+type GuideSection = { title: string; lines: string[]; visual?: GuideVisual }
 
 /** 온보딩 내용. 글은 짧게 두고 그림(visual)이 보충한다. 숫자는 규칙 상수에서 가져온다 */
 export function guideSections(): GuideSection[] {

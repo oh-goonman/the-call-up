@@ -1,3 +1,4 @@
+import { clamp01 } from '../util'
 import { earnedRuns } from '../sim/game'
 import { npcOf, type NpcRole } from '../npc/state'
 import { createRng, hashSeed } from '../sim/rng'
@@ -6,7 +7,6 @@ import { sitsToday, usageOn } from './lineup'
 import { TALK } from './rules'
 import { clubKey, type GameEntry, type World } from './world'
 
-const clamp01 = (x: number) => Math.min(1, Math.max(0, x))
 // hashSeed 값을 그대로 쓰면 끝 글자만 다른 키가 거의 같은 값이 되어 rng를 한 번 거친다
 const rngOf = (...parts: (string | number)[]) => createRng(hashSeed(...parts))
 

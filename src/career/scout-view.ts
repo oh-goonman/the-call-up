@@ -1,7 +1,6 @@
 import { KIND, addAgg, addRow, aggOf, emptyAgg, teamLabel, type ScoutAgg, type ScoutRow } from './scout'
 import { PITCH_INFO, PITCH_TYPES } from '../sim/repertoire'
 import { PEN_NAME } from './pen'
-import { CELL_CLASS } from '../sim/pitch'
 import { DIR_KO, ZONE_KO, type Dir, type Zone } from '../sim/zones'
 import type { World } from './world'
 
@@ -20,7 +19,7 @@ export function lineOf(a: ScoutAgg): string[] {
   return [String(a.pa), rate(a.h, a.ab), rate(a.h + a.bb + a.hbp, a.pa), rate(a.tb, a.ab), rate(a.w, a.pa), rate(a.xh, a.ab), rate(a.xw, a.pa), pct(a.k, a.pa), pct(a.bb, a.pa), String(a.hr), pct(a.hard, a.bip)]
 }
 /** 표본이 작을 때 붙이는 표시(타석 수 기준) */
-export const SMALL = 15
+const SMALL = 15
 export const thin = (a: ScoutAgg): boolean => a.pa < SMALL
 
 export type Dim = 'team' | 'who' | 'park' | 'hand' | 'inn' | 'risp' | 'outs' | 'home' | 'lv' | 'dir' | 'zone' | 'slot' | 'entry' | 'pos' | 'role' | 'bases' | 'diff' | 'count' | 'form' | 'year'
@@ -54,7 +53,7 @@ export const totalOf = (rows: ScoutRow[]): ScoutAgg => aggOf(rows)
 /** 5×5 칸별 값. 칸은 0~24, 격자 밖은 별도 */
 export type HeatMetric = 'n' | 'whiff' | 'hit'
 export const HEAT_KO: Record<HeatMetric, string> = { n: '투구 비중', whiff: '헛스윙률', hit: '인플레이 안타율' }
-export type HeatCell = { n: number; sw: number; wh: number; ip: number; hit: number }
+type HeatCell = { n: number; sw: number; wh: number; ip: number; hit: number }
 export function heatmap(rows: ScoutRow[], type?: number): { cells: HeatCell[]; off: HeatCell; total: number } {
   const cells = Array.from({ length: 25 }, () => ({ n: 0, sw: 0, wh: 0, ip: 0, hit: 0 })), off = { n: 0, sw: 0, wh: 0, ip: 0, hit: 0 }
   let total = 0
@@ -71,26 +70,7 @@ export function heatmap(rows: ScoutRow[], type?: number): { cells: HeatCell[]; o
 export const heatValue = (c: HeatCell, m: HeatMetric, total: number): number | null =>
   m === 'n' ? (total ? c.n / total : null) : m === 'whiff' ? (c.sw >= 5 ? c.wh / c.sw : null) : (c.ip >= 5 ? c.hit / c.ip : null)
 
-/** 구종별 표: 투구 수, 비중, 평균 구속, 헛스윙률, 존 안 비율, 존 밖 스윙 유도율(타자는 존 밖 스윙률), 마지막 공이었던 타석의 피안타율 */
-export function typeRows(rows: ScoutRow[]): string[][] {
-  const total = rows.reduce((a, r) => a + r.p.length, 0), out: string[][] = []
-  for (let t = 0; t < PITCH_TYPES.length; t++) {
-    let n = 0, mph = 0, sw = 0, wh = 0, zone = 0, outN = 0, outSw = 0, ab = 0, h = 0
-    for (const r of rows) r.p.forEach((p, i) => {
-      if (p[0] !== t) return
-      const kind = KIND[p[3]], inZone = CELL_CLASS[p[1]] === 'heart' || CELL_CLASS[p[1]] === 'edge', swung = kind === 'S' || kind === 'F' || kind === 'X'
-      n++; mph += p[2] / 10; if (swung) sw++; if (kind === 'S') wh++
-      if (inZone) zone++; else { outN++; if (swung) outSw++ }
-      if (i === r.p.length - 1 && !['BB', 'HBP'].includes(r.o) && kind === 'X') { ab++; if (['1B', '2B', '3B', 'HR'].includes(r.o)) h++ }
-    })
-    if (n) out.push([PITCH_INFO[PITCH_TYPES[t]].nameKo, String(n), pct(n, total), (mph / n).toFixed(1), pct(wh, sw), pct(zone, n), pct(outSw, outN), rate(h, ab)])
-  }
-  return out.sort((a, b) => Number(b[1]) - Number(a[1]))
-}
-export const TYPE_HEAD = ['구종', '투구', '비중', '평균 구속(mph)', '헛스윙률', '존 안 비율', '존 밖 스윙률', '인플레이 피안타율']
-
 /** 복기: 경기 목록과 한 경기의 타석 */
-export type GameKey = { y: number; d: number; opp: string; home: 0 | 1 }
 export const gameId = (r: Pick<ScoutRow, 'y' | 'd' | 'opp' | 'home'>): string => `${r.y}:${r.d}:${r.opp}:${r.home}`
 export function gamesOf(rows: ScoutRow[]): { id: string; label: string; n: number }[] {
   const m = new Map<string, { id: string; row: ScoutRow; n: number }>()

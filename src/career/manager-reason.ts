@@ -1,3 +1,4 @@
+import { rate3 } from '../util'
 import { frontReason, type Fact, type FrontMove } from './front-reason'
 import { hitWindow } from './form'
 import { recentFacts } from './perf'
@@ -8,9 +9,7 @@ import type { GameEntry, World } from './world'
  * 규칙과 LLM의 일치 여부는 입력이 아니다. 원인 접속어와 조건 약속은 쓰지 않는다.
  * 방향: 'down'은 선발에서 빠지거나 타순이 뒤로 가거나 불펜으로 가는 것, 'up'은 그 반대.
  */
-export type UsageMove = 'down' | 'up'
-
-const f3 = (x: number) => x.toFixed(3).replace(/^0/, '')
+type UsageMove = 'down' | 'up'
 
 /** 오늘 기용 변경을 설명할 사실들 */
 function usageFacts(world: World, entry: GameEntry): Fact[] {
@@ -22,7 +21,7 @@ function usageFacts(world: World, entry: GameEntry): Fact[] {
     const w = hitWindow(world, 10)
     if (w.ab >= 20) {
       const avg = w.h / w.ab
-      out.push({ key: 'form', text: `최근 ${w.n}경기 타율 ${f3(avg)}(${w.ab}타수 ${w.h}안타)입니다.`, side: avg < 0.22 ? 'down' : avg >= 0.28 ? 'up' : 'both' })
+      out.push({ key: 'form', text: `최근 ${w.n}경기 타율 ${rate3(avg)}(${w.ab}타수 ${w.h}안타)입니다.`, side: avg < 0.22 ? 'down' : avg >= 0.28 ? 'up' : 'both' })
     }
     if (entry.vs) out.push({ key: 'vs', text: `상대 선발은 ${entry.vs === 'L' ? '좌완' : '우완'}입니다.`, side: p.bats === 'S' ? 'both' : p.bats === entry.vs ? 'down' : 'up' })
   }

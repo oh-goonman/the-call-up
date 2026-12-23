@@ -1,3 +1,4 @@
+import { joinText } from '../util'
 import { coachOf, type Era } from './staff'
 import type { World } from './world'
 
@@ -19,7 +20,7 @@ export function coachFlavor(world: World): string {
   const last = style.intensity !== 'normal' ? INTENSITY[style.intensity]
     : style.focus === 'youth' && age <= 25 ? '젊을 때 기본을 잡아 두면 오래 갑니다.'
     : style.focus === 'veteran' && age >= 30 ? '쌓은 경험을 살려 효율적으로 갑시다.' : ''
-  return [METHOD[method], last].filter(Boolean).join(' ')
+  return joinText(METHOD[method], last)
 }
 
 /** 요청 의견에 붙는 말투(찬반은 그대로이고 한 마디만 다르다) */

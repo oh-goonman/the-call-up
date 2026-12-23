@@ -17,7 +17,7 @@ import { weakestRatings } from './training'
 import { clubKey, type World } from './world'
 import { managerName } from './staff'
 
-export type Reason = 'debut' | 'season' | 'moved' | 'promoted' | 'demoted' | 'waiver' | 'injury' | 'slump' | 'review' | 'manager'
+type Reason = 'debut' | 'season' | 'moved' | 'promoted' | 'demoted' | 'waiver' | 'injury' | 'slump' | 'review' | 'manager'
 type Verdict = { role: Role; plan: Plan }
 const v = (role: Role, plan: Plan): Verdict => ({ role, plan })
 
@@ -239,7 +239,7 @@ function queueCeremony(world: World): Chat[] {
   ]
 }
 
-export type Welcome = { notice?: string; chats: Chat[] }
+type Welcome = { notice?: string; chats: Chat[] }
 
 /**
  * 아침 일정 앞에 끼울 것. 새 게임의 첫날은 입단식과 면담, 구단이 바뀌거나 처지가 달라진 뒤 첫 아침은 면담. 없으면 null.

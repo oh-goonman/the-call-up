@@ -1,4 +1,5 @@
-import { callJson, isObj, type FetchLike, type LlmClient } from './types'
+import { isObj } from '../util'
+import { callJson, type FetchLike, type LlmClient } from './types'
 
 export function createOllama(o: { baseUrl: string; model: string; fetch: FetchLike }): LlmClient {
   const base = o.baseUrl.replace(/\/+$/, '')

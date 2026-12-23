@@ -2,7 +2,7 @@ import { NAMES } from '../data/names'
 import { TEAMS } from '../data/teams'
 import { createRng, hashSeed, pick, type Rng } from '../sim/rng'
 import { npcOf } from '../npc/state'
-import { coachOf, frontOf, generateCoachStyle, styleWeights, type CoachStyle, type FrontStyle } from './staff'
+import { coachOf, frontOf, generateCoachStyle, normalizeStyles, pickWeighted, type CoachStyle, type FrontStyle } from './staff'
 import type { World } from './world'
 
 /**
@@ -11,19 +11,15 @@ import type { World } from './world'
  * 옛 코치는 풀로 가고, 새 코치는 풀 2명과 새로 만든 3명 가운데 프런트 성향에 맞게 뽑는다.
  */
 export const COACH_TURNOVER = { afterManager: 0.4, slump: 0.25, natural: 0.04, slumpSeasons: 2, poolMax: 20, candidates: 5, fromPool: 2 }
-const RAW: Record<FrontStyle, number> = { winNow: 1.2, rebuild: 1, develop: 1, data: 1.2, traditional: 0.6, bigMarket: 1.2, smallMarket: 1 }
+const RAW: Record<FrontStyle, { mult: number }> = { winNow: { mult: 1.2 }, rebuild: { mult: 1 }, develop: { mult: 1 }, data: { mult: 1.2 }, traditional: { mult: 0.6 }, bigMarket: { mult: 1.2 }, smallMarket: { mult: 1 } }
 /** 프런트 성향 배수를 구단 수로 가중한 리그 평균이 1이 되게 맞춘다 */
-const MULT = (() => {
-  const w = styleWeights(), total = Object.values(w).reduce((a, b) => a + b, 0), styles = Object.keys(RAW) as FrontStyle[]
-  const mean = styles.reduce((s, st) => s + RAW[st] * w[st], 0) / total
-  return Object.fromEntries(styles.map(st => [st, RAW[st] / mean])) as Record<FrontStyle, number>
-})()
+const MULT = normalizeStyles(RAW, { mult: ['mult'] })
 
 /** 그 구단의 코치가 이번 조직 재편에서 바뀔 확률 */
 export function turnoverChance(world: World, teamId: string): number {
   const fr = frontOf(world, teamId), t = COACH_TURNOVER
   const keep = (1 - (world.coachDue?.includes(teamId) ? t.afterManager : 0)) * (1 - ((fr.lows ?? 0) >= t.slumpSeasons ? t.slump : 0)) * (1 - t.natural)
-  return Math.min(1, (1 - keep) * MULT[fr.style])
+  return Math.min(1, (1 - keep) * MULT[fr.style].mult)
 }
 
 type Candidate = { name: string; style: CoachStyle; fromPool: number }
@@ -44,9 +40,7 @@ function candidates(world: World, teamId: string, prev: CoachStyle, n: number, f
 function hire(list: Candidate[], front: FrontStyle, rng: Rng): Candidate {
   const pref = PREF(front)
   const w = list.map(c => 1 + 0.5 * ((pref.era ? [c.style.hitting, c.style.pitching].filter(e => e === pref.era).length : 0) + (pref.focus && c.style.focus === pref.focus ? 1 : 0)))
-  let r = rng.next() * w.reduce((a, b) => a + b, 0)
-  for (let i = 0; i < list.length; i++) { r -= w[i]; if (r <= 0) return list[i] }
-  return list[list.length - 1]
+  return pickWeighted(rng, list, w)
 }
 
 /** 코치를 갈아 끼운다: 옛 코치는 풀로, 새 코치는 신뢰 50으로 시작한다. 옛·새 코치 이름을 돌려준다 */

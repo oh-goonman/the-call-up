@@ -1,5 +1,5 @@
+import { joinText } from '../util'
 import { campReason } from './notice-reason'
-import { positionReason } from './positions'
 import { eventWeek } from './world'
 import { teamDisplayName } from '../data/teams'
 import { welcomeOf } from './debut'
@@ -30,8 +30,9 @@ import { fixNumbers, keepMyNumber, setMyNumber } from './numbers'
 import { respondTrade } from './trade'
 import { applyAction, validateAction } from './training'
 import type { Choice, MyAction, NewsGroup, NewsItem, Talk, World } from './world'
+import { positionReason } from './positions'
 
-export type AgendaKind = 'meeting' | 'training' | 'game' | 'notice' | 'position' | 'pitchOffer' | 'consent' | 'trade' | 'choice' | 'talk' | 'chat' | 'week' | 'announce' | 'offmeet' | 'award' | 'camp' | 'number' | 'earlycamp'
+type AgendaKind = 'meeting' | 'training' | 'game' | 'notice' | 'position' | 'pitchOffer' | 'consent' | 'trade' | 'choice' | 'talk' | 'chat' | 'week' | 'announce' | 'offmeet' | 'award' | 'camp' | 'number' | 'earlycamp'
 export type AgendaItem = { id: string; kind: AgendaKind; from?: NpcRole; title: string; text: string; done: boolean; ref?: string; roster?: RosterLine[]; groups?: NewsGroup[] }
 export type Agenda = {
   year: number; dayIndex: number; stage: 'morning' | 'evening'; planned: boolean; items: AgendaItem[]
@@ -241,7 +242,7 @@ function campNotice(world: World): string {
   const camp = campOf(world)
   const text = `메이저리그 스프링캠프 명단이 발표됐습니다. ${camp === 'MLB' ? '메이저 캠프에 합류합니다.'
     : camp ? `명단에 들지 못해 ${camp} 캠프로 합류합니다.` : '부상으로 캠프 경기에는 나가지 않습니다.'}`
-  return [text, campReason(world)].filter(Boolean).join(' ')
+  return joinText(text, campReason(world))
 }
 
 /** 비시즌 한 주의 일정. 답할 것을 먼저 두고, 마지막 '이번 주' 항목에서 주를 넘긴다. */

@@ -1,3 +1,4 @@
+import { rate3 } from '../../util'
 import { USAGE_LABEL, usageOf } from '../../career/analytics'
 import { npcOf } from '../../npc/state'
 import { opinionOf } from '../../career/opinion'
@@ -56,8 +57,7 @@ function reportPane(w: NonNullable<Ctx['world']>, rows: ScoutRow[], role: Role, 
   ]
 }
 
-const f3 = (x: number) => x.toFixed(3).replace(/^0/, '').replace(/^-0/, '-')
-const signed = (x: number) => (Math.abs(x) < 0.0005 ? '.000' : `${x >= 0 ? '+' : ''}${f3(x)}`)
+const signed = (x: number) => (Math.abs(x) < 0.0005 ? '.000' : `${x >= 0 ? '+' : ''}${rate3(x)}`)
 
 /** 운 변동성: 기대 성적과 실제 성적의 차이. 타자는 실제가 낮으면 불운, 투수는 실제가 높으면 불운 */
 function luckPane(w: NonNullable<Ctx['world']>, rows: ScoutRow[], role: Role): HTMLElement[] {
@@ -66,7 +66,7 @@ function luckPane(w: NonNullable<Ctx['world']>, rows: ScoutRow[], role: Role): H
     const d = (role === 'bat' ? -1 : 1) * x.diff
     return d > tol ? '불운' : d < -tol ? '행운' : '비슷함'
   }
-  const toRows = (rs: ScoutRow[]) => luckRows(aggOf(rs)).map(x => [x.label, x.unit === 'count' ? x.actual.toFixed(0) : f3(x.actual), x.unit === 'count' ? x.expected.toFixed(1) : f3(x.expected),
+  const toRows = (rs: ScoutRow[]) => luckRows(aggOf(rs)).map(x => [x.label, x.unit === 'count' ? x.actual.toFixed(0) : rate3(x.actual), x.unit === 'count' ? x.expected.toFixed(1) : rate3(x.expected),
     x.unit === 'count' ? `${x.diff >= 0 ? '+' : ''}${x.diff.toFixed(1)}` : signed(x.diff), h('span', { className: `form-chip ${unlucky(x) === '불운' ? 'bad' : unlucky(x) === '행운' ? 'good' : 'normal'}` }, unlucky(x))])
   const agg = aggOf(rows), risp = rows.filter(r => r.risp)
   const out: HTMLElement[] = [
@@ -121,10 +121,10 @@ function trendPane(ctx: Ctx, rows: ScoutRow[], role: Role): HTMLElement[] {
     h('div', { className: 'field' }, h('span', {}, '이동 평균'), dropdown('이동 평균', [5, 10, 15, 20].map(n => ({ value: String(n), label: `최근 ${n}경기` })), String(win), v => { win = Number(v); ctx.refresh() })),
     chart as unknown as HTMLElement, legend,
     h('h3', {}, '호조·부진 구간'),
-    segs.length ? table(['구간', '종류', '경기 수', role === 'pit' ? '허용 wOBA' : 'wOBA'], segs.map(s => [`${pts[s.from].label} ~ ${pts[s.to].label}`, h('span', { className: `form-chip ${s.kind === 'hot' ? 'good' : 'bad'}` }, s.kind === 'hot' ? '호조' : '부진'), s.games, f3(s.woba)]))
+    segs.length ? table(['구간', '종류', '경기 수', role === 'pit' ? '허용 wOBA' : 'wOBA'], segs.map(s => [`${pts[s.from].label} ~ ${pts[s.to].label}`, h('span', { className: `form-chip ${s.kind === 'hot' ? 'good' : 'bad'}` }, s.kind === 'hot' ? '호조' : '부진'), s.games, rate3(s.woba)]))
       : h('p', { className: 'note' }, '평균에서 뚜렷하게 벗어난 구간이 없습니다.'),
     h('h3', {}, '15경기별 성적'),
-    table(['기간', '경기', '타석', role === 'pit' ? '허용 wOBA' : 'wOBA', '기대', role === 'pit' ? '피안타율' : '타율'], blk.map(b => [`${b.from} ~ ${b.to}`, b.games, b.pa, f3(b.woba), f3(b.xwoba), f3(b.avg)])),
+    table(['기간', '경기', '타석', role === 'pit' ? '허용 wOBA' : 'wOBA', '기대', role === 'pit' ? '피안타율' : '타율'], blk.map(b => [`${b.from} ~ ${b.to}`, b.games, b.pa, rate3(b.woba), rate3(b.xwoba), rate3(b.avg)])),
   ]
 }
 
@@ -134,14 +134,14 @@ function consistencyPane(rows: ScoutRow[], role: Role): HTMLElement[] {
   if (c.n < 10) return [h('p', {}, '타석이 2번 이상인 경기가 10경기 이상 쌓이면 일관성을 볼 수 있습니다.')]
   const hi = games.filter(g => g.agg.pa >= 2 && wobaOf(g.agg) >= 0.5).length, lo = games.filter(g => g.agg.pa >= 2 && wobaOf(g.agg) <= 0.15).length
   return [
-    histogram({ width: 760, bins: c.bins, mean: c.mean, sd: c.sd, fmt: v => f3(v) }) as unknown as HTMLElement,
+    histogram({ width: 760, bins: c.bins, mean: c.mean, sd: c.sd, fmt: v => rate3(v) }) as unknown as HTMLElement,
     h('p', { className: 'note' }, `경기별 ${role === 'pit' ? '허용 wOBA' : 'wOBA'}의 분포입니다(타석 2번 이상인 경기). 파란 띠는 평균 ±표준편차입니다.`),
     h('h3', {}, '변동성'),
     table(['지표', '값'], [
-      ['경기 수', c.n], ['평균', f3(c.mean)], ['표준편차', f3(c.sd)], ['최저 · 최고', `${f3(c.min)} · ${f3(c.max)}`],
+      ['경기 수', c.n], ['평균', rate3(c.mean)], ['표준편차', rate3(c.sd)], ['최저 · 최고', `${rate3(c.min)} · ${rate3(c.max)}`],
       [role === 'pit' ? '허용이 많았던 경기(.500 이상)' : '폭발한 경기(.500 이상)', `${hi}경기 (${Math.round((hi / c.n) * 100)}%)`],
       [role === 'pit' ? '잘 막은 경기(.150 이하)' : '부진한 경기(.150 이하)', `${lo}경기 (${Math.round((lo / c.n) * 100)}%)`],
-      ['운으로 생기는 표준편차', f3(c.expectedSd)],
+      ['운으로 생기는 표준편차', rate3(c.expectedSd)],
       ['실제 ÷ 운으로 생기는 편차', c.ratio.toFixed(2)],
       ['판정', h('span', { className: `form-chip ${c.ratio < 0.85 ? 'best' : c.ratio <= 1.15 ? 'normal' : c.ratio <= 1.4 ? 'bad' : 'worst'}` }, c.label)],
     ]),
@@ -241,14 +241,14 @@ function pitchGroupPane(ctx: Ctx, rows: ScoutRow[], role: Role, by: 'type' | 'sp
     h('div', { className: 'field' }, h('span', {}, '구종'), dropdown('구종', [{ value: 'all', label: '전체' }, ...[...used].sort((a, b) => a - b).map(t => ({ value: String(t), label: PITCH_INFO[PITCH_TYPES[t]].nameKo }))], typeSel, v => { typeSel = v; ctx.refresh() })),
     h('h3', {}, by === 'type' ? (role === 'pit' ? '구종 완성도(내가 던진 구종)' : '구종 대응력(내가 상대한 구종)') : '구속 구간별'),
     table([by === 'type' ? '구종' : '구속(mph)', '투구', '비중', '평균 구속', '스윙률', '컨택률', '헛스윙률', '스트라이크율', role === 'pit' ? '피안타율(인플레이)' : '안타율(인플레이)'],
-      g.map(x => [x.label, x.n, pc(x.share), x.mph.toFixed(1), pc(x.swing), pc(x.contact), pc(x.whiff), pc(x.strike), x.bip ? `${f3(x.hit)} (${x.bip})` : '-'])),
+      g.map(x => [x.label, x.n, pc(x.share), x.mph.toFixed(1), pc(x.swing), pc(x.contact), pc(x.whiff), pc(x.strike), x.bip ? `${rate3(x.hit)} (${x.bip})` : '-'])),
     h('p', { className: 'note' }, '스윙률·스트라이크율은 투구 대비, 컨택률·헛스윙률은 스윙 대비입니다. 인플레이 안타율은 그 구종으로 타석이 끝난 타구 기준(홈런 포함)입니다.'),
   ]
 }
 
 /** 수비·주루는 시즌 기록으로만 조회된다 */
 function fieldPane(w: NonNullable<Ctx['world']>): HTMLElement[] {
-  const rows = fieldingRows(w).map(r => [POSITION_KO[r[0] as keyof typeof POSITION_KO] ?? String(r[0]), ...r.slice(1)])
+  const rows = fieldingRows(w)
   return [
     h('h3', {}, '수비(올 시즌, 포지션별)'),
     rows.length ? table(['포지션', '기회', '아웃', '처리율', '실책', '기대 아웃', '기대 대비', '풋아웃', '보살'], rows) : h('p', {}, '아직 수비 기록이 없습니다.'),
@@ -268,7 +268,7 @@ function runPane(w: NonNullable<Ctx['world']>): HTMLElement[] {
 function rankPane(w: NonNullable<Ctx['world']>): HTMLElement[] {
   const c = competitiveness(w)
   if (!c || !c.rows.length || c.rows[0].n < 5) return [h('p', {}, '비교할 선수들의 기록이 아직 쌓이지 않았습니다.')]
-  const fmt = (label: string, v: number) => (label.includes('%') ? `${(v * 100).toFixed(1)}%` : f3(v))
+  const fmt = (label: string, v: number) => (label.includes('%') ? `${(v * 100).toFixed(1)}%` : rate3(v))
   const meter = (pct: number) => h('div', { style: 'position:relative;height:10px;width:96px;background:#eef0f3;border-radius:99px;display:inline-block;vertical-align:middle' },
     h('i', { style: `position:absolute;left:0;top:0;bottom:0;width:${Math.round(pct)}%;background:${pct >= 75 ? '#16a34a' : pct >= 40 ? '#3b82f6' : '#f59e0b'};border-radius:99px` }))
   return [

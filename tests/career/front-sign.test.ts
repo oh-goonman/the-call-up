@@ -1,5 +1,5 @@
 import { FRONT_SIGN } from '../../src/career/front-sign'
-import { styleWeights } from '../../src/career/front-move'
+import { styleWeights } from '../../src/career/staff'
 import { runFreeAgency } from '../../src/career/gm-ai'
 import type { FrontStyle } from '../../src/career/staff'
 import { TEAMS } from '../../src/data/teams'

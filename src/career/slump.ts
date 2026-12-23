@@ -1,3 +1,4 @@
+import { clamp01 } from '../util'
 import type { PaLogEntry } from '../sim/game'
 import { repertoireOf, type PitchType } from '../sim/repertoire'
 import { absDay, stintLog } from './form'
@@ -8,7 +9,7 @@ import type { World } from './world'
 
 /** 내 선수가 관련된 타석의 결과와 기대 결과(최근 것만 남긴다) */
 export type XRec = { o: string; x?: [number, number, number, number]; risp: boolean; on: number; rbi: number }
-export const XLOG = 150
+const XLOG = 150
 /** wOBA 가중치: 볼넷·사구·1·2·3루타·홈런. 삼진과 아웃은 0 */
 const W: Record<string, number> = { BB: 0.69, HBP: 0.72, '1B': 0.88, '2B': 1.25, '3B': 1.58, HR: 2.04 }
 const WX = [2.04, 0.88, 1.25, 1.58] // x의 순서: 홈런, 1루타, 2루타, 3루타
@@ -53,8 +54,7 @@ export function expectedTrend(world: World): number | null {
   return (pitcher ? -1 : 1) * (m(recent) - m(before))
 }
 
-export type Luck = { score: number; label: string; detail: string }
-const clamp01 = (x: number) => Math.min(1, Math.max(0, x))
+type Luck = { score: number; label: string; detail: string }
 
 /** 통계적 불운: 맞은(친) 타구의 질에 견줘 결과가 얼마나 나빴나. 안타·장타·종합(wOBA)·인플레이·홈런·득점권을 한 점수로 묶고, 가장 어긋난 것을 이름표로 쓴다 */
 export function luckOf(world: World): Luck {
@@ -93,7 +93,7 @@ export function luckOf(world: World): Luck {
 }
 
 /** 투수의 팀 지원 불운(성적표): 수비 지원, 불펜 지원, 득점 지원. 점수는 절반만 부담 */
-export function supportLuck(world: World): Luck {
+function supportLuck(world: World): Luck {
   const s = world.stats[world.me.playerId]?.pitch
   if (!s || world.players[world.me.playerId].position !== 'P') return { score: 0, label: '', detail: '' }
   const out: Luck[] = []
@@ -103,10 +103,10 @@ export function supportLuck(world: World): Luck {
   return out.sort((a, b) => b.score - a.score)[0] ?? { score: 0, label: '', detail: '' }
 }
 
-export type Cause = 'body' | 'confidence' | 'pressure' | 'luck' | 'tactic' | 'skill'
-export type Diagnosis = { cause: Cause; score: number; facts: string; ctx: Record<string, string | number> }
+type Cause = 'body' | 'confidence' | 'pressure' | 'luck' | 'tactic' | 'skill'
+type Diagnosis = { cause: Cause; score: number; facts: string; ctx: Record<string, string | number> }
 const ORDER: Cause[] = ['body', 'confidence', 'pressure', 'luck', 'tactic', 'skill'] // 우선순위: 체력 → 심리 → 불운 → 전술 → 기술
-export const SLUMP_AT = 0.5
+const SLUMP_AT = 0.5
 
 /** 부진의 원인 여섯 가지에 점수를 매기고, 기준을 넘은 것 가운데 우선순위가 높은 하나를 고른다. 모두 못 넘으면 가장 높은 것 */
 export function diagnose(world: World): Diagnosis {
@@ -148,7 +148,7 @@ export function diagnose(world: World): Diagnosis {
 }
 
 /** 7일마다 한 번: 부진 중이면 가장 큰 원인 하나로 대화를 건다. 상태를 바꾸지 않는다(진단 시각은 대화가 열릴 때 남긴다) */
-export const SLUMP_GAP = 7, SLUMP_FORM = -2
+const SLUMP_GAP = 7, SLUMP_FORM = -2
 export function slumpTalks(world: World): Pending[] {
   const st = world.status[world.me.playerId]
   if (world.phase !== 'season' || st.injury || st.il || stintLog(world).length < TALK.minLog) return []

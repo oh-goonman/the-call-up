@@ -1,6 +1,7 @@
 import { gmMargins } from '../../src/career/gm-ai'
 import { ruleDecisions } from '../../src/career/decisions'
-import { FRONT_MOVE, styleWeights, type MoveParams } from '../../src/career/front-move'
+import { FRONT_MOVE, type MoveParams } from '../../src/career/front-move'
+import { styleWeights } from '../../src/career/staff'
 import { overall } from '../../src/career/overall'
 import { LEVEL_MEAN } from '../../src/career/generate'
 import { GM_DFA_MARGIN, GM_SWAP_MARGIN } from '../../src/career/rules'

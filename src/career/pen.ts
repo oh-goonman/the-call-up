@@ -83,7 +83,7 @@ export function ensurePen(world: World): void {
   if (!first || first.year !== world.year || (world.dayIndex % PEN.days === 0 && first.day !== world.dayIndex)) refreshPen(world)
 }
 
-export const penRoleOf = (world: World, id: string, key: ClubKey): PenRole | undefined => world.pen?.[key]?.roles[id]
+const penRoleOf = (world: World, id: string, key: ClubKey): PenRole | undefined => world.pen?.[key]?.roles[id]
 /** 내 투수의 지금 보직. 불펜이 아니거나 아직 정해지지 않았으면 undefined */
 export const myPenRole = (world: World): PenRole | undefined => penRoleOf(world, world.me.playerId, clubKey(world.me.teamId, world.me.level))
 

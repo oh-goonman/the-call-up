@@ -1,6 +1,6 @@
 export type JsonSchema = Record<string, unknown>
 export type LlmRequest = { system: string; prompt: string; schema: JsonSchema }
-export type LlmErrorKind = 'rate' | 'network' | 'timeout' | 'bad'
+type LlmErrorKind = 'rate' | 'network' | 'timeout' | 'bad'
 export class LlmError extends Error {
   constructor(readonly kind: LlmErrorKind, message: string, readonly retryAfterMs?: number) { super(message) }
 }
@@ -38,4 +38,3 @@ export async function callJson(fetch: FetchLike, url: string, headers: Record<st
     throw new LlmError('bad', '응답을 해석할 수 없습니다')
   }
 }
-export { isObj }

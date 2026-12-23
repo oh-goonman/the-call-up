@@ -29,7 +29,7 @@ export const marketOf = (teamId: string): 'big' | 'mid' | 'small' => {
   return k >= 270_000 ? 'big' : k <= 160_000 ? 'small' : 'mid'
 }
 
-const pickWeighted = <T>(rng: Rng, items: readonly T[], weights: readonly number[]): T => {
+export const pickWeighted = <T>(rng: Rng, items: readonly T[], weights: readonly number[]): T => {
   const total = weights.reduce((a, b) => a + b, 0)
   let x = rng.next() * total
   for (let i = 0; i < items.length; i++) { x -= weights[i]; if (x < 0) return items[i] }
@@ -82,6 +82,24 @@ export function managerOf(world: World, teamId: string): Manager {
 /** 감독 이름은 그 구단의 감독 NPC 이름을 그대로 쓴다 */
 export const managerName = (world: World, teamId: string): string => npcOf(world, 'manager', teamId).name
 
+/**
+ * 성향별 값 표를 구단 수로 가중한 리그 평균에 맞춘다(리그 전체 합계가 성향 때문에 달라지지 않게).
+ * mult에 든 키는 평균으로 나눠 평균을 1로, add에 든 키는 평균을 빼 평균을 0으로 만든다. 나머지 키는 그대로 둔다.
+ * weights를 주지 않으면 성향별 구단 수의 기대값(styleWeights)을 쓴다.
+ */
+export function normalizeStyles<P extends Record<string, number>>(raw: Record<FrontStyle, P>, o: { mult?: readonly (keyof P)[]; add?: readonly (keyof P)[]; weights?: Record<FrontStyle, number> }): Record<FrontStyle, P> {
+  const w = o.weights ?? styleWeights(), total = Object.values(w).reduce((a, b) => a + b, 0), styles = Object.keys(raw) as FrontStyle[]
+  const mean = (k: keyof P) => styles.reduce((s, st) => s + raw[st][k] * w[st], 0) / total
+  const out = {} as Record<FrontStyle, P>
+  for (const st of styles) {
+    const p = { ...raw[st] }
+    for (const k of o.mult ?? []) p[k] = (raw[st][k] / mean(k)) as P[keyof P]
+    for (const k of o.add ?? []) p[k] = (raw[st][k] - mean(k)) as P[keyof P]
+    out[st] = p
+  }
+  return out
+}
+
 /** 성향별 구단 수 기대값(구단 분포의 합). 성향 값을 리그 평균에 맞출 때 가중치로 쓴다 */
 export function styleWeights(): Record<FrontStyle, number> {
   const w: Record<FrontStyle, number> = { winNow: 0, rebuild: 0, develop: 0, data: 0, traditional: 0, bigMarket: 0, smallMarket: 0 }
@@ -95,11 +113,11 @@ export function styleWeights(): Record<FrontStyle, number> {
  * 효과는 모두 보너스뿐이고 다른 쪽을 깎지 않는다(C-2에서 적용). 구단 시드로 정해져서 같은 시드면 항상 같다.
  */
 export type Intensity = 'hard' | 'normal' | 'soft'
-export type Focus = 'youth' | 'balanced' | 'veteran'
+type Focus = 'youth' | 'balanced' | 'veteran'
 export type CoachStyle = { hitting: Era; pitching: Era; intensity: Intensity; focus: Focus }
 export type Coach = { style: CoachStyle; since: number; n: number }
-export const INTENSITIES: Intensity[] = ['hard', 'normal', 'soft']
-export const FOCUSES: Focus[] = ['youth', 'balanced', 'veteran']
+const INTENSITIES: Intensity[] = ['hard', 'normal', 'soft']
+const FOCUSES: Focus[] = ['youth', 'balanced', 'veteran']
 
 /**
  * n번째 코치의 성향. 지도 방식은 데이터형 프런트면 분석형이, 전통형 프런트면 고전형이 1.5배 나오고, 육성 철학은 리빌딩형 프런트면 유망주형이,

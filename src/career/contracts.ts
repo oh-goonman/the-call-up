@@ -10,7 +10,7 @@ import { arbEligible, serviceYears, superTwoCutoff } from './roster'
 import { addNews, clubKey, type World } from './world'
 import { refsOf } from './news'
 
-export interface ContractResult { renewed: string[]; arbitrated: string[]; nonTendered: string[]; freeAgents: string[] }
+interface ContractResult { renewed: string[]; arbitrated: string[]; nonTendered: string[]; freeAgents: string[] }
 
 type Out = { id: string; salary: number; text: string }
 const teamOf = (world: World, id: string) => TEAMS.find(t => world.forty[t.id].includes(id))?.id

@@ -347,7 +347,7 @@ export type ManagerCall = {
   starterId: string | null
   plan: unknown                              // validatePlan을 통과해야 쓴다
 }
-export type ManagerOptions = { benchIds: string[]; starterIds: string[] }
+type ManagerOptions = { benchIds: string[]; starterIds: string[] }
 
 /** 감독이 오늘 고를 수 있는 벤치 야수와 선발 투수 */
 /** side의 선수 목록. 대표팀은 world.clubs에 없고 소속 구단과 섞이면 안 되니 ids를 꼭 넘긴다 */

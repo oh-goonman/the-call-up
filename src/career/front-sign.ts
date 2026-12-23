@@ -1,12 +1,12 @@
 import { actingStyle } from './front-context'
-import { styleWeights, type FrontStyle } from './staff'
+import { normalizeStyles, type FrontStyle } from './staff'
 import type { World } from './world'
 
 /**
  * 프런트 성향이 FA 영입에 주는 태도. 기본 규칙(능력 마진·주당 한도)은 그대로 두고 성향별로 얼마나 서두르고 무엇을 보는지만 바꾼다.
  * margin·age는 구단 수로 가중한 리그 평균이 0이 되게 보정해서 리그 전체 영입 규모가 유지된다.
  */
-export type SignParams = {
+type SignParams = {
   margin: number    // FA_SIGN_MARGIN에 더하는 값: 음수면 적극적으로 영입한다
   age: number       // 30세보다 10살 젊을 때 FA의 평가에 더하는 능력치: 음수면 베테랑을 선호한다
   perWeek: number   // 구단이 한 번에 영입하는 최대 건수(기본 2)
@@ -22,14 +22,7 @@ const RAW: Record<FrontStyle, SignParams> = {
   smallMarket: { margin: 0.6,  age: 0.5,  perWeek: 2, thrift: 0.02 },       // 싼 선수만
 }
 
-function normalized(): Record<FrontStyle, SignParams> {
-  const w = styleWeights(), total = Object.values(w).reduce((a, b) => a + b, 0)
-  const styles = Object.keys(RAW) as FrontStyle[]
-  const mean = (k: 'margin' | 'age') => styles.reduce((s, st) => s + RAW[st][k] * w[st], 0) / total
-  const out = {} as Record<FrontStyle, SignParams>
-  for (const st of styles) out[st] = { ...RAW[st], margin: RAW[st].margin - mean('margin'), age: RAW[st].age - mean('age') }
-  return out
-}
+const normalized = (): Record<FrontStyle, SignParams> => normalizeStyles(RAW, { add: ['margin', 'age'] })
 export const FRONT_SIGN = normalized()
 
 export const signOf = (world: World, teamId: string): SignParams => FRONT_SIGN[actingStyle(world, teamId)]

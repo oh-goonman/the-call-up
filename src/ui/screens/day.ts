@@ -1,3 +1,4 @@
+import { NATIONALITY_KO } from '../../data/teams'
 import { recallLine } from '../format'
 import { teamDisplayName, TEAMS, type Nationality } from '../../data/teams'
 import { aflTeamId, AFL_TEAMS } from '../../career/afl'
@@ -21,12 +22,12 @@ import { npcOf, ROLE_KO } from '../../npc/state'
 import type { FieldPosition } from '../../sim/types'
 import type { Ctx } from '../app'
 import { ask } from '../ask'
-import { h, table } from '../dom'
+import { h, kvRow, table } from '../dom'
 import { act, choiceBody, talkBody } from '../talk-panel'
 import { dropdown } from '../dropdown'
 import { aflEmblem, emblem, nationEmblem } from '../emblem'
 import { ACTION_KO, AXIS5_KO, AXIS_KO, choiceView, contractItems, dayRows, dayAction, dayHeader, fieldingOptions, pitchFamilyOptions, formatBatLine, formatDate, formatNpcRows, formatPitchLine,
-  intlHeader, NATIONALITY_KO, ratingLabel, nationalTeam, needsOpenDay, routineKinds, serviceLabel, contractLine, dayNotices, roleChips } from '../format'
+  intlHeader, ratingLabel, nationalTeam, needsOpenDay, routineKinds, serviceLabel, contractLine, dayNotices, roleChips } from '../format'
 import { shownRole } from '../../career/role'
 import { shownJob } from '../../career/job'
 import { chipRow } from '../chips'
@@ -367,7 +368,7 @@ export function renderDay(ctx: Ctx): HTMLElement {
     return [...(g.rehab ? ['재활 경기: '] : []), ...(intl ? [] : [emblem(id)]), `${intl ?? teamDisplayName(id, g.level)} (${home ? '홈' : '원정'})${g.postponed ? ', 우천 연기' : ''}`]
   }
   // 상단 줄과 몸 상태·계약 표
-  const row = (label: string, ...body: (Node | string)[]) => h('tr', {}, h('td', {}, label), h('td', {}, ...body))
+  const row = kvRow
   const rows = (...r: HTMLElement[]) => h('table', { className: 'kv' }, h('tbody', {}, ...r))
   const form = formLevel(w), press = pressLevel(w.status[me.id].press)
   const status = [
