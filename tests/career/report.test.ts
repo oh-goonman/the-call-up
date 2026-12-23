@@ -89,3 +89,32 @@ test('상대적 경쟁력: 리그 평균·같은 포지션 평균과 백분위',
   expect(k.pctLeague).toBeGreaterThan(90) // 삼진은 적을수록 좋다
   expect(c.rows.every(r => r.pctLeague >= 0 && r.pctLeague <= 100 && r.n > 10)).toBe(true)
 })
+
+test('투구 단위 지표: 스윙·컨택·헛스윙, 구종·구속 구간별 표, 타구 유형·방향', async () => {
+  const { pitchSummary, pitchGroups, shapes } = await import('../../src/career/report')
+  // 투구: [구종, 칸, 구속×10, 결과(0 볼·1 루킹·2 헛스윙·3 파울·4 인플레이·5 사구), 카운트]
+  const rows = [
+    row({ o: '1B', bt: 'GB', q: 'hard', dr: 'pull', p: [[0, 12, 950, 0, 0], [3, 6, 840, 2, 1], [3, 6, 850, 4, 4]] }),
+    row({ o: 'K', p: [[3, 20, 830, 2, 0], [3, 20, 835, 3, 3], [0, 12, 960, 1, 4]] }),
+  ]
+  const s = pitchSummary(rows)
+  expect(s.pitches).toBe(6); expect(s.swing).toBeCloseTo(4 / 6); expect(s.whiff).toBeCloseTo(2 / 4); expect(s.contact).toBeCloseTo(2 / 4); expect(s.strike).toBeCloseTo(5 / 6)
+  const g = pitchGroups(rows, 'type', t => `구종${t}`)
+  expect(g.map(x => x.label)).toEqual(['구종3', '구종0']); expect(g[0].n).toBe(4); expect(g[0].bip).toBe(1); expect(g[0].hit).toBe(1)
+  expect(pitchGroups(rows, 'speed', t => `${t}`).map(x => x.label)).toEqual(['80~85', '85~90', '95 이상']) // 구속 구간은 느린 쪽부터(투구가 있는 구간만)
+  expect(pitchGroups(rows, 'type', t => `구종${t}`, [0]).map(x => x.label)).toEqual(['구종0'])
+  const sh = shapes(rows)
+  expect(sh.n).toBe(1); expect(sh.type.GB).toBe(1); expect(sh.dir.pull).toBe(1); expect(sh.hard).toBe(1)
+})
+
+test('비교 줄과 수비·주루 줄', async () => {
+  const { baselineLine, fieldingRows, runningRow } = await import('../../src/career/report')
+  const w = newWorld(1), me = w.me.playerId
+  const mlb = Object.entries(w.clubs).filter(([k]) => k.endsWith(':MLB')).flatMap(([, ids]) => ids).filter(id => w.players[id].position !== 'P')
+  for (const id of mlb) { const s = (w.stats[id] ??= emptyStat()); s.bat.pa = 100; s.bat.ab = 90; s.bat.h = 25; s.bat.hr = 3; s.bat.bb = 8; s.bat.k = 20 }
+  const league = baselineLine(w, 'league')!
+  expect(league[1]).toBe('.278'); expect(league[7]).toBe('20%'); expect(baselineLine(w, 'team')![0]).toMatch(/명$/)
+  const st = (w.stats[me] ??= emptyStat())
+  st.fld = { SS: { opp: 50, out: 40, e: 2, xo: 38.4, po: 20, a: 30 } }; st.bat.sb = 3; st.bat.cs = 1; st.bat.xbo = 10; st.bat.xb = 4
+  expect(fieldingRows(w)[0].slice(0, 4)).toEqual(['SS', 50, 40, '80%']); expect(runningRow(w)).toEqual([3, 1, '75%', 10, 4, '40%', 0])
+})

@@ -156,3 +156,73 @@ export function byCount(rows: ScoutRow[]): CountRow[] {
   }
   return [...m].map(([count, x]) => ({ count, n: x.n, swing: x.n ? x.sw / x.n : 0, whiff: x.sw ? x.wh / x.sw : 0, inplay: x.n ? x.ip / x.n : 0 })).sort((a, b) => a.count.localeCompare(b.count))
 }
+
+// ---------- 투구 단위 지표(통합 경기력 분석) ----------
+const SW = [2, 3, 4], isSwing = (k: number) => SW.includes(k) // 헛스윙 S(2)·파울 F(3)·인플레이 X(4)
+export type PitchSummary = { pitches: number; swing: number; contact: number; whiff: number; strike: number; mph: number; inplay: number }
+/** 투구 전체 요약: 스윙률(투구 대비), 컨택률(스윙 대비), 헛스윙률(스윙 대비), 스트라이크율(투구 대비), 평균 구속, 인플레이율 */
+export function pitchSummary(rows: ScoutRow[]): PitchSummary {
+  let n = 0, sw = 0, ct = 0, wh = 0, st = 0, mph = 0, ip = 0
+  for (const r of rows) for (const p of r.p) { n++; mph += p[2] / 10; if (isSwing(p[3])) sw++; if (p[3] === 3 || p[3] === 4) ct++; if (p[3] === 2) wh++; if (p[3] >= 1 && p[3] <= 4) st++; if (p[3] === 4) ip++ }
+  return { pitches: n, swing: n ? sw / n : 0, contact: sw ? ct / sw : 0, whiff: sw ? wh / sw : 0, strike: n ? st / n : 0, mph: n ? mph / n : 0, inplay: n ? ip / n : 0 }
+}
+/** 타구 유형(땅볼·라인드라이브·뜬공·팝업)과 방향(당김·가운데·밀어침)의 비율, 강타 비율. 타구 수 기준 */
+export function shapes(rows: ScoutRow[]): { n: number; type: Record<string, number>; dir: Record<string, number>; hard: number } {
+  const type: Record<string, number> = { GB: 0, LD: 0, FB: 0, PU: 0 }, dir: Record<string, number> = { pull: 0, center: 0, oppo: 0 }
+  let n = 0, hard = 0
+  for (const r of rows) if (r.bt && r.q) { n++; type[r.bt]++; if (r.dr) dir[r.dr]++; if (r.q === 'hard' || r.q === 'barrel') hard++ }
+  const norm = (o: Record<string, number>) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, n ? v / n : 0]))
+  return { n, type: norm(type), dir: norm(dir), hard: n ? hard / n : 0 }
+}
+export type PitchGroup = { label: string; n: number; share: number; mph: number; swing: number; contact: number; whiff: number; strike: number; bip: number; hit: number }
+export const SPEED_BUCKETS = ['80 미만', '80~85', '85~90', '90~95', '95 이상']
+const speedKey = (mph: number) => SPEED_BUCKETS[mph < 80 ? 0 : mph < 85 ? 1 : mph < 90 ? 2 : mph < 95 ? 3 : 4]
+/** 구종별·구속 구간별 투구 지표. types를 주면 그 구종(번호)만 본다. hit은 그 투구로 끝난 인플레이 가운데 안타(홈런 포함) 비율 */
+export function pitchGroups(rows: ScoutRow[], by: 'type' | 'speed', label: (t: number) => string, types?: number[]): PitchGroup[] {
+  const m = new Map<string, { n: number; mph: number; sw: number; ct: number; wh: number; st: number; bip: number; hit: number }>()
+  let total = 0
+  for (const r of rows) r.p.forEach((p, i) => {
+    if (types?.length && !types.includes(p[0])) return
+    const key = by === 'type' ? label(p[0]) : speedKey(p[2] / 10), g = m.get(key) ?? m.set(key, { n: 0, mph: 0, sw: 0, ct: 0, wh: 0, st: 0, bip: 0, hit: 0 }).get(key)!
+    g.n++; total++; g.mph += p[2] / 10
+    if (isSwing(p[3])) g.sw++; if (p[3] === 3 || p[3] === 4) g.ct++; if (p[3] === 2) g.wh++; if (p[3] >= 1 && p[3] <= 4) g.st++
+    if (p[3] === 4 && i === r.p.length - 1) { g.bip++; if (['1B', '2B', '3B', 'HR'].includes(r.o)) g.hit++ }
+  })
+  const order = by === 'speed' ? SPEED_BUCKETS : null
+  return [...m].map(([key, g]) => ({ label: key, n: g.n, share: total ? g.n / total : 0, mph: g.mph / g.n, swing: g.n ? g.sw / g.n : 0, contact: g.sw ? g.ct / g.sw : 0, whiff: g.sw ? g.wh / g.sw : 0, strike: g.n ? g.st / g.n : 0, bip: g.bip, hit: g.bip ? g.hit / g.bip : 0 }))
+    .sort((a, b) => (order ? order.indexOf(a.label) - order.indexOf(b.label) : b.n - a.n))
+}
+
+// ---------- 비교 대상(리그·팀·같은 포지션) ----------
+/** 비교 줄: 시즌 기록 합계로 만든 평균(필터와 무관). 열 순서는 scout-view의 lineHead와 같다 */
+export function baselineLine(world: World, who: 'league' | 'team' | 'pos'): string[] | null {
+  const me = world.me.playerId, isP = roleOf(world) === 'pit'
+  const myPos = world.players[me].position, mySp = (world.stats[me]?.gs ?? 0) > 0 && (world.stats[me]?.gs ?? 0) >= (world.stats[me]?.g ?? 1) * 0.5
+  const ids = Object.entries(world.clubs).filter(([k]) => k.endsWith(':MLB') && (who !== 'team' || k.startsWith(`${world.me.teamId}:`))).flatMap(([, v]) => v)
+    .filter(id => id !== me && (world.players[id].position === 'P') === isP && world.stats[id])
+    .filter(id => who !== 'pos' || (isP ? ((world.stats[id].gs > 0 && world.stats[id].gs >= world.stats[id].g * 0.5) === mySp) : world.players[id].position === myPos))
+  if (!ids.length) return null
+  const pct = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)}%` : '-'), rate = (a: number, b: number) => (b ? (a / b).toFixed(3).replace(/^0/, '') : '-')
+  if (!isP) {
+    const t = { pa: 0, ab: 0, h: 0, d: 0, tt: 0, hr: 0, bb: 0, hbp: 0, k: 0 }
+    for (const id of ids) { const b = world.stats[id].bat; t.pa += b.pa; t.ab += b.ab; t.h += b.h; t.d += b.d; t.tt += b.t; t.hr += b.hr; t.bb += b.bb; t.hbp += b.hbp; t.k += b.k }
+    const s = t.h - t.d - t.tt - t.hr, tb = s + 2 * t.d + 3 * t.tt + 4 * t.hr, w = 0.69 * t.bb + 0.72 * t.hbp + 0.88 * s + 1.25 * t.d + 1.58 * t.tt + 2.04 * t.hr
+    return [`${ids.length}명`, rate(t.h, t.ab), rate(t.h + t.bb + t.hbp, t.pa), rate(tb, t.ab), rate(w, t.pa), '-', '-', pct(t.k, t.pa), pct(t.bb, t.pa), `${(t.hr / ids.length).toFixed(0)}/인`, '-']
+  }
+  const t = { bf: 0, h: 0, hr: 0, bb: 0, hbp: 0, k: 0 }
+  for (const id of ids) { const p = world.stats[id].pitch; t.bf += p.bf; t.h += p.h; t.hr += p.hr; t.bb += p.bb; t.hbp += p.hbp; t.k += p.k }
+  return [`${ids.length}명`, rate(t.h, t.bf - t.bb - t.hbp), rate(t.h + t.bb + t.hbp, t.bf), '-', '-', '-', '-', pct(t.k, t.bf), pct(t.bb, t.bf), `${(t.hr / ids.length).toFixed(0)}/인`, '-']
+}
+
+/** 수비 기록 줄(올 시즌, 포지션별): 기회, 아웃, 처리율, 실책, 기대 아웃, 기대 대비, 풋아웃, 보살 */
+export function fieldingRows(world: World): (string | number)[][] {
+  const fld = world.stats[world.me.playerId]?.fld ?? {}
+  return Object.entries(fld).filter(([, l]) => l.opp + l.po + l.a > 0).sort((a, b) => b[1].opp - a[1].opp).map(([pos, l]) => [
+    pos, l.opp, l.out, l.opp ? `${Math.round((l.out / l.opp) * 100)}%` : '-', l.e, l.xo.toFixed(1), `${l.out - l.xo >= 0 ? '+' : ''}${(l.out - l.xo).toFixed(1)}`, l.po, l.a])
+}
+/** 주루 줄(올 시즌): 도루, 도루 실패, 성공률, 추가 진루 기회·성공·성공률, 진루사 */
+export function runningRow(world: World): (string | number)[] | null {
+  const b = world.stats[world.me.playerId]?.bat
+  if (!b || b.sb + b.cs + (b.xbo ?? 0) === 0) return null
+  return [b.sb, b.cs, b.sb + b.cs ? `${Math.round((b.sb / (b.sb + b.cs)) * 100)}%` : '-', b.xbo ?? 0, b.xb ?? 0, b.xbo ? `${Math.round(((b.xb ?? 0) / b.xbo) * 100)}%` : '-', b.oob ?? 0]
+}
