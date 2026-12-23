@@ -4,6 +4,7 @@ import { BATTER_STYLES, DEFENSE_RUN, PITCHER_STYLES } from './styles'
 import type { GamePlan, PenRole } from './plan'
 import { expectedContact, expectedOut, resolvePa, styleMods } from './pa'
 import { fielderAt, KIND_OF, type Zone } from './zones'
+import { WOBA, xwoba } from './woba'
 import { resolvePaPitches, type PitchHooks, type PitchRec } from './pitch'
 import { BENCH, pinchScore } from './bench'
 import type { Weather } from './weather'
@@ -53,9 +54,10 @@ export type BattingLine = {
   ibb?: number; sb3?: number // 고의4구(bb에도 든다), 3루 도루 성공(sb에도 든다)
   ast?: number; sbA?: number; csA?: number   // 외야수 보살, 포수의 도루 허용·저지
   po?: number   // 견제사(투구 단위 엔진에서만)
+  xw?: number; ww?: number; xn?: number   // 인플레이 타구의 기대 wOBA 합, 실제 wOBA 합, 타구 수(투수는 허용한 쪽). 운 변동성 평가용
   xbo?: number; xb?: number; oob?: number   // 추가 진루 기회(단타·2루타 때 앞 주자가 더 갈 수 있는 경우)·성공, 진루하다 송구에 잡힌 수
 }
-export type PitchingLine = { outs: number; h: number; r: number; bb: number; k: number; hr: number; hbp: number; pitches: number; bf: number; w: number; l: number; sv: number; hld: number; cg: number; sho: number
+export type PitchingLine = { xw?: number; ww?: number; xn?: number; outs: number; h: number; r: number; bb: number; k: number; hr: number; hbp: number; pitches: number; bf: number; w: number; l: number; sv: number; hld: number; cg: number; sho: number
   bs?: number     // 블론 세이브(예전 저장에는 없다)
   // lab·lh는 좌타자 상대, ir·irs는 물려받은 주자와 그중 홈인
   rab?: number; rh?: number; lab?: number; lh?: number; gb?: number; ld?: number; fb?: number; hard?: number; qs?: number; ir?: number; irs?: number
@@ -78,7 +80,8 @@ export type GameResult = {
   paLog?: PaLogEntry[]         // 같은 선수가 관련된 타석의 결과와 기대 결과
 }
 /** 타석 기록 한 줄: 결과와, 인플레이면 그 타구의 기대 결과 [홈런, 1루타, 2루타, 3루타] 확률. risp는 득점권, on은 주자 수, rbi는 그 타석의 타점 */
-export type PaLogEntry = { batterId: string; pitcherId: string; o: string; bt?: string; q?: string; z?: string; dr?: string; x?: [number, number, number, number]; risp: boolean; on: number; rbi: number }
+/** bs: 주자 배치(1루 1, 2루 2, 3루 4), df: 타석 때 공격 팀 기준 점수 차, sl: 타순, en: 출전 방식(S 선발, PH 대타, R 교체로 들어온 뒤), ps: 타자의 수비 위치, sp: 투수가 선발인가 */
+export type PaLogEntry = { bs: number; df: number; sl: number; en: 'S' | 'PH' | 'R'; ps: string; sp: boolean; batterId: string; pitcherId: string; o: string; bt?: string; q?: string; z?: string; dr?: string; x?: [number, number, number, number]; risp: boolean; on: number; rbi: number }
 /** 투구 기록 한 줄: 몇 번째 타석, 이닝, 타자·투수, 그리고 투구 자체 */
 export type PitchLogEntry = PitchRec & { pa: number; inning: number; outs: number; batterId: string; pitcherId: string }
 
@@ -197,6 +200,7 @@ class GameSim {
   pitching: Record<string, PitchingLine> = {}
   fieldingChances: Record<string, number> = {}
   fielding: Record<string, Record<string, FieldLine>> = {}
+  starterIds = new Set<string>()
   fld(p: Player, pos: string): FieldLine { return ((this.fielding[p.id] ??= {})[pos] ??= emptyField()) }
   /** 포지션을 지키는 야수(DH는 수비가 없다) */
   playerAt(pos: FieldPosition): Player | undefined { const f = this.h.f; return f.order[f.positions.indexOf(pos)] }
@@ -240,6 +244,7 @@ class GameSim {
     for (const p of [...this.home.order, ...this.home.bench, ...this.away.order, ...this.away.bench])
       if (p.batStyles.s2 === 'guess') this.guess.set(p.id, pick(rng, s1Keys))
     this.reg = input.innings ?? 9; this.early = 9 - this.reg
+    for (const p of [...this.home.order, ...this.away.order]) this.starterIds.add(p.id) // 선발 라인업(출전 방식 기록용)
     if (input.resume) {
       const r = input.resume
       this.inning = r.inning + 1; this.home.runs = r.home; this.away.runs = r.away; this.winner = r.winner; this.loser = r.loser
@@ -862,6 +867,8 @@ class GameSim {
 
     const clutch = !!(bases[1] || bases[2]) || lateClose
     const onBase = bases.filter(Boolean).length, rbi0 = this.bl(batter).rbi
+    const bs = (bases[0] ? 1 : 0) | (bases[1] ? 2 : 0) | (bases[2] ? 4 : 0), df = this.diff()
+    const entry: 'S' | 'PH' | 'R' = this.starterIds.has(batter.id) ? 'S' : this.bl(batter).pa === 0 && (this.bl(batter).ph ?? 0) > 0 ? 'PH' : 'R'
     const key = `${f.pitcher.id}|${batter.id}`
     const timesFaced = (this.faced.get(key) ?? 0) + 1
     this.faced.set(key, timesFaced)
@@ -904,9 +911,13 @@ class GameSim {
     }
     if (rec) {
       const x = res.bbType && res.quality ? expectedContact(paCtx, styleMods(paCtx), res.bbType, res.quality) : undefined
-      this.paLog.push({ batterId: batter.id, pitcherId: f.pitcher.id, o: res.outcome, ...(res.bbType && { bt: res.bbType }), ...(res.quality && { q: res.quality }), ...(res.zone && { z: res.zone, dr: res.dir }), ...(x && { x }), risp, on: onBase, rbi: line.rbi - rbi0 })
+      this.paLog.push({ bs, df, sl: idx + 1, en: entry, ps: b.positions[idx], sp: f.used[0]?.p.id === f.pitcher.id, batterId: batter.id, pitcherId: f.pitcher.id, o: res.outcome, ...(res.bbType && { bt: res.bbType }), ...(res.quality && { q: res.quality }), ...(res.zone && { z: res.zone, dr: res.dir }), ...(x && { x }), risp, on: onBase, rbi: line.rbi - rbi0 })
     }
     bump(pline, 'dfs', paCtx.defenseFielding - 50)
+    if (res.bbType && res.quality) { // 타구 질로 본 기대 wOBA와 실제 wOBA(실책은 아웃과 같다). 선수 평가에서 운을 가려낼 때 쓴다
+      const xv = xwoba(expectedContact(paCtx, styleMods(paCtx), res.bbType, res.quality)), av = WOBA[outcome] ?? 0
+      for (const l of [line, pline]) { bump(l, 'xw', xv); bump(l, 'ww', av); bump(l, 'xn') }
+    }
     this.injuries(batter, idx, res.pitches)
     this.batIdx.set(b, (idx + 1) % 9)
   }
