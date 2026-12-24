@@ -32,7 +32,7 @@ const TRUST: Record<Speaker, string[]> = {
 }
 /** 분석팀과 기자의 멘트는 상황과 상관없이 하나로 고정한다 */
 const ANALYST_LINE = '필요하실 때 말씀해 주세요. 자료는 준비돼 있습니다.'
-const MEDIA_LINE = '팬들이 늘 지켜보고 있습니다. 잘한 날은 크게 쓰고, 아쉬운 날도 팬의 마음으로 쓰겠습니다.'
+const MEDIA_LINE = '팬처럼 생각하고, 기자답게 전합니다.'
 
 const band = (trust: number): number => [30, 45, 60, 75].filter(x => trust >= x).length
 
