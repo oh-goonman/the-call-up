@@ -78,6 +78,7 @@ describe('runTrades', () => {
   it('여러 팀: 구단당 한 번, 상한 이하, 양쪽 마진 충족', () => {
     const w = newWorld(); w.dayIndex = dayOf(6, 15)
     TEAMS.forEach((t, i) => setRecord(w, t.id, i % 2 ? 30 : 70, i % 2 ? 70 : 30))
+    w.tradeReqYear = w.year   // 트레이드 요청은 따로 본다(trade-request 테스트): 여기서는 평소 거래의 양쪽 마진만 본다
     const base = structuredClone(w)
     for (let st = 1; st <= 25; st++) {
     const w = structuredClone(base); w.rngState = st

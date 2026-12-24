@@ -82,6 +82,7 @@ export type PlayerStatus = {
   il: { sinceDay: number; minDays: number; long: boolean } | null
   outrighted: boolean                      // 아웃라이트로 40인에서 제외된 적 있음
   lean?: { loyalty?: import('./leanings').Loyalty; pay?: import('./leanings').PayPref; rival?: import('./leanings').Rivalry; at?: Partial<Record<'loyalty' | 'pay' | 'rival', number>> }   // AI 선수의 이적 성향 중 사건으로 바뀐 축과 바뀐 연도
+  tradeReq?: number                          // AI 선수가 트레이드를 요청한 시즌(성사되면 지운다)
   org?: string; orgSince?: number            // AI 선수의 이적 성향용: 지금 소속 구단과 그 구단에서 시작한 연도(해마다 갱신)
   contract: Contract | null                // null = 기본 계약(40인이면 최저 연봉, 아니면 마이너 연봉)
 }
@@ -295,6 +296,7 @@ export type World = {
   cbtPenalty: string[]                     // 사치세 기준을 크게 넘긴 팀(1라운드 순번 하락)
   expandedOut?: Record<string, string>     // 확장 콜업 선수 → 그 때문에 40인에서 밀린 선수
   parks?: Record<string, string>           // 구단별 마지막 MLB 경기장(이동 피로)
+  tradeReqYear?: number                    // 그 시즌의 트레이드 요청을 이미 받았는지
   expanded?: string[]                      // 9월 확장 로스터로 올린 선수(포스트시즌 전에 지운다)
   qoK: number                              // 이번 비시즌 퀄리파잉 오퍼 금액, 정산 전에는 0
   news: NewsItem[]                         // 최대 NEWS_LIMIT개, 전환점이 아닌 오래된 것부터 버린다

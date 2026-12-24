@@ -59,7 +59,7 @@ export function leaningsOf(world: World, id: string): Leanings {
 }
 
 /** 사건 이름 */
-export type LeanEvent = 'release' | 'renewFail' | 'trade' | 'tenure' | 'longDeal' | 'bigDeal' | 'title' | 'longInjury' | 'repeatInjury' | 'faFail' | 'demote' | 'returnLong' | 'runnerUp' | 'rebuild'
+export type LeanEvent = 'release' | 'renewFail' | 'trade' | 'tenure' | 'longDeal' | 'bigDeal' | 'title' | 'longInjury' | 'repeatInjury' | 'faFail' | 'requestDenied' | 'demote' | 'returnLong' | 'runnerUp' | 'rebuild'
 type Axis = 'loyalty' | 'pay' | 'rival'
 const LOW = 0.1, MID = 0.25, HIGH = 0.5   // 변경 가능성 낮음·중간·높음
 type Rule = { axis: Axis; from: string; to: string; p: number }
@@ -74,6 +74,7 @@ export const LEAN_RULES: Record<LeanEvent, Rule[]> = {
   title: [{ axis: 'pay', from: 'balanced', to: 'money', p: MID }, { axis: 'rival', from: 'mixed', to: 'title', p: MID }],
   longInjury: [{ axis: 'pay', from: 'money', to: 'security', p: MID }, { axis: 'pay', from: 'balanced', to: 'security', p: HIGH }],
   repeatInjury: [{ axis: 'pay', from: 'money', to: 'security', p: HIGH }],
+  requestDenied: [{ axis: 'loyalty', from: 'loyal', to: 'stay', p: MID }, { axis: 'loyalty', from: 'stay', to: 'neutral', p: MID }],
   faFail: [{ axis: 'pay', from: 'money', to: 'security', p: HIGH }],
   demote: [{ axis: 'rival', from: 'mixed', to: 'playing', p: MID }],
   returnLong: [{ axis: 'rival', from: 'title', to: 'playing', p: MID }],

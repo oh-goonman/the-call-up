@@ -19,6 +19,10 @@ import { mlbPct } from './standings'
 import { prospectOf } from './front-prospect'
 import { contextOf } from './front-context'
 import { leanEvent } from './leanings'
+import { requesters, rollRequests, REQ_EASE } from './trade-request'
+import { leaningsOf, rivalScore } from './leanings'
+import { raceOf } from './front-context'
+import { teamStrength } from './offers'
 
 const PARTNERS = 3
 const sameKind = (a: Player, b: Player) => (a.position === 'P') === (b.position === 'P') && (a.position === 'P' || a.position === b.position)
@@ -136,6 +140,8 @@ export function runTrades(world: World, max = TRADES_PER_CHECK): { a: string; b:
   const free = (id: string) => id !== world.me.playerId && idle(world, id) && world.status[id].injury === null
   const cands = (t: string, lv: Level) => world.clubs[clubKey(t, lv)].filter(free).sort(byId)
   const ids = TEAMS.map(t => t.id).sort(byId)
+  rollRequests(world)
+  runRequests(world, ids, done, used, max, shuffle)
   for (const x of shuffle([...ids])) {
     if (done.length >= max) break
     if (used.has(x)) continue
@@ -154,7 +160,7 @@ export function runTrades(world: World, max = TRADES_PER_CHECK): { a: string; b:
           addNews(world, `${teamDisplayName(x, 'MLB')} ↔ ${teamDisplayName(y, 'MLB')}: ${pa ? `${pa.name} 외 ` : ''}유망주 ${world.players[p].name} ↔ ${world.players[b].name}`,
             'transfer', false, { tag: '트레이드', refs: refsOf(world, [a ?? p, b, p]) })
           done.push({ a: a ?? p, b }); used.add(x); used.add(y); hit = true
-          for (const id of [a, b, p]) if (id) leanEvent(world, id, 'trade')
+          for (const id of [a, b, p]) if (id) { leanEvent(world, id, 'trade'); delete world.status[id].tradeReq }
           break
         }
       }
@@ -180,7 +186,7 @@ export function runTrades(world: World, max = TRADES_PER_CHECK): { a: string; b:
           const extra = sweet ? applySweet(world, x, y, a, sweet) : ''
           addNews(world, `${X} ↔ ${Y}: ${pa.name} ↔ ${world.players[b].name}${extra}`, 'transfer', false, { tag: '트레이드', refs: refsOf(world, [a, b]) })
           done.push({ a, b }); used.add(x); used.add(y); hit = true
-          leanEvent(world, a, 'trade'); leanEvent(world, b, 'trade')
+          leanEvent(world, a, 'trade'); leanEvent(world, b, 'trade'); delete world.status[a].tradeReq; delete world.status[b].tradeReq
           break
         }
         if (hit) break
@@ -189,6 +195,45 @@ export function runTrades(world: World, max = TRADES_PER_CHECK): { a: string; b:
     }
   }
   return done
+}
+
+/**
+ * 트레이드를 요청한 AI 선수를 먼저 처리한다. 선수는 자기 성향에 가장 맞는 팀(우승형은 강팀·순위 경쟁 팀, 출전형은 자리가 비는 팀)을 고르고,
+ * 보내는 팀은 불만 선수라 REQ_EASE만큼 덜 가치 있게 본다(그만큼 못한 선수를 받아도 이득). 받는 팀은 평소처럼 이득이어야 한다. 소식에는 요청이 아니라 평범한 트레이드로만 나온다.
+ */
+function runRequests(world: World, ids: string[], done: { a: string; b: string }[], used: Set<string>, max: number, shuffle: <T>(xs: T[]) => T[]): void {
+  const asking = requesters(world)
+  if (!asking.length) return
+  const ranked = [...ids].sort((s, t) => teamStrength(world.players, world.clubs, s) - teamStrength(world.players, world.clubs, t) || byId(s, t))
+  const strength01 = new Map(ranked.map((t, i) => [t, i / (ranked.length - 1)]))
+  const free = (id: string) => id !== world.me.playerId && idle(world, id) && world.status[id].injury === null
+  for (const a of asking) {
+    if (done.length >= max) break
+    const x = TEAMS.find(t => world.clubs[clubKey(t.id, 'MLB')].includes(a))?.id
+    if (!x || used.has(x) || !free(a)) continue
+    const pa = world.players[a], rival = leaningsOf(world, a).rival
+    let best: { y: string; b: string; score: number } | null = null
+    for (const y of shuffle(ids.filter(t => t !== x && !used.has(t)))) {
+      if (barred(world, a, y)) continue
+      const contend = raceOf(world, y) === 'contend'
+      for (const b of world.clubs[clubKey(y, 'MLB')].filter(free).sort(byId)) {
+        const pb = world.players[b]
+        if (!sameKind(pa, pb) || barred(world, b, x)) continue
+        const gainX = teamValue(world, x, b, 'MLB') - (teamValue(world, x, a, 'MLB') - REQ_EASE), gainY = teamValue(world, y, a, 'MLB') - teamValue(world, y, b, 'MLB')
+        if (gainX < TRADE_MARGIN || gainY < TRADE_MARGIN) continue
+        const score = rivalScore(rival, strength01.get(y)!, contend, overall(pa) - overall(pb))
+        if (!best || score > best.score) best = { y, b, score }
+      }
+    }
+    if (!best) continue
+    const { y, b } = best
+    leaving(world, a, x); leaving(world, b, y)
+    swapPlayers(world, a, b)
+    addNews(world, `${teamDisplayName(x, 'MLB')} ↔ ${teamDisplayName(y, 'MLB')}: ${pa.name} ↔ ${world.players[b].name}`, 'transfer', false, { tag: '트레이드', refs: refsOf(world, [a, b]) })
+    delete world.status[a].tradeReq
+    leanEvent(world, b, 'trade')   // 요청한 선수는 원하던 이적이라 충성도가 깎이지 않는다
+    done.push({ a, b }); used.add(x); used.add(y)
+  }
 }
 
 export const canTradeMe = (world: World): boolean => isTradeWindow(world) && !isFreeAgent(world) && !world.me.pendingTrade && idle(world, world.me.playerId)
