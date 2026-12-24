@@ -7,6 +7,7 @@ import { removeFromForty } from './roster'
 import { GROWTH_WEEKS, MINOR_AGE_CAP } from './rules'
 import { clubKey, freshStatus, worldRng, type Rating, type World } from './world'
 import { clamp } from '../util'
+import { farewellPlayer } from './club-news'
 
 export const TRAIN_EXP_PER_POINT = 200
 /** 훈련으로 느는 폭은 나이가 들수록 준다. 실제 MLB는 20대 후반이 정점이고 30대에 내려온다. */
@@ -91,6 +92,7 @@ export function growWorld(world: World): { retired: string[] } {
       const p = world.players[id]
       if (id === myId || !aiRetires(rng, p)) continue
       retired.push(id)
+      if (teamId === world.me.teamId && world.forty[teamId].includes(id)) farewellPlayer(world, id)   // 내 구단 40인의 은퇴
       ids.splice(ids.indexOf(id), 1)
       removeFromForty(world, teamId, id)
       delete world.players[id]; delete world.status[id]
@@ -100,6 +102,7 @@ export function growWorld(world: World): { retired: string[] } {
   // 자유계약 풀도 같은 은퇴 규칙(풀 배열 순서대로 rng 소비). 클럽 은퇴 뒤에 처리해 기존 rng 순서를 바꾸지 않는다.
   for (const id of [...world.freeAgents]) {
     if (!aiRetires(rng, world.players[id])) continue
+    if (world.status[id]?.faExit && world.status[id].faFrom === world.me.teamId) farewellPlayer(world, id)   // 내 구단에서 FA로 나간 선수의 은퇴
     world.freeAgents.splice(world.freeAgents.indexOf(id), 1)
     delete world.players[id]; delete world.status[id]
   }

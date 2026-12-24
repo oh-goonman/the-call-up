@@ -1,6 +1,7 @@
 import { createRng, hashSeed } from '../sim/rng'
 import { overall } from './overall'
 import { clubKey, type World } from './world'
+import { rememberTeam } from './club-news'
 
 /**
  * AI 선수의 이적·계약 성향 세 축. 내 선수는 가지지 않고 화면에도 나오지 않는다.
@@ -126,7 +127,7 @@ export function trackTenure(world: World): void {
       const st = world.status[id]
       if (!st) continue
       if (st.org === undefined) { st.org = team; st.orgSince = world.year - Math.floor(usOf(id).tenure * Math.min(st.proSeasons + 1, 9)) }
-      else if (st.org !== team) { st.org = team; st.orgSince = world.year }
+      else if (st.org !== team) { rememberTeam(world, id, st.org); st.org = team; st.orgSince = world.year }
       if (world.year - (st.orgSince ?? world.year) >= TENURE_YEARS) leanEvent(world, id, 'tenure')   // 한 구단에 오래 있었다
     }
   }

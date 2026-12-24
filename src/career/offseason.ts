@@ -59,6 +59,7 @@ import { myPlayer, addNews, stamp, type CareerEnd, clubKey, freshStatus, worldRn
 import { trackTenure } from './leanings'
 import { denyRequests } from './trade-request'
 import { seasonLean } from './lean-season'
+import { thanksCoach, welcomeCoach } from './club-news'
 
 
 /** 내 선수를 같은 구단의 다른 레벨로 옮긴다. 목표 레벨에서 같은 종류 중 overall이 가장 낮은 선수와 자리를 맞바꾼다. */
@@ -475,6 +476,7 @@ async function weekReorg(world: World, decisions: Decisions, note: Note): Promis
   for (const t of TEAMS) rebalanceOrg(world, t.id)
   for (const c of reviewCoaches(world)) {   // 코치 교체: 내 구단만 알린다(성향은 알리지 않는다)
     if (c.teamId !== world.me.teamId) continue
+    thanksCoach(world, c.fired); welcomeCoach(world, c.hired)
     world.me.pendingPitch = null; delete world.me.pitchOfferedAt   // 옛 코치의 제안은 거둔다
     note('news', `코치가 바뀌었습니다: ${c.fired} → ${c.hired}`, 'coach')
   }

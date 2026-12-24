@@ -15,6 +15,7 @@ import { returnRule5 } from './rule5'
 import { dfa } from './waivers'
 import { isPitcher, clubKey, worldRng, type World } from './world'
 import { byId } from '../util'
+import { farewellPlayer } from './club-news'
 
 
 /** 구단 프런트 성향이 바꾼 콜업·교체 마진과 DFA 마진 */
@@ -103,7 +104,7 @@ export function runFreeAgency(world: World, o: { final?: boolean } = {}): { sign
     }
   }
   if (!o.final) return out
-  const retire = (id: string) => { world.freeAgents.splice(world.freeAgents.indexOf(id), 1); delete world.players[id]; delete world.status[id]; out.retired.push(id) }
+  const retire = (id: string) => { if (world.status[id]?.faExit && world.status[id].faFrom === world.me.teamId) farewellPlayer(world, id); world.freeAgents.splice(world.freeAgents.indexOf(id), 1); delete world.players[id]; delete world.status[id]; out.retired.push(id) }
   for (const id of [...world.freeAgents]) if (world.players[id].age >= FA_RETIRE_AGE || ov(id) < 35) retire(id)
   for (const id of world.freeAgents) leanEvent(world, id, 'faFail')   // 시장이 끝났는데 계약하지 못했다
   // 마이너 흡수: 더 나은 FA가 구단의 최저 선수를 밀어내고, 밀려난 선수가 풀에 남는다(풀 크기는 같고 질만 오른다)

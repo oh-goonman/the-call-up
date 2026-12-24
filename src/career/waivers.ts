@@ -11,6 +11,7 @@ import { refsOf, type Note } from './news'
 import { byId } from '../util'
 import { mlbPct } from './standings'
 import { leanEvent } from './leanings'
+import { trackMoves } from './club-news'
 
 /** MLB 선수를 방출 대기(DFA)시킨다: 같은 종류 마이너 최고 선수와 자리를 바꿔 AAA 이하로 내려가고 40인에서 빠진다. */
 export function dfa(world: World, teamId: string, id: string): { replacement: string } {
@@ -70,7 +71,7 @@ export function resolveWaivers(world: World, o: { all?: boolean } = {}): { claim
     }
     const c = claimants(world, w)
     if (c) {
-      claimPlayer(world, w.teamId, w.id, c.claimant, c.swapOut)
+      trackMoves(world, [w.id], '웨이버', () => claimPlayer(world, w.teamId, w.id, c.claimant, c.swapOut))
       claimed.push({ id: w.id, to: c.claimant })
       if (w.id === world.me.playerId) { world.me.pendingOffer = null; world.me.pendingConsent = null; retarget(world) }
       else addNews(world, `웨이버 영입: ${teamDisplayName(w.teamId, 'MLB')} → ${teamDisplayName(c.claimant, 'MLB')} — ${world.players[w.id].name}`, 'transfer', false,

@@ -10,6 +10,7 @@ import { prospectOf } from './front-prospect'
 import { CLAIM_MARGIN, RULE5_YEARS_OLD, RULE5_YEARS_YOUNG, RULE5_YOUNG_AGE } from './rules'
 import { addNews, clubKey, clubOf, offForty, type World } from './world'
 import { refsOf } from './news'
+import { welcomePlayer } from './club-news'
 
 export function rule5Eligible(world: World, id: string): boolean {
   if (!offForty(world, id)) return false
@@ -71,6 +72,7 @@ export function runRule5(world: World): { id: string; from: string; to: string }
         'MLB')} — ${world.players[id].name}`, 'transfer', false, { tag: '룰5 지명', refs: refsOf(world, [id]) })
       for (const x of [id, q, m]) { const i = pool.indexOf(x); if (i >= 0) pool.splice(i, 1) } // 밀려 옮긴 선수는 이번에 다시 뽑지 않는다
       picks.push({ id, from, to })
+      if (to === me.teamId && id !== me.playerId) welcomePlayer(world, id, '룰5')
       break
     }
   }

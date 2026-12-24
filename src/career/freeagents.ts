@@ -6,6 +6,7 @@ import { settleQo } from './qo'
 import { addToForty, removeFromForty, recallWait } from './roster'
 import { isPitcher, addNews, clubKey, worldRng, type Contract, type World } from './world'
 import { dealText, refsOf } from './news'
+import { rememberTeam, thanksPlayer, welcomePlayer } from './club-news'
 
 
 /** `lv`의 한 단계 아래부터 내려가며 같은 종류(야수는 같은 포지션 우선)의 부상 없는 최고 선수(내 선수·웨이버 대기자 제외)를 찾는다. */
@@ -33,6 +34,7 @@ export function releaseToPool(world: World, teamId: string, id: string): void {
   world.waivers = world.waivers.filter(w => w.id !== id)
   st.il = null; st.contract = null; delete st.rule5
   st.faFrom = teamId; delete st.faTo
+  rememberTeam(world, id, teamId)
   world.freeAgents.push(id)
   if (!wasIl) fillHole(world, teamId, lv, p.position) // IL 자리는 현역 26명에 영향이 없다
 }
@@ -65,6 +67,7 @@ export function giftPlayer(world: World, from: string, id: string, to: string, o
   const target = world.clubs[clubKey(to, level)], i = gone ? target.indexOf(gone) : -1
   if (!gone || i < 0 || gone === world.me.playerId) throw new Error('받을 자리가 없습니다')
   const src = world.clubs[clubKey(from, level)], wasForty = world.forty[from].includes(id)
+  rememberTeam(world, id, from)
   src.splice(src.indexOf(id), 1)
   removeFromForty(world, from, id)
   fillHole(world, from, lv, p.position)
@@ -108,6 +111,11 @@ export function signFreeAgent(world: World, teamId: string, faId: string, contra
   so.contract = null; sf.contract = contract; sf.outrighted = false
   if (!contract || contract.minor) renewMinorContract(world, faId, contract?.yearsLeft ?? 1)
   so.faFrom = teamId; delete so.faTo; sf.faTo = teamId
+  rememberTeam(world, out, teamId)
+  // 내 구단과의 계약이 끝나 FA로 나갔던 선수가 다른 구단과 계약하면 감사, 내 구단으로 돌아오면 환영
+  const exited = sf.faExit && sf.faFrom === world.me.teamId
+  delete sf.faExit
+  if (contract && !contract.minor) { if (teamId === world.me.teamId) welcomePlayer(world, faId, 'FA'); else if (exited) thanksPlayer(world, faId, 'FA', teamId) }
   if (contract) { // 마이너 흡수는 소식도 보상도 없다
     addNews(world, `FA 계약: ${teamDisplayName(teamId, 'MLB')} — ${world.players[faId].name} (${dealText(contract.yearsLeft, contract)})`, 'transfer', false,
       { tag: 'FA 계약', refs: refsOf(world, [faId]) })

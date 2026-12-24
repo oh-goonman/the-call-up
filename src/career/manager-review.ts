@@ -11,6 +11,7 @@ import { shiftFronts } from './front-shift'
 import { normalizeStyles, pickWeighted, DOMAINS, frontOf, generateManagerStyle, managerOf, type Era, type FrontStyle, type ManagerStyle } from './staff'
 import { mlbPct } from './standings'
 import { clubKey, type World } from './world'
+import { welcomeManager } from './club-news'
 
 /**
  * 프런트가 감독을 평가해 경질하고 새 감독을 앉힌다. 한 달에 한 번(시즌 중)과 정규시즌이 끝날 때 본다.
@@ -127,6 +128,7 @@ export function reviewManagers(world: World, when: 'month' | 'end', note: Note, 
     const { fired, hired } = replaceManager(world, t.id), team = teamDisplayName(t.id, 'MLB')
     ;(world.coachDue ??= []).includes(t.id) || world.coachDue.push(t.id)   // 새 감독은 코치를 따로 보고 싶어 할 수 있다(조직 재편에서 따진다)
     note('news', `${team}, ${fired} 감독 경질 — 새 감독에 ${hired} 선임`)
+    if (t.id === world.me.teamId) welcomeManager(world, hired)   // 경질 기사는 없고 선임 기사만 올린다
     if (t.id !== world.me.teamId) notMine(events)
     done.push(t.id)
   }

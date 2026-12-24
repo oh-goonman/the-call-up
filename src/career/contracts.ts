@@ -10,6 +10,7 @@ import { arbEligible, serviceYears, superTwoCutoff } from './roster'
 import { addNews, clubKey, type World } from './world'
 import { refsOf } from './news'
 import { dealEvents, leanEvent, leaningsOf, RESIGN_BONUS } from './leanings'
+import { isCore, resignPlayer } from './club-news'
 
 interface ContractResult { renewed: string[]; arbitrated: string[]; nonTendered: string[]; freeAgents: string[] }
 
@@ -23,8 +24,12 @@ function myNews(world: World, id: string): void {
     { tag: '재계약', bio: `재계약 (${c.yearsLeft}년, 연 ${Math.round(c.salaryK / 10)}만 달러)` })
 }
 
+/** 내 구단 선수의 재계약 기사(FA 자격 재계약·QO 수락·구단 핵심 선수) */
+const resignNote = (world: World, team: string, id: string): void => { if (team === world.me.teamId) resignPlayer(world, id) }
+
 function release(world: World, r: ContractResult, out: Out[], id: string, team: string, salary: number, kind: string): void {
   releaseToPool(world, team, id)
+  if (kind === 'FA' && team === world.me.teamId) world.status[id].faExit = true   // 재계약하지 못하고 FA로 나간 내 구단 선수
   leanEvent(world, id, kind === '논텐더' ? 'release' : 'renewFail')   // 논텐더는 구단의 방출, 만료 FA는 재계약 결렬
   r.freeAgents.push(id)
   out.push({ id, salary, text: `방출: ${teamDisplayName(team, 'MLB')} — ${world.players[id].name} (${kind})` })
@@ -69,7 +74,7 @@ function settleOne(world: World, r: ContractResult, out: Out[], id: string, team
     const expired = !!st.contract // 계약 없이 채워지는 경우는 재계약이 아니다
     if (st.contract && --st.contract.yearsLeft > 0) return
     set(MIN_SALARY_K + 40 * svc, 1)
-    if (expired) r.renewed.push(id)
+    if (expired) { r.renewed.push(id); if (isCore(world, team, id)) resignNote(world, team, id) }
     if (mine) myNews(world, id)
     return
   }
@@ -78,16 +83,17 @@ function settleOne(world: World, r: ContractResult, out: Out[], id: string, team
   if (svc < FA_SERVICE_YEARS) {
     if (mv < old * 0.5) { r.nonTendered.push(id); release(world, r, out, id, team, old, '논텐더'); return }
     set(Math.max(old, Math.min(ARB_MAX_K, Math.round(mv * ARB_FACTOR[Math.max(0, svc - ARB_MIN_SERVICE)]))), 1); r.arbitrated.push(id)
+    if (isCore(world, team, id)) resignNote(world, team, id)
     return
   }
   const pitcher = world.players[id].position === 'P'
   const mates = world.clubs[clubKey(team, 'MLB')].filter(q => (world.players[q].position === 'P') === pitcher)
   const better = mates.filter(q => merit(world, q) > merit(world, id)).length
   const rng = createRng(hashSeed(world.seed, 'resign', id, world.year))
-  if (rng.next() < Math.min(0.95, (better < mates.length / 2 ? 0.7 : 0.25) + (mine ? 0 : RESIGN_BONUS[leaningsOf(world, id).loyalty]))) { const years = 1 + Math.floor(rng.next() * 5); set(mv, years); dealEvents(world, id, mv, years); r.renewed.push(id); return }
+  if (rng.next() < Math.min(0.95, (better < mates.length / 2 ? 0.7 : 0.25) + (mine ? 0 : RESIGN_BONUS[leaningsOf(world, id).loyalty]))) { const years = 1 + Math.floor(rng.next() * 5); set(mv, years); dealEvents(world, id, mv, years); r.renewed.push(id); resignNote(world, team, id); return }
   const offer = !st.qoUsed && fullSeason(world, id, team) && mv >= world.qoK * QO_OFFER_RATIO
   if (offer) st.qoUsed = true
-  if (offer && mv < world.qoK * QO_ACCEPT_RATIO) { set(world.qoK, 1); r.renewed.push(id); return }
+  if (offer && mv < world.qoK * QO_ACCEPT_RATIO) { set(world.qoK, 1); r.renewed.push(id); resignNote(world, team, id); return }
   release(world, r, out, id, team, old, 'FA')
   if (offer) st.qoFrom = team
 }

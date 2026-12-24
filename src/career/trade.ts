@@ -23,6 +23,7 @@ import { requesters, rollRequests, REQ_EASE } from './trade-request'
 import { leaningsOf, rivalScore } from './leanings'
 import { raceOf } from './front-context'
 import { teamStrength } from './offers'
+import { rememberTeam, trackMoves } from './club-news'
 
 const PARTNERS = 3
 const sameKind = (a: Player, b: Player) => (a.position === 'P') === (b.position === 'P') && (a.position === 'P' || a.position === b.position)
@@ -45,7 +46,7 @@ const barred = (world: World, id: string, teamId: string): boolean => {
   const from = world.status[id].tradedFrom
   return from?.team === teamId && absDay(world) - from.at < 1000 // absDay는 한 해가 1000
 }
-const leaving = (world: World, id: string, teamId: string) => { world.status[id].tradedFrom = { team: teamId, at: absDay(world) } }
+const leaving = (world: World, id: string, teamId: string) => { world.status[id].tradedFrom = { team: teamId, at: absDay(world) }; rememberTeam(world, id, teamId) }
 
 /** 마이너 유망주의 값: 메이저 수준까지 클 여지(나이가 어릴수록)를 더해 기준 능력치 위의 만큼. 리빌딩 팀은 더 높게 친다. */
 function prospectValue(world: World, teamId: string, id: string, lv: Level): number {
@@ -154,9 +155,11 @@ export function runTrades(world: World, max = TRADES_PER_CHECK): { a: string; b:
           const { a, b, p } = pk, pa = a ? world.players[a] : null
           leaving(world, p, x); leaving(world, b, y); if (a) leaving(world, a, x)
           // 유망주를 먼저 보낸다: 메이저 선수를 먼저 보내면 y의 빈 자리를 아래에서 연쇄로 메우다가 p 자리에 내보낼 선수가 사라질 수 있다
-          giftPlayer(world, x, p, y)
-          if (a) swapPlayers(world, a, b)
-          else giftPlayer(world, y, b, x)
+          trackMoves(world, [a, b, p], '트레이드', () => {
+            giftPlayer(world, x, p, y)
+            if (a) swapPlayers(world, a, b)
+            else giftPlayer(world, y, b, x)
+          })
           addNews(world, `${teamDisplayName(x, 'MLB')} ↔ ${teamDisplayName(y, 'MLB')}: ${pa ? `${pa.name} 외 ` : ''}유망주 ${world.players[p].name} ↔ ${world.players[b].name}`,
             'transfer', false, { tag: '트레이드', refs: refsOf(world, [a ?? p, b, p]) })
           done.push({ a: a ?? p, b }); used.add(x); used.add(y); hit = true
@@ -181,7 +184,7 @@ export function runTrades(world: World, max = TRADES_PER_CHECK): { a: string; b:
           }
           if (!b) continue
           leaving(world, a, x); leaving(world, b, y)
-          swapPlayers(world, a, b)
+          trackMoves(world, [a, b], '트레이드', () => swapPlayers(world, a, b))
           const X = teamDisplayName(x, 'MLB'), Y = teamDisplayName(y, 'MLB')
           const extra = sweet ? applySweet(world, x, y, a, sweet) : ''
           addNews(world, `${X} ↔ ${Y}: ${pa.name} ↔ ${world.players[b].name}${extra}`, 'transfer', false, { tag: '트레이드', refs: refsOf(world, [a, b]) })
@@ -228,7 +231,7 @@ function runRequests(world: World, ids: string[], done: { a: string; b: string }
     if (!best) continue
     const { y, b } = best
     leaving(world, a, x); leaving(world, b, y)
-    swapPlayers(world, a, b)
+    trackMoves(world, [a, b], '트레이드', () => swapPlayers(world, a, b))
     addNews(world, `${teamDisplayName(x, 'MLB')} ↔ ${teamDisplayName(y, 'MLB')}: ${pa.name} ↔ ${world.players[b].name}`, 'transfer', false, { tag: '트레이드', refs: refsOf(world, [a, b]) })
     delete world.status[a].tradeReq
     leanEvent(world, b, 'trade')   // 요청한 선수는 원하던 이적이라 충성도가 깎이지 않는다
