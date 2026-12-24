@@ -196,8 +196,12 @@ function itemPanel(ctx: Ctx, a: Agenda, item: AgendaItem): HTMLElement {
     current && item.kind === 'week' ? weekControls(ctx) : null,
     current && item.kind === 'offmeet' ? meetingControls(ctx) : null,
     current && item.kind === 'number' ? numberPicker(ctx) : null,
-    current ? h('div', { className: item.kind === 'chat' ? 'row list' : 'row' }, ...buttons()) : null)
+    ownButtons(current, item.id, ctx.ui.unseen) ? h('div', { className: item.kind === 'chat' ? 'row list' : 'row' }, ...buttons()) : null)
 }
+
+/** 항목 자신의 답 버튼을 보일지. 방금 끝난 경기·캠프 결과를 보여 주는 중이면 아래의 '확인' 하나만 둔다(항목이 아직 안 끝난 상태여도 버튼이 겹치지 않게) */
+export const ownButtons = (current: boolean, itemId: string, unseenId: string | undefined): boolean => current && itemId !== unseenId
+
 
 /** 시상식: 내 리그(첫 칸)는 펼치고 나머지는 접는다 */
 function awardGroups([first, ...rest]: NewsGroup[]): HTMLElement {
@@ -291,7 +295,9 @@ function agendaView(ctx: Ctx, a: Agenda, mustSign: boolean, notices: HTMLElement
     // 더블헤더면 두 번째 경기 결과도 이어서 보여 준다
     const games = a.items.filter(i => i.kind === 'game')
     ctx.ui.unseen = a.report?.myGame2 ? games[games.indexOf(unseen) + 1]?.id : undefined
-    ctx.refresh()
+    // 결과를 보여 준 항목이 아직 안 끝난 상태(다른 알림이 같이 있는 캠프 결과)면 이 버튼이 그 항목의 확인도 대신한다
+    if (!isDone(w, unseen)) void ctx.resolve(unseen.id, 'ok')
+    else ctx.refresh()
   } }, '확인'))
   else {
     // 자동으로 이어 붙이다 실패했을 때
