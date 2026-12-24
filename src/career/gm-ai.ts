@@ -1,7 +1,9 @@
 import { boostMargin } from './policy-ai'
 import { moveOf } from './front-move'
 import { signOf } from './front-sign'
-import { contextOf } from './front-context'
+import { contextOf, raceOf } from './front-context'
+import { LOYALTY_BONUS, leaningsOf, payScore, rivalScore } from './leanings'
+import { teamStrength } from './offers'
 import { merit } from './perf'
 import { createRng, hashSeed } from '../sim/rng'
 import { TEAMS } from '../data/teams'
@@ -70,9 +72,14 @@ export function runFreeAgency(world: World, o: { final?: boolean } = {}): { sign
   const teamIds = TEAMS.map(t => t.id).sort(byId)
   const count: Record<string, number> = {}
   const mv = new Map(world.freeAgents.map(id => [id, marketValue(world, id)]))
+  const ranked = [...teamIds].sort((a, b) => teamStrength(world.players, world.clubs, a) - teamStrength(world.players, world.clubs, b) || byId(a, b))
+  const strength01 = new Map(ranked.map((t, i) => [t, i / (ranked.length - 1)]))   // 구단 전력 순위(0 최약~1 최강)
   for (const f of [...world.freeAgents].sort((a, b) => mv.get(b)! - mv.get(a)! || byId(a, b))) {
     const order = [...teamIds]
     for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(rng.next() * (i + 1)); [order[i], order[j]] = [order[j], order[i]] }
+    // 영입할 수 있는 구단을 모두 모은 뒤 선수가 성향에 맞는 제안을 고른다(같은 점수면 무작위 순서가 앞선 구단)
+    let best: { t: string; ask: number; years: number; score: number } | null = null
+    const lean = leaningsOf(f), from = world.status[f].faFrom
     for (const t of order) {
       const sg = signOf(world, t)
       if ((count[t] ?? 0) >= sg.perWeek) continue
@@ -84,10 +91,14 @@ export function runFreeAgency(world: World, o: { final?: boolean } = {}): { sign
       if (ask > mv.get(f)! * (1 + sg.thrift)) continue
       if (payrollRoom(world, t) + salaryOf(world, w) < ask) continue
       const years = 1 + Math.floor(createRng(hashSeed(world.seed, 'years', f, t, world.year)).next() * 5)
-      signFreeAgent(world, t, f, { salaryK: ask, yearsLeft: years }, 'MLB')
-      count[t] = (count[t] ?? 0) + 1
-      out.signed.push({ id: f, teamId: t, salaryK: ask })
-      break
+      const score = payScore(lean.pay, ask / mv.get(f)!, years) + (t === from ? LOYALTY_BONUS[lean.loyalty] : 0)
+        + rivalScore(lean.rival, strength01.get(t)!, raceOf(world, t) === 'contend', ov(f) - ov(w))
+      if (!best || score > best.score) best = { t, ask, years, score }
+    }
+    if (best) {
+      signFreeAgent(world, best.t, f, { salaryK: best.ask, yearsLeft: best.years }, 'MLB')
+      count[best.t] = (count[best.t] ?? 0) + 1
+      out.signed.push({ id: f, teamId: best.t, salaryK: best.ask })
     }
   }
   if (!o.final) return out
