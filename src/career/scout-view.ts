@@ -2,6 +2,7 @@ import { KIND, addAgg, addRow, aggOf, emptyAgg, teamLabel, type ScoutAgg, type S
 import { PITCH_INFO, PITCH_TYPES } from '../sim/repertoire'
 import { PEN_NAME } from './pen'
 import { DIR_KO, ZONE_KO, type Dir, type Zone } from '../sim/zones'
+import { POSITION_KO } from './rules'
 import type { World } from './world'
 
 /** 분석 화면이 쓰는 계산. 내 선수의 기록만 본다 */
@@ -87,6 +88,41 @@ export function exitOf(r: ScoutRow, salt: number): string | null {
 export function paText(r: ScoutRow): string {
   const NAME: Record<string, string> = { K: '삼진', BB: '볼넷', HBP: '몸에 맞는 공', '1B': '안타', '2B': '2루타', '3B': '3루타', HR: '홈런', OUT: '아웃' }
   return NAME[r.o] ?? r.o
+}
+
+const BT_KO: Record<string, string> = { GB: '땅볼', LD: '라인드라이브', FB: '뜬공', PU: '팝업' }
+const HIT_KO: Record<string, string> = { '1B': '1루타', '2B': '2루타', '3B': '3루타' }
+/** 안타 구역 이름: 야수 정면 구역은 "유격수 쪽"처럼, 갭·선상은 그대로("좌중간", "3유간", "좌익 선상") */
+const zoneLabel = (z: Zone): string => (['3B', 'SS', '2B', '1B', 'C', 'LF', 'CF', 'RF'].includes(z) ? `${ZONE_KO[z]} 쪽` : ZONE_KO[z])
+/** 구역에서 정면을 맡은 야수 이름(갭·선상은 없음) */
+const FRONT_FIELDER: Partial<Record<Zone, string>> = { '3B': '3루수', SS: '유격수', '2B': '2루수', '1B': '1루수', C: '포수', LF: '좌익수', CF: '중견수', RF: '우익수' }
+
+/**
+ * 복기에 보이는 타석 결과. 삼진은 루킹·헛스윙으로, 아웃은 처리한 야수와 타구 종류로(실책·병살·희생플라이 포함),
+ * 안타는 구역과 루타로, 홈런은 담장 방향으로 나눈다. side는 타자가 선 쪽(좌타·우타)이고 홈런 방향에 쓴다.
+ * 예전 기록(처리 야수와 사정이 없는 것)은 구역에서 알 수 있는 만큼만 나눈다.
+ */
+export function playText(r: ScoutRow, side: 'L' | 'R' = 'R'): string {
+  if (r.o === 'K') {
+    const last = r.p.at(-1)?.[3]
+    return last === KIND.indexOf('C') ? '루킹 삼진' : last === KIND.indexOf('S') ? '헛스윙 삼진' : '삼진'
+  }
+  if (r.o === 'BB' || r.o === 'HBP') return paText(r)
+  const bt = r.bt ? BT_KO[r.bt] : undefined, zone = r.z as Zone | undefined
+  if (r.o === 'HR') {
+    const toLeft = (r.dr === 'pull') === (side === 'R')   // 우타자가 당기면 좌측, 좌타자가 당기면 우측
+    const w = r.dr === 'center' ? '중월' : r.dr === 'pull' || r.dr === 'oppo' ? (toLeft ? '좌월' : '우월') : ''
+    return `${w ? w + ' ' : ''}홈런`
+  }
+  if (r.o in HIT_KO) return `${zone ? zoneLabel(zone) + ' ' : ''}${HIT_KO[r.o]}`
+  // 인플레이 아웃·실책 (r.o === 'OUT')
+  const fielder = r.fp ? POSITION_KO[r.fp as keyof typeof POSITION_KO] : zone ? FRONT_FIELDER[zone] : undefined
+  const where = fielder ?? (zone ? ZONE_KO[zone] : '')
+  const play = [where, bt].filter(Boolean).join(' ')
+  if (r.fx === 'E') return `${play ? play + ' ' : ''}실책 출루`
+  if (r.fx === 'DP') return `${where ? where + ' ' : ''}땅볼 병살타`
+  if (r.fx === 'SF') return `${where ? where + ' ' : ''}희생플라이`
+  return `${play ? play + ' ' : ''}아웃`
 }
 export function pitchText(p: number[]): string {
   const kind = { B: '볼', C: '루킹', S: '헛스윙', F: '파울', X: '인플레이', H: '몸에 맞음' }[KIND[p[3]]]

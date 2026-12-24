@@ -82,7 +82,7 @@ export type GameResult = {
 }
 /** 타석 기록 한 줄: 결과와, 인플레이면 그 타구의 기대 결과 [홈런, 1루타, 2루타, 3루타] 확률. risp는 득점권, on은 주자 수, rbi는 그 타석의 타점 */
 /** bs: 주자 배치(1루 1, 2루 2, 3루 4), df: 타석 때 공격 팀 기준 점수 차, sl: 타순, en: 출전 방식(S 선발, PH 대타, R 교체로 들어온 뒤), ps: 타자의 수비 위치, sp: 투수가 선발인가 */
-export type PaLogEntry = { bs: number; df: number; sl: number; en: 'S' | 'PH' | 'R'; ps: string; sp: boolean; batterId: string; pitcherId: string; o: string; bt?: string; q?: string; z?: string; dr?: string; x?: [number, number, number, number]; risp: boolean; on: number; rbi: number }
+export type PaLogEntry = { bs: number; df: number; sl: number; en: 'S' | 'PH' | 'R'; ps: string; sp: boolean; batterId: string; pitcherId: string; o: string; bt?: string; q?: string; z?: string; dr?: string; x?: [number, number, number, number]; risp: boolean; on: number; rbi: number; fx?: 'E' | 'SF' | 'DP'; fp?: string }
 /** 투구 기록 한 줄: 몇 번째 타석, 이닝, 타자·투수, 그리고 투구 자체 */
 /** 타석 하나에서 일어난 일(부상의 원인을 가리는 데 쓴다): 던진 구종별 수, 스윙·파울·사구 */
 export type HurtEvent = { types: Partial<Record<PitchType, number>>; swings: number; fouls: number; hbp: boolean }
@@ -907,6 +907,7 @@ class GameSim {
 
     const xo = res.zone && res.bbType && res.quality ? expectedOut(paCtx, styleMods(paCtx), res.bbType, res.quality, res.zone) * (1 - errorChance(50) * (input.env?.err ?? 1)) : 0
     const { outcome, fielder, handler, at } = this.fieldBall(res, xo)
+    const sf0 = line.sf, gdp0 = line.gidp ?? 0
     this.applyOutcome(outcome, { batter, line, pline, res, hitAndRun, b3, p3, fielder, handler, at })
     for (const [l, lefty] of [[line, leftArm], [pline, leftBat]] as const) {
       const ab = line.ab - ab0, h = line.h - h0
@@ -915,7 +916,8 @@ class GameSim {
     }
     if (logging) {
       const x = res.bbType && res.quality ? expectedContact(paCtx, styleMods(paCtx), res.bbType, res.quality) : undefined
-      this.paLog.push({ bs, df, sl: idx + 1, en: entry, ps: b.positions[idx], sp: f.used[0]?.p.id === f.pitcher.id, batterId: batter.id, pitcherId: f.pitcher.id, o: res.outcome, ...(res.bbType && { bt: res.bbType }), ...(res.quality && { q: res.quality }), ...(res.zone && { z: res.zone, dr: res.dir }), ...(x && { x }), risp, on: onBase, rbi: line.rbi - rbi0 })
+      this.paLog.push({ bs, df, sl: idx + 1, en: entry, ps: b.positions[idx], sp: f.used[0]?.p.id === f.pitcher.id, batterId: batter.id, pitcherId: f.pitcher.id, o: outcome === 'E' ? 'OUT' : outcome, ...(res.bbType && { bt: res.bbType }), ...(res.quality && { q: res.quality }), ...(res.zone && { z: res.zone, dr: res.dir }), ...(x && { x }), risp, on: onBase, rbi: line.rbi - rbi0,
+        ...(outcome === 'E' ? { fx: 'E' as const } : line.sf > sf0 ? { fx: 'SF' as const } : (line.gidp ?? 0) > gdp0 ? { fx: 'DP' as const } : {}), ...(at && res.bbType && outcome !== 'HR' && { fp: at }) })
     }
     bump(pline, 'dfs', paCtx.defenseFielding - 50)
     if (res.bbType && res.quality) { // 타구 질로 본 기대 wOBA와 실제 wOBA(실책은 아웃과 같다). 선수 평가에서 운을 가려낼 때 쓴다

@@ -2,7 +2,7 @@ import { rate3 } from '../../util'
 import { usageOf } from '../../career/analytics'
 import { npcOf } from '../../npc/state'
 import { opinionOf } from '../../career/opinion'
-import { DIM_KO, HEAT_KO, exitOf, gamesOf, gameId, groupBy, heatValue, heatmap, lineHead, lineOf, paText, pitchText, roleOf, seasonsOf, thin, totalOf, type Dim, type HeatMetric, type Role } from '../../career/scout-view'
+import { DIM_KO, HEAT_KO, exitOf, gamesOf, gameId, groupBy, heatValue, heatmap, lineHead, lineOf, playText, pitchText, roleOf, seasonsOf, thin, totalOf, type Dim, type HeatMetric, type Role } from '../../career/scout-view'
 import { baselineLine, blocks, competitiveness, consistency, fieldingRows, filterRows, luckRows, perGame, pitchGroups, pitchSummary, rolling, runningRow, segments, shapes, wobaOf, xwobaOf, type LuckRow } from '../../career/report'
 import { histogram, lineChart } from '../charts'
 import { recordTables } from '../records'
@@ -183,7 +183,7 @@ function perfPane(ctx: Ctx, rows: ScoutRow[], role: Role): HTMLElement[] {
     h('div', { className: 'tabs' }, ...presets.map(p => h('button', { type: 'button', 'aria-pressed': String(preset === p.id), onclick: () => apply(p) }, p.name))),
     h('div', { className: 'field' }, h('span', {}, '영역'), dropdown('영역', areas.map(a => ({ value: a, label: AREA_KO[a] })), cur, v => { area = v as Area; preset = ''; ctx.refresh() })),
   ]
-  if (cur === 'field' || cur === 'run') return [bar, ...head, ...(cur === 'field' ? fieldPane(w) : runPane(w))]
+  if (cur === 'field' || cur === 'run') return [bar, h('div', { className: 'an-card' }, ...head), h('div', { className: 'an-result' }, ...(cur === 'field' ? fieldPane(w) : runPane(w)))]
   // 필터: 구분과 값을 골라 더한다. 같은 구분을 여러 번 고르면 그중 하나
   const dims = GROUPS.filter(g => !PITCH_GROUPS.has(g[0])).map(g => g[0] as Dim)
   const values = groupBy(w, fDim, rows).map(x => ({ value: x.key, label: x.label }))
@@ -208,12 +208,14 @@ function perfPane(ctx: Ctx, rows: ScoutRow[], role: Role): HTMLElement[] {
       ...([['league', '리그 평균'], ['team', '팀 평균'], ['pos', role === 'pit' ? '선발·구원 평균' : '같은 포지션 평균']] as const).map(([k, t]) => h('button', { type: 'button', 'aria-pressed': String(cmp[k]), onclick: () => { cmp[k] = !cmp[k]; ctx.refresh() } }, t)))),
   ]
   const out: HTMLElement[] = [h('p', { className: 'note' }, `조건에 맞는 타석 ${rowsF.length}개${rowsF.length !== rows.length ? ` (전체 ${rows.length}개 중)` : ''}.`)]
-  if (!rowsF.length) return [bar, ...head, ...panel, ...out, h('p', {}, '조건에 맞는 기록이 없습니다.')]
+  // 조회 조건은 한 카드에, 결과는 그 아래 한 영역에 모은다
+  const card = h('div', { className: 'an-card' }, ...head, ...panel)
+  if (!rowsF.length) return [bar, card, h('div', { className: 'an-result' }, ...out, h('p', {}, '조건에 맞는 기록이 없습니다.'))]
   out.push(...summaryTables(rowsF, cur === 'bat' ? 'bat' : 'pit'))
   if (group === 'cell') out.push(...heatPane(ctx, rowsF, role))
   else if (group === 'type' || group === 'speed') out.push(...pitchGroupPane(ctx, rowsF, role, group))
   else out.push(dimTable(ctx, group, rowsF, cmp))
-  return [bar, ...head, ...panel, ...out]
+  return [bar, card, h('div', { className: 'an-result' }, ...out)]
 }
 
 const pc = (x: number) => `${Math.round(x * 100)}%`
@@ -305,29 +307,32 @@ function heatPane(ctx: Ctx, rows: ScoutRow[], role: 'bat' | 'pit'): HTMLElement[
   const hm = heatmap(rows, typeSel === 'all' ? undefined : Number(typeSel)), zone = new Set([6, 7, 8, 11, 12, 13, 16, 17, 18])
   const vals = hm.cells.map(c => heatValue(c, metric, hm.total)), max = Math.max(0.0001, ...vals.map(v => v ?? 0))
   const fmt = (v: number | null) => (v === null ? '-' : `${Math.round(v * 100)}%`)
+  // 칸은 같은 크기로 고정한다(표가 화면 폭으로 늘어나지 않게). 스트라이크존은 굵은 테두리
   const grid = h('table', { className: 'heat' }, h('tbody', {}, ...[0, 1, 2, 3, 4].map(r => h('tr', {}, ...[0, 1, 2, 3, 4].map(c => {
     const i = r * 5 + c, v = vals[i]
-    return h('td', { style: `text-align:center;padding:6px 10px;background:rgba(59,130,246,${v === null ? 0 : (0.12 + 0.7 * v / max).toFixed(2)});${zone.has(i) ? 'outline:2px solid #1d4ed8;outline-offset:-2px;' : ''}`,
-      title: `${i + 1}번 · 투구 ${hm.cells[i].n}` }, h('small', {}, String(i + 1)), h('div', {}, fmt(v)))
+    return h('td', { className: zone.has(i) ? 'in' : '', style: `background:rgba(59,130,246,${v === null ? 0 : (0.12 + 0.7 * v / max).toFixed(2)})`, title: `${i + 1}번 · 투구 ${hm.cells[i].n}` },
+      h('small', {}, String(i + 1)), h('div', { className: v === null ? 'none' : '' }, fmt(v)))
   })))))
-  return [
+  const side = h('div', { className: 'heat-side' },
     h('div', { className: 'field' }, h('span', {}, '지표'), dropdown('지표', (Object.keys(HEAT_KO) as HeatMetric[]).map(m => ({ value: m, label: HEAT_KO[m] })), metric, v => { metric = v as HeatMetric; ctx.refresh() })),
     h('div', { className: 'field' }, h('span', {}, '구종'), dropdown('구종', [{ value: 'all', label: '전체' }, ...[...used].sort((a, b) => a - b).map(t => ({ value: String(t), label: PITCH_INFO[PITCH_TYPES[t]].nameKo }))], typeSel, v => { typeSel = v; ctx.refresh() })),
-    h('p', { className: 'note' }, role === 'bat' ? '포수 시점, 번호는 위에서 아래·왼쪽에서 오른쪽입니다. 굵은 테두리가 스트라이크존이고, 값은 내가 상대한 투구입니다.' : '포수 시점, 번호는 위에서 아래·왼쪽에서 오른쪽입니다. 굵은 테두리가 스트라이크존이고, 값은 내가 던진 투구입니다.'),
-    grid, h('p', { className: 'note' }, `격자 밖 ${hm.off.n}구 · 전체 ${hm.total}구. 헛스윙률·안타율은 5회 이상 표본이 있는 칸만 보입니다.`),
-  ]
+    h('p', { className: 'note' }, `포수 시점입니다. 번호는 위에서 아래·왼쪽에서 오른쪽이고, 굵은 테두리가 스트라이크존입니다. 값은 ${role === 'bat' ? '내가 상대한' : '내가 던진'} 투구이고, 색이 진할수록 큽니다.`),
+    h('p', { className: 'note' }, `격자 밖 ${hm.off.n}구 · 전체 ${hm.total}구. 헛스윙률·안타율은 5회 이상 표본이 있는 칸만 보입니다.`))
+  return [h('div', { className: 'heat-wrap' }, grid, side)]
 }
-
 
 function replayPane(ctx: Ctx, rows: ScoutRow[], role: 'bat' | 'pit'): HTMLElement[] {
   const games = gamesOf(rows)
   if (!games.length) return [h('p', {}, '자료가 없습니다.')]
   if (!games.some(g => g.id === game)) game = games[0].id
   const list = rows.filter(r => gameId(r) === game)
+  const me = ctx.world!.players[ctx.world!.me.playerId]
+  // 타자가 선 쪽(홈런 방향에 쓴다): 내가 타자면 내 쪽(양타는 투수 반대), 내가 투수면 상대 타자의 쪽
+  const sideOf = (r: ScoutRow): 'L' | 'R' => role === 'bat' ? (me.bats === 'S' ? (r.hand === 'L' ? 'R' : 'L') : me.bats) : (r.hand === 'S' ? (me.throws === 'L' ? 'R' : 'L') : r.hand)
   return [
-    h('div', { className: 'field' }, h('span', {}, '경기'), dropdown('경기', games.slice(0, 60).map(g => ({ value: g.id, label: g.label })), game, v => { game = v; ctx.refresh() })),
-    table(['회', '아웃', role === 'bat' ? '상대 투수' : '상대 타자', '투구', '결과', '타구(환산)'], list.map((r, i) => [`${r.inn}회`, r.outs, ctx.world!.players[r.who]?.name ?? r.who,
-      h('div', {}, ...r.p.map(p => h('div', {}, pitchText(p)))), paText(r) + (r.rbi ? ` · ${r.rbi}타점` : ''), exitOf(r, i) ?? '-'])),
-    h('p', { className: 'note' }, `상대 ${teamLabel(list[0].opp)}. 타구 속도·각도는 타구의 종류와 질로 환산한 표시용 값이며 경기 계산에는 쓰이지 않습니다.`),
+    h('div', { className: 'an-card' }, h('div', { className: 'field' }, h('span', {}, '경기'), dropdown('경기', games.slice(0, 60).map(g => ({ value: g.id, label: g.label })), game, v => { game = v; ctx.refresh() }))),
+    h('div', { className: 'an-result' }, table(['회', '아웃', role === 'bat' ? '상대 투수' : '상대 타자', '투구', '결과', '타구(환산)'], list.map((r, i) => [`${r.inn}회`, r.outs, ctx.world!.players[r.who]?.name ?? r.who,
+      h('div', {}, ...r.p.map(p => h('div', {}, pitchText(p)))), playText(r, sideOf(r)) + (r.rbi ? ` · ${r.rbi}타점` : ''), exitOf(r, i) ?? '-'])),
+    h('p', { className: 'note' }, `상대 ${teamLabel(list[0].opp)}. 타구 속도·각도는 타구의 종류와 질로 환산한 표시용 값이며 경기 계산에는 쓰이지 않습니다.`)),
   ]
 }

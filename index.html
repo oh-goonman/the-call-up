@@ -243,6 +243,26 @@
       .pane > h3:first-child, .pane > div > h3:first-child, .pane > .narrow > h3:first-child { margin-top: 0 }
       .narrow { max-width: 620px }
       main.tabbed .scroll { max-height: none }
+      /* 분석 화면: 조회 조건은 카드 하나에, 결과는 그 아래 영역에 모은다. 블록 사이 24px, 블록 안 줄 사이 12px */
+      .pane .tabbar { margin: 12px 0 0 }
+      .an-card { border: 1px solid var(--gray-200); background: #fff; border-radius: 4px; padding: 12px 16px; margin: 12px 0 24px }
+      .an-card .tabs { margin: 0 0 8px }
+      .an-card .field { grid-template-columns: 6rem minmax(0, 1fr); margin: 6px 0 }
+      .an-card .field:last-child { margin-bottom: 0 }
+      .an-result > h3 { margin: 24px 0 8px }
+      .an-result > h3:first-child { margin-top: 0 }
+      .an-result > .note { margin: 8px 0 }
+      .an-result > table { margin: 0 0 4px }
+      /* 히트맵: 같은 크기의 칸 5×5를 왼쪽에, 지표·구종 선택과 설명은 오른쪽에 둔다 */
+      .heat-wrap { display: flex; flex-wrap: wrap; gap: 8px 32px; align-items: flex-start; margin: 4px 0 }
+      table.heat { width: auto; table-layout: fixed; border-collapse: separate; border-spacing: 2px; margin: 0 }
+      table.heat td { width: 64px; height: 56px; padding: 4px 2px; border: 0; border-radius: 3px; text-align: center; white-space: normal; line-height: 1.25; font-size: 13px }
+      table.heat td small { display: block; font-size: 10px; color: var(--gray-600) }
+      table.heat td.in { outline: 2px solid #1d4ed8; outline-offset: -2px }
+      table.heat td .none { color: var(--gray-400, #9ca3af) }
+      .heat-side { flex: 1 1 18rem; min-width: 0; max-width: 28rem }
+      .heat-side .field { grid-template-columns: 4rem minmax(0, 1fr); margin: 0 0 8px }
+      .heat-side .note { margin: 8px 0 0 }
       /* 긴 목록(선수단·이적시장)은 창에 맞춘 고정 상자 안에서 스크롤한다 */
       :is(main.roster, main.market) .pane > .scroll { height: calc(100vh - 185px); min-height: 320px }
       main.market .pane > .scroll { height: calc(100vh - 150px) }
