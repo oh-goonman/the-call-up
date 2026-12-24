@@ -146,9 +146,10 @@ export function runTrades(world: World, max = TRADES_PER_CHECK): { a: string; b:
         if (pk) {
           const { a, b, p } = pk, pa = a ? world.players[a] : null
           leaving(world, p, x); leaving(world, b, y); if (a) leaving(world, a, x)
+          // 유망주를 먼저 보낸다: 메이저 선수를 먼저 보내면 y의 빈 자리를 아래에서 연쇄로 메우다가 p 자리에 내보낼 선수가 사라질 수 있다
+          giftPlayer(world, x, p, y)
           if (a) swapPlayers(world, a, b)
           else giftPlayer(world, y, b, x)
-          giftPlayer(world, x, p, y)
           addNews(world, `${teamDisplayName(x, 'MLB')} ↔ ${teamDisplayName(y, 'MLB')}: ${pa ? `${pa.name} 외 ` : ''}유망주 ${world.players[p].name} ↔ ${world.players[b].name}`,
             'transfer', false, { tag: '트레이드', refs: refsOf(world, [a ?? p, b, p]) })
           done.push({ a: a ?? p, b }); used.add(x); used.add(y); hit = true

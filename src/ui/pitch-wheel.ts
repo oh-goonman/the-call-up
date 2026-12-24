@@ -35,18 +35,6 @@ export function toggleBlock(picked: PitchType[], t: PitchType, s5: S5): string |
 }
 
 const SHORT: Record<PitchType, string> = { four: '포심', two: '투심', cutter: '커터', slider: '슬라이더', curve: '커브', sweeper: '스위퍼', change: '체인지업', splitter: '스플리터', fork: '포크' }
-const TRAIT: Record<PitchType, string> = {
-  four: '존을 가장 잘 노리는 기준 구종. 뜬공이 늘어납니다',
-  two: '땅볼이 늘고 맞히기 쉬운 편입니다',
-  cutter: '조금 꺾여 땅볼이 늘고 맞히기 쉬운 편입니다',
-  slider: '옆으로 꺾여 헛스윙을 끌어냅니다',
-  curve: '크게 떨어져 헛스윙을 끌어내지만 존을 노리기 어렵습니다',
-  sweeper: '크게 옆으로 꺾여 헛스윙을 끌어냅니다',
-  change: '타이밍을 뺏는 느린 공으로 땅볼을 만듭니다',
-  splitter: '가라앉는 공으로 땅볼과 헛스윙을 만듭니다',
-  fork: '가장 크게 가라앉아 땅볼과 헛스윙을 만들지만 존 밖으로 갑니다',
-}
-const mphText = (t: PitchType): string => PITCH_INFO[t].mph === 0 ? '기준 구속' : `포심보다 ${Math.abs(PITCH_INFO[t].mph)}mph ${PITCH_INFO[t].mph < 0 ? '느림' : '빠름'}`
 
 const W = 330, H = 218, CX = 165, CY = 86, SCALE = 112, END = 0.88, HIT = 38, HUB = 22, BAR = 18   // 캔버스, 허브 위치, 1단위의 픽셀, 막대가 놓이는 거리 비율, 누르는 칸 크기, 허브 반지름, 막대 길이
 
@@ -62,8 +50,7 @@ export function pitchWheel(o: { picked: PitchType[]; s5: S5; throws: Hand; onTog
   const head = h('div', { className: 'wheel-head', 'aria-live': 'polite' }, ...summary)
   const hub = h('div', { className: 'wheel-hub', 'aria-hidden': 'true', style: `left:${CX - HUB}px;top:${CY - HUB}px;width:${HUB * 2}px;height:${HUB * 2}px` })   // 가운데 원은 비워 둔다
   const show = (t: PitchType, why: string | null, on: boolean) => {
-    const p = prof?.[t], isMain = on && !!main && PITCH_INFO[t].family === main && p === 80
-    head.replaceChildren(h('b', {}, PITCH_INFO[t].nameKo), h('small', {}, `${FAMILY_KO[PITCH_INFO[t].family]}${p !== undefined ? ` · 숙련도 ${p}${isMain ? '(주무기)' : ''}` : ''} · ${mphText(t)}`), h('small', {}, TRAIT[t]),
+    head.replaceChildren(h('b', {}, PITCH_INFO[t].nameKo),   // 구종 설명은 두지 않고 이름만 보여 준다(막힌 이유는 보인다)
       ...(why && !on ? [h('small', { className: 'why' }, why)] : []))
   }
   const reset = () => head.replaceChildren(...summary)

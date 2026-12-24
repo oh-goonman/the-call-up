@@ -27,7 +27,7 @@ test('토글 막기: 더 담을 수 없을 때만 막고, 빼는 것은 늘 된�
 test('숙련도 미리보기: 고르는 중에도 보이고, 주무기 계열이 아직 없으면 값이 없다', () => {
   expect(previewProf([], 'fastball')).toBeNull()
   expect(previewProf(['slider'], 'fastball')).toBeNull()                                          // 주무기(패스트볼 계열)가 아직 없다
-  expect(previewProf(['four'], 'fastball')).toEqual({ four: 80 })
-  expect(previewProf(['four', 'slider', 'change'], 'fastball')).toEqual({ four: 80, slider: 50, change: 50 })
-  expect(previewProf(['four'], 'arsenal')).toEqual({ four: 65 })
+  expect(previewProf(['four'], 'fastball')).toEqual({ four: 85 })
+  expect(previewProf(['four', 'slider', 'change'], 'fastball')).toEqual({ four: 85, slider: 50, change: 50 })
+  expect(previewProf(['four'], 'arsenal')).toEqual({ four: 75 })
 })
