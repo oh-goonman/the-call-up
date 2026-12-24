@@ -84,8 +84,8 @@ describe('병행 보정(M4)', () => {
   it('타구 지표가 현실 범위: 평균 타구 속도·강타 비율·홈런 비거리', () => {
     const rs = run(ctx(DEFAULT_PARK, open(21, 0)), 60000), balls = rs.filter(r => r.ball).map(r => r.ball!)
     const ev = balls.reduce((a, b) => a + b.ev, 0) / balls.length, hard = balls.filter(b => b.ev >= 95).length / balls.length
-    expect(ev).toBeGreaterThan(84); expect(ev).toBeLessThan(91)
-    expect(hard).toBeGreaterThan(0.18); expect(hard).toBeLessThan(0.45)
+    expect(ev).toBeGreaterThan(86.5); expect(ev).toBeLessThan(90)
+    expect(hard).toBeGreaterThan(0.22); expect(hard).toBeLessThan(0.45)
     const hr = rs.filter(r => r.outcome === 'HR'), avg = hr.reduce((a, r) => a + r.ball!.dist!, 0) / hr.length
     expect(avg).toBeGreaterThan(375); expect(avg).toBeLessThan(425)
   })
