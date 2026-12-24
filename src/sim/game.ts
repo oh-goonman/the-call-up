@@ -15,7 +15,7 @@ import { pressureDelta } from './pressure'
 import { keysOf } from '../util'
 
 /** 1루 주자가 타석마다 2루를 훔치려 들 확률. 주력이 double만큼 오를 때마다 두 배가 된다 */
-const STEAL = { base: 0.0181, aggr: 0.0828, double: 12, max: 0.33, speed: 50, third: 0.55 } // third는 2루 도루에 견준 3루 도루 시도 비율
+const STEAL = { base: 0.0181, aggr: 0.0828, double: 12, max: 0.33, speed: 50, third: 0.55, scale: 0.8 } // third는 2루 도루에 견준 3루 도루 시도 비율
 /** 고의4구를 주는 타자의 타격(교타·장타 평균)과 다음 타자와의 차이 */
 const IBB = { bat: 58, gap: 8 }
 /** 주자가 있는 타석마다 폭투·포일·보크가 나올 확률. 제구가 double만큼 낮을 때마다 두 배가 되고, pb는 포일(비자책) 몫 */
@@ -608,7 +608,7 @@ class GameSim {
     const runner = bases[from]!
     const eager = 2 ** ((runner.bat.speed - (input.running?.speed ?? STEAL.speed)) / STEAL.double) * s2Mod(runner, 'steal') * (BATTER_STYLES.s5[runner.batStyles.s5 ?? 'balanced'].pa?.steal ?? 1)
     const sb = input.env?.sb ?? 1
-    const attempt = Math.min(STEAL.max, (STEAL.base + (b.plan.stealAggression / 100) * STEAL.aggr) * eager * sb)
+    const attempt = Math.min(STEAL.max, (STEAL.base + (b.plan.stealAggression / 100) * STEAL.aggr) * eager * sb * STEAL.scale)
     return { from, runner, p: attempt * (from ? STEAL.third : 1) }
   }
   doSteal(from: number, runner: Player): void {

@@ -243,6 +243,8 @@
       .pane > h3:first-child, .pane > div > h3:first-child, .pane > .narrow > h3:first-child { margin-top: 0 }
       .narrow { max-width: 620px }
       main.tabbed .scroll { max-height: none }
+      /* 분석 화면의 표는 높이를 제한하고 안에서 스크롤한다(머리글은 고정). 위의 tabbed 규칙이 높이 제한을 풀어 두었던 것을 되돌린다 */
+      main.analysis .scroll { max-height: min(420px, 60vh) }
       /* 분석 화면: 조회 조건은 카드 하나에, 결과는 그 아래 영역에 모은다. 블록 사이 24px, 블록 안 줄 사이 12px */
       .pane .tabbar { margin: 12px 0 0 }
       .an-card { border: 1px solid var(--gray-200); background: #fff; border-radius: 4px; padding: 12px 16px; margin: 12px 0 24px }

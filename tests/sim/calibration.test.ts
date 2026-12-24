@@ -7,7 +7,7 @@ test('리그 평균이 MLB 수준', () => {
   expect(s.runsPerTeamGame).toBeGreaterThan(4.1); expect(s.runsPerTeamGame).toBeLessThan(4.9)
   expect(s.kRate).toBeGreaterThan(0.205); expect(s.kRate).toBeLessThan(0.245) // 투수 스타일 보정 평균을 0으로 맞춘 뒤 조금 올랐다. B-4에서 다시 맞춘다
   expect(s.babip).toBeGreaterThan(0.278); expect(s.babip).toBeLessThan(0.302)
-  expect(s.sbPerTeamGame).toBeGreaterThan(0.45); expect(s.sbPerTeamGame).toBeLessThan(0.9)
+  expect(s.sbPerTeamGame).toBeGreaterThan(0.35); expect(s.sbPerTeamGame).toBeLessThan(0.9)
   expect(s.sbSuccess).toBeGreaterThan(0.72); expect(s.sbSuccess).toBeLessThan(0.84)
 }, 60000)
 test('스타일 방향: 장타형은 갭히터보다 홈런과 삼진이 많다', () => {

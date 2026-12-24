@@ -31,7 +31,7 @@ function defenseTable(lineup: LineupSpot[], bench: Player[], gap: number): { out
   for (const x of spots) { if (out.length >= 2) break; if (used.has(x.cand.id)) continue; used.add(x.cand.id); out.push({ outId: x.s.player.id, inId: x.cand.id, d: x.d }) }
   return out.map(({ outId, inId }) => ({ outId, inId }))
 }
-const STARTER_LIMIT: Record<Era, number> = { classic: 93, specialist: 86, analytic: 80 } // 감독 성향별 선발 기준 투구 수(평균 86). 투구 단위 엔진은 타석당 투구 수가 현실에 가까워서(3.8) 옛 값(100/93/86)보다 낮췄다
+const STARTER_LIMIT: Record<Era, number> = { classic: 100, specialist: 94, analytic: 88 } // 감독 성향별 선발 기준 투구 수(평균 94). 선발이 너무 일찍 내려온다는 평가에 맞춰 옛 값(93/86/80)보다 올렸다(메이저 선발 평균 이닝 5.2→약 5.8)
 
 const maxBy = <T>(xs: T[], f: (x: T) => number): T => xs.reduce((a, b) => (f(b) > f(a) ? b : a))
 const sortBy = <T>(xs: T[], f: (x: T) => number): T[] => [...xs].sort((a, b) => f(b) - f(a))

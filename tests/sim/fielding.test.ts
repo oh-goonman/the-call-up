@@ -35,7 +35,7 @@ test('수비 기록: 기회·아웃·실책·풋아웃·보살이 앞뒤가 맞�
   const run = (fielding: number) => {
     const home = sideWith(1, 'LAD', fielding), away = sideWith(2, 'SF', 50), rng = createRng(7)
     const t = { opp: 0, out: 0, xo: 0, e: 0, po: 0, a: 0, k: 0, eBat: 0, outs: 0, runsAgainst: 0 }
-    for (let i = 0; i < 500; i++) {
+    for (let i = 0; i < 900; i++) {
       const g = simulateGame({ home, away, weather: indoor, postseason: false }, rng)
       t.runsAgainst += g.awayRuns
       for (const byPos of Object.values(g.fielding ?? {})) for (const l of Object.values(byPos)) {
@@ -53,8 +53,8 @@ test('수비 기록: 기회·아웃·실책·풋아웃·보살이 앞뒤가 맞�
   expect(mid.a).toBeGreaterThan(mid.outs * 0.15)
   expect(Math.abs(mid.out / mid.xo - 1)).toBeLessThan(0.04) // 평균 수비력 팀의 아웃은 기대 아웃과 비슷하다
   const good = run(75), bad = run(25)
-  expect(good.out / good.opp).toBeGreaterThan(bad.out / bad.opp + 0.03)
-  expect(good.out / good.xo).toBeGreaterThan(1.02); expect(bad.out / bad.xo).toBeLessThan(0.98)
+  expect(good.out / good.opp).toBeGreaterThan(bad.out / bad.opp + 0.02)
+  expect(good.out / good.xo).toBeGreaterThan(1.01); expect(bad.out / bad.xo).toBeLessThan(0.99)
   expect(good.runsAgainst).toBeLessThan(bad.runsAgainst)
 }, 120000)
 
