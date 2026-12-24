@@ -1,19 +1,19 @@
 import { PITCH_TYPES, type PitchType } from '../../src/sim/repertoire'
 import { previewProf, toggleBlock, wheelLayout } from '../../src/ui/pitch-wheel'
 
-test('휠 배치: 9개 구종이 같은 거리에 같은 각도 간격으로 놓이고 포심이 위쪽 가운데다', () => {
+test('휠 배치: 9개 구종이 모두 있고 허브에서 같은 거리이며 이웃과 24도 이상 벌어져 있고 포심이 맨 위다', () => {
   const pos = wheelLayout('R')
   expect(Object.keys(pos).sort()).toEqual([...PITCH_TYPES].sort())
+  for (const t of PITCH_TYPES) expect(Math.hypot(pos[t].x, pos[t].y)).toBeCloseTo(1)
   expect(pos.four.x).toBeCloseTo(0); expect(pos.four.y).toBeCloseTo(-1)
-  for (const t of PITCH_TYPES) expect(Math.hypot(pos[t].x, pos[t].y)).toBeCloseTo(1)         // 모두 같은 거리
-  const ang = PITCH_TYPES.map(t => Math.atan2(pos[t].x, -pos[t].y)).map(a => (a + 2 * Math.PI) % (2 * Math.PI)).sort((a, b) => a - b)
-  for (let i = 0; i < ang.length; i++) expect((ang[(i + 1) % ang.length] - ang[i] + 2 * Math.PI) % (2 * Math.PI)).toBeCloseTo((2 * Math.PI) / 9)   // 모두 같은 각도 간격
+  const deg = PITCH_TYPES.map(t => (Math.atan2(pos[t].y, pos[t].x) * 180 / Math.PI + 360) % 360).sort((a, b) => a - b)
+  for (let k = 0; k < deg.length; k++) expect((deg[(k + 1) % deg.length] - deg[k] + 360) % 360).toBeGreaterThan(23.9)
 })
-test('휠 배치: 우투수는 팔 쪽(오른쪽)부터 시계 방향, 좌투수는 좌우가 뒤집힌다', () => {
+test('휠 배치: 좌투수는 좌우만 뒤집히고, 가라앉는 구종일수록 아래에 놓이며 팔 쪽/글러브 쪽이 맞다', () => {
   const r = wheelLayout('R'), l = wheelLayout('L')
   for (const t of PITCH_TYPES) { expect(l[t].x).toBeCloseTo(-r[t].x); expect(l[t].y).toBeCloseTo(r[t].y) }
-  expect(r.two.x).toBeGreaterThan(0); expect(r.slider.x).toBeLessThan(0)                     // 팔 쪽 / 글러브 쪽
-  expect(r.fork.y).toBeGreaterThan(r.four.y); expect(r.splitter.y).toBeGreaterThan(0)        // 가라앉는 구종은 아래쪽
+  expect(r.fork.y).toBeGreaterThan(r.two.y); expect(r.splitter.y).toBeGreaterThan(r.change.y)
+  expect(r.slider.x).toBeLessThan(0); expect(r.two.x).toBeGreaterThan(0)
 })
 test('토글 막기: 더 담을 수 없을 때만 막고, 빼는 것은 늘 된다', () => {
   const p = (...t: PitchType[]) => t

@@ -4,21 +4,18 @@ import { svg } from './charts'
 import { h } from './dom'
 
 /**
- * 구종 방사형 선택. 포심이 위쪽 가운데이고, 나머지 구종은 허브 둘레에 같은 거리·같은 각도 간격(360/9도)으로 짧은 막대를 띄워 놓는다.
- * 순서는 시계 방향으로 포심 → 팔 쪽으로 휘는 구종(투심, 체인지업) → 아래로 가라앉는 구종(스플리터, 포크) → 글러브 쪽으로 휘는 구종(커브, 슬라이더, 스위퍼, 커터)이고,
- * 좌투수는 반대 방향으로 돈다. 방향은 보기 좋게 정한 배열이고 경기 계산과는 무관하다. 고른 구종만 가는 선으로 허브와 이어진다.
+ * 구종 방사형 선택. 포심은 위쪽, 다른 구종은 공이 꺾이는 방향에 맞춰 중앙 허브 둘레에 허브에서 같은 거리로 짧은 막대를 띄워 놓는다. 고른 구종만 가는 선으로 허브와 이어진다.
+ * 세로(가라앉는 정도)는 엔진의 구종 효과(`row`)와 같은 순서이고, 좌우(팔 쪽·글러브 쪽)는 구종의 실제 성격에 맞춘 표시용 배치다. 경기 계산과는 무관하다.
  */
 type S5 = NonNullable<PitcherStyles['s5']>
 type Hand = 'L' | 'R'
 
-const ORDER: PitchType[] = ['four', 'two', 'change', 'splitter', 'fork', 'curve', 'slider', 'sweeper', 'cutter']
-/** 위치(단위 원 위의 점). x는 오른쪽이 +, y는 아래가 +. 우투수는 시계 방향, 좌투수는 반시계 방향 */
+/** 우투수 기준 방향(도). 0이 팔 쪽(오른쪽), 90이 아래, −90이 위. 이웃과 24도 이상 벌어져 있다 */
+const DEG: Record<PitchType, number> = { four: -90, two: 12, change: 40, fork: 64, splitter: 88, curve: 114, slider: 144, sweeper: 168, cutter: 192 }
+/** 좌투수는 좌우를 뒤집는다 */
 export function wheelLayout(throws: Hand): Record<PitchType, { x: number; y: number }> {
-  const dir = throws === 'L' ? -1 : 1
-  return Object.fromEntries(ORDER.map((t, i) => {
-    const a = (i / ORDER.length) * 2 * Math.PI * dir
-    return [t, { x: Math.sin(a), y: -Math.cos(a) }]
-  })) as Record<PitchType, { x: number; y: number }>
+  const flip = throws === 'L' ? -1 : 1
+  return Object.fromEntries(PITCH_TYPES.map(t => { const a = DEG[t] * Math.PI / 180; return [t, { x: Math.cos(a) * flip, y: Math.sin(a) }] })) as Record<PitchType, { x: number; y: number }>
 }
 
 /** 고르는 중에도 보이는 숙련도 미리보기. 아직 주무기 계열 구종이 없으면(주무기가 있는 축) 값을 정할 수 없어 null */
@@ -36,7 +33,7 @@ export function toggleBlock(picked: PitchType[], t: PitchType, s5: S5): string |
 
 const SHORT: Record<PitchType, string> = { four: '포심', two: '투심', cutter: '커터', slider: '슬라이더', curve: '커브', sweeper: '스위퍼', change: '체인지업', splitter: '스플리터', fork: '포크' }
 
-const W = 300, H = 206, CX = 150, CY = 92, RING = 62, HIT = 38, HUB = 22, BAR = 16   // 캔버스, 허브 위치, 막대 가운데까지의 거리, 누르는 칸 크기, 허브 반지름, 막대 길이(이웃 막대 사이가 42px라 눌리는 칸이 겹치지 않는다)
+const W = 300, H = 206, CX = 150, CY = 92, RING = 64, HIT = 26, HUB = 22, BAR = 16   // 캔버스, 허브 위치, 막대 가운데까지의 거리, 누르는 칸 크기, 허브 반지름, 막대 길이(이웃 막대 사이가 27px 이상이라 눌리는 칸이 겹치지 않는다)
 
 /**
  * 구종 휠. 가운데 원(허브)은 장식이고, 구종마다 허브에서 떨어진 짧은 막대가 있다.
