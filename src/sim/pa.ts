@@ -8,6 +8,7 @@ import { hrMultiplier, type Weather } from './weather'
 import { NEUTRAL, type Env } from './env'
 import { rngFromState } from './rng'
 import { drawBall, type Ball } from './physics/batted'
+import { hitMod, longMod } from './physics/hit-surface'
 import { canHomer, carryShift, DEFAULT_PARK, flightIn, isHomer, landingDist } from './physics/park'
 import type { ParkGeometry } from '../data/parks-geometry'
 
@@ -99,25 +100,26 @@ function zoneDefense(ctx: PaContext, zone: Zone): number {
 
 export type ContactLoc = { typeMult: Record<BattedBallType, number>; qualityMult: Record<Quality, number>; lat?: number; lefty?: boolean }   // lat: 공이 지나간 칸의 몸쪽(+1)·바깥쪽(−1) 정도, lefty: 왼쪽 타석에 섰는가
 /** 타구(종류·질)가 정해진 뒤의 결과 확률: 홈런, 안타(홈런 제외), 안타 가운데 장타, 장타 가운데 3루타. 구장·날씨·수비·컨택·주력이 들어 있다 */
-function contactOdds(ctx: PaContext, ms: ReturnType<typeof styleMods>, bbType: BattedBallType, quality: Quality, zm?: { hit: number; xbh: number; tri?: number }, defense = ctx.defenseFielding): { hr: number; hit: number; xbh: number; triple: number } {
+function contactOdds(ctx: PaContext, ms: ReturnType<typeof styleMods>, bbType: BattedBallType, quality: Quality, zm?: { hit: number; xbh: number; tri?: number }, defense = ctx.defenseFielding, surf?: { ball: Ball; zone: Zone }): { hr: number; hit: number; xbh: number; triple: number } {
   const { mult, batterDelta } = ms
   const env = ctx.env ?? NEUTRAL
   const bat = (k: BatRating) => ctx.batter.bat[k] + batterDelta
   const longBall = Math.exp((bat('power') - 50) / 45)
   const cell = HIT_TABLE[bbType][quality]
-  let hit = cell.hit * (zm?.hit ?? 1) * (1 - 0.003 * (defense - 50)) * (1 + 0.0032 * (bat('contact') - 50)) * mult('hit') * env.hit
+  const hm = surf ? hitMod(bbType, quality, surf.ball) : 1, lm = surf ? longMod(bbType, quality, surf.zone, surf.ball) : 1   // 물리 엔진: 타구 속도·발사각·비거리에 따른 변조(칸 평균 1)
+  let hit = cell.hit * hm * (zm?.hit ?? 1) * (1 - 0.003 * (defense - 50)) * (1 + 0.0032 * (bat('contact') - 50)) * mult('hit') * env.hit
   if (bbType === 'GB' && (quality === 'weak' || quality === 'medium')) hit += (bat('speed') - 50) * 0.002 // 내야 안타
-  return { hr: cell.hr * longBall * hrMultiplier(ctx.weather) * mult('hr') * env.hr, hit, xbh: Math.min(1, cell.xbh * (zm?.xbh ?? 1) * env.xbh), triple: Math.min(0.5, cell.triple * (zm?.tri ?? 1)) }
+  return { hr: cell.hr * longBall * hrMultiplier(ctx.weather) * mult('hr') * env.hr, hit, xbh: Math.min(1, cell.xbh * lm * (zm?.xbh ?? 1) * env.xbh), triple: Math.min(0.5, cell.triple * (zm?.tri ?? 1)) }
 }
 
 /** 평균 수비력(50)의 야수가 그 구역에서 처리했을 때 아웃이 될 확률(홈런 제외, 실책 전). 야수의 처리 성적을 기대 아웃과 견줄 때 쓴다 */
-export function expectedOut(ctx: PaContext, ms: ReturnType<typeof styleMods>, bbType: BattedBallType, quality: Quality, zone: Zone): number {
-  return 1 - Math.min(1, Math.max(0, contactOdds(ctx, ms, bbType, quality, zoneMods(bbType, zone), 50).hit))
+export function expectedOut(ctx: PaContext, ms: ReturnType<typeof styleMods>, bbType: BattedBallType, quality: Quality, zone: Zone, ball?: Ball): number {
+  return 1 - Math.min(1, Math.max(0, contactOdds(ctx, ms, bbType, quality, zoneMods(bbType, zone), 50, ball && { ball, zone }).hit))
 }
 
 /** 타구 하나의 기대 결과: [홈런, 1루타, 2루타, 3루타] 확률. 나머지는 아웃 */
-export function expectedContact(ctx: PaContext, ms: ReturnType<typeof styleMods>, bbType: BattedBallType, quality: Quality): [number, number, number, number] {
-  const o = contactOdds(ctx, ms, bbType, quality), hit = (1 - o.hr) * Math.min(1, Math.max(0, o.hit)), xbh = hit * o.xbh
+export function expectedContact(ctx: PaContext, ms: ReturnType<typeof styleMods>, bbType: BattedBallType, quality: Quality, ball?: Ball, zone?: Zone): [number, number, number, number] {
+  const o = contactOdds(ctx, ms, bbType, quality, undefined, undefined, ball && zone ? { ball, zone } : undefined), hit = (1 - o.hr) * Math.min(1, Math.max(0, o.hit)), xbh = hit * o.xbh
   return [o.hr, hit - xbh, xbh * (1 - o.triple), xbh * o.triple]
 }
 
@@ -147,11 +149,12 @@ export function resolveContact(ctx: PaContext, ms: ReturnType<typeof styleMods>,
   // 결과: 확률은 contactOdds에서 나오고, 여기서는 그 확률대로 굴린다(굴리는 순서는 늘 같다)
   const lefty = loc?.lefty ?? (ctx.batter.bats === 'L' || (ctx.batter.bats === 'S' && ctx.pitcher.throws !== 'L'))
   const dir = pickDir(ctx.batter.dist.pull, loc?.lat ?? 0, rng), zone = pickZone(bbType, dir, lefty, bat('contact'), rng)
-  const o = contactOdds(ctx, ms, bbType, quality, zoneMods(bbType, zone), zoneDefense(ctx, zone))
-  if (ctx.physics) {
-    // 물리 엔진: 범주 안에서 타구값을 뽑고(난수는 경기 흐름에서 갈라 낸 것), 홈런은 비행이 담장을 넘는지로 정한다. 외야 구역의 타구만 담장에 닿을 수 있다
-    const park = ctx.park ?? DEFAULT_PARK, ball = drawBall(rngFromState(rng.getState() ^ 0x9e3779b9), bbType, quality, zone, bat('power'))
-    // 리그 환경·스타일의 홈런 배수(공인구, 레벨, 장타 성향)는 타구 속도 가감으로 옮긴다. 구장·날씨는 비행이 맡으므로 여기엔 없다
+  // 물리 엔진: 범주 안에서 타구값을 먼저 뽑는다(난수는 경기 흐름에서 갈라 낸 것). 안타·장타 확률의 변조에는 환경 가감 전의 값(ev0)을 쓴다
+  const park = ctx.park ?? DEFAULT_PARK, ball = ctx.physics ? drawBall(rngFromState(rng.getState() ^ 0x9e3779b9), bbType, quality, zone, bat('power')) : undefined
+  if (ball) { ball.ev0 = ball.ev; if (ball.la >= 8) ball.range0 = flightIn(ball, ctx.weather, park).range }
+  const o = contactOdds(ctx, ms, bbType, quality, zoneMods(bbType, zone), zoneDefense(ctx, zone), ball && { ball, zone })
+  if (ball) {
+    // 리그 환경·스타일의 홈런 배수(공인구, 레벨, 장타 성향)는 타구 속도 가감으로 옮긴다. 구장·날씨는 비행이 맡으므로 여기엔 없다. 홈런은 비행이 담장을 넘는지로 정한다
     ball.ev = Math.round((ball.ev + carryShift(env.hr * mult('hr'))) * 10) / 10
     if (ball.la >= 8) ball.dist = landingDist(flightIn(ball, ctx.weather, park).range, zone)
     const res = (outcome: PaOutcome): PaResult => ({ outcome, bbType, quality, pitches: pitchCount, zone, dir, ball })

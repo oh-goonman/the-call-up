@@ -468,7 +468,7 @@ class GameSim {
   /** 타구가 간 구역을 맡는 야수(구역이 없으면 종류별 가중 추첨) */
   /** 인플레이 타구의 기대 결과 [홈런, 1루타, 2루타, 3루타]. 물리 엔진 타구는 홈런을 30개 구장 평균 날씨의 기대 홈런으로 바꾼다 */
   expected(ctx: Parameters<typeof expectedContact>[0], res: { bbType: BattedBallType | null; quality: Quality | null; zone?: Zone; ball?: Ball }): [number, number, number, number] {
-    const x = expectedContact(ctx, styleMods(ctx), res.bbType!, res.quality!)
+    const x = expectedContact(ctx, styleMods(ctx), res.bbType!, res.quality!, res.ball, res.zone)
     return res.ball && res.zone ? withExpectedHr(x, res.ball, res.zone) : x
   }
   fielderFor(res: { bbType: BattedBallType | null; zone?: Zone }): FieldPosition { return res.zone ? fielderAt(res.zone, this.rng) : this.pickWeighted(res.bbType!) }
@@ -915,7 +915,7 @@ class GameSim {
     const b3 = clutch ? BATTER_STYLES.s3[batter.batStyles.s3].clutch : undefined
     const p3 = clutch ? PITCHER_STYLES.s3[f.pitcher.pitchStyles!.s3].clutch : undefined
 
-    const xo = res.zone && res.bbType && res.quality ? expectedOut(paCtx, styleMods(paCtx), res.bbType, res.quality, res.zone) * (1 - errorChance(50) * (input.env?.err ?? 1)) : 0
+    const xo = res.zone && res.bbType && res.quality ? expectedOut(paCtx, styleMods(paCtx), res.bbType, res.quality, res.zone, res.ball) * (1 - errorChance(50) * (input.env?.err ?? 1)) : 0
     const { outcome, fielder, handler, at } = this.fieldBall(res, xo)
     const sf0 = line.sf, gdp0 = line.gidp ?? 0
     this.applyOutcome(outcome, { batter, line, pline, res, hitAndRun, b3, p3, fielder, handler, at })

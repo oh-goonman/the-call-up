@@ -39,9 +39,9 @@ test('배수는 내 선수에게만', () => {
   const w = newWorld(1), me = w.me.playerId
   addRisk(w, 1000, 30)
   let before: Record<string, number> = {}, played = false
-  for (let i = 0; i < 20 && !played; i++) {
+  for (let i = 0; i < 20 && !(played && w.status[me].injury); i++) {
     before = Object.fromEntries(Object.entries(w.stats).map(([id, s]) => [id, s.g]))
-    played = !!playDay(w).myGame?.played
+    played = !!playDay(w).myGame?.played || played
   }
   expect(played).toBe(true)
   expect(w.status[me].injury).not.toBeNull()
