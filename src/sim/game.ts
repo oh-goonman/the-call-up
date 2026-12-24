@@ -1,5 +1,6 @@
 import { pick, type Rng } from './rng'
 import type { PitchType } from './repertoire'
+import type { ParkGeometry } from '../data/parks-geometry'
 import { ELIGIBLE_SKILL, type BatterStyles, type BattedBallType, type FieldPosition, type PitcherStyles, type Player, type Position } from './types'
 import { BATTER_STYLES, DEFENSE_RUN, PITCHER_STYLES } from './styles'
 import type { GamePlan, PenRole } from './plan'
@@ -44,7 +45,8 @@ export type GameInput = {
   /** 타석이 끝날 때 타자와 투수를 다쳤는지 묻는다(바꿀 선수가 있을 때만). true면 교체한다 */
   hurt?: (p: Player, pitching: boolean, pitches: number, inning: number, onBase: boolean, ev?: HurtEvent) => boolean
   engine?: 'pa' | 'pitch'   // 타석 계산 방식. 없으면 투구 단위. 'pa'(타석 단위)는 보정 기준과 시험용으로만 남겨 둔 옛 방식이다
-  physics?: boolean         // 물리 엔진 병행 옵션(타구 속도·발사각·좌우각을 함께 뽑는다)
+  physics?: boolean         // 물리 엔진 병행 옵션(타구 속도·발사각·좌우각을 뽑고 홈런은 담장 비행으로 판정한다)
+  park?: ParkGeometry       // 물리 엔진의 홈 구장 윤곽(없으면 표준형)
   pitchLogFor?: string      // 이 선수가 타석이나 마운드에 있는 동안의 투구 기록을 남긴다
 }
 export type BattingLine = {
@@ -881,7 +883,7 @@ class GameSim {
     const defense = Object.values(fielders) as number[]
     const paCtx = {
       batter, pitcher: f.pitcher, defenseFielding: defense.reduce((a, x) => a + x, 0) / defense.length, fielders,
-      weather: input.weather, clutch, timesFaced, guessTarget: this.guess.get(batter.id) ?? null, postseason: input.postseason, env: input.env, physics: input.physics,
+      weather: input.weather, clutch, timesFaced, guessTarget: this.guess.get(batter.id) ?? null, postseason: input.postseason, env: input.env, physics: input.physics, park: input.park,
       batterBoost: (input.boost?.id === batter.id ? input.boost.amount : 0) + (clutch ? pressureDelta(input.pressure?.[batter.id]) : 0),
       pitcherBoost: (input.boost?.id === f.pitcher.id ? input.boost.amount : 0) - this.tired(f) - this.worn(f.pitcher) + (clutch ? pressureDelta(input.pressure?.[f.pitcher.id]) : 0),
     }

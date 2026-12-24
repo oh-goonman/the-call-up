@@ -1,0 +1,69 @@
+import { describe, expect, it } from 'vitest'
+import { createRng } from '../../src/sim/rng'
+import { generatePlayer } from '../../src/career/generate'
+import { resolvePa, type PaContext, type PaResult } from '../../src/sim/pa'
+import { MLB_PARKS, type ParkGeometry } from '../../src/data/parks-geometry'
+import { DEFAULT_PARK, isHomer, windAlong, airOf } from '../../src/sim/physics/park'
+import type { Weather } from '../../src/sim/weather'
+import type { Player } from '../../src/sim/types'
+
+const batter = (power: number): Player => ({ ...generatePlayer(createRng(9), { level: 'MLB', position: '1B', mean: 50 }),
+  bat: { contact: 50, power, eye: 50, speed: 50, fielding: 50, arm: 50 }, batStyles: { s1: 'gap', s2: 'firstPitch', s3: 'calm' } })
+const pitcher = (): Player => ({ ...generatePlayer(createRng(8), { level: 'MLB', position: 'P', mean: 50 }),
+  pitch: { velocity: 50, stuff: 50, movement: 50, control: 50, command: 50, stamina: 50 }, pitchStyles: { s1: 'command', s2: 'cat', s3: 'calculated' } })
+const dome: Weather = { tempC: 22, windOut: 0, rain: false, indoor: true }
+const open = (tempC: number, windOut: number): Weather => ({ tempC, windOut, rain: false, indoor: false })
+const ctx = (park: ParkGeometry, weather: Weather, power = 50): PaContext => ({ batter: batter(power), pitcher: pitcher(), defenseFielding: 50, weather,
+  clutch: false, timesFaced: 1, guessTarget: null, postseason: false, physics: true, park })
+const run = (c: PaContext, n: number, seed = 3): PaResult[] => { const r = createRng(seed); return Array.from({ length: n }, () => resolvePa(c, r)) }
+const hrRate = (c: PaContext, n = 40000) => run(c, n).filter(r => r.outcome === 'HR').length / n
+
+describe('구장 판정(M3)', () => {
+  it('타구 방향별 담장: 같은 타구가 짧은 쪽은 넘고 깊은 쪽은 못 넘는다', () => {
+    const park = MLB_PARKS.BOS   // 좌측 담장이 매우 높고(몬스터) 중앙은 깊다
+    expect(isHomer({ ev: 100, la: 28, sa: 85 }, dome, park)).toBe(true)     // 우측 폴: 짧다
+    expect(isHomer({ ev: 85, la: 28, sa: 45 }, dome, park)).toBe(false)     // 약한 타구
+    expect(isHomer({ ev: 110, la: 3, sa: 85 }, dome, park)).toBe(false)     // 낮은 타구
+  })
+  it('담장 높이: 높은 담장은 낮게 넘어가는 타구를 막는다', () => {
+    const low: ParkGeometry = { ...DEFAULT_PARK, height: DEFAULT_PARK.height.map(() => 8) }, tall: ParkGeometry = { ...DEFAULT_PARK, height: DEFAULT_PARK.height.map(() => 37) }
+    const b = { ev: 98, la: 24, sa: 20 }
+    expect(isHomer(b, dome, low) || !isHomer(b, dome, tall)).toBe(true)
+    let lo = 0, hi = 0
+    for (let ev = 90; ev <= 112; ev += 2) for (let la = 15; la <= 40; la += 2) { if (isHomer({ ev, la, sa: 30 }, dome, low)) lo++; if (isHomer({ ev, la, sa: 30 }, dome, tall)) hi++ }
+    expect(lo).toBeGreaterThan(hi)
+  })
+  it('날씨: 더울수록·순풍일수록·고지대일수록 멀리 간다', () => {
+    expect(airOf(open(32, 0), DEFAULT_PARK)).toBeLessThan(airOf(open(5, 0), DEFAULT_PARK))
+    expect(airOf(dome, MLB_PARKS.COL)).toBeLessThan(airOf(dome, MLB_PARKS.SEA))
+    expect(windAlong(open(20, 1), 45)).toBeGreaterThan(windAlong(open(20, 1), 10))
+    expect(windAlong(dome, 45)).toBe(0)
+  })
+  it('같은 선수들의 홈런율: 쿠어스(고지대)가 표준 구장보다 많다', () => {
+    const std = hrRate(ctx(DEFAULT_PARK, dome)), coors = hrRate(ctx({ ...DEFAULT_PARK, altitudeM: 1600 }, dome))
+    expect(std).toBeGreaterThan(0.01)
+    expect(coors).toBeGreaterThan(std * 1.05)
+  })
+  it('같은 구장에서 순풍·더위는 홈런이 늘고 역풍·추위는 준다', () => {
+    const base = hrRate(ctx(DEFAULT_PARK, open(22, 0)))
+    expect(hrRate(ctx(DEFAULT_PARK, open(22, 1)))).toBeGreaterThan(base)
+    expect(hrRate(ctx(DEFAULT_PARK, open(22, -1)))).toBeLessThan(base)
+    expect(hrRate(ctx(DEFAULT_PARK, open(34, 0)))).toBeGreaterThan(hrRate(ctx(DEFAULT_PARK, open(6, 0))))
+  })
+  it('담장이 짧은 구장은 홈런이 늘고 깊은 구장은 준다', () => {
+    const shift = (d: number): ParkGeometry => ({ ...DEFAULT_PARK, dist: DEFAULT_PARK.dist.map(x => x + d) })
+    expect(hrRate(ctx(shift(-20), dome))).toBeGreaterThan(hrRate(ctx(shift(0), dome)))
+    expect(hrRate(ctx(shift(20), dome))).toBeLessThan(hrRate(ctx(shift(0), dome)))
+  })
+  it('파워가 높은 타자가 홈런을 더 친다', () => {
+    expect(hrRate(ctx(DEFAULT_PARK, dome, 80), 20000)).toBeGreaterThan(hrRate(ctx(DEFAULT_PARK, dome, 30), 20000) * 1.5)
+  })
+  it('홈런은 외야 구역의 공중 타구이고 비거리가 담장을 넘는다', () => {
+    for (const r of run(ctx(DEFAULT_PARK, dome, 70), 20000).filter(r => r.outcome === 'HR')) {
+      expect(r.ball!.la).toBeGreaterThanOrEqual(8); expect(r.ball!.dist!).toBeGreaterThan(300)
+    }
+  })
+  it('같은 시드 같은 결과', () => {
+    expect(run(ctx(DEFAULT_PARK, open(20, 0.4)), 500, 11)).toEqual(run(ctx(DEFAULT_PARK, open(20, 0.4)), 500, 11))
+  })
+})

@@ -9,7 +9,7 @@ import type { BattedBallType, Quality } from '../types'
 import type { Zone } from '../zones'
 
 /** 타구 속도(mph), 발사각(도, 위가 +), 좌우각(도, 좌측 파울 라인 0° … 우측 파울 라인 90°, 구장 담장 각도와 같은 기준) */
-export type Ball = { ev: number; la: number; sa: number }
+export type Ball = { ev: number; la: number; sa: number; dist?: number }   // dist: 실제 날씨·구장에서의 비거리(피트, 공중에 뜬 타구만)
 
 /** 질별 타구 속도 분포(평균, 표준편차, 하한, 상한) */
 const EV_BAND: Record<Quality, { mean: number; sd: number; lo: number; hi: number }> = {
@@ -43,14 +43,12 @@ const trunc = (rng: Rng, mean: number, sd: number, lo: number, hi: number): numb
 
 /**
  * 한 타구의 연속값을 뽑는다. power는 타자 파워(보정 후)이고 속도를 위로 조금 민다.
- * hr이면 담장을 넘길 만한 강한 뜬공 쪽으로 조건을 건다(M3에서 비행으로 다시 판정한다).
  */
-export function drawBall(rng: Rng, type: BattedBallType, quality: Quality, zone: Zone, power: number, hr = false): Ball {
+export function drawBall(rng: Rng, type: BattedBallType, quality: Quality, zone: Zone, power: number): Ball {
   const e = EV_BAND[quality], l = LA_BAND[type]
   const shift = clamp((power - 50) * 0.06, -3, 3) + EV_TYPE[type]
-  let ev = trunc(rng, e.mean + shift, e.sd, e.lo + Math.min(0, EV_TYPE[type]), e.hi + Math.max(0, shift))
-  let la = trunc(rng, l.mean, l.sd, l.lo, l.hi)
-  if (hr) { ev = Math.max(ev, 95 + rng.next() * 6); la = clamp(la, 22, 38) }
+  const ev = trunc(rng, e.mean + shift, e.sd, e.lo + Math.min(0, EV_TYPE[type]), e.hi + Math.max(0, shift))
+  const la = trunc(rng, l.mean, l.sd, l.lo, l.hi)
   const sa = trunc(rng, ZONE_ANGLE[zone], ZONE_SD[zone], 0, 90)
   return { ev: Math.round(ev * 10) / 10, la: Math.round(la * 10) / 10, sa: Math.round(sa * 10) / 10 }
 }
