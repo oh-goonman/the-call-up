@@ -41,16 +41,17 @@ export const FIELD = {
   floor: 0.01, cap: 0.985,
 }
 
-const RAD = Math.PI / 180, FT_PER_MPH = 1.4667
-const sig = (x: number) => 1 / (1 + Math.exp(-x))
-const xy = (sa: number, d: number): [number, number] => { const t = (sa - 45) * RAD; return [d * Math.sin(t), d * Math.cos(t)] }
-const dist = (a: [number, number], b: [number, number]) => Math.hypot(a[0] - b[0], a[1] - b[1])
+export const FT_PER_MPH = 1.4667
+const RAD = Math.PI / 180
+export const sig = (x: number) => 1 / (1 + Math.exp(-x))
+export const xy = (sa: number, d: number): [number, number] => { const t = (sa - 45) * RAD; return [d * Math.sin(t), d * Math.cos(t)] }
+export const dist = (a: [number, number], b: [number, number]) => Math.hypot(a[0] - b[0], a[1] - b[1])
 const FIRST = xy(90, 90)
-const speedOf = (m: Man) => FIELD.v0 + FIELD.vPer * (m.speed - 50)
-const reactOf = (m: Man) => clamp(FIELD.react - FIELD.reactPer * (m.fielding - 50), 0.2, 0.5)
+export const speedOf = (m: Man) => FIELD.v0 + FIELD.vPer * (m.speed - 50)
+export const reactOf = (m: Man) => clamp(FIELD.react - FIELD.reactPer * (m.fielding - 50), 0.2, 0.5)
 
 /** 공중 타구를 쫓는 실효 거리: 옆으로는 그대로, 뒤로는 멀리, 앞으로는 가깝게 센다 */
-function chase(from: [number, number], to: [number, number]): number {
+export function chase(from: [number, number], to: [number, number]): number {
   const fd = Math.hypot(from[0], from[1]) || 1, ux = from[0] / fd, uy = from[1] / fd
   const wx = to[0] - from[0], wy = to[1] - from[1], rad = wx * ux + wy * uy, lat = Math.abs(-wx * uy + wy * ux)
   return Math.hypot(lat, rad * (rad > 0 ? FIELD.back : FIELD.fwd))
@@ -102,7 +103,7 @@ export function outChance(ball: Ball, zone: Zone, men: Men, batterSpeed: number,
 
 const TYPES: BattedBallType[] = ['GB', 'LD', 'FB', 'PU'], QUALITIES: Quality[] = ['weak', 'medium', 'hard', 'barrel']
 const SAMPLES = 5000
-const AVG_MEN: Men = Object.fromEntries(Object.keys(ALIGN).map(p => [p, AVG_MAN]))
+export const AVG_MEN: Men = Object.fromEntries(Object.keys(ALIGN).map(p => [p, AVG_MAN]))
 /** 칸마다 물리 모델의 평균 안타율(phys)과 지금 값(칸 확률 × 구역 배수, target). 평균 야수·표준 구장·평균 날씨, 고정 시드 표본 */
 export function sampleCells(samples = SAMPLES): Record<string, { phys: number; target: number }> {
   const out: Record<string, { phys: number; target: number }> = {}

@@ -5,7 +5,10 @@ import { ELIGIBLE_SKILL, type BatterStyles, type BattedBallType, type FieldPosit
 import { BATTER_STYLES, DEFENSE_RUN, PITCHER_STYLES } from './styles'
 import type { GamePlan, PenRole } from './plan'
 import { expectedContact, expectedOut, resolvePa, styleMods } from './pa'
-import { withExpectedHr } from './physics/park'
+import { DEFAULT_PARK, withExpectedHr } from './physics/park'
+import { runnerAdvance, tagUp, type Advance } from './physics/running'
+import type { Men } from './physics/field'
+import { fenceAt } from '../data/parks-geometry'
 import type { Ball } from './physics/batted'
 import { fielderAt, KIND_OF, type Zone } from './zones'
 import { WOBA, WOBA_MILLI, xwoba } from './woba'
@@ -401,11 +404,23 @@ class GameSim {
     if (this.walkOff() && !this.gameOver) { this.gameOver = true; this.walkOffKind = this.homerPlay ? 'HR' : 'other' }
   }
 
+  /** 지금 수비 위치별 야수 능력(물리 엔진) */
+  physMen(): Men {
+    const f = this.h.f, men: Men = {}
+    f.order.forEach((p, i) => { const pos = f.positions[i]; if (pos !== 'DH' && pos !== 'C') men[pos] = { speed: p.bat.speed, arm: p.bat.arm, fielding: effectiveFielding(p, pos) } })
+    return men
+  }
+  /** 안타 때 앞 주자가 더 가는지(물리 엔진). 물리 타구가 없으면 undefined */
+  advancePhys(res: { ball?: Ball; zone?: Zone }, runner: Player, from: 1 | 2, to: 'third' | 'home'): Advance | undefined {
+    if (!res.ball || !res.zone || res.zone === 'C') return undefined
+    return runnerAdvance(res.ball, res.zone, this.physMen(), runner.bat.speed, fenceAt(this.input.park ?? DEFAULT_PARK, res.ball.sa).dist, from, to, defenseRun(runner)?.extraBase ?? 0)
+  }
   armOf(p: Player | undefined): number { return p ? this.level(p.bat.arm) - 50 : 0 }
   outfielder(): Player { const f = this.h.f; return f.order[f.positions.indexOf(pick(this.rng, ['LF', 'CF', 'RF'] as const))] }
   /** 안타 때의 추가 진루. 도박형만 잡혀 죽을 수 있다 */
-  extra(base: number, runner: Player, of: Player | undefined, to: 'third' | 'home' = 'home', zf = 1): 'go' | 'stay' | 'out' {
+  extra(base: number, runner: Player, of0: Player | undefined, to: 'third' | 'home' = 'home', zf = 1, pm?: Pick<Advance, 'go' | 'out'> & { who: FieldPosition }): 'go' | 'stay' | 'out' {
     const style = defenseRun(runner), rng = this.rng, line = this.bl(runner)
+    const of = pm ? this.playerAt(pm.who) ?? of0 : of0   // 물리 엔진: 공을 집어 던진 야수
     bump(line, 'xbo')
     const p = clamp(adv(base, runner) * zf + (style?.extraBase ?? 0) - this.armOf(of) * 0.004, 0, 0.98)
     const u = rng.next()
@@ -417,6 +432,12 @@ class GameSim {
       return 'out'
     }
     const go = (): 'go' => { bump(line, 'xb'); return 'go' }
+    if (pm) { // 물리 엔진: 송구 대 주력으로 구한 진루·송구 아웃 확률
+      const w = rng.next()
+      if (w < pm.go) return go()
+      if (w < pm.go + pm.out && !this.gameOver) return nailed()
+      return 'stay'
+    }
     // 뛰어도 외야수의 송구에 잡힐 수 있다
     if (u < p) return !this.gameOver && rng.next() < clamp(0.015 + this.armOf(of) * 0.001, 0, 0.06) ? nailed() : go()
     if (!style?.thrownOut || this.gameOver) return 'stay'
@@ -795,7 +816,7 @@ class GameSim {
         if (r3) score(r3, batter)
         if (r2) score(r2, batter)
         if (r1) {
-          const go = hitAndRun ? 'go' : this.extra(0.45, r1, handler, 'home', this.advZone(res.zone, 'double'))
+          const go = hitAndRun ? 'go' : this.extra(0.45, r1, handler, 'home', this.advZone(res.zone, 'double'), this.advancePhys(res, r1, 1, 'home'))
           if (go === 'go') score(r1, batter); else if (go === 'stay') bases[2] = r1; else this.recordOut()
         }
         bases[1] = batter
@@ -809,11 +830,11 @@ class GameSim {
         const zf = this.advZone(res.zone, 'single') // 공을 잡아 던지는 야수는 그 구역을 맡은 야수
         if (r3) score(r3, batter)
         if (r2) {
-          const go = this.extra(0.62, r2, handler, 'home', zf)
+          const go = this.extra(0.62, r2, handler, 'home', zf, this.advancePhys(res, r2, 2, 'home'))
           if (go === 'go') score(r2, batter); else if (go === 'stay') bases[2] = r2; else this.recordOut()
         }
         if (r1 && this.h.outs < 3) { // 앞 주자가 세 번째 아웃이면 끝
-          const go = bases[2] ? 'stay' : hitAndRun ? 'go' : this.extra(0.3, r1, handler, 'third', zf)
+          const go = bases[2] ? 'stay' : hitAndRun ? 'go' : this.extra(0.3, r1, handler, 'third', zf, this.advancePhys(res, r1, 1, 'third'))
           if (go === 'go') bases[2] = r1; else if (go === 'stay') bases[1] = r1; else this.recordOut()
         }
         bases[0] = batter
@@ -832,8 +853,10 @@ class GameSim {
       }
       case 'OUT': {
         const before = this.h.outs
+        const catcher = at && res.ball && res.ball.la >= 8 ? this.physMen()[at as Exclude<FieldPosition, 'C'>] : undefined   // 물리 엔진: 잡은 야수의 송구 대 주자(태그업)
         if (res.bbType === 'FB' && bases[2] && before < 2 &&
-          rng.next() < clamp((0.7 + (bases[2].bat.speed - 50) * 0.004 - this.armOf(handler) * 0.005) * (b3?.sacFly ?? 1), 0, 0.98)) {
+          rng.next() < (catcher ? clamp(tagUp(res.ball!, catcher, bases[2].bat.speed, 'home') * (b3?.sacFly ?? 1), 0, 0.99)
+            : clamp((0.7 + (bases[2].bat.speed - 50) * 0.004 - this.armOf(handler) * 0.005) * (b3?.sacFly ?? 1), 0, 0.98))) {
           line.sf++; this.recordOut(); this.creditOut(res.bbType, handler, at)
           const r3 = bases[2]; bases[2] = null
           score(r3, batter)
@@ -861,7 +884,7 @@ class GameSim {
         }
         // 뜬공 태그업: 2루 주자 3루 진루
         if (this.h.outs < 3 && res.bbType === 'FB' && bases[1] && !bases[2]) {
-          const go = this.extra(0.3, bases[1], handler, 'third')
+          const go = this.extra(0.3, bases[1], handler, 'third', 1, catcher ? { go: tagUp(res.ball!, catcher, bases[1].bat.speed, 'third'), out: 0, who: at as FieldPosition } : undefined)
           if (go === 'go') bases[2] = bases[1]
           if (go !== 'stay') bases[1] = null
           if (go === 'out') this.recordOut()
@@ -925,14 +948,15 @@ class GameSim {
       if (risp) { bump(l, 'rab', ab); bump(l, 'rh', h) }
       if (lefty) { bump(l, 'lab', ab); bump(l, 'lh', h) }
     }
+    const xe = res.bbType && res.quality ? this.expected(paCtx, res) : undefined   // 인플레이 타구의 기대 결과(기록과 기대 wOBA가 함께 쓴다)
     if (logging) {
-      const x = res.bbType && res.quality ? this.expected(paCtx, res) : undefined
+      const x = xe
       this.paLog.push({ bs, df, sl: idx + 1, en: entry, ps: b.positions[idx], sp: f.used[0]?.p.id === f.pitcher.id, batterId: batter.id, pitcherId: f.pitcher.id, o: outcome === 'E' ? 'OUT' : outcome, ...(res.bbType && { bt: res.bbType }), ...(res.quality && { q: res.quality }), ...(res.zone && { z: res.zone, dr: res.dir }), ...(x && { x }), risp, on: onBase, rbi: line.rbi - rbi0,
         ...(outcome === 'E' ? { fx: 'E' as const } : line.sf > sf0 ? { fx: 'SF' as const } : (line.gidp ?? 0) > gdp0 ? { fx: 'DP' as const } : {}), ...(at && res.bbType && outcome !== 'HR' && { fp: at }), ...(res.ball && { bl: [res.ball.ev, res.ball.la, res.ball.sa, res.ball.dist ?? 0] as [number, number, number, number] }) })
     }
     bump(pline, 'dfs', paCtx.defenseFielding - 50)
     if (res.bbType && res.quality) { // 타구 질로 본 기대 wOBA와 실제 wOBA(실책은 아웃과 같다). 선수 평가에서 운을 가려낼 때 쓴다
-      const xv = xwoba(this.expected(paCtx, res)), av = WOBA[outcome] ?? 0
+      const xv = xwoba(xe!), av = WOBA[outcome] ?? 0
       for (const l of [line, pline]) { bump(l, 'xw', Math.round(xv * WOBA_MILLI)); bump(l, 'ww', Math.round(av * WOBA_MILLI)); bump(l, 'xn') }
     }
     this.injuries(batter, idx, res.pitches, rec && { types: rec.reduce<HurtEvent['types']>((a, x) => { a[x.type] = (a[x.type] ?? 0) + 1; return a }, {}), swings: rec.filter(x => x.kind === 'S' || x.kind === 'F' || x.kind === 'X').length, fouls: rec.filter(x => x.kind === 'F').length, hbp: res.outcome === 'HBP' })

@@ -40,9 +40,13 @@ export const landingDist = (range: number, zone: Zone): number => Math.round(can
 /** 기대 홈런 계산에 쓰는 평균 날씨(21°C, 무풍) */
 export const AVERAGE_DAY: Weather = { tempC: 21, windOut: 0, rain: false, indoor: false }
 const PARK_LIST = Object.values(MLB_PARKS)
+const MIN_FENCE = Math.min(...PARK_LIST.flatMap(p => p.dist)) - 5
+const MAX_RHO = Math.min(...PARK_LIST.map(p => airDensityRatio(21, p.altitudeM))) - 0.01   // 공기가 가장 옅은 구장(가장 멀리 간다)
 /** 이 타구(실제 속도·발사각·좌우각)가 메이저 30개 구장 가운데 평균 날씨에서 담장을 넘는 비율. 타구의 질을 구장·날씨 운과 떼어 보는 기대 홈런이다 */
 export function expectedHr(b: Ball, zone: Zone): number {
   if (!canHomer(zone) || b.la < 8 || b.ev < 75) return 0
+  // 가장 짧은 담장보다 못 가는 타구는 어느 구장에서도 홈런이 아니다(30곳을 다 계산하지 않는다)
+  if (flightOf(b.ev, b.la, MAX_RHO, 0).range < MIN_FENCE) return 0
   let n = 0
   for (const p of PARK_LIST) if (isHomer(b, AVERAGE_DAY, p)) n++
   return n / PARK_LIST.length

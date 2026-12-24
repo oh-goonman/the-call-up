@@ -62,10 +62,10 @@ export const WIND_LAYERS = [-15, 0, 15] as const
 const NEV = (EV_GRID.max - EV_GRID.min) / EV_GRID.step + 1, NLA = (LA_GRID.max - LA_GRID.min) / LA_GRID.step + 1
 const NV = 3 + DIST_SAMPLES.length   // range, hang, apex, heights…
 
-const layers = new Map<string, Float32Array>()
+const layers: (Float32Array | undefined)[] = []
 function layer(ri: number, wi: number): Float32Array {
-  const key = `${ri}:${wi}`
-  let t = layers.get(key)
+  const key = ri * WIND_LAYERS.length + wi
+  let t = layers[key]
   if (!t) {
     t = new Float32Array(NEV * NLA * NV)
     for (let i = 0; i < NEV; i++) for (let j = 0; j < NLA; j++) {
@@ -74,7 +74,7 @@ function layer(ri: number, wi: number): Float32Array {
       t[o] = r.range; t[o + 1] = r.hang; t[o + 2] = r.apex
       for (let k = 0; k < DIST_SAMPLES.length; k++) t[o + 3 + k] = r.heights[k]
     }
-    layers.set(key, t)
+    layers[key] = t
   }
   return t
 }
