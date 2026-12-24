@@ -887,9 +887,10 @@ class GameSim {
     this.faced.set(key, timesFaced)
     const fielders: Partial<Record<FieldPosition, number>> = {}
     f.order.forEach((p, i) => { const pos = f.positions[i]; if (pos !== 'DH') fielders[pos as FieldPosition] = effectiveFielding(p, pos) })
-    const defense = Object.values(fielders) as number[]
+    const defense = Object.values(fielders) as number[], fielderStats: Partial<Record<FieldPosition, { speed: number; arm: number }>> = {}
+    f.order.forEach((p, i) => { const pos = f.positions[i]; if (pos !== 'DH') fielderStats[pos as FieldPosition] = { speed: p.bat.speed, arm: p.bat.arm } })
     const paCtx = {
-      batter, pitcher: f.pitcher, defenseFielding: defense.reduce((a, x) => a + x, 0) / defense.length, fielders,
+      batter, pitcher: f.pitcher, defenseFielding: defense.reduce((a, x) => a + x, 0) / defense.length, fielders, fielderStats,
       weather: input.weather, clutch, timesFaced, guessTarget: this.guess.get(batter.id) ?? null, postseason: input.postseason, env: input.env, physics: input.physics, park: input.park,
       batterBoost: (input.boost?.id === batter.id ? input.boost.amount : 0) + (clutch ? pressureDelta(input.pressure?.[batter.id]) : 0),
       pitcherBoost: (input.boost?.id === f.pitcher.id ? input.boost.amount : 0) - this.tired(f) - this.worn(f.pitcher) + (clutch ? pressureDelta(input.pressure?.[f.pitcher.id]) : 0),

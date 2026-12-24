@@ -416,7 +416,7 @@ test('부상 대체로 올라가면 프런트 통보와 승격 이벤트가 남�
 })
 
 test('9월 확장 로스터로 올라가면 마이너 계약이 메이저 계약이 된다', async () => {
-  const w = newWorld(1)
+  const w = newWorld(2)
   if (w.me.level !== 'AAA') moveMe(w, 'AAA')
   star(w, w.me.playerId)
   w.status[w.me.playerId].contract = { salaryK: 50, yearsLeft: 6, minor: true }

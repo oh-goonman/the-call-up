@@ -1,0 +1,134 @@
+/**
+ * 수비 물리 1단계(설계: docs/design/physics-fielding.md): 인플레이 타구(홈런 제외)가 아웃이 되는지를 야수가 닿는지로 정한다.
+ * 공중 타구는 낙하 지점·체공 시간, 땅볼은 타구 경로와 1루 송구 대 타자 주력으로 계산한다. 장타·주루는 여기서 다루지 않는다.
+ * 칸(종류, 질)마다 평균 안타율이 지금 값과 같도록 정규화한다(FIELD_K). 그래서 리그 평균은 그대로이고 타구·야수마다 달라진다.
+ */
+import { fenceAt } from '../../data/parks-geometry'
+import { clamp } from '../../util'
+import { HIT_TABLE } from '../league'
+import { createRng } from '../rng'
+import type { BattedBallType, FieldPosition, Quality } from '../types'
+import { canHomer, DEFAULT_PARK, isHomer, AVERAGE_DAY } from './park'
+import { KIND_OF, pickDir, pickZone, ZONE_FIELDERS, zoneMods, type Zone } from '../zones'
+import { drawBall, type Ball } from './batted'
+import { flightOf, type Flight } from './flight'
+
+export type Man = { speed: number; fielding: number; arm: number }
+export type Men = Partial<Record<FieldPosition, Man>>
+export const AVG_MAN: Man = { speed: 50, fielding: 50, arm: 50 }
+
+/** 표준 정렬: 좌우각(도, 좌측 파울 라인 0~우측 90)과 홈에서의 거리(피트) */
+export const ALIGN: Record<Exclude<FieldPosition, 'C'>, { sa: number; d: number }> = {
+  '1B': { sa: 78, d: 105 }, '2B': { sa: 62, d: 135 }, SS: { sa: 28, d: 135 }, '3B': { sa: 12, d: 105 },
+  LF: { sa: 22, d: 290 }, CF: { sa: 45, d: 320 }, RF: { sa: 68, d: 290 },
+}
+/** 보정 상수 */
+export const FIELD = {
+  v0: 22, vPer: 0.04,              // 야수 속도 ft/s (주력 50 기준, 점당)
+  react: 0.5, reactPer: 0.003,      // 출발이 늦는 시간(초, 수비력 50 기준, 점당 줄어듦)
+  reach: 4,                          // 몸을 던지거나 뛰어올라 더 닿는 거리(피트)
+  sigma: 6,                          // 도달 여유의 흐릿함(피트)
+  gbSlow: 0.75,                      // 땅볼의 평균 속도 / 타구 속도
+  throwBase: 0.9, throwPer: 0.003,  // 글러브에서 손을 떠나는 시간(초, 수비력 50 기준, 점당 줄어듦)
+  armBase: 70, armPer: 0.4,          // 송구 속도 mph(어깨 50 기준, 점당)
+  runner: 4.0, runnerPer: 0.012,    // 타자의 1루 도달 시간(초, 주력 50 기준, 점당 줄어듦)
+  runnerSigma: 0.3,                  // 송구 경쟁의 흐릿함(초)
+  overHead: 14,                      // 내야를 넘는 타구가 이 높이(피트) 위로 지나면 못 잡는다
+  wallFactor: 0.35,                  // 담장에 맞는 타구를 잡을 확률 배수
+  back: 2, fwd: 0.6,               // 공중 타구에서 뒤로(홈에서 멀어지는 쪽) 달리면 느리고(거리 배수) 앞으로 달리면 빠르다
+  gbReact: 0.5, gbSigma: 6,          // 땅볼 전용: 반응 시간과 흐릿함
+  hitScale: 1.02,                    // 리그 평균 BABIP를 옛 엔진에 맞추는 마지막 보정(시즌 측정)
+  floor: 0.01, cap: 0.985,
+}
+
+const RAD = Math.PI / 180, FT_PER_MPH = 1.4667
+const sig = (x: number) => 1 / (1 + Math.exp(-x))
+const xy = (sa: number, d: number): [number, number] => { const t = (sa - 45) * RAD; return [d * Math.sin(t), d * Math.cos(t)] }
+const dist = (a: [number, number], b: [number, number]) => Math.hypot(a[0] - b[0], a[1] - b[1])
+const FIRST = xy(90, 90)
+const speedOf = (m: Man) => FIELD.v0 + FIELD.vPer * (m.speed - 50)
+const reactOf = (m: Man) => clamp(FIELD.react - FIELD.reactPer * (m.fielding - 50), 0.2, 0.5)
+
+/** 공중 타구를 쫓는 실효 거리: 옆으로는 그대로, 뒤로는 멀리, 앞으로는 가깝게 센다 */
+function chase(from: [number, number], to: [number, number]): number {
+  const fd = Math.hypot(from[0], from[1]) || 1, ux = from[0] / fd, uy = from[1] / fd
+  const wx = to[0] - from[0], wy = to[1] - from[1], rad = wx * ux + wy * uy, lat = Math.abs(-wx * uy + wy * ux)
+  return Math.hypot(lat, rad * (rad > 0 ? FIELD.back : FIELD.fwd))
+}
+
+function airOut(m: Man, from: [number, number], ball: Ball, f: Flight, zone: Zone, wall: number): number {
+  const kind = KIND_OF[zone], infield = kind === 'in' || kind === 'ifgap' || kind === 'ifline'
+  let d: number, T: number, k = 1
+  if (infield) {
+    if (f.range <= 165) { d = f.range; T = f.hang } else {
+      if (f.height(125) > FIELD.overHead) return FIELD.floor   // 내야수 머리 위로 넘어간다
+      d = 125; T = f.hang * (125 / f.range)
+    }
+  } else if (f.range >= wall) { d = wall; T = f.hang * (wall / f.range); k = FIELD.wallFactor }
+  else { d = f.range; T = f.hang }
+  const margin = speedOf(m) * (T - reactOf(m)) + FIELD.reach - chase(from, xy(ball.sa, d))
+  return k * sig(margin / FIELD.sigma)
+}
+
+function groundOut(m: Man, from: [number, number], ball: Ball, batterSpeed: number): number {
+  const vb = Math.max(35, (ball.ev0 ?? ball.ev) * FT_PER_MPH * FIELD.gbSlow), v = speedOf(m), re = reactOf(m) - FIELD.react + FIELD.gbReact
+  let best = -1e9, bestR = 60, first = -1
+  for (let r = 40; r <= 180; r += 5) {
+    const margin = v * (r / vb - re) + FIELD.reach - dist(from, xy(ball.sa, r))
+    if (margin > best) { best = margin; bestR = r }
+    if (first < 0 && margin >= 0) first = r
+  }
+  const r = first > 0 ? first : bestR, reach = sig(best / FIELD.gbSigma)
+  const P = xy(ball.sa, r), arm = (FIELD.armBase + FIELD.armPer * (m.arm - 50)) * FT_PER_MPH
+  const tFielded = r / vb + clamp(FIELD.throwBase - FIELD.throwPer * (m.fielding - 50), 0.35, 0.8) + dist(P, FIRST) / arm
+  const tRunner = FIELD.runner - FIELD.runnerPer * (batterSpeed - 50)
+  return reach * sig((tRunner - tFielded) / FIELD.runnerSigma)
+}
+
+/** 그 구역을 맡은 야수(들)가 이 타구를 아웃으로 만들 확률. 포수 앞 구역은 계산하지 않는다(null) */
+export function outChance(ball: Ball, zone: Zone, men: Men, batterSpeed: number, wall: number): number | null {
+  if (zone === 'C') return null
+  let best = 0
+  const f = ball.la >= 8 ? (ball.flight0 ?? flightOf(ball.ev0 ?? ball.ev, ball.la, 1, 0)) : null
+  // 공중 타구는 가장 잘 닿는 야수가 잡는다(내야 뜬공을 외야수가 받는 일도 있다). 땅볼은 그 구역을 맡은 야수
+  const who = (f ? Object.keys(ALIGN) : ZONE_FIELDERS[zone]) as FieldPosition[]
+  for (const pos of who) {
+    if (pos === 'C') continue
+    const m = men[pos] ?? AVG_MAN, a = ALIGN[pos], from = xy(a.sa, a.d)
+    best = Math.max(best, f ? airOut(m, from, ball, f, zone, wall) : groundOut(m, from, ball, batterSpeed))
+  }
+  return clamp(best, FIELD.floor, FIELD.cap)
+}
+
+const TYPES: BattedBallType[] = ['GB', 'LD', 'FB', 'PU'], QUALITIES: Quality[] = ['weak', 'medium', 'hard', 'barrel']
+const SAMPLES = 5000
+const AVG_MEN: Men = Object.fromEntries(Object.keys(ALIGN).map(p => [p, AVG_MAN]))
+/** 칸마다 물리 모델의 평균 안타율(phys)과 지금 값(칸 확률 × 구역 배수, target). 평균 야수·표준 구장·평균 날씨, 고정 시드 표본 */
+export function sampleCells(samples = SAMPLES): Record<string, { phys: number; target: number }> {
+  const out: Record<string, { phys: number; target: number }> = {}
+  for (const t of TYPES) for (const q of QUALITIES) {
+    const rng = createRng(0x7f1e + TYPES.indexOf(t) * 11 + QUALITIES.indexOf(q))
+    let phys = 0, target = 0, n = 0
+    for (let i = 0; i < samples; i++) {
+      const zone = pickZone(t, pickDir(0.4, 0, rng), false, 50, rng), ball = drawBall(rng, t, q, zone, 50)
+      ball.ev0 = ball.ev
+      if (zone === 'C') continue
+      if (ball.la >= 8) ball.flight0 = flightOf(ball.ev, ball.la, 1, 0)
+      const wall = fenceAt(DEFAULT_PARK, ball.sa).dist
+      if (canHomer(zone) && isHomer(ball, AVERAGE_DAY, DEFAULT_PARK)) continue   // 홈런은 안타 판정에 오지 않는다
+      phys += 1 - outChance(ball, zone, AVG_MEN, 50, wall)!
+      target += HIT_TABLE[t][q].hit * zoneMods(t, zone).hit
+      n++
+    }
+    out[`${t}${q}`] = { phys: phys / n, target: target / n }
+  }
+  return out
+}
+/** 칸마다 평균 안타율을 지금 값에 맞추는 배수 */
+export const FIELD_K: Record<string, number> = Object.fromEntries(Object.entries(sampleCells()).map(([k, v]) => [k, v.phys > 0 ? v.target / v.phys : 1]))
+
+/** 안타 확률(홈런 제외, 장타 여부와 무관): 못 잡을 확률 × 칸 정규화. 포수 앞 구역은 null */
+export function fieldHit(type: BattedBallType, quality: Quality, ball: Ball, zone: Zone, men: Men, batterSpeed: number, wall: number): number | null {
+  const o = outChance(ball, zone, men, batterSpeed, wall)
+  return o === null ? null : clamp((1 - o) * FIELD_K[`${type}${quality}`] * FIELD.hitScale, 0, FIELD.cap)
+}

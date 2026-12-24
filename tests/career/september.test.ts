@@ -66,7 +66,7 @@ test('40인이 꽉 차도 콜업이 내 선수를 40인에서 빼지 않는다',
 })
 
 test('9월 첫날에 콜업 소식이 남고, 저장을 다시 읽어도 시즌 끝에 26명이 된다', async () => {
-  const w = newWorld(1)
+  const w = newWorld(2)
   const id = starInAAA(w)
   w.dayIndex = w.schedule.findIndex(d => d.month === SEPTEMBER)
   const { events } = await stepDay(w, { kind: 'rest' }, ruleDecisions, { fast: true })

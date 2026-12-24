@@ -8,7 +8,9 @@ import { hrMultiplier, type Weather } from './weather'
 import { NEUTRAL, type Env } from './env'
 import { rngFromState } from './rng'
 import { drawBall, type Ball } from './physics/batted'
-import { hitMod, longMod } from './physics/hit-surface'
+import { longMod } from './physics/hit-surface'
+import { AVG_MAN, ALIGN, fieldHit, type Men } from './physics/field'
+import { fenceAt } from '../data/parks-geometry'
 import { canHomer, carryShift, DEFAULT_PARK, flightIn, isHomer, landingDist } from './physics/park'
 import type { ParkGeometry } from '../data/parks-geometry'
 
@@ -20,6 +22,7 @@ export type PaContext = {
   env?: Env   // 리그 환경(레벨·시즌·구장). 없으면 중립
   batterBoost?: number; pitcherBoost?: number   // 큰경기형: 그 선수의 능력치 가산
   fielders?: Partial<Record<FieldPosition, number>>   // 지금 수비 위치별 야수의 수비력. 없으면 defenseFielding(팀 평균)을 쓴다
+  fielderStats?: Partial<Record<FieldPosition, { speed: number; arm: number }>>   // 야수의 주력·어깨(물리 엔진의 수비 판정). 없으면 50
   physics?: boolean   // 물리 엔진 병행 옵션: 타구마다 속도·발사각·좌우각을 뽑고, 홈런은 비행이 담장을 넘는지로 판정한다
   park?: ParkGeometry // 물리 엔진의 홈 구장 윤곽. 없으면 표준형
 }
@@ -100,21 +103,29 @@ function zoneDefense(ctx: PaContext, zone: Zone): number {
 
 export type ContactLoc = { typeMult: Record<BattedBallType, number>; qualityMult: Record<Quality, number>; lat?: number; lefty?: boolean }   // lat: 공이 지나간 칸의 몸쪽(+1)·바깥쪽(−1) 정도, lefty: 왼쪽 타석에 섰는가
 /** 타구(종류·질)가 정해진 뒤의 결과 확률: 홈런, 안타(홈런 제외), 안타 가운데 장타, 장타 가운데 3루타. 구장·날씨·수비·컨택·주력이 들어 있다 */
-function contactOdds(ctx: PaContext, ms: ReturnType<typeof styleMods>, bbType: BattedBallType, quality: Quality, zm?: { hit: number; xbh: number; tri?: number }, defense = ctx.defenseFielding, surf?: { ball: Ball; zone: Zone }): { hr: number; hit: number; xbh: number; triple: number } {
+const AVG_MEN: Men = Object.fromEntries(Object.keys(ALIGN).map(p => [p, AVG_MAN]))
+/** 지금 수비 위치의 야수 능력(수비력은 위치별 값, 없으면 팀 평균) */
+function menOf(ctx: PaContext): Men {
+  return Object.fromEntries(Object.keys(ALIGN).map(p => { const pos = p as FieldPosition; return [pos, { speed: ctx.fielderStats?.[pos]?.speed ?? 50, arm: ctx.fielderStats?.[pos]?.arm ?? 50, fielding: ctx.fielders?.[pos] ?? ctx.defenseFielding }] }))
+}
+function contactOdds(ctx: PaContext, ms: ReturnType<typeof styleMods>, bbType: BattedBallType, quality: Quality, zm?: { hit: number; xbh: number; tri?: number }, defense = ctx.defenseFielding, surf?: { ball: Ball; zone: Zone }, avg = false): { hr: number; hit: number; xbh: number; triple: number } {
   const { mult, batterDelta } = ms
   const env = ctx.env ?? NEUTRAL
   const bat = (k: BatRating) => ctx.batter.bat[k] + batterDelta
   const longBall = Math.exp((bat('power') - 50) / 45)
   const cell = HIT_TABLE[bbType][quality]
-  const hm = surf ? hitMod(bbType, quality, surf.ball) : 1, lm = surf ? longMod(bbType, quality, surf.zone, surf.ball) : 1   // 물리 엔진: 타구 속도·발사각·비거리에 따른 변조(칸 평균 1)
-  let hit = cell.hit * hm * (zm?.hit ?? 1) * (1 - 0.003 * (defense - 50)) * (1 + 0.0032 * (bat('contact') - 50)) * mult('hit') * env.hit
-  if (bbType === 'GB' && (quality === 'weak' || quality === 'medium')) hit += (bat('speed') - 50) * 0.002 // 내야 안타
+  const lm = surf ? longMod(bbType, quality, surf.zone, surf.ball) : 1   // 물리 엔진: 비거리에 따른 장타 변조(칸 평균 1)
+  // 물리 엔진: 안타 여부는 야수가 그 타구에 닿는지로 정한다(포수 앞 구역은 옛 방식). 구역 안타 배수·수비력 배수·내야 안타 보정은 이 안에 들어 있다
+  const phys = surf ? fieldHit(bbType, quality, surf.ball, surf.zone, avg ? AVG_MEN : menOf(ctx), bat('speed'), fenceAt(ctx.park ?? DEFAULT_PARK, surf.ball.sa).dist) : null
+  let hit = phys !== null ? phys * (1 + 0.0032 * (bat('contact') - 50)) * mult('hit') * env.hit
+    : cell.hit * (zm?.hit ?? 1) * (1 - 0.003 * (defense - 50)) * (1 + 0.0032 * (bat('contact') - 50)) * mult('hit') * env.hit
+  if (phys === null && bbType === 'GB' && (quality === 'weak' || quality === 'medium')) hit += (bat('speed') - 50) * 0.002 // 내야 안타
   return { hr: cell.hr * longBall * hrMultiplier(ctx.weather) * mult('hr') * env.hr, hit, xbh: Math.min(1, cell.xbh * lm * (zm?.xbh ?? 1) * env.xbh), triple: Math.min(0.5, cell.triple * (zm?.tri ?? 1)) }
 }
 
 /** 평균 수비력(50)의 야수가 그 구역에서 처리했을 때 아웃이 될 확률(홈런 제외, 실책 전). 야수의 처리 성적을 기대 아웃과 견줄 때 쓴다 */
 export function expectedOut(ctx: PaContext, ms: ReturnType<typeof styleMods>, bbType: BattedBallType, quality: Quality, zone: Zone, ball?: Ball): number {
-  return 1 - Math.min(1, Math.max(0, contactOdds(ctx, ms, bbType, quality, zoneMods(bbType, zone), 50, ball && { ball, zone }).hit))
+  return 1 - Math.min(1, Math.max(0, contactOdds(ctx, ms, bbType, quality, zoneMods(bbType, zone), 50, ball && { ball, zone }, true).hit))
 }
 
 /** 타구 하나의 기대 결과: [홈런, 1루타, 2루타, 3루타] 확률. 나머지는 아웃 */
@@ -151,7 +162,7 @@ export function resolveContact(ctx: PaContext, ms: ReturnType<typeof styleMods>,
   const dir = pickDir(ctx.batter.dist.pull, loc?.lat ?? 0, rng), zone = pickZone(bbType, dir, lefty, bat('contact'), rng)
   // 물리 엔진: 범주 안에서 타구값을 먼저 뽑는다(난수는 경기 흐름에서 갈라 낸 것). 안타·장타 확률의 변조에는 환경 가감 전의 값(ev0)을 쓴다
   const park = ctx.park ?? DEFAULT_PARK, ball = ctx.physics ? drawBall(rngFromState(rng.getState() ^ 0x9e3779b9), bbType, quality, zone, bat('power')) : undefined
-  if (ball) { ball.ev0 = ball.ev; if (ball.la >= 8) ball.range0 = flightIn(ball, ctx.weather, park).range }
+  if (ball) { ball.ev0 = ball.ev; if (ball.la >= 8) { const f0 = flightIn(ball, ctx.weather, park); Object.defineProperty(ball, 'flight0', { value: f0, enumerable: false, writable: true }); ball.range0 = f0.range } }
   const o = contactOdds(ctx, ms, bbType, quality, zoneMods(bbType, zone), zoneDefense(ctx, zone), ball && { ball, zone })
   if (ball) {
     // 리그 환경·스타일의 홈런 배수(공인구, 레벨, 장타 성향)는 타구 속도 가감으로 옮긴다. 구장·날씨는 비행이 맡으므로 여기엔 없다. 홈런은 비행이 담장을 넘는지로 정한다
