@@ -131,7 +131,7 @@ export function playAllStarGame(world: World): { alRuns: number; nlRuns: number;
   const [homeLg, awayLg]: [LeagueId, LeagueId] = world.year % 2 ? ['NL', 'AL'] : ['AL', 'NL']
   const home = side(stars[homeLg], homeLg), away = side(stars[awayLg], awayLg)
   const unavailable = world.status[id].injury !== null
-  const g = simulateGame({ home, away, weather: INDOOR, postseason: false, exhibition: true }, worldRng(world))
+  const g = simulateGame({ home, away, weather: INDOOR, postseason: false, exhibition: true, physics: true }, worldRng(world))
   const runs = { [homeLg]: g.homeRuns, [awayLg]: g.awayRuns } as Record<LeagueId, number>
   // 경기 MVP: 이 경기 기록으로 가장 값진 선수
   const score = (id: string) => (g.batting[id] ? batValue(g.batting[id]) : 0) + (g.pitching[id] ? pitchValue(g.pitching[id]) * 0.8 : 0)

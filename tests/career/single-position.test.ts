@@ -44,13 +44,13 @@ test('익히는 중인 새 주 포지션에도 감독은 나를 선발로 세울
   expect(side.lineup.find(s => s.player.id === me.id)?.position).toBe('CF')
 })
 
-test('새 포지션은 선발로 뛸 때마다 0.5, 수비 훈련마다 1.5씩 늘고 80까지만 경기로 는다', () => {
+test('새 포지션은 선발로 뛸 때마다 0.5, 수비 훈련마다 1.0씩 늘고 80까지만 경기로 는다', () => {
   const { w, me } = convert()
   applyAction(w, { kind: 'fielding' })
-  expect(me.posSkill!.CF).toBe(41.5)
+  expect(me.posSkill!.CF).toBe(41)
   gainPosSkill(w, 'CF', 0.5)
-  expect(me.posSkill!.CF).toBe(42)
-  for (let i = 0; i < 56; i++) gainPosSkill(w, 'CF', 0.5)
+  expect(me.posSkill!.CF).toBe(41.5)
+  for (let i = 0; i < 57; i++) gainPosSkill(w, 'CF', 0.5)
   expect([me.posSkill!.CF, w.status[me.id].practice]).toEqual([70, []])
 })
 

@@ -24,3 +24,8 @@ export function isHomer(b: Ball, w: Weather, park: ParkGeometry): boolean {
   const f = fenceAt(park, b.sa)
   return clearsWall(flightIn(b, w, park), f.dist, f.height)
 }
+
+/** 홈런 배수 1이 되도록 타구 속도 1 mph가 홈런율을 움직이는 정도(로그 단위)를 환산한 값. 보정 시험이 정한다 */
+export const CARRY_ELASTICITY = 0.155
+/** 홈런 배수(공인구·레벨·장타 성향)를 타구 속도 가감(mph)으로 옮긴다 */
+export const carryShift = (hrMult: number): number => Math.log(hrMult) / CARRY_ELASTICITY

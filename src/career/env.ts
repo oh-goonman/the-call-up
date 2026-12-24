@@ -2,6 +2,7 @@ import { combineEnv, NEUTRAL, type Env } from '../sim/env'
 import { createRng, hashSeed, normal } from '../sim/rng'
 import { PARK_ENV } from '../data/parks'
 import type { Level } from '../data/teams'
+import { parkGeometryOf } from '../data/parks-virtual'
 
 const E = (e: Partial<Env>): Env => ({ ...NEUTRAL, ...e })
 
@@ -95,4 +96,9 @@ export function seasonEnv(seed: number, year: number): Env {
 
 /** 한 경기의 환경: 레벨 × 시즌 × (메이저는 홈 구장) */
 export const envFor = (seed: number, year: number, level: Level, home: string): Env =>
-  combineEnv(LEVEL_ENV[level], seasonEnv(seed, year), level === 'MLB' ? PARK_ENV[home] : undefined)
+  combineEnv(LEVEL_ENV[level], seasonEnv(seed, year), level === 'MLB' ? parkEnvOf(home) : undefined)
+
+/** 물리 엔진에서 구장의 홈런 효과는 담장·고도가 정하므로 구장 환경에서 홈런 배수는 뺀다(안타·장타 배수는 남긴다) */
+const parkEnvOf = (home: string): Partial<Env> | undefined => { const e = PARK_ENV[home]; return e && { hit: e.hit, xbh: e.xbh } }
+/** 한 경기의 물리 엔진 입력: 홈 구단·레벨의 구장 윤곽 */
+export const physicsFor = (level: Level, home: string) => ({ physics: true as const, park: parkGeometryOf(home, level) })

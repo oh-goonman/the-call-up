@@ -8,7 +8,7 @@ import { hrMultiplier, type Weather } from './weather'
 import { NEUTRAL, type Env } from './env'
 import { rngFromState } from './rng'
 import { drawBall, type Ball } from './physics/batted'
-import { DEFAULT_PARK, flightIn, isHomer } from './physics/park'
+import { carryShift, DEFAULT_PARK, flightIn, isHomer } from './physics/park'
 import type { ParkGeometry } from '../data/parks-geometry'
 
 export type { Quality }
@@ -123,6 +123,7 @@ export function expectedContact(ctx: PaContext, ms: ReturnType<typeof styleMods>
 
 export function resolveContact(ctx: PaContext, ms: ReturnType<typeof styleMods>, rng: Rng, pitchCount: number, loc?: ContactLoc): PaResult {
   const { mult, batterDelta, pitcherDelta } = ms
+  const env = ctx.env ?? NEUTRAL
   const bat = (k: BatRating) => ctx.batter.bat[k] + batterDelta
   const pit = (k: PitchRating) => ctx.pitcher.pitch![k] + pitcherDelta
   // 2단계: 타구 종류
@@ -150,6 +151,8 @@ export function resolveContact(ctx: PaContext, ms: ReturnType<typeof styleMods>,
   if (ctx.physics) {
     // 물리 엔진: 범주 안에서 타구값을 뽑고(난수는 경기 흐름에서 갈라 낸 것), 홈런은 비행이 담장을 넘는지로 정한다. 외야 구역의 타구만 담장에 닿을 수 있다
     const park = ctx.park ?? DEFAULT_PARK, ball = drawBall(rngFromState(rng.getState() ^ 0x9e3779b9), bbType, quality, zone, bat('power'))
+    // 리그 환경·스타일의 홈런 배수(공인구, 레벨, 장타 성향)는 타구 속도 가감으로 옮긴다. 구장·날씨는 비행이 맡으므로 여기엔 없다
+    ball.ev = Math.round((ball.ev + carryShift(env.hr * mult('hr'))) * 10) / 10
     if (ball.la >= 8) ball.dist = Math.round(flightIn(ball, ctx.weather, park).range)
     const res = (outcome: PaOutcome): PaResult => ({ outcome, bbType, quality, pitches: pitchCount, zone, dir, ball })
     if (KIND_OF[zone].startsWith('of') && isHomer(ball, ctx.weather, park)) return res('HR')

@@ -1,3 +1,4 @@
+import { physicsFor } from './env'
 import { myPlayer, eventWeek } from './world'
 import { aflBonus } from './afl'
 import { LEVELS, TEAMS, teamDisplayName, type Level } from '../data/teams'
@@ -140,7 +141,7 @@ function campGame(world: World, level: Level, squad: boolean, rng: Rng) {
     return true
   }
   const result = simulateGame({ home: home ? mine : opp, away: home ? opp : mine, weather: { ...INDOOR }, postseason: false,
-    exhibition: true, starterOuts: starterOuts(world, rng), hurt }, rng)
+    exhibition: true, starterOuts: starterOuts(world, rng), hurt, ...physicsFor(level, (home ? mine : opp).teamId) }, rng)
   for (const id of squad ? [...mineIds, ...otherIds] : mineIds) {
     const bat = result.batting[id], pitch = result.pitching[id]
     if (!bat && !pitch) continue
