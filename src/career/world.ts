@@ -81,6 +81,7 @@ export type PlayerStatus = {
   optionsUsed: number                      // 소진한 옵션 연수
   il: { sinceDay: number; minDays: number; long: boolean } | null
   outrighted: boolean                      // 아웃라이트로 40인에서 제외된 적 있음
+  org?: string; orgSince?: number            // AI 선수의 이적 성향용: 지금 소속 구단과 그 구단에서 시작한 연도(해마다 갱신)
   contract: Contract | null                // null = 기본 계약(40인이면 최저 연봉, 아니면 마이너 연봉)
 }
 export type StatLine = { g: number; gs: number; bat: BattingLine; pitch: PitchingLine; field: number; fld?: Record<string, FieldLine> }   // fld: 포지션별 수비 기록(풋아웃·보살·기대 아웃 포함, 예전 저장에는 없음)

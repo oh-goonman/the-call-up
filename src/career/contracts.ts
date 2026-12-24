@@ -83,7 +83,7 @@ function settleOne(world: World, r: ContractResult, out: Out[], id: string, team
   const mates = world.clubs[clubKey(team, 'MLB')].filter(q => (world.players[q].position === 'P') === pitcher)
   const better = mates.filter(q => merit(world, q) > merit(world, id)).length
   const rng = createRng(hashSeed(world.seed, 'resign', id, world.year))
-  if (rng.next() < Math.min(0.95, (better < mates.length / 2 ? 0.7 : 0.25) + (mine ? 0 : RESIGN_BONUS[leaningsOf(id).loyalty]))) { set(mv, 1 + Math.floor(rng.next() * 5)); r.renewed.push(id); return }
+  if (rng.next() < Math.min(0.95, (better < mates.length / 2 ? 0.7 : 0.25) + (mine ? 0 : RESIGN_BONUS[leaningsOf(world, id).loyalty]))) { set(mv, 1 + Math.floor(rng.next() * 5)); r.renewed.push(id); return }
   const offer = !st.qoUsed && fullSeason(world, id, team) && mv >= world.qoK * QO_OFFER_RATIO
   if (offer) st.qoUsed = true
   if (offer && mv < world.qoK * QO_ACCEPT_RATIO) { set(world.qoK, 1); r.renewed.push(id); return }

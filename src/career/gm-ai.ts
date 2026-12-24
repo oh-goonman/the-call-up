@@ -79,7 +79,7 @@ export function runFreeAgency(world: World, o: { final?: boolean } = {}): { sign
     for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(rng.next() * (i + 1)); [order[i], order[j]] = [order[j], order[i]] }
     // 영입할 수 있는 구단을 모두 모은 뒤 선수가 성향에 맞는 제안을 고른다(같은 점수면 무작위 순서가 앞선 구단)
     let best: { t: string; ask: number; years: number; score: number } | null = null
-    const lean = leaningsOf(f), from = world.status[f].faFrom
+    const lean = leaningsOf(world, f), from = world.status[f].faFrom
     for (const t of order) {
       const sg = signOf(world, t)
       if ((count[t] ?? 0) >= sg.perWeek) continue

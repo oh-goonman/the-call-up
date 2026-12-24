@@ -56,6 +56,7 @@ import { bodyCheck } from './career'
 import { markOpening } from './qo'
 import { fromRole, noteInto, moveNews, ownerMap, playerLabel, postByClub, type Note } from './news'
 import { myPlayer, addNews, stamp, type CareerEnd, clubKey, freshStatus, worldRng, type World } from './world'
+import { trackTenure } from './leanings'
 
 
 /** 내 선수를 같은 구단의 다른 레벨로 옮긴다. 목표 레벨에서 같은 종류 중 overall이 가장 낮은 선수와 자리를 맞바꾼다. */
@@ -452,6 +453,7 @@ function market(world: World, week: number): void {
 
 /** 1주차: 선수 성장, 은퇴, 계약 정산 */
 function weekContracts(world: World, note: Note, events: CareerEvent[]): void {
+  trackTenure(world)   // 계약 정산 전에 AI 선수의 소속 기간을 갱신한다(이적 성향)
   growWorld(world)
   if (forceRetire(myPlayer(world))) { retire(world, 'age'); note('retired', '더 이상 선수 생활을 이어가기 어렵습니다. 미국에서의 야구를 마칩니다') }
   const c = settleContracts(world)
