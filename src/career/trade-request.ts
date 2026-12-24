@@ -18,6 +18,8 @@ export const REQ_LOYALTY: Record<'loyal' | 'stay' | 'neutral', number> = { loyal
 export const REQ_EASE = 3
 
 const isHitter = (world: World, id: string): boolean => world.players[id].position !== 'P'
+/** 불펜에서 중요하지 않은 보직(마무리·셋업이 아닌 투수): 선발이 아니고 이런 보직이면 능력에 비해 쓰임이 작다고 본다 */
+const MINOR_ROLES = new Set(['middle', 'oneout', 'swing', 'long', 'opener', 'chase', 'mopup'])
 
 /** 해마다 한 번, 팀이 충분히 경기를 치른 뒤 요청할 선수를 정한다 */
 export function rollRequests(world: World): void {
@@ -27,6 +29,8 @@ export function rollRequests(world: World): void {
   world.tradeReqYear = world.year
   const mlbHitters = TEAMS.flatMap(t => world.clubs[clubKey(t.id, 'MLB')]).filter(id => isHitter(world, id))
   const ovs = mlbHitters.map(id => overall(world.players[id])).sort((a, b) => a - b), median = ovs[Math.floor(ovs.length / 2)] ?? 0
+  const pitchers = TEAMS.flatMap(t => world.clubs[clubKey(t.id, 'MLB')]).filter(id => !isHitter(world, id))
+  const pov = pitchers.map(id => overall(world.players[id])).sort((a, b) => a - b), pMedian = pov[Math.floor(pov.length / 2)] ?? 0
   for (const t of [...TEAMS].sort((a, b) => (a.id < b.id ? -1 : 1))) {
     const g = games(t.id)
     if (g < REQ_GAMES) continue
@@ -35,8 +39,10 @@ export function rollRequests(world: World): void {
       const st = world.status[id], p = world.players[id]
       if (id === world.me.playerId || st.il !== null || st.rule5) continue
       const l = leaningsOf(world, id), ov = overall(p)
-      // 출전 기회: 평균에 가까운 야수인데 경기의 절반도 선발로 뛰지 못한다
-      const benched = isHitter(world, id) && ov >= median - 3 && (world.stats[id]?.gs ?? 0) < g * 0.5
+      // 출전 기회: 평균에 가까운 야수가 경기의 절반도 선발로 뛰지 못하거나, 평균 이상의 투수가 선발이 아니고 중요하지 않은 불펜 보직에 있다
+      const gs = world.stats[id]?.gs ?? 0
+      const benched = isHitter(world, id) ? ov >= median - 3 && gs < g * 0.5
+        : ov >= pMedian && gs < g * 0.04 && MINOR_ROLES.has(world.pen?.[clubKey(t.id, 'MLB')]?.roles?.[id] ?? '')   // 투수: 선발이 아니고 중요하지 않은 불펜 보직인 평균 이상의 투수
       // 우승: 순위 경쟁에서 밀린 팀의 좋은 선수
       const stuck = out && ov >= median
       const want = (l.rival === 'playing' && benched) || (l.rival === 'title' && stuck) ? REQ_P.match

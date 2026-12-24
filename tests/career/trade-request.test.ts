@@ -5,6 +5,7 @@ import { overall } from '../../src/career/overall'
 import { dateOfDay } from '../../src/career/schedule'
 import { TEAMS } from '../../src/data/teams'
 import { clubKey, type World } from '../../src/career/world'
+import { refreshPen } from '../../src/career/pen'
 import { newWorld } from './fixtures'
 
 const dayOf = (month: number, dom: number) => { for (let i = 0; i < 400; i++) { const d = dateOfDay(i); if (d.month === month && d.dom === dom) return i } throw new Error('no day') }
@@ -59,4 +60,18 @@ test('트레이드 요청: 트레이드 점검에서 요청자를 우선 처리�
   }
   expect(moved).toBeGreaterThan(0)
   expect(requesters(w).length).toBeLessThan(asking.length)
+})
+test('트레이드 요청: 투수도 선발이 아니고 중요하지 않은 불펜 보직에 있는 평균 이상의 출전형이면 요청한다', () => {
+  const w = newWorld(1); w.dayIndex = dayOf(6, 1)
+  for (const t of TEAMS) Object.assign(w.standings[clubKey(t.id, 'MLB')], { w: 30, l: REQ_GAMES })
+  refreshPen(w)
+  for (const t of TEAMS) for (const id of w.clubs[clubKey(t.id, 'MLB')]) if (w.players[id].position === 'P') w.status[id].lean = { rival: 'playing', loyalty: 'neutral' }
+  rollRequests(w)
+  const asking = requesters(w)
+  const pitchers = asking.filter(id => w.players[id].position === 'P')
+  expect(pitchers.length).toBeGreaterThan(0)
+  for (const id of pitchers) {
+    const t = TEAMS.find(t => w.clubs[clubKey(t.id, 'MLB')].includes(id))!.id
+    expect(['middle', 'oneout', 'swing', 'long', 'opener', 'chase', 'mopup']).toContain(w.pen![clubKey(t, 'MLB')].roles![id])   // 마무리·셋업·선발은 요청하지 않는다
+  }
 })
