@@ -443,20 +443,33 @@
         .dcols > div:last-child { grid-column: auto; border-top: 0 }
       }
           /* 구종 방사형 선택(선수 생성) */
-      .wheel-box { max-width: 420px; margin: 8px auto 4px }
-      .wheel-head { min-height: 3.8em; padding: 0 4px; text-align: center; font-size: 15px; line-height: 1.45; color: var(--gray-800) }
+      .wheel-box { max-width: 440px; margin: 8px auto 4px }
+      .wheel-head { display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 5.6em; padding: 0 8px; text-align: center }
+      .wheel-head b { font-size: 18px; color: var(--gray-1000) }
+      .wheel-head small { font-size: 14px; line-height: 1.4; color: var(--gray-600) }
+      .wheel-head small.why { color: var(--red-ink) }
       .wheel { position: relative; margin: 0 auto }
       .wheel-lines { position: absolute; left: 0; top: 0; pointer-events: none }
-      .wheel-lines line { stroke: var(--blue-200); stroke-width: 3; stroke-linecap: round }
-      .wheel-lines line.on { stroke: #e8870e }
-      .wheel .node { position: absolute; width: 58px; height: 58px; padding: 0; border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
-        font-size: 12px; line-height: 1.1; background: #fff; border: 2px solid var(--blue-200); color: var(--gray-800) }
-      .wheel .node b { font-size: 15px }
-      .wheel .node[aria-pressed="true"] { background: #f59a1f; border-color: #c46d00; color: #fff }
-      .wheel .node.main { box-shadow: 0 0 0 3px #fff, 0 0 0 5px #c46d00 }
-      .wheel .node[aria-disabled="true"] { cursor: not-allowed; background: var(--gray-100); border-color: var(--gray-200); color: var(--gray-400) }
-      .wheel .node[aria-disabled="true"][aria-pressed="true"] { background: #f59a1f; border-color: #c46d00; color: #fff; opacity: .9 }
-      .wheel .node:focus-visible { outline: 3px solid var(--blue-500); outline-offset: 3px }
+      .wheel-lines .spoke { stroke: var(--blue-200); stroke-width: 9; stroke-linecap: round }
+      .wheel-lines .spoke.on { stroke: var(--blue-500) }
+      .wheel-lines .spoke.off { stroke: var(--gray-200); stroke-dasharray: 1 13 }
+      .wheel-lines .spoke.hot { stroke-width: 12 }
+      .wheel .hit { position: absolute; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: transparent; cursor: pointer }
+      .wheel .hit[aria-disabled="true"] { cursor: not-allowed }
+      .wheel .hit:focus-visible { outline: 3px solid var(--blue-500); outline-offset: 2px }
+      .wheel .hub { display: flex; align-items: center; justify-content: center; background: #fff; border: 2px solid var(--blue-200); color: var(--gray-800) }
+      .wheel .hub.on { background: var(--blue-500); border-color: var(--blue-500); color: #fff }
+      .wheel .hub.main { box-shadow: 0 0 0 3px #fff, 0 0 0 5px var(--blue-500) }
+      .wheel .hub span { display: flex; flex-direction: column; align-items: center; font-size: 12px; font-weight: 700; line-height: 1.15 }
+      .wheel .hub b { font-size: 14px }
+      .wheel .tag { position: absolute; font-size: 13px; line-height: 1; white-space: nowrap; pointer-events: none; color: var(--gray-600) }
+      .wheel .tag.on { color: var(--blue-700); font-weight: 700 }
+      .wheel .tag.off { color: var(--gray-400) }
+      .wheel .tag.l { transform: translate(calc(-100% - 16px), -50%) }
+      .wheel .tag.r { transform: translate(16px, -50%) }
+      .wheel .tag.c { transform: translate(-50%, 14px) }
+      .wheel-picked { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 10px }
+      .wheel-picked span { padding: 3px 12px; border: 1px solid var(--blue-500); border-radius: 999px; font-size: 14px; color: var(--blue-700); background: var(--blue-50) }
     </style>
   </head>
   <body>
