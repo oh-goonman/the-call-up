@@ -6,6 +6,8 @@ import { homerZone, pickDir, pickZone, zoneMods, ZONE_FIELDERS, type Dir, type Z
 import { HIT_TABLE, LEAGUE, PITCHES_BY_OUTCOME, RATING_BETA } from './league'
 import { hrMultiplier, type Weather } from './weather'
 import { NEUTRAL, type Env } from './env'
+import { rngFromState } from './rng'
+import { drawBall, type Ball } from './physics/batted'
 
 export type { Quality }
 export type PaOutcome = 'K' | 'BB' | 'HBP' | '1B' | '2B' | '3B' | 'HR' | 'OUT'
@@ -15,8 +17,9 @@ export type PaContext = {
   env?: Env   // 리그 환경(레벨·시즌·구장). 없으면 중립
   batterBoost?: number; pitcherBoost?: number   // 큰경기형: 그 선수의 능력치 가산
   fielders?: Partial<Record<FieldPosition, number>>   // 지금 수비 위치별 야수의 수비력. 없으면 defenseFielding(팀 평균)을 쓴다
+  physics?: boolean   // 물리 엔진 병행 옵션: 타구마다 속도·발사각·좌우각을 함께 뽑는다(결과 판정은 아직 기존 방식)
 }
-export type PaResult = { outcome: PaOutcome; bbType: BattedBallType | null; quality: Quality | null; pitches: number; zone?: Zone; dir?: Dir }
+export type PaResult = { outcome: PaOutcome; bbType: BattedBallType | null; quality: Quality | null; pitches: number; zone?: Zone; dir?: Dir; ball?: Ball }
 
 const toOdds = (p: number) => p / (1 - p)
 
@@ -141,7 +144,12 @@ export function resolveContact(ctx: PaContext, ms: ReturnType<typeof styleMods>,
   const lefty = loc?.lefty ?? (ctx.batter.bats === 'L' || (ctx.batter.bats === 'S' && ctx.pitcher.throws !== 'L'))
   const dir = pickDir(ctx.batter.dist.pull, loc?.lat ?? 0, rng), zone = pickZone(bbType, dir, lefty, bat('contact'), rng)
   const o = contactOdds(ctx, ms, bbType, quality, zoneMods(bbType, zone), zoneDefense(ctx, zone))
-  const result = (outcome: PaOutcome, z: Zone = zone): PaResult => ({ outcome, bbType, quality, pitches: pitchCount, zone: z, dir })
+  const result = (outcome: PaOutcome, z: Zone = zone): PaResult => {
+    const r: PaResult = { outcome, bbType, quality, pitches: pitchCount, zone: z, dir }
+    // 경기의 난수 흐름은 그대로 두고, 현재 상태에서 갈라 낸 난수로 연속값을 뽑는다
+    if (ctx.physics) r.ball = drawBall(rngFromState(rng.getState() ^ 0x9e3779b9), bbType, quality, z, bat('power'), outcome === 'HR')
+    return r
+  }
   if (rng.next() < o.hr) return result('HR', homerZone(dir, lefty, rng))
   if (rng.next() >= o.hit) return result('OUT')
   if (rng.next() >= o.xbh) return result('1B')
