@@ -83,7 +83,7 @@ export function renderCreate(ctx: Ctx): HTMLElement[] {
     const bad = repertoireProblem(picked(), s5)
     return [h('h3', {}, '구종'), h('p', {}, `${REPERTOIRE_SIZE[s5][0]}~${REPERTOIRE_SIZE[s5][1]}개 · 패스트볼 계열 하나 이상${MAIN_FAMILY[s5] ? ` · 주무기(${FAMILY_KO[MAIN_FAMILY[s5]!]})` : ''}`),
       pitchWheel({ picked: picked(), s5, throws: i.throws, onToggle: t => set({ pitches: picked().includes(t) ? picked().filter(x => x !== t) : [...picked(), t] }) }),
-      MAIN_FAMILY[s5] ? h('p', { className: 'note' }, `주무기 외 구종은 적게 고를수록 숙련도가 높습니다(1개 ${OTHER_PROF[1]} · 2개 ${OTHER_PROF[2]} · 3개 ${OTHER_PROF[3]}). 고른 구종과 숙련도는 휠 아래에 모아 보여 줍니다.`) : null,
+      MAIN_FAMILY[s5] ? h('p', { className: 'note' }, `주무기 외 구종은 적게 고를수록 숙련도가 높습니다(1개 ${OTHER_PROF[1]} · 2개 ${OTHER_PROF[2]} · 3개 ${OTHER_PROF[3]}). 포심은 항상 높습니다(75, 패스트볼 계열이면 85). 고른 구종과 숙련도는 휠 아래에 모아 보여 줍니다.`) : null,
       bad ? h('p', { className: picked().length ? 'bad' : 'note' }, picked().length ? bad : `구종을 ${REPERTOIRE_SIZE[s5][0]}~${REPERTOIRE_SIZE[s5][1]}개 고르세요`) : null]
   }
   const level = startLevel(i.age)

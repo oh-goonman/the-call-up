@@ -32,7 +32,7 @@ export const FAMILY_KO: Record<PitchFamily, string> = { fastball: '패스트볼 
 const typesOf = (family: PitchFamily): PitchType[] => PITCH_TYPES.filter(t => PITCH_INFO[t].family === family)
 
 /** 숙련도: 주무기 / 나머지 / 팔색조는 모두 같은 값. 능력치와 무관한 정해진 값이다 */
-export const PROF = { main: 80, arsenal: 65 } as const
+export const PROF = { main: 80, arsenal: 65, four: 75, fourMain: 85 } as const   // four: 포심은 어떤 5축에서도 높다. fourMain: 패스트볼 계열 5축에서 포심을 고르면 포심이 주무기(85)
 /** 주무기 외 구종의 숙련도: 적게 고를수록 높다(주무기 외 구종이 1·2·3개일 때). 팔색조는 해당 없다. AI 선수도 같다(리그 평균 영향은 득점 약 −1%) */
 export const OTHER_PROF: Record<number, number> = { 1: 60, 2: 50, 3: 40 }
 export const otherProf = (others: number): number => OTHER_PROF[Math.min(3, Math.max(1, others))]
@@ -56,12 +56,15 @@ export function repertoireProblem(pitches: PitchType[], s5: S5): string | null {
   return null
 }
 
-/** 고른 구종에 숙련도를 붙인다. 첫 주무기 계열 구종이 주무기(80) */
+/**
+ * 고른 구종에 숙련도를 붙인다. 주무기는 80이고 첫 주무기 계열 구종이다. 패스트볼 계열 5축에서 포심을 골랐으면 포심이 주무기(85)다.
+ * 포심은 주무기가 아니어도 75이고 "주무기 외 구종 수"에 세지 않는다(포심을 고른다고 다른 구종이 둔해지지 않는다). 팔색조의 나머지는 65.
+ */
 export function buildRepertoire(pitches: PitchType[], s5: S5): Repertoire {
   const main = MAIN_FAMILY[s5], out: Repertoire = {}
-  const mainPitch = main ? pitches.find(t => PITCH_INFO[t].family === main) : undefined
-  const others = pitches.filter(t => t !== mainPitch).length
-  for (const t of pitches) out[t] = !main ? PROF.arsenal : t === mainPitch ? PROF.main : otherProf(others)
+  const mainPitch = main ? (main === 'fastball' && pitches.includes('four') ? 'four' : pitches.find(t => PITCH_INFO[t].family === main)) : undefined
+  const others = pitches.filter(t => t !== mainPitch && t !== 'four').length
+  for (const t of pitches) out[t] = t === 'four' ? (t === mainPitch ? PROF.fourMain : PROF.four) : !main ? PROF.arsenal : t === mainPitch ? PROF.main : otherProf(others)
   return out
 }
 

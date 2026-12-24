@@ -18,9 +18,8 @@ test('AI 구종 구성: 5축별 개수·패스트볼 포함·숙련도 값', () 
     const r = randomRepertoire(rng, s5), types = Object.keys(r) as PitchType[], [lo, hi] = REPERTOIRE_SIZE[s5]
     expect(repertoireProblem(types, s5)).toBeNull()
     expect(types.length).toBeGreaterThanOrEqual(lo); expect(types.length).toBeLessThanOrEqual(hi)
-    const vals = Object.values(r)
-    if (s5 === 'arsenal') expect(new Set(vals)).toEqual(new Set([PROF.arsenal]))
-    else { expect(vals.filter(v => v === PROF.main)).toHaveLength(1); expect(vals.filter(v => v === otherProf(types.length - 1))).toHaveLength(types.length - 1) }
+    expect(r).toEqual(buildRepertoire(types, s5))   // 숙련도는 고른 구종과 5축만으로 정해진다(내 선수와 같다)
+    if (r.four !== undefined) expect(r.four).toBe(s5 === 'fastball' ? PROF.fourMain : PROF.four)
   }
 })
 
@@ -28,7 +27,7 @@ test('내 선수: 고른 구종 검증과 숙련도 부여, 생성된 선수에�
   const base = { name: '투수', position: 'P' as const, nationality: 'KOR' as const, age: 19, heightCm: 185, weightKg: 85, bats: 'R' as const, throws: 'R' as const,
     batStyles: { s1: 'contact', s2: 'speed', s3: 'calm' } as never, pitchStyles: { s1: 'power', s2: 'aggressive', s3: 'strikeout', s5: 'breaking' } as never }
   const ok = createMyPlayer(createRng(1), { ...base, pitches: ['four', 'curve', 'change'] }, 'AA')
-  expect(ok.repertoire).toEqual({ four: OTHER_PROF[2], curve: PROF.main, change: OTHER_PROF[2] })
+  expect(ok.repertoire).toEqual({ four: PROF.four, curve: PROF.main, change: OTHER_PROF[1] })   // 포심은 주무기 외 구종 수에 세지 않는다
   expect(() => createMyPlayer(createRng(1), { ...base, pitches: ['four', 'change'] }, 'AA')).toThrow('브레이킹볼')
   expect(() => createMyPlayer(createRng(1), { ...base, pitches: ['slider', 'curve'] }, 'AA')).toThrow('패스트볼')
   expect(createMyPlayer(createRng(1), base, 'AA').repertoire).toBeTruthy() // 고르지 않으면 기본 구성
@@ -52,12 +51,20 @@ test('5축: 확률 보정 없이 구종 구성이 성향을 만든다 — 팔색
   expect(PITCHER_STYLES.s5.breaking.pa).toBeUndefined()
 })
 
-test('주무기 외 구종은 적게 고를수록 숙련도가 높고, 팔색조는 값이 같다', () => {
+test('주무기 외 구종은 적게 고를수록 숙련도가 높고, 포심은 항상 높으며 팔색조는 값이 같다', () => {
   expect([OTHER_PROF[1], OTHER_PROF[2], OTHER_PROF[3]]).toEqual([60, 50, 40])
-  const one = buildRepertoire(['four', 'slider'], 'fastball'), two = buildRepertoire(['four', 'slider', 'change'], 'fastball'), three = buildRepertoire(['four', 'slider', 'change', 'curve'], 'fastball')
-  expect(one).toEqual({ four: PROF.main, slider: 60 }); expect(two).toEqual({ four: PROF.main, slider: 50, change: 50 }); expect(three).toEqual({ four: PROF.main, slider: 40, change: 40, curve: 40 })
-  // 주무기가 패스트볼이 아니면 필수 패스트볼도 주무기 외 구종으로 센다
-  expect(buildRepertoire(['four', 'slider'], 'breaking')).toEqual({ four: 60, slider: PROF.main })
-  expect(Object.values(buildRepertoire(['four', 'two', 'slider', 'curve', 'change'], 'arsenal'))).toEqual([65, 65, 65, 65, 65])
+  // 패스트볼 계열: 포심을 고르면 포심이 주무기(85), 주무기 외는 포심을 빼고 센다
+  expect(buildRepertoire(['four', 'slider'], 'fastball')).toEqual({ four: PROF.fourMain, slider: 60 })
+  expect(buildRepertoire(['four', 'slider', 'change'], 'fastball')).toEqual({ four: 85, slider: 50, change: 50 })
+  expect(buildRepertoire(['four', 'slider', 'change', 'curve'], 'fastball')).toEqual({ four: 85, slider: 40, change: 40, curve: 40 })
+  // 포심 없이 투심·커터를 고르면 첫 구종이 주무기(80)
+  expect(buildRepertoire(['two', 'slider', 'change'], 'fastball')).toEqual({ two: PROF.main, slider: 50, change: 50 })
+  expect(buildRepertoire(['cutter', 'two', 'slider'], 'fastball')).toEqual({ cutter: 80, two: 50, slider: 50 })
+  // 다른 5축에서는 포심이 주무기가 아니어도 75이고, 주무기 외 구종 수에 세지 않는다
+  expect(buildRepertoire(['four', 'slider'], 'breaking')).toEqual({ four: PROF.four, slider: PROF.main })
+  expect(buildRepertoire(['four', 'slider', 'curve'], 'breaking')).toEqual({ four: 75, slider: 80, curve: 60 })
+  expect(buildRepertoire(['four', 'change', 'splitter', 'slider'], 'offspeed')).toEqual({ four: 75, change: 80, splitter: 50, slider: 50 })
+  expect(buildRepertoire(['two', 'slider'], 'breaking')).toEqual({ two: 60, slider: 80 })     // 투심은 일반 구종
+  expect(buildRepertoire(['four', 'two', 'slider', 'curve', 'change'], 'arsenal')).toEqual({ four: 75, two: 65, slider: 65, curve: 65, change: 65 })
   expect(otherProf(0)).toBe(60); expect(otherProf(9)).toBe(40)   // 범위 밖은 가장 가까운 값
 })
