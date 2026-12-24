@@ -25,6 +25,13 @@ const seed = () => crypto.getRandomValues(new Uint32Array(1))[0]
 type Draft = { seed: number; step: number; input: MyPlayerInput; teamId?: string; offers?: { key: string; list: Offer[] } }
 const STEPS = ['기본 정보', '포지션·스타일', '능력치', '에이전트·확인']
 
+/** 투수는 구종을 5축 규칙에 맞게 골라야 다음으로 넘어간다(처음에는 아무것도 고르지 않은 상태다). 타자는 null */
+export function pitchError(input: MyPlayerInput): string | null {
+  if (input.position !== 'P') return null
+  const s5 = (input.pitchStyles?.s5 ?? 'fastball') as keyof typeof DEFAULT_PITCHES
+  return repertoireProblem(input.pitches ?? [], s5)
+}
+
 /** 첫 단계에서 다음으로 넘어가지 못하는 이유. 규칙은 createMyPlayer의 것을 그대로 쓴다. */
 export function basicsError(input: MyPlayerInput): string | null {
   if (!input.name.trim()) return '이름을 입력하세요'
@@ -61,7 +68,7 @@ export function renderCreate(ctx: Ctx): HTMLElement[] {
   const cur = (isP ? i.pitchStyles! : i.batStyles) as Record<'s1' | 's2' | 's3' | 's5', string>
   const axisField = (axis: 's1' | 's2' | 's3' | 's5', label: string) => field(label,
     dropdown(label, choices(styleTable[axis]).map(k => ({ value: k, label: styleTable[axis][k].nameKo, desc: styleTable[axis][k].descKo })), cur[axis], v => {
-      if (isP) { i.pitchStyles = { ...i.pitchStyles!, [axis]: v } as never; if (axis === 's5') i.pitches = undefined } // 구종 구성은 5축이 바뀌면 기본값부터
+      if (isP) { i.pitchStyles = { ...i.pitchStyles!, [axis]: v } as never; if (axis === 's5') i.pitches = undefined } // 구종 구성은 5축이 바뀌면 처음부터(아무것도 고르지 않은 상태)
       else i.batStyles = { ...i.batStyles, [axis]: v } as never
       ctx.refresh()
     }))
@@ -71,13 +78,13 @@ export function renderCreate(ctx: Ctx): HTMLElement[] {
   styles.push(axisField('s5', AXIS5_KO[isP ? 'pitch' : 'bat']))
 
   const s5 = (i.pitchStyles?.s5 ?? 'fastball') as keyof typeof DEFAULT_PITCHES
-  const picked = (): PitchType[] => i.pitches ?? DEFAULT_PITCHES[s5]
+  const picked = (): PitchType[] => i.pitches ?? []   // 처음에는 아무것도 고르지 않은 상태
   const pitchPicker = () => {
     const bad = repertoireProblem(picked(), s5)
     return [h('h3', {}, '구종'), h('p', {}, `${REPERTOIRE_SIZE[s5][0]}~${REPERTOIRE_SIZE[s5][1]}개 · 패스트볼 계열 하나 이상${MAIN_FAMILY[s5] ? ` · 주무기(${FAMILY_KO[MAIN_FAMILY[s5]!]})` : ''}`),
       pitchWheel({ picked: picked(), s5, throws: i.throws, onToggle: t => set({ pitches: picked().includes(t) ? picked().filter(x => x !== t) : [...picked(), t] }) }),
       MAIN_FAMILY[s5] ? h('p', { className: 'note' }, `주무기 외 구종은 적게 고를수록 숙련도가 높습니다(1개 ${OTHER_PROF[1]} · 2개 ${OTHER_PROF[2]} · 3개 ${OTHER_PROF[3]}). 고른 구종과 숙련도는 휠 아래에 모아 보여 줍니다.`) : null,
-      bad ? h('p', { className: 'bad' }, bad) : null]
+      bad ? h('p', { className: picked().length ? 'bad' : 'note' }, picked().length ? bad : `구종을 ${REPERTOIRE_SIZE[s5][0]}~${REPERTOIRE_SIZE[s5][1]}개 고르세요`) : null]
   }
   const level = startLevel(i.age)
   const player = () => createMyPlayer(myRng(d.seed), { ...i, name: i.name.trim() || '이름' }, level)
@@ -142,7 +149,7 @@ export function renderCreate(ctx: Ctx): HTMLElement[] {
 
   const go = (step: number) => { d.step = step; ctx.say('') }
   const next = () => {
-    const why = d.step === 0 ? basicsError(i) : null
+    const why = d.step === 0 ? basicsError(i) : d.step === 1 ? pitchError(i) : null
     if (why) {
       // 빈 이름은 그 칸에만 알린다. 나머지 오류는 아래 문구로 보인다
       ctx.say(i.name.trim() ? why : '')

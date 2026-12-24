@@ -1,5 +1,5 @@
 import { PITCH_TYPES, type PitchType } from '../../src/sim/repertoire'
-import { toggleBlock, wheelLayout } from '../../src/ui/pitch-wheel'
+import { previewProf, toggleBlock, wheelLayout } from '../../src/ui/pitch-wheel'
 
 test('휠 배치: 9개 구종이 모두 있고 서로 겹치지 않으며 포심이 위쪽 가운데다', () => {
   const pos = wheelLayout('R')
@@ -15,14 +15,19 @@ test('휠 배치: 좌투수는 좌우만 뒤집히고, 가라앉는 구종일수
   expect(r.fork.y).toBeGreaterThan(r.splitter.y); expect(r.splitter.y).toBeGreaterThan(r.four.y)
   expect(r.slider.x).toBeLessThan(0); expect(r.two.x).toBeGreaterThan(0)   // 글러브 쪽 / 팔 쪽
 })
-test('토글 막기: 최대·최소 개수, 마지막 패스트볼, 주무기 계열', () => {
+test('토글 막기: 더 담을 수 없을 때만 막고, 빼는 것은 늘 된다', () => {
   const p = (...t: PitchType[]) => t
   expect(toggleBlock(p('four', 'slider', 'change'), 'curve', 'fastball')).toBeNull()
   expect(toggleBlock(p('four', 'slider', 'change', 'curve'), 'fork', 'fastball')).toContain('최대 4개')
-  expect(toggleBlock(p('four', 'slider'), 'slider', 'fastball')).toContain('최소 2개')
-  expect(toggleBlock(p('four', 'slider', 'change'), 'four', 'breaking')).toContain('패스트볼 계열')   // 마지막 패스트볼
-  expect(toggleBlock(p('four', 'slider', 'curve'), 'slider', 'breaking')).toBeNull()                    // 커브가 있어 주무기 계열이 남는다
-  expect(toggleBlock(p('four', 'slider', 'change'), 'slider', 'breaking')).toContain('브레이킹볼')       // 주무기 계열의 마지막
-  expect(toggleBlock(p('four', 'slider', 'change'), 'two', 'fastball')).toBeNull()
-  expect(toggleBlock(p('four', 'two', 'slider', 'curve', 'change'), 'four', 'arsenal')).toContain('최소 5개')
+  expect(toggleBlock(p('four', 'slider', 'change', 'curve'), 'curve', 'fastball')).toBeNull()   // 이미 고른 구종은 빼면 된다
+  expect(toggleBlock(p(), 'four', 'fastball')).toBeNull()                                         // 처음에는 아무것도 없다
+  expect(toggleBlock(p('four', 'slider'), 'slider', 'fastball')).toBeNull()                       // 최소 개수 아래로 내려도 막지 않는다(다음 단계에서 본다)
+  expect(toggleBlock(p('four', 'two', 'slider', 'curve', 'change', 'cutter', 'splitter'), 'fork', 'arsenal')).toContain('최대 7개')
+})
+test('숙련도 미리보기: 고르는 중에도 보이고, 주무기 계열이 아직 없으면 값이 없다', () => {
+  expect(previewProf([], 'fastball')).toBeNull()
+  expect(previewProf(['slider'], 'fastball')).toBeNull()                                          // 주무기(패스트볼 계열)가 아직 없다
+  expect(previewProf(['four'], 'fastball')).toEqual({ four: 80 })
+  expect(previewProf(['four', 'slider', 'change'], 'fastball')).toEqual({ four: 80, slider: 50, change: 50 })
+  expect(previewProf(['four'], 'arsenal')).toEqual({ four: 65 })
 })
