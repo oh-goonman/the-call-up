@@ -217,7 +217,7 @@ function versus({ ctx, facts }: Chat): HTMLElement {
 /** 주변 사람 표의 이름을 누르면 그 사람의 말과 요청 버튼이 창으로 뜬다 */
 function openPerson(ctx: Ctx, n: ReturnType<typeof formatNpcRows>[number]): void {
   const box: HTMLDialogElement = openDialog('news person', `${n.role} ${n.name}`,
-    h('h3', {}, `${n.role} ${n.name}`), h('p', { className: 'note' }, n.key === 'analyst' ? `분석 활용도 ${n.trust}` : `신뢰도 ${n.trust}`), h('p', {}, `“${n.opinion}”`),
+    h('h3', {}, `${n.role} ${n.name}`), n.trust === null ? null : h('p', { className: 'note' }, `신뢰도 ${n.trust}`), h('p', {}, `“${n.opinion}”`),
     asksFor(ctx.world!, n.key).length ? h('button', { type: 'button', disabled: ctx.ui.busy, onclick: () => { box.close(); openAsk(ctx, n.key) } }, '요청') : null)
 }
 
@@ -417,6 +417,6 @@ export function renderDay(ctx: Ctx): HTMLElement {
         reminder,
         playing ? null : h('h3', {}, '최근 경기'), playing ? null : recentGames(w)),
       h('div', {}, h('h3', {}, '주변 사람'), table(['이름', '신뢰'], formatNpcRows(w).map(n => [
-        h('button', { type: 'button', className: 'link', onclick: () => openPerson(ctx, n) }, `${n.role} ${n.name}`), n.key === 'analyst' ? `활용 ${n.trust}` : n.trust])),
+        h('button', { type: 'button', className: 'link', onclick: () => openPerson(ctx, n) }, `${n.role} ${n.name}`), n.trust ?? '-'])),
         ...contract, chipRow(roleChips({ ...shownRole(w), job: shownJob(w) }, true)))))
 }

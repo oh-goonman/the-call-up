@@ -44,11 +44,12 @@ import { formatNpcRows, settingsErrors } from '../../src/ui/format'
 import { DEFAULT_SETTINGS } from '../../src/llm/settings'
 import { toJson } from '../../src/save'
 
-test('formatNpcRows: 6개 역할, 신뢰도가 0~100 정수(분석팀은 분석 활용도)', () => {
+test('formatNpcRows: 6개 역할, 신뢰도는 0~100 정수이고 기자와 분석팀은 화면에 보이지 않는다(null)', () => {
   const rows = formatNpcRows(newWorld(1))
   expect(rows.map(r => r.role)).toEqual(['감독', '코치', '메디컬', '프런트', '기자', '분석팀'])
-  expect(['얇음', '보통', '두터움']).toContain(rows.at(-1)!.trust)
-  for (const r of rows.slice(0, -1)) { expect(Number.isInteger(r.trust)).toBe(true); expect(r.trust).toBeGreaterThanOrEqual(0); expect(r.trust).toBeLessThanOrEqual(100); expect(r.name).toContain(" ") }
+  expect(rows.slice(-2).map(r => r.trust)).toEqual([null, null])
+  for (const r of rows.slice(0, -2)) { expect(Number.isInteger(r.trust)).toBe(true); expect(r.trust).toBeGreaterThanOrEqual(0); expect(r.trust).toBeLessThanOrEqual(100); expect(r.name).toContain(" ") }
+  for (const r of rows) expect(r.name).toContain(" ")
 })
 test('formatNpcRows: 팀이 바뀌면 다른 이름', () => {
   const w = newWorld(1), a = formatNpcRows(w).map(r => r.name)

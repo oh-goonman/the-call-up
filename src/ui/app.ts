@@ -95,7 +95,8 @@ export function mountApp(root: HTMLElement, store: KeyValueStore): void {
     const box = contentBox()
     if (box && kept && box.querySelector('h3, h4')?.textContent === kept.head) box.scrollTop = kept.top
   }
-  const go = (screen: Screen) => { if (ui.busy) return; ui.screen = screen; ui.message = ''; render() }
+  // 처음 화면으로 돌아가면 하던 게임은 메모리에서 내린다(저장은 이미 되어 있다). 그대로 두면 처음 화면에서 연 설정이 게임 메뉴를 같이 띄워 이어하기 없이 들어갈 수 있다
+  const go = (screen: Screen) => { if (ui.busy) return; ui.screen = screen; ui.message = ''; if (screen === 'start') { world = null; take() } render() }
   // 압축이 비동기라 저장이 겹치면 옛 상태가 뒤에 써질 수 있어 한 줄로 세운다
   let saving = Promise.resolve()
   const autosave = () => (saving = saving.then(async () => {
