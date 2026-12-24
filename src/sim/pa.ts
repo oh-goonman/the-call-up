@@ -2,13 +2,13 @@ import { platoonDelta } from './platoon'
 import type { Rng } from './rng'
 import type { BattedBallType, BatRating, FieldPosition, PitchRating, PitcherStyles, Player, Quality } from './types'
 import { BATTER_STYLES, PITCHER_STYLES, type PaMods } from './styles'
-import { homerZone, KIND_OF, pickDir, pickZone, zoneMods, ZONE_FIELDERS, type Dir, type Zone } from './zones'
+import { homerZone, pickDir, pickZone, zoneMods, ZONE_FIELDERS, type Dir, type Zone } from './zones'
 import { HIT_TABLE, LEAGUE, PITCHES_BY_OUTCOME, RATING_BETA } from './league'
 import { hrMultiplier, type Weather } from './weather'
 import { NEUTRAL, type Env } from './env'
 import { rngFromState } from './rng'
 import { drawBall, type Ball } from './physics/batted'
-import { carryShift, DEFAULT_PARK, flightIn, isHomer } from './physics/park'
+import { canHomer, carryShift, DEFAULT_PARK, flightIn, isHomer, landingDist } from './physics/park'
 import type { ParkGeometry } from '../data/parks-geometry'
 
 export type { Quality }
@@ -153,9 +153,9 @@ export function resolveContact(ctx: PaContext, ms: ReturnType<typeof styleMods>,
     const park = ctx.park ?? DEFAULT_PARK, ball = drawBall(rngFromState(rng.getState() ^ 0x9e3779b9), bbType, quality, zone, bat('power'))
     // 리그 환경·스타일의 홈런 배수(공인구, 레벨, 장타 성향)는 타구 속도 가감으로 옮긴다. 구장·날씨는 비행이 맡으므로 여기엔 없다
     ball.ev = Math.round((ball.ev + carryShift(env.hr * mult('hr'))) * 10) / 10
-    if (ball.la >= 8) ball.dist = Math.round(flightIn(ball, ctx.weather, park).range)
+    if (ball.la >= 8) ball.dist = landingDist(flightIn(ball, ctx.weather, park).range, zone)
     const res = (outcome: PaOutcome): PaResult => ({ outcome, bbType, quality, pitches: pitchCount, zone, dir, ball })
-    if (KIND_OF[zone].startsWith('of') && isHomer(ball, ctx.weather, park)) return res('HR')
+    if (canHomer(zone) && isHomer(ball, ctx.weather, park)) return res('HR')
     if (rng.next() >= o.hit) return res('OUT')
     if (rng.next() >= o.xbh) return res('1B')
     return res(rng.next() < o.triple ? '3B' : '2B')

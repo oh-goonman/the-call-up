@@ -1,10 +1,12 @@
 import { pick, type Rng } from './rng'
 import type { PitchType } from './repertoire'
 import type { ParkGeometry } from '../data/parks-geometry'
-import { ELIGIBLE_SKILL, type BatterStyles, type BattedBallType, type FieldPosition, type PitcherStyles, type Player, type Position } from './types'
+import { ELIGIBLE_SKILL, type BatterStyles, type BattedBallType, type FieldPosition, type PitcherStyles, type Player, type Position, type Quality } from './types'
 import { BATTER_STYLES, DEFENSE_RUN, PITCHER_STYLES } from './styles'
 import type { GamePlan, PenRole } from './plan'
 import { expectedContact, expectedOut, resolvePa, styleMods } from './pa'
+import { withExpectedHr } from './physics/park'
+import type { Ball } from './physics/batted'
 import { fielderAt, KIND_OF, type Zone } from './zones'
 import { WOBA, WOBA_MILLI, xwoba } from './woba'
 import { resolvePaPitches, type PitchHooks, type PitchRec } from './pitch'
@@ -464,6 +466,11 @@ class GameSim {
   }
 
   /** 타구가 간 구역을 맡는 야수(구역이 없으면 종류별 가중 추첨) */
+  /** 인플레이 타구의 기대 결과 [홈런, 1루타, 2루타, 3루타]. 물리 엔진 타구는 홈런을 30개 구장 평균 날씨의 기대 홈런으로 바꾼다 */
+  expected(ctx: Parameters<typeof expectedContact>[0], res: { bbType: BattedBallType | null; quality: Quality | null; zone?: Zone; ball?: Ball }): [number, number, number, number] {
+    const x = expectedContact(ctx, styleMods(ctx), res.bbType!, res.quality!)
+    return res.ball && res.zone ? withExpectedHr(x, res.ball, res.zone) : x
+  }
   fielderFor(res: { bbType: BattedBallType | null; zone?: Zone }): FieldPosition { return res.zone ? fielderAt(res.zone, this.rng) : this.pickWeighted(res.bbType!) }
   pickWeighted(t: BattedBallType): FieldPosition {
     const entries = Object.entries(CHANCE_WEIGHTS[t]) as [FieldPosition, number][]
@@ -918,13 +925,13 @@ class GameSim {
       if (lefty) { bump(l, 'lab', ab); bump(l, 'lh', h) }
     }
     if (logging) {
-      const x = res.bbType && res.quality ? expectedContact(paCtx, styleMods(paCtx), res.bbType, res.quality) : undefined
+      const x = res.bbType && res.quality ? this.expected(paCtx, res) : undefined
       this.paLog.push({ bs, df, sl: idx + 1, en: entry, ps: b.positions[idx], sp: f.used[0]?.p.id === f.pitcher.id, batterId: batter.id, pitcherId: f.pitcher.id, o: outcome === 'E' ? 'OUT' : outcome, ...(res.bbType && { bt: res.bbType }), ...(res.quality && { q: res.quality }), ...(res.zone && { z: res.zone, dr: res.dir }), ...(x && { x }), risp, on: onBase, rbi: line.rbi - rbi0,
         ...(outcome === 'E' ? { fx: 'E' as const } : line.sf > sf0 ? { fx: 'SF' as const } : (line.gidp ?? 0) > gdp0 ? { fx: 'DP' as const } : {}), ...(at && res.bbType && outcome !== 'HR' && { fp: at }), ...(res.ball && { bl: [res.ball.ev, res.ball.la, res.ball.sa, res.ball.dist ?? 0] as [number, number, number, number] }) })
     }
     bump(pline, 'dfs', paCtx.defenseFielding - 50)
     if (res.bbType && res.quality) { // 타구 질로 본 기대 wOBA와 실제 wOBA(실책은 아웃과 같다). 선수 평가에서 운을 가려낼 때 쓴다
-      const xv = xwoba(expectedContact(paCtx, styleMods(paCtx), res.bbType, res.quality)), av = WOBA[outcome] ?? 0
+      const xv = xwoba(this.expected(paCtx, res)), av = WOBA[outcome] ?? 0
       for (const l of [line, pline]) { bump(l, 'xw', Math.round(xv * WOBA_MILLI)); bump(l, 'ww', Math.round(av * WOBA_MILLI)); bump(l, 'xn') }
     }
     this.injuries(batter, idx, res.pitches, rec && { types: rec.reduce<HurtEvent['types']>((a, x) => { a[x.type] = (a[x.type] ?? 0) + 1; return a }, {}), swings: rec.filter(x => x.kind === 'S' || x.kind === 'F' || x.kind === 'X').length, fouls: rec.filter(x => x.kind === 'F').length, hbp: res.outcome === 'HBP' })

@@ -57,7 +57,7 @@ export function integrate(evMph: number, laDeg: number, rho: number, windMph = 0
 export const EV_GRID = { min: 40, max: 120, step: 5 }
 export const LA_GRID = { min: -10, max: 70, step: 5 }
 /** 공기 밀도(기준 대비)와 바람(mph) 층. 층 사이는 선형 보간, 바깥은 끝 층 값으로 막는다 */
-export const RHO_LAYERS = [0.8, 0.93, 1.06] as const
+export const RHO_LAYERS = [0.72, 0.8, 0.93, 1.06] as const
 export const WIND_LAYERS = [-15, 0, 15] as const
 const NEV = (EV_GRID.max - EV_GRID.min) / EV_GRID.step + 1, NLA = (LA_GRID.max - LA_GRID.min) / LA_GRID.step + 1
 const NV = 3 + DIST_SAMPLES.length   // range, hang, apex, heights…

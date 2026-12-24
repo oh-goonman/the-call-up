@@ -1,7 +1,8 @@
 /**
  * 구장 판정(M3). 타구의 비행(공기 밀도·바람 반영)이 그 방향 담장의 거리와 높이를 넘는지 본다.
  */
-import { fenceAt, type ParkGeometry } from '../../data/parks-geometry'
+import { fenceAt, MLB_PARKS, type ParkGeometry } from '../../data/parks-geometry'
+import { KIND_OF, type Zone } from '../zones'
 import { PARK_OUTLINES } from '../../data/parks-virtual'
 import type { Weather } from '../weather'
 import { airDensityRatio, clearsWall, flightOf, type Flight } from './flight'
@@ -29,3 +30,26 @@ export function isHomer(b: Ball, w: Weather, park: ParkGeometry): boolean {
 export const CARRY_ELASTICITY = 0.155
 /** 홈런 배수(공인구·레벨·장타 성향)를 타구 속도 가감(mph)으로 옮긴다 */
 export const carryShift = (hrMult: number): number => Math.log(hrMult) / CARRY_ELASTICITY
+
+/** 담장에 닿을 수 있는 타구인가: 외야 구역에 떨어지는 타구만 홈런이 된다(내야 구역 타구는 비거리가 길어 보여도 내야에서 처리된다) */
+export const canHomer = (zone: Zone): boolean => KIND_OF[zone].startsWith('of')
+/** 내야 구역 타구가 처음 닿는 곳은 내야다. 기록하는 비거리가 그보다 길지 않게 한다(피트) */
+export const INFIELD_DEPTH = 150
+export const landingDist = (range: number, zone: Zone): number => Math.round(canHomer(zone) ? range : Math.min(range, INFIELD_DEPTH))
+
+/** 기대 홈런 계산에 쓰는 평균 날씨(21°C, 무풍) */
+export const AVERAGE_DAY: Weather = { tempC: 21, windOut: 0, rain: false, indoor: false }
+const PARK_LIST = Object.values(MLB_PARKS)
+/** 이 타구(실제 속도·발사각·좌우각)가 메이저 30개 구장 가운데 평균 날씨에서 담장을 넘는 비율. 타구의 질을 구장·날씨 운과 떼어 보는 기대 홈런이다 */
+export function expectedHr(b: Ball, zone: Zone): number {
+  if (!canHomer(zone) || b.la < 8 || b.ev < 75) return 0
+  let n = 0
+  for (const p of PARK_LIST) if (isHomer(b, AVERAGE_DAY, p)) n++
+  return n / PARK_LIST.length
+}
+/** 기존 기대 결과 [홈런, 1루타, 2루타, 3루타]의 홈런을 기대 홈런으로 바꾸고 나머지는 홈런이 아닌 몫에 같은 비율로 나눈다 */
+export function withExpectedHr(x: [number, number, number, number], b: Ball, zone: Zone): [number, number, number, number] {
+  const hr = expectedHr(b, zone), rest = 1 - x[0]
+  const k = rest > 0 ? (1 - hr) / rest : 0
+  return [hr, x[1] * k, x[2] * k, x[3] * k]
+}
