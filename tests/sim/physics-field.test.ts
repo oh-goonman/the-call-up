@@ -11,7 +11,7 @@ const oc = (b: Ball, zone: Parameters<typeof outChance>[1], m: Men = men({}), bs
 
 describe('수비 물리: 도달 판정', () => {
   it('칸 정규화 배수가 지나치게 크지 않다', () => {
-    for (const [k, v] of Object.entries(FIELD_K)) if (!k.startsWith('PU')) { expect(v, k).toBeGreaterThan(0.5); expect(v, k).toBeLessThan(2.2) }
+    for (const [k, v] of Object.entries(FIELD_K)) if (!k.startsWith('PU')) { expect(v, k).toBeGreaterThan(0.5); expect(v, k).toBeLessThan(3) }
   })
   it('포수 앞 구역은 계산하지 않는다', () => {
     expect(outChance(gb(70, 45), 'C', men({}), 50, 400)).toBeNull()

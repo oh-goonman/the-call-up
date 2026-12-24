@@ -14,20 +14,20 @@ export type Ball = { ev: number; la: number; sa: number; dist?: number; ev0?: nu
 
 /** 질별 타구 속도 분포(평균, 표준편차, 하한, 상한) */
 export const EV_BAND: Record<Quality, { mean: number; sd: number; lo: number; hi: number }> = {
-  weak: { mean: 78, sd: 8, lo: 45, hi: 90 },
-  medium: { mean: 90.5, sd: 3.8, lo: 80, hi: 97 },
-  hard: { mean: 96.5, sd: 2.8, lo: 92, hi: 103 },
-  barrel: { mean: 104.5, sd: 3.5, lo: 98, hi: 121 },
+  weak: { mean: 77.5, sd: 8, lo: 45, hi: 90 },
+  medium: { mean: 92, sd: 3.8, lo: 80, hi: 97 },
+  hard: { mean: 97.3, sd: 3.2, lo: 92, hi: 103 },
+  barrel: { mean: 102.9, sd: 3, lo: 98, hi: 121 },
 }
 /** 종류별 발사각 분포. 땅볼은 땅으로 박히는 쪽(음수), 팝업은 높게 뜬다 */
 export const LA_BAND: Record<BattedBallType, { mean: number; sd: number; lo: number; hi: number }> = {
   GB: { mean: -15, sd: 9, lo: -45, hi: 8 },
   LD: { mean: 15, sd: 4.5, lo: 8, hi: 25 },
-  FB: { mean: 35, sd: 7, lo: 25, hi: 50 },
+  FB: { mean: 38, sd: 7, lo: 25, hi: 50 },
   PU: { mean: 62, sd: 7, lo: 50, hi: 88 },
 }
 /** 종류별 타구 속도 가감(팝업은 맞힌 힘이 약하고 라인드라이브는 강하다) */
-const EV_TYPE: Record<BattedBallType, number> = { GB: 0, LD: 2, FB: 0, PU: -6 }
+export const EV_TYPE: Record<BattedBallType, number> = { GB: -1, LD: 5, FB: 0, PU: -9 }
 
 /** 구역 중심 방향(좌우각). 좌타자의 구역은 이미 거울로 뒤집혀 있으므로 구역 이름만으로 정해진다 */
 export const ZONE_ANGLE: Record<Zone, number> = {

@@ -26,10 +26,10 @@ export function isHomer(b: Ball, w: Weather, park: ParkGeometry): boolean {
   return clearsWall(flightIn(b, w, park), f.dist, f.height)
 }
 
-/** 홈런 배수 1이 되도록 타구 속도 1 mph가 홈런율을 움직이는 정도(로그 단위)를 환산한 값. 보정 시험이 정한다 */
-export const CARRY_ELASTICITY = 0.155
+/** 타구 속도 1 mph가 홈런율을 움직이는 정도(로그 단위). 홈런이 줄어드는 쪽(배수 < 1)이 늘어나는 쪽보다 가파르다. 보정 시험이 정한다 */
+export const CARRY_ELASTICITY = { down: 0.21, up: 0.18 }
 /** 홈런 배수(공인구·레벨·장타 성향)를 타구 속도 가감(mph)으로 옮긴다 */
-export const carryShift = (hrMult: number): number => Math.log(hrMult) / CARRY_ELASTICITY
+export const carryShift = (hrMult: number): number => Math.log(hrMult) / (hrMult < 1 ? CARRY_ELASTICITY.down : CARRY_ELASTICITY.up)
 
 /** 담장에 닿을 수 있는 타구인가: 외야 구역에 떨어지는 타구만 홈런이 된다(내야 구역 타구는 비거리가 길어 보여도 내야에서 처리된다) */
 export const canHomer = (zone: Zone): boolean => KIND_OF[zone].startsWith('of')
