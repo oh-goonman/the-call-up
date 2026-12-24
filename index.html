@@ -140,7 +140,7 @@
       details:not(.dd)[open] > summary::before { transform: rotate(135deg) }
       details.dd { position: relative; border: 0; padding: 0; margin: 0 }
       details.dd > summary { display: grid; min-height: 34px; box-sizing: border-box; padding: 5px 28px 5px 10px; border: 1px solid var(--gray-200); border-radius: 3px; background: #fff; font-weight: 400; position: relative }
-      details.dd > summary > span { grid-area: 1 / 1; visibility: hidden }
+      details.dd > summary > span { grid-area: 1 / 1; visibility: hidden; white-space: nowrap }
       details.dd > summary > span.on { visibility: visible }
       details.dd > summary::after { content: ""; position: absolute; right: 11px; top: calc(50% - 5px); width: 6px; height: 6px; border: solid var(--gray-600); border-width: 0 2px 2px 0; transform: rotate(45deg) }
       details.dd[open] > summary::after { top: calc(50% - 1px); transform: rotate(225deg) }
