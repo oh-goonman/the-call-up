@@ -7,7 +7,7 @@ test('휠 배치: 9개 구종이 모두 있고 서로 겹치지 않으며 포심
   expect(pos.four).toEqual({ x: 0, y: 0 })
   let min = Infinity
   for (const a of PITCH_TYPES) for (const b of PITCH_TYPES) if (a < b) min = Math.min(min, Math.hypot(pos[a].x - pos[b].x, pos[a].y - pos[b].y))
-  expect(min).toBeGreaterThanOrEqual(0.4)   // 168px 기준 67px 이상이라 지름 58px 노드가 겹치지 않는다
+  expect(min).toBeGreaterThanOrEqual(0.4)   // 112px 기준 39px 이상이라 눌리는 칸(38px)이 겹치지 않는다
 })
 test('휠 배치: 좌투수는 좌우만 뒤집히고, 가라앉는 구종일수록 아래에 놓인다', () => {
   const r = wheelLayout('R'), l = wheelLayout('L')

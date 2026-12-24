@@ -44,7 +44,7 @@ const TRAIT: Record<PitchType, string> = {
 }
 const mphText = (t: PitchType): string => PITCH_INFO[t].mph === 0 ? '기준 구속' : `포심보다 ${Math.abs(PITCH_INFO[t].mph)}mph ${PITCH_INFO[t].mph < 0 ? '느림' : '빠름'}`
 
-const W = 440, H = 232, CX = 220, CY = 38, SCALE = 150, END = 0.88, HIT = 44, HUB = 24   // 캔버스, 허브 위치, 1단위의 픽셀, 선이 끝나는 비율, 누르는 칸 크기, 허브 반지름
+const W = 330, H = 166, CX = 165, CY = 32, SCALE = 112, END = 0.88, HIT = 38, HUB = 20   // 캔버스, 허브 위치, 1단위의 픽셀, 선이 끝나는 비율, 누르는 칸 크기, 허브 반지름
 
 /**
  * 구종 휠. 중앙 허브가 포심이고 짧은 선이 방사형으로 뻗는다(선 끝이 그 구종). picked는 지금 고른 구종이고,
