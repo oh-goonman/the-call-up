@@ -71,7 +71,8 @@ function airOut(m: Man, from: [number, number], ball: Ball, f: Flight, zone: Zon
   return k * sig(margin / FIELD.sigma)
 }
 
-function groundOut(m: Man, from: [number, number], ball: Ball, batterSpeed: number): number {
+/** 땅볼 처리: 야수가 공을 가로막는 지점(r)과 그때까지 공이 가는 시간(tBall), 닿을 확률(reach), 1루 아웃 확률(out) */
+export function groundPlay(m: Man, from: [number, number], ball: Ball, batterSpeed: number): { reach: number; r: number; P: [number, number]; tBall: number; out: number } {
   const vb = Math.max(35, (ball.ev0 ?? ball.ev) * FT_PER_MPH * FIELD.gbSlow), v = speedOf(m), re = reactOf(m) - FIELD.react + FIELD.gbReact
   let best = -1e9, bestR = 60, first = -1
   for (let r = 40; r <= 180; r += 5) {
@@ -83,8 +84,9 @@ function groundOut(m: Man, from: [number, number], ball: Ball, batterSpeed: numb
   const P = xy(ball.sa, r), arm = (FIELD.armBase + FIELD.armPer * (m.arm - 50)) * FT_PER_MPH
   const tFielded = r / vb + clamp(FIELD.throwBase - FIELD.throwPer * (m.fielding - 50), 0.35, 0.8) + dist(P, FIRST) / arm
   const tRunner = FIELD.runner - FIELD.runnerPer * (batterSpeed - 50)
-  return reach * sig((tRunner - tFielded) / FIELD.runnerSigma)
+  return { reach, r, P, tBall: r / vb, out: reach * sig((tRunner - tFielded) / FIELD.runnerSigma) }
 }
+const groundOut = (m: Man, from: [number, number], ball: Ball, batterSpeed: number): number => groundPlay(m, from, ball, batterSpeed).out
 
 /** 그 구역을 맡은 야수(들)가 이 타구를 아웃으로 만들 확률. 포수 앞 구역은 계산하지 않는다(null) */
 export function outChance(ball: Ball, zone: Zone, men: Men, batterSpeed: number, wall: number): number | null {

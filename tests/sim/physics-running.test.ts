@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { AVG_MAN, ALIGN, type Men } from '../../src/sim/physics/field'
 import { flightOf } from '../../src/sim/physics/flight'
 import type { Ball } from '../../src/sim/physics/batted'
-import { batterExtra, EXTRA_K, retrieve, runnerAdvance, runTime, tagUp, throwTime } from '../../src/sim/physics/running'
+import { batterExtra, EXTRA_K, GROUND_K, groundAdvance, groundDoublePlay, retrieve, runnerAdvance, runTime, tagUp, throwTime } from '../../src/sim/physics/running'
 
 const men = (m: Partial<typeof AVG_MAN> = {}): Men => Object.fromEntries(Object.keys(ALIGN).map(p => [p, { ...AVG_MAN, ...m }]))
 const air = (ev: number, la: number, sa: number): Ball => ({ ev, ev0: ev, la, sa, flight0: flightOf(ev, la, 1, 0) })
@@ -39,3 +39,22 @@ describe('주루·송구', () => {
     for (const v of Object.values(EXTRA_K)) { expect(Number.isFinite(v.kx)).toBe(true); expect(v.kx).toBeGreaterThanOrEqual(0); expect(Number.isFinite(v.kt)).toBe(true) }
   })
 })
+
+describe('땅볼 아웃: 병살과 주자 진루', () => {
+  it('정규화 배수가 유한하다', () => {
+    for (const v of Object.values(GROUND_K)) { expect(Number.isFinite(v)).toBe(true); expect(v).toBeGreaterThan(0.2); expect(v).toBeLessThan(3) }
+  })
+  it('병살: 어깨·수비력 좋은 내야수, 느린 타자일수록 늘고, 값은 0~1', () => {
+    const b = gb(85, 32), dp = (m: Men, bs = 50, rs = 50) => groundDoublePlay(b, m, 'SS', bs, rs)!
+    expect(dp(men({ arm: 85, fielding: 85 }))).toBeGreaterThanOrEqual(dp(men({ arm: 20, fielding: 20 })))
+    expect(dp(men(), 20)).toBeGreaterThanOrEqual(dp(men(), 85))
+    for (const v of [dp(men()), dp(men({ arm: 15 }), 90), dp(men({ arm: 90 }), 15)]) { expect(v).toBeGreaterThanOrEqual(0); expect(v).toBeLessThanOrEqual(0.97) }
+    expect(groundDoublePlay(b, men(), 'C', 50, 50)).toBeNull()
+  })
+  it('땅볼 진루: 약한 땅볼일수록, 빠른 주자일수록, 어깨 약한 야수일수록 간다', () => {
+    const ga = (ev: number, rs = 50, arm = 50, from: 2 | 3 = 3) => groundAdvance(gb(ev, 30), men({ arm }), 'SS', rs, from)!
+    expect(ga(55)).toBeGreaterThanOrEqual(ga(100)); expect(ga(75, 85)).toBeGreaterThanOrEqual(ga(75, 20)); expect(ga(75, 50, 20)).toBeGreaterThanOrEqual(ga(75, 50, 85))
+    expect(ga(75, 50, 50, 2)).toBeGreaterThanOrEqual(0); expect(ga(75, 50, 50, 2)).toBeLessThanOrEqual(0.97)
+  })
+})
+

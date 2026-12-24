@@ -6,7 +6,7 @@ import { BATTER_STYLES, DEFENSE_RUN, PITCHER_STYLES } from './styles'
 import type { GamePlan, PenRole } from './plan'
 import { expectedContact, expectedOut, resolvePa, styleMods } from './pa'
 import { DEFAULT_PARK, withExpectedHr } from './physics/park'
-import { runnerAdvance, tagUp, type Advance } from './physics/running'
+import { groundAdvance, groundDoublePlay, runnerAdvance, tagUp, type Advance } from './physics/running'
 import type { Men } from './physics/field'
 import { fenceAt } from '../data/parks-geometry'
 import type { Ball } from './physics/batted'
@@ -866,7 +866,9 @@ class GameSim {
         if (res.bbType === 'GB' && bases[0] && before < 2 && !hitAndRun) {
           const keystone = f.order.filter((_, i) => f.positions[i] === '2B' || f.positions[i] === 'SS')
           const turn = 1 + keystone.reduce((a, p) => a + this.armOf(p), 0) / (keystone.length || 1) * 0.006
-          const dpP = 0.6 * turn * s2Mod(batter, 'dp') * (b3?.dp ?? 1) * (p3?.dp ?? 1) * (1 - (batter.bat.speed - 50) * 0.006)
+          // 물리 엔진: 잡은 지점·시각에서 2루 송구, 피벗 전환, 1루 송구를 타자·주자 주력과 겨룬다
+          const dpPhys = res.ball && res.zone && at ? groundDoublePlay(res.ball, this.physMen(), at, batter.bat.speed, bases[0].bat.speed) : null
+          const dpP = (dpPhys ?? 0.6 * turn * (1 - (batter.bat.speed - 50) * 0.006)) * s2Mod(batter, 'dp') * (b3?.dp ?? 1) * (p3?.dp ?? 1)
           if (rng.next() < dpP) {
             bases[0] = null; this.recordOut(2); bump(line, 'gidp'); this.creditOut(res.bbType, handler, at, true)
             if (this.h.outs < 3) {
@@ -878,7 +880,12 @@ class GameSim {
         }
         this.recordOut(); this.creditOut(res.bbType, handler, at)
         if (this.h.outs < 3 && res.bbType === 'GB') {
-          const moved = advanceOnGroundOut(bases, rng, r => adv(0.5, r, b3?.advance ?? 1))
+          // 물리 엔진: 땅볼을 잡은 지점에서 홈·3루까지 송구 대 주자(스타일 보정은 그대로 곱한다)
+          const men = res.ball && res.zone && at ? this.physMen() : undefined, r3 = bases[2]
+          const moved = advanceOnGroundOut(bases, rng, r => {
+            const p = men && at ? groundAdvance(res.ball!, men, at, r.bat.speed, r === r3 ? 3 : 2) : null
+            return p === null ? adv(0.5, r, b3?.advance ?? 1) : clamp(p * s2Mod(r, 'advance') * (b3?.advance ?? 1), 0, 0.98)
+          })
           bases.splice(0, 3, ...moved.bases)
           for (const r of moved.scored) score(r, batter)
         }
