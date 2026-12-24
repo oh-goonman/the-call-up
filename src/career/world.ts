@@ -83,6 +83,7 @@ export type PlayerStatus = {
   outrighted: boolean                      // 아웃라이트로 40인에서 제외된 적 있음
   lean?: { loyalty?: import('./leanings').Loyalty; pay?: import('./leanings').PayPref; rival?: import('./leanings').Rivalry; at?: Partial<Record<'loyalty' | 'pay' | 'rival', number>> }   // AI 선수의 이적 성향 중 사건으로 바뀐 축과 바뀐 연도
   tradeReq?: number                          // AI 선수가 트레이드를 요청한 시즌(성사되면 지운다)
+  trk?: { r?: number; s?: 1; b?: number; m?: number; p?: number; e?: 1; c?: 1 }   // 시즌 끝마다 갱신하는 지난해 값(우승 횟수·주전·연속 벤치·시장 가치·성적×10·정상급·구단 핵심)
   org?: string; orgSince?: number            // AI 선수의 이적 성향용: 지금 소속 구단과 그 구단에서 시작한 연도(해마다 갱신)
   contract: Contract | null                // null = 기본 계약(40인이면 최저 연봉, 아니면 마이너 연봉)
 }

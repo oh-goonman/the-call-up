@@ -5,6 +5,7 @@ import { weatherFor } from './schedule'
 import { leagueField, mlbRecord } from './standings'
 import { addNews, type World } from './world'
 import { leanEventTeam } from './leanings'
+import { crownChampion } from './lean-season'
 
 export type Round = 'WC' | 'DS' | 'CS' | 'WS'
 type League = 'AL' | 'NL'
@@ -64,6 +65,7 @@ function advance(world: World, st: PostseasonState): void {
     st.round = 'WS'
   } else {
     st.champion = cur[0].winner; st.round = 'done'
+    if (st.champion) crownChampion(world, st.champion)
     for (const t of [cur[0].high, cur[0].low]) if (t && t !== st.champion) leanEventTeam(world, t, 'runnerUp')   // 결승에서 졌다
   }
   st.series.push(...next)

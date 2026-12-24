@@ -106,6 +106,7 @@ export function shiftFronts(world: World, playoffTeams: Set<string>, expect: Rec
     const m = metricsOf(world, t.id, expect[t.id], playoff)
     const to = nextStyle(fr.style, m, marketOf(t.id), createRng(hashSeed(world.seed, 'frontShift', t.id, world.year)), shiftLean(world, t.id))
     fr.pay = payroll(world, t.id)
+    if ((fr.misses ?? 0) >= 2) leanEventTeam(world, t.id, 'missRepeat')   // 기대에 못 미치고 포스트시즌에 못 간 해가 거듭된다
     if (to) { fr.style = to; fr.since = world.year; fr.lows = 0; fr.misses = 0; changed.push(t.id); if (to === 'rebuild') leanEventTeam(world, t.id, 'rebuild') }
   }
   return changed

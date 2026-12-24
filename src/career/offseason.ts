@@ -58,6 +58,7 @@ import { fromRole, noteInto, moveNews, ownerMap, playerLabel, postByClub, type N
 import { myPlayer, addNews, stamp, type CareerEnd, clubKey, freshStatus, worldRng, type World } from './world'
 import { trackTenure } from './leanings'
 import { denyRequests } from './trade-request'
+import { seasonLean } from './lean-season'
 
 
 /** 내 선수를 같은 구단의 다른 레벨로 옮긴다. 목표 레벨에서 같은 종류 중 overall이 가장 낮은 선수와 자리를 맞바꾼다. */
@@ -454,6 +455,7 @@ function market(world: World, week: number): void {
 
 /** 1주차: 선수 성장, 은퇴, 계약 정산 */
 function weekContracts(world: World, note: Note, events: CareerEvent[]): void {
+  seasonLean(world)   // 올해와 지난해를 견준 성향 사건(주전·시장 가치·성적 등)
   denyRequests(world)   // 성사되지 않은 트레이드 요청은 불만이 된다
   trackTenure(world)   // 계약 정산 전에 AI 선수의 소속 기간을 갱신한다(이적 성향)
   growWorld(world)
