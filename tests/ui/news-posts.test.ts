@@ -95,13 +95,14 @@ test('계약 소식 문구: 기간·총액·연평균과 조항 두 개까지', 
   expect(dealText(3, { salaryK: 1000, noTrade: true, option: { by: 'club', salaryK: 1200 }, deferPct: 10 })).toBe('3년 총 300만 달러, 연평균 100만 달러, 트레이드 거부권·구단 옵션')
 })
 
-test('기자 대사: 신뢰도와 인기도에 따라 달라진다', () => {
+test('기자·분석팀 대사: 신뢰도·인기도·자료량 등 어떤 상황에서도 하나로 고정이다', () => {
   const w = newWorld(1)
-  const say = (trust: number, pop: number) => { w.me.popularity = pop; w.npcs[`${w.me.teamId}:media`] = { name: '기자', trust, memory: [] }; return opinionOf(w, 'media')! }
-  expect(say(10, 10)).not.toBe(say(90, 10))
-  expect(say(50, 10)).not.toBe(say(50, 90))
-  expect(say(50, 10)).toBe(say(50, 10))
-  expect(say(50, 10)).not.toContain('아직 할 말이')
+  const media = (trust: number, pop: number) => { w.me.popularity = pop; w.npcs[`${w.me.teamId}:media`] = { name: '기자', trust, memory: [] }; return opinionOf(w, 'media') }
+  expect(new Set([media(10, 10), media(90, 10), media(50, 90), media(50, 10)]).size).toBe(1)
+  const analyst = (trust: number, rows: number) => { w.npcs[`${w.me.teamId}:analyst`] = { name: '분석', trust, memory: [] }; w.me.scout = { rows: Array(rows).fill({}) } as never; return opinionOf(w, 'analyst') }
+  expect(new Set([analyst(10, 0), analyst(90, 0), analyst(50, 500)]).size).toBe(1)
+  expect(opinionOf(w, 'analyst')).toBe('필요하실 때 말씀해 주세요. 자료는 준비돼 있습니다.')
+  expect(media(50, 50)).toContain('팬')
 })
 
 test('카드 글쓴이와 본문', () => {

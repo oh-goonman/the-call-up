@@ -9,7 +9,7 @@ import { formTalk, techTalk } from './talks'
 import { weakestRatings } from './training'
 import { myRatings, type World } from './world'
 
-type Speaker = 'manager' | 'coach' | 'medical' | 'front' | 'analyst'
+type Speaker = 'manager' | 'coach' | 'medical' | 'front'
 
 const GROWN = 5, LOPSIDED = 20, WEAPON = 70, POPULAR = 70
 const FORM: Record<string, string> = {
@@ -28,13 +28,11 @@ const TRUST: Record<Speaker, string[]> = {
   manager: ['솔직히 지금은 믿고 맡기기 어렵습니다.', '아직 확신이 서지 않는 선수입니다.', '특별히 좋지도 나쁘지도 않게 보고 있습니다.', '믿음이 가는 선수입니다.', '제 팀의 중심이라고 생각합니다.'],
   coach: ['제 말이 잘 전해지지 않는 것 같아 답답합니다.', '훈련을 대하는 태도를 더 지켜봐야겠습니다.', '무난하게 따라오고 있습니다.', '배우려는 자세가 좋습니다.', '가르치는 보람이 있는 선수입니다.'],
   medical: ['저희 권고를 잘 듣지 않으시는 것 같아 걱정입니다.', '몸 관리 습관은 더 지켜봐야겠습니다.', '정해진 관리는 무난히 따라 주고 있습니다.', '몸 상태를 솔직히 알려 줘서 관리하기 좋습니다.', '믿고 맡길 만큼 자기 몸을 잘 챙기는 선수입니다.'],
-  analyst: ['제 자료를 별로 안 보시는 것 같아 아쉽습니다.', '필요하실 때 말씀해 주세요. 자료는 준비돼 있습니다.', '자료를 꾸준히 보고 계십니다.', '자료를 잘 활용해 주셔서 분석하는 보람이 있습니다.', '제일 먼저 찾아와 주시는 선수입니다.'],
   front: ['구단의 장기 계획에서는 뒤로 밀려 있습니다.', '평가를 보류하고 있습니다.', '지금 정도의 기대를 유지합니다.', '구단이 눈여겨보는 선수입니다.', '우리가 꼭 붙잡아야 할 자원입니다.'],
 }
-/** 기자: 신뢰도 구간별 취재 태도 + 인기도 구간별 독자 반응(낮은 쪽부터) */
-const MEDIA_TRUST = ['취재에 응해 주지 않으셔서 기사 쓸 거리가 마땅치 않습니다.', '아직은 조심스럽게 거리를 두고 취재하고 있습니다.', '필요한 만큼은 이야기를 나눌 수 있는 사이입니다.', '솔직하게 말씀해 주셔서 기사 쓰기가 편합니다.', '믿고 이야기해 주셔서 좋은 기사가 나옵니다.']
-const MEDIA_POP = ['아직 독자들에게는 낯선 이름입니다.', '조금씩 이름이 알려지고 있습니다.', '팬들의 관심이 꾸준합니다.', '이름만 올려도 기사가 많이 읽힙니다.']
-const mediaLine = (world: World): string => `${MEDIA_TRUST[band(npcOf(world, 'media').trust)]} ${MEDIA_POP[[30, 50, 70].filter(x => world.me.popularity >= x).length]}`
+/** 분석팀과 기자의 멘트는 상황과 상관없이 하나로 고정한다 */
+const ANALYST_LINE = '필요하실 때 말씀해 주세요. 자료는 준비돼 있습니다.'
+const MEDIA_LINE = '팬들이 늘 지켜보고 있습니다. 잘한 날은 크게 쓰고, 아쉬운 날도 팬의 마음으로 쓰겠습니다.'
 
 const band = (trust: number): number => [30, 45, 60, 75].filter(x => trust >= x).length
 
@@ -120,15 +118,11 @@ function body(world: World): string {
   return world.players[world.me.playerId].age >= 35 ? '몸에는 이상 없지만, 나이를 생각해 회복에 더 신경 써야 합니다.' : '지금 몸에는 이상 없습니다.'
 }
 
-/** 분석팀: 지금까지 쌓은 자료의 양 */
-function scoutLine(world: World): string {
-  const n = world.me.scout?.rows.length ?? 0
-  return n < 30 ? '아직 자료가 많이 쌓이지 않았습니다. 경기를 더 지켜봐야 합니다.' : `최근 ${n}타석의 자료가 쌓여 있습니다. 분석 탭에서 볼 수 있습니다.`
-}
-const DETAIL: Record<Speaker, (world: World) => string> = { manager: usage, coach: training, medical: body, front: outlook, analyst: scoutLine }
+const DETAIL: Record<Speaker, (world: World) => string> = { manager: usage, coach: training, medical: body, front: outlook }
 
-/** 감독·코치·메디컬·프런트·기자가 지금 내 선수를 보는 생각 */
+/** 감독·코치·메디컬·프런트가 지금 내 선수를 보는 생각. 기자와 분석팀은 고정 멘트 하나다 */
 export function opinionOf(world: World, role: Exclude<NpcRole, 'agent'>): string {
-  if (role === 'media') return mediaLine(world)
+  if (role === 'media') return MEDIA_LINE
+  if (role === 'analyst') return ANALYST_LINE
   return [TRUST[role][band(npcOf(world, role).trust)], DETAIL[role](world), role === 'coach' ? coachFlavor(world) : ''].filter(Boolean).join(' ')
 }
