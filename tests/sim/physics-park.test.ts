@@ -99,3 +99,17 @@ describe('병행 보정(M4)', () => {
     expect(x[ids.indexOf('COL')]).toBeGreaterThan(1.05); expect(x[ids.indexOf('SF')]).toBeLessThan(1)
   }, 120000)
 })
+
+describe('경기 연결(M5)', () => {
+  it('물리 옵션 경기의 타석 기록에 타구값(bl)이 실리고, 끄면 없다', async () => {
+    const { makeSide, indoor } = await import('./fixtures')
+    const { simulateGame } = await import('../../src/sim/game')
+    const play = (physics: boolean) => { const rng = createRng(5), home = makeSide(rng, 'NYY'), away = makeSide(rng, 'BOS')
+      return simulateGame({ home, away, weather: indoor, postseason: false, pitchLogFor: home.lineup[2].player.id, ...(physics && { physics, park: MLB_PARKS.NYY }) }, rng) }
+    const on = play(true).paLog!, off = play(false).paLog!
+    expect(on.length).toBeGreaterThan(0)
+    expect(on.filter(e => e.bt).every(e => e.bl && e.bl.length === 4)).toBe(true)
+    expect(on.filter(e => !e.bt).every(e => !e.bl)).toBe(true)
+    expect(off.every(e => !e.bl)).toBe(true)
+  })
+})

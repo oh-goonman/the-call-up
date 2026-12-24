@@ -331,8 +331,8 @@ function replayPane(ctx: Ctx, rows: ScoutRow[], role: 'bat' | 'pit'): HTMLElemen
   const sideOf = (r: ScoutRow): 'L' | 'R' => role === 'bat' ? (me.bats === 'S' ? (r.hand === 'L' ? 'R' : 'L') : me.bats) : (r.hand === 'S' ? (me.throws === 'L' ? 'R' : 'L') : r.hand)
   return [
     h('div', { className: 'an-card' }, h('div', { className: 'field' }, h('span', {}, '경기'), dropdown('경기', games.slice(0, 60).map(g => ({ value: g.id, label: g.label })), game, v => { game = v; ctx.refresh() }))),
-    h('div', { className: 'an-result' }, table(['회', '아웃', role === 'bat' ? '상대 투수' : '상대 타자', '투구', '결과', '타구(환산)'], list.map((r, i) => [`${r.inn}회`, r.outs, ctx.world!.players[r.who]?.name ?? r.who,
+    h('div', { className: 'an-result' }, table(['회', '아웃', role === 'bat' ? '상대 투수' : '상대 타자', '투구', '결과', '타구'], list.map((r, i) => [`${r.inn}회`, r.outs, ctx.world!.players[r.who]?.name ?? r.who,
       h('div', {}, ...r.p.map(p => h('div', {}, pitchText(p)))), playText(r, sideOf(r)) + (r.rbi ? ` · ${r.rbi}타점` : ''), exitOf(r, i) ?? '-'])),
-    h('p', { className: 'note' }, `상대 ${teamLabel(list[0].opp)}. 타구 속도·각도는 타구의 종류와 질로 환산한 표시용 값이며 경기 계산에는 쓰이지 않습니다.`)),
+    h('p', { className: 'note' }, `상대 ${teamLabel(list[0].opp)}. ` + (list.some(r => r.bl) ? '타구 속도·각도·비거리는 경기에서 실제로 뽑힌 값입니다. 값이 없는 타석은 비거리를 적지 않습니다.' : '타구 속도·각도는 타구의 종류와 질로 환산한 표시용 값이며 경기 계산에는 쓰이지 않습니다.'))),
   ]
 }

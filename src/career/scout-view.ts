@@ -78,8 +78,9 @@ export function gamesOf(rows: ScoutRow[]): { id: string; label: string; n: numbe
   for (const r of rows) { const id = gameId(r); const g = m.get(id) ?? m.set(id, { id, row: r, n: 0 }).get(id)!; g.n++ }
   return [...m.values()].reverse().map(g => ({ id: g.id, n: g.n, label: `${g.row.y} ${g.row.d + 1}일째 · ${g.row.home ? '' : '@'}${teamLabel(g.row.opp)} (${g.n}타석)` }))
 }
-/** 타구 질·종류를 표시용 타구 속도·각도로 환산(경기 계산에는 쓰지 않는다). 같은 타석은 늘 같은 값 */
+/** 타구 속도·각도. 물리 엔진 기록(bl)이 있으면 실제 값(비거리 포함), 예전 기록은 타구 질·종류에서 환산한 표시용 값(같은 타석은 늘 같은 값) */
 export function exitOf(r: ScoutRow, salt: number): string | null {
+  if (r.bl) { const [ev, la, , dist] = r.bl; return `${ev} mph · ${la}°${dist ? ` · ${dist} ft` : ''}${r.z ? ` · ${ZONE_KO[r.z as Zone]}` : ''}` }
   if (!r.q || !r.bt) return null
   const base = { weak: 71, medium: 86, hard: 98, barrel: 105 }[r.q] ?? 85, la = { GB: -8, LD: 14, FB: 30, PU: 58 }[r.bt] ?? 10
   const j = (k: number) => (((r.d * 31 + salt * 17 + k * 13 + r.inn * 7) % 7) - 3)

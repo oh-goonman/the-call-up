@@ -36,6 +36,16 @@ test('기록: 경기 결과의 타석·투구가 한 줄로 합쳐지고, 3시�
   expect(groupBy(w, 'park')[0].agg.h).toBe(1)
 })
 
+test('물리 엔진 타구 기록: bl이 옮겨지고 복기에 실제 값이 보인다', () => {
+  const w = newWorld(1), me = w.me.playerId
+  const result = { paLog: [{ batterId: me, pitcherId: 'p1', o: 'HR', bt: 'FB', q: 'barrel', z: 'LF', dr: 'pull', risp: false, on: 0, rbi: 1, bl: [104.2, 29.5, 21.3, 412] }, { batterId: me, pitcherId: 'p1', o: 'OUT', bt: 'GB', q: 'weak', z: 'SS', dr: 'center', risp: false, on: 0, rbi: 0, bl: [71.5, -14.2, 33.4, 0] }], pitchLog: [] } as unknown as GameResult
+  recordScout(w, result, { home: 'NYY', away: w.me.teamId, level: 'MLB' })
+  const r = w.me.scout!.rows
+  expect(r[0].bl).toEqual([104.2, 29.5, 21.3, 412])
+  expect(exitOf(r[0], 0)).toBe('104.2 mph · 29.5° · 412 ft · 좌익수')
+  expect(exitOf(r[1], 1)).toBe('71.5 mph · -14.2° · 유격수')   // 땅볼은 비거리를 적지 않는다
+})
+
 test('히트맵·구종 표·복기', () => {
   const rows = [
     row({ o: '1B', p: [[0, 12, 940, 0, 0], [3, 6, 840, 4, 3]] }), row({ o: 'K', p: [[3, 20, 830, 2, 0], [3, 20, 835, 2, 3], [3, 21, 830, 2, 6]] }),
