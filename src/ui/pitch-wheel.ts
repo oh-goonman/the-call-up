@@ -44,37 +44,49 @@ const TRAIT: Record<PitchType, string> = {
 }
 const mphText = (t: PitchType): string => PITCH_INFO[t].mph === 0 ? '기준 구속' : `포심보다 ${Math.abs(PITCH_INFO[t].mph)}mph ${PITCH_INFO[t].mph < 0 ? '느림' : '빠름'}`
 
-const W = 420, H = 262, CX = 210, CY = 44, SCALE = 168, R = 29   // 캔버스, 중심, 1단위의 픽셀, 노드 반지름
+const W = 440, H = 232, CX = 220, CY = 38, SCALE = 150, END = 0.88, HIT = 44, HUB = 24   // 캔버스, 허브 위치, 1단위의 픽셀, 선이 끝나는 비율, 누르는 칸 크기, 허브 반지름
 
 /**
- * 구종 휠. picked는 지금 고른 구종이고, 눌렀을 때 바뀔 구성은 onToggle로 알린다(막힌 구종은 부르지 않는다).
- * 고른 구종 위에는 숙련도(주무기 외 구종 수에 따라 달라진다)가 보이고, 마우스를 올리거나 포커스하면 맨 위에 설명이 나온다.
+ * 구종 휠. 중앙 허브가 포심이고 짧은 선이 방사형으로 뻗는다(선 끝이 그 구종). picked는 지금 고른 구종이고,
+ * 눌렀을 때 바뀔 구성은 onToggle로 알린다(막힌 구종은 부르지 않는다). 고른 구종의 선은 팀 색으로 채워지고, 마우스를 올리거나 포커스하면 맨 위에 설명이 나온다.
  */
 export function pitchWheel(o: { picked: PitchType[]; s5: S5; throws: Hand; onToggle: (t: PitchType) => void }): HTMLElement {
   const { picked, s5 } = o, pos = wheelLayout(o.throws), main = MAIN_FAMILY[s5]
   const bad = repertoireProblem(picked, s5), prof = bad ? null : buildRepertoire(picked, s5)
   const [lo, hi] = REPERTOIRE_SIZE[s5]
-  const summary = `구종 ${picked.length}개(${lo}~${hi}개)${main ? ` · 주무기 ${FAMILY_KO[main]}` : ''}`
-  const head = h('div', { className: 'wheel-head', 'aria-live': 'polite' }, summary)
-  const detail = (t: PitchType): string => {
-    const p = prof?.[t], isMain = !!main && PITCH_INFO[t].family === main && picked.includes(t) && p === 80
-    return `${PITCH_INFO[t].nameKo} · ${FAMILY_KO[PITCH_INFO[t].family]}${p !== undefined ? ` · 숙련도 ${p}${isMain ? '(주무기)' : ''}` : ''} · ${mphText(t)} — ${TRAIT[t]}`
+  const summary = [h('b', {}, `구종 ${picked.length}개`), h('small', {}, `${lo}~${hi}개${main ? ` · 주무기 ${FAMILY_KO[main]}` : ''}`)]
+  const head = h('div', { className: 'wheel-head', 'aria-live': 'polite' }, ...summary)
+  const show = (t: PitchType, why: string | null, on: boolean) => {
+    const p = prof?.[t], isMain = on && !!main && PITCH_INFO[t].family === main && p === 80
+    head.replaceChildren(h('b', {}, PITCH_INFO[t].nameKo), h('small', {}, `${FAMILY_KO[PITCH_INFO[t].family]}${p !== undefined ? ` · 숙련도 ${p}${isMain ? '(주무기)' : ''}` : ''} · ${mphText(t)}`), h('small', {}, TRAIT[t]),
+      ...(why && !on ? [h('small', { className: 'why' }, why)] : []))
   }
-  const px = (t: PitchType) => ({ x: CX + pos[t].x * SCALE, y: CY + pos[t].y * SCALE })
-  const lines = svg('svg', { width: W, height: H, viewBox: `0 0 ${W} ${H}`, 'aria-hidden': 'true', class: 'wheel-lines' },
-    ...PITCH_TYPES.filter(t => t !== 'four').map(t => svg('line', { x1: CX, y1: CY, x2: px(t).x, y2: px(t).y, class: picked.includes(t) ? 'on' : '' })))
-  const nodes = PITCH_TYPES.map(t => {
-    const on = picked.includes(t), why = toggleBlock(picked, t, s5), p = prof?.[t]
-    const mainPick = on && !!main && PITCH_INFO[t].family === main
-    const b = h('button', {
-      type: 'button', className: `node${mainPick && p === 80 ? ' main' : ''}`, 'aria-pressed': String(on), 'aria-disabled': why ? 'true' : undefined, title: why ?? undefined,
-      'aria-label': `${PITCH_INFO[t].nameKo}${p !== undefined ? ` 숙련도 ${p}` : ''}${why ? ` (${why})` : ''}`,
-      style: `left:${px(t).x - R}px;top:${px(t).y - R}px`,
-      onclick: () => { if (!why) o.onToggle(t) },
-      onmouseenter: () => { head.textContent = why && !on ? `${detail(t)} · ${why}` : detail(t) }, onmouseleave: () => { head.textContent = summary },
-      onfocus: () => { head.textContent = why && !on ? `${detail(t)} · ${why}` : detail(t) }, onblur: () => { head.textContent = summary },
-    }, h('span', {}, SHORT[t]), on && p !== undefined ? h('b', {}, String(p)) : null)
-    return b
+  const reset = () => head.replaceChildren(...summary)
+  const end = (t: PitchType) => ({ x: CX + pos[t].x * SCALE * END, y: CY + pos[t].y * SCALE * END })
+
+  const spokes = PITCH_TYPES.filter(t => t !== 'four').map(t => {
+    const on = picked.includes(t), blocked = !!toggleBlock(picked, t, s5)
+    return svg('line', { x1: CX, y1: CY, x2: end(t).x, y2: end(t).y, class: `spoke${on ? ' on' : ''}${blocked && !on ? ' off' : ''}`, 'data-pitch': t })
   })
-  return h('div', { className: 'wheel-box' }, head, h('div', { className: 'wheel', style: `width:${W}px;height:${H}px` }, lines, ...nodes))
+  const lines = svg('svg', { width: W, height: H, viewBox: `0 0 ${W} ${H}`, 'aria-hidden': 'true', class: 'wheel-lines' }, ...spokes)
+
+  const hot = (t: PitchType, v: boolean) => { for (const l of spokes) if (l.getAttribute('data-pitch') === t) l.classList.toggle('hot', v) }
+  const control = (t: PitchType): HTMLElement[] => {
+    const on = picked.includes(t), why = toggleBlock(picked, t, s5), p = prof?.[t], hub = t === 'four'
+    const e = hub ? { x: CX, y: CY } : end(t)
+    const enter = () => { show(t, why, on); hot(t, true) }, leave = () => { reset(); hot(t, false) }
+    const btn = h('button', {
+      type: 'button', className: `hit${hub ? ' hub' : ''}${on ? ' on' : ''}${hub && main && PITCH_INFO.four.family === main && p === 80 ? ' main' : ''}`, 'aria-pressed': String(on), 'aria-disabled': why ? 'true' : undefined,
+      'aria-label': `${PITCH_INFO[t].nameKo}${p !== undefined ? ` 숙련도 ${p}` : ''}${why ? ` (${why})` : ''}`,
+      style: `left:${e.x - (hub ? HUB : HIT / 2)}px;top:${e.y - (hub ? HUB : HIT / 2)}px;${hub ? `width:${HUB * 2}px;height:${HUB * 2}px` : ''}`,
+      onclick: () => { if (!why) o.onToggle(t) }, onmouseenter: enter, onmouseleave: leave, onfocus: enter, onblur: leave,
+    }, hub ? h('span', {}, SHORT[t], on && p !== undefined ? h('b', {}, String(p)) : null) : null)
+    if (hub) return [btn]
+    // 이름 표지: 왼쪽 선은 선 끝 왼쪽에, 오른쪽은 오른쪽에, 가운데는 아래에 놓는다
+    const side = pos[t].x < -0.3 ? 'l' : pos[t].x > 0.3 ? 'r' : 'c'
+    const tag = h('span', { className: `tag ${side}${on ? ' on' : ''}${why && !on ? ' off' : ''}`, style: `left:${e.x}px;top:${e.y}px`, 'aria-hidden': 'true' }, SHORT[t])
+    return [tag, btn]
+  }
+  const chosen = picked.length ? h('div', { className: 'wheel-picked' }, ...picked.map(t => h('span', {}, `${SHORT[t]}${prof?.[t] !== undefined ? ` ${prof[t]}` : ''}`))) : null
+  return h('div', { className: 'wheel-box' }, head, h('div', { className: 'wheel', style: `width:${W}px;height:${H}px` }, lines, ...PITCH_TYPES.flatMap(control)), chosen)
 }
