@@ -31,7 +31,7 @@ export function policyShift(world: World, id: RequestId, dir: Direction): { shif
   let shift = 0, why = ''
   const add = (x: number, t: string) => { shift += x; why = why || t }
   if (id === 'mgr.start' || id === 'mgr.slot') { const y = youthLean(world, age); if (y) add(0.025 * y, y > 0 ? '구단이 젊은 선수에게 기회를 주는 방침입니다' : '구단이 지금 전력을 우선하는 방침입니다') }
-  if (id === 'mgr.rest' || id === 'mgr.rotation') { if (on(world, 'fatigue')) add(0.03, '구단이 휴식과 로테이션을 늘리는 방침입니다') }
+  if (id === 'mgr.rest' || id === 'mgr.rotation') { if (on(world, 'fatigue')) add(0.03, '구단이 휴식과 로테이션을 늘리는 방침입니다'); else if (on(world, 'injury')) add(0.02, '구단이 부상 관리를 강화하는 방침입니다') }
   if (id === 'mgr.start' && on(world, 'fatigue')) add(-0.02, '구단이 체력 관리를 강화하는 방침입니다')
   if (id === 'coach.focus') {
     if (on(world, 'develop') && age <= 27) add(0.02, '구단이 육성에 힘을 싣는 방침입니다')

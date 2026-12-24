@@ -8,12 +8,13 @@ import { newWorld } from './fixtures'
 
 test('권한 표: 업무마다 결정자가 있고, 분석팀은 데이터 분석·보고만 결정한다', () => {
   const duties = Object.keys(DUTIES) as Duty[]
-  expect(duties).toHaveLength(19)
+  expect(duties).toHaveLength(20)
   for (const d of duties) expect(deciders(d).length).toBeGreaterThan(0)
   expect(duties.filter(d => deciders(d).includes('analyst'))).toEqual(['data'])
   expect(deciders('mental')).toEqual(['manager', 'coach']); expect(deciders('position')).toEqual(['manager', 'coach'])
   expect(stakeOf('slumpUse', 'front')).toBe('△'); expect(stakeOf('hotUse', 'front')).toBe('—')
-  expect(advisers('start')).toEqual(['coach', 'analyst'])
+  expect(advisers('start')).toEqual(['coach', 'medical', 'analyst'])
+  expect(duties.filter(d => deciders(d).includes('medical'))).toEqual(['rehab'])   // 메디컬은 부상 관리·재활만 결정한다
 })
 
 const rec = (o: string, x: XRec['x']): XRec => ({ o, x, risp: false, on: 0, rbi: 0 })
@@ -81,4 +82,18 @@ test('D-2b·c: 훈련은 감독·분석·프런트, 트레이드·연장은 감�
   w.me.xlog = [...Array.from({ length: 60 }, () => rec('2B', [0.2, 0.4, 0.2, 0.02])), ...Array.from({ length: 40 }, () => rec('OUT', [0.0, 0.1, 0.02, 0]))]
   expect(opinionsFor(w, 'training', 'more', 'batting').opinions.find(o => o.role === 'analyst')!.stance).toBe(1)
   expect(asksFor(w, 'front').find(a => a.id === 'front.extend')).toBeDefined()
+})
+
+test('메디컬 ○: 평소에는 의견을 내지 않고, 피로가 높거나 부상이 잦을 때만 반대한다(기존 요청의 확률을 흔들지 않는다)', () => {
+  const w = newWorld(1), st = w.status[w.me.playerId]
+  const med = (duty: Duty, dir: 'more' | 'less' = 'more', arg?: string) => opinionsFor(w, duty, dir, arg).opinions.find(o => o.role === 'medical')
+  st.fatigue = 20
+  expect(med('start')).toBeUndefined(); expect(med('slumpUse')).toBeUndefined(); expect(med('penRole')).toBeUndefined(); expect(med('training', 'more', 'batting')).toBeUndefined()
+  st.fatigue = 80
+  expect(med('start')!.stance).toBe(-1); expect(med('start', 'less')!.stance).toBe(1)   // 더 뛰겠다는 요청엔 반대, 쉬겠다는 요청엔 찬성
+  expect(Math.abs(med('start')!.shift)).toBeLessThanOrEqual(OPINION_W * 1.5)
+  st.fatigue = 70; expect(med('training', 'more', 'batting')!.stance).toBeLessThan(0)
+  st.fatigue = 20; st.hist = [{ part: 'leg', day: 1, major: false }, { part: 'leg', day: 5, major: false }, { part: 'knee', day: 9, major: false }]
+  expect(med('start')!.stance).toBeCloseTo(-0.5)
+  expect(opinionsFor(w, 'trade', 'more').opinions.some(o => o.role === 'medical')).toBe(false)   // △는 아직 의견이 없다
 })

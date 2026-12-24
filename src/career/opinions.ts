@@ -31,6 +31,14 @@ function coachView(world: World, dir: Direction): { stance: number; text: string
   return { stance: 0, text: '몸 상태는 무난합니다' }
 }
 
+/** 메디컬(○): 몸이 위험할 때만 의견을 낸다(피로가 많이 쌓였거나 최근 부상이 거듭된 때). 평소에는 관여하지 않아 기존 요청의 수락 확률을 흔들지 않는다 */
+function medicalView(world: World, dir: Direction): { stance: number; text: string } | null {
+  const st = world.status[world.me.playerId], more = dir === 'more' ? 1 : -1
+  if (st.fatigue >= 70) return { stance: -more, text: '회복 지표가 좋지 않아 무리하면 부상 위험이 큽니다' }
+  if ((st.hist?.length ?? 0) >= 3) return { stance: -0.5 * more, text: '최근 부상이 잦아 부하를 조절하는 편이 안전합니다' }
+  return null
+}
+
 /** 분석팀: 타구 질로 계산한 기대 결과와 실제 결과의 차이로 본다. 결과가 나빴어도 내용이 좋으면 기회를 줄 만하고, 결과만 좋았다면 거품이다 */
 function analystView(world: World, dir: Direction): { stance: number; text: string } {
   const gap = luckGap(world)
@@ -73,6 +81,7 @@ function trainingView(world: World, role: Staff, kind: string): View | null {
     if (t === null) return { stance: 0, text: '아직 자료가 부족해 판단하기 어렵습니다' }
     return t < -0.02 ? { stance: 1, text: '최근 기대 성적이 떨어져 손볼 필요가 있습니다' } : t > 0.02 ? { stance: -0.3, text: '최근 기대 성적이 올라오는 중이라 지금은 두고 봐도 됩니다' } : { stance: 0, text: '기대 성적은 큰 변화가 없습니다' }
   }
+  if (role === 'medical') return f >= 65 ? { stance: -0.5, text: '피로가 높은 상태라 회복이 먼저입니다' } : null
   if (role === 'front') { // △: 육성 중인 선수일 때만
     const plan = world.me.role?.plan
     return plan === 'develop' || plan === 'rebuild' ? { stance: 1, text: '육성 계획에 맞는 훈련입니다' } : null
@@ -111,7 +120,7 @@ export function opinionsFor(world: World, duty: Duty, dir: Direction, arg?: stri
     if (duty === 'training') push(role, stake, trainingView(world, role, arg ?? ''))
     else if (duty === 'trade') push(role, stake, tradeView(world, role))
     else if (duty === 'renew') push(role, stake, renewView(world, role))
-    else if (stake === '○') { if (role === 'coach') push(role, stake, coachView(world, dir)); else if (role === 'analyst') push(role, stake, analystView(world, dir)) }
+    else if (stake === '○') { if (role === 'coach') push(role, stake, coachView(world, dir)); else if (role === 'medical') push(role, stake, medicalView(world, dir)); else if (role === 'analyst') push(role, stake, analystView(world, dir)) }
     else if (role === 'front') push(role, stake, frontView(world, dir))
   }
   return { opinions: out, delta: out.reduce((a, o) => a + o.shift, 0) }
