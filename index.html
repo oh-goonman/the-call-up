@@ -452,22 +452,22 @@
       .wheel-lines { position: absolute; left: 0; top: 0; pointer-events: none }
       .wheel-lines .spoke { stroke: var(--blue-200); stroke-width: 7; stroke-linecap: round }
       .wheel-lines .spoke.on { stroke: var(--blue-500) }
-      .wheel-lines .spoke.off { stroke: var(--gray-200); stroke-dasharray: 1 10 }
+      .wheel-lines .spoke.off { stroke: var(--gray-200) }
       .wheel-lines .spoke.hot { stroke-width: 9 }
       .wheel .hit { position: absolute; width: 38px; height: 38px; padding: 0; border: 0; border-radius: 50%; background: transparent; cursor: pointer }
       .wheel .hit[aria-disabled="true"] { cursor: not-allowed }
       .wheel .hit:focus-visible { outline: 3px solid var(--blue-500); outline-offset: 2px }
-      .wheel .hub { display: flex; align-items: center; justify-content: center; background: #fff; border: 2px solid var(--blue-200); color: var(--gray-800) }
-      .wheel .hub.on { background: var(--blue-500); border-color: var(--blue-500); color: #fff }
-      .wheel .hub.main { box-shadow: 0 0 0 3px #fff, 0 0 0 5px var(--blue-500) }
-      .wheel .hub span { display: flex; flex-direction: column; align-items: center; font-size: 11px; font-weight: 700; line-height: 1.15 }
-      .wheel .hub b { font-size: 13px }
+      .wheel-hub { position: absolute; display: flex; flex-direction: column; align-items: center; justify-content: center; border-radius: 50%; background: var(--blue-500); color: #fff; pointer-events: none }
+      .wheel-hub b { font-size: 16px; line-height: 1 }
+      .wheel-hub small { margin-top: 1px; font-size: 9px; opacity: .85 }
+      .wheel-lines .link { stroke: var(--blue-500); stroke-width: 2.5; stroke-linecap: round }
       .wheel .tag { position: absolute; font-size: 12px; line-height: 1; white-space: nowrap; pointer-events: none; color: var(--gray-600) }
       .wheel .tag.on { color: var(--blue-700); font-weight: 700 }
       .wheel .tag.off { color: var(--gray-400) }
-      .wheel .tag.l { transform: translate(calc(-100% - 16px), -50%) }
-      .wheel .tag.r { transform: translate(16px, -50%) }
-      .wheel .tag.c { transform: translate(-50%, 14px) }
+      .wheel .tag.tl { transform: translate(-100%, -50%) }
+      .wheel .tag.tr { transform: translate(0, -50%) }
+      .wheel .tag.tt { transform: translate(-50%, -100%) }
+      .wheel .tag.tb { transform: translate(-50%, 0) }
       .wheel-picked { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; margin-top: 8px }
       .wheel-picked span { padding: 2px 10px; border: 1px solid var(--blue-500); border-radius: 999px; font-size: 13px; color: var(--blue-700); background: var(--blue-50) }
     </style>
