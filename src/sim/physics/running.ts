@@ -172,3 +172,51 @@ export const groundDoublePlay = (ball: Ball, men: Men, at: FieldPosition, batter
 export const groundAdvance = (ball: Ball, men: Men, at: FieldPosition, runnerSpeed: number, from: 2 | 3): number | null =>
   at === 'C' ? null : Math.min(GROUND.cap, groundAdvanceRaw(ball, men, at, runnerSpeed, from) * (from === 3 ? GROUND_K.adv3 : GROUND_K.adv2))
 export { GROUND_K }
+
+// ── D3: 도루와 견제 ──
+export const STEAL_P = {
+  jump: 0.3, lead: 12, accel: 0.5,         // 출발 반응(초), 리드(피트), 가속 시간
+  delivery: 1.25, exchange: 0.65, tag: 0.2,// 투구 동작, 포수 공 교환(수비력 50), 태그(초)
+  sigma: 0.22,                             // 성공·실패의 흐릿함(초)
+  fastball: 93.5, perVelocity: 0.3,        // 평균 직구 구속(mph)과 구속 능력치 점당 증가
+  avgSafe: 0.78,                           // 평균 배터리·평균 주자의 성공 확률(옛 엔진과 같다)
+  attemptDouble: 0.3,                      // 시도 확률이 두 배가 되는 배터리 여유 차이(초)
+  eagerScale: 1.04,                        // 선수 분포에서 평균 시도 횟수를 옛 엔진에 맞추는 보정(시즌 측정)
+}
+const logit = (p: number) => Math.log(p / (1 - p))
+/** 배터리가 도루를 막는 시간(초): 투구 동작 + 공의 비행 + 포수 교환 + 송구 + 태그. toBase 1은 2루(127 ft), 2는 3루(90 ft) */
+export function batteryTime(toBase: 1 | 2, catcher: Man, pitcherVelocity: number): number {
+  const mph = STEAL_P.fastball + STEAL_P.perVelocity * (pitcherVelocity - 50), flight = 60.5 / (mph * FT_PER_MPH)
+  const exch = clamp(STEAL_P.exchange - FIELD.throwPer * (catcher.fielding - 50), 0.4, 0.9)
+  return STEAL_P.delivery + flight + exch + (toBase === 1 ? 127.3 : 90) / armSpeed(catcher) + STEAL_P.tag
+}
+/** 주자가 리드에서 다음 베이스까지 가는 시간(초) */
+export const stealRun = (speed: number): number => STEAL_P.jump + STEAL_P.accel + (90 - STEAL_P.lead) / runSpeed(speed)
+const stealMargin = (toBase: 1 | 2, runnerSpeed: number, catcher: Man, velocity: number): number => batteryTime(toBase, catcher, velocity) - stealRun(runnerSpeed)
+// 평균 배터리·평균 주자에서 성공 확률이 avgSafe가 되도록 베이스마다 기준을 맞춘다
+const STEAL_BIAS: Record<1 | 2, number> = { 1: STEAL_P.sigma * logit(STEAL_P.avgSafe) - stealMargin(1, 50, AVG_MAN, 50), 2: STEAL_P.sigma * logit(STEAL_P.avgSafe) - stealMargin(2, 50, AVG_MAN, 50) }
+/** 도루 성공 확률(from 0 = 1루에서 2루, 1 = 2루에서 3루) */
+export function stealSafe(from: 0 | 1, runnerSpeed: number, catcher: Man, velocity: number): number {
+  const b = (from + 1) as 1 | 2
+  return clamp(sig((stealMargin(b, runnerSpeed, catcher, velocity) + STEAL_BIAS[b]) / STEAL_P.sigma), 0.3, 0.97)
+}
+/** 도루 시도 확률에 곱하는 배수: 배터리가 느릴수록(여유가 클수록) 더 자주 달린다. 평균 배터리에서 1 */
+export function stealEager(from: 0 | 1, runnerSpeed: number, catcher: Man, velocity: number): number {
+  const b = (from + 1) as 1 | 2
+  return clamp(2 ** ((stealMargin(b, runnerSpeed, catcher, velocity) - stealMargin(b, runnerSpeed, AVG_MAN, 50)) / STEAL_P.attemptDouble) * STEAL_P.eagerScale, 0.4, 2.6)
+}
+
+export const PICK = {
+  leadBase: 11, leadPer: 0.04,   // 리드(피트)와 주력 점당 증가
+  dive: 0.2, switch: 0.45, tag: 0.25, tagPer: 0.001, // 다이빙, 투구 동작 전환, 1루수 포구·태그(수비력 50, 점당 줄어듦)
+  throwBase: 78, throwPer: 0.2,  // 투수의 견제 송구 mph(구속 50 기준, 점당)
+  sigma: 0.3, attemptDouble: 40, // 견제 시도 빈도가 두 배가 되는 주력 차이
+}
+function pickRaw(runnerSpeed: number, velocity: number, firstFielding: number): number {
+  const lead = PICK.leadBase + PICK.leadPer * (runnerSpeed - 50), back = PICK.dive + lead / (runSpeed(runnerSpeed) * 1.1)
+  const throwT = PICK.switch + 90 / ((PICK.throwBase + PICK.throwPer * (velocity - 50)) * FT_PER_MPH) + clamp(PICK.tag - PICK.tagPer * (firstFielding - 50), 0.1, 0.4)
+  return sig((back - throwT) / PICK.sigma) * 2 ** ((runnerSpeed - 50) / PICK.attemptDouble)
+}
+const PICK_AVG = pickRaw(50, 50, 50)
+/** 견제사 확률에 곱하는 배수(평균 1): 빠른 주자·느린 구속·수비력 낮은 1루수는 바뀐다 */
+export const pickoffMult = (runnerSpeed: number, velocity: number, firstFielding: number): number => clamp(pickRaw(runnerSpeed, velocity, firstFielding) / PICK_AVG, 0.2, 4)

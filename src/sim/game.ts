@@ -6,7 +6,8 @@ import { BATTER_STYLES, DEFENSE_RUN, PITCHER_STYLES } from './styles'
 import type { GamePlan, PenRole } from './plan'
 import { expectedContact, expectedOut, resolvePa, styleMods } from './pa'
 import { DEFAULT_PARK, withExpectedHr } from './physics/park'
-import { groundAdvance, groundDoublePlay, runnerAdvance, tagUp, type Advance } from './physics/running'
+import { groundAdvance, groundDoublePlay, pickoffMult, runnerAdvance, stealEager, stealSafe, tagUp, type Advance } from './physics/running'
+import { AVG_MAN, type Man } from './physics/field'
 import type { Men } from './physics/field'
 import { fenceAt } from '../data/parks-geometry'
 import type { Ball } from './physics/batted'
@@ -458,10 +459,16 @@ class GameSim {
     const pos: FieldPosition = from ? '3B' : (runner.id.length % 2 ? 'SS' : '2B'), cover = this.playerAt(pos)
     if (cover) this.fld(cover, pos).po++
   }
-  stealSuccess(runner: Player): boolean {
+  /** 포수와 투수: 물리 엔진의 도루·견제 계산에 쓴다 */
+  battery(): { catcher: Man; velocity: number } {
+    const f = this.h.f, c: Player | undefined = f.order[f.positions.indexOf('C')]
+    return { catcher: c ? { speed: c.bat.speed, arm: c.bat.arm, fielding: effectiveFielding(c, 'C') } : AVG_MAN, velocity: f.pitcher.pitch!.velocity }
+  }
+  stealSuccess(runner: Player, from: 0 | 1 = 0): boolean {
     const f = this.h.f
     const catcher: Player | undefined = f.order[f.positions.indexOf('C')]
-    const safe = this.rng.next() < clamp(0.78 + (runner.bat.speed - (catcher?.bat.arm ?? 50)) * 0.006, 0.5, 0.95)
+    const bt = this.input.physics ? this.battery() : null   // 물리 엔진: 주자 시간 대 배터리 시간
+    const safe = this.rng.next() < (bt ? stealSafe(from, runner.bat.speed, bt.catcher, bt.velocity) : clamp(0.78 + (runner.bat.speed - (catcher?.bat.arm ?? 50)) * 0.006, 0.5, 0.95))
     if (catcher) bump(this.bl(catcher), safe ? 'sbA' : 'csA')
     return safe
   }
@@ -639,13 +646,14 @@ class GameSim {
     const runner = bases[from]!
     const eager = 2 ** ((runner.bat.speed - (input.running?.speed ?? STEAL.speed)) / STEAL.double) * s2Mod(runner, 'steal') * (BATTER_STYLES.s5[runner.batStyles.s5 ?? 'balanced'].pa?.steal ?? 1)
     const sb = input.env?.sb ?? 1
-    const attempt = Math.min(STEAL.max, (STEAL.base + (b.plan.stealAggression / 100) * STEAL.aggr) * eager * sb * STEAL.scale)
+    const bt = input.physics ? this.battery() : null, battery = bt ? stealEager(from as 0 | 1, runner.bat.speed, bt.catcher, bt.velocity) : 1   // 물리 엔진: 느린 배터리일수록 더 달린다
+    const attempt = Math.min(STEAL.max, (STEAL.base + (b.plan.stealAggression / 100) * STEAL.aggr) * eager * sb * STEAL.scale * battery)
     return { from, runner, p: attempt * (from ? STEAL.third : 1) }
   }
   doSteal(from: number, runner: Player): void {
     const { bases } = this.h
     bases[from] = null
-    if (this.stealSuccess(runner)) { bases[from + 1] = runner; this.bl(runner).sb++; if (from) bump(this.bl(runner), 'sb3') } else { this.bl(runner).cs++; this.recordOut(); this.creditCaughtStealing(from, runner) }
+    if (this.stealSuccess(runner, from as 0 | 1)) { bases[from + 1] = runner; this.bl(runner).sb++; if (from) bump(this.bl(runner), 'sb3') } else { this.bl(runner).cs++; this.recordOut(); this.creditCaughtStealing(from, runner) }
   }
   /** 도루 시도(2루, 또는 1루가 비었을 때 3루). 시도했고 그 때문에 3아웃이 되면 true */
   trySteal(): boolean {
@@ -702,7 +710,8 @@ class GameSim {
     const plan = this.stealPlan()
     if (plan && rng.next() < 1 - (1 - Math.min(0.9, plan.p)) ** (1 / E.paPitches)) { this.doSteal(plan.from, plan.runner); if (this.h.outs >= 3) return 'stop'; return }
     if (!bases.some(Boolean)) return
-    if (bases[0] && rng.next() < E.pickoff) {
+    const pm = this.input.physics && bases[0] ? pickoffMult(bases[0].bat.speed, f.pitcher.pitch!.velocity, effectiveFielding(this.playerAt('1B') ?? bases[0], '1B')) : 1   // 물리 엔진: 주자 리드·투수 구속·1루수 수비력
+    if (bases[0] && rng.next() < E.pickoff * pm) {
       const r = bases[0]; bases[0] = null; bump(this.bl(r), 'po'); this.recordOut()
       this.fld(f.pitcher, 'P').a++; { const first = this.playerAt('1B'); if (first) this.fld(first, '1B').po++ } // 견제사: 투수 보살, 1루수 풋아웃
       if (this.h.outs >= 3) return 'stop'

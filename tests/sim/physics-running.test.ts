@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { AVG_MAN, ALIGN, type Men } from '../../src/sim/physics/field'
 import { flightOf } from '../../src/sim/physics/flight'
 import type { Ball } from '../../src/sim/physics/batted'
-import { batterExtra, EXTRA_K, GROUND_K, groundAdvance, groundDoublePlay, retrieve, runnerAdvance, runTime, tagUp, throwTime } from '../../src/sim/physics/running'
+import { batterExtra, EXTRA_K, GROUND_K, groundAdvance, groundDoublePlay, pickoffMult, retrieve, runnerAdvance, runTime, stealEager, stealSafe, tagUp, throwTime } from '../../src/sim/physics/running'
 
 const men = (m: Partial<typeof AVG_MAN> = {}): Men => Object.fromEntries(Object.keys(ALIGN).map(p => [p, { ...AVG_MAN, ...m }]))
 const air = (ev: number, la: number, sa: number): Ball => ({ ev, ev0: ev, la, sa, flight0: flightOf(ev, la, 1, 0) })
@@ -58,3 +58,25 @@ describe('땅볼 아웃: 병살과 주자 진루', () => {
   })
 })
 
+describe('도루와 견제', () => {
+  const catcher = (m: Partial<typeof AVG_MAN>) => ({ ...AVG_MAN, ...m })
+  it('도루 성공: 평균 배터리·평균 주자는 78%, 빠른 주자·약한 어깨·느린 구속일수록 높다', () => {
+    expect(stealSafe(0, 50, AVG_MAN, 50)).toBeCloseTo(0.78, 2); expect(stealSafe(1, 50, AVG_MAN, 50)).toBeCloseTo(0.78, 2)
+    expect(stealSafe(0, 85, AVG_MAN, 50)).toBeGreaterThan(stealSafe(0, 20, AVG_MAN, 50))
+    expect(stealSafe(0, 50, catcher({ arm: 20 }), 50)).toBeGreaterThan(stealSafe(0, 50, catcher({ arm: 85 }), 50))
+    expect(stealSafe(0, 50, catcher({ fielding: 20 }), 50)).toBeGreaterThan(stealSafe(0, 50, catcher({ fielding: 85 }), 50))
+    expect(stealSafe(0, 50, AVG_MAN, 20)).toBeGreaterThan(stealSafe(0, 50, AVG_MAN, 85))
+    for (const v of [stealSafe(0, 5, catcher({ arm: 99 }), 99), stealSafe(1, 99, catcher({ arm: 1 }), 1)]) { expect(v).toBeGreaterThanOrEqual(0.3); expect(v).toBeLessThanOrEqual(0.97) }
+  })
+  it('도루 시도: 약한 배터리일수록 더 달리고, 평균에서 평균 배수', () => {
+    expect(stealEager(0, 50, AVG_MAN, 50)).toBeCloseTo(1.04, 2)
+    expect(stealEager(0, 50, catcher({ arm: 20 }), 50)).toBeGreaterThan(stealEager(0, 50, catcher({ arm: 85 }), 50))
+    expect(stealEager(0, 50, AVG_MAN, 20)).toBeGreaterThan(stealEager(0, 50, AVG_MAN, 85))
+  })
+  it('견제사: 평균에서 1, 수비력 좋은 1루수와 빠른 구속의 투수일수록 늘어난다', () => {
+    expect(pickoffMult(50, 50, 50)).toBeCloseTo(1, 5)
+    expect(pickoffMult(50, 50, 85)).toBeGreaterThan(pickoffMult(50, 50, 20))
+    expect(pickoffMult(50, 85, 50)).toBeGreaterThan(pickoffMult(50, 20, 50))
+    for (const v of [pickoffMult(99, 1, 1), pickoffMult(1, 99, 99)]) { expect(v).toBeGreaterThanOrEqual(0.2); expect(v).toBeLessThanOrEqual(4) }
+  })
+})
