@@ -1,5 +1,5 @@
 import type { PitcherStyles } from '../sim/types'
-import { buildRepertoire, FAMILY_KO, MAIN_FAMILY, PITCH_INFO, PITCH_TYPES, REPERTOIRE_SIZE, repertoireProblem, type PitchType } from '../sim/repertoire'
+import { buildRepertoire, FAMILY_KO, MAIN_FAMILY, PITCH_INFO, PITCH_TYPES, REPERTOIRE_SIZE, type PitchType } from '../sim/repertoire'
 import { svg } from './charts'
 import { h } from './dom'
 
@@ -21,13 +21,17 @@ export function wheelLayout(throws: Hand): Record<PitchType, { x: number; y: num
   return Object.fromEntries(PITCH_TYPES.map(t => [t, { x: BASE[t][0] * flip, y: BASE[t][1] }])) as Record<PitchType, { x: number; y: number }>
 }
 
-/** 이 구종을 누르면 안 되는 이유(없으면 null): 더 담을 수 없거나, 빼면 구성이 규칙에 어긋난다 */
+/** 고르는 중에도 보이는 숙련도 미리보기. 아직 주무기 계열 구종이 없으면(주무기가 있는 축) 값을 정할 수 없어 null */
+export function previewProf(picked: PitchType[], s5: S5): ReturnType<typeof buildRepertoire> | null {
+  const main = MAIN_FAMILY[s5]
+  if (!picked.length || (main && !picked.some(t => PITCH_INFO[t].family === main))) return null
+  return buildRepertoire(picked, s5)
+}
+
+/** 이 구종을 누르면 안 되는 이유(없으면 null). 처음에는 아무것도 고르지 않은 상태에서 쌓아 가므로 빼는 것은 늘 되고, 더 담을 수 없을 때만 막는다. 규칙에 맞는지는 다음으로 넘어갈 때 본다 */
 export function toggleBlock(picked: PitchType[], t: PitchType, s5: S5): string | null {
-  const [lo, hi] = REPERTOIRE_SIZE[s5]
-  if (!picked.includes(t)) return picked.length >= hi ? `구종은 최대 ${hi}개입니다. 다른 구종을 먼저 빼세요` : null
-  const next = picked.filter(x => x !== t)
-  if (next.length < lo) return `구종은 최소 ${lo}개입니다`
-  return repertoireProblem(next, s5)
+  const hi = REPERTOIRE_SIZE[s5][1]
+  return !picked.includes(t) && picked.length >= hi ? `구종은 최대 ${hi}개입니다. 다른 구종을 먼저 빼세요` : null
 }
 
 const SHORT: Record<PitchType, string> = { four: '포심', two: '투심', cutter: '커터', slider: '슬라이더', curve: '커브', sweeper: '스위퍼', change: '체인지업', splitter: '스플리터', fork: '포크' }
@@ -47,27 +51,22 @@ const mphText = (t: PitchType): string => PITCH_INFO[t].mph === 0 ? '기준 구�
 const W = 330, H = 218, CX = 165, CY = 86, SCALE = 112, END = 0.88, HIT = 38, HUB = 22, BAR = 18   // 캔버스, 허브 위치, 1단위의 픽셀, 막대가 놓이는 거리 비율, 누르는 칸 크기, 허브 반지름, 막대 길이
 
 /**
- * 구종 휠. 가운데 원(허브)은 지금 보고 있는 구종의 숙련도이고, 구종마다 허브에서 떨어진 짧은 막대가 있다.
+ * 구종 휠. 가운데 원(허브)은 장식이고, 구종마다 허브에서 떨어진 짧은 막대가 있다.
  * 고른 구종의 막대는 팀 색이고 가는 선으로 허브와 이어진다. picked는 지금 고른 구종이고, 눌렀을 때 바뀔 구성은 onToggle로 알린다(막힌 구종은 부르지 않는다).
  */
 export function pitchWheel(o: { picked: PitchType[]; s5: S5; throws: Hand; onToggle: (t: PitchType) => void }): HTMLElement {
   const { picked, s5 } = o, pos = wheelLayout(o.throws), main = MAIN_FAMILY[s5]
-  const bad = repertoireProblem(picked, s5), prof = bad ? null : buildRepertoire(picked, s5)
+  const prof = previewProf(picked, s5)
   const [lo, hi] = REPERTOIRE_SIZE[s5]
   const summary = [h('b', {}, `구종 ${picked.length}개`), h('small', {}, `${lo}~${hi}개${main ? ` · 주무기 ${FAMILY_KO[main]}` : ''}`)]
   const head = h('div', { className: 'wheel-head', 'aria-live': 'polite' }, ...summary)
-  const hubNum = h('b', {}, '')
-  const hub = h('div', { className: 'wheel-hub', 'aria-hidden': 'true', style: `left:${CX - HUB}px;top:${CY - HUB}px;width:${HUB * 2}px;height:${HUB * 2}px` }, hubNum, h('small', {}, '숙련도'))
-  const paint = (t: PitchType | null) => { const v = t ? prof?.[t] : undefined; hubNum.textContent = v !== undefined ? String(v) : '–' }
-  const home = (): PitchType | null => (picked.includes('four') ? 'four' : null)
-  paint(home())
+  const hub = h('div', { className: 'wheel-hub', 'aria-hidden': 'true', style: `left:${CX - HUB}px;top:${CY - HUB}px;width:${HUB * 2}px;height:${HUB * 2}px` })   // 가운데 원은 비워 둔다
   const show = (t: PitchType, why: string | null, on: boolean) => {
     const p = prof?.[t], isMain = on && !!main && PITCH_INFO[t].family === main && p === 80
-    paint(t)
     head.replaceChildren(h('b', {}, PITCH_INFO[t].nameKo), h('small', {}, `${FAMILY_KO[PITCH_INFO[t].family]}${p !== undefined ? ` · 숙련도 ${p}${isMain ? '(주무기)' : ''}` : ''} · ${mphText(t)}`), h('small', {}, TRAIT[t]),
       ...(why && !on ? [h('small', { className: 'why' }, why)] : []))
   }
-  const reset = () => { paint(home()); head.replaceChildren(...summary) }
+  const reset = () => head.replaceChildren(...summary)
 
   // 막대의 위치: 허브에서 구종 방향으로 d만큼 간 곳이 막대의 가운데
   const geo = (t: PitchType) => {
