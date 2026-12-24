@@ -5,7 +5,10 @@ import { LEVELS, TEAMS } from '../data/teams'
 import { ACTIVE_SIZE, OPTION_CONSENT_SERVICE, VETERAN_DFA_PERF, ARB_MIN_SERVICE, IL_LONG_DAYS, IL_MIN_DAYS, OPTION_MINOR_DAYS, OPTION_YEARS, PITCHER_COUNT, ROSTER_FORTY, SERVICE_DAYS_PER_YEAR, SUPER_TWO_SHARE } from './rules'
 import { isPitcher, clubKey, clubOf, type PlayerStatus, type World } from './world'
 import { byId } from '../util'
+import { leanEvent } from './leanings'
 
+/** 최근 1년에 이만큼 다치면 반복 부상으로 본다 */
+const REPEAT_INJURIES = 3
 export const serviceYears = (st: PlayerStatus): number => Math.floor(st.mlbDays / SERVICE_DAYS_PER_YEAR)
 /** 슈퍼 투 기준선: 40인의 서비스 2년차 mlbDays 상위 22%의 마지막 값. 대상이 없으면 Infinity. */
 export function superTwoCutoff(world: World): number {
@@ -271,7 +274,7 @@ function sendDown(world: World, teamId: string, back: string): string {
 
 function activate(world: World, teamId: string, id: string): string {
   const st = world.status[id]
-  if (st.il!.long) addToForty(world, teamId, id)
+  if (st.il!.long) { addToForty(world, teamId, id); leanEvent(world, id, 'returnLong') }
   st.il = null
   delete st.rehab
   return sendDown(world, teamId, id)
@@ -290,6 +293,8 @@ export function processIL(world: World): { placed: string[]; activated: string[]
       const minDays = isPitcher(world, id) ? IL_MIN_DAYS.pitcher : IL_MIN_DAYS.hitter
       if (st.il || !st.injury || st.injury.daysLeft < minDays) continue
       st.il = { sinceDay: world.dayIndex, minDays, long: st.injury.daysLeft >= IL_LONG_DAYS }
+      if (st.il.long) leanEvent(world, id, 'longInjury')
+      if ((st.hist?.length ?? 0) >= REPEAT_INJURIES) leanEvent(world, id, 'repeatInjury')
       if (st.il.long) removeFromForty(world, t.id, id)
       if (callUp(world, t.id, isPitcher(world, id)) === myId) mine = { up: true, other: id }
       placed.push(id)

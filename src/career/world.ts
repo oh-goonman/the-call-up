@@ -81,6 +81,7 @@ export type PlayerStatus = {
   optionsUsed: number                      // 소진한 옵션 연수
   il: { sinceDay: number; minDays: number; long: boolean } | null
   outrighted: boolean                      // 아웃라이트로 40인에서 제외된 적 있음
+  lean?: { loyalty?: import('./leanings').Loyalty; pay?: import('./leanings').PayPref; rival?: import('./leanings').Rivalry; at?: Partial<Record<'loyalty' | 'pay' | 'rival', number>> }   // AI 선수의 이적 성향 중 사건으로 바뀐 축과 바뀐 연도
   org?: string; orgSince?: number            // AI 선수의 이적 성향용: 지금 소속 구단과 그 구단에서 시작한 연도(해마다 갱신)
   contract: Contract | null                // null = 기본 계약(40인이면 최저 연봉, 아니면 마이너 연봉)
 }

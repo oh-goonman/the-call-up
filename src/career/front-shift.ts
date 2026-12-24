@@ -8,6 +8,7 @@ import { frontOf, marketOf, type FrontStyle } from './staff'
 import { mlbPct } from './standings'
 import { clubKey, type World } from './world'
 import { LEVELS } from '../data/teams'
+import { leanEventTeam } from './leanings'
 
 /**
  * 프런트 성향은 시간이 지나며 바뀐다. 시즌이 끝날 때 구단마다 한 번 보고, 그 성향이 바뀌기 쉬운 조건이 몇 개 맞는지에 따라 확률로 바뀐다.
@@ -105,7 +106,7 @@ export function shiftFronts(world: World, playoffTeams: Set<string>, expect: Rec
     const m = metricsOf(world, t.id, expect[t.id], playoff)
     const to = nextStyle(fr.style, m, marketOf(t.id), createRng(hashSeed(world.seed, 'frontShift', t.id, world.year)), shiftLean(world, t.id))
     fr.pay = payroll(world, t.id)
-    if (to) { fr.style = to; fr.since = world.year; fr.lows = 0; fr.misses = 0; changed.push(t.id) }
+    if (to) { fr.style = to; fr.since = world.year; fr.lows = 0; fr.misses = 0; changed.push(t.id); if (to === 'rebuild') leanEventTeam(world, t.id, 'rebuild') }
   }
   return changed
 }

@@ -10,6 +10,7 @@ import { addNews, clubKey, clubOf, type Waiver, type World } from './world'
 import { refsOf, type Note } from './news'
 import { byId } from '../util'
 import { mlbPct } from './standings'
+import { leanEvent } from './leanings'
 
 /** MLB 선수를 방출 대기(DFA)시킨다: 같은 종류 마이너 최고 선수와 자리를 바꿔 AAA 이하로 내려가고 40인에서 빠진다. */
 export function dfa(world: World, teamId: string, id: string): { replacement: string } {
@@ -76,6 +77,7 @@ export function resolveWaivers(world: World, o: { all?: boolean } = {}): { claim
         { tag: '웨이버 영입', refs: refsOf(world, [w.id]) })
     } else if (w.id !== world.me.playerId && mayRefuse(world.status[w.id])) { // 마이너행을 거부할 선수는 방출한다
       releaseToPool(world, w.teamId, w.id)
+      leanEvent(world, w.id, 'release')
       addNews(world, `방출: ${teamDisplayName(w.teamId, 'MLB')} — ${world.players[w.id].name}`, 'transfer', false, { tag: '방출', refs: refsOf(world, [w.id]) })
     } else { world.status[w.id].outrighted = true; outrighted.push(w.id) }
   }

@@ -18,6 +18,7 @@ import { byId } from '../util'
 import { mlbPct } from './standings'
 import { prospectOf } from './front-prospect'
 import { contextOf } from './front-context'
+import { leanEvent } from './leanings'
 
 const PARTNERS = 3
 const sameKind = (a: Player, b: Player) => (a.position === 'P') === (b.position === 'P') && (a.position === 'P' || a.position === b.position)
@@ -153,6 +154,7 @@ export function runTrades(world: World, max = TRADES_PER_CHECK): { a: string; b:
           addNews(world, `${teamDisplayName(x, 'MLB')} ↔ ${teamDisplayName(y, 'MLB')}: ${pa ? `${pa.name} 외 ` : ''}유망주 ${world.players[p].name} ↔ ${world.players[b].name}`,
             'transfer', false, { tag: '트레이드', refs: refsOf(world, [a ?? p, b, p]) })
           done.push({ a: a ?? p, b }); used.add(x); used.add(y); hit = true
+          for (const id of [a, b, p]) if (id) leanEvent(world, id, 'trade')
           break
         }
       }
@@ -178,6 +180,7 @@ export function runTrades(world: World, max = TRADES_PER_CHECK): { a: string; b:
           const extra = sweet ? applySweet(world, x, y, a, sweet) : ''
           addNews(world, `${X} ↔ ${Y}: ${pa.name} ↔ ${world.players[b].name}${extra}`, 'transfer', false, { tag: '트레이드', refs: refsOf(world, [a, b]) })
           done.push({ a, b }); used.add(x); used.add(y); hit = true
+          leanEvent(world, a, 'trade'); leanEvent(world, b, 'trade')
           break
         }
         if (hit) break

@@ -15,6 +15,7 @@ import { levelStats, seasonScore } from './perf'
 import { mlbPct } from './standings'
 import { isRookie, isPitcher, addNews, clubKey, emptyStat, worldRng, type NewsGroup, type StatLine, type World } from './world'
 import { FIELD_POSITIONS as FIELD } from './generate'
+import { leanEvent } from './leanings'
 
 type LeagueId = 'AL' | 'NL'
 export type AwardResult = {
@@ -234,6 +235,7 @@ export function announceAwards(world: World, week: number): void {
       const lines: string[] = [], ids: string[] = []
       for (const r of results!) for (const { id, pos, line } of winners(world, owner, r, cat)) {
         lines.push(`${r.league}${pos ? ` ${pos}` : ''}: ${line}`); ids.push(id)
+        if (cat === 'mvp' || cat === 'cyYoung' || cat === 'roy' || cat === 'reliever') leanEvent(world, id, 'title')   // 개인 주요 타이틀
         if (id === me) addNews(world, `${world.year}년 ${r.league} ${AWARD_KO[cat]}${pos ? `(${pos})` : ''}을(를) 수상했습니다`, 'mine', true,
           { weekday, ...fromRole(world, 'front'), bio: `${r.league} ${AWARD_KO[cat]}${pos ? `(${pos})` : ''} 수상`, ceremony: true })
       }

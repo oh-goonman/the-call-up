@@ -2,7 +2,7 @@ import { boostMargin } from './policy-ai'
 import { moveOf } from './front-move'
 import { signOf } from './front-sign'
 import { contextOf, raceOf } from './front-context'
-import { LOYALTY_BONUS, leaningsOf, payScore, rivalScore } from './leanings'
+import { dealEvents, LOYALTY_BONUS, leanEvent, leaningsOf, payScore, rivalScore } from './leanings'
 import { teamStrength } from './offers'
 import { merit } from './perf'
 import { createRng, hashSeed } from '../sim/rng'
@@ -50,10 +50,10 @@ export function runGmCheck(world: World): { promoted: string[]; demoted: string[
       }
       const veteran = mayRefuse(st)
       if (!veteran && optionsLeft(st) > 0 && !optionLimitReached(world, m)) {
-        exchangeMlbAaa(world, t.id, m, c); out.promoted.push(c); out.demoted.push(m)
+        exchangeMlbAaa(world, t.id, m, c); out.promoted.push(c); out.demoted.push(m); leanEvent(world, m, 'demote')
       } else if (veteran ? badlyPlaying(world, m) || ((optionsLeft(st) <= 0 || optionLimitReached(world, m)) && ov(c) >= ov(m) + dfaFor(m))
         : (optionsLeft(st) <= 0 || optionLimitReached(world, m)) && ov(c) >= ov(m) + dfaFor(m)) {
-        out.promoted.push(dfa(world, t.id, m).replacement); out.dfa.push(m)
+        out.promoted.push(dfa(world, t.id, m).replacement); out.dfa.push(m); leanEvent(world, m, 'demote')
       } else continue
       n++
     }
@@ -97,6 +97,7 @@ export function runFreeAgency(world: World, o: { final?: boolean } = {}): { sign
     }
     if (best) {
       signFreeAgent(world, best.t, f, { salaryK: best.ask, yearsLeft: best.years }, 'MLB')
+      dealEvents(world, f, best.ask, best.years)
       count[best.t] = (count[best.t] ?? 0) + 1
       out.signed.push({ id: f, teamId: best.t, salaryK: best.ask })
     }
@@ -104,6 +105,7 @@ export function runFreeAgency(world: World, o: { final?: boolean } = {}): { sign
   if (!o.final) return out
   const retire = (id: string) => { world.freeAgents.splice(world.freeAgents.indexOf(id), 1); delete world.players[id]; delete world.status[id]; out.retired.push(id) }
   for (const id of [...world.freeAgents]) if (world.players[id].age >= FA_RETIRE_AGE || ov(id) < 35) retire(id)
+  for (const id of world.freeAgents) leanEvent(world, id, 'faFail')   // 시장이 끝났는데 계약하지 못했다
   // 마이너 흡수: 더 나은 FA가 구단의 최저 선수를 밀어내고, 밀려난 선수가 풀에 남는다(풀 크기는 같고 질만 오른다)
   const best = [...world.freeAgents].sort((a, b) => ov(b) - ov(a) || byId(a, b))
   let cur = 0
