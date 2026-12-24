@@ -7,7 +7,7 @@ import { mentalOf } from './style'
 import { FIELD_POSITIONS } from './generate'
 import { ELIGIBLE_SKILL, type FieldPosition, type Player } from '../sim/types'
 import { pruneLearning } from './pitch-offer'
-import { POSITION_KO, TRAIN_PITCH_GAIN, TRAIN_SKILL_GAIN } from './rules'
+import { POSITION_KO, TRAIN_PITCH_GAIN, TRAIN_SKILL_GAIN, trainTaper } from './rules'
 import { PITCH_INFO, repertoireOf, type PitchFamily, type PitchType } from '../sim/repertoire'
 import { myPlayer, addNews, clubKey, type Boost, type MyAction, type Rating, type World } from './world'
 import { clamp } from '../util'
@@ -120,14 +120,14 @@ export function applyAction(world: World, a: MyAction): void {
 
   if (a.kind === 'pitching' && p.pitch) {
     const fam = a.family ?? mainFamily(p), rep = (p.repertoire ??= { ...repertoireOf(p) })
-    for (const t of Object.keys(rep) as PitchType[]) if (PITCH_INFO[t].family === fam) rep[t] = Math.min(100, rep[t]! + TRAIN_PITCH_GAIN)
+    for (const t of Object.keys(rep) as PitchType[]) if (PITCH_INFO[t].family === fam) rep[t] = Math.min(100, rep[t]! + TRAIN_PITCH_GAIN * trainTaper(rep[t]!))
     pruneLearning(world)
   }
   if (a.kind === 'fielding' && p.posSkill) {
     const targets = new Set<FieldPosition>(st.practice)
     const chosen = a.position ?? FIELD_POSITIONS.find(x => x === p.position) // 고르지 않으면 주 포지션
     if (chosen) targets.add(chosen)
-    for (const pos of targets) gainPosSkill(world, pos, TRAIN_SKILL_GAIN)
+    for (const pos of targets) gainPosSkill(world, pos, TRAIN_SKILL_GAIN * trainTaper(p.posSkill[pos]))
   }
 }
 

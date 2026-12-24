@@ -3,6 +3,7 @@ import { vi } from 'vitest'
 import { absDay } from '../../src/career/form'
 import { addBoost, applyAction, validateAction, weakestRatings } from '../../src/career/training'
 import type { MyAction, World } from '../../src/career/world'
+import { TRAIN_SKILL_GAIN, trainTaper } from '../../src/career/rules'
 import { newWorld, pitcherInput } from './fixtures'
 
 vi.mock('../../src/career/coach-effect', async orig => ({ ...(await orig<typeof import('../../src/career/coach-effect')>()), trainMult: () => 1 }))   // 이 시험은 코치 성향과 무관한 훈련 값을 본다
@@ -49,15 +50,15 @@ test('휴식은 피로 −30, 0 아래로 내려가지 않는다. 피로 상한 
 })
 test('수비 훈련은 연습 포지션 숙련도를 올리고 70이 되면 연습 목록에서 빠진다', () => {
   const w = newWorld(1)
-  myPlayer(w).posSkill!['2B'] = 69.5; myStatus(w).practice = ['2B']
+  myPlayer(w).posSkill!['2B'] = 69.9; myStatus(w).practice = ['2B']
   applyAction(w, { kind: 'fielding' })
   expect(myStatus(w).exp).toEqual({ fielding: 4, arm: 2 }); expect(myStatus(w).fatigue).toBe(6)
-  expect(myPlayer(w).posSkill!['2B']).toBe(71); expect(myStatus(w).practice).toEqual([])
+  expect(myPlayer(w).posSkill!['2B']).toBeCloseTo(69.9 + TRAIN_SKILL_GAIN * trainTaper(69.9)); expect(myStatus(w).practice).toEqual([])
   expect(w.news.at(-1)!.text).toContain('2루수 포지션 가능')
   myStatus(w).practice = ['LF']
   const before = myPlayer(w).posSkill!['LF']
   applyAction(w, { kind: 'fielding', position: 'LF' })
-  expect(myPlayer(w).posSkill!.LF).toBe(before + 1.5)
+  expect(myPlayer(w).posSkill!.LF).toBeCloseTo(before + TRAIN_SKILL_GAIN * trainTaper(before))
 })
 test('weakestRatings: 낮은 순, 투수는 투구 능력치', () => {
   const w = newWorld(1, pitcherInput)
