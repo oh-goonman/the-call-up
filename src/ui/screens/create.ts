@@ -80,10 +80,8 @@ export function renderCreate(ctx: Ctx): HTMLElement[] {
   const s5 = (i.pitchStyles?.s5 ?? 'fastball') as keyof typeof DEFAULT_PITCHES
   const picked = (): PitchType[] => i.pitches ?? []   // 처음에는 아무것도 고르지 않은 상태
   const pitchPicker = () => {
-    const bad = repertoireProblem(picked(), s5)
     return [h('h3', {}, '구종'), h('p', {}, `${REPERTOIRE_SIZE[s5][0]}~${REPERTOIRE_SIZE[s5][1]}개 · 패스트볼 계열 하나 이상${MAIN_FAMILY[s5] ? ` · 주무기(${FAMILY_KO[MAIN_FAMILY[s5]!]})` : ''}`),
-      pitchWheel({ picked: picked(), s5, throws: i.throws, onToggle: t => set({ pitches: picked().includes(t) ? picked().filter(x => x !== t) : [...picked(), t] }) }),
-      bad ? h('p', { className: picked().length ? 'bad' : 'note' }, picked().length ? bad : `구종을 ${REPERTOIRE_SIZE[s5][0]}~${REPERTOIRE_SIZE[s5][1]}개 고르세요`) : null]
+      pitchWheel({ picked: picked(), s5, throws: i.throws, onToggle: t => set({ pitches: picked().includes(t) ? picked().filter(x => x !== t) : [...picked(), t] }) })]
   }
   const level = startLevel(i.age)
   const player = () => createMyPlayer(myRng(d.seed), { ...i, name: i.name.trim() || '이름' }, level)
