@@ -1,10 +1,10 @@
 import { PITCH_TYPES, type PitchType } from '../../src/sim/repertoire'
 import { toggleBlock, wheelLayout } from '../../src/ui/pitch-wheel'
 
-test('휠 배치: 9개 구종이 모두 있고 서로 겹치지 않으며 포심이 중앙이다', () => {
+test('휠 배치: 9개 구종이 모두 있고 서로 겹치지 않으며 포심이 위쪽 가운데다', () => {
   const pos = wheelLayout('R')
   expect(Object.keys(pos).sort()).toEqual([...PITCH_TYPES].sort())
-  expect(pos.four).toEqual({ x: 0, y: 0 })
+  expect(pos.four.x).toBe(0); expect(pos.four.y).toBeLessThan(0)
   let min = Infinity
   for (const a of PITCH_TYPES) for (const b of PITCH_TYPES) if (a < b) min = Math.min(min, Math.hypot(pos[a].x - pos[b].x, pos[a].y - pos[b].y))
   expect(min).toBeGreaterThanOrEqual(0.4)   // 112px 기준 39px 이상이라 눌리는 칸(38px)이 겹치지 않는다
