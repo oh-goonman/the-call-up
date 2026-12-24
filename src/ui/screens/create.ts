@@ -122,14 +122,13 @@ export function renderCreate(ctx: Ctx): HTMLElement[] {
         v => set(v ? { route: 'posting', age: Math.max(i.age, POSTING_MIN_AGE) } : { route: undefined })) : null,
       num('age', '나이', i.route ? POSTING_MIN_AGE : 16, 40), num('heightCm', '키(cm)', 150, 220), num('weightKg', '몸무게(kg)', 45, 170),
     ]
-    if (d.step === 1) return [
+    if (d.step === 1) return [h('div', { className: 'create-split' }, h('div', {}, ...[
       select('포지션', POSITIONS.map(p => [p, posKo(p)]), i.position, v => set({ position: v as Position, aim: aimsFor(v as Position)[0] })),
       select('타석', [['R', '우타'], ['L', '좌타'], ['S', '양타']], i.bats, v => set({ bats: v as 'L' | 'R' | 'S' })),
       select('투구', [['R', '우투'], ['L', '좌투']], i.throws, v => set({ throws: v as 'L' | 'R' })),
       aimsFor(i.position).length > 1 ? select('육성 지망', aimsFor(i.position).map(g => [g, GOAL_NAME[g]]), i.aim!, v => set({ aim: v as Goal })) : null,
       h('h3', {}, isP ? '투구 스타일' : '타격 스타일'), ...styles,
-      ...(isP ? pitchPicker() : []),
-    ]
+    ]), ...(isP ? [h('div', { className: 'create-side' }, ...pitchPicker())] : []))]
     if (d.step === 2) {
       const p = player()
       return [...entryLines(),
@@ -168,7 +167,7 @@ export function renderCreate(ctx: Ctx): HTMLElement[] {
     if (made) { draft = null; ctx.go('day') } // 처리 중에는 go가 무시된다
   }
 
-  return [introNav(...STEPS.map((label, n) => navStep(`${n + 1}. ${label}`, n === d.step))), h('main', { className: 'intro create' },
+  return [introNav(...STEPS.map((label, n) => navStep(`${n + 1}. ${label}`, n === d.step))), h('main', { className: `intro create${d.step === 1 && i.position === 'P' ? ' wide' : ''}` },
     d.step === 0 ? h('h3', {}, '기본 정보') : d.step === 1 ? h('h3', {}, '포지션') : d.step === 2 ? h('h3', {}, '능력치') : null,
     ...body(),
     h('div', { className: 'row' },
