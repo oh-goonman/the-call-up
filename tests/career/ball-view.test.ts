@@ -71,3 +71,14 @@ describe('타구 분석 계산', () => {
     expect(replay(old)).toBeNull(); expect(envEffect(old)).toBeNull(); expect(otherParks(old)).toBeNull(); expect(ballSummary([old])).toBeNull()
   })
 })
+
+describe('타구 추세', () => {
+  it('이동 평균과 시즌·묶음 표', async () => {
+    const { ballTrend, ballBlocks } = await import('../../src/career/ball-view')
+    const t = ballTrend(rows, 5)
+    expect(t.labels.length).toBe(t.ev.length); expect(t.ev.every(v => v > 50 && v < 120)).toBe(true)
+    const b = ballBlocks(rows, 15)
+    expect(b.seasons).toHaveLength(1); expect(b.seasons[0].n).toBe(rows.length)
+    expect(b.blocks.reduce((a, x) => a + x.n, 0)).toBe(rows.length); expect(b.blocks[0].games).toBe(Math.min(15, b.seasons[0].games))
+  })
+})

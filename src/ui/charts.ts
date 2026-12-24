@@ -14,7 +14,7 @@ const nice = (lo: number, hi: number): [number, number] => { const pad = (hi - l
 export type Series = { name: string; color: string; values: number[]; dash?: string }
 /** 꺾은선 그래프. x는 순서(경기 번호), bands는 x 구간을 칠하고, ref는 가로 기준선 */
 /** 차트 바깥 틀 */
-const chartFrame = (W: number, H: number, kids: (SVGElement | null)[]): SVGElement =>
+export const chartFrame = (W: number, H: number, kids: (SVGElement | null)[]): SVGElement =>
   svg('svg', { width: W, height: H, viewBox: `0 0 ${W} ${H}`, role: 'img', style: 'max-width:100%;height:auto;background:#fff;border:1px solid #e5e7eb;border-radius:8px' }, ...kids)
 
 export function lineChart(o: { width?: number; height?: number; series: Series[]; xLabels: string[]; bands?: { from: number; to: number; color: string }[]; ref?: { y: number; label: string }; yFmt?: (v: number) => string }): SVGElement {
@@ -45,6 +45,19 @@ export function histogram(o: { width?: number; height?: number; bins: { lo: numb
     svg('text', { x: x(o.mean) + 4, y: M.t + 10, 'font-size': 11, fill: '#1d4ed8' }, `평균 ${fmt(o.mean)}`),
     svg('line', { x1: M.l, x2: W - M.r, y1: H - M.b, y2: H - M.b, stroke: '#9ca3af' }),
     ...o.bins.filter((_, i) => i % 2 === 0).map(b => svg('text', { x: x(b.lo), y: H - 8, 'text-anchor': 'middle', 'font-size': 11, fill: '#667085' }, fmt(b.lo))),
+  ]
+  return chartFrame(W, H, kids)
+}
+
+/** 막대 그래프. bins는 이름표와 개수(색은 선택). 아래에 이름표, 막대 위에 개수 */
+export function barChart(o: { width?: number; height?: number; bins: { label: string; n: number; color?: string }[]; yLabel?: string }): SVGElement {
+  const W = o.width ?? 620, H = o.height ?? 220, max = Math.max(1, ...o.bins.map(b => b.n)), n = o.bins.length, bw = (W - M.l - M.r) / n
+  const y = (v: number) => M.t + 14 + (1 - v / max) * (H - M.t - M.b - 14)
+  const kids: (SVGElement | null)[] = [
+    ...o.bins.map((b, i) => svg('rect', { x: M.l + i * bw + 2, y: y(b.n), width: Math.max(1, bw - 4), height: H - M.b - y(b.n), fill: b.color ?? '#3b82f6', rx: 3 })),
+    ...o.bins.map((b, i) => (b.n ? svg('text', { x: M.l + (i + 0.5) * bw, y: y(b.n) - 3, 'text-anchor': 'middle', 'font-size': 11, fill: '#344054' }, String(b.n)) : null)),
+    svg('line', { x1: M.l, x2: W - M.r, y1: H - M.b, y2: H - M.b, stroke: '#9ca3af' }),
+    ...o.bins.map((b, i) => (n <= 12 || i % 2 === 0 ? svg('text', { x: M.l + (i + 0.5) * bw, y: H - 8, 'text-anchor': 'middle', 'font-size': 11, fill: '#667085' }, b.label) : null)),
   ]
   return chartFrame(W, H, kids)
 }

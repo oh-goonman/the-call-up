@@ -124,8 +124,41 @@ export function regrets(rows: ScoutRow[], limit = 30): Regret[] {
   for (let i = rows.length - 1; i >= 0 && out.length < limit; i--) {
     const r = rows[i]
     if (!r.bl || r.o === 'HR' || r.o === 'K' || r.o === 'BB' || r.o === 'HBP') continue
-    const hard = isHard(r.bl[0]) && r.o === 'OUT', parks = homerParkCount(r)
+    const hard = isHard(r.bl[0]) && r.bl[1] <= 50 && r.o === 'OUT', parks = homerParkCount(r)
     if (hard || parks > 0) out.push({ row: r, parks, hard })
   }
   return out
+}
+
+type GameBalls = { label: string; y: number; rows: ScoutRow[] }
+function gamesWithBalls(rows: ScoutRow[]): GameBalls[] {
+  const m = new Map<string, GameBalls>()
+  for (const r of rows) {
+    if (!r.bl) continue
+    const id = `${r.y}:${r.d}:${r.opp}:${r.home}`
+    const g = m.get(id) ?? m.set(id, { label: `${r.y} ${r.d + 1}일째`, y: r.y, rows: [] }).get(id)!
+    g.rows.push(r)
+  }
+  return [...m.values()]
+}
+/** 최근 win경기 이동 평균 타구 속도와 평균 비거리(공중 타구). 경기 순서대로 */
+export function ballTrend(rows: ScoutRow[], win: number): { labels: string[]; ev: number[]; dist: number[] } {
+  const games = gamesWithBalls(rows), labels: string[] = [], ev: number[] = [], dist: number[] = []
+  games.forEach((g, i) => {
+    const w = games.slice(Math.max(0, i - win + 1), i + 1).flatMap(x => x.rows), air = w.filter(r => r.bl![3] > 0)
+    labels.push(g.label); ev.push(w.reduce((a, r) => a + r.bl![0], 0) / w.length); dist.push(air.length ? air.reduce((a, r) => a + r.bl![3], 0) / air.length : 0)
+  })
+  return { labels, ev, dist }
+}
+export type BallBlock = { label: string; games: number; n: number; ev: number; hard: number; dist: number | null; hr: number }
+const blockOf = (label: string, games: number, rs: ScoutRow[]): BallBlock => {
+  const air = rs.filter(r => r.bl![3] > 0)
+  return { label, games, n: rs.length, ev: rs.reduce((a, r) => a + r.bl![0], 0) / rs.length, hard: rs.filter(r => isHard(r.bl![0])).length / rs.length, dist: air.length ? air.reduce((a, r) => a + r.bl![3], 0) / air.length : null, hr: rs.filter(r => r.o === 'HR').length }
+}
+/** 시즌별과 size경기별 타구 속도·강타 비율·평균 비거리·홈런 */
+export function ballBlocks(rows: ScoutRow[], size = 15): { seasons: BallBlock[]; blocks: BallBlock[] } {
+  const games = gamesWithBalls(rows), seasons: BallBlock[] = [], blocks: BallBlock[] = []
+  for (const y of [...new Set(games.map(g => g.y))]) { const gs = games.filter(g => g.y === y); seasons.push(blockOf(`${y}년`, gs.length, gs.flatMap(g => g.rows))) }
+  for (let i = 0; i < games.length; i += size) { const gs = games.slice(i, i + size); blocks.push(blockOf(`${gs[0].label} ~ ${gs.at(-1)!.label}`, gs.length, gs.flatMap(g => g.rows))) }
+  return { seasons, blocks }
 }

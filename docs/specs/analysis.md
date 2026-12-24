@@ -13,6 +13,8 @@
 - 내 선수의 모든 타석·투구를 `me.scout`에 한 줄씩 기록한다([scout.ts](../../src/career/scout.ts)). 상세 기록은 최근 3시즌이고 그 이전은 집계로 남는다.
 - 분석 탭 6구역: 종합 성적, 운 변동성, 통합 경기력 분석(영역·필터·그룹·비교, 프리셋 11종, 복기), 성적 추세, 성적 일관성, 상대적 경쟁력([report.ts](../../src/career/report.ts), [analysis.ts](../../src/ui/screens/analysis.ts)). 조회에는 한도·쿨다운이 없고 관측값만 보여 준다.
 - 타구 방향·구역, 수비 처리, 추가 진루는 엔진이 기록한다([game-simulation.md](game-simulation.md)).
+- 물리 엔진 타구는 `ScoutRow.bl`(타구 속도·발사각·좌우각·비거리)과 `wx`(기온, 바람×10)를 함께 기록하고, 분석 화면 계산은 [ball-view.ts](../../src/career/ball-view.ts)(다시 날려 보기, 담장 대비, 환경 기여 = 고도→기온→바람 순서로 켠 비거리 변화, 다른 구장 대입, 배럴·강타, 구장 적합도, 날씨별, 아쉬운 타구, 추세), 화면은 [ball-panels.ts](../../src/ui/screens/ball-panels.ts)가 맡는다. 설계: [physics-analysis.md](../design/physics-analysis.md).
+- 기대 결과 `x`와 선수 기대 wOBA(`xw`)의 홈런 몫은 물리 엔진 타구에서 "그 타구가 메이저 30개 구장에서 평균 날씨(21°C, 무풍)로 담장을 넘는 비율"(`expectedHr`)이고, 나머지 안타·장타는 기존 조건부 확률에 (1 − 기대 홈런)을 곱한다.
 
 ## 분석 활용도
 

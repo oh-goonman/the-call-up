@@ -13,12 +13,14 @@ import type { Ctx } from '../app'
 import { dropdown } from '../dropdown'
 import { h, table } from '../dom'
 import { tabBar, tabbed } from '../shell'
+import { ballDetail, ballPane, ballSummaryBlock } from './ball-panels'
+import { ballBlocks, ballTrend } from '../../career/ball-view'
 
 // 화면을 다시 그려도 고른 탭과 보기가 남는다
 type Top = 'report' | 'luck' | 'perf' | 'trend' | 'consistency' | 'rank'
 type Sub = 'table' | 'replay'
 let win = 10
-let top: Top = 'report', sub: Sub = 'table', metric: HeatMetric = 'n', typeSel = 'all', season = 'all', game = ''
+let top: Top = 'report', sub: Sub = 'table', metric: HeatMetric = 'n', typeSel = 'all', season = 'all', game = '', detail = ''
 const TOPS = [['report', '종합 성적'], ['luck', '운 변동성'], ['perf', '통합 경기력 분석'], ['trend', '성적 추세'], ['consistency', '성적 일관성'], ['rank', '상대적 경쟁력']] as const
 const SUBS = [['table', '조회(영역·필터·그룹)'], ['replay', '복기']] as const
 
@@ -72,7 +74,7 @@ function luckPane(w: NonNullable<Ctx['world']>, rows: ScoutRow[], role: Role): H
   const out: HTMLElement[] = [
     h('h3', {}, role === 'bat' ? '기대 성적 대 실제 성적' : '기대 허용 성적 대 실제 허용 성적'),
     table(['지표', '실제', '기대', '차이', '판정'], toRows(rows)),
-    h('p', { className: 'note' }, `인플레이 타구 ${agg.bip}개 기준입니다. 표본이 작으면(40개 미만) 차이가 클 수 있으니 참고만 하세요. 기대 성적은 타구의 종류와 질로 계산하며 구장·날씨·수비·주력이 반영됩니다.`),
+    h('p', { className: 'note' }, `인플레이 타구 ${agg.bip}개 기준입니다. 표본이 작으면(40개 미만) 차이가 클 수 있으니 참고만 하세요. 기대 성적은 타구의 종류와 질로 계산하며 구장·날씨·수비·주력이 반영됩니다. 물리 엔진 타구의 기대 홈런은 같은 타구가 메이저 30개 구장에서 평균 날씨(21°C, 무풍)로 담장을 넘을 비율이라, 구장과 날씨의 덕·탓도 차이에 잡힙니다.`),
   ]
   if (risp.length >= 10) out.push(h('h3', {}, `득점권(${risp.length}타석)`), table(['지표', '실제', '기대', '차이', '판정'], toRows(risp)))
   if (role === 'pit') {
@@ -125,6 +127,25 @@ function trendPane(ctx: Ctx, rows: ScoutRow[], role: Role): HTMLElement[] {
       : h('p', { className: 'note' }, '평균에서 뚜렷하게 벗어난 구간이 없습니다.'),
     h('h3', {}, '15경기별 성적'),
     table(['기간', '경기', '타석', role === 'pit' ? '허용 wOBA' : 'wOBA', '기대', role === 'pit' ? '피안타율' : '타율'], blk.map(b => [`${b.from} ~ ${b.to}`, b.games, b.pa, rate3(b.woba), rate3(b.xwoba), rate3(b.avg)])),
+    ...ballTrendBlock(rows, role),
+  ]
+}
+
+/** 타구 추세: 이동 평균 타구 속도·비거리 그래프와 시즌별·15경기별 표(물리 엔진 기록만) */
+function ballTrendBlock(rows: ScoutRow[], role: Role): HTMLElement[] {
+  const t = ballTrend(rows, win)
+  if (t.labels.length < 5) return []
+  const who = role === 'pit' ? '허용한 ' : ''
+  const from = Math.min(3, t.labels.length - 1), sl = <T,>(a: T[]) => a.slice(from)
+  const b = ballBlocks(rows, 15), tab = (x: ReturnType<typeof ballBlocks>['blocks']) => x.map(v => [v.label, v.games, v.n, `${v.ev.toFixed(1)} mph`, `${Math.round(v.hard * 100)}%`, v.dist === null ? '-' : `${Math.round(v.dist)} ft`, v.hr])
+  const head = ['기간', '경기', '타구', `${who}평균 타구 속도`, '강타', '평균 비거리', '홈런']
+  return [
+    h('h3', {}, `${who}타구 속도·비거리 추세`),
+    lineChart({ width: 760, series: [{ name: '타구 속도', color: '#2563eb', values: sl(t.ev) }], xLabels: sl(t.labels), yFmt: v => `${v.toFixed(0)} mph` }) as unknown as HTMLElement,
+    lineChart({ width: 760, series: [{ name: '비거리', color: '#16a34a', values: sl(t.dist) }], xLabels: sl(t.labels), yFmt: v => `${v.toFixed(0)} ft` }) as unknown as HTMLElement,
+    h('p', { className: 'note' }, `최근 ${win}경기 이동 평균입니다(위 이동 평균 설정을 따름). 평균 비거리는 공중에 뜬 타구만 셉니다. 물리 엔진으로 기록된 타구만 반영됩니다.`),
+    h('h3', {}, '시즌별 타구'), table(head, tab(b.seasons)),
+    h('h3', {}, '15경기별 타구'), table(head, tab(b.blocks)),
   ]
 }
 
@@ -150,9 +171,9 @@ function consistencyPane(rows: ScoutRow[], role: Role): HTMLElement[] {
 }
 
 // ---------- 통합 경기력 분석: 영역·필터·그룹을 골라 조회 ----------
-type Area = 'bat' | 'pit' | 'field' | 'run'
+type Area = 'bat' | 'pit' | 'field' | 'run' | 'ball'
 type Group = Dim | 'type' | 'speed' | 'cell'
-const AREA_KO: Record<Area, string> = { bat: '타격', pit: '투구', field: '수비', run: '주루' }
+const AREA_KO: Record<Area, string> = { bat: '타격', pit: '투구', field: '수비', run: '주루', ball: '타구' }
 /** [키, 이름, 대분류]. 대분류는 필터·그룹화 기준의 큰 갈래 */
 const GROUPS: [Group, string, string][] = [
   ['year', '시즌', '기간'], ['home', '홈·원정', '장소'], ['park', '구장', '장소'], ['team', '상대 구단', '상대'], ['who', '상대 선수', '상대'], ['hand', '상대 손잡이', '상대'],
@@ -175,8 +196,8 @@ let area: Area | null = null, group: Group = 'bases', preset = 'sitbat', filters
 function perfPane(ctx: Ctx, rows: ScoutRow[], role: Role): HTMLElement[] {
   const bar = tabBar(SUBS, sub, id => { sub = id; ctx.refresh() })
   if (sub === 'replay') return [bar, ...replayPane(ctx, rows, role)]
-  const w = ctx.world!, mine: Area = role === 'bat' ? 'bat' : 'pit', cur: Area = area && (area === 'field' || area === mine || area === 'run' && role === 'bat') ? area : mine
-  const areas: Area[] = role === 'bat' ? ['bat', 'field', 'run'] : ['pit', 'field']
+  const w = ctx.world!, mine: Area = role === 'bat' ? 'bat' : 'pit', cur: Area = area && (area === 'field' || area === 'ball' || area === mine || area === 'run' && role === 'bat') ? area : mine
+  const areas: Area[] = role === 'bat' ? ['bat', 'field', 'run', 'ball'] : ['pit', 'field', 'ball']
   const presets = PRESETS.filter(p => p.role === 'both' || p.role === role)
   const apply = (p: Preset) => { preset = p.id; area = p.id === 'who' ? mine : p.area; group = p.group; ctx.refresh() }
   const head = [
@@ -195,7 +216,7 @@ function perfPane(ctx: Ctx, rows: ScoutRow[], role: Role): HTMLElement[] {
   const labelOf = (f: { dim: Dim; key: string }) => `${DIM_KO[f.dim]}: ${groupBy(w, f.dim, rows).find(x => x.key === f.key)?.label ?? f.key}`
   const numIn = (label: string, value: string, on: (v: string) => void) => h('input', { type: 'number', min: 1, 'aria-label': label, value, placeholder: label, style: 'width:6rem', onchange: (e: Event) => { on((e.target as HTMLInputElement).value); ctx.refresh() } })
   const panel = [
-    h('div', { className: 'field' }, h('span', {}, '그룹화'), dropdown('그룹화', GROUPS.map(g => ({ value: g[0], label: `${g[2]} · ${g[1]}` })), group, v => { group = v as Group; preset = ''; ctx.refresh() })),
+    cur === 'ball' ? null : h('div', { className: 'field' }, h('span', {}, '그룹화'), dropdown('그룹화', GROUPS.map(g => ({ value: g[0], label: `${g[2]} · ${g[1]}` })), group, v => { group = v as Group; preset = ''; ctx.refresh() })),
     h('div', { className: 'field' }, h('span', {}, '필터'), h('div', {}, ...filters.map((f, i) => h('span', { className: 'form-chip normal', style: 'margin-right:6px' }, labelOf(f), h('button', { type: 'button', 'aria-label': '필터 지우기', style: 'border:0;background:none;cursor:pointer', onclick: () => { filters.splice(i, 1); ctx.refresh() } }, ' ×'))),
       h('div', { style: 'display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:4px' },
         dropdown('필터 구분', dims.map(d => ({ value: d, label: DIM_KO[d] })), fDim, v => { fDim = v as Dim; fKey = ''; ctx.refresh() }),
@@ -204,13 +225,19 @@ function perfPane(ctx: Ctx, rows: ScoutRow[], role: Role): HTMLElement[] {
     h('div', { className: 'field' }, h('span', {}, '기간'), h('div', { style: 'display:flex;gap:8px;flex-wrap:wrap;align-items:center' },
       dropdown('최근 경기', [0, 5, 10, 20, 30].map(n => ({ value: String(n), label: n ? `최근 ${n}경기` : '전체 경기' })), String(lastN), v => { lastN = Number(v); ctx.refresh() }),
       numIn('시작일째', rFrom, v => { rFrom = v }), '~', numIn('끝일째', rTo, v => { rTo = v }))),
-    h('div', { className: 'field' }, h('span', {}, '비교 대상'), h('div', { className: 'tabs' },
+    cur === 'ball' ? null : h('div', { className: 'field' }, h('span', {}, '비교 대상'), h('div', { className: 'tabs' },
       ...([['league', '리그 평균'], ['team', '팀 평균'], ['pos', role === 'pit' ? '선발·구원 평균' : '같은 포지션 평균']] as const).map(([k, t]) => h('button', { type: 'button', 'aria-pressed': String(cmp[k]), onclick: () => { cmp[k] = !cmp[k]; ctx.refresh() } }, t)))),
   ]
   const out: HTMLElement[] = [h('p', { className: 'note' }, `조건에 맞는 타석 ${rowsF.length}개${rowsF.length !== rows.length ? ` (전체 ${rows.length}개 중)` : ''}.`)]
   // 조회 조건은 한 카드에, 결과는 그 아래 한 영역에 모은다
   const card = h('div', { className: 'an-card' }, ...head, ...panel)
   if (!rowsF.length) return [bar, card, h('div', { className: 'an-result' }, ...out, h('p', {}, '조건에 맞는 기록이 없습니다.'))]
+  if (cur === 'ball') {
+    const me = ctx.world!.players[ctx.world!.me.playerId]
+    const side = (r: ScoutRow): 'L' | 'R' => role === 'bat' ? (me.bats === 'S' ? (r.hand === 'L' ? 'R' : 'L') : me.bats) : (r.hand === 'S' ? (me.throws === 'L' ? 'R' : 'L') : r.hand)
+    out.push(...ballSummaryBlock(rowsF, role), ...ballPane({ rows: rowsF, role, sideOf: side, team: w.me.teamId, level: w.me.level, refresh: () => ctx.refresh() }))
+    return [bar, card, h('div', { className: 'an-result' }, ...out)]
+  }
   out.push(...summaryTables(rowsF, cur === 'bat' ? 'bat' : 'pit'))
   if (group === 'cell') out.push(...heatPane(ctx, rowsF, role))
   else if (group === 'type' || group === 'speed') out.push(...pitchGroupPane(ctx, rowsF, role, group))
@@ -287,7 +314,8 @@ function summary(rows: ScoutRow[], role: 'bat' | 'pit', seasons: number[]): HTML
   return [
     h('h3', {}, `${label} 요약`), table(['구분', ...lineHead(role)], [['합계', ...lineOf(totalOf(rows))],
       ...seasons.map(y => [`${y}년`, ...lineOf(totalOf(rows.filter(r => r.y === y)))])]),
-    h('p', { className: 'note' }, '기대 지표는 맞은(친) 타구의 종류와 질로 계산한 기대 결과입니다(구장·날씨·수비·주력 반영). 실제와의 차이가 크면 결과가 운에 좌우됐다는 뜻입니다.'),
+    h('p', { className: 'note' }, '기대 지표는 맞은(친) 타구의 종류와 질로 계산한 기대 결과입니다(구장·날씨·수비·주력 반영). 물리 엔진으로 기록된 타구의 기대 홈런은 같은 타구가 메이저 30개 구장에서 평균 날씨로 담장을 넘을 비율입니다. 실제와의 차이가 크면 결과가 운에 좌우됐다는 뜻입니다.'),
+    ...ballSummaryBlock(rows, role),
   ]
 }
 
@@ -328,11 +356,16 @@ function replayPane(ctx: Ctx, rows: ScoutRow[], role: 'bat' | 'pit'): HTMLElemen
   const list = rows.filter(r => gameId(r) === game)
   const me = ctx.world!.players[ctx.world!.me.playerId]
   // 타자가 선 쪽(홈런 방향에 쓴다): 내가 타자면 내 쪽(양타는 투수 반대), 내가 투수면 상대 타자의 쪽
+  const air = list.filter(r => r.bl && r.wx && r.bl[3] > 0)   // 타구 상세는 날씨 기록이 있고 공중에 뜬 타구
+  if (!air.some(r => String(list.indexOf(r)) === detail)) detail = air.length ? String(list.indexOf(air[0])) : ''
   const sideOf = (r: ScoutRow): 'L' | 'R' => role === 'bat' ? (me.bats === 'S' ? (r.hand === 'L' ? 'R' : 'L') : me.bats) : (r.hand === 'S' ? (me.throws === 'L' ? 'R' : 'L') : r.hand)
   return [
-    h('div', { className: 'an-card' }, h('div', { className: 'field' }, h('span', {}, '경기'), dropdown('경기', games.slice(0, 60).map(g => ({ value: g.id, label: g.label })), game, v => { game = v; ctx.refresh() }))),
+    h('div', { className: 'an-card' }, h('div', { className: 'field' }, h('span', {}, '경기'), dropdown('경기', games.slice(0, 60).map(g => ({ value: g.id, label: g.label })), game, v => { game = v; detail = ''; ctx.refresh() }))),
     h('div', { className: 'an-result' }, table(['회', '아웃', role === 'bat' ? '상대 투수' : '상대 타자', '투구', '결과', '타구'], list.map((r, i) => [`${r.inn}회`, r.outs, ctx.world!.players[r.who]?.name ?? r.who,
       h('div', {}, ...r.p.map(p => h('div', {}, pitchText(p)))), playText(r, sideOf(r)) + (r.rbi ? ` · ${r.rbi}타점` : ''), exitOf(r, i) ?? '-'])),
     h('p', { className: 'note' }, `상대 ${teamLabel(list[0].opp)}. ` + (list.some(r => r.bl) ? '타구 속도·각도·비거리는 경기에서 실제로 뽑힌 값입니다. 값이 없는 타석은 비거리를 적지 않습니다.' : '타구 속도·각도는 타구의 종류와 질로 환산한 표시용 값이며 경기 계산에는 쓰이지 않습니다.'))),
+    ...(air.length ? [h('div', { className: 'an-card' }, h('div', { className: 'field' }, h('span', {}, '타구 상세'),
+      dropdown('타구 상세', air.map(r => ({ value: String(list.indexOf(r)), label: `${r.inn}회 ${playText(r, sideOf(r))} · ${r.bl![0]} mph · ${r.bl![3]} ft` })), detail, v => { detail = v; ctx.refresh() }))),
+      ballDetail(list[Number(detail)], sideOf(list[Number(detail)]))] : []),
   ]
 }
