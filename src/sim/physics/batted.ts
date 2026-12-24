@@ -12,17 +12,17 @@ import type { Zone } from '../zones'
 export type Ball = { ev: number; la: number; sa: number; dist?: number }   // dist: 실제 날씨·구장에서의 비거리(피트, 공중에 뜬 타구만)
 
 /** 질별 타구 속도 분포(평균, 표준편차, 하한, 상한) */
-const EV_BAND: Record<Quality, { mean: number; sd: number; lo: number; hi: number }> = {
-  weak: { mean: 68, sd: 8, lo: 40, hi: 80 },
-  medium: { mean: 86, sd: 5.5, lo: 74, hi: 95 },
-  hard: { mean: 98, sd: 3.5, lo: 91, hi: 106 },
+export const EV_BAND: Record<Quality, { mean: number; sd: number; lo: number; hi: number }> = {
+  weak: { mean: 72, sd: 8, lo: 45, hi: 84 },
+  medium: { mean: 88, sd: 5, lo: 76, hi: 96 },
+  hard: { mean: 95.2, sd: 3.5, lo: 89, hi: 102.2 },
   barrel: { mean: 105, sd: 4, lo: 98, hi: 121 },
 }
 /** 종류별 발사각 분포. 땅볼은 땅으로 박히는 쪽(음수), 팝업은 높게 뜬다 */
-const LA_BAND: Record<BattedBallType, { mean: number; sd: number; lo: number; hi: number }> = {
-  GB: { mean: -8, sd: 9, lo: -45, hi: 8 },
-  LD: { mean: 16, sd: 4.5, lo: 8, hi: 25 },
-  FB: { mean: 33, sd: 6, lo: 25, hi: 50 },
+export const LA_BAND: Record<BattedBallType, { mean: number; sd: number; lo: number; hi: number }> = {
+  GB: { mean: -12, sd: 9, lo: -45, hi: 8 },
+  LD: { mean: 15, sd: 4.5, lo: 8, hi: 25 },
+  FB: { mean: 31, sd: 6, lo: 25, hi: 50 },
   PU: { mean: 62, sd: 7, lo: 50, hi: 88 },
 }
 /** 종류별 타구 속도 가감(팝업은 맞힌 힘이 약하고 라인드라이브는 강하다) */

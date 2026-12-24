@@ -3,6 +3,7 @@ import { createRng } from '../../src/sim/rng'
 import { generatePlayer } from '../../src/career/generate'
 import { resolvePa, type PaContext, type PaResult } from '../../src/sim/pa'
 import { MLB_PARKS, type ParkGeometry } from '../../src/data/parks-geometry'
+import { PARK_ENV } from '../../src/data/parks'
 import { DEFAULT_PARK, isHomer, windAlong, airOf } from '../../src/sim/physics/park'
 import type { Weather } from '../../src/sim/weather'
 import type { Player } from '../../src/sim/types'
@@ -66,4 +67,35 @@ describe('구장 판정(M3)', () => {
   it('같은 시드 같은 결과', () => {
     expect(run(ctx(DEFAULT_PARK, open(20, 0.4)), 500, 11)).toEqual(run(ctx(DEFAULT_PARK, open(20, 0.4)), 500, 11))
   })
+})
+
+describe('병행 보정(M4)', () => {
+  it('리그 평균 결과가 옛 엔진과 비슷하다', async () => {
+    const { runLeague } = await import('./fixtures')
+    const a = runLeague(createRng(2026), 1500), b = runLeague(createRng(2026), 1500, true)
+    expect(Math.abs(b.hrRate - a.hrRate)).toBeLessThan(0.004)
+    expect(Math.abs(b.avg - a.avg)).toBeLessThan(0.008)
+    expect(Math.abs(b.obp - a.obp)).toBeLessThan(0.01)
+    expect(Math.abs(b.slg - a.slg)).toBeLessThan(0.02)
+    expect(Math.abs(b.runsPerTeamGame - a.runsPerTeamGame)).toBeLessThan(0.3)
+    expect(Math.abs(b.kRate - a.kRate)).toBeLessThan(0.006)
+    expect(Math.abs(b.babip - a.babip)).toBeLessThan(0.008)
+  }, 120000)
+  it('타구 지표가 현실 범위: 평균 타구 속도·강타 비율·홈런 비거리', () => {
+    const rs = run(ctx(DEFAULT_PARK, open(21, 0)), 60000), balls = rs.filter(r => r.ball).map(r => r.ball!)
+    const ev = balls.reduce((a, b) => a + b.ev, 0) / balls.length, hard = balls.filter(b => b.ev >= 95).length / balls.length
+    expect(ev).toBeGreaterThan(84); expect(ev).toBeLessThan(91)
+    expect(hard).toBeGreaterThan(0.18); expect(hard).toBeLessThan(0.45)
+    const hr = rs.filter(r => r.outcome === 'HR'), avg = hr.reduce((a, r) => a + r.ball!.dist!, 0) / hr.length
+    expect(avg).toBeGreaterThan(375); expect(avg).toBeLessThan(425)
+  })
+  it('구장 방향: 실제 구장별 홈런 배수(PARK_ENV)와 같은 방향으로 움직인다', () => {
+    const ids = Object.keys(MLB_PARKS), rate = (id: string) => (['L', 'R'] as const).reduce((a, h) => a + hrRate({ ...ctx(MLB_PARKS[id], open(21, 0)), batter: { ...batter(50), bats: h } }, 30000), 0) / 2
+    const phys = ids.map(rate), mean = phys.reduce((a, b) => a + b, 0) / ids.length
+    const x = phys.map(v => v / mean), y = ids.map(id => PARK_ENV[id].hr!)
+    const mx = x.reduce((a, b) => a + b, 0) / x.length, my = y.reduce((a, b) => a + b, 0) / y.length
+    const cov = x.reduce((a, v, i) => a + (v - mx) * (y[i] - my), 0), r = cov / Math.sqrt(x.reduce((a, v) => a + (v - mx) ** 2, 0) * y.reduce((a, v) => a + (v - my) ** 2, 0))
+    expect(r).toBeGreaterThan(0.4)
+    expect(x[ids.indexOf('COL')]).toBeGreaterThan(1.05); expect(x[ids.indexOf('SF')]).toBeLessThan(1)
+  }, 120000)
 })

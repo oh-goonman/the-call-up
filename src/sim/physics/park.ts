@@ -8,7 +8,7 @@ import { airDensityRatio, clearsWall, flightOf, type Flight } from './flight'
 import type { Ball } from './batted'
 
 /** 날씨의 windOut(−1 역풍 … +1 순풍, 중견수 방향)이 최대일 때의 풍속(mph) */
-export const WIND_MPH = 10
+export const WIND_MPH = 5
 /** 구장이 정해지지 않은 경기(병행 옵션만 켠 시험 등)에 쓰는 표준형 구장 */
 export const DEFAULT_PARK: ParkGeometry = { dist: [...PARK_OUTLINES.standard.dist], height: [...PARK_OUTLINES.standard.height], altitudeM: 50, azimuthDeg: 45, deepest: 402, highest: 8, wallBounce: 'normal' }
 
