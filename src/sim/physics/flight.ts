@@ -96,27 +96,30 @@ export function flightOf(evMph: number, laDeg: number, rho = 1, windMph = 0): Fl
   const ef = clamp((evMph - EV_GRID.min) / EV_GRID.step, 0, NEV - 1.0001), lf = clamp((laDeg - LA_GRID.min) / LA_GRID.step, 0, NLA - 1.0001)
   const ei = Math.floor(ef), li = Math.floor(lf), eu = ef - ei, lu = lf - li
   const [ri, ru] = bracket(RHO_LAYERS, rho), [wi, wu] = bracket(WIND_LAYERS, windMph)
-  const out = new Array<number>(NV).fill(0)
+  // 보간에 쓰는 격자점(표, 위치, 가중치)만 모아 두고, 비거리·체공·정점은 바로, 지점별 높이는 물을 때 계산한다
+  const tabs: Float32Array[] = [], offs: number[] = [], ws: number[] = []
+  let range = 0, hang = 0, apex = 0
   for (let a = 0; a < 2; a++) for (let b = 0; b < 2; b++) {
-    const t = layer(ri + a, wi + b), wab = (a ? ru : 1 - ru) * (b ? wu : 1 - wu)
+    const wab = (a ? ru : 1 - ru) * (b ? wu : 1 - wu)
     if (wab === 0) continue
+    const t = layer(ri + a, wi + b)
     for (let c = 0; c < 2; c++) for (let d = 0; d < 2; d++) {
       const w = wab * (c ? eu : 1 - eu) * (d ? lu : 1 - lu)
       if (w === 0) continue
       const o = ((ei + c) * NLA + (li + d)) * NV
-      for (let k = 0; k < NV; k++) out[k] += w * t[o + k]
+      tabs.push(t); offs.push(o); ws.push(w)
+      range += w * t[o]; hang += w * t[o + 1]; apex += w * t[o + 2]
     }
   }
-  const [range, hang, apex] = out
-  const hs = out.slice(3)
+  const h = (k: number): number => { let v = 0; for (let i = 0; i < ws.length; i++) v += ws[i] * tabs[i][offs[i] + 3 + k]; return v }
   const height = (x: number): number => {
     if (x <= 0) return 3
     if (x > range) return 0
-    if (x <= DIST_SAMPLES[0]) return 3 + (hs[0] - 3) * (x / DIST_SAMPLES[0])
+    if (x <= DIST_SAMPLES[0]) return 3 + (h(0) - 3) * (x / DIST_SAMPLES[0])
     for (let k = 0; k < DIST_SAMPLES.length - 1; k++) {
-      if (x <= DIST_SAMPLES[k + 1]) return hs[k] + (hs[k + 1] - hs[k]) * ((x - DIST_SAMPLES[k]) / (DIST_SAMPLES[k + 1] - DIST_SAMPLES[k]))
+      if (x <= DIST_SAMPLES[k + 1]) { const a = h(k); return a + (h(k + 1) - a) * ((x - DIST_SAMPLES[k]) / (DIST_SAMPLES[k + 1] - DIST_SAMPLES[k])) }
     }
-    return hs[hs.length - 1]
+    return h(DIST_SAMPLES.length - 1)
   }
   return { range, hang, apex, height }
 }

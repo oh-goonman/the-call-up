@@ -72,7 +72,7 @@ describe('구장 판정(M3)', () => {
 describe('병행 보정(M4)', () => {
   it('리그 평균 결과가 옛 엔진과 비슷하다', async () => {
     const { runLeague } = await import('./fixtures')
-    const a = runLeague(createRng(2026), 1500), b = runLeague(createRng(2026), 1500, true)
+    const a = runLeague(createRng(2026), 1500, false), b = runLeague(createRng(2026), 1500, true)
     expect(Math.abs(b.hrRate - a.hrRate)).toBeLessThan(0.004)
     expect(Math.abs(b.avg - a.avg)).toBeLessThan(0.008)
     expect(Math.abs(b.obp - a.obp)).toBeLessThan(0.01)
@@ -105,7 +105,7 @@ describe('경기 연결(M5)', () => {
     const { makeSide, indoor } = await import('./fixtures')
     const { simulateGame } = await import('../../src/sim/game')
     const play = (physics: boolean) => { const rng = createRng(5), home = makeSide(rng, 'NYY'), away = makeSide(rng, 'BOS')
-      return simulateGame({ home, away, weather: indoor, postseason: false, pitchLogFor: home.lineup[2].player.id, ...(physics && { physics, park: MLB_PARKS.NYY }) }, rng) }
+      return simulateGame({ home, away, weather: indoor, postseason: false, pitchLogFor: home.lineup[2].player.id, physics, ...(physics && { park: MLB_PARKS.NYY }) }, rng) }
     const on = play(true).paLog!, off = play(false).paLog!
     expect(on.length).toBeGreaterThan(0)
     expect(on.filter(e => e.bt).every(e => e.bl && e.bl.length === 4)).toBe(true)

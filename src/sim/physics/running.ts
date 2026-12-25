@@ -11,6 +11,7 @@ import { fenceAt } from '../../data/parks-geometry'
 import { drawBall, type Ball } from './batted'
 import { ALIGN, AVG_MAN, AVG_MEN, chase, dist, FIELD, FT_PER_MPH, groundPlay, outChance, reactOf, sig, speedOf, xy, type Man, type Men } from './field'
 import { flightOf } from './flight'
+import { EXTRA_K_TABLE, GROUND_K_TABLE } from './tables'
 import { AVERAGE_DAY, canHomer, DEFAULT_PARK, isHomer } from './park'
 
 export const RUN = {
@@ -25,6 +26,7 @@ export const RUN = {
   bat2: -0.5, bat3: 0.6, sBat: 1,// 타자가 2루·3루를 시도하는 여유 기준(초)과 흐릿함
   attempt: 0.3, sAtt: 0.08, sSafe: 0.05,   // 주자가 더 가려고 하는 여유 기준, 시도 흐릿함, 안전 흐릿함
   scaleX: 1.07, scaleT: 1.13,      // 리그 평균 2루타·3루타 비율을 맞추는 마지막 보정(시즌 측정)
+  styleSec: 1.5,                   // 주루 성향 보정 1당 여유(초)
   tagAttempt: -0.8,                 // 태그업 시도 기준
 }
 
@@ -75,8 +77,9 @@ export type Advance = { go: number; out: number; who: FieldPosition }
 export function runnerAdvance(ball: Ball, zone: Zone, men: Men, runnerSpeed: number, wall: number, from: 1 | 2, to: 'third' | 'home', bias = 0): Advance {
   const r = retrieve(ball, zone, men, wall), m = manOf(men, r.who)
   const nBases = to === 'home' ? 4 - from : 3 - from
-  const margin = r.t + throwTime(r.at, to === 'home' ? HOME : B3, m) - (runTime(runnerSpeed, nBases) - RUN.lead)
-  const attempt = clamp(sig((margin - RUN.attempt) / RUN.sAtt) + bias, 0, 1), safe = sig(margin / RUN.sSafe)
+  // 주루 성향(bias, 준족형 +·안정형 −)은 판단과 스타트가 좋아지는 것으로 보고 여유(초)에 더한다
+  const margin = r.t + throwTime(r.at, to === 'home' ? HOME : B3, m) - (runTime(runnerSpeed, nBases) - RUN.lead) + bias * RUN.styleSec
+  const attempt = sig((margin - RUN.attempt) / RUN.sAtt), safe = sig(margin / RUN.sSafe)
   return { go: attempt * safe, out: attempt * (1 - safe), who: r.who }
 }
 
@@ -111,7 +114,9 @@ export function sampleExtra(samples = SAMPLES): Record<string, { x2: number; x3:
   }
   return out
 }
-export const EXTRA_K: Record<string, { kx: number; kt: number }> = Object.fromEntries(Object.entries(sampleExtra()).map(([k, v]) => [k, { kx: v.kx, kt: v.kt }]))
+/** 장타 정규화 배수를 표본으로 계산한다(시험과 표 생성용). 경기에서는 tables.ts의 표를 쓴다 */
+export const computeExtraK = (): Record<string, { kx: number; kt: number }> => Object.fromEntries(Object.entries(sampleExtra()).map(([k, v]) => [k, { kx: v.kx, kt: v.kt }]))
+export const EXTRA_K: Record<string, { kx: number; kt: number }> = EXTRA_K_TABLE
 
 /** 안타가 장타(2루타 이상)일 확률과 그 가운데 3루타일 확률(칸 정규화 후). 포수 앞 구역은 null */
 export function extraOdds(type: BattedBallType, quality: Quality, ball: Ball, zone: Zone, men: Men, batterSpeed: number, wall: number): { xbh: number; triple: number } | null {
@@ -152,7 +157,8 @@ export function groundAdvanceRaw(ball: Ball, men: Men, at: Exclude<FieldPosition
 }
 
 /** 칸 정규화: 땅볼 아웃으로 이어지는 표본(평균 야수·평균 주자)에서 평균이 옛 값과 같도록 */
-const GROUND_K: { dp: number; adv3: number; adv2: number } = (() => {
+/** 땅볼 아웃 정규화 배수를 표본으로 계산한다(시험과 표 생성용). 경기에서는 tables.ts의 표를 쓴다 */
+export function computeGroundK(): { dp: number; adv3: number; adv2: number } {
   const rng = createRng(0x6d2b), N = 6000, shares = Object.entries(LEAGUE.quality) as [Quality, number][]
   let w = 0, dp = 0, a3 = 0, a2 = 0
   for (let i = 0; i < N; i++) {
@@ -166,7 +172,8 @@ const GROUND_K: { dp: number; adv3: number; adv2: number } = (() => {
     w += wt; dp += wt * doublePlayRaw(ball, AVG_MEN, at, 50, 50); a3 += wt * groundAdvanceRaw(ball, AVG_MEN, at, 50, 3); a2 += wt * groundAdvanceRaw(ball, AVG_MEN, at, 50, 2)
   }
   return { dp: GROUND.dpMean / (dp / w), adv3: GROUND.advMean / (a3 / w), adv2: GROUND.advMean / (a2 / w) }
-})()
+}
+const GROUND_K: { dp: number; adv3: number; adv2: number } = GROUND_K_TABLE
 export const groundDoublePlay = (ball: Ball, men: Men, at: FieldPosition, batterSpeed: number, runnerSpeed: number): number | null =>
   at === 'C' ? null : Math.min(GROUND.cap, doublePlayRaw(ball, men, at, batterSpeed, runnerSpeed) * GROUND_K.dp)
 export const groundAdvance = (ball: Ball, men: Men, at: FieldPosition, runnerSpeed: number, from: 2 | 3): number | null =>

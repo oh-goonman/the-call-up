@@ -12,6 +12,7 @@ import { canHomer, DEFAULT_PARK, isHomer, AVERAGE_DAY } from './park'
 import { KIND_OF, pickDir, pickZone, ZONE_FIELDERS, zoneMods, type Zone } from '../zones'
 import { drawBall, type Ball } from './batted'
 import { flightOf, type Flight } from './flight'
+import { FIELD_K_TABLE } from './tables'
 
 export type Man = { speed: number; fielding: number; arm: number }
 export type Men = Partial<Record<FieldPosition, Man>>
@@ -74,9 +75,11 @@ function airOut(m: Man, from: [number, number], ball: Ball, f: Flight, zone: Zon
 /** 땅볼 처리: 야수가 공을 가로막는 지점(r)과 그때까지 공이 가는 시간(tBall), 닿을 확률(reach), 1루 아웃 확률(out) */
 export function groundPlay(m: Man, from: [number, number], ball: Ball, batterSpeed: number): { reach: number; r: number; P: [number, number]; tBall: number; out: number } {
   const vb = Math.max(35, (ball.ev0 ?? ball.ev) * FT_PER_MPH * FIELD.gbSlow), v = speedOf(m), re = reactOf(m) - FIELD.react + FIELD.gbReact
+  // 타구 경로 위 r 지점까지 야수의 거리: |F − r·u|² = r² − 2r(F·u) + |F|² (u는 타구 방향 단위 벡터)
+  const t = (ball.sa - 45) * RAD, ux = Math.sin(t), uy = Math.cos(t), fu = from[0] * ux + from[1] * uy, f2 = from[0] * from[0] + from[1] * from[1]
   let best = -1e9, bestR = 60, first = -1
   for (let r = 40; r <= 180; r += 5) {
-    const margin = v * (r / vb - re) + FIELD.reach - dist(from, xy(ball.sa, r))
+    const margin = v * (r / vb - re) + FIELD.reach - Math.sqrt(Math.max(0, r * r - 2 * r * fu + f2))
     if (margin > best) { best = margin; bestR = r }
     if (first < 0 && margin >= 0) first = r
   }
@@ -128,7 +131,9 @@ export function sampleCells(samples = SAMPLES): Record<string, { phys: number; t
   return out
 }
 /** 칸마다 평균 안타율을 지금 값에 맞추는 배수 */
-export const FIELD_K: Record<string, number> = Object.fromEntries(Object.entries(sampleCells()).map(([k, v]) => [k, v.phys > 0 ? v.target / v.phys : 1]))
+/** 칸 정규화 배수를 표본으로 계산한다(시험과 표 생성용). 경기에서는 미리 계산해 둔 표(tables.ts)를 쓴다 */
+export const computeFieldK = (): Record<string, number> => Object.fromEntries(Object.entries(sampleCells()).map(([k, v]) => [k, v.phys > 0 ? v.target / v.phys : 1]))
+export const FIELD_K: Record<string, number> = FIELD_K_TABLE
 
 /** 안타 확률(홈런 제외, 장타 여부와 무관): 못 잡을 확률 × 칸 정규화. 포수 앞 구역은 null */
 export function fieldHit(type: BattedBallType, quality: Quality, ball: Ball, zone: Zone, men: Men, batterSpeed: number, wall: number): number | null {

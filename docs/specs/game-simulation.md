@@ -97,7 +97,8 @@
 
 설계서: [physics-engine.md](../design/physics-engine.md), 구장 자료: [park-data.md](../design/park-data.md). 숫자의 원본은 코드다.
 
-- `simulateGame`의 `physics`를 켜면(경기 연결은 `physicsFor`, [env.ts](../../src/career/env.ts)) 인플레이 타구마다 타구 속도·발사각·좌우각을 뽑는다([batted.ts](../../src/sim/physics/batted.ts)). 종류·질·방향·구역은 기존 추첨 그대로이고, 연속값은 그 범주 안에서 경기 난수에서 갈라 낸 난수로 뽑는다. 파워는 타구 속도를 위로 조금 민다(±3 mph 한도).
+- **모든 경기가 물리 엔진이다.** `simulateGame`의 `physics`는 기본으로 켜져 있고 `physics: false`일 때만 옛 범주 확률 엔진(비교·시험용)을 쓴다. 홈 구장 윤곽은 경기 연결(`physicsFor`, [env.ts](../../src/career/env.ts))이 넘기고, 없으면 표준형이다. 칸 정규화 배수(`FIELD_K`·`EXTRA_K`·`GROUND_K`)는 미리 계산해 둔 표([tables.ts](../../src/sim/physics/tables.ts))를 쓴다. 물리 상수를 바꾸면 `GEN_TABLES=1`로 `tests/sim/physics-tables.test.ts`를 돌려 표를 다시 만든다(시험이 어긋남을 잡는다). 물리 엔진 경기는 옛 엔진보다 약 1.4배 걸린다(경기당 약 1.8ms, 2026-12 측정).
+- 물리 엔진에서는(경기 연결은 `physicsFor`) 인플레이 타구마다 타구 속도·발사각·좌우각을 뽑는다([batted.ts](../../src/sim/physics/batted.ts)). 종류·질·방향·구역은 기존 추첨 그대로이고, 연속값은 그 범주 안에서 경기 난수에서 갈라 낸 난수로 뽑는다. 파워는 타구 속도를 위로 조금 민다(±3 mph 한도).
 - 비행: 항력·마그누스 양력 적분으로 (타구 속도×발사각)→비거리·체공·지점별 높이 표를 공기 밀도 3층×바람 3층으로 처음 쓸 때 만들고 보간으로 읽는다([flight.ts](../../src/sim/physics/flight.ts)). 공기 밀도는 기온·고도, 바람은 `windOut`×5 mph를 타구 방향 성분으로 환산한다([park.ts](../../src/sim/physics/park.ts)).
 - 홈런: 외야 구역의 공중 타구(발사각 8° 이상)가 그 좌우각 담장의 거리와 높이를 넘으면 홈런이다. 홈런이 아닌 타구는 기존 안타·장타 확률(홈런 제외 조건부)로 굴린다. 구장 윤곽은 메이저 30개 실데이터, 마이너는 구단·레벨별 가상 유형([parks-geometry.ts](../../src/data/parks-geometry.ts), [parks-virtual.ts](../../src/data/parks-virtual.ts)).
 - 리그 환경·스타일의 홈런 배수(공인구, 레벨, 장타 성향)는 타구 속도 가감(`carryShift`, 배수의 로그÷0.155 mph)으로 옮긴다. 구장 환경(`PARK_ENV`)에서는 홈런 배수를 빼고 안타·장타 배수만 쓴다(`envFor`). 구장별 홈런율은 윤곽·고도가 정한다.

@@ -40,6 +40,8 @@ export const landingDist = (range: number, zone: Zone): number => Math.round(can
 /** 기대 홈런 계산에 쓰는 평균 날씨(21°C, 무풍) */
 export const AVERAGE_DAY: Weather = { tempC: 21, windOut: 0, rain: false, indoor: false }
 const PARK_LIST = Object.values(MLB_PARKS)
+/** 평균 날씨에서 구장별 공기 밀도(0.005 단위로 반올림해 같은 값끼리 묶는다) */
+const PARK_RHO = PARK_LIST.map(p => Math.round(airDensityRatio(21, p.altitudeM) * 200) / 200)
 const MIN_FENCE = Math.min(...PARK_LIST.flatMap(p => p.dist)) - 5
 const MAX_RHO = Math.min(...PARK_LIST.map(p => airDensityRatio(21, p.altitudeM))) - 0.01   // 공기가 가장 옅은 구장(가장 멀리 간다)
 /** 이 타구(실제 속도·발사각·좌우각)가 메이저 30개 구장 가운데 평균 날씨에서 담장을 넘는 비율. 타구의 질을 구장·날씨 운과 떼어 보는 기대 홈런이다 */
@@ -47,8 +49,16 @@ export function expectedHr(b: Ball, zone: Zone): number {
   if (!canHomer(zone) || b.la < 8 || b.ev < 75) return 0
   // 가장 짧은 담장보다 못 가는 타구는 어느 구장에서도 홈런이 아니다(30곳을 다 계산하지 않는다)
   if (flightOf(b.ev, b.la, MAX_RHO, 0).range < MIN_FENCE) return 0
+  // 평균 날씨는 무풍이라 비행은 공기 밀도(구장 고도)에만 달렸다. 밀도가 같은 구장끼리 비행을 한 번만 계산한다
+  const flights = new Map<number, Flight>()
   let n = 0
-  for (const p of PARK_LIST) if (isHomer(b, AVERAGE_DAY, p)) n++
+  for (let i = 0; i < PARK_LIST.length; i++) {
+    const p = PARK_LIST[i], rho = PARK_RHO[i]
+    let f = flights.get(rho)
+    if (!f) flights.set(rho, f = flightOf(b.ev, b.la, rho, 0))
+    const wall = fenceAt(p, b.sa)
+    if (clearsWall(f, wall.dist, wall.height)) n++
+  }
   return n / PARK_LIST.length
 }
 /** 기존 기대 결과 [홈런, 1루타, 2루타, 3루타]의 홈런을 기대 홈런으로 바꾸고 나머지는 홈런이 아닌 몫에 같은 비율로 나눈다 */

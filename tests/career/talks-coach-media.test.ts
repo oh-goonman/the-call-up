@@ -181,7 +181,7 @@ test('media: 크게 활약·부진한 날은 기사 없이 인기·신뢰만 바
     if (!media.mock.calls.length) continue
     const g = r!.myGame!
     const great = g.bat ? g.bat.h >= 3 || g.bat.hr >= 2 : false
-    expect(w.me.popularity).toBe(popularity + 4)
+    expect(w.me.popularity - popularity).toBeGreaterThanOrEqual(4)   // 기자 반응 +4(같은 날 다른 일로 더 오를 수 있다)
     expect(npcOf(w, 'manager').trust).toBe(trust + (great ? 2 : -1))
     expect(w.news.some(n => n.text.includes('(인기도'))).toBe(false)
   }

@@ -376,6 +376,7 @@ test('말에 트레이드가 들어 있어도 표시가 없으면 트레이드 �
 })
 test('fastAgenda가 예외로 끝나면 아침 일정을 되돌린다', async () => {
   const w = newWorld(12)
+  addRisk(w, 0, 400)   // 부상으로 먼저 멈추지 않게(앞선 시험의 순서에 따라 경기 결과가 달라질 수 있다)
   const a = await openDay(w, D)
   const d: Decisions = { ...D, async front() { throw new Error('front 실패') } }
   await expect(fastAgenda(w, 'seasonEnd', d)).rejects.toThrow('front 실패')
