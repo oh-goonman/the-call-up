@@ -8,8 +8,8 @@ import { showPlayer } from '../player-dialog'
 import { tabBar, tabbed } from '../shell'
 
 /** 문장 속 선수 이름은 누르면 선수 정보가 뜨는 버튼으로 */
-const withNames = (w: World, text: string, refs?: Record<string, string>): (Node | string)[] =>
-  splitNames(text, refs).map(p => typeof p === 'string' ? p : h('button', { type: 'button', className: 'link', onclick: () => showPlayer(w, p.id) }, p.name))
+const withNames = (w: World, store: Ctx['store'], text: string, refs?: Record<string, string>): (Node | string)[] =>
+  splitNames(text, refs).map(p => typeof p === 'string' ? p : h('button', { type: 'button', className: 'link', onclick: () => showPlayer(w, p.id, store) }, p.name))
 
 function avatarOf(w: World, kind: 'league' | 'team' | 'letter', name: string): HTMLElement {
   if (kind === 'league') return leagueAvatar()
@@ -19,9 +19,9 @@ function avatarOf(w: World, kind: 'league' | 'team' | 'letter', name: string): H
 const isClubs = (groups: NewsGroup[]) => groups.every(g => TEAMS.some(t => teamDisplayName(t.id, 'MLB') === g.head))
 
 /** 게시글 하나: 본문, 상세 줄, 구단별 목록(첫 칸 아래는 접힘) */
-function article(w: World, n: NewsItem): HTMLElement {
+function article(w: World, store: Ctx['store'], n: NewsItem): HTMLElement {
   const a = authorOf(w, n)
-  const list = (lines: string[]) => h('ul', {}, ...lines.map(t => h('li', {}, ...withNames(w, t, n.refs))))
+  const list = (lines: string[]) => h('ul', {}, ...lines.map(t => h('li', {}, ...withNames(w, store, t, n.refs))))
   const [first, ...rest] = n.groups ?? []
   const tag = n.tag && !n.title ? h('b', { className: 'tag' }, n.tag) : null
   return h('div', { className: 'post' },
@@ -29,7 +29,7 @@ function article(w: World, n: NewsItem): HTMLElement {
     h('div', {},
       h('div', { className: 'by' }, h('b', {}, a.name), h('span', {}, `${a.handle} · ${newsWhen(n)}`)),
       n.title ? h('h2', {}, n.title) : null,
-      n.title ? h('p', {}, ...withNames(w, n.text, n.refs)) : h('p', {}, ...(tag ? [tag, ' '] : []), ...withNames(w, bodyOf(n), n.refs)),
+      n.title ? h('p', {}, ...withNames(w, store, n.text, n.refs)) : h('p', {}, ...(tag ? [tag, ' '] : []), ...withNames(w, store, bodyOf(n), n.refs)),
       n.lines ? list(n.lines) : null,
       first ? h('div', {}, h('h4', {}, first.head), list(first.lines)) : null,
       rest.length ? h('details', {}, h('summary', {}, isClubs(rest) ? `다른 구단 ${rest.length}곳 보기` : `${rest.length}개 더 보기`),
@@ -72,12 +72,12 @@ export function renderInbox(ctx: Ctx): HTMLElement {
   }
   const open = (n: NewsItem) => {
     selected[tab] = itemKey(n); opened.add(itemKey(n))
-    body.replaceChildren(article(w, n))
+    body.replaceChildren(article(w, ctx.store, n))
     items.forEach((x, i) => mark(x, rows[i]))
   }
   const current = items.find(n => itemKey(n) === selected[tab]) ?? items[0]
   selected[tab] = itemKey(current)
-  body.replaceChildren(article(w, current))
+  body.replaceChildren(article(w, ctx.store, current))
   items.forEach((n, i) => mark(n, rows[i]))
   return tabbed('inbox', bar, h('div', { className: 'mail' }, h('div', { className: 'list' }, ...rows), body))
 }

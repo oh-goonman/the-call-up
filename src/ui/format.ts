@@ -1,4 +1,5 @@
 import { injuryLabel } from '../career/injury-cause'
+import { levelStats } from '../career/level-stats'
 import { keyStats } from './records'
 import { shownNumber } from '../career/numbers'
 import { minorContractOf } from '../career/minor-contract'
@@ -565,7 +566,9 @@ export function playerInfo(world: World, id: string): { name: string; rows: [str
   const team = club ? (([t, l]) => teamDisplayName(t, l as Level))(club.split(':') as [string, string]) : world.freeAgents.includes(id) ? '무소속(FA)' : '무소속'
   const c = st.contract, onForty = TEAMS.some(t => world.forty[t.id].includes(id))
   const deal = c && onForty && !c.minor ? [`MLB 계약 · 연봉 ${formatSalary(c.salaryK)} · ${c.yearsLeft}년 남음`, ...retainedText(c)].join(' · ') : contractLine(world, id)
-  const cur = world.stats[id], last = world.lastStats?.[id]
+  const lines = levelStats(world, id)
+  const cur = lines.find(r => r.level === world.played?.[id])?.stat ?? lines.at(-1)?.stat
+  const last = world.recentYears?.find(a => a.year === world.year - 1)?.lines[id]?.at(-1)?.stat ?? world.lastStats?.[id]
   const s = cur?.g ? { year: world.year, line: cur } : last ? { year: world.year - 1, line: last } : null
   const record = s ? [`${s.year}년 ${s.line.g}경기`, ...keyStats(s.line, p.position === 'P')].join(' · ') : '기록 없음'
   const health = st.injury ? `${st.il ? '부상자 명단 · ' : ''}${st.injury.name} (약 ${st.injury.daysLeft}일)` : st.il ? '부상자 명단' : '정상'

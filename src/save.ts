@@ -193,23 +193,30 @@ export async function loadWorld(store: KeyValueStore, slot = currentSlot(store))
   } catch { return { ok: false, reason: 'invalid' } }
 }
 
-/** 기록실과 파일 내보내기에서만 이전 시즌을 순서대로 읽는다. */
-export async function* archiveSeasons(store: KeyValueStore, w: World): AsyncGenerator<Archive> {
+// 기록실은 연도만 먼저 보여 주고 고른 해의 원본만 읽는다.
+export async function archiveYears(store: KeyValueStore, w: World): Promise<number[]> {
   const key = SAVE_KEYS[currentSlot(store)], db = store.archive
-  const known = new Map([...w.recentYears ?? [], ...Object.values(w.pendingYears ?? {})].map(a => [a.year, a]))
-  const years = new Set(known.keys())
+  const years = new Set([...w.recentYears ?? [], ...Object.values(w.pendingYears ?? {})].map(a => a.year))
   for (const k of await db?.keys?.() ?? []) if (String(k).startsWith(key + '-archive-')) {
     const year = Number(String(k).split('-').at(-1))
     if (year <= (w.archiveYear ?? 0)) years.add(year)
   }
-  for (const year of [...years].sort((a, b) => b - a)) {
-    const cached = known.get(year)
-    if (cached) yield cached
-    else {
-      const data = await db?.get(yearKey(key, year))
-      if (data) yield await readYear(data, year)
-    }
-  }
+  return [...years].sort((a, b) => b - a)
+}
+
+/** 최근 기록과 아직 쓰지 않은 원본부터 찾는다. */
+export async function archiveAt(store: KeyValueStore, w: World, year: number, key = SAVE_KEYS[currentSlot(store)]): Promise<Archive> {
+  const cached = w.pendingYears?.[year] ?? w.recentYears?.find(a => a.year === year)
+  if (cached) return cached
+  const data = await store.archive?.get(yearKey(key, year))
+  if (!data) throw Error(SAVE_MESSAGES.invalid)
+  return readYear(data, year)
+}
+
+/** 오래된 시즌은 한 해씩 읽고 버린다. */
+export async function* archiveSeasons(store: KeyValueStore, w: World): AsyncGenerator<Archive> {
+  const key = SAVE_KEYS[currentSlot(store)]
+  for (const year of await archiveYears(store, w)) yield await archiveAt(store, w, year, key)
 }
 
 // 가져온 파일은 기존 보관소와 본 저장까지 한 트랜잭션으로 교체한다.

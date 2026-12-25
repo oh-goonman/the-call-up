@@ -33,7 +33,7 @@ export function renderLeague(ctx: Ctx): HTMLElement {
   if (view === 'player') {
     const arms = pitching ?? w.players[w.me.playerId].position === 'P'
     const board = leaderBoards(w, lv, lg, arms).map(b => {
-      const t = table(['순위', '선수', '팀', b.title], b.rows.map(r => [r.rank, h('button', { type: 'button', className: 'link', onclick: () => showPlayer(w, r.id) }, r.name), r.teamId, r.value]))
+      const t = table(['순위', '선수', '팀', b.title], b.rows.map(r => [r.rank, h('button', { type: 'button', className: 'link', onclick: () => showPlayer(w, r.id, ctx.store) }, r.name), r.teamId, r.value]))
       t.querySelectorAll('tbody tr').forEach((tr, i) => { if (b.rows[i].me) tr.classList.add('mine') })
       return h('section', {}, h('h3', {}, b.title), b.rows.length ? t : h('p', {}, '아직 기록이 없습니다.'), b.note ? h('p', { className: 'note' }, b.note) : null)
     })

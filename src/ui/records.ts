@@ -5,7 +5,7 @@ import { TOURNAMENT_KO } from '../career/intl/offseason'
 import { earnedRuns } from '../sim/game'
 import type { IntlResult } from '../career/intl/tournament'
 import { DEFAULT_BASE, metricSheet, per, rate } from '../career/metrics'
-import { addBatting, addPitching, emptyBat, emptyPitch, emptyStat, statOf, type SeasonLine, type StatLine, type World } from '../career/world'
+import { addBatting, addPitching, emptyBat, emptyPitch, emptyStat, sumSeasons, type SeasonLine, type StatLine, type World } from '../career/world'
 
 type Row = (string | number)[]
 const INTL_RESULT_KO: Record<IntlResult, string> = { champion: '우승', runnerUp: '준우승', semi: '4강', quarter: '8강', group: '조별 탈락' }
@@ -89,12 +89,17 @@ function remainder(total: StatLine, parts: SeasonLine[]): StatLine {
 function lines(world: World): Line[] {
   const splits = world.me.splits ?? []
   const years = [...world.me.seasons]
-  if (!years.some(s => s.year === world.year)) years.push({ year: world.year, teamId: world.me.teamId, level: world.me.level, stat: statOf(world, world.me.playerId) })
+  if (!years.some(s => s.year === world.year)) years.push({ year: world.year, teamId: world.me.teamId, level: world.me.level, stat: world.stats[world.me.playerId] ?? emptyStat() })
   return years.sort((a, b) => a.year - b.year).flatMap(total => {
     const parts = splits.filter(s => s.year === total.year)
     const rest = remainder(total.stat, parts)
     const old: Line[] = rest.g > 0 ? [{ year: total.year, teamId: total.teamId, level: null, stat: rest, partial: true }] : []
-    return [...old, ...parts.map(p => ({ ...p, partial: false }))]
+    const rows = LEVELS.flatMap(level => {
+      const at = parts.filter(p => p.level === level)
+      return at.length ? [{ year: total.year, teamId: at.map(p => p.teamId).join('/'), level, stat: sumSeasons(at), partial: false }] : []
+    })
+    if (!parts.length && total.year === world.year && world.played?.[world.me.playerId]) return levelStats(world, world.me.playerId).map(r => ({ ...r, year: total.year, teamId: total.teamId, partial: false }))
+    return [...old, ...rows]
   })
 }
 
@@ -111,7 +116,7 @@ export function recordTables(world: World): { head: string[]; tips: Record<strin
     for (const { stat } of group) { sum.g += stat.g; sum.gs += stat.gs; sum.field += stat.field; addBatting(sum.bat, stat.bat); addPitching(sum.pitch, stat.pitch) }
     return [[level === null ? '구분 전' : label(level), ...cells(sum, level === null)]]
   })
-  const team = (id: string) => TEAMS.find(t => t.id === id)?.nameKo ?? id
+  const team = (ids: string) => ids.split('/').map(id => TEAMS.find(t => t.id === id)?.nameKo ?? id).join(' · ')
   const pos = POSITION_RUNS[world.players[world.me.playerId].position] ?? 0
   const sheet = (stat: StatLine, year: number, level: Level) => metricSheet(stat, isP, (year === world.year ? world.lg : world.lgPast?.[year])?.[level] ?? DEFAULT_BASE, pos)
   return {

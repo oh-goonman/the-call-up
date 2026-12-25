@@ -1,3 +1,6 @@
+import { careerRows } from '../../src/ui/player-dialog'
+import { closeSeason } from '../../src/career/archive'
+import { enterLevel, levelStats } from '../../src/career/level-stats'
 import { expect, test } from 'vitest'
 import { playScheduledGame } from '../../src/career/day'
 import { clubKey, emptyStat } from '../../src/career/world'
@@ -50,6 +53,7 @@ test('내 경기 기록은 소속별로 쌓인다', () => {
   const g = w.schedule.flatMap(d => d.games).find(x => x.level === me.level && (x.home === me.teamId || x.away === me.teamId))!
   for (let i = 0; i < 10; i++) playScheduledGame(w, g, i * 6, { makeup: false, postseason: false })
   const split = w.me.splits!.find(s => s.teamId === me.teamId && s.level === me.level)!
+  expect(levelStats(w, me.playerId)).toEqual([{ level: me.level, stat: split.stat }])
   expect(split.stat.g).toBe(w.stats[me.playerId].g)
   expect(split.stat.bat.pa).toBe(w.stats[me.playerId].bat.pa)
 })
@@ -87,4 +91,20 @@ test('seasonLine: 지금 뛰는 레벨의 성적만 보여 준다', () => {
   w.me.level = 'AA'; expect(games()).toBe(40)
   w.me.level = 'MLB'; expect(games()).toBe(0)
   w.me.splits = []; expect(games()).toBe(43)
+})
+
+test('기록실과 은퇴 후 정보 창 모두 시즌의 레벨별 원본을 보여 준다', async () => {
+  const w = newWorld(1), id = w.me.playerId
+  enterLevel(w, id, 'AAA')
+  w.stats[id] = hitter()
+  enterLevel(w, id, 'MLB')
+  w.stats[id].g += 3
+  expect(recordTables(w).season.map(r => r[3])).toEqual([10, 3])
+  closeSeason(w)
+  delete w.players[id]
+  w.stats = {}; w.year++
+  const store = { getItem: () => null, setItem: () => {}, removeItem: () => {} }
+  const { name, rows } = await careerRows(store, w, id)
+  expect(name).toBe('김테스트')
+  expect(rows.map(r => r.slice(2, 4))).toEqual([['AAA', 10], ['MLB', 3]])
 })
