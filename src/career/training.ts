@@ -1,13 +1,13 @@
 import { trainMult } from './coach-effect'
 import { fromRole } from './news'
 import { absDay } from './form'
-import { fillPractice } from './positions'
+import { fillPractice, switchPosition } from './positions'
 import { easeSlump } from './streak'
 import { mentalOf } from './style'
 import { FIELD_POSITIONS } from './generate'
 import { ELIGIBLE_SKILL, type FieldPosition, type Player } from '../sim/types'
 import { pruneLearning } from './pitch-offer'
-import { POSITION_KO, TRAIN_PITCH_GAIN, TRAIN_SKILL_GAIN, trainTaper } from './rules'
+import { AUTO_GAME_FATIGUE, AUTO_REST_FATIGUE, POSITION_KO, TRAIN_PITCH_GAIN, TRAIN_SKILL_GAIN, trainTaper } from './rules'
 import { PITCH_INFO, repertoireOf, type PitchFamily, type PitchType } from '../sim/repertoire'
 import { myPlayer, addNews, clubKey, type Boost, type MyAction, type Rating, type World } from './world'
 import { clamp } from '../util'
@@ -26,6 +26,13 @@ function effect(isPitcher: boolean, a: MyAction): { exp: Partial<Record<Rating, 
     case 'rest': return { exp: {}, fatigue: -30 }
     case 'allround': return { exp: Object.fromEntries((isPitcher ? PITCH_KEYS : BAT_KEYS).map(k => [k, isPitcher ? 2 : 1.5])), fatigue: 7 }
   }
+}
+
+/** 빠르게 넘길 때 이 훈련 대신 쉬어야 하나: 지금 피로 + 훈련 피로 + 경기 예상 피로가 기준에 닿으면 쉰다(다음 날 기준을 넘지 않게 미리) */
+export function autoRest(world: World, a: MyAction, hasGame: boolean): boolean {
+  if (a.kind === 'rest') return false
+  const p = world.players[world.me.playerId], st = world.status[p.id]
+  return st.fatigue + effect(p.position === 'P', a).fatigue + (hasGame ? AUTO_GAME_FATIGUE : 0) >= AUTO_REST_FATIGUE
 }
 
 /** 이 훈련이 경험치를 주는 능력치들(휴식은 없다) */
@@ -95,6 +102,7 @@ export function gainPosSkill(world: World, pos: FieldPosition, amount: number): 
   if (!p.posSkill) return
   p.posSkill[pos] = Math.min(100, p.posSkill[pos] + amount)
   if (st.practice.includes(pos) && p.posSkill[pos] >= ELIGIBLE_SKILL) {
+    if (world.me.posSwitch === pos) { switchPosition(world); fillPractice(world); return } // 준비하던 전환: 이제 옮긴다
     st.practice = st.practice.filter(x => x !== pos)
     addNews(world, `${POSITION_KO[pos]} 포지션 가능`, 'mine', false, { ...fromRole(world, 'coach'), bio: '' })
     fillPractice(world)

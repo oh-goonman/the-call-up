@@ -69,7 +69,7 @@ function repsSpot(world: World, ids: string[], teamId: string): FieldPosition | 
   if (!p.posSkill || teamId !== me.teamId || ids !== world.clubs[clubKey(me.teamId, me.level)]) return null
   const log = clubLog(world).filter(e => !e.sat)
   const due = (pos: FieldPosition, every: number) => !log.slice(1 - every).some(e => e.started && e.pos === pos)
-  const primary = FILL_ORDER.find(x => x === p.position), state = activeRole(world)
+  const primary = FILL_ORDER.find(x => x === (me.posSwitch ?? p.position)), state = activeRole(world)   // 전환을 준비하는 자리는 주 포지션처럼 자주 세운다
   if (primary) {
     const rivals = ids.map(id => world.players[id]).filter(x => x.id !== p.id && x.position === primary && world.status[x.id].il === null && !world.status[x.id].injury)
     const behind = Math.max(...rivals.map(x => Math.round(merit(world, x.id)))) - Math.round(merit(world, p.id)) // 내가 더 나으면 감독 판단에 맡긴다
@@ -262,7 +262,8 @@ export function buildSideFrom(world: World, ids: string[], teamId: string, day: 
     // 내 주 포지션 차례가 남았으면 다른 자리에는 먼저 세우지 않는다(옮긴 자리에서 뛰게)
     const saved = (p: Player) => p.id === myId && (reps ? pos !== reps : p.position !== pos && FILL_ORDER.indexOf(p.position as FieldPosition) > FILL_ORDER.indexOf(pos))
     const able = left.filter(p => (practiceDay && st(p).practice.includes(pos)) || (!saved(p) && (canPlayAt(p, pos) || learning(p))))
-    const p = pos === reps ? mine! : able.length ? maxBy(able, x => value(x) + 0.3 * glove(x, pos)) : maxBy(left, x => x.posSkill?.[pos] ?? 0) // 비상 배치
+    const spare = left.filter(x => !(reps && x === mine && pos !== reps)) // 오늘 기회의 자리에 설 내 선수는 비상 배치에도 먼저 쓰지 않는다
+    const p = pos === reps ? mine! : able.length ? maxBy(able, x => value(x) + 0.3 * glove(x, pos)) : maxBy(spare.length ? spare : left, x => x.posSkill?.[pos] ?? 0) // 비상 배치
     taken(p); placed.push({ player: p, position: pos })
   }
   const dh = maxBy(left, value); taken(dh); placed.push({ player: dh, position: 'DH' })

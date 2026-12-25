@@ -49,6 +49,7 @@ export function positionCandidates(world: World, playerId: string): PositionCand
   const fresh = near.find(x => skill[x] < ELIGIBLE_SKILL)
   if (!out.length && fresh && !world.status[playerId].practice.length) out.push({ kind: 'expand', position: fresh, reason: 'opportunity' })
 
+  if (playerId === world.me.playerId && world.me.posSwitch) return [] // 포지션 전환을 준비하는 중에는 새로 권하지 않는다
   // 육성 목표가 있으면 그 자리만 권한다. 주전 경쟁에 막혔을 때는 밖의 자리도 권한다
   const goal = playerId === world.me.playerId ? world.me.goal : undefined
   const seen = new Set<string>()
@@ -65,6 +66,15 @@ function startSkill(p: Player, to: FieldPosition): number {
 
 export function acceptCandidate(world: World, playerId: string, c: PositionCandidate): void {
   const p = world.players[playerId], st = world.status[playerId]
+  if (c.kind === 'change' && startSkill(p, c.position) < ELIGIBLE_SKILL) {
+    // 아직 경기에서 맡을 수준이 아니면 주 포지션은 그대로 두고 새 자리를 연습한다. 출전 수준이 되면 옮긴다(switchPosition)
+    p.posSkill![c.position] = startSkill(p, c.position)
+    if (!st.practice.includes(c.position)) st.practice.push(c.position)
+    world.me.posSwitch = c.position
+    world.me.pendingOffer = null
+    addNews(world, `${POSITION_KO[c.position]} 전환을 준비합니다. 숙련도가 ${ELIGIBLE_SKILL}이 되면 옮깁니다`, 'mine', true, { ...fromRole(world, 'manager'), bio: '' })
+    return
+  }
   if (c.kind === 'change') {
     const old = p.position
     p.posSkill![c.position] = startSkill(p, c.position)
@@ -84,6 +94,19 @@ export function acceptCandidate(world: World, playerId: string, c: PositionCandi
     world.me.pendingOffer = null
     addNews(world, c.kind === 'change' ? `${POSITION_KO[c.position]}로 포지션을 바꿨습니다` : `${POSITION_KO[c.position]} 연습을 시작합니다`, 'mine', c.kind === 'change', { ...fromRole(world, 'manager'), bio: '' })
   }
+}
+
+/** 준비하던 새 주 포지션이 출전 수준이 됐을 때: 주 포지션을 옮기고 버린 자리는 잊어 간다 */
+export function switchPosition(world: World): void {
+  const to = world.me.posSwitch, p = world.players[world.me.playerId], st = world.status[p.id]
+  if (!to || !p.posSkill) return
+  delete world.me.posSwitch
+  const old = p.position
+  p.position = to
+  if (old !== 'DH' && old !== 'P') p.posSkill[old] = Math.min(p.posSkill[old], ABANDONED_SKILL)
+  st.practice = st.practice.filter(x => x !== to && x !== old)
+  if (world.me.goal && !GOAL_POS[world.me.goal].includes(to)) setGoal(world, specialty(world))
+  addNews(world, `${POSITION_KO[to]}로 포지션을 바꿨습니다`, 'mine', true, { ...fromRole(world, 'manager'), bio: '' })
 }
 
 function expand(p: Player, practice: FieldPosition[], to: FieldPosition): void {
@@ -163,5 +186,6 @@ export function positionReason(world: World, c: PositionCandidate): string {
   const why = c.reason === 'blocked' ? `${POSITION_KO[p.position as FieldPosition]}에는 평가가 더 높은 선수가 있습니다.`
     : c.reason === 'misfit' ? (p.position === 'SS' ? `송구 능력치는 ${p.bat.arm}입니다.` : p.position === 'C' ? `수비 능력치는 ${p.bat.fielding}입니다.` : `주력 능력치는 ${p.bat.speed}입니다.`)
     : `이 팀에는 ${to}를 맡을 수 있는 선수가 ${mates.filter(q => (q.posSkill?.[c.position] ?? 0) >= ELIGIBLE_SKILL).length}명뿐입니다.`
-  return `${why} ${skill < ELIGIBLE_SKILL ? '다만 ' : ''}${to} 숙련도는 ${skill}${skill < ELIGIBLE_SKILL ? '으로 아직 경기에서 맡을 수준은 아닙니다' : '입니다'}.`
+  const prep = c.kind === 'change' && skill < ELIGIBLE_SKILL ? ` 받아들이면 숙련도가 ${ELIGIBLE_SKILL}이 될 때까지 지금 자리에서 뛰며 연습하고, 그다음에 옮깁니다.` : ''
+  return `${why} ${skill < ELIGIBLE_SKILL ? '다만 ' : ''}${to} 숙련도는 ${skill}${skill < ELIGIBLE_SKILL ? '으로 아직 경기에서 맡을 수준은 아닙니다' : '입니다'}.${prep}`
 }

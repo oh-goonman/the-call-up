@@ -1,5 +1,5 @@
 import { acceptCandidate, declineCandidate, positionCandidates, requestPosition } from '../../src/career/positions'
-import { applyAction } from '../../src/career/training'
+import { applyAction, gainPosSkill } from '../../src/career/training'
 import { buildSide } from '../../src/career/lineup'
 import { eligiblePositions, isUtility } from '../../src/career/generate'
 import { effectiveFielding } from '../../src/sim/game'
@@ -64,12 +64,20 @@ test('주전이면(가치 1위) 확대 후보가 없다', () => {
   me.posSkill!.LF = 60
   expect(positionCandidates(w, me.id).some(x => x.kind === 'expand')).toBe(false)
 })
-test('변경 수락: 주 포지션이 바뀌고 더 높은 숙련도는 그대로, 버린 포지션은 60이 된다', () => {
+test('변경 수락: 새 자리가 출전 수준(70)이면 바로, 아니면 지금 자리에서 준비하다 70이 되면 옮긴다. 버린 포지션은 60이 된다', () => {
   const { w, me } = flat()
   me.posSkill!.LF = 55; w.status[me.id].practice = ['LF']; w.me.pendingOffer = { kind: 'change', position: 'LF', reason: 'blocked' }
   acceptCandidate(w, me.id, { kind: 'change', position: 'LF', reason: 'blocked' })
-  expect(me.position).toBe('LF'); expect(me.posSkill!.LF).toBe(55); expect(me.posSkill!.SS).toBe(60)
+  expect([me.position, me.posSkill!.LF, me.posSkill!.SS, w.me.posSwitch]).toEqual(['SS', 55, 100, 'LF'])
   expect(w.status[me.id].practice).toEqual(['LF']); expect(w.me.pendingOffer).toBeNull()
+  expect(positionCandidates(w, me.id)).toEqual([]) // 준비 중에는 새로 권하지 않는다
+  gainPosSkill(w, 'LF', 15)
+  expect([me.position, me.posSkill!.LF, me.posSkill!.SS, w.me.posSwitch]).toEqual(['LF', 70, 60, undefined])
+  expect(w.status[me.id].practice).toEqual([])
+  const now = flat()
+  now.me.posSkill!.LF = 75
+  acceptCandidate(now.w, now.me.id, { kind: 'change', position: 'LF', reason: 'blocked' })
+  expect([now.me.position, now.me.posSkill!.SS]).toEqual(['LF', 60])
 })
 test('확대 수락 + 수비 훈련 → 숙련도 70 이상이면 가능 포지션이 되고 연습 목록에서 빠진다', () => {
   const { w, me } = flat()
@@ -99,7 +107,7 @@ test('requestPosition은 시즌 중 거부, 비시즌에 posSkill 40 미만 거�
   expect(w.status[me.id].practice).toEqual(['LF'])
   delete w.me.posAsked // 다음 비시즌
   expect(requestPosition(w, me.id, 'change', 'LF').ok).toBe(true)
-  expect(me.position).toBe('LF')
+  expect([me.position, w.me.posSwitch]).toEqual(['SS', 'LF']) // LF 55: 준비하다 옮긴다
 })
 test('declineCandidate는 거절 수를 올리고 제안을 지운다', () => {
   const { w } = flat()

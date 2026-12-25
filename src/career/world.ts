@@ -188,6 +188,7 @@ export type MyState = {
   startRatings?: Partial<Record<Rating, number>> // 입단 때 능력치(예전 저장에는 없음)
   routine: { gameDay: MyAction; offDay: MyAction }
   pendingOffer: PositionCandidate | null   // 감독이 권한 포지션 제안
+  posSwitch?: FieldPosition                // 받아들였지만 숙련도가 모자라 준비 중인 새 주 포지션. 숙련도가 출전 수준이 되면 옮긴다
   posOfferedAt?: number                    // 시즌 중 마지막 포지션 권유(absDay)
   scout?: ScoutStore                       // 전력분석팀이 쌓는 내 선수의 타석·투구 기록(최근 3시즌 상세, 이전은 집계)
   xlog?: XRec[]                            // 내 선수가 관련된 타석의 결과와 기대 결과(부진 진단용, 최근 150타석)

@@ -1,6 +1,6 @@
 import { settleMinorContracts } from './minor-contract'
 import { LEVEL_NAME_KO, TEAMS, teamDisplayName, type Level } from '../data/teams'
-import { midReview } from './debut'
+import { midReview, welcomeOf } from './debut'
 import { canPlayAt } from '../sim/game'
 import type { TeamGameSide } from '../sim/game'
 import type { Player, Position } from '../sim/types'
@@ -39,7 +39,7 @@ import { ROUND_KO, playPostseasonDay, postseasonTeams, seedPostseason, seriesGam
 import { canTradeMe, runTrades } from './trade'
 import { bodyTalks, onInjury, onRecovery } from './medical'
 import { pursueTrade, reviewTalk, tradeTalk } from './front-talks'
-import { queueChat } from './chat'
+import { autoAnswer, queueChat, TOPICS } from './chat'
 import { eventGame, eventSide, inEvent } from './event-day'
 import { coachTalks, longSlump, managerTalks, mediaTalks, openTalks, penTalk } from './talks'
 import { rehabDown, withRehab } from './rehab'
@@ -48,10 +48,10 @@ import { adjustForStarter } from './platoon-order'
 import { holdMeetings } from './meeting'
 import { reviewManagers } from './manager-review'
 import { moveOf } from './front-move'
-import { AGENT_EXTEND_DAY, AUTO_REST_FATIGUE, CBT_HARD_OVER_K, DRAFT_LOTTERY_PICKS, CBT_THRESHOLD_K, GM_INTERVAL_DAYS, IL_LONG_DAYS, POSITION_KO, SEPTEMBER } from './rules'
+import { AGENT_EXTEND_DAY, CBT_HARD_OVER_K, DRAFT_LOTTERY_PICKS, CBT_THRESHOLD_K, GM_INTERVAL_DAYS, IL_LONG_DAYS, POSITION_KO, SEPTEMBER } from './rules'
 import { dateOfDay, weatherFor, type ScheduledGame } from './schedule'
 import { addPopularity } from './style'
-import { applyAction, pruneEffects, validateAction } from './training'
+import { applyAction, autoRest, pruneEffects, validateAction } from './training'
 import { milestones } from './milestones'
 import { addNews, clubKey, myRatings, statOf, type MyAction, type Phase, type World, newsDay } from './world'
 import { clamp, joinText } from '../util'
@@ -456,9 +456,16 @@ export async function fastForward(world: World, mode: FastMode, decisions: Decis
     if (world.me.retired) return { days, stoppedFor: 'retired', events }
     if (world.phase === 'offseason') return { days, stoppedFor: 'phase', events }
     if (isFreeAgent(world) && faOffers(world).length) return { days, stoppedFor: 'offer', events }
+    // 아침 일정을 거치지 않으니 감독 면담(승격·강등, 새 시즌, 이적, 중간 평가)을 여기서 연다. 확인만 하는 면담은 바로 확인하고, 진로 선택이 있으면 멈춘다
+    const hello = world.me.debut || isFreeAgent(world) ? null : welcomeOf(world)
+    if (hello) {
+      const ask = hello.chats.filter(c => TOPICS[c.topic].options(world, c).length > 1)
+      for (const c of hello.chats) if (!ask.includes(c)) autoAnswer(world, c)
+      if (ask.length) return { days, stoppedFor: 'usage', events: ask.map(c => ({ kind: 'usage' as const, text: c.facts, from: c.role, chat: c.id })) }
+    }
     const hasGame = todaysGame(world) !== null
     let action: MyAction = world.status[world.me.playerId].injury ? { kind: 'rest' } : hasGame ? world.me.routine.gameDay : world.me.routine.offDay
-    if (world.status[world.me.playerId].fatigue >= AUTO_REST_FATIGUE || validateAction(world, action) !== null) action = { kind: 'rest' }
+    if (autoRest(world, action, hasGame) || validateAction(world, action) !== null) action = { kind: 'rest' }
     // 첫날에 이미 고른 훈련이 있으면 그것을 한 번만 쓴다
     const done = days === 0 && trained !== undefined
     ;({ events } = await stepDay(world, done ? trained : action, decisions, { fast: true, trained: done }))

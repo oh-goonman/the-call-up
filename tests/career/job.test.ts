@@ -6,14 +6,16 @@ import { roleChips } from '../../src/ui/format'
 import { newWorld } from './fixtures'
 
 const entry = (w: ReturnType<typeof newWorld>, d: number, slot: number | null, sat = false) => ({ y: w.year, d, club: clubKey(w.me.teamId, w.me.level), played: slot !== null, started: slot !== null, slot, pos: slot ? 'SS' as const : undefined, role: null, bat: null, pitch: null, ...(sat && { sat: true as const }) })
-const pitcher = (seed = 1) => newWorld(seed, { position: 'P', pitchStyles: { s1: 'power', s2: 'aggressive', s3: 'strikeout' } })
+/** 감독 면담을 마친 상태: 지금 팀·레벨의 방침이 있다 */
+const met = (w: ReturnType<typeof newWorld>) => { w.me.role = { role: 'ready', plan: 'play', teamId: w.me.teamId, level: w.me.level, year: w.year, day: 0, trend: 0, standing: 0 } as never; return w }
+const pitcher = (seed = 1) => met(newWorld(seed, { position: 'P', pitchStyles: { s1: 'power', s2: 'aggressive', s3: 'strikeout' } }))
 
 test('타순 역할명: 1번 리드오프, 2번 테이블세터, 3~5번 클린업트리오, 6~9번 하위 타선', () => {
   expect([1, 2, 3, 4, 5, 6, 9].map(orderRole)).toEqual(['리드오프', '테이블세터', '클린업트리오', '클린업트리오', '클린업트리오', '하위 타선', '하위 타선'])
 })
 
 test('타자의 보직: 가장 자주 선발로 나간 타순의 역할명, 선발이 드물면 벤치 요원, 기록이 없으면 -', () => {
-  const w = newWorld(1)
+  const w = met(newWorld(1))
   expect(shownJob(w)).toBeUndefined() // 기록 없음
   w.me.log = [3, 3, 2, 3, 2].map((slot, d) => entry(w, d, slot))
   expect(shownJob(w)).toBe('클린업트리오')
@@ -35,7 +37,7 @@ test('투수의 보직: 선발 여부를 먼저 보고, 불펜은 알린 보직 
 })
 
 test('감독이 알리기 전에는 보직이 보이지 않고, 알린 뒤에 나온다', () => {
-  const hit = newWorld(1); hit.me.log = [3, 3, 3].map((slot, d) => entry(hit, d, slot))
+  const hit = met(newWorld(1)); hit.me.log = [3, 3, 3].map((slot, d) => entry(hit, d, slot))
   expect(shownJob(hit)).toBeTruthy()
   queueChat(hit, 'meet.team', '면담')
   expect(shownJob(hit)).toBeUndefined() // 면담을 확인하기 전
@@ -68,4 +70,17 @@ test('하루 화면의 칩 네 개는 늘 보이고, 정해지지 않았거나 �
   expect(roleChips({}, true).map(c => `${c.title}:${c.label}`)).toEqual(['기용 방침:-', '육성 계획:-', '육성 목표:-', '보직:-'])
   expect(roleChips({ role: 'core', job: '리드오프' }, true).map(c => `${c.title}:${c.label}`)).toEqual(['기용 방침:전력 핵심', '육성 계획:-', '육성 목표:-', '보직:리드오프'])
   expect(roleChips({}).length).toBe(0) // 기본 동작(기록 화면 등)은 그대로
+})
+
+test('옮긴 뒤 면담 전에는 -, 투수는 새 구단에서 첫 등판이나 보직 통보 전까지 -', () => {
+  const hit = met(newWorld(1)); hit.me.log = [3, 3, 3].map((slot, d) => entry(hit, d, slot))
+  delete hit.me.role
+  expect(shownJob(hit)).toBeUndefined() // 지금 팀·레벨의 방침이 없다(면담 전)
+  const w = pitcher(1), key = clubKey(w.me.teamId, w.me.level); w.phase = 'season'
+  w.me.log = [{ ...entry(w, 0, null), club: 'old:AA' as never, played: true }] // 옮기기 전 구단에서 던졌다
+  expect(shownJob(w)).toBeUndefined()
+  w.me.log.push({ ...entry(w, 1, null), played: true }) // 새 구단 첫 등판
+  expect(shownJob(w)).toBeTruthy()
+  w.me.log = [{ ...entry(w, 0, null), club: 'old:AA' as never, played: true }]; w.me.penTold = { club: key, role: 'closer' }
+  expect(shownJob(w)).toBeTruthy() // 보직 통보를 받았다
 })

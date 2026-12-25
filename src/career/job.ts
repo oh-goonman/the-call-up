@@ -2,22 +2,27 @@ import { stintLog } from './form'
 import { rotationOf } from './lineup'
 import { PEN_NAME, requestedPenRole } from './pen'
 import { clubKey, type PenRole, type World } from './world'
+import { activeRole } from './role'
 
 /** 타순 역할명: 1번 리드오프, 2번 테이블세터, 3~5번 클린업트리오, 6~9번 하위 타선 */
 export const orderRole = (slot: number): string => slot === 1 ? '리드오프' : slot === 2 ? '테이블세터' : slot <= 5 ? '클린업트리오' : '하위 타선'
 
 /**
  * 하루 화면에 보이는 내 보직. 보이지 않으면(화면에는 '-') undefined.
- * - 감독 면담(meet.team)을 확인하기 전, 부상·부상자 명단·FA일 때는 보이지 않는다.
+ * - 감독 면담(meet.team)을 확인하기 전, 지금 팀·레벨의 방침이 없을 때(이동 뒤 면담 전), 부상·부상자 명단·FA일 때는 보이지 않는다.
+ * - 승격·강등·이적 뒤의 투수는 새 구단에서 처음 등판하거나 보직을 통보받기 전까지 보이지 않는다.
  * - 투수: 선발 로테이션이면 선발 투수. 불펜이면 요청해 맡은 보직이나 감독이 알린 보직(새 보직 통보를 확인하기 전에는 이전에 알린 보직), 없으면 불펜투수(미정).
  * - 타자: 최근 10경기에서 가장 자주 선발로 나간 타순의 역할명. 선발이 20% 미만이면 벤치 요원. 기록이 없으면 보이지 않는다.
  */
 export function shownJob(world: World): string | undefined {
   const me = world.me, p = world.players[me.playerId], st = world.status[me.playerId], chats = me.chats ?? []
-  if (chats.some(c => c.topic === 'meet.team')) return undefined
+  if (chats.some(c => c.topic === 'meet.team') || !activeRole(world)) return undefined
   if (st.injury || st.il || me.freeAgent) return undefined
   if (p.position === 'P') {
     const key = clubKey(me.teamId, me.level)
+    const stint = stintLog(world), all = (me.log ?? []).filter(e => !e.out), prev = all[all.length - stint.length - 1]
+    const heard = me.penTold?.club === key || chats.some(c => c.topic === 'usage.pen' && c.club === key) || !!requestedPenRole(world)
+    if (prev && prev.club !== key && !stint.some(e => e.played) && !heard) return undefined   // 옮긴 뒤 아직 던지지도, 보직을 듣지도 않았다
     if (rotationOf(world, world.clubs[key] ?? []).some(x => x.id === me.playerId)) return '선발 투수' // 선발 여부를 먼저 본다: 옛 불펜 보직 기록이 남아 있어도 선발이면 선발 투수
     const pending = chats.find(c => c.topic === 'usage.pen' && c.club === key)
     const told = pending ? (pending.ctx.oldRole as PenRole | undefined) : me.penTold?.club === key ? me.penTold.role : undefined

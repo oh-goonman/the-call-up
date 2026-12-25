@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest'
 import { buildSide } from '../../src/career/lineup'
-import { acceptCandidate, requestPosition } from '../../src/career/positions'
+import { acceptCandidate, requestPosition, switchPosition } from '../../src/career/positions'
+import { gainPosSkill } from '../../src/career/training'
 import { trainablePositions } from '../../src/career/training'
 import { clubKey, type World, myPlayer } from '../../src/career/world'
 import type { FieldPosition } from '../../src/sim/types'
@@ -16,8 +17,10 @@ test('변경하면 버린 포지션은 60이 되어 훈련에서 빠지고, 돌�
   expect([myPlayer(w).position, myPlayer(w).posSkill!.SS, myPlayer(w).posSkill!['2B']]).toEqual(['2B', 60, 80]) // 가까운 자리는 높게 시작
   expect(can(w)).toEqual(['2B'])
   myPlayer(w).posSkill!['2B'] = 100
-  move(w, 'change', 'SS')
-  expect([myPlayer(w).position, myPlayer(w).posSkill!.SS, myPlayer(w).posSkill!['2B']]).toEqual(['SS', 60, 60])
+  move(w, 'change', 'SS') // 60이라 아직 경기에서 맡을 수준이 아니다: 2루수로 뛰며 유격수를 준비한다
+  expect([myPlayer(w).position, myPlayer(w).posSkill!.SS, myPlayer(w).posSkill!['2B'], w.me.posSwitch]).toEqual(['2B', 60, 100, 'SS'])
+  gainPosSkill(w, 'SS', 10) // 70이 되면 옮긴다
+  expect([myPlayer(w).position, myPlayer(w).posSkill!.SS, myPlayer(w).posSkill!['2B'], w.me.posSwitch]).toEqual(['SS', 70, 60, undefined])
   expect(can(w)).toEqual(['SS'])
 })
 
@@ -48,8 +51,9 @@ const gamesAgo = (w: World, pos: FieldPosition, others: number) => {
   Object.assign(w.me.log![0], { started: true, played: true, pos })
 }
 
-test('변경한 자리가 덜 익었으면 두 경기에 한 번은 선발', () => {
+test('변경한 자리가 덜 익었으면 주 포지션은 그대로 두고 두 경기에 한 번은 그 자리로 선발', () => {
   const w = shortstop(); weak(w); move(w, 'change', 'CF')
+  expect([myPlayer(w).position, w.me.posSwitch]).toEqual(['SS', 'CF'])
   expect(spot(w)).toBe('CF')
   gamesAgo(w, 'CF', 0); expect(spot(w)).toBeNull()
   gamesAgo(w, 'CF', 1); expect(spot(w)).toBe('CF')
@@ -64,6 +68,6 @@ test('확대 연습 자리는 다섯 경기에 한 번 선발', () => {
 
 test('70을 넘어도 80까지는 선발 보장이 이어진다', () => {
   const w = shortstop(); weak(w); move(w, 'change', 'CF')
-  myPlayer(w).posSkill!.CF = 75; w.status[w.me.playerId].practice = []
-  expect(spot(w)).toBe('CF')
+  myPlayer(w).posSkill!.CF = 75; switchPosition(w)
+  expect([myPlayer(w).position, spot(w)]).toEqual(['CF', 'CF'])
 })

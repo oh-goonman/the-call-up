@@ -21,7 +21,8 @@ export const TRAVEL_FATIGUE = 5
 export const REST = { from: 60, catcher: 45, core: 75 }
 /** 정기 휴식: N경기에 한 번 쉰다. N은 선수마다 범위 안에서 정해진다. 나이 든 선수는 더 자주, 내 핵심 선수는 덜 쉰다 */
 export const REST_PLAN = { period: [8, 20], catcher: [5, 10], oldAge: 33, older: 0.8, core: 1.3 }
-export const AUTO_REST_FATIGUE = 70 // 빠르게 넘길 때 이 피로부터는 훈련 대신 쉰다
+export const AUTO_REST_FATIGUE = 70 // 빠르게 넘길 때 그날 쌓일 피로(훈련 + 경기 예상)를 더해 이 값에 닿으면 훈련 대신 쉰다
+export const AUTO_GAME_FATIGUE = 6 // 빠르게 넘길 때 경기 하나로 쌓일 것으로 보는 피로
 export const SEPTEMBER = 9 // 9월부터 정규시즌 끝까지 투수·야수 1명씩 확장
 export const IL_MIN_DAYS = { hitter: 10, pitcher: 15 } as const
 /** 부상 확률을 시점별로 나눈 몫. 훈련하지 않는 AI 선수는 경기 중·경기 후 몫을 다 가진다 */

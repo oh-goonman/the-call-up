@@ -408,7 +408,7 @@ export function renderDay(ctx: Ctx): HTMLElement {
     h('div', { className: 'menu' },
       h('h3', {}, '빠르게 넘기기'),
       h('div', { className: 'row' }, ...FAST.map(([m, t]) => h('button', { disabled: ctx.ui.busy || pendingFa || unfinished, onclick: () => { fastOpen = false; void ctx.fast(m) } }, t))),
-      h('h3', {}, '루틴 (빠르게 넘길 때 쓰는 행동, 피로 70 이상이면 휴식)'), routine('gameDay', '경기가 있는 날'), routine('offDay', '쉬는 날')))
+      h('h3', {}, '루틴 (빠르게 넘길 때 쓰는 행동, 그날 피로가 70에 닿을 것 같으면 휴식)'), routine('gameDay', '경기가 있는 날'), routine('offDay', '쉬는 날')))
   const finish = playing ? h('button', { id: 'finish-intl', disabled: ctx.ui.busy || unfinished, onclick: () => ctx.finishIntl() }, w.afl ? 'AFL 끝까지' : '대회 끝까지') : null
 
   // 지금 뛰는 팀의 로고: 대회 중에는 국기, AFL 중에는 AFL 팀

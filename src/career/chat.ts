@@ -235,7 +235,10 @@ export const TOPICS: Record<TopicId, Topic> = {
   },
   'coach.position': {
     role: 'coach', title: '코칭', light: true, cool: TALK.cool.position,
-    options: opts(['continue', '계속 연습하겠습니다. 나갈 수 있는 자리를 하나라도 더 늘리고 싶습니다.', true], ['focus', '본 포지션에 집중하겠습니다. 한 자리를 확실히 제 것으로 만들고 싶습니다.']),
+    // 주 포지션을 옮기려고 준비하는 자리는 그만둘 수 없다(그 자리가 앞으로의 본 포지션)
+    options: (w, chat) => w.me.posSwitch === chat.ctx.pos
+      ? opts(['continue', '계속 연습하겠습니다. 빨리 경기에서 맡을 수 있게 만들겠습니다.', true])()
+      : opts(['continue', '계속 연습하겠습니다. 나갈 수 있는 자리를 하나라도 더 늘리고 싶습니다.', true], ['focus', '본 포지션에 집중하겠습니다. 한 자리를 확실히 제 것으로 만들고 싶습니다.'])(),
     apply(w, { ctx }, id) {
       const pos = ctx.pos as FieldPosition, st = myStatus(w)
       if (id === 'continue') boost(w, 'fielding')

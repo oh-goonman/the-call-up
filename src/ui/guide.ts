@@ -17,7 +17,7 @@ export function guideSections(): GuideSection[] {
     ] },
     { title: '피로와 휴식', visual: 'fatigue', lines: [
       '경기와 훈련으로 쌓이고, 쉬면 풀립니다. 높을수록 능력이 떨어지고 감독이 쉬게 합니다.',
-      `빠르게 넘길 때는 ${AUTO_REST_FATIGUE} 이상이면 스스로 쉽니다.`,
+      `빠르게 넘길 때는 그날 쌓일 피로(훈련과 경기)를 더해 ${AUTO_REST_FATIGUE}에 닿으면 스스로 쉽니다. 경기에서 많이 뛴 날이 아니면 ${AUTO_REST_FATIGUE}을 넘지 않습니다.`,
     ] },
     { title: '역할과 육성 계획', visual: 'roles', lines: [
       '감독이 면담에서 내 역할과 육성 계획을 정합니다. 입단일에는 확인만 하면 됩니다.',
