@@ -17,6 +17,7 @@ import { h, table } from '../dom'
 import { TEAM_ACCENT, TEAM_COLOR } from '../emblem'
 import { introNav, navStep } from '../shell'
 import { dropdown } from '../dropdown'
+import { ARM_DESC, ARM_KO, ARM_SLOTS, type ArmSlot } from '../../sim/arm-slot'
 import { stepper } from '../stepper'
 import { AXIS5_KO, AXIS_KO, formatEntry, formatSalary, ratingLabel } from '../format'
 import { aimsFor, GOAL_NAME, type Goal } from '../../career/goal'
@@ -127,6 +128,7 @@ export function renderCreate(ctx: Ctx): HTMLElement[] {
       select('포지션', POSITIONS.map(p => [p, posKo(p)]), i.position, v => set({ position: v as Position, aim: aimsFor(v as Position)[0] })),
       select('타석', [['R', '우타'], ['L', '좌타'], ['S', '양타']], i.bats, v => set({ bats: v as 'L' | 'R' | 'S' })),
       select('투구', [['R', '우투'], ['L', '좌투']], i.throws, v => set({ throws: v as 'L' | 'R' })),
+      isP ? field('투구폼', dropdown('투구폼', ARM_SLOTS.map(s => ({ value: s, label: ARM_KO[s], desc: ARM_DESC[s] })), i.armSlot ?? 'three', v => set({ armSlot: v as ArmSlot }))) : null,
       aimsFor(i.position).length > 1 ? select('육성 지망', aimsFor(i.position).map(g => [g, GOAL_NAME[g]]), i.aim!, v => set({ aim: v as Goal })) : null,
       h('h3', {}, isP ? '투구 스타일' : '타격 스타일'), ...styles,
     ]), ...(isP ? [h('div', { className: 'create-side' }, ...pitchPicker())] : []))]
@@ -134,7 +136,7 @@ export function renderCreate(ctx: Ctx): HTMLElement[] {
       const p = player()
       return [...entryLines(),
         table(['능력치', '값'], (isP ? Object.entries(p.pitch!) : Object.entries(p.bat)).map(([k, v]) => [ratingLabel(k as never), v])),
-        ...(isP ? [h('h3', {}, '구종'), table(['구종', '숙련도'], Object.entries(repertoireOf(p)).map(([t, v]) => [PITCH_INFO[t as PitchType].nameKo, v]))] : [])]
+        ...(isP ? [h('p', {}, `투구폼: ${ARM_KO[p.armSlot ?? 'three']}`), h('h3', {}, '구종'), table(['구종', '숙련도'], Object.entries(repertoireOf(p)).map(([t, v]) => [PITCH_INFO[t as PitchType].nameKo, v]))] : [])]
     }
     return [
       h('h3', {}, '내 선수'),

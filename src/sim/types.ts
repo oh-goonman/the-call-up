@@ -1,5 +1,6 @@
 import type { Nationality } from '../data/teams'
 import type { Repertoire } from './repertoire'
+import type { ArmSlot } from './arm-slot'
 
 export type BatRating = 'contact' | 'power' | 'eye' | 'speed' | 'fielding' | 'arm'
 export type PitchRating = 'velocity' | 'stuff' | 'movement' | 'control' | 'command' | 'stamina'
@@ -37,6 +38,7 @@ export type Player = {
   batStyles: BatterStyles
   pitchStyles: PitcherStyles | null
   repertoire?: Repertoire | null  // 투수의 구종별 숙련도 0~100. 없으면 5축 기본 구성
+  armSlot?: ArmSlot               // 투구폼. 내 투수만 저장하고 AI는 id로 정한다(armSlotOf)
   dist: BattedBallDist
   posSkill: Record<FieldPosition, number> | null
 }

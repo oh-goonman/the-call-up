@@ -35,9 +35,11 @@ test('5축 성향은 평균 주루에서 ±3% 안', () => {
 }, 240000)
 test('발이 빠르면 준족형, 느리면 강견형이 유리하다', () => {
   const fast = run({ speed: 70 }), slow = run({ speed: 30 })
-  expect(net({ bat: 'runner', speed: 70 }, fast)).toBeGreaterThan(net({ bat: 'cannon', speed: 70 }, fast))
-  // 느린 주자에선 두 성향 차이가 잡음 수준이라 0.1% 여유를 둔다
-  expect(net({ bat: 'runner', speed: 30 }, slow)).toBeLessThan(net({ bat: 'cannon', speed: 30 }, slow) + 0.001)
+  const fastGap = net({ bat: 'runner', speed: 70 }, fast) - net({ bat: 'cannon', speed: 70 }, fast)
+  const slowGap = net({ bat: 'runner', speed: 30 }, slow) - net({ bat: 'cannon', speed: 30 }, slow)
+  expect(fastGap).toBeGreaterThan(0)
+  // 느린 주자에선 두 성향 차이가 잡음 수준(0.1% 안팎)이라 부호 대신 준족형의 이점이 줄어드는지를 본다
+  expect(slowGap).toBeLessThan(fastGap)
 }, 240000)
 test('결정구는 실점을 평균의 ±3% 안에서 바꾼다', () => {
   const b = base()

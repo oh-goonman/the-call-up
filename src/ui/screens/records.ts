@@ -1,3 +1,4 @@
+import { ARM_DESC, ARM_KO, armSlotOf } from '../../sim/arm-slot'
 import { careerLog, contractLine, formatBatLine, formatEntry, formatPitchLine, formLevel, injuryRows, newsWhen, ratingRows, roleChips } from '../format'
 import { isFreeAgent } from '../../career/my-contract'
 import { fieldingRows, runningRow } from '../../career/report'
@@ -53,7 +54,7 @@ function ratingsPane({ world }: Ctx): HTMLElement[] {
   const w = world!, form = formLevel(w)
   return [
     h('h3', {}, '능력치'), table(['능력치', '값', '지난 시즌 대비', '입단 대비', '다음 1점'], ratingRows(w)),
-    ...(w.players[w.me.playerId].position === 'P' ? [h('h3', {}, '구종'), table(['구종', '계열', '숙련도', '투구', '피안타율', '헛스윙률'], Object.entries(repertoireOf(w.players[w.me.playerId])).sort((a, b) => b[1] - a[1]).map(([t, v]) => {
+    ...(w.players[w.me.playerId].position === 'P' ? [h('h3', {}, '구종'), h('p', {}, `투구폼: ${ARM_KO[armSlotOf(w.players[w.me.playerId])]} — ${ARM_DESC[armSlotOf(w.players[w.me.playerId])]}`), table(['구종', '계열', '숙련도', '투구', '피안타율', '헛스윙률'], Object.entries(repertoireOf(w.players[w.me.playerId])).sort((a, b) => b[1] - a[1]).map(([t, v]) => {
       const l = pitchLine(w.me.pitchStat?.[t as PitchType] ?? emptyPitchStat())
       return [PITCH_INFO[t as PitchType].nameKo + ((w.me.learning ?? []).includes(t as PitchType) ? ' (익히는 중)' : ''), FAMILY_KO[PITCH_INFO[t as PitchType].family], Math.floor(v), l.n, l.avg === null ? '-' : l.avg.toFixed(3).slice(1), l.whiff === null ? '-' : `${Math.round(l.whiff * 100)}%`]
     }))] : []),

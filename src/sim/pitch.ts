@@ -5,6 +5,7 @@ import { RATING_BETA } from './league'
 import { NEUTRAL } from './env'
 import type { BattedBallType, Quality } from './types'
 import { PITCH_INFO, repertoireOf, type PitchType } from './repertoire'
+import { ARM, armSlotOf } from './arm-slot'
 
 /**
  * 투구 단위 타석 계산. 투구마다 ① 투수가 목표 칸을 고르고 ② 커맨드·제구로 실제 칸이 정해지고 ③ 타자가 스윙·컨택·판정으로 반응한다.
@@ -132,11 +133,12 @@ export function resolvePaPitches(ctx: PaContext, rng: Rng, log?: PitchRec[], hoo
   const leftBat = ctx.batter.bats === 'L' || (ctx.batter.bats === 'S' && ctx.pitcher.throws !== 'L'), insideCol = leftBat ? 4 : 0
 
   // 투수의 구종별 위력(숙련도 반영)과 사용 가능한 구종 목록
+  const arm = ARM[armSlotOf(ctx.pitcher)], mphArm = arm.mph   // 투구폼: 구종 궁합, 땅볼·뜬공, 표시 구속
   const rep = repertoireOf(ctx.pitcher), kinds = Object.keys(rep) as PitchType[], sameHand = (ctx.batter.bats === 'L' || (ctx.batter.bats === 'S' && ctx.pitcher.throws !== 'L')) === (ctx.pitcher.throws === 'L')
   const power = (t: PitchType) => {
     const mix = PITCH_INFO[t].mix; let v = 0
     for (const k in mix) v += mix[k as keyof typeof mix]! * (pit[k as keyof typeof pit] + pitcherDelta)
-    v = (1 - P.typeMix) * pq + P.typeMix * v // 구속·구위는 모든 구종에 조금씩 통하고, 구종마다의 배합이 그 위에 얹힌다
+    v = (1 - P.typeMix) * pq + P.typeMix * v + (arm.fit[t] ?? 0) // 구속·구위는 모든 구종에 조금씩 통하고, 구종마다의 배합이 그 위에 얹힌다. 폼에 맞는 구종은 위력이 더해진다
     return 50 + (v - 50) * (P.profFloor + (1 - P.profFloor) * Math.min(rep[t]!, 70) / 70)
   }
   const pw = new Map(kinds.map(t => [t, power(t)] as const))
@@ -153,7 +155,7 @@ export function resolvePaPitches(ctx: PaContext, rng: Rng, log?: PitchRec[], hoo
     let tot = 0; const wt = kinds.map((t, i) => { const f = PITCH_INFO[t].family; const w = P.use[f][col] * (f === 'fastball' ? 1 : sameHand ? P.sameHand[f] : P.oppHand[f]) * top[f] * raw[i] / fam[f]; const v = arsenal ? Math.sqrt(w) : w; tot += v; return v })
     let pick = rng.next() * tot, ti = 0
     while (ti < kinds.length - 1 && pick >= wt[ti]) { pick -= wt[ti]; ti++ }
-    const type = kinds[ti], ty = P.types[type]
+    const type = kinds[ti], ty0 = P.types[type], ty = arm.gb === 1 ? ty0 : { ...ty0, gb: ty0.gb * arm.gb, fb: ty0.fb * arm.fb }
     // ① 목표
     const z = clamp((P.zone0 + zoneBB + P.zoneControl * (control - 50) / 50 + P.zoneBehind * b - P.zoneAhead * s) * ty.zone, 0.25, 0.92)
     const heart = z * clamp(P.heart0 + P.heartBehind * b, 0.1, 0.5), out = 1 - z, waste = out * clamp(P.waste0 + P.wasteAhead * s, 0.05, 0.6)
@@ -180,14 +182,14 @@ export function resolvePaPitches(ctx: PaContext, rng: Rng, log?: PitchRec[], hoo
       const u = rng.next()
       if (u < P.buntMiss) kind = 'S'
       else if (u < P.buntMiss + P.buntFoul) kind = s === 2 ? 'S' : 'F'
-      else { if (log) log.push({ b, s, target, cell, mph: mphOf(pit.velocity, n) + Math.round(PITCH_INFO[type].mph * 10) / 10, type, kind: 'X' }); return { outcome: 'OUT', bbType: null, quality: null, pitches: n, balls: b, strikes: s, bunt: true } }
+      else { if (log) log.push({ b, s, target, cell, mph: mphOf(pit.velocity, n) + Math.round((PITCH_INFO[type].mph + mphArm) * 10) / 10, type, kind: 'X' }); return { outcome: 'OUT', bbType: null, quality: null, pitches: n, balls: b, strikes: s, bunt: true } }
     } else if (rng.next() < swing) {
       if (rng.next() >= sigmoid(logit(P.contact[cls]) + baseShift + ty.contact - RATING_BETA * P.pitchBeta * (pw.get(type)! - 50) / 50)) kind = 'S'
       else kind = rng.next() < clamp(P.foul[cls] * foulScale + (s === 2 ? P.foul2 : 0), 0, 0.85) ? 'F' : 'X'
     } else if (rng.next() < P.called[cls] + (cls === 'edge' ? P.calledCommand * (command - 50) / 50 : 0)) kind = 'C'
     else if (!inZone && cell % 5 === insideCol && rng.next() < P.hbp * 2 ** ((50 - control) / 22) * 5) kind = 'H'
     else kind = 'B'
-    if (log) log.push({ b, s, target, cell, mph: mphOf(pit.velocity, n) + Math.round(PITCH_INFO[type].mph * 10) / 10, type, kind })
+    if (log) log.push({ b, s, target, cell, mph: mphOf(pit.velocity, n) + Math.round((PITCH_INFO[type].mph + mphArm) * 10) / 10, type, kind })
     if (hooks?.after?.(cell, kind) === 'stop') return { stopped: true, pitches: n }
 
     if (kind === 'B') { if (++b === 4) return { outcome: 'BB', bbType: null, quality: null, pitches: n, balls: b, strikes: s } }

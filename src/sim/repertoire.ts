@@ -1,5 +1,6 @@
 import type { PitchRating, PitcherStyles, Player } from './types'
 import type { Rng } from './rng'
+import { fitWeight, type ArmSlot } from './arm-slot'
 
 /** 구종 9개. 패스트볼·브레이킹·오프스피드 세 계열 */
 export type PitchType = 'four' | 'two' | 'cutter' | 'slider' | 'curve' | 'sweeper' | 'change' | 'splitter' | 'fork'
@@ -74,11 +75,16 @@ export const DEFAULT_PITCHES: Record<S5, PitchType[]> = {
   arsenal: ['four', 'two', 'slider', 'curve', 'change'],
 }
 
-/** AI 선수의 구종. 주무기 하나, 패스트볼 하나(주무기가 아니면), 나머지는 아무 구종 */
-export function randomRepertoire(rng: Rng, s5: S5): Repertoire {
+/** AI 선수의 구종. 주무기 하나, 패스트볼 하나(주무기가 아니면), 나머지는 아무 구종. 투구폼에 맞는 구종을 더 자주 고른다 */
+export function randomRepertoire(rng: Rng, s5: S5, slot: ArmSlot = 'three'): Repertoire {
   const main = MAIN_FAMILY[s5], [lo, hi] = REPERTOIRE_SIZE[s5]
   const n = lo + Math.floor(rng.next() * (hi - lo + 1))
-  const take = (pool: PitchType[], have: PitchType[]) => { const rest = pool.filter(t => !have.includes(t)); return rest[Math.floor(rng.next() * rest.length)] }
+  const take = (pool: PitchType[], have: PitchType[]) => {
+    const rest = pool.filter(t => !have.includes(t)), w = rest.map(t => fitWeight(slot, t))
+    let u = rng.next() * w.reduce((a, b) => a + b, 0), i = 0
+    while (i < rest.length - 1 && u >= w[i]) { u -= w[i]; i++ }
+    return rest[i]
+  }
   const picked: PitchType[] = []
   if (main) picked.push(take(typesOf(main), picked))
   if (!picked.some(t => PITCH_INFO[t].family === 'fastball')) picked.push(take(typesOf('fastball'), picked))

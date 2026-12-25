@@ -4,6 +4,7 @@ import { PITCH_TYPES } from '../sim/repertoire'
 import { WOBA, WOBA_X } from '../sim/woba'
 import { teamDisplayName } from '../data/teams'
 import { clubKey, type World } from './world'
+import { armSlotOf, type ArmSlot } from '../sim/arm-slot'
 
 /**
  * 전력분석팀이 쌓는 내 선수의 타석 기록. 최근 3시즌은 타석·투구 단위로, 그 이전은 구분별 집계로만 남긴다.
@@ -13,6 +14,7 @@ export type ScoutRow = {
   y: number; d: number; lv: string
   opp: string; park: string; home: 0 | 1          // 상대 구단, 구장(홈팀), 내가 홈인가
   who: string; hand: 'L' | 'R' | 'S'               // 상대 선수와 그 선수의 손(투수는 던지는 손, 타자는 치는 쪽)
+  am?: ArmSlot                                     // 내가 타자일 때 상대 투수의 투구폼(예전 기록에는 없다)
   inn: number; outs: number; risp: 0 | 1; on: number
   o: string; bt?: string; q?: string; z?: string; dr?: string; x?: [number, number, number, number]; rbi: number
   wx?: [number, number] | [number, number, number]   // 그날 날씨: [기온(°C), 풍속×10(mph), 부는 쪽(구장 기준 각도)]. 예전 기록은 [기온, 순풍·역풍(windOut×10)]. 실내는 [22, 0]. bl과 함께 쓴다
@@ -64,7 +66,7 @@ export function recordScout(world: World, result: GameResult, game: { home: stri
     const hand: ScoutRow['hand'] = e.batterId === me ? (opp?.throws ?? 'R') : (opp?.bats ?? 'R')
     store.rows.push({
       y: world.year, d: world.dayIndex, lv: game.level, opp: home ? game.away : game.home, park: game.home, home: home as 0 | 1,
-      who, hand, bs: e.bs, ld: e.batterId === me ? e.df : -e.df, sl: e.sl, en: e.en, ps: e.ps, ...(e.pitcherId === me && { rl: e.sp ? 'SP' as const : 'RP' as const, ...(pen && { pr: pen }) }), cf: form,
+      who, hand, ...(e.batterId === me && { am: armSlotOf(opp ?? { id: who }) }), bs: e.bs, ld: e.batterId === me ? e.df : -e.df, sl: e.sl, en: e.en, ps: e.ps, ...(e.pitcherId === me && { rl: e.sp ? 'SP' as const : 'RP' as const, ...(pen && { pr: pen }) }), cf: form,
       inn: first?.inning ?? 1, outs: first?.outs ?? 0, risp: e.risp ? 1 : 0, on: e.on, o: e.o,
       ...(e.fx && { fx: e.fx }), ...(e.fp && { fp: e.fp }), ...(e.bl && { bl: e.bl, ...(game.weather && { wx: (game.weather.indoor ? [22, 0] : game.weather.windMph !== undefined ? [game.weather.tempC, Math.round(game.weather.windMph * 10), game.weather.windDir ?? 45] : [game.weather.tempC, Math.round(game.weather.windOut * 10)]) as ScoutRow['wx'] }) }),
       ...(e.bt && { bt: e.bt }), ...(e.q && { q: e.q }), ...(e.z && { z: e.z, dr: e.dr }), ...(e.x && { x: e.x.map(v => Math.round(v * 1000) / 1000) as ScoutRow['x'] }), rbi: e.rbi,

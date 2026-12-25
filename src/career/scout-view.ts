@@ -4,6 +4,7 @@ import { PEN_NAME } from './pen'
 import { DIR_KO, ZONE_KO, type Dir, type Zone } from '../sim/zones'
 import { POSITION_KO } from './rules'
 import type { World } from './world'
+import { ARM_KO } from '../sim/arm-slot'
 
 /** 분석 화면이 쓰는 계산. 내 선수의 기록만 본다 */
 export type Role = 'bat' | 'pit'
@@ -23,13 +24,13 @@ export function lineOf(a: ScoutAgg): string[] {
 const SMALL = 15
 export const thin = (a: ScoutAgg): boolean => a.pa < SMALL
 
-export type Dim = 'team' | 'who' | 'park' | 'hand' | 'inn' | 'risp' | 'outs' | 'home' | 'lv' | 'dir' | 'zone' | 'slot' | 'entry' | 'pos' | 'role' | 'bases' | 'diff' | 'count' | 'form' | 'year'
-export const DIM_KO: Record<Dim, string> = { team: '상대 팀', who: '상대 선수', park: '구장', hand: '좌우', inn: '이닝', risp: '주자', outs: '아웃', home: '홈·원정', lv: '레벨', dir: '타구 방향', zone: '타구 구역', slot: '타순', entry: '출전 방식', pos: '수비 위치', role: '보직', bases: '주자 배치', diff: '점수 차', count: '볼카운트', form: '자신감', year: '시즌' }
+export type Dim = 'team' | 'who' | 'park' | 'hand' | 'inn' | 'risp' | 'outs' | 'home' | 'lv' | 'dir' | 'zone' | 'slot' | 'entry' | 'pos' | 'role' | 'bases' | 'diff' | 'count' | 'form' | 'year' | 'arm'
+export const DIM_KO: Record<Dim, string> = { team: '상대 팀', who: '상대 선수', park: '구장', hand: '좌우', inn: '이닝', risp: '주자', outs: '아웃', home: '홈·원정', lv: '레벨', dir: '타구 방향', zone: '타구 구역', slot: '타순', entry: '출전 방식', pos: '수비 위치', role: '보직', bases: '주자 배치', diff: '점수 차', count: '볼카운트', form: '자신감', year: '시즌', arm: '상대 투구폼' }
 export const keyOf = (d: Dim, r: ScoutRow): string => d === 'team' ? r.opp : d === 'who' ? r.who : d === 'park' ? r.park : d === 'hand' ? r.hand
   : d === 'inn' ? (r.inn <= 3 ? '1~3회' : r.inn <= 6 ? '4~6회' : '7회 이후') : d === 'risp' ? (r.risp ? '득점권' : r.on ? '주자 있음(득점권 아님)' : '주자 없음')
   : d === 'outs' ? `${r.outs}아웃` : d === 'home' ? (r.home ? '홈' : '원정') : d === 'dir' ? (r.dr ?? '-') : d === 'zone' ? (r.z ?? '-') : d === 'slot' ? (r.sl ? `${r.sl}번` : '-')
   : d === 'entry' ? ({ S: '선발', PH: '대타', R: '교체 투입' }[r.en ?? 'S'] ?? '-') : d === 'pos' ? (r.ps ?? '-') : d === 'role' ? (r.rl === 'SP' ? '선발' : r.rl === 'RP' ? (r.pr ? (PEN_NAME[r.pr as keyof typeof PEN_NAME] ?? '구원') : '구원') : '-')
-  : d === 'bases' ? BASES_KO[r.bs ?? 0] : d === 'diff' ? diffKey(r.ld) : d === 'count' ? countKey(r) : d === 'form' ? formKey(r.cf) : d === 'year' ? `${r.y}년` : r.lv
+  : d === 'bases' ? BASES_KO[r.bs ?? 0] : d === 'diff' ? diffKey(r.ld) : d === 'count' ? countKey(r) : d === 'form' ? formKey(r.cf) : d === 'year' ? `${r.y}년` : d === 'arm' ? (r.am ? ARM_KO[r.am] : '-') : r.lv
 
 const BASES_KO = ['주자 없음', '1루', '2루', '1·2루', '3루', '1·3루', '2·3루', '만루']
 const diffKey = (d?: number): string => d === undefined ? '-' : d >= 4 ? '4점 이상 앞섬' : d >= 1 ? '1~3점 앞섬' : d === 0 ? '동점' : d >= -3 ? '1~3점 뒤짐' : '4점 이상 뒤짐'

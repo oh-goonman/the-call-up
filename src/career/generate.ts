@@ -10,6 +10,7 @@ import type {
 import { ELIGIBLE_SKILL } from '../sim/types'
 import { buildRepertoire, DEFAULT_PITCHES, randomRepertoire, repertoireProblem, type PitchType } from '../sim/repertoire'
 import { clamp } from '../util'
+import { slotFromId, type ArmSlot } from '../sim/arm-slot'
 import { keysOf } from '../util'
 import { POSTING_MEAN, POSTING_MIN_AGE } from './rules'
 
@@ -44,6 +45,7 @@ export type MyPlayerInput = {
   name: string; position: Position; nationality: Nationality; age: number; heightCm: number; weightKg: number
   bats: 'L' | 'R' | 'S'; throws: 'L' | 'R'; batStyles: BatterStyles; pitchStyles: PitcherStyles | null
   pitches?: PitchType[]   // 투수의 구종(없으면 5축 기본 구성)
+  armSlot?: ArmSlot       // 투수의 투구폼(없으면 스리쿼터)
   careerStyle?: CareerStyle
   aim?: Goal // 새 게임에서 고른 육성 지망
   route?: 'posting' // 자국 프로를 거쳐 진출. 없으면 아마추어
@@ -202,7 +204,7 @@ export function generatePlayer(rng: Rng, opts: { level: Level; position: Positio
   if (p.pitchStyles) {
     const s5 = pick(own, keysOf(PITCHER_STYLES.s5))
     p.pitchStyles = { ...p.pitchStyles, s5 }
-    p.repertoire = randomRepertoire(own, s5)
+    p.repertoire = randomRepertoire(own, s5, slotFromId(p.id))
   }
   // 생성 야수의 10%는 다른 포지션 1~2개를 익힌 유틸리티 후보
   if (p.posSkill && rng.next() < 0.1) {
@@ -246,5 +248,5 @@ export function createMyPlayer(rng: Rng, input: MyPlayerInput, level: Level): Pl
   const s5 = input.pitchStyles!.s5 ?? 'fastball', pitches = input.pitches ?? DEFAULT_PITCHES[s5]
   const bad = repertoireProblem(pitches, s5)
   if (bad) throw new Error(bad)
-  return { ...me, posSkill: null, repertoire: buildRepertoire(pitches, s5) }
+  return { ...me, posSkill: null, repertoire: buildRepertoire(pitches, s5), armSlot: input.armSlot ?? 'three' }
 }
