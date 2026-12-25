@@ -21,11 +21,12 @@ const pas = (s5: Pit5, o: Partial<PaContext> = {}) => {
 const rate = (rs: PaResult[], f: (x: PaResult) => boolean) => rs.filter(f).length / rs.length
 const solid = (x: PaResult) => x.quality === 'hard' || x.quality === 'barrel'
 
-test('투수 5축은 확률 보정이 아니라 구종 구성이다 — 팔색조만 타순이 돌아도 강타구가 늘지 않는다', () => {
+test('투수 5축은 확률 보정이 아니라 구종 구성이다 — 팔색조는 타순이 돌아도 강타구가 덜 는다', () => {
   for (const k of ['fastball', 'breaking', 'offspeed', 'arsenal'] as const) { expect(PITCHER_STYLES.s5[k].pa).toBeUndefined(); expect(PITCHER_STYLES.s5[k].clutch).toBeUndefined() }
   const ars = pas('arsenal'), off = pas('fastball')
-  expect(rate(pas('arsenal', { timesFaced: 3 }), solid)).toBeLessThan(rate(ars, solid))
-  expect(rate(pas('fastball', { timesFaced: 3 }), solid)).toBeCloseTo(rate(off, solid), 2)
+  const up = (s5: 'arsenal' | 'fastball', base: typeof ars) => rate(pas(s5, { timesFaced: 3 }), solid) - rate(base, solid)   // 낯섦(familiarity.ts): 타순이 돌면 타자가 유리해진다
+  expect(up('fastball', off)).toBeGreaterThan(0)
+  expect(up('arsenal', ars)).toBeLessThan(up('fastball', off))
 })
 test('작전수행은 도루·진루를 바꾸지 않는다', () => {
   expect(BATTER_STYLES.s2.speed.pa).not.toHaveProperty('steal')

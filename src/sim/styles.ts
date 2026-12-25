@@ -69,7 +69,7 @@ export const PITCHER_STYLES: Table<PitcherStyles> = {
     power: { nameKo: '파워피처', descKo: '강속구로 타자를 힘으로 누릅니다', originalKo: '강속구 압도형', ratings: { velocity: 10, stuff: 6, control: -14, movement: -8 }, pa: { bb: 1.05 },
       dist: { GB: 0.37, LD: 0.21, FB: 0.32, PU: 0.1, pull: 0.4 } },
     command: { nameKo: '제구파', descKo: '스트라이크를 마음대로 넣고 원하는 곳에 꽂는 투수', originalKo: '무브먼트·제구·커맨드형', ratings: { control: 8, command: 8, movement: 8, velocity: -12, stuff: -4 }, pa: { bb: 0.93 } },
-    funky: { nameKo: '변칙파', descKo: '낯선 폼과 타이밍으로 타자를 흔듭니다', originalKo: '변칙·타이밍 뺏기형', ratings: { movement: 6, velocity: -6 }, pa: { weak: 1.2 } },
+    funky: { nameKo: '변칙파', descKo: '낯선 폼과 타이밍으로 타자를 흔듭니다', originalKo: '변칙·타이밍 뺏기형', ratings: { movement: 6, velocity: -6 }, pa: { weak: 1.05 } },   // 낯섦(familiarity.ts의 드문 유형)이 타순이 돌기 전까지 더해진다
     groundball: { nameKo: '땅볼형', descKo: '낮게 던져 땅볼을 끌어냅니다', originalKo: '땅볼 유도형', ratings: { movement: 10, command: 4, stuff: -6, velocity: -5 },
       dist: { GB: 0.51, LD: 0.2, FB: 0.22, PU: 0.07, pull: 0.4 }, pa: { hr: 0.9, weak: 1.1 } },
     flyball: { nameKo: '뜬공형', descKo: '높은 공으로 뜬공을 끌어냅니다', originalKo: '뜬공 유도형', ratings: { velocity: 4, stuff: 2, movement: -6 },

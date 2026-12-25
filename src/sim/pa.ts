@@ -1,4 +1,5 @@
 import { platoonDelta } from './platoon'
+import { familiarityDelta } from './familiarity'
 import type { Rng } from './rng'
 import type { BattedBallType, BatRating, FieldPosition, PitchRating, PitcherStyles, Player, Quality } from './types'
 import { BATTER_STYLES, PITCHER_STYLES, type PaMods } from './styles'
@@ -24,6 +25,7 @@ export type PaContext = {
   fielders?: Partial<Record<FieldPosition, number>>   // 지금 수비 위치별 야수의 수비력. 없으면 defenseFielding(팀 평균)을 쓴다
   fielderStats?: Partial<Record<FieldPosition, { speed: number; arm: number }>>   // 야수의 주력·어깨(물리 엔진의 수비 판정). 없으면 50
   park?: ParkGeometry // 물리 엔진의 홈 구장 윤곽. 없으면 표준형
+  freshP?: number; freshB?: number   // 메이저 새 얼굴 정도(0~1): 투수·타자. 없으면 0
 }
 export type PaResult = { outcome: PaOutcome; bbType: BattedBallType | null; quality: Quality | null; pitches: number; zone?: Zone; dir?: Dir; ball?: Ball; foul?: true }   // foul: 옆바람에 밀려 파울 라인 밖에 떨어진 타구(투구 단위 엔진은 파울로 처리하고 타석을 잇는다)
 
@@ -63,7 +65,7 @@ export function styleMods(ctx: PaContext) {
   // 같은 타석에서 같은 배수를 여러 번 묻는다: 한 번 계산한 값은 담아 둔다
   const cache: Partial<Record<Exclude<keyof PaMods, 'ratingDelta'>, number>> = {}
   const mult = (key: Exclude<keyof PaMods, 'ratingDelta'>) => (cache[key] ??= list.reduce((m, x) => m * (x[key] ?? 1), 1))
-  const batterDelta = (ctx.batterBoost ?? 0) + platoonDelta(ctx.batter, ctx.pitcher) + (BATTER_STYLES.s2[b.s2].pa?.ratingDelta ?? 0) + (bClutch?.ratingDelta ?? 0) + (pClutch?.ratingDelta ?? 0) // 심리전은 타자에게
+  const batterDelta = (ctx.batterBoost ?? 0) + platoonDelta(ctx.batter, ctx.pitcher) + familiarityDelta({ timesFaced: ctx.timesFaced, pitcher: ctx.pitcher, freshPitcher: ctx.freshP, freshBatter: ctx.freshB }) + (BATTER_STYLES.s2[b.s2].pa?.ratingDelta ?? 0) + (bClutch?.ratingDelta ?? 0) + (pClutch?.ratingDelta ?? 0) // 심리전은 타자에게
   const pitcherDelta = (ctx.pitcherBoost ?? 0) + (PITCHER_STYLES.s2[p.s2].pa?.ratingDelta ?? 0) + (ctx.postseason && p.s2 === 'maxEffort' ? 3 : 0)
   return { mult, batterDelta, pitcherDelta }
 }
@@ -171,11 +173,9 @@ export function resolveContact(ctx: PaContext, ms: ReturnType<typeof styleMods>,
   // 3단계: 타구 질
   // 파워는 강한 타구(안타)보다 홈런 쪽에 크게 건다
   const edge = Math.exp((bat('power') - 50) / 100 - ((pit('stuff') + pit('movement')) / 2 - 50) / 50)
-  let weakMult = mult('weak')
-  if (ctx.pitcher.pitchStyles!.s1 === 'funky' && ctx.timesFaced >= 3) weakMult = (weakMult / 1.2) * 1.05
+  const weakMult = mult('weak')
   let hardMult = mult('hard')
   if (ctx.batter.batStyles.s2 === 'guess' && ctx.guessTarget) hardMult *= ctx.guessTarget === ctx.pitcher.pitchStyles!.s1 ? 1.25 : 0.92
-  if (ctx.pitcher.pitchStyles!.s5 === 'arsenal' && ctx.timesFaced >= 3) hardMult *= 0.92
   const q = LEAGUE.quality
   const quality = draw(rng, {
     weak: (q.weak / edge) * weakMult * (loc?.qualityMult.weak ?? 1), medium: q.medium * (loc?.qualityMult.medium ?? 1), hard: q.hard * edge * hardMult * (loc?.qualityMult.hard ?? 1), barrel: q.barrel * edge * hardMult * (loc?.qualityMult.barrel ?? 1),

@@ -22,7 +22,8 @@ describe('투구폼', () => {
 
   // 한 팀 투수 전원에게 폼을 주고(구종도 그 폼으로 다시 고름) 같은 난수로 겨룬다
   const setArm = (s: TeamGameSide, a: ArmSlot | undefined, hand?: 'L' | 'R'): TeamGameSide => {
-    const f = (p: Player): Player => a ? { ...p, armSlot: a, throws: 'R', repertoire: randomRepertoire(createRng(hashSeed(0, 'r', p.id)), p.pitchStyles!.s5 ?? 'fastball', a) } : p
+    // 폼이 없으면(섞인 리그) id로 정한 폼. 어느 쪽이든 구종은 같은 난수로 그 폼에 맞게 다시 고른다
+    const f = (p: Player): Player => ({ ...p, armSlot: a, throws: 'R', repertoire: randomRepertoire(createRng(hashSeed(0, 'r', p.id)), p.pitchStyles!.s5 ?? 'fastball', a ?? slotFromId(p.id)) })
     const bat = (p: Player): Player => hand ? { ...p, bats: hand } : p
     return { ...s, lineup: s.lineup.map(x => ({ ...x, player: bat(x.player) })), bench: s.bench.map(bat), startingPitcher: f(s.startingPitcher), bullpen: s.bullpen.map(f) }
   }

@@ -36,6 +36,7 @@ export type TeamGameSide = {
 }
 export type GameInput = {
   home: TeamGameSide; away: TeamGameSide; weather: Weather; postseason: boolean; condition?: Record<string, number>; streak?: Record<string, number>; pressure?: Record<string, number>   // pressure: 부담감(−5~5). 승부처에서만 능력치에 반영
+  fresh?: Record<string, number>   // 메이저 새 얼굴 정도(0~1, familiarity.ts). 없으면 0
   consec?: Record<string, number>            // 투수가 오늘 전까지 이어 던진 일수. 없으면 0
   starterScale?: number                      // 선발의 투구 수 상한 배수. 없으면 1(메이저)
   running?: { speed: number }   // 그 리그의 보통 능력치(도루·체력·어깨의 기준). 없으면 메이저
@@ -944,7 +945,7 @@ class GameSim {
     f.order.forEach((p, i) => { const pos = f.positions[i]; if (pos !== 'DH') fielderStats[pos as FieldPosition] = { speed: p.bat.speed, arm: p.bat.arm } })
     const paCtx = {
       batter, pitcher: f.pitcher, defenseFielding: defense.reduce((a, x) => a + x, 0) / defense.length, fielders, fielderStats,
-      weather: input.weather, clutch, timesFaced, guessTarget: this.guess.get(batter.id) ?? null, postseason: input.postseason, env: input.env, park: input.park,
+      weather: input.weather, clutch, timesFaced, freshP: input.fresh?.[f.pitcher.id], freshB: input.fresh?.[batter.id], guessTarget: this.guess.get(batter.id) ?? null, postseason: input.postseason, env: input.env, park: input.park,
       batterBoost: (input.boost?.id === batter.id ? input.boost.amount : 0) + (clutch ? pressureDelta(input.pressure?.[batter.id]) : 0),
       pitcherBoost: (input.boost?.id === f.pitcher.id ? input.boost.amount : 0) - this.tired(f) - this.worn(f.pitcher) + (clutch ? pressureDelta(input.pressure?.[f.pitcher.id]) : 0),
     }
