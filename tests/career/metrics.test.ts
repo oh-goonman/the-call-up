@@ -1,3 +1,4 @@
+import { enterLevel, levelStats } from '../../src/career/level-stats'
 import { expect, test } from 'vitest'
 import { DEFAULT_BASE, fip, hitterScore, levelBaselines, metricSheet, pitcherScore, woba } from '../../src/career/metrics'
 import { perfBonus, statSheet } from '../../src/career/perf'
@@ -66,4 +67,18 @@ test('기록실의 세부 지표 표와 AI에게 보내는 성적표', () => {
   expect(t.advanced.head.filter(h => !t.advanced.tips[h])).toEqual([])
   const p = newWorld(1, pitcherInput)
   expect(recordTables(p).advanced.head.filter(h => !recordTables(p).advanced.tips[h])).toEqual([])
+})
+
+test('승격·강등 후 같은 레벨은 합치고 리그 평균에는 원래 기록만 남긴다', () => {
+  const w = newWorld(1), id = w.clubs['LAD:AAA'][0]
+  enterLevel(w, id, 'AAA')
+  w.stats[id] = hitter({})
+  const avg = levelBaselines(w).AAA
+  enterLevel(w, id, 'MLB')
+  w.stats[id].bat.pa += 10
+  w.stats[id].bat.ab += 10
+  expect(levelBaselines(w).AAA).toEqual(avg)
+  enterLevel(w, id, 'AAA')
+  w.stats[id].bat.pa += 5
+  expect(levelStats(w, id).map(r => [r.level, r.stat.bat.pa])).toEqual([['AAA', 405], ['MLB', 10]])
 })

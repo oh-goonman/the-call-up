@@ -1,3 +1,4 @@
+import { restoreLevels } from './career/level-stats'
 import { SAVE_VERSION, emptyBat, emptyPitch, type StatLine, type World } from './career/world'
 import { emptyField } from './sim/game'
 import { myAgent } from './career/agents'
@@ -25,24 +26,30 @@ type LoadResult = { ok: true; world: World } | { ok: false; reason: 'invalid' | 
 export function toJson(world: World): string {
   const { schedule: _schedule, ...rest } = world
   void _schedule
-  return JSON.stringify({ ...rest, stats: sparseStats(world.stats), ...(world.lastStats && { lastStats: sparseStats(world.lastStats) }) })
+  return JSON.stringify({ ...rest, columns, stats: sparseStats(world.stats), ...(world.lastStats && { lastStats: sparseStats(world.lastStats) }) })
 }
 
-/**
- * 선수 기록(올 시즌, 지난 시즌)은 0인 칸을 빼고 저장한다. 선수마다 수십 칸이 거의 0이라 저장 크기의 큰 몫이다.
- * 타격 pa·투구 outs는 0이어도 남겨서 줄의 종류를 알 수 있게 한다. 불러올 때 빠진 칸을 0으로 채운다.
- */
-const sparse = <T extends object>(line: T, keep: string[] = []): T =>
-  Object.fromEntries(Object.entries(line).filter(([k, v]) => v !== 0 || keep.includes(k))) as T
-function sparseStats(stats: Record<string, StatLine>): Record<string, StatLine> {
-  const out: Record<string, StatLine> = {}
-  for (const [id, s] of Object.entries(stats)) out[id] = { ...s, bat: sparse(s.bat, ['pa']), pitch: sparse(s.pitch, ['outs']), ...(s.fld && { fld: Object.fromEntries(Object.entries(s.fld).map(([pos, l]) => [pos, sparse(l)])) }) }
-  return out
+// 열 이름은 한 번만 쓴다. 열 순서가 바뀌어도 파일 안의 순서로 읽는다.
+const columns = { bat: Object.keys(emptyBat()), pitch: Object.keys(emptyPitch()), fld: Object.keys(emptyField()) }
+function pack(line: Record<string, number>, keys: string[]): number[] | Record<string, number> {
+  if (Object.keys(line).some(k => !keys.includes(k))) return line
+  const values = keys.map(k => line[k] ?? 0)
+  while (values.length && !values.at(-1)) values.pop()
+  return values
 }
-function fillStats(stats: Record<string, StatLine>): void {
+function sparseStats(stats: Record<string, StatLine>) {
+  return Object.fromEntries(Object.entries(stats).map(([id, s]) => [id, {
+    ...s, bat: pack(s.bat, columns.bat), pitch: pack(s.pitch, columns.pitch),
+    ...(s.fld && { fld: Object.fromEntries(Object.entries(s.fld).map(([pos, l]) => [pos, pack(l, columns.fld)])) }),
+  }]))
+}
+function unpack<T extends object>(base: T, line: T, keys: string[]): T {
+  return Object.assign(base, Array.isArray(line) ? Object.fromEntries(line.map((v, i) => [keys[i], v])) : line)
+}
+function fillStats(stats: Record<string, StatLine>, keys = columns): void {
   for (const s of Object.values(stats)) {
-    s.bat = { ...emptyBat(), ...s.bat }; s.pitch = { ...emptyPitch(), ...s.pitch }
-    if (s.fld) for (const pos of Object.keys(s.fld)) s.fld[pos] = { ...emptyField(), ...s.fld[pos] }
+    s.bat = unpack(emptyBat(), s.bat, keys.bat); s.pitch = unpack(emptyPitch(), s.pitch, keys.pitch)
+    if (s.fld) for (const pos of Object.keys(s.fld)) s.fld[pos] = unpack(emptyField(), s.fld[pos], keys.fld)
   }
 }
 
@@ -66,9 +73,14 @@ export function fromJson(text: string): LoadResult {
   const { status } = raw
   if (!isObj(status) || !Object.keys(players).every(id => { const s = status[id]; return isObj(s) && typeof s.proSeasons === 'number' })) return { ok: false, reason: 'invalid' }
   if (!Object.values(clubs).every(ids => Array.isArray(ids) && ids.every(id => typeof id === 'string' && id in players))) return { ok: false, reason: 'invalid' }
-  const world = raw as unknown as World
-  if (isObj(raw.stats)) fillStats(world.stats)
-  if (isObj(raw.lastStats)) fillStats(world.lastStats!)
+  // 일정은 재생성해도 원래 calendar 다음에 둬야 이어하기 전후의 키 순서까지 같다.
+  const ordered = Object.fromEntries(Object.entries(raw).flatMap(([k, v]) => k === 'calendar' ? [[k, v], ['schedule', null]] : [[k, v]]))
+  const world = ordered as unknown as World
+  const keys = raw.columns as typeof columns | undefined
+  delete ordered.columns
+  if (isObj(raw.stats)) fillStats(world.stats, keys)
+  if (isObj(raw.lastStats)) fillStats(world.lastStats!, keys)
+  restoreLevels(world)
   initializeMinorContracts(world)
   if (world.offseasonWeeks !== OFFSEASON.weeks) toWeekly(world)
   if (world.me.chats) world.me.chats = world.me.chats.filter(c => !['meet.role', 'meet.plan'].includes(c.topic as string)) // 둘로 나뉘어 있던 옛 면담

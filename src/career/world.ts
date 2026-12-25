@@ -264,6 +264,8 @@ export type World = {
   forty: Record<string, string[]>          // 팀 id → 40인 명단 선수 id
   clubs: Record<ClubKey, string[]>; standings: Record<ClubKey, Standing>
   stats: Record<string, StatLine>
+  played?: Record<string, Level> // 마지막 정규시즌 출전 레벨
+  left?: Record<string, Partial<Record<Level, StatLine>>> // 나머지 레벨의 누계
   makeups: Record<number, ScheduledGame[]>
   madeUp?: Record<number, ScheduledGame[]> // 올해 치른 순연·이어하기 경기(일정 화면용)
   calendar?: 2 | 3                          // 일정·우천 규칙. 옛 저장은 다음 시즌부터 붙는다
@@ -351,7 +353,7 @@ export const myStatus = (w: World): PlayerStatus => w.status[w.me.playerId]
 /** 시즌 기록들의 합 */
 export function sumSeasons(lines: SeasonLine[]): StatLine {
   const s = emptyStat()
-  for (const { stat } of lines) { s.g += stat.g; s.gs += stat.gs; s.field += stat.field; addBatting(s.bat, stat.bat); addPitching(s.pitch, stat.pitch) }
+  for (const { stat } of lines) { s.g += stat.g; s.gs += stat.gs; s.field += stat.field; addBatting(s.bat, stat.bat); addPitching(s.pitch, stat.pitch); if (stat.fld) addFld(s, stat.fld) }
   return s
 }
 

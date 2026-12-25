@@ -171,18 +171,8 @@ export function capPraise(world: World, say: () => void): void {
   n.trust = Math.min(n.trust, cap)
 }
 
-/** 내 선수가 올해 뛴 레벨별 기록(낮은 레벨부터). 레벨별 기록이 없는 선수·예전 저장은 빈 배열 */
-export function levelStats(world: World, id: string): { level: Level; stat: StatLine }[] {
-  if (id !== world.me.playerId) return []
-  const splits = world.me.splits?.filter(s => s.year === world.year) ?? []
-  return LEVELS.flatMap(level => {
-    const mine = splits.filter(s => s.level === level)
-    if (!mine.length) return []
-    const stat = emptyStat()
-    for (const { stat: s } of mine) { stat.g += s.g; stat.gs += s.gs; stat.field += s.field; addBatting(stat.bat, s.bat); addPitching(stat.pitch, s.pitch) }
-    return [{ level, stat }]
-  })
-}
+import { levelStats } from './level-stats'
+export { levelStats }
 
 /** AI에게 보내는 올 시즌 성적표: 기본 기록과 세부 지표. 기록이 없으면 빈 객체 */
 export function statSheet(world: World, id: string): Record<string, string | number> {

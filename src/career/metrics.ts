@@ -1,6 +1,7 @@
 import { earnedRuns, type BattingLine, type PitchingLine } from '../sim/game'
-import { LEVELS, TEAMS, type Level } from '../data/teams'
-import { clubKey, type StatLine, type World } from './world'
+import { levelStats } from './level-stats'
+import { LEVELS, type Level } from '../data/teams'
+import { type StatLine, type World } from './world'
 import { clamp, rate3 } from '../util'
 
 /** 성적에서 계산하는 지표와 평가 점수(−4~4). 레벨 평균과 견준다. */
@@ -47,11 +48,13 @@ export const statScore = (s: StatLine, pitcher: boolean, base: Baseline): number
 /** 지금 시즌 기록으로 잡은 레벨별 평균. 표본이 적을수록 기본값에 가깝다 */
 export function levelBaselines(world: World): Record<Level, Baseline> {
   const out = {} as Record<Level, Baseline>
+  const rows = new Map(LEVELS.map(l => [l, [] as StatLine[]]))
+  const seats: Record<string, Level> = {}
+  if (!world.played) for (const [key, ids] of Object.entries(world.clubs)) for (const id of ids) seats[id] = key.split(':')[1] as Level
+  for (const id in world.stats) for (const r of levelStats(world, id, seats[id])) rows.get(r.level)!.push(r.stat)
   for (const level of LEVELS) {
     let num = 0, den = 0, outs = 0, runs = 0, core = 0, errors = 0, chances = 0
-    for (const t of TEAMS) for (const id of world.clubs[clubKey(t.id, level)]) {
-      const s = world.stats[id]
-      if (!s) continue
+    for (const s of rows.get(level)!) {
       const b = s.bat, p = s.pitch
       num += 0.69 * b.bb + 0.72 * b.hbp + 0.89 * singles(b) + 1.27 * b.d + 1.62 * b.t + 2.1 * b.hr
       den += obpDen(b)

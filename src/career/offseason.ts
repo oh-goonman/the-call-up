@@ -361,6 +361,7 @@ function startNextSeason(world: World): void {
   world.lg = {}
   world.lastStats = {} // 선수 정보 창에 보여 줄 지난 시즌 MLB·AAA 기록
   for (const t of TEAMS) for (const l of ['MLB', 'AAA'] as const) for (const id of world.clubs[clubKey(t.id, l)]) { const s = world.stats[id]; if (s?.g) world.lastStats[id] = s }
+  delete world.played; delete world.left
   world.stats = {}; world.makeups = {}; world.madeUp = {}; world.postseason = null; world.allStars = null
   delete world.half; delete world.minorPost
   const { s1, s2, s3, s5 } = world.me.styleChanged, changed = s1 || s2 || s3 || s5 // 4축은 타석 폼이 아니라 적응 기간이 없다

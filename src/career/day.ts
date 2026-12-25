@@ -29,6 +29,7 @@ import { levelBaselines } from './metrics'
 import { bigGameBoost } from './big-game'
 import { minorGames, recordMinor, snapshotHalf, type MinorSeries } from './minor-post'
 import { findMakeupDay, stopInning, travelHours, weatherFor, type ScheduledGame } from './schedule'
+import { enterLevel } from './level-stats'
 import { lineOf, rehabDown, startRehab, tickRehab } from './rehab'
 import { accrueDay } from './roster'
 import { streakOf, updateForm } from './streak'
@@ -67,6 +68,7 @@ function addSplit(world: World, splits: SeasonLine[], level: Level, result: Game
   if (!counted) { s.stat.g++; if (starters.has(id)) s.stat.gs++ }
   if (result.batting[id]) addBatting(s.stat.bat, result.batting[id])
   if (result.pitching[id]) addPitching(s.stat.pitch, result.pitching[id])
+  if (result.fielding?.[id]) addFld(s.stat, result.fielding[id])
   s.stat.field += result.fieldingChances[id] ?? 0
 }
 
@@ -197,6 +199,7 @@ export function playScheduledGame(world: World, g: ScheduledGame, day: number, o
   updateForm(world, result, starterPitchers) // 평소 성적과 견주므로 시즌 기록에 더하기 전에
   if (o.postseason) addSplit(world, (world.me.postSplits ??= []), g.level, result, starters)
   if (!o.postseason) {
+    for (const id of appeared(result)) if (!world.status[id].rehab) enterLevel(world, id, g.level)
     for (const id of appeared(result)) if (!before?.has(id)) { const s = lineOf(world, id); s.g++; if (starters.has(id) && !g.resume) s.gs++ }
     for (const [id, l] of Object.entries(result.batting)) addBatting(lineOf(world, id).bat, l)
     for (const [id, l] of Object.entries(result.pitching)) addPitching(lineOf(world, id).pitch, l)
