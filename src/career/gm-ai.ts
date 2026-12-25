@@ -8,7 +8,7 @@ import { merit } from './perf'
 import { createRng, hashSeed } from '../sim/rng'
 import { TEAMS } from '../data/teams'
 import { replaceable, signFreeAgent } from './freeagents'
-import { marketValue, payrollRoom, salaryOf } from './market'
+import { marketValue, payrollRoom, payrollShare, salaryOf } from './market'
 import { badlyPlaying, mayRefuse, exchangeMlbAaa, optionsLeft, recallWait, optionLimitReached } from './roster'
 import { FA_ASK_SPREAD, FA_POOL_MAX, FA_RETIRE_AGE, FA_SIGN_MARGIN, GM_DFA_MARGIN, GM_SWAP_MARGIN, MIN_SALARY_K, QO_SIGN_DISCOUNT, RULE5_MARGIN } from './rules'
 import { returnRule5 } from './rule5'
@@ -90,7 +90,7 @@ export function runFreeAgency(world: World, o: { final?: boolean } = {}): { sign
       const qoFrom = world.status[f].qoFrom
       const ask = Math.max(MIN_SALARY_K, Math.round(mv.get(f)! * (1 + FA_ASK_SPREAD * u) * (qoFrom && qoFrom !== t ? QO_SIGN_DISCOUNT : 1)))
       if (ask > mv.get(f)! * (1 + sg.thrift)) continue
-      if (payrollRoom(world, t) + salaryOf(world, w) < ask) continue
+      if (payrollRoom(world, t) + payrollShare(world, t, w) < ask) continue   // 내보낼 선수가 총액에서 실제로 빠지는 몫만 더한다(일부를 상대 구단이 내는 연봉은 전액이 아니다)
       const years = 1 + Math.floor(createRng(hashSeed(world.seed, 'years', f, t, world.year)).next() * 5)
       const score = payScore(lean.pay, ask / mv.get(f)!, years) + (t === from ? LOYALTY_BONUS[lean.loyalty] : 0)
         + rivalScore(lean.rival, strength01.get(t)!, raceOf(world, t) === 'contend', ov(f) - ov(w))

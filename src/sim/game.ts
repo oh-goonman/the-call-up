@@ -497,8 +497,8 @@ class GameSim {
 
   /** 타구가 간 구역을 맡는 야수(구역이 없으면 종류별 가중 추첨) */
   /** 인플레이 타구의 기대 결과 [홈런, 1루타, 2루타, 3루타]. 물리 엔진 타구는 홈런을 30개 구장 평균 날씨의 기대 홈런으로 바꾼다 */
-  expected(ctx: Parameters<typeof expectedContact>[0], res: { bbType: BattedBallType | null; quality: Quality | null; zone?: Zone; ball?: Ball }): [number, number, number, number] {
-    const x = expectedContact(ctx, styleMods(ctx), res.bbType!, res.quality!, res.ball, res.zone)
+  expected(ctx: Parameters<typeof expectedContact>[0], res: { bbType: BattedBallType | null; quality: Quality | null; zone?: Zone; ball?: Ball }, ms = styleMods(ctx)): [number, number, number, number] {
+    const x = expectedContact(ctx, ms, res.bbType!, res.quality!, res.ball, res.zone)
     return res.ball && res.zone ? withExpectedHr(x, res.ball, res.zone) : x
   }
   fielderFor(res: { bbType: BattedBallType | null; zone?: Zone }): FieldPosition { return res.zone ? fielderAt(res.zone, this.rng) : this.pickWeighted(res.bbType!) }
@@ -951,31 +951,38 @@ class GameSim {
     const line = this.bl(batter), pline = this.pl(f.pitcher)
     const risp = !!(bases[1] || bases[2]), ab0 = line.ab, h0 = line.h
     const leftArm = f.pitcher.throws === 'L', leftBat = batter.bats === 'L' || (batter.bats === 'S' && !leftArm)
-    if (res.bbType && res.bbType !== 'PU') for (const l of [line, pline]) bump(l, res.bbType === 'GB' ? 'gb' : res.bbType === 'LD' ? 'ld' : 'fb')
-    if (res.quality === 'hard' || res.quality === 'barrel') for (const l of [line, pline]) bump(l, 'hard')
+    // 자주 쌓는 기록은 타자·투수 줄에 바로 더한다(공용 함수로 키를 바꿔 가며 쓰면 느리다)
+    if (res.bbType === 'GB') { line.gb = (line.gb ?? 0) + 1; pline.gb = (pline.gb ?? 0) + 1 }
+    else if (res.bbType === 'LD') { line.ld = (line.ld ?? 0) + 1; pline.ld = (pline.ld ?? 0) + 1 }
+    else if (res.bbType === 'FB') { line.fb = (line.fb ?? 0) + 1; pline.fb = (pline.fb ?? 0) + 1 }
+    if (res.quality === 'hard' || res.quality === 'barrel') { line.hard = (line.hard ?? 0) + 1; pline.hard = (pline.hard ?? 0) + 1 }
     line.pa++; pline.bf++; pline.pitches += res.pitches; f.pitcherPitches += res.pitches
     const b3 = clutch ? BATTER_STYLES.s3[batter.batStyles.s3].clutch : undefined
     const p3 = clutch ? PITCHER_STYLES.s3[f.pitcher.pitchStyles!.s3].clutch : undefined
 
-    const xo = res.zone && res.bbType && res.quality ? expectedOut(paCtx, styleMods(paCtx), res.bbType, res.quality, res.zone, res.ball) * (1 - errorChance(50) * (input.env?.err ?? 1)) : 0
+    const ms = res.bbType ? styleMods(paCtx) : undefined   // 기대 아웃·기대 결과가 함께 쓴다
+    const xo = res.zone && res.bbType && res.quality ? expectedOut(paCtx, ms!, res.bbType, res.quality, res.zone, res.ball) * (1 - errorChance(50) * (input.env?.err ?? 1)) : 0
     const { outcome, fielder, handler, at } = this.fieldBall(res, xo)
     const sf0 = line.sf, gdp0 = line.gidp ?? 0
     this.applyOutcome(outcome, { batter, line, pline, res, hitAndRun, b3, p3, fielder, handler, at })
-    for (const [l, lefty] of [[line, leftArm], [pline, leftBat]] as const) {
+    {
       const ab = line.ab - ab0, h = line.h - h0
-      if (risp) { bump(l, 'rab', ab); bump(l, 'rh', h) }
-      if (lefty) { bump(l, 'lab', ab); bump(l, 'lh', h) }
+      if (risp) { line.rab = (line.rab ?? 0) + ab; line.rh = (line.rh ?? 0) + h; pline.rab = (pline.rab ?? 0) + ab; pline.rh = (pline.rh ?? 0) + h }
+      if (leftArm) { line.lab = (line.lab ?? 0) + ab; line.lh = (line.lh ?? 0) + h }
+      if (leftBat) { pline.lab = (pline.lab ?? 0) + ab; pline.lh = (pline.lh ?? 0) + h }
     }
-    const xe = res.bbType && res.quality ? this.expected(paCtx, res) : undefined   // 인플레이 타구의 기대 결과(기록과 기대 wOBA가 함께 쓴다)
+    const xe = res.bbType && res.quality ? this.expected(paCtx, res, ms) : undefined   // 인플레이 타구의 기대 결과(기록과 기대 wOBA가 함께 쓴다)
     if (logging) {
       const x = xe
       this.paLog.push({ bs, df, sl: idx + 1, en: entry, ps: b.positions[idx], sp: f.used[0]?.p.id === f.pitcher.id, batterId: batter.id, pitcherId: f.pitcher.id, o: outcome === 'E' ? 'OUT' : outcome, ...(res.bbType && { bt: res.bbType }), ...(res.quality && { q: res.quality }), ...(res.zone && { z: res.zone, dr: res.dir }), ...(x && { x }), risp, on: onBase, rbi: line.rbi - rbi0,
         ...(outcome === 'E' ? { fx: 'E' as const } : line.sf > sf0 ? { fx: 'SF' as const } : (line.gidp ?? 0) > gdp0 ? { fx: 'DP' as const } : {}), ...(at && res.bbType && outcome !== 'HR' && { fp: at }), ...(res.ball && { bl: [res.ball.ev, res.ball.la, res.ball.sa, res.ball.dist ?? 0] as [number, number, number, number] }) })
     }
-    bump(pline, 'dfs', paCtx.defenseFielding - 50)
+    pline.dfs = (pline.dfs ?? 0) + paCtx.defenseFielding - 50
     if (res.bbType && res.quality) { // 타구 질로 본 기대 wOBA와 실제 wOBA(실책은 아웃과 같다). 선수 평가에서 운을 가려낼 때 쓴다
       const xv = xwoba(xe!), av = WOBA[outcome] ?? 0
-      for (const l of [line, pline]) { bump(l, 'xw', Math.round(xv * WOBA_MILLI)); bump(l, 'ww', Math.round(av * WOBA_MILLI)); bump(l, 'xn') }
+      const xw = Math.round(xv * WOBA_MILLI), ww = Math.round(av * WOBA_MILLI)
+      line.xw = (line.xw ?? 0) + xw; line.ww = (line.ww ?? 0) + ww; line.xn = (line.xn ?? 0) + 1
+      pline.xw = (pline.xw ?? 0) + xw; pline.ww = (pline.ww ?? 0) + ww; pline.xn = (pline.xn ?? 0) + 1
     }
     this.injuries(batter, idx, res.pitches, rec && { types: rec.reduce<HurtEvent['types']>((a, x) => { a[x.type] = (a[x.type] ?? 0) + 1; return a }, {}), swings: rec.filter(x => x.kind === 'S' || x.kind === 'F' || x.kind === 'X').length, fouls: rec.filter(x => x.kind === 'F').length, hbp: res.outcome === 'HBP' })
     this.batIdx.set(b, (idx + 1) % 9)

@@ -11,7 +11,7 @@ import { drawBall, type Ball } from './physics/batted'
 import { extraOdds } from './physics/running'
 import { AVG_MAN, ALIGN, fieldHit, type Men } from './physics/field'
 import { fenceAt } from '../data/parks-geometry'
-import { canHomer, carryShift, DEFAULT_PARK, flightIn, isHomer, landingDist } from './physics/park'
+import { canHomer, carryShift, DEFAULT_PARK, flightIn, homerOf, landingDist } from './physics/park'
 import type { ParkGeometry } from '../data/parks-geometry'
 
 export type { Quality }
@@ -61,7 +61,9 @@ export function styleMods(ctx: PaContext) {
   const finisher = ctx.clutch && p.s5 ? PITCHER_STYLES.s5[p.s5].clutch : undefined
   if (finisher) list.push(finisher)
 
-  const mult = (key: Exclude<keyof PaMods, 'ratingDelta'>) => list.reduce((m, x) => m * (x[key] ?? 1), 1)
+  // 같은 타석에서 같은 배수를 여러 번 묻는다: 한 번 계산한 값은 담아 둔다
+  const cache: Partial<Record<Exclude<keyof PaMods, 'ratingDelta'>, number>> = {}
+  const mult = (key: Exclude<keyof PaMods, 'ratingDelta'>) => (cache[key] ??= list.reduce((m, x) => m * (x[key] ?? 1), 1))
   const batterDelta = (ctx.batterBoost ?? 0) + platoonDelta(ctx.batter, ctx.pitcher) + (BATTER_STYLES.s2[b.s2].pa?.ratingDelta ?? 0) + (bClutch?.ratingDelta ?? 0) + (pClutch?.ratingDelta ?? 0) // 심리전은 타자에게
   const pitcherDelta = (ctx.pitcherBoost ?? 0) + (PITCHER_STYLES.s2[p.s2].pa?.ratingDelta ?? 0) + (ctx.postseason && p.s2 === 'maxEffort' ? 3 : 0)
   return { mult, batterDelta, pitcherDelta }
@@ -113,8 +115,11 @@ function menOf(ctx: PaContext): Men {
   if (!m) MEN_MEMO.set(key, m = build(ctx))
   return m
 }
+const FIELD_POS = Object.keys(ALIGN) as Exclude<FieldPosition, 'C'>[]
 function build(ctx: PaContext): Men {
-  return Object.fromEntries(Object.keys(ALIGN).map(p => { const pos = p as FieldPosition; return [pos, { speed: ctx.fielderStats?.[pos]?.speed ?? 50, arm: ctx.fielderStats?.[pos]?.arm ?? 50, fielding: ctx.fielders?.[pos] ?? ctx.defenseFielding }] }))
+  const men: Men = {}, st = ctx.fielderStats, fl = ctx.fielders
+  for (const pos of FIELD_POS) { const s = st?.[pos]; men[pos] = { speed: s?.speed ?? 50, arm: s?.arm ?? 50, fielding: fl?.[pos] ?? ctx.defenseFielding } }
+  return men
 }
 /** 같은 타구의 물리 계산(수비·주루)은 한 번만: 경기 결과, 기대 아웃, 기대 결과가 같은 값을 쓴다. 실제 야수와 평균 야수를 따로 담는다 */
 type Ext = { xbh: number; triple: number } | null
@@ -186,9 +191,10 @@ export function resolveContact(ctx: PaContext, ms: ReturnType<typeof styleMods>,
   if (ball) {
     // 리그 환경·스타일의 홈런 배수(공인구, 레벨, 장타 성향)는 타구 속도 가감으로 옮긴다. 구장·날씨는 비행이 맡으므로 여기엔 없다. 홈런은 비행이 담장을 넘는지로 정한다
     ball.ev = Math.round((ball.ev + carryShift(env.hr * mult('hr'))) * 10) / 10
-    if (ball.la >= 8) ball.dist = landingDist(flightIn(ball, ctx.weather, park).range, zone)
+    const fl = ball.la >= 8 ? flightIn(ball, ctx.weather, park) : null   // 비거리와 담장 판정이 같은 비행을 쓴다
+    if (fl) ball.dist = landingDist(fl.range, zone)
     const res = (outcome: PaOutcome): PaResult => ({ outcome, bbType, quality, pitches: pitchCount, zone, dir, ball })
-    if (canHomer(zone) && isHomer(ball, ctx.weather, park)) return res('HR')
+    if (fl && canHomer(zone) && homerOf(ball, fl, park)) return res('HR')
     if (rng.next() >= o.hit) return res('OUT')
     if (rng.next() >= o.xbh) return res('1B')
     return res(rng.next() < o.triple ? '3B' : '2B')

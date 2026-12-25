@@ -51,6 +51,8 @@ const retainedPaid = (world: World, teamId: string): number => (world.retained ?
   return c?.retained?.teamId === teamId && c.yearsLeft > 0 && !world.forty[teamId].includes(id) ? s + Math.round(c.salaryK * c.retained.pct) : s
 }, 0)
 
+/** 그 선수가 구단 연봉 총액에 차지하는 몫(40인이 아니면 0, 트레이드로 일부를 상대가 내면 그만큼만). 내보낼 때 총액에서 빠지는 돈이다 */
+export const payrollShare = (world: World, teamId: string, id: string): number => world.forty[teamId].includes(id) ? Math.round(salaryOf(world, id) * shareOf(world, teamId, id)) : 0
 export const payroll = (world: World, teamId: string): number => world.forty[teamId].reduce((s, id) => s + Math.round(salaryOf(world, id) * shareOf(world, teamId, id)),
   0) + retainedPaid(world, teamId)
 

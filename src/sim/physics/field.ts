@@ -46,31 +46,37 @@ export const FT_PER_MPH = 1.4667
 const RAD = Math.PI / 180
 export const sig = (x: number) => 1 / (1 + Math.exp(-x))
 export const xy = (sa: number, d: number): [number, number] => { const t = (sa - 45) * RAD; return [d * Math.sin(t), d * Math.cos(t)] }
-export const dist = (a: [number, number], b: [number, number]) => Math.hypot(a[0] - b[0], a[1] - b[1])
+/** 표준 정렬의 좌표(고정) */
+export const ALIGN_XY = {} as Record<Exclude<FieldPosition, 'C'>, [number, number]>
+export const dist = (a: [number, number], b: [number, number]) => { const dx = a[0] - b[0], dy = a[1] - b[1]; return Math.sqrt(dx * dx + dy * dy) }   // Math.hypot보다 빠르다
 const FIRST = xy(90, 90)
+for (const [p, a] of Object.entries(ALIGN)) ALIGN_XY[p as Exclude<FieldPosition, 'C'>] = xy(a.sa, a.d)
 export const speedOf = (m: Man) => FIELD.v0 + FIELD.vPer * (m.speed - 50)
 export const reactOf = (m: Man) => clamp(FIELD.react - FIELD.reactPer * (m.fielding - 50), 0.2, 0.5)
 
 /** 공중 타구를 쫓는 실효 거리: 옆으로는 그대로, 뒤로는 멀리, 앞으로는 가깝게 센다 */
 export function chase(from: [number, number], to: [number, number]): number {
-  const fd = Math.hypot(from[0], from[1]) || 1, ux = from[0] / fd, uy = from[1] / fd
+  const fd = Math.sqrt(from[0] * from[0] + from[1] * from[1]) || 1, ux = from[0] / fd, uy = from[1] / fd
   const wx = to[0] - from[0], wy = to[1] - from[1], rad = wx * ux + wy * uy, lat = Math.abs(-wx * uy + wy * ux)
-  return Math.hypot(lat, rad * (rad > 0 ? FIELD.back : FIELD.fwd))
+  const r = rad * (rad > 0 ? FIELD.back : FIELD.fwd)
+  return Math.sqrt(lat * lat + r * r)
 }
 
-function airOut(m: Man, from: [number, number], ball: Ball, f: Flight, zone: Zone, wall: number): number {
+/** 공중 타구를 잡을 지점·시간과 배수(담장에 맞는 타구는 잡기 어렵다). 내야수 머리 위로 넘는 타구는 null */
+function airTarget(ball: Ball, f: Flight, zone: Zone, wall: number): { P: [number, number]; T: number; k: number } | null {
   const kind = KIND_OF[zone], infield = kind === 'in' || kind === 'ifgap' || kind === 'ifline'
   let d: number, T: number, k = 1
   if (infield) {
     if (f.range <= 165) { d = f.range; T = f.hang } else {
-      if (f.height(125) > FIELD.overHead) return FIELD.floor   // 내야수 머리 위로 넘어간다
+      if (f.height(125) > FIELD.overHead) return null   // 내야수 머리 위로 넘어간다
       d = 125; T = f.hang * (125 / f.range)
     }
   } else if (f.range >= wall) { d = wall; T = f.hang * (wall / f.range); k = FIELD.wallFactor }
   else { d = f.range; T = f.hang }
-  const margin = speedOf(m) * (T - reactOf(m)) + FIELD.reach - chase(from, xy(ball.sa, d))
-  return k * sig(margin / FIELD.sigma)
+  return { P: xy(ball.sa, d), T, k }
 }
+const airOut = (m: Man, from: [number, number], t: { P: [number, number]; T: number; k: number }): number =>
+  t.k * sig((speedOf(m) * (t.T - reactOf(m)) + FIELD.reach - chase(from, t.P)) / FIELD.sigma)
 
 /** 땅볼 처리: 야수가 공을 가로막는 지점(r)과 그때까지 공이 가는 시간(tBall), 닿을 확률(reach), 1루 아웃 확률(out) */
 export function groundPlay(m: Man, from: [number, number], ball: Ball, batterSpeed: number): { reach: number; r: number; P: [number, number]; tBall: number; out: number } {
@@ -96,12 +102,14 @@ export function outChance(ball: Ball, zone: Zone, men: Men, batterSpeed: number,
   if (zone === 'C') return null
   let best = 0
   const f = ball.la >= 8 ? (ball.flight0 ?? flightOf(ball.ev0 ?? ball.ev, ball.la, 1, 0)) : null
-  // 공중 타구는 가장 잘 닿는 야수가 잡는다(내야 뜬공을 외야수가 받는 일도 있다). 땅볼은 그 구역을 맡은 야수
-  const who = (f ? Object.keys(ALIGN) : ZONE_FIELDERS[zone]) as FieldPosition[]
-  for (const pos of who) {
-    if (pos === 'C') continue
-    const m = men[pos] ?? AVG_MAN, a = ALIGN[pos], from = xy(a.sa, a.d)
-    best = Math.max(best, f ? airOut(m, from, ball, f, zone, wall) : groundOut(m, from, ball, batterSpeed))
+  if (f) {
+    // 공중 타구는 가장 잘 닿는 야수가 잡는다(내야 뜬공을 외야수가 받는 일도 있다)
+    const t = airTarget(ball, f, zone, wall)
+    if (!t) return FIELD.floor
+    for (const pos of Object.keys(ALIGN_XY) as Exclude<FieldPosition, 'C'>[]) best = Math.max(best, airOut(men[pos] ?? AVG_MAN, ALIGN_XY[pos], t))
+  } else {
+    // 땅볼은 그 구역을 맡은 야수
+    for (const pos of ZONE_FIELDERS[zone]) { if (pos !== 'C') best = Math.max(best, groundOut(men[pos] ?? AVG_MAN, ALIGN_XY[pos], ball, batterSpeed)) }
   }
   return clamp(best, FIELD.floor, FIELD.cap)
 }

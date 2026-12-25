@@ -10,7 +10,7 @@ import { ruleDecisions } from '../../src/career/decisions'
 import { FA_POOL_MAX, MINOR_SALARY_K, MIN_SALARY_K, SERVICE_DAYS_PER_YEAR } from '../../src/career/rules'
 
 // FA 영입 단계만 떼어 구단별 연봉 총액 변화를 기록한다(같은 주의 트레이드가 비교를 흐리지 않게).
-const faLog: { teamId: string; before: number; after: number; budget: number }[] = []
+const faLog: { teamId: string; before: number; after: number; budget: number; final: boolean }[] = []
 vi.mock('../../src/career/gm-ai', async orig => {
   const m = await orig<typeof import('../../src/career/gm-ai')>()
   const mk = await import('../../src/career/market')
@@ -18,9 +18,9 @@ vi.mock('../../src/career/gm-ai', async orig => {
   return {
     ...m,
     runFreeAgency: (w: World, o?: { final?: boolean }) => {
-      const before = T.map(t => mk.payroll(w, t.id))
+      const before = T.map(t => mk.payroll(w, t.id)), budgets = T.map(t => mk.effectiveBudget(w, t.id))   // 예산은 영입 전에 본다(영입으로 전력이 바뀌면 예산 배수도 바뀐다)
       const r = m.runFreeAgency(w, o)
-      T.forEach((t, i) => faLog.push({ teamId: t.id, before: before[i], after: mk.payroll(w, t.id), budget: mk.effectiveBudget(w, t.id) }))
+      T.forEach((t, i) => faLog.push({ teamId: t.id, before: before[i], after: mk.payroll(w, t.id), budget: budgets[i], final: !!o?.final }))
       return r
     },
   }
@@ -63,7 +63,7 @@ test('계약·FA 세 시즌(내 선수 40인): 계약 부여, 풀 정리, 예산
       if (first && wk === 3) { const r = fromJson(toJson(w)); expect(r.ok).toBe(true); if (r.ok) { copy = r.world; copyWeeks = 0 } }
       await nextWeek(w, ruleDecisions)
       if (first && copy) { await nextWeek(copy, ruleDecisions); copyWeeks++ }
-      for (const l of faLog) if (l.after > l.before) expect(l.after).toBeLessThanOrEqual(l.budget + (w.cash?.[l.teamId] ?? 0)) // FA 영입으로 지출을 늘린 구단은 예산(트레이드로 받은 현금 포함) 안에서만(기존 초과분은 허용)
+      for (const l of faLog) if (l.after > l.before && !l.final) expect(l.after, JSON.stringify({ ...l, cash: w.cash?.[l.teamId], wk, y: w.year })).toBeLessThanOrEqual(l.budget + (w.cash?.[l.teamId] ?? 0)) // FA 영입으로 지출을 늘린 구단은 예산(트레이드로 받은 현금 포함) 안에서만(기존 초과분은 허용). 마지막 주의 마이너 흡수는 예산과 무관하게 일어나므로(설계) 그 주는 보지 않는다
       if (wk >= 3) expect(faLog.length).toBeGreaterThan(0)
       faLog.length = 0
       if (wk >= 2) expect(rosterProblems(w)).toEqual([])

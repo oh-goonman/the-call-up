@@ -9,7 +9,7 @@ import type { BattedBallType, FieldPosition, Quality } from '../types'
 import { KIND_OF, pickDir, pickZone, ZONE_FIELDERS, zoneMods, type Zone } from '../zones'
 import { fenceAt } from '../../data/parks-geometry'
 import { drawBall, type Ball } from './batted'
-import { ALIGN, AVG_MAN, AVG_MEN, chase, dist, FIELD, FT_PER_MPH, groundPlay, outChance, reactOf, sig, speedOf, xy, type Man, type Men } from './field'
+import { ALIGN, ALIGN_XY, AVG_MAN, AVG_MEN, chase, dist, FIELD, FT_PER_MPH, groundPlay, outChance, reactOf, sig, speedOf, xy, type Man, type Men } from './field'
 import { flightOf } from './flight'
 import { EXTRA_K_TABLE, GROUND_K_TABLE } from './tables'
 import { AVERAGE_DAY, canHomer, DEFAULT_PARK, isHomer } from './park'
@@ -57,7 +57,7 @@ export function retrieve(ball: Ball, zone: Zone, men: Men, wall: number): Retrie
   }
   let best: Retrieval = { t: 99, at: R, who: 'CF' }
   for (const pos of Object.keys(ALIGN) as Exclude<FieldPosition, 'C'>[]) {
-    const m = men[pos] ?? AVG_MAN, a = ALIGN[pos], arrive = reactOf(m) + chase(xy(a.sa, a.d), R) / speedOf(m)
+    const m = men[pos] ?? AVG_MAN, arrive = reactOf(m) + chase(ALIGN_XY[pos], R) / speedOf(m)
     const t = Math.max(tBall, arrive) + RUN.pick
     if (t < best.t) best = { t, at: R, who: pos }
   }
@@ -139,7 +139,7 @@ const release = (m: Man) => clamp(RUN.release - FIELD.throwPer * (m.fielding - 5
 
 /** 땅볼을 처리한 야수(at)의 병살 확률(정규화 전). 1루 주자가 2루에서 잡히고, 피벗이 1루에서 타자를 잡는다 */
 export function doublePlayRaw(ball: Ball, men: Men, at: Exclude<FieldPosition, 'C'>, batterSpeed: number, runnerSpeed: number): number {
-  const m = manOf(men, at), a = ALIGN[at], g = groundPlay(m, xy(a.sa, a.d), ball, batterSpeed)
+  const m = manOf(men, at), g = groundPlay(m, ALIGN_XY[at], ball, batterSpeed)
   const pivot = manOf(men, at === 'SS' ? '2B' : 'SS')
   const tAt2 = g.tBall + release(m) + dist(g.P, B2) / armSpeed(m)
   const force = (runTime(runnerSpeed, 1) - RUN.lead) - tAt2
@@ -150,7 +150,7 @@ export function doublePlayRaw(ball: Ball, men: Men, at: Exclude<FieldPosition, '
 }
 /** 땅볼 아웃 때 3루 주자가 홈으로(from 3), 2루 주자가 3루로(from 2) 가는 확률(정규화 전) */
 export function groundAdvanceRaw(ball: Ball, men: Men, at: Exclude<FieldPosition, 'C'>, runnerSpeed: number, from: 2 | 3): number {
-  const m = manOf(men, at), a = ALIGN[at], g = groundPlay(m, xy(a.sa, a.d), ball, 50)
+  const m = manOf(men, at), g = groundPlay(m, ALIGN_XY[at], ball, 50)
   const to = from === 3 ? HOME : B3, tBall = g.tBall + release(m) + dist(g.P, to) / armSpeed(m)
   const margin = tBall - (runTime(runnerSpeed, 1, RUN.tagAccel) - RUN.lead)
   return sig((margin - GROUND.advA) / GROUND.advS)

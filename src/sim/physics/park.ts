@@ -20,6 +20,12 @@ export const windAlong = (w: Weather, sa: number): number => (w.indoor ? 0 : w.w
 
 export const flightIn = (b: Ball, w: Weather, park: ParkGeometry): Flight => flightOf(b.ev, b.la, airOf(w, park), windAlong(w, b.sa))
 /** 담장을 넘어 홈런이 되는가 */
+/** 이미 계산한 비행으로 담장 판정 */
+export function homerOf(b: Ball, f: Flight, park: ParkGeometry): boolean {
+  if (b.la < 8) return false
+  const w = fenceAt(park, b.sa)
+  return clearsWall(f, w.dist, w.height)
+}
 export function isHomer(b: Ball, w: Weather, park: ParkGeometry): boolean {
   if (b.la < 8) return false
   const f = fenceAt(park, b.sa)
@@ -45,21 +51,30 @@ const PARK_RHO = PARK_LIST.map(p => Math.round(airDensityRatio(21, p.altitudeM) 
 const MIN_FENCE = Math.min(...PARK_LIST.flatMap(p => p.dist)) - 5
 const MAX_RHO = Math.min(...PARK_LIST.map(p => airDensityRatio(21, p.altitudeM))) - 0.01   // 공기가 가장 옅은 구장(가장 멀리 간다)
 /** 이 타구(실제 속도·발사각·좌우각)가 메이저 30개 구장 가운데 평균 날씨에서 담장을 넘는 비율. 타구의 질을 구장·날씨 운과 떼어 보는 기대 홈런이다 */
+/** 같은 타구값(속도·발사각은 1 단위, 좌우각은 3° 단위로 묶음)은 같은 기대 홈런이다. 한 번 계산하면 담아 둔다 */
+const XHR_CACHE = new Map<number, number>()
 export function expectedHr(b: Ball, zone: Zone): number {
   if (!canHomer(zone) || b.la < 8 || b.ev < 75) return 0
+  const ev = Math.round(b.ev), la = Math.round(b.la), sa = Math.round(b.sa / 3) * 3, key = (ev * 200 + la) * 100 + sa
+  const hit = XHR_CACHE.get(key)
+  if (hit !== undefined) return hit
+  let v = 0
   // 가장 짧은 담장보다 못 가는 타구는 어느 구장에서도 홈런이 아니다(30곳을 다 계산하지 않는다)
-  if (flightOf(b.ev, b.la, MAX_RHO, 0).range < MIN_FENCE) return 0
-  // 평균 날씨는 무풍이라 비행은 공기 밀도(구장 고도)에만 달렸다. 밀도가 같은 구장끼리 비행을 한 번만 계산한다
-  const flights = new Map<number, Flight>()
-  let n = 0
-  for (let i = 0; i < PARK_LIST.length; i++) {
-    const p = PARK_LIST[i], rho = PARK_RHO[i]
-    let f = flights.get(rho)
-    if (!f) flights.set(rho, f = flightOf(b.ev, b.la, rho, 0))
-    const wall = fenceAt(p, b.sa)
-    if (clearsWall(f, wall.dist, wall.height)) n++
+  if (flightOf(ev, la, MAX_RHO, 0).range >= MIN_FENCE) {
+    // 평균 날씨는 무풍이라 비행은 공기 밀도(구장 고도)에만 달렸다. 밀도가 같은 구장끼리 비행을 한 번만 계산한다
+    const flights = new Map<number, Flight>()
+    let n = 0
+    for (let i = 0; i < PARK_LIST.length; i++) {
+      const p = PARK_LIST[i], rho = PARK_RHO[i]
+      let f = flights.get(rho)
+      if (!f) flights.set(rho, f = flightOf(ev, la, rho, 0))
+      const wall = fenceAt(p, sa)
+      if (clearsWall(f, wall.dist, wall.height)) n++
+    }
+    v = n / PARK_LIST.length
   }
-  return n / PARK_LIST.length
+  XHR_CACHE.set(key, v)
+  return v
 }
 /** 기존 기대 결과 [홈런, 1루타, 2루타, 3루타]의 홈런을 기대 홈런으로 바꾸고 나머지는 홈런이 아닌 몫에 같은 비율로 나눈다 */
 export function withExpectedHr(x: [number, number, number, number], b: Ball, zone: Zone): [number, number, number, number] {
