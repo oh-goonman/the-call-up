@@ -16,7 +16,7 @@ const pct = (a: number, b: number): string => (b ? `${Math.round((a / b) * 100)}
 /** 표 머리글과 한 줄. 타자는 내 성적, 투수는 내가 허용한 성적이다 */
 export const lineHead = (role: Role): string[] => role === 'bat'
   ? ['타석', '타율', '출루율', '장타율', 'wOBA', '기대 타율', '기대 wOBA', '삼진%', '볼넷%', '홈런', '강타%']
-  : ['상대 타자', '피안타율', '피출루율', '피장타율', '피wOBA', '기대 피안타율', '기대 피wOBA', '삼진%', '볼넷%', '피홈런', '강타 허용%']
+  : ['상대 타자', '피안타율', '피출루율', '피장타율', '허용 wOBA', '기대 피안타율', '기대 허용 wOBA', '삼진%', '볼넷%', '피홈런', '강타 허용%']
 export function lineOf(a: ScoutAgg): string[] {
   return [String(a.pa), rate(a.h, a.ab), rate(a.h + a.bb + a.hbp, a.pa), rate(a.tb, a.ab), rate(a.w, a.pa), rate(a.xh, a.ab), rate(a.xw, a.pa), pct(a.k, a.pa), pct(a.bb, a.pa), String(a.hr), pct(a.hard, a.bip)]
 }
@@ -74,10 +74,10 @@ export const heatValue = (c: HeatCell, m: HeatMetric, total: number): number | n
 
 /** 복기: 경기 목록과 한 경기의 타석 */
 export const gameId = (r: Pick<ScoutRow, 'y' | 'd' | 'opp' | 'home'>): string => `${r.y}:${r.d}:${r.opp}:${r.home}`
-export function gamesOf(rows: ScoutRow[]): { id: string; label: string; n: number }[] {
+export function gamesOf(rows: ScoutRow[], role: Role = 'bat'): { id: string; label: string; n: number }[] {
   const m = new Map<string, { id: string; row: ScoutRow; n: number }>()
   for (const r of rows) { const id = gameId(r); const g = m.get(id) ?? m.set(id, { id, row: r, n: 0 }).get(id)!; g.n++ }
-  return [...m.values()].reverse().map(g => ({ id: g.id, n: g.n, label: `${g.row.y} ${g.row.d + 1}일째 · ${g.row.home ? '' : '@'}${teamLabel(g.row.opp)} (${g.n}타석)` }))
+  return [...m.values()].reverse().map(g => ({ id: g.id, n: g.n, label: `${g.row.y} ${g.row.d + 1}일째 · ${g.row.home ? '' : '@'}${teamLabel(g.row.opp)} (${role === 'pit' ? `상대 타자 ${g.n}명` : `${g.n}타석`})` }))
 }
 /** 타구 속도·각도. 물리 엔진 기록(bl)이 있으면 실제 값(비거리 포함), 예전 기록은 타구 질·종류에서 환산한 표시용 값(같은 타석은 늘 같은 값) */
 export function exitOf(r: ScoutRow, salt: number): string | null {

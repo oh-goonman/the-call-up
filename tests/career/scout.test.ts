@@ -15,6 +15,7 @@ test('집계: 타율·출루율·장타율·wOBA·기대 지표와 강타 비율
   const l = lineOf(a)
   expect(l[1]).toBe('.500'); expect(l[2]).toBe('.600'); expect(l[3]).toBe('1.250'); expect(l[10]).toBe('100%')
   expect(lineHead('bat')).toHaveLength(l.length); expect(lineHead('pit')).toHaveLength(l.length)
+  expect(lineHead('pit').slice(1, 7)).toEqual(['피안타율', '피출루율', '피장타율', '허용 wOBA', '기대 피안타율', '기대 허용 wOBA'])
 })
 
 test('기록: 경기 결과의 타석·투구가 한 줄로 합쳐지고, 3시즌이 지나면 집계로 접힌다', () => {
@@ -56,6 +57,7 @@ test('히트맵·구종 표·복기', () => {
   expect(heatValue(hm.cells[12], 'n', hm.total)).toBeCloseTo(7 / 11); expect(heatValue(hm.cells[20], 'whiff', hm.total)).toBeNull() // 표본 5 미만
   expect(heatValue(hm.cells[12], 'hit', hm.total)).toBe(0) // 안타는 슬라이더(칸 6)에서
   expect(gamesOf(rows)).toHaveLength(1)
+  expect(gamesOf(rows, 'pit')[0].label).toContain('상대 타자 8명')
   expect(exitOf(row({ o: 'OUT', q: 'barrel', bt: 'FB' }), 0)).toMatch(/^\d+ mph · [\d.]+°$/)
   expect(aggOf(rows).pa).toBe(8)
 })

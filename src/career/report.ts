@@ -99,14 +99,15 @@ export function consistency(games: GameAgg[], minPa = 2, rows?: ScoutRow[]): Con
 // ---------- 운 변동성 ----------
 export type LuckRow = { label: string; actual: number; expected: number; diff: number; unit: 'rate' | 'count' }
 /** 기대 대비 실제. 타자는 실제가 기대보다 낮으면 불운, 투수는 실제가 기대보다 높으면 불운(diff = 실제 − 기대) */
-export function luckRows(a: ScoutAgg): LuckRow[] {
+export function luckRows(a: ScoutAgg, role: Role = 'bat'): LuckRow[] {
   const rate = (label: string, actual: number, expected: number): LuckRow => ({ label, actual, expected, diff: actual - expected, unit: 'rate' })
+  const allowed = role === 'pit' ? '피' : ''
   return [
-    rate('타율', a.ab ? a.h / a.ab : 0, a.ab ? a.xh / a.ab : 0),
-    rate('장타율', a.ab ? a.tb / a.ab : 0, a.ab ? a.xtb / a.ab : 0),
-    rate('wOBA', wobaOf(a), xwobaOf(a)),
-    rate('인플레이 타구 타율(BABIP)', a.bn ? a.bh / a.bn : 0, a.bn ? a.xbh / a.bn : 0),
-    { label: '홈런', actual: a.hr, expected: a.xhr, diff: a.hr - a.xhr, unit: 'count' },
+    rate(role === 'pit' ? '피안타율' : '타율', a.ab ? a.h / a.ab : 0, a.ab ? a.xh / a.ab : 0),
+    rate(`${allowed}장타율`, a.ab ? a.tb / a.ab : 0, a.ab ? a.xtb / a.ab : 0),
+    rate(role === 'pit' ? '허용 wOBA' : 'wOBA', wobaOf(a), xwobaOf(a)),
+    rate(role === 'pit' ? '인플레이 피안타율(BABIP)' : '인플레이 타구 타율(BABIP)', a.bn ? a.bh / a.bn : 0, a.bn ? a.xbh / a.bn : 0),
+    { label: `${allowed}홈런`, actual: a.hr, expected: a.xhr, diff: a.hr - a.xhr, unit: 'count' },
   ]
 }
 

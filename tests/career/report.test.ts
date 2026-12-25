@@ -4,7 +4,7 @@ import { aggOf, recordScout, type ScoutRow } from '../../src/career/scout'
 import { groupBy } from '../../src/career/scout-view'
 import { emptyStat } from '../../src/career/world'
 import type { GameResult } from '../../src/sim/game'
-import { newWorld } from './fixtures'
+import { newWorld, pitcherInput } from './fixtures'
 
 const row = (o: Partial<ScoutRow> & { o: string }): ScoutRow => ({ y: 2027, d: 10, lv: 'MLB', opp: 'NYY', park: 'NYY', home: 0, who: 'x', hand: 'R', inn: 3, outs: 1, risp: 0, on: 0, rbi: 0, p: [], ...o })
 
@@ -67,6 +67,9 @@ test('운 변동성 표', () => {
   const t = luckRows(aggOf(rows)), by = Object.fromEntries(t.map(x => [x.label, x]))
   expect(by['홈런'].actual).toBe(1); expect(by['홈런'].expected).toBeCloseTo(0.7)
   expect(by['타율'].actual).toBeCloseTo(1 / 3); expect(by['wOBA'].expected).toBeGreaterThan(0)
+  const pitcher = luckRows(aggOf(rows), 'pit')
+  expect(pitcher.map(x => x.label)).toEqual(['피안타율', '피장타율', '허용 wOBA', '인플레이 피안타율(BABIP)', '피홈런'])
+  expect(pitcher[0].actual).toBe(by['타율'].actual)
 })
 
 test('상대적 경쟁력: 리그 평균·같은 포지션 평균과 백분위', () => {
@@ -86,6 +89,23 @@ test('상대적 경쟁력: 리그 평균·같은 포지션 평균과 백분위',
   const k = c.rows.find(r => r.label === '삼진%')!
   expect(k.pctLeague).toBeGreaterThan(90) // 삼진은 적을수록 좋다
   expect(c.rows.every(r => r.pctLeague >= 0 && r.pctLeague <= 100 && r.n > 10)).toBe(true)
+})
+
+test('투수 경쟁력은 현재 레벨의 피안타율만 비교한다', () => {
+  const w = newWorld(1, pitcherInput), me = w.me.playerId, level = w.me.level
+  for (const ids of Object.entries(w.clubs).filter(([k]) => k.endsWith(':' + level)).map(([, ids]) => ids)) for (const id of ids) {
+    if (w.players[id].position !== 'P') continue
+    const s = w.stats[id] = emptyStat()
+    s.g = 20; s.pitch.bf = 120; s.pitch.outs = 90; s.pitch.h = 30
+  }
+  const s = w.stats[me] = emptyStat()
+  s.g = 30; s.pitch.bf = 210; s.pitch.outs = 160; s.pitch.h = 92
+  w.played = { [me]: level }
+  w.left = { [me]: { MLB: { ...emptyStat(), g: 10, pitch: { ...emptyStat().pitch, bf: 90, outs: 70, h: 80 } } } }
+  const row = competitiveness(w)!.rows.find(r => r.label === '피안타율')!
+  expect(row.value).toBeCloseTo(12 / 120)
+  expect(row.league).toBeGreaterThan(row.value)
+  expect(row.pctLeague).toBeGreaterThan(80)
 })
 
 test('투구 단위 지표: 스윙·컨택·헛스윙, 구종·구속 구간별 표, 타구 유형·방향', async () => {
