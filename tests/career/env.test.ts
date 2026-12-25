@@ -27,8 +27,8 @@ test('구장 환경: 30개 구단 모두 있고 평균이 1이다', () => {
     expect(mean).toBeCloseTo(1, 1)
   }
 })
-test('구장은 메이저에만 적용된다', () => {
-  expect(envFor(1, 2027, 'MLB', 'COL').hit).toBeGreaterThan(envFor(1, 2027, 'MLB', 'SEA').hit)
+test('구장 효과는 환경 배수로 곱하지 않는다(물리 엔진이 구장 윤곽으로 계산)', () => {
+  expect(envFor(1, 2027, 'MLB', 'COL')).toEqual(envFor(1, 2027, 'MLB', 'SEA'))
   expect(envFor(1, 2027, 'AA', 'COL')).toEqual(envFor(1, 2027, 'AA', 'SEA'))
 })
 test('마이너로 갈수록 홈런이 줄고 도루가 늘어난다', () => {

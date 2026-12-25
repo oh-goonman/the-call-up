@@ -111,10 +111,8 @@ describe('환경 연결(M6)', () => {
       expect(Math.abs(r - m) / m).toBeLessThan(0.1)
     }
   })
-  it('물리 엔진에서는 구장 환경의 홈런 배수를 빼고 안타·장타 배수만 남긴다', async () => {
+  it('구장 환경 배수는 쓰지 않는다(홈런·장타·안타 모두 구장 윤곽 물리)', async () => {
     const { envFor } = await import('../../src/career/env')
-    expect(envFor(1, 2027, 'MLB', 'COL').hr).toBe(envFor(1, 2027, 'MLB', 'SF').hr)
-    expect(envFor(1, 2027, 'MLB', 'COL').hit).toBeGreaterThan(envFor(1, 2027, 'MLB', 'SF').hit * 0.99)
-    expect(envFor(1, 2027, 'MLB', 'COL').hit).not.toBe(envFor(1, 2027, 'MLB', 'MIL').hit)
+    expect(envFor(1, 2027, 'MLB', 'COL')).toEqual(envFor(1, 2027, 'MLB', 'SF'))
   })
 })
