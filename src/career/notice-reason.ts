@@ -40,7 +40,8 @@ export function campReason(world: World): string {
   const facts: Fact[] = []
   const inForty = world.forty[me.teamId].includes(me.playerId)
   facts.push({ key: 'option', text: inForty ? '40인 명단에 들어 있습니다.' : '40인 명단에는 들지 않았습니다.', side: inForty ? 'up' : 'down' })
-  const last = lineSummary(world.lastStats?.[me.playerId], isP)
+  const rows = world.recentYears?.find(a => a.year === world.year - 1)?.lines[me.playerId]
+  const last = lineSummary(rows?.find(r => r.level === me.level)?.stat ?? rows?.at(-1)?.stat ?? world.lastStats?.[me.playerId], isP)
   if (last) facts.push({ key: 'season', text: `지난 시즌 ${last.text}입니다.`, side: toneSide(last.tone) })
   const rival = isP ? null : majorRival(world)
   if (rival) facts.push({ key: 'spot', text: `같은 자리의 메이저 선수는 ${rival.name}입니다.`, side: 'stay' })

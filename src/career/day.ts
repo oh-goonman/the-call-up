@@ -191,7 +191,7 @@ export function playScheduledGame(world: World, g: ScheduledGame, day: number, o
     running: g.level === 'MLB' ? undefined : { speed: LEVEL_MEAN[g.level] }, env: envFor(world.seed, world.year, g.level, g.home), ...physicsFor(g.level, g.home), innings: g.resume?.innings ?? o.innings,
     stopAfter: o.stopAfter, resume: g.resume, boost: boostOf(world, g, o.postseason), hurt: inGameHurt(world, day, rng.getState()),
     pitchLogFor: world.me.playerId }, rng)
-  recordPitches(world, result.pitchLog); recordPa(world, result.paLog); recordScout(world, result, { home: g.home, away: g.away, level: g.level, weather })
+  recordPitches(world, result.pitchLog); recordPa(world, result.paLog, g.level); recordScout(world, result, { home: g.home, away: g.away, level: g.level, weather })
 
   const starters = new Set([...home.lineup, ...away.lineup].map(s => s.player.id).concat(home.startingPitcher.id, away.startingPitcher.id))
   // 오프너는 선발 자리에서 던졌어도 구원으로 쉰다(선발 등판 간격을 두지 않는다)

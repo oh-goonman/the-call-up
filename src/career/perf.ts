@@ -278,15 +278,23 @@ export function capPraise(world: World, say: () => void): void {
 
 /** AI에게 보내는 올 시즌 성적표: 기본 기록과 세부 지표. 기록이 없으면 빈 객체 */
 export function statSheet(world: World, id: string): Record<string, string | number> {
-  const levels = levelStats(world, id)
-  const s = levels.length ? levels.find(x => x.level === world.me.level)?.stat : world.stats[id]
-  if (!s || !s.g) return {}
-  const isP = world.players[id].position === 'P', b = s.bat, p = s.pitch
+  const level = id === world.me.playerId ? world.me.level : levelOf(world, id)
+  const s = statAt(world, id, level), isP = world.players[id].position === 'P'
+  const previous: Record<string, string> = {}
+  if (!s || sample(isP, s) < minSample(isP)) {
+    const levels = levelStats(world, id)
+    const last = world.played?.[id] !== level ? world.played?.[id] : undefined
+    const prior = last ?? Object.keys(world.left?.[id] ?? {}).at(-1) ?? levels.filter(r => r.level !== level).at(-1)?.level
+    const line = levels.find(r => r.level === prior)?.stat
+    if (line?.g) previous.previous = prior + ' ' + (lineSummary(line, isP)?.text ?? line.g + '경기')
+  }
+  if (!s?.g) return previous
+  const b = s.bat, p = s.pitch
   const basic: [string, string | number][] = isP
     ? [['G', s.g], ['GS', s.gs], ['W', p.w], ['L', p.l], ['SV', p.sv], ['HLD', p.hld], ['IP', Math.round(p.outs / 3 * 10) / 10], ['ERA', p.outs ? era(p).toFixed(2) : '-'],
       ['SO', p.k], ['BB', p.bb], ['HR', p.hr]]
     : [['G', s.g], ['PA', b.pa], ['AVG', b.ab ? (b.h / b.ab).toFixed(3) : '-'], ['OPS', b.ab ? ((b.h + b.bb + b.hbp) / (b.ab + b.bb + b.hbp + b.sf) + totalBases(b) / b.ab).toFixed(3) : '-'], ['HR', b.hr], ['RBI', b.rbi], ['SB', b.sb], ['BB', b.bb], ['SO', b.k]]
-  return Object.fromEntries([...basic, ...metricSheet(s, isP, baseOf(world, levelOf(world, id)))])
+  return { ...Object.fromEntries([...basic, ...metricSheet(s, isP, baseOf(world, level))]), ...previous }
 }
 
 /** 지금 클럽의 최근 기록을 한 줄로: 보여 줄 문장과 좋고 나쁨(−1·0·1). 기록이 모자라면 null */
@@ -303,8 +311,12 @@ export function recentFacts(world: World): { text: string; tone: -1 | 0 | 1 } | 
 /** 올 시즌 이 레벨의 기록을 한 줄로 */
 export function seasonFacts(world: World): { text: string; tone: -1 | 0 | 1 } | null {
   const id = world.me.playerId, isP = world.players[id].position === 'P', sheet = statSheet(world, id)
-  const score = seasonScore(world, id, world.me.level), stat = world.stats[id]
-  if (!sheet.G || !stat || sample(isP, stat) < minSample(isP)) return null
+  const score = seasonScore(world, id, world.me.level), stat = statAt(world, id, world.me.level)
+  if (!sheet.G || !stat || sample(isP, stat) < minSample(isP)) {
+    if (!sheet.previous) return null
+    const here = stat?.g ? '지금 레벨에서 ' + stat.g + '경기에 나왔습니다. ' : ''
+    return { text: here + '직전 레벨은 ' + sheet.previous + '입니다.', tone: 0 }
+  }
   const tone = score >= 0.7 ? 1 : score <= -0.7 ? -1 : 0
   return { text: isP ? `올 시즌 ${sheet.G}경기 평균자책점 ${sheet.ERA}입니다.` : `올 시즌 ${sheet.G}경기 타율 ${String(sheet.AVG).replace(/^0\./, '.')}, OPS ${String(sheet.OPS).replace(/^0\./, '.')}입니다.`, tone }
 }

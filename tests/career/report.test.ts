@@ -71,9 +71,9 @@ test('운 변동성 표', () => {
 
 test('상대적 경쟁력: 리그 평균·같은 포지션 평균과 백분위', () => {
   const w = newWorld(1), me = w.me.playerId
-  const mlb = Object.entries(w.clubs).filter(([k]) => k.endsWith(':MLB')).flatMap(([, ids]) => ids)
+  const sameLevel = Object.entries(w.clubs).filter(([k]) => k.endsWith(':' + w.me.level)).flatMap(([, ids]) => ids)
   let i = 0
-  for (const id of mlb) {
+  for (const id of sameLevel) {
     if (w.players[id].position === 'P') continue
     const s = (w.stats[id] ??= emptyStat()); s.bat.pa = 400; s.bat.ab = 360; s.bat.h = 80 + (i % 40); s.bat.hr = i % 20; s.bat.bb = 30; s.bat.k = 80 + (i % 30); i++
   }
@@ -108,8 +108,8 @@ test('투구 단위 지표: 스윙·컨택·헛스윙, 구종·구속 구간별 
 test('비교 줄과 수비·주루 줄', async () => {
   const { baselineLine, fieldingRows, runningRow } = await import('../../src/career/report')
   const w = newWorld(1), me = w.me.playerId
-  const mlb = Object.entries(w.clubs).filter(([k]) => k.endsWith(':MLB')).flatMap(([, ids]) => ids).filter(id => w.players[id].position !== 'P')
-  for (const id of mlb) { const s = (w.stats[id] ??= emptyStat()); s.bat.pa = 100; s.bat.ab = 90; s.bat.h = 25; s.bat.hr = 3; s.bat.bb = 8; s.bat.k = 20 }
+  const sameLevel = Object.entries(w.clubs).filter(([k]) => k.endsWith(':' + w.me.level)).flatMap(([, ids]) => ids).filter(id => w.players[id].position !== 'P')
+  for (const id of sameLevel) { const s = (w.stats[id] ??= emptyStat()); s.bat.pa = 100; s.bat.ab = 90; s.bat.h = 25; s.bat.hr = 3; s.bat.bb = 8; s.bat.k = 20 }
   const league = baselineLine(w, 'league')!
   expect(league[1]).toBe('.278'); expect(league[7]).toBe('20%'); expect(baselineLine(w, 'team')![0]).toMatch(/명$/)
   const st = (w.stats[me] ??= emptyStat())

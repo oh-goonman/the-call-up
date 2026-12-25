@@ -1,4 +1,6 @@
-import { futureBonus, trend, evalBonus, levelPerfBonus, moveBonus, statSheet, trustBonus } from '../../src/career/perf'
+import { enterLevel } from '../../src/career/level-stats'
+import { expectedQuality, luckGap } from '../../src/career/slump'
+import { seasonFacts, futureBonus, trend, evalBonus, levelPerfBonus, moveBonus, statSheet, trustBonus } from '../../src/career/perf'
 import { emptyStat, type World } from '../../src/career/world'
 import type { Level } from '../../src/data/teams'
 import { newWorld, pitcherInput, playedLog } from './fixtures'
@@ -49,4 +51,20 @@ test('다년 평가는 연도와 표본으로 가중하고 충분한 두 시즌�
   w.history[id] = [[2026, level, 100, 2], [2025, level, 100, 2]]
   expect(trend(w, id).spread).toBe(0)
   expect(futureBonus(w, id)).toBeGreaterThan(2)
+})
+
+test('승격 직후 성적표는 직전 레벨을 분리하고 기대 성적만 평균 비율로 환산한다', () => {
+  const w = newWorld(1), id = w.me.playerId
+  w.me.level = 'MLB'
+  enterLevel(w, id, 'AAA')
+  w.stats[id] = { ...emptyStat(), g: 60, bat: bat(200, 60) }
+  enterLevel(w, id, 'MLB')
+  w.stats[id].g++
+  w.stats[id].bat.pa += 4
+  expect(statSheet(w, id).PA).toBe(4)
+  expect(seasonFacts(w)?.text).toContain('AAA 60경기')
+  w.lg = { MLB: { woba: 0.3, era: 4, fipc: 3 }, AAA: { woba: 0.4, era: 5, fipc: 3 } }
+  w.me.xlog = Array.from({ length: 40 }, () => ({ level: 'AAA', o: 'OUT', x: [0, 0.5, 0, 0], risp: false, on: 0, rbi: 0 }))
+  expect(luckGap(w)?.g).toBeCloseTo(0.33)
+  expect(expectedQuality(w)?.q).toBeCloseTo(0.03)
 })

@@ -1,3 +1,6 @@
+import { levelStats, statAt, trend } from './perf'
+import { DEFAULT_BASE, era, statScore, woba } from './metrics'
+import { sumSeasons } from './world'
 import { mean } from '../util'
 import { POSITION_KO } from './rules'
 import { aggOf, W, type ScoutAgg, type ScoutRow } from './scout'
@@ -110,7 +113,6 @@ export function luckRows(a: ScoutAgg): LuckRow[] {
 // ---------- 상대적 경쟁력 ----------
 type Compare = { label: string; value: number; league: number; team: number; pos: number; pctLeague: number; pctPos: number; better: 'high' | 'low'; n: number }
 type Metric = { label: string; better: 'high' | 'low'; of: (s: StatLine) => number | null }
-const woba = (b: StatLine['bat']): number => { const s = b.h - b.d - b.t - b.hr; return b.pa ? (0.69 * b.bb + 0.72 * b.hbp + 0.88 * s + 1.25 * b.d + 1.58 * b.t + 2.04 * b.hr) / b.pa : 0 }
 const BAT: Metric[] = [
   { label: 'wOBA', better: 'high', of: s => woba(s.bat) },
   { label: '출루율', better: 'high', of: s => (s.bat.pa ? (s.bat.h + s.bat.bb + s.bat.hbp) / s.bat.pa : 0) },
@@ -126,22 +128,52 @@ const PIT: Metric[] = [
   { label: '피안타율', better: 'low', of: s => { const ab = s.pitch.bf - s.pitch.bb - s.pitch.hbp; return ab > 0 ? s.pitch.h / ab : 0 } },
   { label: '피출루율', better: 'low', of: s => (s.pitch.bf ? (s.pitch.h + s.pitch.bb + s.pitch.hbp) / s.pitch.bf : 0) },
 ]
-/** 내 성적과 리그·팀·같은 포지션(투수는 선발·구원) 평균, 백분위. 메이저 구단 선수 가운데 타석(타자 상대)이 많은 쪽 40% 이상(투수는 25%)만 모집단 */
+// 비시즌의 소속이 달라져도 마지막으로 뛴 레벨에서 비교한다.
+export const reportLevel = (w: World) => w.phase === 'offseason' ? w.played?.[w.me.playerId] ?? w.me.level : w.me.level
+
+function comparison(w: World) {
+  const level = reportLevel(w), clubs = Object.entries(w.clubs).filter(([k]) => k.endsWith(':' + level))
+  const stats: Record<string, StatLine> = {}
+  for (const id of [...clubs.flatMap(([, ids]) => ids), w.me.playerId]) {
+    const line = statAt(w, id, level)
+    if (line) stats[id] = line
+  }
+  return { clubs, stats }
+}
+
+/** 올해와 과거 기록을 레벨별로 정리한다. 작은 저장에서는 내 구단별 기록이 원본이다. */
+export function recentSeasons(w: World) {
+  const id = w.me.playerId, pitcher = w.players[id].position === 'P'
+  const rows = [w.year, w.year - 1, w.year - 2, w.year - 3].flatMap(year => {
+    const a = w.recentYears?.find(x => x.year === year)
+    const splits = (w.me.splits ?? []).filter(s => s.year === year)
+    const old = splits.length ? splits : w.me.seasons.filter(s => s.year === year)
+    const lines = year === w.year ? levelStats(w, id) : a?.lines[id] ?? [...new Set(old.map(s => s.level))].map(level => ({ level, stat: sumSeasons(old.filter(s => s.level === level)) }))
+    return lines.map(({ level, stat }) => {
+      const base = (year === w.year ? w.lg : a?.lg ?? w.lgPast?.[year])?.[level] ?? DEFAULT_BASE
+      const n = pitcher ? stat.pitch.outs : stat.bat.pa
+      return { year, level, n, value: pitcher ? era(stat.pitch) : woba(stat.bat), mean: pitcher ? base.era : base.woba, score: n ? statScore(stat, pitcher, base) : null }
+    }).filter(r => r.n)
+  })
+  return { rows, pitcher, ...trend(w, id, reportLevel(w)) }
+}
+
+/** 같은 레벨에서 가장 많이 뛴 선수 대비 타자 40%·투수 25% 이상인 선수와 비교한다. */
 export function competitiveness(world: World): { role: Role; group: string; rows: Compare[] } | null {
-  const me = world.me.playerId, mine = world.stats[me], role = roleOf(world), isP = role === 'pit'
-  if (!mine) return null
-  const mlb = Object.entries(world.clubs).filter(([k]) => k.endsWith(':MLB'))
+  const { clubs, stats } = comparison(world)
+  const me = world.me.playerId, mine = stats[me], role = roleOf(world), isP = role === 'pit'
+  if (!mine || !(isP ? mine.pitch.bf : mine.bat.pa)) return null
   const volume = (s: StatLine) => (isP ? s.pitch.bf : s.bat.pa)
-  const pool = mlb.flatMap(([k, ids]) => ids.map(id => ({ id, team: k.split(':')[0] }))).filter(x => (world.players[x.id].position === 'P') === isP && world.stats[x.id])
-  const top = Math.max(1, ...pool.map(x => volume(world.stats[x.id])))
-  const qualified = pool.filter(x => volume(world.stats[x.id]) >= top * (isP ? 0.25 : 0.4))
+  const pool = clubs.flatMap(([k, ids]) => ids.map(id => ({ id, team: k.split(':')[0] }))).filter(x => (world.players[x.id].position === 'P') === isP && stats[x.id])
+  const top = Math.max(1, ...pool.map(x => volume(stats[x.id])))
+  const qualified = pool.filter(x => volume(stats[x.id]) >= top * (isP ? 0.25 : 0.4))
   const sp = (s: StatLine) => s.gs > 0 && s.gs >= s.g * 0.5
-  const posOf = (id: string) => (isP ? (sp(world.stats[id]) ? 'SP' : 'RP') : world.players[id].position)
+  const posOf = (id: string) => (isP ? (sp(stats[id]) ? 'SP' : 'RP') : world.players[id].position)
   const myGroup = posOf(me), peers = qualified.filter(x => posOf(x.id) === myGroup), myTeam = qualified.filter(x => x.team === world.me.teamId)
   const rows = (isP ? PIT : BAT).map((m): Compare => {
-    const value = m.of(mine) ?? 0, all = qualified.map(x => m.of(world.stats[x.id]) ?? 0), pr = peers.map(x => m.of(world.stats[x.id]) ?? 0)
+    const value = m.of(mine) ?? 0, all = qualified.map(x => m.of(stats[x.id]) ?? 0), pr = peers.map(x => m.of(stats[x.id]) ?? 0)
     const pct = (v: number[]) => (v.length ? (v.filter(x => (m.better === 'high' ? x < value : x > value)).length / v.length) * 100 : 0)
-    return { label: m.label, value, league: mean(all), team: mean(myTeam.map(x => m.of(world.stats[x.id]) ?? 0)), pos: mean(pr), pctLeague: pct(all), pctPos: pct(pr), better: m.better, n: all.length }
+    return { label: m.label, value, league: mean(all), team: mean(myTeam.map(x => m.of(stats[x.id]) ?? 0)), pos: mean(pr), pctLeague: pct(all), pctPos: pct(pr), better: m.better, n: all.length }
   })
   return { role, group: isP ? myGroup : world.players[me].position, rows }
 }
@@ -186,32 +218,33 @@ export function pitchGroups(rows: ScoutRow[], by: 'type' | 'speed', label: (t: n
 /** 비교 줄: 시즌 기록 합계로 만든 평균(필터와 무관). 열 순서는 scout-view의 lineHead와 같다 */
 export function baselineLine(world: World, who: 'league' | 'team' | 'pos'): string[] | null {
   const me = world.me.playerId, isP = roleOf(world) === 'pit'
-  const myPos = world.players[me].position, mySp = (world.stats[me]?.gs ?? 0) > 0 && (world.stats[me]?.gs ?? 0) >= (world.stats[me]?.g ?? 1) * 0.5
-  const ids = Object.entries(world.clubs).filter(([k]) => k.endsWith(':MLB') && (who !== 'team' || k.startsWith(`${world.me.teamId}:`))).flatMap(([, v]) => v)
-    .filter(id => id !== me && (world.players[id].position === 'P') === isP && world.stats[id])
-    .filter(id => who !== 'pos' || (isP ? ((world.stats[id].gs > 0 && world.stats[id].gs >= world.stats[id].g * 0.5) === mySp) : world.players[id].position === myPos))
+  const { clubs, stats } = comparison(world)
+  const myPos = world.players[me].position, mySp = (stats[me]?.gs ?? 0) > 0 && (stats[me]?.gs ?? 0) >= (stats[me]?.g ?? 1) * 0.5
+  const ids = clubs.filter(([k]) => (who !== 'team' || k.startsWith(`${world.me.teamId}:`))).flatMap(([, v]) => v)
+    .filter(id => id !== me && (world.players[id].position === 'P') === isP && stats[id])
+    .filter(id => who !== 'pos' || (isP ? ((stats[id].gs > 0 && stats[id].gs >= stats[id].g * 0.5) === mySp) : world.players[id].position === myPos))
   if (!ids.length) return null
   const pct = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)}%` : '-'), rate = (a: number, b: number) => (b ? (a / b).toFixed(3).replace(/^0/, '') : '-')
   if (!isP) {
     const t = { pa: 0, ab: 0, h: 0, d: 0, tt: 0, hr: 0, bb: 0, hbp: 0, k: 0 }
-    for (const id of ids) { const b = world.stats[id].bat; t.pa += b.pa; t.ab += b.ab; t.h += b.h; t.d += b.d; t.tt += b.t; t.hr += b.hr; t.bb += b.bb; t.hbp += b.hbp; t.k += b.k }
+    for (const id of ids) { const b = stats[id].bat; t.pa += b.pa; t.ab += b.ab; t.h += b.h; t.d += b.d; t.tt += b.t; t.hr += b.hr; t.bb += b.bb; t.hbp += b.hbp; t.k += b.k }
     const s = t.h - t.d - t.tt - t.hr, tb = s + 2 * t.d + 3 * t.tt + 4 * t.hr, w = 0.69 * t.bb + 0.72 * t.hbp + 0.88 * s + 1.25 * t.d + 1.58 * t.tt + 2.04 * t.hr
     return [`${ids.length}명`, rate(t.h, t.ab), rate(t.h + t.bb + t.hbp, t.pa), rate(tb, t.ab), rate(w, t.pa), '-', '-', pct(t.k, t.pa), pct(t.bb, t.pa), `${(t.hr / ids.length).toFixed(0)}/인`, '-']
   }
   const t = { bf: 0, h: 0, hr: 0, bb: 0, hbp: 0, k: 0 }
-  for (const id of ids) { const p = world.stats[id].pitch; t.bf += p.bf; t.h += p.h; t.hr += p.hr; t.bb += p.bb; t.hbp += p.hbp; t.k += p.k }
+  for (const id of ids) { const p = stats[id].pitch; t.bf += p.bf; t.h += p.h; t.hr += p.hr; t.bb += p.bb; t.hbp += p.hbp; t.k += p.k }
   return [`${ids.length}명`, rate(t.h, t.bf - t.bb - t.hbp), rate(t.h + t.bb + t.hbp, t.bf), '-', '-', '-', '-', pct(t.k, t.bf), pct(t.bb, t.bf), `${(t.hr / ids.length).toFixed(0)}/인`, '-']
 }
 
 /** 수비 기록 줄(올 시즌, 포지션별): 기회, 아웃, 처리율, 실책, 기대 아웃, 기대 대비, 풋아웃, 보살 */
 export function fieldingRows(world: World): (string | number)[][] {
-  const fld = world.stats[world.me.playerId]?.fld ?? {}
+  const fld = statAt(world, world.me.playerId, reportLevel(world))?.fld ?? {}
   return Object.entries(fld).filter(([, l]) => l.opp + l.po + l.a > 0).sort((a, b) => b[1].opp - a[1].opp).map(([pos, l]) => [
     POSITION_KO[pos as keyof typeof POSITION_KO] ?? pos, l.opp, l.out, l.opp ? `${Math.round((l.out / l.opp) * 100)}%` : '-', l.e, l.xo.toFixed(1), `${l.out - l.xo >= 0 ? '+' : ''}${(l.out - l.xo).toFixed(1)}`, l.po, l.a])
 }
 /** 주루 줄(올 시즌): 도루, 도루 실패, 성공률, 추가 진루 기회·성공·성공률, 진루사 */
 export function runningRow(world: World): (string | number)[] | null {
-  const b = world.stats[world.me.playerId]?.bat
+  const b = statAt(world, world.me.playerId, reportLevel(world))?.bat
   if (!b || b.sb + b.cs + (b.xbo ?? 0) === 0) return null
   return [b.sb, b.cs, b.sb + b.cs ? `${Math.round((b.sb / (b.sb + b.cs)) * 100)}%` : '-', b.xbo ?? 0, b.xb ?? 0, b.xbo ? `${Math.round(((b.xb ?? 0) / b.xbo) * 100)}%` : '-', b.oob ?? 0]
 }

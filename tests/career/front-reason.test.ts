@@ -26,7 +26,7 @@ test('최근·시즌 기록 문장: 타자는 타율, 투수는 평균자책점.
   expect(recentFacts(w)).toBeNull()
   playedLog(w, 25, { bat: { ...emptyStat().bat, pa: 4, ab: 4, h: 2 } })
   const r = recentFacts(w)!
-  expect(r.text).toMatch(/^최근 100타석 타율 \.500\(/); expect(r.tone).toBe(1)
+  expect(r.text).toMatch(/^최근 40타석 타율 \.500\(/); expect(r.tone).toBe(1)
   const p = newWorld(1, pitcherInput)
   expect(seasonFacts(p)).toBeNull()
   playedLog(p, 12, { pitch: { ...emptyStat().pitch, outs: 9, bf: 12, h: 8, r: 6, er: 6 } as never })
@@ -62,7 +62,7 @@ test('시즌 평가·올스타·캠프 명단의 근거도 같은 틀이다', ()
   playedLog(w, 25, { bat: { ...emptyStat().bat, pa: 4, ab: 4, h: 2 } })
   w.stats[w.me.playerId] = { ...emptyStat(), g: 70, bat: { ...emptyStat().bat, pa: 280, ab: 250, h: 80, bb: 25, d: 15, hr: 10 } }
   const mid = reviewReason(w, 'mid', 2)
-  expect(mid).toMatch(/^최근 100타석 타율 \.500/); expect(mid).toContain('올 시즌 70경기 타율 .320')
+  expect(mid).toMatch(/^최근 40타석 타율 \.500/); expect(mid).toContain('올 시즌 70경기 타율 .320')
   expect(mid).not.toMatch(BAD)
   expect(reviewReason(w, 'end', 0)).not.toContain('최근')   // 종료 평가는 시즌 전체만 본다
   const star = allStarReason(w)

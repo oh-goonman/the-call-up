@@ -1,3 +1,5 @@
+import type { Level } from '../data/teams'
+import { DEFAULT_BASE } from './metrics'
 import { clamp01 } from '../util'
 import type { PaLogEntry } from '../sim/game'
 import { repertoireOf, type PitchType } from '../sim/repertoire'
@@ -8,17 +10,17 @@ import type { Pending } from './talks'
 import type { World } from './world'
 
 /** 내 선수가 관련된 타석의 결과와 기대 결과(최근 것만 남긴다) */
-export type XRec = { o: string; x?: [number, number, number, number]; risp: boolean; on: number; rbi: number }
+export type XRec = { level?: Level; o: string; x?: [number, number, number, number]; risp: boolean; on: number; rbi: number }
 const XLOG = 150
 /** wOBA 가중치: 볼넷·사구·1·2·3루타·홈런. 삼진과 아웃은 0 */
 const W: Record<string, number> = { BB: 0.69, HBP: 0.72, '1B': 0.88, '2B': 1.25, '3B': 1.58, HR: 2.04 }
 const WX = [2.04, 0.88, 1.25, 1.58] // x의 순서: 홈런, 1루타, 2루타, 3루타
 
-export function recordPa(world: World, log: PaLogEntry[] | undefined): void {
+export function recordPa(world: World, log: PaLogEntry[] | undefined, level = world.me.level): void {
   if (!log?.length) return
   const me = world.me.playerId, mine = log.filter(e => e.batterId === me || e.pitcherId === me)
   if (!mine.length) return
-  world.me.xlog = [...(world.me.xlog ?? []), ...mine.map(({ o, x, risp, on, rbi }) => ({ o, ...(x && { x }), risp, on, rbi }))].slice(-XLOG)
+  world.me.xlog = [...(world.me.xlog ?? []), ...mine.map(({ o, x, risp, on, rbi }) => ({ level, o, ...(x && { x }), risp, on, rbi }))].slice(-XLOG)
 }
 
 /** 해마다 새로 시작한다 */
@@ -29,21 +31,29 @@ const expectedW = (r: XRec) => (r.x ? r.x.reduce((a, p, i) => a + p * WX[i], 0) 
 const bases = (o: string) => ({ '1B': 1, '2B': 2, '3B': 3, HR: 4 } as Record<string, number>)[o] ?? 0
 const isHit = (o: string) => bases(o) > 0
 
-/** 최근 구간에서 기대보다 결과가 얼마나 나빴나(타석당 wOBA 값, +면 불운·−면 행운)와 표본 신뢰도. 인플레이 타구가 8개 미만이면 null */
-export function luckGap(world: World): { g: number; rel: number } | null {
-  const log = world.me.xlog ?? [], pitcher = world.players[world.me.playerId].position === 'P'
-  const recent = log.slice(-(pitcher ? 25 : 40)), bip = recent.filter(r => r.x)
-  if (bip.length < 8) return null
-  const aw = recent.reduce((a, r) => a + actualW(r), 0), xw = recent.reduce((a, r) => a + expectedW(r), 0)
-  return { g: (pitcher ? -1 : 1) * (xw - aw) / recent.length, rel: bip.length / (bip.length + 20) }
+function recentQuality(w: World) {
+  const pitcher = w.players[w.me.playerId].position === 'P', level = w.me.level
+  const mean = (l: Level) => w.lg?.[l]?.woba || DEFAULT_BASE.woba
+  const log = w.me.xlog ?? [], limit = pitcher ? 25 : 40
+  const here = log.filter(r => !r.level || r.level === level).slice(-limit)
+  const before = log.filter(r => r.level && r.level !== level)
+  const recent = here.length === limit ? here : [...before.slice(here.length - limit), ...here]
+  const n = recent.filter(r => r.x).length
+  if (n < 8) return null
+  const avg = (f: (r: XRec) => number) => recent.reduce((a, r) => a + f(r) * mean(level) / mean(r.level ?? level), 0) / recent.length
+  return { actual: avg(actualW), expected: avg(expectedW), base: mean(level), sign: pitcher ? -1 : 1, rel: n / (n + 20) }
 }
 
-/** 기대 성적의 수준: 최근 구간의 타석당 기대 wOBA 값이 리그 평균(.31)보다 얼마나 좋은가(투수는 허용이 적을수록 +). 표본이 적으면 null */
+/** 지금 레벨의 타석이 부족할 때만 이전 타석을 두 리그 평균 비율로 환산한다. */
+export function luckGap(world: World): { g: number; rel: number } | null {
+  const r = recentQuality(world)
+  return r && { g: r.sign * (r.expected - r.actual), rel: r.rel }
+}
+
+/** 기대 wOBA가 지금 레벨 평균보다 얼마나 좋은가. 투수는 적게 허용할수록 높다. */
 export function expectedQuality(world: World): { q: number; rel: number } | null {
-  const log = world.me.xlog ?? [], pitcher = world.players[world.me.playerId].position === 'P'
-  const recent = log.slice(-(pitcher ? 25 : 40)), bip = recent.filter(r => r.x)
-  if (bip.length < 8) return null
-  return { q: (pitcher ? -1 : 1) * (recent.reduce((a, r) => a + expectedW(r), 0) / recent.length - 0.31), rel: bip.length / (bip.length + 20) }
+  const r = recentQuality(world)
+  return r && { q: r.sign * (r.expected - r.base), rel: r.rel }
 }
 /** 기대 성적의 흐름: 최근 구간이 그 이전보다 좋아졌으면 +, 나빠졌으면 −. 이전 기록이 40타석 미만이면 null */
 export function expectedTrend(world: World): number | null {

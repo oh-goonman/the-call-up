@@ -3,7 +3,8 @@ import { usageOf } from '../../career/analytics'
 import { npcOf } from '../../npc/state'
 import { opinionOf } from '../../career/opinion'
 import { DIM_KO, HEAT_KO, exitOf, gamesOf, gameId, groupBy, heatValue, heatmap, lineHead, lineOf, playText, pitchText, roleOf, seasonsOf, thin, totalOf, type Dim, type HeatMetric, type Role } from '../../career/scout-view'
-import { baselineLine, blocks, competitiveness, consistency, fieldingRows, filterRows, luckRows, perGame, pitchGroups, pitchSummary, rolling, runningRow, segments, shapes, wobaOf, xwobaOf, type LuckRow } from '../../career/report'
+import { statAt } from '../../career/perf'
+import { reportLevel, recentSeasons, baselineLine, blocks, competitiveness, consistency, fieldingRows, filterRows, luckRows, perGame, pitchGroups, pitchSummary, rolling, runningRow, segments, shapes, wobaOf, xwobaOf, type LuckRow } from '../../career/report'
 import { histogram, lineChart } from '../charts'
 import { recordTables } from '../records'
 import { POSITION_KO } from '../../career/rules'
@@ -80,7 +81,7 @@ function luckPane(w: NonNullable<Ctx['world']>, rows: ScoutRow[], role: Role): H
   ]
   let support: HTMLElement[] | null = null
   if (role === 'pit') {
-    const s = w.stats[w.me.playerId]?.pitch
+    const s = statAt(w, w.me.playerId, reportLevel(w))?.pitch
     if (s && s.bf >= 30) {
       const def = (s.dfs ?? 0) / s.bf, rowsS: (string | number)[][] = [
         ['수비 지원', `수비력 평균 ${(50 + def).toFixed(0)}`, '50', def <= -2 ? '불운' : def >= 2 ? '행운' : '비슷함'],
@@ -298,17 +299,29 @@ function runPane(w: NonNullable<Ctx['world']>): HTMLElement[] {
 
 /** 상대적 경쟁력: 리그·팀·같은 포지션 평균과 백분위 */
 function rankPane(w: NonNullable<Ctx['world']>): HTMLElement[] {
-  const c = competitiveness(w)
-  if (!c || !c.rows.length || c.rows[0].n < 5) return [h('p', {}, '비교할 선수들의 기록이 아직 쌓이지 않았습니다.')]
+  const c = competitiveness(w), level = reportLevel(w)
+  const { rows, pitcher, long, spread } = recentSeasons(w)
+  const fmtStat = (x: number) => pitcher ? x.toFixed(2) : rate3(x)
+  const title = h('p', { className: 'note' }, (w.phase === 'offseason' ? '지난 시즌' : '올 시즌') + '(' + level + ') 기준')
+  const flow = [
+    h('h3', {}, '최근 시즌 흐름'),
+    ...(rows.length ? [
+      table(['시즌', '레벨', pitcher ? '아웃' : '타석', pitcher ? '평균자책점' : 'wOBA', '레벨 평균', '점수'],
+        rows.map(r => [r.year, r.level, r.n, fmtStat(r.value), fmtStat(r.mean), r.score?.toFixed(2) ?? '-'])),
+      h('p', { className: 'note' }, '다년 수준 ' + long.toFixed(2) + '점 · 꾸준함 ' + (spread === undefined ? '표본 부족' : '시즌별 표준편차 ' + spread.toFixed(2) + '점 (작을수록 꾸준합니다)')),
+    ] : [h('p', {}, '아직 출전 기록이 없습니다.')]),
+  ]
+  if (!c || !c.rows.length || c.rows[0].n < 5) return [title, h('p', {}, '비교할 선수들의 기록이 아직 쌓이지 않았습니다.'), ...flow]
   const fmt = (label: string, v: number) => (label.includes('%') ? `${(v * 100).toFixed(1)}%` : rate3(v))
   const meter = (pct: number) => h('div', { style: 'position:relative;height:10px;width:96px;background:#eef0f3;border-radius:99px;display:inline-block;vertical-align:middle' },
     h('i', { style: `position:absolute;left:0;top:0;bottom:0;width:${Math.round(pct)}%;background:${pct >= 75 ? '#16a34a' : pct >= 40 ? '#3b82f6' : '#f59e0b'};border-radius:99px` }))
   return [
-    h('h3', {}, `${({ SP: '선발', RP: '구원' } as Record<string, string>)[c.group] ?? POSITION_KO[c.group as keyof typeof POSITION_KO] ?? c.group} 평균과 비교`),
+    title, h('h3', {}, `${({ SP: '선발', RP: '구원' } as Record<string, string>)[c.group] ?? POSITION_KO[c.group as keyof typeof POSITION_KO] ?? c.group} 평균과 비교`),
     table(['지표', '내 값', '리그', '팀', c.role === 'pit' ? '선발·구원' : '같은 포지션', '리그 백분위', '포지션 백분위'],
       c.rows.map(r => [r.label, fmt(r.label, r.value), fmt(r.label, r.league), r.team ? fmt(r.label, r.team) : '-', r.pos ? fmt(r.label, r.pos) : '-',
         h('span', {}, meter(r.pctLeague), ` ${Math.round(r.pctLeague)}`), h('span', {}, meter(r.pctPos), ` ${Math.round(r.pctPos)}`)])),
-    h('p', { className: 'note' }, `백분위는 높을수록 좋다는 뜻입니다(삼진 비율처럼 낮을수록 좋은 지표는 뒤집어 계산). 메이저 구단에서 타석이 많은 ${c.rows[0].n}명 기준입니다.`),
+    h('p', { className: 'note' }, `백분위는 높을수록 좋다는 뜻입니다(삼진 비율처럼 낮을수록 좋은 지표는 뒤집어 계산). 이 레벨에서 타석이 많은 ${c.rows[0].n}명 기준입니다.`),
+    ...flow,
   ]
 }
 
