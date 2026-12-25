@@ -2,7 +2,7 @@ import { platoonDelta } from './platoon'
 import type { Rng } from './rng'
 import type { BattedBallType, BatRating, FieldPosition, PitchRating, PitcherStyles, Player, Quality } from './types'
 import { BATTER_STYLES, PITCHER_STYLES, type PaMods } from './styles'
-import { homerZone, pickDir, pickZone, zoneMods, ZONE_FIELDERS, type Dir, type Zone } from './zones'
+import { pickDir, pickZone, zoneMods, ZONE_FIELDERS, type Dir, type Zone } from './zones'
 import { HIT_TABLE, LEAGUE, PITCHES_BY_OUTCOME, RATING_BETA } from './league'
 import { hrMultiplier, type Weather } from './weather'
 import { NEUTRAL, type Env } from './env'
@@ -23,7 +23,6 @@ export type PaContext = {
   batterBoost?: number; pitcherBoost?: number   // 큰경기형: 그 선수의 능력치 가산
   fielders?: Partial<Record<FieldPosition, number>>   // 지금 수비 위치별 야수의 수비력. 없으면 defenseFielding(팀 평균)을 쓴다
   fielderStats?: Partial<Record<FieldPosition, { speed: number; arm: number }>>   // 야수의 주력·어깨(물리 엔진의 수비 판정). 없으면 50
-  physics?: boolean   // 물리 엔진 병행 옵션: 타구마다 속도·발사각·좌우각을 뽑고, 홈런은 비행이 담장을 넘는지로 판정한다
   park?: ParkGeometry // 물리 엔진의 홈 구장 윤곽. 없으면 표준형
 }
 export type PaResult = { outcome: PaOutcome; bbType: BattedBallType | null; quality: Quality | null; pitches: number; zone?: Zone; dir?: Dir; ball?: Ball }
@@ -184,24 +183,18 @@ export function resolveContact(ctx: PaContext, ms: ReturnType<typeof styleMods>,
   // 결과: 확률은 contactOdds에서 나오고, 여기서는 그 확률대로 굴린다(굴리는 순서는 늘 같다)
   const lefty = loc?.lefty ?? (ctx.batter.bats === 'L' || (ctx.batter.bats === 'S' && ctx.pitcher.throws !== 'L'))
   const dir = pickDir(ctx.batter.dist.pull, loc?.lat ?? 0, rng), zone = pickZone(bbType, dir, lefty, bat('contact'), rng)
-  // 물리 엔진: 범주 안에서 타구값을 먼저 뽑는다(난수는 경기 흐름에서 갈라 낸 것). 안타·장타 확률의 변조에는 환경 가감 전의 값(ev0)을 쓴다
-  const park = ctx.park ?? DEFAULT_PARK, ball = ctx.physics ? drawBall(rngFromState(rng.getState() ^ 0x9e3779b9), bbType, quality, zone, bat('power')) : undefined
-  if (ball) { ball.ev0 = ball.ev; if (ball.la >= 8) { const f0 = flightIn(ball, ctx.weather, park); Object.defineProperty(ball, 'flight0', { value: f0, enumerable: false, writable: true }); ball.range0 = f0.range } }
-  const o = contactOdds(ctx, ms, bbType, quality, zoneMods(bbType, zone), zoneDefense(ctx, zone), ball && { ball, zone })
-  if (ball) {
-    // 리그 환경·스타일의 홈런 배수(공인구, 레벨, 장타 성향)는 타구 속도 가감으로 옮긴다. 구장·날씨는 비행이 맡으므로 여기엔 없다. 홈런은 비행이 담장을 넘는지로 정한다
-    ball.ev = Math.round((ball.ev + carryShift(env.hr * mult('hr'))) * 10) / 10
-    const fl = ball.la >= 8 ? flightIn(ball, ctx.weather, park) : null   // 비거리와 담장 판정이 같은 비행을 쓴다
-    if (fl) ball.dist = landingDist(fl.range, zone)
-    const res = (outcome: PaOutcome): PaResult => ({ outcome, bbType, quality, pitches: pitchCount, zone, dir, ball })
-    if (fl && canHomer(zone) && homerOf(ball, fl, park)) return res('HR')
-    if (rng.next() >= o.hit) return res('OUT')
-    if (rng.next() >= o.xbh) return res('1B')
-    return res(rng.next() < o.triple ? '3B' : '2B')
-  }
-  const result = (outcome: PaOutcome, z: Zone = zone): PaResult => ({ outcome, bbType, quality, pitches: pitchCount, zone: z, dir })
-  if (rng.next() < o.hr) return result('HR', homerZone(dir, lefty, rng))
-  if (rng.next() >= o.hit) return result('OUT')
-  if (rng.next() >= o.xbh) return result('1B')
-  return result(rng.next() < o.triple ? '3B' : '2B')
+  // 타구값(속도·발사각·좌우각)은 범주 안에서 뽑는다(난수는 경기 흐름에서 갈라 낸 것). 안타·장타 판정에는 환경 가감 전의 값(ev0)과 그 비행을 쓴다
+  const park = ctx.park ?? DEFAULT_PARK, ball = drawBall(rngFromState(rng.getState() ^ 0x9e3779b9), bbType, quality, zone, bat('power'))
+  ball.ev0 = ball.ev
+  if (ball.la >= 8) { const f0 = flightIn(ball, ctx.weather, park); Object.defineProperty(ball, 'flight0', { value: f0, enumerable: false, writable: true }); ball.range0 = f0.range }
+  const o = contactOdds(ctx, ms, bbType, quality, zoneMods(bbType, zone), zoneDefense(ctx, zone), { ball, zone })
+  // 리그 환경·스타일의 홈런 배수(공인구, 레벨, 장타 성향)는 타구 속도 가감으로 옮긴다. 구장·날씨는 비행이 맡는다. 홈런은 비행이 담장을 넘는지로 정한다
+  ball.ev = Math.round((ball.ev + carryShift(env.hr * mult('hr'))) * 10) / 10
+  const fl = ball.la >= 8 ? flightIn(ball, ctx.weather, park) : null   // 비거리와 담장 판정이 같은 비행을 쓴다
+  if (fl) ball.dist = landingDist(fl.range, zone)
+  const res = (outcome: PaOutcome): PaResult => ({ outcome, bbType, quality, pitches: pitchCount, zone, dir, ball })
+  if (fl && canHomer(zone) && homerOf(ball, fl, park)) return res('HR')
+  if (rng.next() >= o.hit) return res('OUT')
+  if (rng.next() >= o.xbh) return res('1B')
+  return res(rng.next() < o.triple ? '3B' : '2B')
 }

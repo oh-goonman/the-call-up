@@ -13,7 +13,7 @@ function rowsFrom(games: number, seed = 5): ScoutRow[] {
   for (let g = 0; g < games; g++) {
     const rng = createRng(seed + g), home = makeSide(rng, 'COL'), away = makeSide(rng, 'BOS')
     for (const batter of [home.lineup[2].player, away.lineup[3].player]) {
-      const res = simulateGame({ home, away, weather, postseason: false, physics: true, park: MLB_PARKS.COL, pitchLogFor: batter.id }, createRng(seed + g))
+      const res = simulateGame({ home, away, weather, postseason: false, park: MLB_PARKS.COL, pitchLogFor: batter.id }, createRng(seed + g))
       for (const e of res.paLog ?? []) if (e.batterId === batter.id && e.bl) rows.push({ y: 2027, d: g, lv: 'MLB', opp: 'BOS', park: 'COL', home: 1, who: 'x', hand: 'R', inn: 1, outs: 0, risp: 0, on: 0, o: e.o, bt: e.bt, q: e.q, z: e.z, dr: e.dr, rbi: 0, bl: e.bl, wx: [weather.tempC, Math.round(weather.windOut * 10)], p: [] })
     }
   }

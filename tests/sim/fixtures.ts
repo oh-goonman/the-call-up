@@ -33,14 +33,14 @@ import { MLB_PARKS } from '../../src/data/parks-geometry'
 
 type LeagueStats = { obp: number; slg: number; bbRate: number; hrRate: number; avg: number; runsPerTeamGame: number; kRate: number; babip: number; sbPerTeamGame: number; sbSuccess: number }
 
-export function runLeague(rng: Rng, games: number, physics = true): LeagueStats {
+export function runLeague(rng: Rng, games: number): LeagueStats {
   const sides = TEAMS.map(t => makeSide(rng, t.id, { mean: 50 }))
   let ab = 0, h = 0, hr = 0, k = 0, pa = 0, sf = 0, sb = 0, cs = 0, runs = 0, bb = 0, hbp = 0, d = 0, t = 0
   for (let i = 0; i < games; i++) {
     const home = pickR(rng, sides)
     let away = pickR(rng, sides)
     while (away === home) away = pickR(rng, sides)
-    const g = simulateGame({ home, away, weather: indoor, postseason: false, physics, ...(physics && { park: MLB_PARKS[home.teamId] }) }, rng)
+    const g = simulateGame({ home, away, weather: indoor, postseason: false, park: MLB_PARKS[home.teamId] }, rng)
     runs += g.homeRuns + g.awayRuns
     for (const l of Object.values(g.batting)) { ab += l.ab; h += l.h; hr += l.hr; k += l.k; pa += l.pa; sf += l.sf; sb += l.sb; cs += l.cs; bb += l.bb; hbp += l.hbp; d += l.d; t += l.t }
   }

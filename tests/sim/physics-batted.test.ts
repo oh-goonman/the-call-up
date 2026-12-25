@@ -10,22 +10,20 @@ const batter = (power: number): Player => ({ ...generatePlayer(createRng(9), { l
   bat: { contact: 50, power, eye: 50, speed: 50, fielding: 50, arm: 50 }, batStyles: { s1: 'gap', s2: 'firstPitch', s3: 'calm' } })
 const pitcher = (): Player => ({ ...generatePlayer(createRng(8), { level: 'MLB', position: 'P', mean: 50 }),
   pitch: { velocity: 50, stuff: 50, movement: 50, control: 50, command: 50, stamina: 50 }, pitchStyles: { s1: 'command', s2: 'cat', s3: 'calculated' } })
-const ctx = (b: Player, physics: boolean): PaContext => ({ batter: b, pitcher: pitcher(), defenseFielding: 50,
-  weather: { tempC: 22, windOut: 0, rain: false, indoor: true }, clutch: false, timesFaced: 1, guessTarget: null, postseason: false, physics })
+const ctx = (b: Player): PaContext => ({ batter: b, pitcher: pitcher(), defenseFielding: 50,
+  weather: { tempC: 22, windOut: 0, rain: false, indoor: true }, clutch: false, timesFaced: 1, guessTarget: null, postseason: false })
 const run = (c: PaContext, n: number, seed = 3): PaResult[] => { const r = createRng(seed); return Array.from({ length: n }, () => resolvePa(c, r)) }
 const mean = (a: number[]) => a.reduce((x, y) => x + y, 0) / a.length
 
 describe('타구 생성(M2)', () => {
-  it('물리 옵션을 켜면 타구값이 붙고, 끄면 붙지 않는다', () => {
-    const off = run(ctx(batter(50), false), 2000), on = run(ctx(batter(50), true), 2000)
-    for (const r of on) expect(!!r.ball).toBe(r.bbType !== null)
-    expect(off.some(r => r.ball)).toBe(false)
+  it('인플레이 타구에는 타구값이 붙고, 그 밖의 타석에는 없다', () => {
+    for (const r of run(ctx(batter(50)), 2000)) expect(!!r.ball).toBe(r.bbType !== null)
   })
   it('같은 시드 같은 타구', () => {
-    expect(run(ctx(batter(50), true), 300, 7)).toEqual(run(ctx(batter(50), true), 300, 7))
+    expect(run(ctx(batter(50)), 300, 7)).toEqual(run(ctx(batter(50)), 300, 7))
   })
   it('범주 안의 값이다: 종류별 발사각, 질별 타구 속도', () => {
-    const rs = run(ctx(batter(50), true), 20000).filter(r => r.ball)
+    const rs = run(ctx(batter(50)), 20000).filter(r => r.ball)
     const la = (t: string) => rs.filter(r => r.bbType === t).map(r => r.ball!.la), ev = (q: string) => rs.filter(r => r.quality === q).map(r => r.ball!.ev)
     expect(mean(la('GB'))).toBeLessThan(0); expect(Math.max(...la('GB'))).toBeLessThanOrEqual(8.05)
     expect(mean(la('LD'))).toBeGreaterThan(10); expect(mean(la('LD'))).toBeLessThan(22)
@@ -35,13 +33,13 @@ describe('타구 생성(M2)', () => {
     for (const r of rs) { expect(r.ball!.sa).toBeGreaterThanOrEqual(0); expect(r.ball!.sa).toBeLessThanOrEqual(90) }
   })
   it('전체 평균 타구 속도·발사각은 현실 범위', () => {
-    const rs = run(ctx(batter(50), true), 20000).filter(r => r.ball)
+    const rs = run(ctx(batter(50)), 20000).filter(r => r.ball)
     const ev = mean(rs.map(r => r.ball!.ev)), la = mean(rs.map(r => r.ball!.la))
     expect(ev).toBeGreaterThan(82); expect(ev).toBeLessThan(92)
     expect(la).toBeGreaterThan(5); expect(la).toBeLessThan(20)
   })
   it('파워가 높으면 평균 타구 속도가 높다', () => {
-    const avgEv = (p: number) => mean(run(ctx(batter(p), true), 12000).filter(r => r.ball).map(r => r.ball!.ev))
+    const avgEv = (p: number) => mean(run(ctx(batter(p)), 12000).filter(r => r.ball).map(r => r.ball!.ev))
     expect(avgEv(80)).toBeGreaterThan(avgEv(30) + 1)
   })
   it('좌우각은 구역 방향을 따른다', () => {

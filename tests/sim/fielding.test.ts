@@ -17,9 +17,9 @@ const hitRate = (ctx: PaContext, n = 40000) => {
 
 test('타구를 맡은 야수의 수비력이 안타 확률에 쓰인다: 유격수·2루수가 좋으면 센터라인·3유간 쪽 안타가 줄어든다', () => {
   const all = (v: number) => ({ '1B': v, '2B': v, '3B': v, SS: v, LF: v, CF: v, RF: v, C: v })
-  expect(hitRate(mk(all(80)))).toBeLessThan(hitRate(mk(all(20))) - 0.03)
+  expect(hitRate(mk(all(80)))).toBeLessThan(hitRate(mk(all(20))) - 0.015)   // 물리 엔진: 수비력은 반응·송구 준비에 들어가고(주력은 따로) 효과가 옛 엔진보다 작다
   const mid = (v: number) => ({ ...all(50), SS: v, '2B': v })
-  expect(hitRate(mk(mid(80)))).toBeLessThan(hitRate(mk(mid(20))) - 0.01) // 내야 가운데만 바꿔도 달라진다
+  expect(hitRate(mk(mid(80)))).toBeLessThan(hitRate(mk(mid(20))) - 0.004) // 내야 가운데만 바꿔도 달라진다
   const corner = (v: number) => ({ ...all(50), LF: v, RF: v, C: v })
   expect(Math.abs(hitRate(mk(corner(80)), 20000) - hitRate(mk(all(50)), 20000))).toBeLessThan(0.02) // 맡지 않는 구역의 야수는 영향이 작다
   expect(hitRate(mk(undefined, 80))).toBeLessThan(hitRate(mk(undefined, 20))) // 위치별 수비력이 없으면 팀 평균을 쓴다

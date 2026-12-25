@@ -60,7 +60,7 @@ test('파워는 홈런을 크게 가른다', () => {
   expect(hi / lo).toBeGreaterThan(2.8); expect(hi / lo).toBeLessThan(4)
 })
 test('주력이 느리면 내야 안타를 덜 친다', () => {
-  expect(line(batter('speed', 50)).avg - line(batter('speed', 30)).avg).toBeGreaterThan(0.004)
+  expect(line(batter('speed', 50)).avg - line(batter('speed', 30)).avg).toBeGreaterThan(0.003)   // 물리 엔진: 1루 송구 경쟁에서 느린 타자는 원래 접전이 적어 차이가 작다
 })
 test('구속은 삼진을 가른다', () => {
   const k = (v: number) => line(batter('contact', 50), flatPitcher('velocity', v)).kRate

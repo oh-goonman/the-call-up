@@ -15,7 +15,7 @@ const pitcher = (): Player => ({ ...generatePlayer(createRng(8), { level: 'MLB',
 const dome: Weather = { tempC: 22, windOut: 0, rain: false, indoor: true }
 const open = (tempC: number, windOut: number): Weather => ({ tempC, windOut, rain: false, indoor: false })
 const ctx = (park: ParkGeometry, weather: Weather, power = 50): PaContext => ({ batter: batter(power), pitcher: pitcher(), defenseFielding: 50, weather,
-  clutch: false, timesFaced: 1, guessTarget: null, postseason: false, physics: true, park })
+  clutch: false, timesFaced: 1, guessTarget: null, postseason: false, park })
 const run = (c: PaContext, n: number, seed = 3): PaResult[] => { const r = createRng(seed); return Array.from({ length: n }, () => resolvePa(c, r)) }
 const hrRate = (c: PaContext, n = 40000) => run(c, n).filter(r => r.outcome === 'HR').length / n
 
@@ -69,18 +69,7 @@ describe('구장 판정(M3)', () => {
   })
 })
 
-describe('병행 보정(M4)', () => {
-  it('리그 평균 결과가 옛 엔진과 비슷하다', async () => {
-    const { runLeague } = await import('./fixtures')
-    const a = runLeague(createRng(2026), 1500, false), b = runLeague(createRng(2026), 1500, true)
-    expect(Math.abs(b.hrRate - a.hrRate)).toBeLessThan(0.004)
-    expect(Math.abs(b.avg - a.avg)).toBeLessThan(0.008)
-    expect(Math.abs(b.obp - a.obp)).toBeLessThan(0.01)
-    expect(Math.abs(b.slg - a.slg)).toBeLessThan(0.02)
-    expect(Math.abs(b.runsPerTeamGame - a.runsPerTeamGame)).toBeLessThan(0.3)
-    expect(Math.abs(b.kRate - a.kRate)).toBeLessThan(0.006)
-    expect(Math.abs(b.babip - a.babip)).toBeLessThan(0.008)
-  }, 120000)
+describe('타구 지표와 구장 방향(M4)', () => {
   it('타구 지표가 현실 범위: 평균 타구 속도·강타 비율·홈런 비거리', () => {
     const rs = run(ctx(DEFAULT_PARK, open(21, 0)), 60000), balls = rs.filter(r => r.ball).map(r => r.ball!)
     const ev = balls.reduce((a, b) => a + b.ev, 0) / balls.length, hard = balls.filter(b => b.ev >= 95).length / balls.length
@@ -101,16 +90,14 @@ describe('병행 보정(M4)', () => {
 })
 
 describe('경기 연결(M5)', () => {
-  it('물리 옵션 경기의 타석 기록에 타구값(bl)이 실리고, 끄면 없다', async () => {
+  it('경기의 타석 기록에 타구값(bl)이 실린다(인플레이 타구만)', async () => {
     const { makeSide, indoor } = await import('./fixtures')
     const { simulateGame } = await import('../../src/sim/game')
-    const play = (physics: boolean) => { const rng = createRng(5), home = makeSide(rng, 'NYY'), away = makeSide(rng, 'BOS')
-      return simulateGame({ home, away, weather: indoor, postseason: false, pitchLogFor: home.lineup[2].player.id, physics, ...(physics && { park: MLB_PARKS.NYY }) }, rng) }
-    const on = play(true).paLog!, off = play(false).paLog!
+    const rng = createRng(5), home = makeSide(rng, 'NYY'), away = makeSide(rng, 'BOS')
+    const on = simulateGame({ home, away, weather: indoor, postseason: false, pitchLogFor: home.lineup[2].player.id, park: MLB_PARKS.NYY }, rng).paLog!
     expect(on.length).toBeGreaterThan(0)
     expect(on.filter(e => e.bt).every(e => e.bl && e.bl.length === 4)).toBe(true)
     expect(on.filter(e => !e.bt).every(e => !e.bl)).toBe(true)
-    expect(off.every(e => !e.bl)).toBe(true)
   })
 })
 

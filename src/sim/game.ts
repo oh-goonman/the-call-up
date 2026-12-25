@@ -51,7 +51,6 @@ export type GameInput = {
   /** 타석이 끝날 때 타자와 투수를 다쳤는지 묻는다(바꿀 선수가 있을 때만). true면 교체한다 */
   hurt?: (p: Player, pitching: boolean, pitches: number, inning: number, onBase: boolean, ev?: HurtEvent) => boolean
   engine?: 'pa' | 'pitch'   // 타석 계산 방식. 없으면 투구 단위. 'pa'(타석 단위)는 보정 기준과 시험용으로만 남겨 둔 옛 방식이다
-  physics?: boolean         // 물리 엔진(기본 켜짐). false면 옛 범주 확률 엔진(비교·시험용)
   park?: ParkGeometry       // 물리 엔진의 홈 구장 윤곽(없으면 표준형)
   pitchLogFor?: string      // 이 선수가 타석이나 마운드에 있는 동안의 투구 기록을 남긴다
 }
@@ -247,8 +246,6 @@ class GameSim {
   h!: Half
   pitchLog: PitchLogEntry[] = []; paLog: PaLogEntry[] = []; paCount = 0
   get pitchMode(): boolean { return this.input.engine !== 'pa' }
-  /** 물리 엔진을 쓰는가: 따로 끄지 않으면 모든 경기가 물리 엔진이다 */
-  get physics(): boolean { return this.input.physics !== false }
 
   constructor(private input: GameInput, private rng: Rng) {
     this.home = this.makeSide(input.home); this.away = this.makeSide(input.away)
@@ -469,8 +466,8 @@ class GameSim {
   stealSuccess(runner: Player, from: 0 | 1 = 0): boolean {
     const f = this.h.f
     const catcher: Player | undefined = f.order[f.positions.indexOf('C')]
-    const bt = this.physics ? this.battery() : null   // 물리 엔진: 주자 시간 대 배터리 시간
-    const safe = this.rng.next() < (bt ? stealSafe(from, runner.bat.speed, bt.catcher, bt.velocity) : clamp(0.78 + (runner.bat.speed - (catcher?.bat.arm ?? 50)) * 0.006, 0.5, 0.95))
+    const bt = this.battery()   // 주자 시간 대 배터리 시간
+    const safe = this.rng.next() < stealSafe(from, runner.bat.speed, bt.catcher, bt.velocity)
     if (catcher) bump(this.bl(catcher), safe ? 'sbA' : 'csA')
     return safe
   }
@@ -648,7 +645,7 @@ class GameSim {
     const runner = bases[from]!
     const eager = 2 ** ((runner.bat.speed - (input.running?.speed ?? STEAL.speed)) / STEAL.double) * s2Mod(runner, 'steal') * (BATTER_STYLES.s5[runner.batStyles.s5 ?? 'balanced'].pa?.steal ?? 1)
     const sb = input.env?.sb ?? 1
-    const bt = this.physics ? this.battery() : null, battery = bt ? stealEager(from as 0 | 1, runner.bat.speed, bt.catcher, bt.velocity) : 1   // 물리 엔진: 느린 배터리일수록 더 달린다
+    const bt = this.battery(), battery = stealEager(from as 0 | 1, runner.bat.speed, bt.catcher, bt.velocity)   // 느린 배터리일수록 더 달린다
     const attempt = Math.min(STEAL.max, (STEAL.base + (b.plan.stealAggression / 100) * STEAL.aggr) * eager * sb * STEAL.scale * battery)
     return { from, runner, p: attempt * (from ? STEAL.third : 1) }
   }
@@ -712,7 +709,7 @@ class GameSim {
     const plan = this.stealPlan()
     if (plan && rng.next() < 1 - (1 - Math.min(0.9, plan.p)) ** (1 / E.paPitches)) { this.doSteal(plan.from, plan.runner); if (this.h.outs >= 3) return 'stop'; return }
     if (!bases.some(Boolean)) return
-    const pm = this.physics && bases[0] ? pickoffMult(bases[0].bat.speed, f.pitcher.pitch!.velocity, effectiveFielding(this.playerAt('1B') ?? bases[0], '1B')) : 1   // 물리 엔진: 주자 리드·투수 구속·1루수 수비력
+    const pm = bases[0] ? pickoffMult(bases[0].bat.speed, f.pitcher.pitch!.velocity, effectiveFielding(this.playerAt('1B') ?? bases[0], '1B')) : 1   // 물리 엔진: 주자 리드·투수 구속·1루수 수비력
     if (bases[0] && rng.next() < E.pickoff * pm) {
       const r = bases[0]; bases[0] = null; bump(this.bl(r), 'po'); this.recordOut()
       this.fld(f.pitcher, 'P').a++; { const first = this.playerAt('1B'); if (first) this.fld(first, '1B').po++ } // 견제사: 투수 보살, 1루수 풋아웃
@@ -932,7 +929,7 @@ class GameSim {
     f.order.forEach((p, i) => { const pos = f.positions[i]; if (pos !== 'DH') fielderStats[pos as FieldPosition] = { speed: p.bat.speed, arm: p.bat.arm } })
     const paCtx = {
       batter, pitcher: f.pitcher, defenseFielding: defense.reduce((a, x) => a + x, 0) / defense.length, fielders, fielderStats,
-      weather: input.weather, clutch, timesFaced, guessTarget: this.guess.get(batter.id) ?? null, postseason: input.postseason, env: input.env, physics: this.physics, park: input.park,
+      weather: input.weather, clutch, timesFaced, guessTarget: this.guess.get(batter.id) ?? null, postseason: input.postseason, env: input.env, park: input.park,
       batterBoost: (input.boost?.id === batter.id ? input.boost.amount : 0) + (clutch ? pressureDelta(input.pressure?.[batter.id]) : 0),
       pitcherBoost: (input.boost?.id === f.pitcher.id ? input.boost.amount : 0) - this.tired(f) - this.worn(f.pitcher) + (clutch ? pressureDelta(input.pressure?.[f.pitcher.id]) : 0),
     }
