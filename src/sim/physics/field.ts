@@ -3,7 +3,7 @@
  * 공중 타구는 낙하 지점·체공 시간, 땅볼은 타구 경로와 1루 송구 대 타자 주력으로 계산한다. 장타·주루는 여기서 다루지 않는다.
  * 칸(종류, 질)마다 평균 안타율이 지금 값과 같도록 정규화한다(FIELD_K). 그래서 리그 평균은 그대로이고 타구·야수마다 달라진다.
  */
-import { fenceAt } from '../../data/parks-geometry'
+import { fenceAt, type ParkGeometry } from '../../data/parks-geometry'
 import { clamp } from '../../util'
 import { HIT_TABLE } from '../league'
 import { createRng } from '../rng'
@@ -51,6 +51,24 @@ export const ALIGN_XY = {} as Record<Exclude<FieldPosition, 'C'>, [number, numbe
 export const dist = (a: [number, number], b: [number, number]) => { const dx = a[0] - b[0], dy = a[1] - b[1]; return Math.sqrt(dx * dx + dy * dy) }   // Math.hypot보다 빠르다
 const FIRST = xy(90, 90)
 for (const [p, a] of Object.entries(ALIGN)) ALIGN_XY[p as Exclude<FieldPosition, 'C'>] = xy(a.sa, a.d)
+/**
+ * 구장에 맞춘 정렬: 외야수는 그 방향 담장 거리에 맞춰 선다(표준형 구장에서 ALIGN의 깊이가 되도록, 담장까지 남기는 거리를 같게 둔다).
+ * 내야수는 구장과 상관없이 같은 자리다. 구장이 없으면 표준 정렬(ALIGN_XY).
+ */
+const OF_POS = ['LF', 'CF', 'RF'] as const
+const ALIGN_MEMO = new WeakMap<ParkGeometry, Record<Exclude<FieldPosition, 'C'>, [number, number]>>()
+let OF_GAP: Record<(typeof OF_POS)[number], number> | null = null
+export function alignFor(park?: ParkGeometry): Record<Exclude<FieldPosition, 'C'>, [number, number]> {
+  if (!park) return ALIGN_XY
+  let a = ALIGN_MEMO.get(park)
+  if (!a) {
+    OF_GAP ??= Object.fromEntries(OF_POS.map(p => [p, fenceAt(DEFAULT_PARK, ALIGN[p].sa).dist - ALIGN[p].d])) as Record<(typeof OF_POS)[number], number>
+    a = { ...ALIGN_XY }
+    for (const p of OF_POS) a[p] = xy(ALIGN[p].sa, clamp(fenceAt(park, ALIGN[p].sa).dist - OF_GAP[p], 240, 345))
+    ALIGN_MEMO.set(park, a)
+  }
+  return a
+}
 export const speedOf = (m: Man) => FIELD.v0 + FIELD.vPer * (m.speed - 50)
 export const reactOf = (m: Man) => clamp(FIELD.react - FIELD.reactPer * (m.fielding - 50), 0.2, 0.5)
 
@@ -98,7 +116,8 @@ export function groundPlay(m: Man, from: [number, number], ball: Ball, batterSpe
 const groundOut = (m: Man, from: [number, number], ball: Ball, batterSpeed: number): number => groundPlay(m, from, ball, batterSpeed).out
 
 /** 그 구역을 맡은 야수(들)가 이 타구를 아웃으로 만들 확률. 포수 앞 구역은 계산하지 않는다(null) */
-export function outChance(ball: Ball, zone: Zone, men: Men, batterSpeed: number, wall: number): number | null {
+export function outChance(ball: Ball, zone: Zone, men: Men, batterSpeed: number, wall: number, park?: ParkGeometry): number | null {
+  const AL = alignFor(park)
   if (zone === 'C') return null
   let best = 0
   const f = ball.la >= 8 ? (ball.flight0 ?? flightOf(ball.ev0 ?? ball.ev, ball.la, 1, 0)) : null
@@ -106,10 +125,10 @@ export function outChance(ball: Ball, zone: Zone, men: Men, batterSpeed: number,
     // 공중 타구는 가장 잘 닿는 야수가 잡는다(내야 뜬공을 외야수가 받는 일도 있다)
     const t = airTarget(ball, f, zone, wall)
     if (!t) return FIELD.floor
-    for (const pos of Object.keys(ALIGN_XY) as Exclude<FieldPosition, 'C'>[]) best = Math.max(best, airOut(men[pos] ?? AVG_MAN, ALIGN_XY[pos], t))
+    for (const pos of Object.keys(AL) as Exclude<FieldPosition, 'C'>[]) best = Math.max(best, airOut(men[pos] ?? AVG_MAN, AL[pos], t))
   } else {
     // 땅볼은 그 구역을 맡은 야수
-    for (const pos of ZONE_FIELDERS[zone]) { if (pos !== 'C') best = Math.max(best, groundOut(men[pos] ?? AVG_MAN, ALIGN_XY[pos], ball, batterSpeed)) }
+    for (const pos of ZONE_FIELDERS[zone]) { if (pos !== 'C') best = Math.max(best, groundOut(men[pos] ?? AVG_MAN, AL[pos], ball, batterSpeed)) }
   }
   return clamp(best, FIELD.floor, FIELD.cap)
 }
@@ -144,7 +163,7 @@ export const computeFieldK = (): Record<string, number> => Object.fromEntries(Ob
 export const FIELD_K: Record<string, number> = FIELD_K_TABLE
 
 /** 안타 확률(홈런 제외, 장타 여부와 무관): 못 잡을 확률 × 칸 정규화. 포수 앞 구역은 null */
-export function fieldHit(type: BattedBallType, quality: Quality, ball: Ball, zone: Zone, men: Men, batterSpeed: number, wall: number): number | null {
-  const o = outChance(ball, zone, men, batterSpeed, wall)
+export function fieldHit(type: BattedBallType, quality: Quality, ball: Ball, zone: Zone, men: Men, batterSpeed: number, wall: number, park?: ParkGeometry): number | null {
+  const o = outChance(ball, zone, men, batterSpeed, wall, park)
   return o === null ? null : clamp((1 - o) * FIELD_K[`${type}${quality}`] * FIELD.hitScale, 0, FIELD.cap)
 }

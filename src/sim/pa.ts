@@ -134,15 +134,15 @@ function contactOdds(ctx: PaContext, ms: ReturnType<typeof styleMods>, bbType: B
   let memo = surf ? PHYS_MEMO.get(surf.ball) : undefined
   if (surf && !memo) PHYS_MEMO.set(surf.ball, memo = {})
   const men = () => (avg ? AVG_MEN : menOf(ctx))
-  const phys = !surf ? null : avg ? (memo!.avgP !== undefined ? memo!.avgP : (memo!.avgP = fieldHit(bbType, quality, surf.ball, surf.zone, men(), bat('speed'), wall)))
-    : (memo!.realP !== undefined ? memo!.realP : (memo!.realP = fieldHit(bbType, quality, surf.ball, surf.zone, men(), bat('speed'), wall)))
+  const phys = !surf ? null : avg ? (memo!.avgP !== undefined ? memo!.avgP : (memo!.avgP = fieldHit(bbType, quality, surf.ball, surf.zone, men(), bat('speed'), wall, ctx.park)))
+    : (memo!.realP !== undefined ? memo!.realP : (memo!.realP = fieldHit(bbType, quality, surf.ball, surf.zone, men(), bat('speed'), wall, ctx.park)))
   let hit = phys !== null ? phys * (1 + 0.0032 * (bat('contact') - 50)) * mult('hit') * env.hit
     : cell.hit * (zm?.hit ?? 1) * (1 - 0.003 * (defense - 50)) * (1 + 0.0032 * (bat('contact') - 50)) * mult('hit') * env.hit
   if (phys === null && bbType === 'GB' && (quality === 'weak' || quality === 'medium')) hit += (bat('speed') - 50) * 0.002 // 내야 안타
   // 물리 엔진: 장타(2루타·3루타)는 타자가 2루·3루까지 가는지(송구 대 주력)로 정한다. 포수 앞 구역은 옛 방식
   // 장타 계산은 필요할 때만(기대 아웃은 안타 확률만 쓴다)
-  const ext = !surf || !needExt ? null : avg ? (memo!.avgE !== undefined ? memo!.avgE : (memo!.avgE = extraOdds(bbType, quality, surf.ball, surf.zone, men(), bat('speed'), wall, (ctx.park ?? DEFAULT_PARK).wallBounce)))
-    : (memo!.realE !== undefined ? memo!.realE : (memo!.realE = extraOdds(bbType, quality, surf.ball, surf.zone, men(), bat('speed'), wall, (ctx.park ?? DEFAULT_PARK).wallBounce)))
+  const ext = !surf || !needExt ? null : avg ? (memo!.avgE !== undefined ? memo!.avgE : (memo!.avgE = extraOdds(bbType, quality, surf.ball, surf.zone, men(), bat('speed'), wall, (ctx.park ?? DEFAULT_PARK).wallBounce, ctx.park)))
+    : (memo!.realE !== undefined ? memo!.realE : (memo!.realE = extraOdds(bbType, quality, surf.ball, surf.zone, men(), bat('speed'), wall, (ctx.park ?? DEFAULT_PARK).wallBounce, ctx.park)))
   return { hr: cell.hr * longBall * hrMultiplier(ctx.weather) * mult('hr') * env.hr, hit, xbh: Math.min(1, (ext ? ext.xbh : cell.xbh * (zm?.xbh ?? 1)) * env.xbh), triple: Math.min(0.5, ext ? ext.triple : cell.triple * (zm?.tri ?? 1)) }
 }
 

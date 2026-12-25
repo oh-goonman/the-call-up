@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { AVG_MAN, FIELD_K, outChance, ALIGN, type Men } from '../../src/sim/physics/field'
+import { AVG_MAN, FIELD_K, outChance, ALIGN, ALIGN_XY, alignFor, type Men } from '../../src/sim/physics/field'
+import { MLB_PARKS } from '../../src/data/parks-geometry'
+import { DEFAULT_PARK } from '../../src/sim/physics/park'
 import { flightOf } from '../../src/sim/physics/flight'
 import type { Ball } from '../../src/sim/physics/batted'
 import type { FieldPosition } from '../../src/sim/types'
@@ -48,3 +50,18 @@ describe('수비 물리: 도달 판정', () => {
     expect(Object.keys(ALIGN).sort()).toEqual((['1B', '2B', '3B', 'SS', 'LF', 'CF', 'RF'] as FieldPosition[]).sort())
   })
 })
+
+describe('구장에 맞춘 외야수 깊이', () => {
+  const depth = (p: [number, number]) => Math.hypot(p[0], p[1])
+  it('표준형 구장에서는 표준 정렬과 같고, 내야수는 구장과 상관없다', () => {
+    const a = alignFor(DEFAULT_PARK)
+    for (const pos of ['LF', 'CF', 'RF', '1B', '2B', 'SS', '3B'] as const) expect(depth(a[pos])).toBeCloseTo(depth(ALIGN_XY[pos]), 6)
+    expect(alignFor(MLB_PARKS.BOS).SS).toEqual(ALIGN_XY.SS)
+  })
+  it('담장이 가까운 쪽 외야수는 앞에, 넓은 구장은 깊이 선다', () => {
+    expect(depth(alignFor(MLB_PARKS.BOS).LF)).toBeLessThan(depth(ALIGN_XY.LF) - 15)   // 펜웨이 좌측 담장
+    expect(depth(alignFor(MLB_PARKS.COL).CF)).toBeGreaterThan(depth(ALIGN_XY.CF))     // 쿠어스 넓은 외야
+    expect(alignFor(MLB_PARKS.BOS)).toBe(alignFor(MLB_PARKS.BOS))                      // 구장마다 한 번 계산
+  })
+})
+

@@ -7,9 +7,9 @@ import { HIT_TABLE, LEAGUE } from '../league'
 import { createRng } from '../rng'
 import type { BattedBallType, FieldPosition, Quality } from '../types'
 import { KIND_OF, pickDir, pickZone, ZONE_FIELDERS, zoneMods, type Zone } from '../zones'
-import { fenceAt, type WallBounce } from '../../data/parks-geometry'
+import { fenceAt, type ParkGeometry, type WallBounce } from '../../data/parks-geometry'
 import { drawBall, type Ball } from './batted'
-import { ALIGN, ALIGN_XY, AVG_MAN, AVG_MEN, chase, dist, FIELD, FT_PER_MPH, groundPlay, outChance, reactOf, sig, speedOf, xy, type Man, type Men } from './field'
+import { ALIGN, ALIGN_XY, alignFor, AVG_MAN, AVG_MEN, chase, dist, FIELD, FT_PER_MPH, groundPlay, outChance, reactOf, sig, speedOf, xy, type Man, type Men } from './field'
 import { flightOf } from './flight'
 import { EXTRA_K_TABLE, GROUND_K_TABLE } from './tables'
 import { AVERAGE_DAY, canHomer, DEFAULT_PARK, isHomer } from './park'
@@ -44,7 +44,8 @@ export function throwTime(from: [number, number], to: [number, number], m: Man):
 
 export type Retrieval = { t: number; at: [number, number]; who: FieldPosition }
 /** 못 잡은 타구를 야수가 집어 던질 수 있게 되는 시각과 위치, 집는 야수 */
-export function retrieve(ball: Ball, zone: Zone, men: Men, wall: number, bounce: WallBounce = 'normal'): Retrieval {
+export function retrieve(ball: Ball, zone: Zone, men: Men, wall: number, bounce: WallBounce = 'normal', park?: ParkGeometry): Retrieval {
+  const AL = alignFor(park)
   const kind = KIND_OF[zone], f = ball.la >= 8 ? (ball.flight0 ?? flightOf(ball.ev0 ?? ball.ev, ball.la, 1, 0)) : null
   let R: [number, number], tBall: number
   if (f && !((kind === 'in' || kind === 'ifgap' || kind === 'ifline') && f.range <= 165)) {
@@ -63,7 +64,7 @@ export function retrieve(ball: Ball, zone: Zone, men: Men, wall: number, bounce:
   }
   let best: Retrieval = { t: 99, at: R, who: 'CF' }
   for (const pos of Object.keys(ALIGN) as Exclude<FieldPosition, 'C'>[]) {
-    const m = men[pos] ?? AVG_MAN, arrive = reactOf(m) + chase(ALIGN_XY[pos], R) / speedOf(m)
+    const m = men[pos] ?? AVG_MAN, arrive = reactOf(m) + chase(AL[pos], R) / speedOf(m)
     const t = Math.max(tBall, arrive) + RUN.pick
     if (t < best.t) best = { t, at: R, who: pos }
   }
@@ -72,16 +73,16 @@ export function retrieve(ball: Ball, zone: Zone, men: Men, wall: number, bounce:
 
 const manOf = (men: Men, pos: FieldPosition): Man => men[pos] ?? AVG_MAN
 /** 타자가 2루타 이상이 될 확률과 3루타일 확률(못 잡은 타구, 칸 정규화 전) */
-export function batterExtra(ball: Ball, zone: Zone, men: Men, batterSpeed: number, wall: number, bounce: WallBounce = 'normal'): { x2: number; x3: number } {
-  const r = retrieve(ball, zone, men, wall, bounce), m = manOf(men, r.who)
+export function batterExtra(ball: Ball, zone: Zone, men: Men, batterSpeed: number, wall: number, bounce: WallBounce = 'normal', park?: ParkGeometry): { x2: number; x3: number } {
+  const r = retrieve(ball, zone, men, wall, bounce, park), m = manOf(men, r.who)
   const m2 = r.t + throwTime(r.at, B2, m) - runTime(batterSpeed, 2), m3 = r.t + throwTime(r.at, B3, m) - runTime(batterSpeed, 3)
   return { x2: sig((m2 - RUN.bat2) / RUN.sBat), x3: sig((m3 - RUN.bat3) / RUN.sBat) }
 }
 
 export type Advance = { go: number; out: number; who: FieldPosition }
 /** 앞 주자가 못 잡은 타구에서 더 가는 확률(go)과 송구에 잡힐 확률(out). from 1·2루 주자, to 목표(3루·홈) */
-export function runnerAdvance(ball: Ball, zone: Zone, men: Men, runnerSpeed: number, wall: number, from: 1 | 2, to: 'third' | 'home', bias = 0, bounce: WallBounce = 'normal'): Advance {
-  const r = retrieve(ball, zone, men, wall, bounce), m = manOf(men, r.who)
+export function runnerAdvance(ball: Ball, zone: Zone, men: Men, runnerSpeed: number, wall: number, from: 1 | 2, to: 'third' | 'home', bias = 0, bounce: WallBounce = 'normal', park?: ParkGeometry): Advance {
+  const r = retrieve(ball, zone, men, wall, bounce, park), m = manOf(men, r.who)
   const nBases = to === 'home' ? 4 - from : 3 - from
   // 주루 성향(bias, 준족형 +·안정형 −)은 판단과 스타트가 좋아지는 것으로 보고 여유(초)에 더한다
   const margin = r.t + throwTime(r.at, to === 'home' ? HOME : B3, m) - (runTime(runnerSpeed, nBases) - RUN.lead) + bias * RUN.styleSec
@@ -125,9 +126,9 @@ export const computeExtraK = (): Record<string, { kx: number; kt: number }> => O
 export const EXTRA_K: Record<string, { kx: number; kt: number }> = EXTRA_K_TABLE
 
 /** 안타가 장타(2루타 이상)일 확률과 그 가운데 3루타일 확률(칸 정규화 후). 포수 앞 구역은 null */
-export function extraOdds(type: BattedBallType, quality: Quality, ball: Ball, zone: Zone, men: Men, batterSpeed: number, wall: number, bounce: WallBounce = 'normal'): { xbh: number; triple: number } | null {
+export function extraOdds(type: BattedBallType, quality: Quality, ball: Ball, zone: Zone, men: Men, batterSpeed: number, wall: number, bounce: WallBounce = 'normal', park?: ParkGeometry): { xbh: number; triple: number } | null {
   if (zone === 'C') return null
-  const e = batterExtra(ball, zone, men, batterSpeed, wall, bounce), k = EXTRA_K[`${type}${quality}`]
+  const e = batterExtra(ball, zone, men, batterSpeed, wall, bounce, park), k = EXTRA_K[`${type}${quality}`]
   return { xbh: Math.min(1, e.x2 * k.kx * RUN.scaleX), triple: Math.min(0.5, e.x3 * k.kt * RUN.scaleT) }
 }
 
