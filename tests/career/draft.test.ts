@@ -107,12 +107,13 @@ test('내 선수가 ROK 꼴찌여도 남고, 40인·IL·웨이버·pendingTrade 
   intake(w)
   for (const id of keep) { expect(w.players[id]).toBeDefined(); expect(w.clubs[clubKey(teamId, 'ROK')]).toContain(id) }
 })
-test('삭제된 선수의 stats가 없다', () => {
+test('삭제된 선수의 올 시즌 기록은 기본 정보와 함께 남아 시즌 말에 보관소로 간다', () => {
   const w = newWorld(1)
   for (const id of Object.keys(w.players)) w.stats[id] = emptyStat()
   intake(w)
   const orphans = Object.keys(w.stats).filter(id => !w.players[id])
-  expect(orphans).toEqual([])
+  expect(orphans.length).toBeGreaterThan(0)
+  expect(orphans.every(id => w.departed?.[id])).toBe(true)
 })
 test('1순위 신인 평균이 20라운드 신인 평균보다 높다', () => {
   const w = newWorld(1), draft = runAmateurDraft(w)

@@ -1,3 +1,4 @@
+import { packDist, packRows, unpackDist, unpackRows } from './save-columns'
 import { HISTORY, migrateCareer, rememberSeason, type Archive } from './career/archive'
 import { restoreLevels } from './career/level-stats'
 import { SAVE_VERSION, emptyBat, emptyPitch, type StatLine, type World } from './career/world'
@@ -37,7 +38,15 @@ export function toJson(world: World): string {
     statOrder: order.map(k => index.get(k) ?? k), stats: Object.values(sparseStats(world.stats)),
     played: world.played && rows(world.played), short: world.short && rows(world.short), history: world.history && rows(world.history),
   }
-  return JSON.stringify({ ...rest, columns, ...records, ...(world.lastStats && { lastStats: sparseStats(world.lastStats) }) })
+  // 첫 출전부터 기록과 함께 선수·상태를 열 단위로 묶는다. 무작위 선수 ID는 한 번만 쓴다.
+  const players = world.played && packRows(Object.values(world.players))
+  const packed = players ? {
+    players, distBytes: packDist(players),
+    status: packRows(ids.map(id => world.status[id])),
+    stats: packRows(records.stats),
+    openingTeam: world.openingTeam && rows(world.openingTeam),
+  } : {}
+  return JSON.stringify({ ...rest, columns, ...records, ...packed, ...(world.lastStats && { lastStats: sparseStats(world.lastStats) }) })
 }
 
 // 열 이름은 한 번만 쓴다. 열 순서가 바뀌어도 파일 안의 순서로 읽는다.
@@ -74,10 +83,24 @@ function toWeekly(world: World): void {
 }
 
 export function fromJson(text: string): LoadResult {
-  let raw: unknown
-  try { raw = JSON.parse(text) } catch { return { ok: false, reason: 'invalid' } }
+  try { return decodeWorld(text) } catch { return { ok: false, reason: 'invalid' } }
+}
+
+function decodeWorld(text: string): LoadResult {
+  const raw: unknown = JSON.parse(text)
   if (!isObj(raw) || typeof raw.version !== 'number') return { ok: false, reason: 'invalid' }
   if (raw.version !== SAVE_VERSION) return { ok: false, reason: 'version' }
+  const packed = isObj(raw.players) && Array.isArray(raw.players.layouts)
+  if (packed) {
+    const table = raw.players as ReturnType<typeof packRows>
+    if (typeof raw.distBytes === 'string') unpackDist(table, raw.distBytes)
+    delete raw.distBytes
+    const rows = unpackRows(table)
+    const status = unpackRows(raw.status as ReturnType<typeof packRows>)
+    raw.players = Object.fromEntries(rows.map(p => [p.id, p]))
+    raw.status = Object.fromEntries(rows.map((p, i) => [p.id, status[i]]))
+    raw.stats = unpackRows(raw.stats as ReturnType<typeof packRows>)
+  }
   const { players, clubs, me, forty } = raw
   if (!isObj(players) || !isObj(clubs) || !isObj(me) || !isObj(forty) || !Array.isArray(raw.waivers) || !Array.isArray(raw.freeAgents) || !Array.isArray(me.talks) || !Array.isArray(me.payments) || !isObj(me.entry) || !Array.isArray(raw.draftOrder) || !Array.isArray(raw.extraPicks) || !Array.isArray(raw.cbtPenalty) || typeof raw.rngState !== 'number' || typeof raw.scheduleSeed !== 'number') return { ok: false, reason: 'invalid' }
   if (typeof me.playerId !== 'string' || !(me.playerId in players)) return { ok: false, reason: 'invalid' }
@@ -92,7 +115,7 @@ export function fromJson(text: string): LoadResult {
     const order = raw.statOrder.map(key)
     const restore = (keys: string[], values: unknown[]) => Object.fromEntries(keys.map((id, i) => [id, values[i]]))
     ordered.stats = restore(order, raw.stats as unknown[])
-    for (const name of ['played', 'short', 'history']) {
+    for (const name of ['played', 'short', 'history', 'openingTeam']) {
       const pair = raw[name]
       if (Array.isArray(pair)) ordered[name] = restore(pair[0]?.map(key) ?? order, pair[1])
     }
@@ -149,6 +172,9 @@ const yearKey = (key: string, year: number) => `${key}-archive-${year}`
 async function readYear(text: string, year: number): Promise<Archive> {
   const a: Archive = JSON.parse(await decompress(text))
   if (a.year !== year || !isObj(a.players) || !isObj(a.lines) || !isObj(a.lg)) throw Error(SAVE_MESSAGES.invalid)
+  for (const [id, rows] of Object.entries(a.lines)) {
+    if (!a.players[id] || !Array.isArray(rows) || !rows.every(r => r.stat?.bat && r.stat.pitch && typeof r.stat.g === 'number')) throw Error(SAVE_MESSAGES.invalid)
+  }
   return a
 }
 
@@ -182,7 +208,7 @@ export async function loadWorld(store: KeyValueStore, slot = currentSlot(store))
     const r = fromJson(await decompress(text))
     if (r.ok && store.archive && r.world.archiveYear) {
       const w = r.world, recent: Archive[] = []
-      for (let year = w.year - HISTORY; year <= r.world.archiveYear; year++) {
+      for (let year = w.year - HISTORY; year < w.year && year <= r.world.archiveYear; year++) {
         const data = await store.archive.get(yearKey(key, year))
         if (data) recent.push(await readYear(data, year))
       }
@@ -193,7 +219,7 @@ export async function loadWorld(store: KeyValueStore, slot = currentSlot(store))
   } catch { return { ok: false, reason: 'invalid' } }
 }
 
-// 기록실은 연도만 먼저 보여 주고 고른 해의 원본만 읽는다.
+/** 기록실은 연도만 먼저 보여 주고 고른 해의 원본만 읽는다. */
 export async function archiveYears(store: KeyValueStore, w: World): Promise<number[]> {
   const key = SAVE_KEYS[currentSlot(store)], db = store.archive
   const years = new Set([...w.recentYears ?? [], ...Object.values(w.pendingYears ?? {})].map(a => a.year))
@@ -219,7 +245,7 @@ export async function* archiveSeasons(store: KeyValueStore, w: World): AsyncGene
   for (const year of await archiveYears(store, w)) yield await archiveAt(store, w, year, key)
 }
 
-// 가져온 파일은 기존 보관소와 본 저장까지 한 트랜잭션으로 교체한다.
+/** 가져온 파일은 기존 보관소와 본 저장까지 한 트랜잭션으로 교체한다. */
 export async function replaceGame(store: KeyValueStore, slot: number, w: World): Promise<void> {
   const key = SAVE_KEYS[slot], years = new Map<string, string>()
   if (store.archive) for (const a of Object.values(w.pendingYears ?? {})) {

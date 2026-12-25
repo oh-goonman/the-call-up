@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import { buildSide } from '../../src/career/lineup'
-import { clubKey, type World } from '../../src/career/world'
+import { clubKey, emptyStat, type World } from '../../src/career/world'
 import { npcOf } from '../../src/npc/state'
 import type { FieldPosition } from '../../src/sim/types'
 import { newWorld, playedLog } from './fixtures'
@@ -20,10 +20,13 @@ const recent = (w: World, n = 1, patch = {}) => playedLog(w, n, { pos: w.players
 const mySpot = (w: World) => buildSide(w, w.me.teamId, w.me.level, 1).lineup.find(s => s.player.id === w.me.playerId)?.position ?? null
 const starts = (w: World) => buildSide(w, w.me.teamId, w.me.level, 1).lineup.some(s => s.player.id === w.me.playerId)
 
-test('조금 모자라면 벤치, 최근에 잘 치면 선발', () => {
+test('조금 모자라면 벤치, 올 시즌을 잘 치고 있으면 선발', () => {
   const w = close()
   expect(starts(w)).toBe(false)
   recent(w, 10, { bat: hitLine(3) })
+  // 라인업은 시즌 판단 중심에 최근 경기를 최대 25%만 섞는다(performance.md): 최근 기록만으로는 뒤집지 못하고, 시즌 기록도 같으면 선발
+  const s = (w.stats[w.me.playerId] = emptyStat())
+  s.g = s.gs = 10; for (const k of Object.keys(s.bat) as (keyof typeof s.bat)[]) (s.bat[k] as number) = (hitLine(3) as Record<string, number>)[k] * 10 || 0
   expect(starts(w)).toBe(true)
 })
 test('감독이 믿으면 선발', () => {

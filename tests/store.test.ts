@@ -1,6 +1,6 @@
 import { closeSeason, preserve } from '../src/career/archive'
 import { emptyStat } from '../src/career/world'
-import { exportGame, importGame, loadWorld, toJson } from '../src/save'
+import { archiveAt, archiveYears, exportGame, importGame, loadWorld, replaceGame, toJson } from '../src/save'
 import { expect, test } from 'vitest'
 import { SAVE_KEY, SAVE_KEYS, saveWorld, type KeyValueStore } from '../src/save'
 import { bigStore, type Backend } from '../src/ui/store'
@@ -87,4 +87,31 @@ test('옛 파일의 내 기록을 이전하고 작은 저장에는 최근 점수
   const loaded = await loadWorld(small)
   expect(loaded?.ok && loaded.world.history?.[id][0].slice(0, 3)).toEqual([2026, 'AAA', 80])
   expect(small.m.size).toBe(1)
+})
+
+test('재실행은 세 해만 읽고, 그 이전과 은퇴자 기록은 파일을 옮겨도 남는다', async () => {
+  const w = newWorld(1), id = w.me.playerId, { b } = backend()
+  const store = await bigStore(mem(), b)
+  for (let n = 0; n < 4; n++) {
+    const stat = emptyStat()
+    stat.g = 50 + n; stat.bat.pa = 200 + n
+    w.stats[id] = stat
+    closeSeason(w)
+    w.stats = {}; w.year++
+    await saveWorld(store, w)
+  }
+  const read: string[] = [], get = b.get
+  b.get = async k => { read.push(k); return get(k) }
+  const r = await loadWorld(store)
+  if (!r?.ok) throw Error()
+  expect(read).toEqual([2028, 2029, 2030].map(y => SAVE_KEY + '-archive-' + y))
+  expect(r.world.history?.[id].map(p => p[0])).toEqual([2028, 2029, 2030])
+  const file = await importGame(await exportGame(store, r.world))
+  if (!file.ok) throw Error()
+  const other = await bigStore(mem(), backend().b)
+  await replaceGame(other, 0, file.world)
+  const copy = await loadWorld(other)
+  if (!copy?.ok) throw Error()
+  expect(await archiveYears(other, copy.world)).toEqual([2030, 2029, 2028, 2027])
+  expect((await archiveAt(other, copy.world, 2027)).lines[id][0].stat.g).toBe(50)
 })
