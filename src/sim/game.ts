@@ -90,7 +90,7 @@ export type GameResult = {
 }
 /** 타석 기록 한 줄: 결과와, 인플레이면 그 타구의 기대 결과 [홈런, 1루타, 2루타, 3루타] 확률. risp는 득점권, on은 주자 수, rbi는 그 타석의 타점 */
 /** bs: 주자 배치(1루 1, 2루 2, 3루 4), df: 타석 때 공격 팀 기준 점수 차, sl: 타순, en: 출전 방식(S 선발, PH 대타, R 교체로 들어온 뒤), ps: 타자의 수비 위치, sp: 투수가 선발인가 */
-export type PaLogEntry = { bs: number; df: number; sl: number; en: 'S' | 'PH' | 'R'; ps: string; sp: boolean; batterId: string; pitcherId: string; o: string; bt?: string; q?: string; z?: string; dr?: string; x?: [number, number, number, number]; risp: boolean; on: number; rbi: number; fx?: 'E' | 'SF' | 'DP'; fp?: string; bl?: [ev: number, la: number, sa: number, dist: number] }
+export type PaLogEntry = { bs: number; df: number; sl: number; en: 'S' | 'PH' | 'R'; ps: string; sp: boolean; batterId: string; pitcherId: string; o: string; bt?: string; q?: string; z?: string; dr?: string; x?: [number, number, number, number]; risp: boolean; on: number; rbi: number; fx?: 'E' | 'SF' | 'DP' | 'SH'; fp?: string; bl?: [ev: number, la: number, sa: number, dist: number] }
 /** 투구 기록 한 줄: 몇 번째 타석, 이닝, 타자·투수, 그리고 투구 자체 */
 /** 타석 하나에서 일어난 일(부상의 원인을 가리는 데 쓴다): 던진 구종별 수, 스윙·파울·사구 */
 export type HurtEvent = { types: Partial<Record<PitchType, number>>; swings: number; fouls: number; hbp: boolean }
@@ -668,6 +668,8 @@ class GameSim {
     if (this.input.exhibition || bases[0] || !(bases[1] || bases[2]) || this.inning < this.reg - 2 || Math.abs(this.diff()) > 2) return false
     if (avgBat(batter) < IBB.bat || avgBat(batter) - avgBat(b.order[(idx + 1) % 9]) < IBB.gap) return false
     const line = this.bl(batter), pline = this.pl(f.pitcher)
+    // 내 선수가 관련된 고의4구도 타석 기록에 남긴다(투구 기록은 없다)
+    if (this.loggingPa(batter)) { this.paCount++; this.paLog.push({ ...this.paState(batter, idx), o: 'BB', rbi: 0 }) }
     line.pa++; line.bb++; bump(line, 'ibb'); pline.bf++; pline.bb++
     if (this.pitchMode) { pline.pitches += 4; f.pitcherPitches += 4 } // 볼 네 개
     bases[0] = batter
@@ -719,24 +721,37 @@ class GameSim {
   }
 
   /** 번트를 댄 타석의 결과(공이 페어 지역에 떨어졌을 때). pitches는 그 타석에 던진 공 수 */
-  resolveBunt(batter: Player, idx: number, pitches: number): void {
+  resolveBunt(batter: Player, idx: number, pitches: number): 'sac' | 'out' | 'dp' {
     const { b, f, bases } = this.h
     const succ = Math.min(0.9, 0.7 * s2Mod(batter, 'tactic'))
     const u = this.rng.next()
     const line = this.bl(batter)
     line.pa++; this.pl(f.pitcher).bf++; this.pl(f.pitcher).pitches += pitches; f.pitcherPitches += pitches
+    // 수비 기록: 투수가 번트를 잡아 던지고(보살) 1루수가 받는다(풋아웃). 병살이면 유격수가 2루에서 한 번 더 잡는다
+    const first = this.playerAt('1B'), ss = this.playerAt('SS')
+    const toFirst = () => { this.fld(f.pitcher, 'P').a++; if (first) this.fld(first, '1B').po++ }
+    let kind: 'sac' | 'out' | 'dp'
     if (u < succ) {
-      line.sh++; this.recordOut()
+      line.sh++; this.recordOut(); toFirst(); kind = 'sac'
       if (bases[1]) { bases[2] = bases[1] }
       bases[1] = bases[0]; bases[0] = null
     } else if (u < succ + (1 - succ) * 0.833) {
-      line.ab++; this.recordOut()
+      line.ab++; this.recordOut(); toFirst(); kind = 'out'
     } else {
-      line.ab++; bases[0] = null; this.recordOut(2)
+      line.ab++; bases[0] = null; this.recordOut(2); kind = 'dp'
+      this.fld(f.pitcher, 'P').a++; if (ss) { const l = this.fld(ss, 'SS'); l.po++; l.a++ } if (first) this.fld(first, '1B').po++
     }
     this.injuries(batter, idx, pitches)
     this.batIdx.set(b, (idx + 1) % 9)
+    return kind
   }
+  /** 타석 기록(paLog) 한 줄을 남길 때 쓰는 타석 전 상황 */
+  paState(batter: Player, idx: number) {
+    const { b, f, bases } = this.h
+    return { bs: (bases[0] ? 1 : 0) | (bases[1] ? 2 : 0) | (bases[2] ? 4 : 0), df: this.diff(), sl: idx + 1, ps: b.positions[idx], sp: f.used[0]?.p.id === f.pitcher.id, batterId: batter.id, pitcherId: f.pitcher.id,
+      en: (this.starterIds.has(batter.id) ? 'S' : this.bl(batter).pa === 0 && (this.bl(batter).ph ?? 0) > 0 ? 'PH' : 'R') as 'S' | 'PH' | 'R', risp: !!(bases[1] || bases[2]), on: bases.filter(Boolean).length }
+  }
+  loggingPa(batter: Player): boolean { return !!(this.pitchMode && this.input.pitchLogFor && (this.input.pitchLogFor === batter.id || this.input.pitchLogFor === this.h.f.pitcher.id)) }
 
   /** 번트. 시도했으면 true(그 타석은 끝난다) */
   tryBunt(batter: Player, idx: number, lateClose: boolean): boolean {
@@ -940,7 +955,13 @@ class GameSim {
       const hooks: PitchHooks = { bunt: this.wantsBunt(batter, lateClose), hitAndRun, before: () => this.beforePitch(), after: cell => this.pitchWild(cell) }
       const r = resolvePaPitches(paCtx, rng, rec, hooks)
       if ('stopped' in r) { this.pl(f.pitcher).pitches += r.pitches; f.pitcherPitches += r.pitches; return } // 3아웃이나 끝내기: 타석은 이어지지 않는다
-      if (r.bunt) { this.resolveBunt(batter, idx, r.pitches); return }
+      if (r.bunt) { // 번트도 타석 기록에 남긴다(투구와 함께)
+        const st = logging ? this.paState(batter, idx) : null, rbi0b = this.bl(batter).rbi
+        if (rec && logging) { this.paCount++; for (const x of rec) this.pitchLog.push({ ...x, pa: this.paCount, inning: this.inning, outs: this.h.outs, batterId: batter.id, pitcherId: f.pitcher.id }) }
+        const kind = this.resolveBunt(batter, idx, r.pitches)
+        if (st) this.paLog.push({ ...st, o: 'OUT', rbi: this.bl(batter).rbi - rbi0b, fx: kind === 'sac' ? 'SH' : kind === 'dp' ? 'DP' : undefined, fp: 'P' })
+        return
+      }
       res = r
     } else res = resolvePa(paCtx, rng)
     if (rec && logging) { this.paCount++; for (const x of rec) this.pitchLog.push({ ...x, pa: this.paCount, inning: this.inning, outs: this.h.outs, batterId: batter.id, pitcherId: f.pitcher.id }) }

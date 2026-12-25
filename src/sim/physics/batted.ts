@@ -21,7 +21,7 @@ export const EV_BAND: Record<Quality, { mean: number; sd: number; lo: number; hi
 }
 /** 종류별 발사각 분포. 땅볼은 땅으로 박히는 쪽(음수), 팝업은 높게 뜬다 */
 export const LA_BAND: Record<BattedBallType, { mean: number; sd: number; lo: number; hi: number }> = {
-  GB: { mean: -15, sd: 9, lo: -45, hi: 8 },
+  GB: { mean: -15, sd: 9, lo: -45, hi: 7.9 },
   LD: { mean: 15, sd: 4.5, lo: 8, hi: 25 },
   FB: { mean: 38, sd: 7, lo: 25, hi: 50 },
   PU: { mean: 62, sd: 7, lo: 50, hi: 88 },

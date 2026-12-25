@@ -17,7 +17,7 @@ export type ScoutRow = {
   o: string; bt?: string; q?: string; z?: string; dr?: string; x?: [number, number, number, number]; rbi: number
   wx?: [number, number]                          // 그날 날씨: 기온(°C), 바람(−10 역풍 ~ +10 순풍, windOut×10). 실내는 [22, 0]. bl과 함께 쓴다
   bl?: [number, number, number, number]          // 물리 엔진 타구: 타구 속도(mph), 발사각(도), 좌우각(도, 좌측 파울 라인 0~우측 파울 라인 90), 비거리(피트, 0이면 공중에 뜨지 않음). 예전 기록에는 없다
-  fx?: 'E' | 'SF' | 'DP'; fp?: string          // 아웃의 사정(실책·희생플라이·병살)과 타구를 처리한 야수의 포지션(복기용, 예전 기록에는 없다)
+  fx?: 'E' | 'SF' | 'DP' | 'SH'; fp?: string          // 아웃의 사정(실책·희생플라이·병살·희생번트)과 타구를 처리한 야수의 포지션(복기용, 예전 기록에는 없다)
   bs?: number; ld?: number; sl?: number; en?: 'S' | 'PH' | 'R'; ps?: string   // 주자 배치(1루 1·2루 2·3루 4), 내 팀 기준 점수 차, 상대 타자의 타순·출전 방식·수비 위치(내가 타자면 내 것)
   rl?: 'SP' | 'RP'; pr?: string; cf?: number                                 // 내가 투수일 때 선발·구원과 불펜 보직, 그날의 자신감
   p: number[][]                                    // 투구: [구종 번호, 칸(0~25), 구속×10, 결과 번호, 볼카운트(볼×3+스트라이크)]
@@ -33,10 +33,10 @@ export const W = WOBA
 const WX = WOBA_X
 const TB: Record<string, number> = { '1B': 1, '2B': 2, '3B': 3, HR: 4 }
 
-export function addRow(a: ScoutAgg, r: Pick<ScoutRow, 'o' | 'x' | 'q' | 'bt' | 'rbi'>): void {
-  const hit = r.o in TB, walk = r.o === 'BB' || r.o === 'HBP'
+export function addRow(a: ScoutAgg, r: Pick<ScoutRow, 'o' | 'x' | 'q' | 'bt' | 'rbi'> & { fx?: ScoutRow['fx'] }): void {
+  const hit = r.o in TB, walk = r.o === 'BB' || r.o === 'HBP', sac = r.fx === 'SF' || r.fx === 'SH'   // 희생플라이·희생번트는 타수가 아니다
   a.pa++; a.rbi += r.rbi
-  if (!walk) { a.ab++; if (hit) { a.h++; a.tb += TB[r.o] } }
+  if (!walk && !sac) { a.ab++; if (hit) { a.h++; a.tb += TB[r.o] } }
   if (r.o === 'BB') a.bb++; else if (r.o === 'HBP') a.hbp++; else if (r.o === 'K') a.k++; else if (r.o === 'HR') a.hr++
   a.w += W[r.o] ?? 0
   if (r.x) {

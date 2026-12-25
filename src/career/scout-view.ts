@@ -123,6 +123,7 @@ export function playText(r: ScoutRow, side: 'L' | 'R' = 'R'): string {
   if (r.fx === 'E') return `${play ? play + ' ' : ''}실책 출루`
   if (r.fx === 'DP') return `${where ? where + ' ' : ''}땅볼 병살타`
   if (r.fx === 'SF') return `${where ? where + ' ' : ''}희생플라이`
+  if (r.fx === 'SH') return '희생번트'
   return `${play ? play + ' ' : ''}아웃`
 }
 export function pitchText(p: number[]): string {
