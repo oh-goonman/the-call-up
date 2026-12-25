@@ -194,7 +194,11 @@ export function resolvePaPitches(ctx: PaContext, rng: Rng, log?: PitchRec[], hoo
     else if (kind === 'H') return { outcome: 'HBP', bbType: null, quality: null, pitches: n, balls: b, strikes: s }
     else if (kind === 'C' || kind === 'S') { if (++s === 3) return { outcome: 'K', bbType: null, quality: null, pitches: n, balls: b, strikes: s } }
     else if (kind === 'F') { if (s < 2) s++ }
-    else { const rc = resolveContact(ctx, ms, rng, n, contactLoc(cell, ty, leftBat)); if (log) log[log.length - 1].res = rc.outcome; return { ...rc, balls: b, strikes: s } }
-    if (n >= 30) { const rc = resolveContact(ctx, ms, rng, n, contactLoc(cell, ty, leftBat)); if (log) log[log.length - 1].res = rc.outcome; return { ...rc, balls: b, strikes: s } } // 파울이 끝없이 이어지는 일을 막는다
+    else {
+      const rc = resolveContact(ctx, ms, rng, n, contactLoc(cell, ty, leftBat))
+      if (rc.foul) { if (log) log[log.length - 1].kind = 'F'; if (s < 2) s++ }   // 옆바람에 밀려 파울 라인 밖: 파울
+      else { if (log) log[log.length - 1].res = rc.outcome; return { ...rc, balls: b, strikes: s } }
+    }
+    if (n >= 30) { const rc = resolveContact(ctx, ms, rng, n, contactLoc(cell, ty, leftBat), false); if (log) log[log.length - 1].res = rc.outcome; return { ...rc, balls: b, strikes: s } } // 파울이 끝없이 이어지는 일을 막는다
   }
 }

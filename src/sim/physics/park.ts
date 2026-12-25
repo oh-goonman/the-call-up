@@ -15,8 +15,18 @@ export const DEFAULT_PARK: ParkGeometry = { dist: [...PARK_OUTLINES.standard.dis
 
 /** 날씨와 구장 고도에서 공기 밀도 비. 실내는 22°C */
 export const airOf = (w: Weather, park: ParkGeometry): number => airDensityRatio(w.indoor ? 22 : w.tempC, park.altitudeM)
-/** 타구 방향(좌우각)에 대한 바람의 진행 방향 성분(mph, +순풍). 풍향은 중견수 방향(45°) 기준이고 옆으로 갈수록 줄어든다 */
-export const windAlong = (w: Weather, sa: number): number => (w.indoor ? 0 : w.windOut * WIND_MPH * Math.cos(((sa - 45) * Math.PI) / 180))
+/** 바람의 세기와 부는 쪽(구장 기준 각도). 옛 날씨(windOut만 있음)는 중견수 방향으로만 부는 바람으로 본다 */
+const windVec = (w: Weather): { mph: number; dir: number } =>
+  w.indoor ? { mph: 0, dir: 45 } : w.windMph !== undefined ? { mph: w.windMph, dir: w.windDir ?? 45 } : { mph: Math.abs(w.windOut) * WIND_MPH, dir: w.windOut >= 0 ? 45 : 225 }
+/** 타구 방향(좌우각)에 대한 바람의 진행 방향 성분(mph, +순풍) */
+export const windAlong = (w: Weather, sa: number): number => { const v = windVec(w); return v.mph * Math.cos(((v.dir - sa) * Math.PI) / 180) }
+/** 타구 방향에 대한 옆바람 성분(mph, +면 좌우각이 커지는 쪽, 즉 우익 쪽으로 민다) */
+export const windCross = (w: Weather, sa: number): number => { const v = windVec(w); return v.mph * Math.sin(((v.dir - sa) * Math.PI) / 180) }
+/** 옆바람에 밀린 낙하 지점의 좌우각과 밀린 거리(피트, +면 우익 쪽). 공중 타구만 */
+export function driftOf(w: Weather, sa: number, f: Flight): { sa: number; ft: number } {
+  const ft = f.drift * windCross(w, sa)
+  return { sa: sa + (Math.atan2(ft, Math.max(1, f.range)) * 180) / Math.PI, ft }
+}
 
 export const flightIn = (b: Ball, w: Weather, park: ParkGeometry): Flight => flightOf(b.ev, b.la, airOf(w, park), windAlong(w, b.sa))
 /** 담장을 넘어 홈런이 되는가 */

@@ -1,3 +1,4 @@
+import { windText } from '../../sim/weather'
 import { NATIONALITY_KO } from '../../data/teams'
 import { recallLine } from '../format'
 import { teamDisplayName, TEAMS, type Nationality } from '../../data/teams'
@@ -358,7 +359,7 @@ export function renderDay(ctx: Ctx): HTMLElement {
     if (!evening) {
       const g = b.game
       if (!g) return [agenda?.items.some(i => i.kind === 'game') ? '올스타전' : '경기가 없습니다']
-      const sky = g.weather ? `, ${g.weather.indoor ? '실내' : `${g.weather.tempC}°C${g.weather.rain ? ' 비' : ''}`}` : ''
+      const sky = g.weather ? `, ${g.weather.indoor ? '실내' : `${g.weather.tempC}°C${g.weather.rain ? ' 비' : ''} · ${windText(g.weather)}`}` : ''
       return [...(b.rehab ? ['재활 경기: '] : []), ...(opponent ? [emblem(opponent.id)] : []), `${g.opponent} (${g.home ? '홈' : '원정'})${sky}`]
     }
     const g = evening.report?.myGame

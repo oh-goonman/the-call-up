@@ -11,7 +11,7 @@ import { drawBall, type Ball } from './physics/batted'
 import { extraOdds } from './physics/running'
 import { AVG_MAN, ALIGN, fieldHit, type Men } from './physics/field'
 import { fenceAt } from '../data/parks-geometry'
-import { canHomer, carryShift, DEFAULT_PARK, flightIn, homerOf, landingDist } from './physics/park'
+import { canHomer, carryShift, DEFAULT_PARK, driftOf, flightIn, homerOf, landingDist } from './physics/park'
 import type { ParkGeometry } from '../data/parks-geometry'
 
 export type { Quality }
@@ -25,7 +25,7 @@ export type PaContext = {
   fielderStats?: Partial<Record<FieldPosition, { speed: number; arm: number }>>   // 야수의 주력·어깨(물리 엔진의 수비 판정). 없으면 50
   park?: ParkGeometry // 물리 엔진의 홈 구장 윤곽. 없으면 표준형
 }
-export type PaResult = { outcome: PaOutcome; bbType: BattedBallType | null; quality: Quality | null; pitches: number; zone?: Zone; dir?: Dir; ball?: Ball }
+export type PaResult = { outcome: PaOutcome; bbType: BattedBallType | null; quality: Quality | null; pitches: number; zone?: Zone; dir?: Dir; ball?: Ball; foul?: true }   // foul: 옆바람에 밀려 파울 라인 밖에 떨어진 타구(투구 단위 엔진은 파울로 처리하고 타석을 잇는다)
 
 const toOdds = (p: number) => p / (1 - p)
 
@@ -90,7 +90,8 @@ export function resolvePa(ctx: PaContext, rng: Rng): PaResult {
   const first = draw(rng, { K: k, BB: bb, HBP: hbp, BIP: bip })
   if (first !== 'BIP') return { outcome: first, bbType: null, quality: null, pitches: pitches(PITCHES_BY_OUTCOME[first]) }
 
-  return resolveContact(ctx, ms, rng, pitches(PITCHES_BY_OUTCOME.BIP))
+  // 타석 단위 계산: 옆바람 파울은 다시 친 것으로 본다(세 번째부터는 파울 없이)
+  for (let i = 0; ; i++) { const r = resolveContact(ctx, ms, rng, pitches(PITCHES_BY_OUTCOME.BIP), undefined, i < 2); if (!r.foul) return r }
 }
 
 
@@ -157,7 +158,7 @@ export function expectedContact(ctx: PaContext, ms: ReturnType<typeof styleMods>
   return [o.hr, hit - xbh, xbh * (1 - o.triple), xbh * o.triple]
 }
 
-export function resolveContact(ctx: PaContext, ms: ReturnType<typeof styleMods>, rng: Rng, pitchCount: number, loc?: ContactLoc): PaResult {
+export function resolveContact(ctx: PaContext, ms: ReturnType<typeof styleMods>, rng: Rng, pitchCount: number, loc?: ContactLoc, allowFoul = true): PaResult {
   const { mult, batterDelta, pitcherDelta } = ms
   const env = ctx.env ?? NEUTRAL
   const bat = (k: BatRating) => ctx.batter.bat[k] + batterDelta
@@ -186,7 +187,17 @@ export function resolveContact(ctx: PaContext, ms: ReturnType<typeof styleMods>,
   // 타구값(속도·발사각·좌우각)은 범주 안에서 뽑는다(난수는 경기 흐름에서 갈라 낸 것). 안타·장타 판정에는 환경 가감 전의 값(ev0)과 그 비행을 쓴다
   const park = ctx.park ?? DEFAULT_PARK, ball = drawBall(rngFromState(rng.getState() ^ 0x9e3779b9), bbType, quality, zone, bat('power'))
   ball.ev0 = ball.ev
-  if (ball.la >= 8) { const f0 = flightIn(ball, ctx.weather, park); Object.defineProperty(ball, 'flight0', { value: f0, enumerable: false, writable: true }); ball.range0 = f0.range }
+  if (ball.la >= 8) {
+    let f0 = flightIn(ball, ctx.weather, park)
+    // 옆바람에 밀려 낙하 지점의 좌우각이 바뀐다. 파울 라인 밖으로 나가면 파울이다(투구 단위 엔진이 타석을 잇는다)
+    const d = driftOf(ctx.weather, ball.sa, f0)
+    if (Math.abs(d.ft) >= 0.5) {
+      if ((d.sa < 0 || d.sa > 90) && allowFoul) return { outcome: 'OUT', bbType, quality, pitches: pitchCount, zone, dir, foul: true }
+      ball.sa = Math.round(Math.max(0, Math.min(90, d.sa)) * 10) / 10; ball.drift = Math.round(d.ft)
+      f0 = flightIn(ball, ctx.weather, park)
+    }
+    Object.defineProperty(ball, 'flight0', { value: f0, enumerable: false, writable: true }); ball.range0 = f0.range
+  }
   const o = contactOdds(ctx, ms, bbType, quality, zoneMods(bbType, zone), zoneDefense(ctx, zone), { ball, zone })
   // 리그 환경·스타일의 홈런 배수(공인구, 레벨, 장타 성향)는 타구 속도 가감으로 옮긴다. 구장·날씨는 비행이 맡는다. 홈런은 비행이 담장을 넘는지로 정한다
   ball.ev = Math.round((ball.ev + carryShift(env.hr * mult('hr'))) * 10) / 10

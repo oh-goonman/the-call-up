@@ -4,7 +4,7 @@ import { generatePlayer } from '../../src/career/generate'
 import { resolvePa, type PaContext, type PaResult } from '../../src/sim/pa'
 import { MLB_PARKS, type ParkGeometry } from '../../src/data/parks-geometry'
 import { PARK_ENV } from '../../src/data/parks'
-import { DEFAULT_PARK, isHomer, windAlong, airOf } from '../../src/sim/physics/park'
+import { DEFAULT_PARK, isHomer, windAlong, windCross, driftOf, airOf } from '../../src/sim/physics/park'
 import type { Weather } from '../../src/sim/weather'
 import type { Player } from '../../src/sim/types'
 
@@ -114,5 +114,40 @@ describe('환경 연결(M6)', () => {
   it('구장 환경 배수는 쓰지 않는다(홈런·장타·안타 모두 구장 윤곽 물리)', async () => {
     const { envFor } = await import('../../src/career/env')
     expect(envFor(1, 2027, 'MLB', 'COL')).toEqual(envFor(1, 2027, 'MLB', 'SF'))
+  })
+})
+
+describe('바람 방향과 옆바람 밀림', () => {
+  const windy = (mph: number, dir: number): Weather => ({ tempC: 21, rain: false, indoor: false, windOut: 0, windMph: mph, windDir: dir })
+  it('진행 방향 성분과 옆 성분: 중견수 쪽 바람은 가운데 타구에 순풍, 좌→우 바람은 가운데 타구를 우익 쪽으로 민다', () => {
+    expect(windAlong(windy(8, 45), 45)).toBeCloseTo(8, 5); expect(windCross(windy(8, 45), 45)).toBeCloseTo(0, 5)
+    expect(windCross(windy(8, 135), 45)).toBeCloseTo(8, 5)   // 우익 바깥쪽으로 부는 바람
+    expect(windCross(windy(8, 315), 45)).toBeCloseTo(-8, 5)
+    expect(windAlong(windy(8, 225), 45)).toBeCloseTo(-8, 5)  // 홈 쪽으로: 역풍
+    expect(windCross({ ...windy(8, 135), indoor: true }, 45)).toBe(0)
+  })
+  it('밀리는 거리: 체공이 긴 뜬공이 많이 밀리고 땅볼·낮은 라인드라이브는 거의 안 밀린다', async () => {
+    const { flightOf } = await import('../../src/sim/physics/flight')
+    expect(flightOf(100, 32).drift).toBeGreaterThan(flightOf(100, 12).drift)
+    expect(flightOf(100, 32).drift * 10).toBeGreaterThan(5); expect(flightOf(100, 32).drift * 10).toBeLessThan(40)   // 옆바람 10 mph: 수 m
+    expect(Math.abs(flightOf(90, 2).drift)).toBeLessThan(0.5)
+  })
+  it('밀린 좌우각: 좌→우 바람이면 커지고, 파울 라인 밖으로 나갈 수 있다', async () => {
+    const { flightOf } = await import('../../src/sim/physics/flight')
+    const f = flightOf(98, 30), d = driftOf(windy(8, 135), 45, f)
+    expect(d.ft).toBeGreaterThan(0); expect(d.sa).toBeGreaterThan(45)
+    expect(driftOf(windy(8, 135), 89.5, f).sa).toBeGreaterThan(90)
+  })
+  it('투구 단위 엔진: 옆바람 파울은 타석을 잇고, 결과는 늘 페어 안쪽 타구다', () => {
+    const c = { ...ctx(DEFAULT_PARK, windy(8, 135), 50) }
+    const rs = run(c, 20000)
+    for (const r of rs) if (r.ball) { expect(r.ball.sa).toBeGreaterThanOrEqual(0); expect(r.ball.sa).toBeLessThanOrEqual(90) }
+    expect(rs.some(r => r.ball?.drift)).toBe(true)
+  })
+  it('날씨 생성: 실외는 세기·방향이 있고 옛 값(windOut)도 채운다, 돔은 바람이 없다', async () => {
+    const { rollWeather, windText } = await import('../../src/sim/weather')
+    const r = createRng(3), team = { id: 'X', nameKo: 'x', league: 'AL', division: 'East', roof: 'open', climate: 'mild', tz: 0 } as const
+    for (let i = 0; i < 200; i++) { const w = rollWeather(r, team as never, 6); expect(w.windMph!).toBeGreaterThanOrEqual(0); expect(w.windMph!).toBeLessThanOrEqual(8); expect(w.windDir!).toBeGreaterThanOrEqual(0); expect(Math.abs(w.windOut)).toBeLessThanOrEqual(1) }
+    expect(windText(windy(6, 45))).toContain('순풍'); expect(windText(windy(6, 135))).toContain('좌→우'); expect(windText({ ...windy(6, 45), indoor: true })).toBe('바람 없음')
   })
 })

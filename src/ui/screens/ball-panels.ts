@@ -1,4 +1,4 @@
-import { ballSummary, envEffect, hasBall, isBarrel, isHard, otherParks, parkFit, regrets, replay, shapeOf, weatherTable, homerParkCount } from '../../career/ball-view'
+import { weatherOf, ballSummary, envEffect, hasBall, isBarrel, isHard, otherParks, parkFit, regrets, replay, shapeOf, weatherTable, homerParkCount } from '../../career/ball-view'
 import { playText } from '../../career/scout-view'
 import type { ScoutRow } from '../../career/scout'
 import { teamLabel } from '../../career/scout'
@@ -9,6 +9,7 @@ import type { Level } from '../../data/teams'
 import { barChart, chartFrame, svg } from '../charts'
 import { dropdown } from '../dropdown'
 import { h, table } from '../dom'
+import { windText } from '../../sim/weather'
 import { tabBar } from '../shell'
 import { pagedTable } from '../paged'
 
@@ -30,8 +31,9 @@ export function ballDetail(r: ScoutRow, side: 'L' | 'R'): HTMLElement {
     const wallText = m.kind === 'over' ? `담장 위로 ${num(m.ft)} ft 높이로 넘어갔습니다.` : m.kind === 'below' ? `담장 앞에서 담장보다 ${num(m.ft)} ft 낮았습니다.` : m.kind === 'short' ? `담장까지 ${m.ft} ft 모자랐습니다.` : ''
     out.push(h('p', {}, `그 방향 담장: 거리 ${p.wall.dist} ft · 높이 ${num(p.wall.height)} ft — ${wallText}`))
   }
-  if (env) out.push(h('p', {}, `환경이 비거리에 더한 값(22°C·해수면·무풍 기준): 고도 ${ft(env.alt)} · 기온 ${ft(env.temp)} · 바람 ${ft(env.wind)} → 합계 ${ft(env.total)}`),
-    h('p', { className: 'note' }, `그날 ${r.wx![0]}°C${r.wx![1] ? ` · ${r.wx![1] > 0 ? '순풍' : '역풍'} ${Math.abs(r.wx![1]) / 2} mph(중견수 방향 기준)` : ' · 무풍'}. 고도·기온·바람을 차례로 켜 가며 비거리 변화를 나눈 값입니다.`))
+  if (env) out.push(h('p', {}, `환경이 비거리에 더한 값(22°C·해수면·무풍 기준): 고도 ${ft(env.alt)} · 기온 ${ft(env.temp)} · 바람 ${ft(env.wind)} → 합계 ${ft(env.total)}`
+      + (Math.abs(env.drift) >= 1 ? ` · 옆바람에 ${env.drift > 0 ? '우익' : '좌익'} 쪽으로 ${Math.abs(env.drift)} ft 밀림` : '')),
+    h('p', { className: 'note' }, `그날 ${r.wx![0]}°C · ${windText(weatherOf(r))}. 고도·기온·바람(진행 방향 성분)을 차례로 켜 가며 비거리 변화를 나눈 값이고, 옆바람은 낙하 지점을 좌우로 민 거리입니다.`))
   if (parks && p?.margin.kind !== 'none') {
     const n = parks.filter(x => x.homer).length
     out.push(h('h3', {}, `같은 날씨에서 다른 메이저 구장이었다면: 홈런 ${n}곳`),

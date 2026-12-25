@@ -7,8 +7,8 @@ import { parkNameOf } from '../data/ballparks'
 import { parkGeometryOf } from '../data/parks-virtual'
 import type { Level } from '../data/teams'
 import { airDensityRatio, flightOf } from '../sim/physics/flight'
-import { AVERAGE_DAY, canHomer, flightIn, isHomer, landingDist, WIND_MPH } from '../sim/physics/park'
-import type { Weather } from '../sim/weather'
+import { AVERAGE_DAY, canHomer, flightIn, isHomer, landingDist, windAlong } from '../sim/physics/park'
+import { windOf, type Weather } from '../sim/weather'
 import type { Zone } from '../sim/zones'
 import type { ScoutRow } from './scout'
 
@@ -27,7 +27,10 @@ export function isBarrel(ev: number, la: number): boolean {
 /** 발사각으로 본 타구 종류(표시용): 땅볼 <10°, 라인드라이브 10~25°, 뜬공 25~50°, 팝업 >50° */
 export const shapeOf = (la: number): 'GB' | 'LD' | 'FB' | 'PU' => (la < 10 ? 'GB' : la < 25 ? 'LD' : la <= 50 ? 'FB' : 'PU')
 
-export const weatherOf = (r: Pick<ScoutRow, 'wx'>): Weather => ({ tempC: r.wx?.[0] ?? 22, windOut: (r.wx?.[1] ?? 0) / 10, rain: false, indoor: false })
+/** 타석 기록의 날씨. 새 기록은 [기온, 풍속×10, 부는 쪽], 예전 기록은 [기온, 순풍·역풍×10] */
+export const weatherOf = (r: Pick<ScoutRow, 'wx'>): Weather => r.wx && r.wx.length >= 3
+  ? { tempC: r.wx[0], rain: false, indoor: false, ...windOf(r.wx[1] / 10, r.wx[2]!) }
+  : { tempC: r.wx?.[0] ?? 22, windOut: (r.wx?.[1] ?? 0) / 10, rain: false, indoor: false }
 export const parkOfRow = (r: Pick<ScoutRow, 'park' | 'lv'>): ParkGeometry => parkGeometryOf(r.park, r.lv as Level)
 const zoneOf = (r: ScoutRow): Zone | null => (r.z as Zone | undefined) ?? null
 
@@ -51,15 +54,15 @@ export function replay(r: ScoutRow): Replay | null {
 }
 
 /** 비거리에 고도·기온·바람이 더하거나 뺀 피트(기준: 22°C, 해수면, 무풍에서 차례로 켠다). 합이 총 변화와 같다 */
-export function envEffect(r: ScoutRow): { alt: number; temp: number; wind: number; total: number } | null {
+export function envEffect(r: ScoutRow): { alt: number; temp: number; wind: number; total: number; drift: number } | null {
   const b = ballOf(r)
   if (!b || !r.wx || b.la < 8) return null
   const park = parkOfRow(r), w = weatherOf(r)
   const range = (rho: number, wind: number) => flightOf(b.ev, b.la, rho, wind).range
   const rAlt = airDensityRatio(22, park.altitudeM), rAll = airDensityRatio(w.tempC, park.altitudeM)
-  const wind = w.windOut * WIND_MPH * Math.cos(((b.sa - 45) * Math.PI) / 180)
+  const wind = windAlong(w, b.sa)
   const base = range(1, 0), a = range(rAlt, 0), t = range(rAll, 0), all = range(rAll, wind)
-  return { alt: a - base, temp: t - a, wind: all - t, total: all - base }
+  return { alt: a - base, temp: t - a, wind: all - t, total: all - base, drift: r.bl?.[4] ?? 0 }
 }
 
 export type OtherPark = { team: string; name: string; dist: number; height: number; homer: boolean }

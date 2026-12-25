@@ -15,8 +15,8 @@ export type ScoutRow = {
   who: string; hand: 'L' | 'R' | 'S'               // 상대 선수와 그 선수의 손(투수는 던지는 손, 타자는 치는 쪽)
   inn: number; outs: number; risp: 0 | 1; on: number
   o: string; bt?: string; q?: string; z?: string; dr?: string; x?: [number, number, number, number]; rbi: number
-  wx?: [number, number]                          // 그날 날씨: 기온(°C), 바람(−10 역풍 ~ +10 순풍, windOut×10). 실내는 [22, 0]. bl과 함께 쓴다
-  bl?: [number, number, number, number]          // 물리 엔진 타구: 타구 속도(mph), 발사각(도), 좌우각(도, 좌측 파울 라인 0~우측 파울 라인 90), 비거리(피트, 0이면 공중에 뜨지 않음). 예전 기록에는 없다
+  wx?: [number, number] | [number, number, number]   // 그날 날씨: [기온(°C), 풍속×10(mph), 부는 쪽(구장 기준 각도)]. 예전 기록은 [기온, 순풍·역풍(windOut×10)]. 실내는 [22, 0]. bl과 함께 쓴다
+  bl?: [number, number, number, number, number?]  // 물리 엔진 타구: 타구 속도(mph), 발사각(도), 좌우각(도, 좌측 파울 라인 0~우측 파울 라인 90), 비거리(피트, 0이면 공중에 뜨지 않음), 옆바람에 밀린 거리(피트, +면 우익 쪽, 없으면 0). 예전 기록에는 없다
   fx?: 'E' | 'SF' | 'DP' | 'SH'; fp?: string          // 아웃의 사정(실책·희생플라이·병살·희생번트)과 타구를 처리한 야수의 포지션(복기용, 예전 기록에는 없다)
   bs?: number; ld?: number; sl?: number; en?: 'S' | 'PH' | 'R'; ps?: string   // 주자 배치(1루 1·2루 2·3루 4), 내 팀 기준 점수 차, 상대 타자의 타순·출전 방식·수비 위치(내가 타자면 내 것)
   rl?: 'SP' | 'RP'; pr?: string; cf?: number                                 // 내가 투수일 때 선발·구원과 불펜 보직, 그날의 자신감
@@ -66,7 +66,7 @@ export function recordScout(world: World, result: GameResult, game: { home: stri
       y: world.year, d: world.dayIndex, lv: game.level, opp: home ? game.away : game.home, park: game.home, home: home as 0 | 1,
       who, hand, bs: e.bs, ld: e.batterId === me ? e.df : -e.df, sl: e.sl, en: e.en, ps: e.ps, ...(e.pitcherId === me && { rl: e.sp ? 'SP' as const : 'RP' as const, ...(pen && { pr: pen }) }), cf: form,
       inn: first?.inning ?? 1, outs: first?.outs ?? 0, risp: e.risp ? 1 : 0, on: e.on, o: e.o,
-      ...(e.fx && { fx: e.fx }), ...(e.fp && { fp: e.fp }), ...(e.bl && { bl: e.bl, ...(game.weather && { wx: [game.weather.indoor ? 22 : game.weather.tempC, game.weather.indoor ? 0 : Math.round(game.weather.windOut * 10)] as [number, number] }) }),
+      ...(e.fx && { fx: e.fx }), ...(e.fp && { fp: e.fp }), ...(e.bl && { bl: e.bl, ...(game.weather && { wx: (game.weather.indoor ? [22, 0] : game.weather.windMph !== undefined ? [game.weather.tempC, Math.round(game.weather.windMph * 10), game.weather.windDir ?? 45] : [game.weather.tempC, Math.round(game.weather.windOut * 10)]) as ScoutRow['wx'] }) }),
       ...(e.bt && { bt: e.bt }), ...(e.q && { q: e.q }), ...(e.z && { z: e.z, dr: e.dr }), ...(e.x && { x: e.x.map(v => Math.round(v * 1000) / 1000) as ScoutRow['x'] }), rbi: e.rbi,
       p: pitches.map(t => [PITCH_TYPES.indexOf(t.type), t.cell, Math.round(t.mph * 10), KIND.indexOf(t.kind), t.b * 3 + t.s]),
     })
