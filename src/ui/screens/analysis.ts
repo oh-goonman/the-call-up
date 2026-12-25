@@ -14,6 +14,7 @@ import { dropdown } from '../dropdown'
 import { h, table } from '../dom'
 import { tabBar, tabbed } from '../shell'
 import { ballDetail, ballPane, ballSummaryBlock } from './ball-panels'
+import { pagedTable, sectionPages, type Section } from '../paged'
 import { ballBlocks, ballTrend } from '../../career/ball-view'
 
 // 화면을 다시 그려도 고른 탭과 보기가 남는다
@@ -50,13 +51,13 @@ export function renderAnalysis(ctx: Ctx): HTMLElement {
 function reportPane(w: NonNullable<Ctx['world']>, rows: ScoutRow[], role: Role, seasons: number[], hasScout: boolean): (HTMLElement | null)[] {
   const { head: names, tips, season: seasonRows, career, advanced } = recordTables(w)
   const abbr = (n: string, t: Record<string, string>) => h('abbr', { 'data-tip': t[n], tabIndex: 0 }, n)
-  return [
-    h('h3', {}, '시즌 기록'), seasonRows.length ? table(['연도', '소속', '레벨', ...names.map(n => abbr(n, tips))], seasonRows) : h('p', {}, '아직 출전 기록이 없습니다.'),
-    career.length ? h('h3', {}, '통산(레벨별)') : null, career.length ? table(['레벨', ...names.map(n => abbr(n, tips))], career) : null,
-    advanced.rows.length ? h('h3', {}, '세이버매트릭스 · WAR') : null,
-    advanced.rows.length ? table(['연도', '소속', '레벨', ...advanced.head.map(n => abbr(n, advanced.tips))], advanced.rows) : null,
-    ...(hasScout ? summary(rows, role, seasons) : []),
-  ]
+  return sectionPages('report', [
+    ['record', '시즌 기록', () => [
+      seasonRows.length ? pagedTable('report:season', ['연도', '소속', '레벨', ...names.map(n => abbr(n, tips))], seasonRows) : h('p', {}, '아직 출전 기록이 없습니다.'),
+      career.length ? h('h3', {}, '통산(레벨별)') : null, career.length ? table(['레벨', ...names.map(n => abbr(n, tips))], career) : null]],
+    ...(advanced.rows.length ? [['adv', '세이버매트릭스 · WAR', () => [pagedTable('report:adv', ['연도', '소속', '레벨', ...advanced.head.map(n => abbr(n, advanced.tips))], advanced.rows)]] as Section] : []),
+    ...(hasScout ? [['summary', '분석 요약', () => summary(rows, role, seasons)] as Section] : []),
+  ])
 }
 
 const signed = (x: number) => (Math.abs(x) < 0.0005 ? '.000' : `${x >= 0 ? '+' : ''}${rate3(x)}`)
@@ -71,25 +72,29 @@ function luckPane(w: NonNullable<Ctx['world']>, rows: ScoutRow[], role: Role): H
   const toRows = (rs: ScoutRow[]) => luckRows(aggOf(rs)).map(x => [x.label, x.unit === 'count' ? x.actual.toFixed(0) : rate3(x.actual), x.unit === 'count' ? x.expected.toFixed(1) : rate3(x.expected),
     x.unit === 'count' ? `${x.diff >= 0 ? '+' : ''}${x.diff.toFixed(1)}` : signed(x.diff), h('span', { className: `form-chip ${unlucky(x) === '불운' ? 'bad' : unlucky(x) === '행운' ? 'good' : 'normal'}` }, unlucky(x))])
   const agg = aggOf(rows), risp = rows.filter(r => r.risp)
-  const out: HTMLElement[] = [
-    h('h3', {}, role === 'bat' ? '기대 성적 대 실제 성적' : '기대 허용 성적 대 실제 허용 성적'),
-    table(['지표', '실제', '기대', '차이', '판정'], toRows(rows)),
+  const head = ['지표', '실제', '기대', '차이', '판정']
+  const main = (): HTMLElement[] => [
+    table(head, toRows(rows)),
     h('p', { className: 'note' }, `인플레이 타구 ${agg.bip}개 기준입니다. 표본이 작으면(40개 미만) 차이가 클 수 있으니 참고만 하세요. 기대 성적은 맞은 타구(속도·각도·방향)와 상대 수비로 계산합니다. 기대 홈런은 같은 타구가 메이저 30개 구장에서 평균 날씨(21°C, 무풍)로 담장을 넘을 비율이라, 구장과 날씨의 덕·탓도 차이에 잡힙니다.`),
+    ...teamNote(w, agg, role),
   ]
-  if (risp.length >= 10) out.push(h('h3', {}, `득점권(${risp.length}타석)`), table(['지표', '실제', '기대', '차이', '판정'], toRows(risp)))
+  let support: HTMLElement[] | null = null
   if (role === 'pit') {
     const s = w.stats[w.me.playerId]?.pitch
     if (s && s.bf >= 30) {
-      const def = (s.dfs ?? 0) / s.bf, support: (string | number)[][] = [
+      const def = (s.dfs ?? 0) / s.bf, rowsS: (string | number)[][] = [
         ['수비 지원', `수비력 평균 ${(50 + def).toFixed(0)}`, '50', def <= -2 ? '불운' : def >= 2 ? '행운' : '비슷함'],
         ...((s.lr ?? 0) >= 8 ? [['불펜 지원', `남긴 주자 ${s.lr}명 중 ${s.lrs ?? 0}명 득점 (${Math.round(((s.lrs ?? 0) / s.lr!) * 100)}%)`, '약 33%', (s.lrs ?? 0) / s.lr! >= 0.45 ? '불운' : (s.lrs ?? 0) / s.lr! <= 0.22 ? '행운' : '비슷함']] : []),
         ...(s.outs >= 30 ? [['득점 지원', `9이닝당 ${(((s.rs ?? 0) / s.outs) * 27).toFixed(1)}점`, '약 4.4점', ((s.rs ?? 0) / s.outs) * 27 <= 3.2 ? '불운' : ((s.rs ?? 0) / s.outs) * 27 >= 5.6 ? '행운' : '비슷함']] : []),
       ]
-      out.push(h('h3', {}, '팀 지원(성적표에 영향)'), table(['구분', '내 경우', '평균', '판정'], support), h('p', { className: 'note' }, '팀에 달린 일이라 내 능력과는 별개입니다.'))
+      support = [table(['구분', '내 경우', '평균', '판정'], rowsS), h('p', { className: 'note' }, '팀에 달린 일이라 내 능력과는 별개입니다.')]
     }
   }
-  out.push(...teamNote(w, agg, role))
-  return out
+  return [h('h3', {}, role === 'bat' ? '기대 성적 대 실제 성적' : '기대 허용 성적 대 실제 허용 성적'), ...sectionPages('luck', [
+    ['all', '전체', main],
+    ...(risp.length >= 10 ? [['risp', `득점권(${risp.length}타석)`, () => [table(head, toRows(risp))]] as Section] : []),
+    ...(support ? [['team', '팀 지원(성적표에 영향)', () => support!] as Section] : []),
+  ])]
 }
 
 /** 분석팀 소견: 자료는 같고, 구단의 분석 활용도에 따라 얼마나 깊이 해석해 주는지가 다르다 */
@@ -118,17 +123,16 @@ function trendPane(ctx: Ctx, rows: ScoutRow[], role: Role): HTMLElement[] {
     bands: segs.filter(s => s.to >= from).map(s => ({ from: Math.max(s.from, from) - from, to: s.to - from, color: s.kind === 'hot' ? '#16a34a' : '#dc2626' })),
   })
   const legend = h('p', { className: 'note' }, `최근 ${win}경기 이동 평균 ${role === 'pit' ? '허용 wOBA' : 'wOBA'}(${good}). 파란 실선이 실제, 주황 점선이 맞은 타구로 본 기대, 초록 띠는 호조 구간, 빨간 띠는 부진 구간입니다.`)
-  const blk = blocks(games, 15)
-  return [
-    h('div', { className: 'field' }, h('span', {}, '이동 평균'), dropdown('이동 평균', [5, 10, 15, 20].map(n => ({ value: String(n), label: `최근 ${n}경기` })), String(win), v => { win = Number(v); ctx.refresh() })),
-    chart as unknown as HTMLElement, legend,
-    h('h3', {}, '호조·부진 구간'),
-    segs.length ? table(['구간', '종류', '경기 수', role === 'pit' ? '허용 wOBA' : 'wOBA'], segs.map(s => [`${pts[s.from].label} ~ ${pts[s.to].label}`, h('span', { className: `form-chip ${s.kind === 'hot' ? 'good' : 'bad'}` }, s.kind === 'hot' ? '호조' : '부진'), s.games, rate3(s.woba)]))
-      : h('p', { className: 'note' }, '평균에서 뚜렷하게 벗어난 구간이 없습니다.'),
-    h('h3', {}, '15경기별 성적'),
-    table(['기간', '경기', '타석', role === 'pit' ? '허용 wOBA' : 'wOBA', '기대', role === 'pit' ? '피안타율' : '타율'], blk.map(b => [`${b.from} ~ ${b.to}`, b.games, b.pa, rate3(b.woba), rate3(b.xwoba), rate3(b.avg)])),
-    ...ballTrendBlock(rows, role),
-  ]
+  const blk = blocks(games, 15), ballBlock = ballTrendBlock(rows, role)
+  return sectionPages('trend', [
+    ['roll', '이동 평균', () => [
+      h('div', { className: 'field' }, h('span', {}, '이동 평균'), dropdown('이동 평균', [5, 10, 15, 20].map(n => ({ value: String(n), label: `최근 ${n}경기` })), String(win), v => { win = Number(v); ctx.refresh() })),
+      chart as unknown as HTMLElement, legend]],
+    ['segs', '호조·부진 구간', () => [segs.length ? pagedTable('trend:segs', ['구간', '종류', '경기 수', role === 'pit' ? '허용 wOBA' : 'wOBA'], segs.map(s => [`${pts[s.from].label} ~ ${pts[s.to].label}`, h('span', { className: `form-chip ${s.kind === 'hot' ? 'good' : 'bad'}` }, s.kind === 'hot' ? '호조' : '부진'), s.games, rate3(s.woba)]))
+      : h('p', { className: 'note' }, '평균에서 뚜렷하게 벗어난 구간이 없습니다.')]],
+    ['blocks', '15경기별 성적', () => [pagedTable('trend:blocks', ['기간', '경기', '타석', role === 'pit' ? '허용 wOBA' : 'wOBA', '기대', role === 'pit' ? '피안타율' : '타율'], blk.map(b => [`${b.from} ~ ${b.to}`, b.games, b.pa, rate3(b.woba), rate3(b.xwoba), rate3(b.avg)]))]],
+    ...(ballBlock.length ? [['ball', role === 'pit' ? '허용 타구 추세' : '타구 추세', () => ballBlock] as Section] : []),
+  ])
 }
 
 /** 타구 추세: 이동 평균 타구 속도·비거리 그래프와 시즌별·15경기별 표(물리 엔진 기록만) */
@@ -145,7 +149,7 @@ function ballTrendBlock(rows: ScoutRow[], role: Role): HTMLElement[] {
     lineChart({ width: 760, series: [{ name: '비거리', color: '#16a34a', values: sl(t.dist) }], xLabels: sl(t.labels), yFmt: v => `${v.toFixed(0)} ft` }) as unknown as HTMLElement,
     h('p', { className: 'note' }, `최근 ${win}경기 이동 평균입니다(위 이동 평균 설정을 따름). 평균 비거리는 공중에 뜬 타구만 셉니다. 물리 엔진으로 기록된 타구만 반영됩니다.`),
     h('h3', {}, '시즌별 타구'), table(head, tab(b.seasons)),
-    h('h3', {}, '15경기별 타구'), table(head, tab(b.blocks)),
+    h('h3', {}, '15경기별 타구'), pagedTable('trend:ballblocks', head, tab(b.blocks)),
   ]
 }
 
@@ -154,11 +158,10 @@ function consistencyPane(rows: ScoutRow[], role: Role): HTMLElement[] {
   const games = perGame(rows), c = consistency(games, 2, rows)
   if (c.n < 10) return [h('p', {}, '타석이 2번 이상인 경기가 10경기 이상 쌓이면 일관성을 볼 수 있습니다.')]
   const hi = games.filter(g => g.agg.pa >= 2 && wobaOf(g.agg) >= 0.5).length, lo = games.filter(g => g.agg.pa >= 2 && wobaOf(g.agg) <= 0.15).length
-  return [
-    histogram({ width: 760, bins: c.bins, mean: c.mean, sd: c.sd, fmt: v => rate3(v) }) as unknown as HTMLElement,
-    h('p', { className: 'note' }, `경기별 ${role === 'pit' ? '허용 wOBA' : 'wOBA'}의 분포입니다(타석 2번 이상인 경기). 파란 띠는 평균 ±표준편차입니다.`),
-    h('h3', {}, '변동성'),
-    table(['지표', '값'], [
+  return sectionPages('consistency', [
+    ['dist', '분포', () => [histogram({ width: 760, bins: c.bins, mean: c.mean, sd: c.sd, fmt: v => rate3(v) }) as unknown as HTMLElement,
+      h('p', { className: 'note' }, `경기별 ${role === 'pit' ? '허용 wOBA' : 'wOBA'}의 분포입니다(타석 2번 이상인 경기). 파란 띠는 평균 ±표준편차입니다.`)]],
+    ['vol', '변동성', () => [table(['지표', '값'], [
       ['경기 수', c.n], ['평균', rate3(c.mean)], ['표준편차', rate3(c.sd)], ['최저 · 최고', `${rate3(c.min)} · ${rate3(c.max)}`],
       [role === 'pit' ? '허용이 많았던 경기(.500 이상)' : '폭발한 경기(.500 이상)', `${hi}경기 (${Math.round((hi / c.n) * 100)}%)`],
       [role === 'pit' ? '잘 막은 경기(.150 이하)' : '부진한 경기(.150 이하)', `${lo}경기 (${Math.round((lo / c.n) * 100)}%)`],
@@ -166,8 +169,8 @@ function consistencyPane(rows: ScoutRow[], role: Role): HTMLElement[] {
       ['실제 ÷ 운으로 생기는 편차', c.ratio.toFixed(2)],
       ['판정', h('span', { className: `form-chip ${c.ratio < 0.85 ? 'best' : c.ratio <= 1.15 ? 'normal' : c.ratio <= 1.4 ? 'bad' : 'worst'}` }, c.label)],
     ]),
-    h('p', { className: 'note' }, '한 경기는 타석이 적어서 평균이 같아도 경기별 성적은 크게 흔들립니다. 그 흔들림(운으로 생기는 편차)보다 실제가 크면 기복이 있는 것이고, 작으면 꾸준한 것입니다.'),
-  ]
+    h('p', { className: 'note' }, '한 경기는 타석이 적어서 평균이 같아도 경기별 성적은 크게 흔들립니다. 그 흔들림(운으로 생기는 편차)보다 실제가 크면 기복이 있는 것이고, 작으면 꾸준한 것입니다.')]],
+  ])
 }
 
 // ---------- 통합 경기력 분석: 영역·필터·그룹을 골라 조회 ----------
@@ -269,7 +272,7 @@ function pitchGroupPane(ctx: Ctx, rows: ScoutRow[], role: Role, by: 'type' | 'sp
   return [
     h('div', { className: 'field' }, h('span', {}, '구종'), dropdown('구종', [{ value: 'all', label: '전체' }, ...[...used].sort((a, b) => a - b).map(t => ({ value: String(t), label: PITCH_INFO[PITCH_TYPES[t]].nameKo }))], typeSel, v => { typeSel = v; ctx.refresh() })),
     h('h3', {}, by === 'type' ? (role === 'pit' ? '구종 완성도(내가 던진 구종)' : '구종 대응력(내가 상대한 구종)') : '구속 구간별'),
-    table([by === 'type' ? '구종' : '구속(mph)', '투구', '비중', '평균 구속', '스윙률', '컨택률', '헛스윙률', '스트라이크율', role === 'pit' ? '피안타율(인플레이)' : '안타율(인플레이)'],
+    pagedTable(`pitch:${by}`, [by === 'type' ? '구종' : '구속(mph)', '투구', '비중', '평균 구속', '스윙률', '컨택률', '헛스윙률', '스트라이크율', role === 'pit' ? '피안타율(인플레이)' : '안타율(인플레이)'],
       g.map(x => [x.label, x.n, pc(x.share), x.mph.toFixed(1), pc(x.swing), pc(x.contact), pc(x.whiff), pc(x.strike), x.bip ? `${rate3(x.hit)} (${x.bip})` : '-'])),
     h('p', { className: 'note' }, '스윙률·스트라이크율은 투구 대비, 컨택률·헛스윙률은 스윙 대비입니다. 인플레이 안타율은 그 구종으로 타석이 끝난 타구 기준(홈런 포함)입니다.'),
   ]
@@ -320,12 +323,13 @@ function summary(rows: ScoutRow[], role: 'bat' | 'pit', seasons: number[]): HTML
 }
 
 function dimTable(ctx: Ctx, dim: Group, rows: ScoutRow[], cmpOpt?: { league: boolean; team: boolean; pos: boolean }): HTMLElement {
-  const w = ctx.world!, g = groupBy(w, dim as Dim, rows).slice(0, 40), role = roleOf(w)
+  const w = ctx.world!, g = groupBy(w, dim as Dim, rows), role = roleOf(w)   // 쪽으로 나누므로 모든 구분을 보여 준다
   if (!g.length) return h('p', {}, '자료가 없습니다.')
   const total = aggOf(rows)
   const base = (k: 'league' | 'team' | 'pos', name: string) => (cmpOpt?.[k] ? [[`${name}(시즌 기록)`, ...(baselineLine(w, k) ?? ['-'])]] : [])
-  return h('div', {}, table([DIM_KO[dim as Dim], ...lineHead(role)], [...g.map(x => [x.label + (thin(x.agg) ? ' *' : ''), ...lineOf(x.agg)]), ['본인 전체', ...lineOf(total)],
-    ...base('league', '리그 평균'), ...base('team', '팀 평균'), ...base('pos', role === 'pit' ? '선발·구원 평균' : '같은 포지션 평균')]),
+  // 구분별 행은 쪽으로 나누고, 본인 전체와 비교 대상은 아래에 늘 보이게 둔다
+  return h('div', {}, pagedTable(`dim:${dim}`, [DIM_KO[dim as Dim], ...lineHead(role)], g.map(x => [x.label + (thin(x.agg) ? ' *' : ''), ...lineOf(x.agg)])),
+    table(['합계·비교', ...lineHead(role)], [['본인 전체', ...lineOf(total)], ...base('league', '리그 평균'), ...base('team', '팀 평균'), ...base('pos', role === 'pit' ? '선발·구원 평균' : '같은 포지션 평균')]),
     h('p', { className: 'note' }, '* 표본이 작은 구분(15타석 미만)입니다. 비교 대상의 값은 시즌 기록 합계라 필터와 무관하며, 기대 지표 칸은 비어 있습니다.'))
 }
 

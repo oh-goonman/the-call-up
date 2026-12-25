@@ -10,6 +10,7 @@ import { barChart, chartFrame, svg } from '../charts'
 import { dropdown } from '../dropdown'
 import { h, table } from '../dom'
 import { tabBar } from '../shell'
+import { pagedTable } from '../paged'
 
 const ft = (v: number) => `${v >= 0 ? '+' : '−'}${Math.abs(Math.round(v))} ft`
 const num = (v: number, d = 1) => v.toFixed(d).replace(/\.0+$/, '')
@@ -34,7 +35,7 @@ export function ballDetail(r: ScoutRow, side: 'L' | 'R'): HTMLElement {
   if (parks && p?.margin.kind !== 'none') {
     const n = parks.filter(x => x.homer).length
     out.push(h('h3', {}, `같은 날씨에서 다른 메이저 구장이었다면: 홈런 ${n}곳`),
-      table(['구장', '구단', '담장 거리', '담장 높이', '홈런'], parks.map(x => [x.name, teamLabel(x.team), `${x.dist} ft`, `${num(x.height)} ft`, x.homer ? '○' : '×'])))
+      pagedTable('ball:parks', ['구장', '구단', '담장 거리', '담장 높이', '홈런'], parks.map(x => [x.name, teamLabel(x.team), `${x.dist} ft`, `${num(x.height)} ft`, x.homer ? '○' : '×'])))
   }
   return h('div', { className: 'an-card' }, ...out)
 }
@@ -148,7 +149,7 @@ function fit(c: BallCtx, air: ScoutRow[]): HTMLElement[] {
   for (const r of air) if (r.o === 'HR' && r.lv === 'MLB') actual.set(r.park, (actual.get(r.park) ?? 0) + 1)
   const mine = c.team, total = air.filter(r => r.o === 'HR').length
   return [h('p', {}, `내 공중 타구 ${n}개를 메이저 30개 구장에 평균 날씨(21°C, 무풍)로 대입했을 때의 홈런 수입니다. 실제 홈런은 ${total}개였습니다.`),
-    table(['순위', '구장', '구단', '기대 홈런', '그 구장에서 친 홈런(실제)'], list.map((x, i) => [i + 1, x.team === mine ? h('strong', {}, `${x.name} (내 구단)`) : x.name, teamLabel(x.team), x.hr, actual.get(x.team) ?? 0])),
+    pagedTable('ball:fit', ['순위', '구장', '구단', '기대 홈런', '그 구장에서 친 홈런(실제)'], list.map((x, i) => [i + 1, x.team === mine ? h('strong', {}, `${x.name} (내 구단)`) : x.name, teamLabel(x.team), x.hr, actual.get(x.team) ?? 0])),
     h('p', { className: 'note' }, '구장마다 담장의 거리·높이·고도가 달라 같은 타구도 결과가 달라집니다. 내 타구가 당겨치는 쪽이 짧은 구장일수록 순위가 높아집니다. 마이너 경기의 타구도 같은 방식으로 메이저 구장에 대입합니다.')]
 }
 
@@ -162,7 +163,7 @@ function weather(air: ScoutRow[]): HTMLElement[] {
 function regret(air: ScoutRow[]): HTMLElement[] {
   const list = regrets(air)
   if (!list.length) return [h('p', {}, '아쉬운 타구가 없습니다.')]
-  return [table(['날짜', '결과', '타구', '비거리', '구장', '다른 구장에서 홈런'], list.map(g => { const r = g.row
+  return [pagedTable('ball:regret', ['날짜', '결과', '타구', '비거리', '구장', '다른 구장에서 홈런'], list.map(g => { const r = g.row
     return [`${r.y}년 ${r.d + 1}일째 · ${r.inn}회`, resultKo(r.o) + (g.hard ? ' (강타)' : ''), `${r.bl![0]} mph · ${r.bl![1]}°`, r.bl![3] ? `${r.bl![3]} ft` : '-', parkNameOf(r.park, r.lv as Level), g.parks ? `${g.parks}곳` : '-'] })),
     h('p', { className: 'note' }, '강타(95 mph 이상)였는데 아웃이 된 타구, 또는 홈런이 아니었지만 같은 날씨에서 다른 메이저 구장이었다면 홈런이 됐을 타구를 최근 순으로 최대 30개 보여 줍니다.')]
 }

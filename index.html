@@ -247,6 +247,10 @@
       main.analysis .scroll { max-height: min(420px, 60vh) }
       /* 분석 화면: 조회 조건은 카드 하나에, 결과는 그 아래 영역에 모은다. 블록 사이 24px, 블록 안 줄 사이 12px */
       .pane .tabbar { margin: 12px 0 0 }
+      .paged .pager { display: flex; align-items: center; gap: 12px; margin: 8px 0 4px; font-size: 14px; color: var(--gray-600, #475467) }
+      .paged .pager button { padding: 4px 12px }
+      .paged .pager button:disabled { opacity: .45; cursor: default }
+      .sections .section-tabs { margin: 4px 0 16px }
       .an-card { border: 1px solid var(--gray-200); background: #fff; border-radius: 4px; padding: 12px 16px; margin: 12px 0 24px }
       .an-card .tabs { margin: 0 0 8px }
       .an-card .field { grid-template-columns: 6rem minmax(0, 1fr); margin: 6px 0 }
