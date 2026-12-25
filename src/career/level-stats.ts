@@ -6,7 +6,8 @@ function subtract(to: Record<string, number>, from: Record<string, number>): voi
 }
 
 function remainder(total: StatLine, left: Partial<Record<Level, StatLine>>): StatLine {
-  const s = structuredClone(total)
+  const s = { ...total, bat: { ...total.bat }, pitch: { ...total.pitch } }
+  if (total.fld) s.fld = Object.fromEntries(Object.entries(total.fld).map(([k, l]) => [k, { ...l }]))
   for (const line of Object.values(left)) {
     s.g -= line.g; s.gs -= line.gs; s.field -= line.field
     subtract(s.bat, line.bat); subtract(s.pitch, line.pitch)

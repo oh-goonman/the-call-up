@@ -26,8 +26,18 @@ type LoadResult = { ok: true; world: World } | { ok: false; reason: 'invalid' | 
 /** 일정은 scheduleSeed로 다시 만들 수 있어 저장하지 않는다. */
 export function toJson(world: World): string {
   const { schedule: _schedule, recentYears: _recent, pendingYears: _pending, ...rest } = world
-  void _schedule
-  return JSON.stringify({ ...rest, columns, stats: sparseStats(world.stats), ...(world.lastStats && { lastStats: sparseStats(world.lastStats) }) })
+  // 각 사전의 삽입 순서도 복원한다. 순서가 같을 때는 선수 번호를 반복하지 않는다.
+  const ids = Object.keys(world.players), index = new Map(ids.map((id, i) => [id, i]))
+  const order = Object.keys(world.stats)
+  const rows = (data: Record<string, unknown>) => {
+    const keys = Object.keys(data)
+    return [keys.length === order.length && keys.every((k, i) => order[i] === k) ? null : keys.map(k => index.get(k) ?? k), Object.values(data)]
+  }
+  const records = {
+    statOrder: order.map(k => index.get(k) ?? k), stats: Object.values(sparseStats(world.stats)),
+    played: world.played && rows(world.played), short: world.short && rows(world.short), history: world.history && rows(world.history),
+  }
+  return JSON.stringify({ ...rest, columns, ...records, ...(world.lastStats && { lastStats: sparseStats(world.lastStats) }) })
 }
 
 // 열 이름은 한 번만 쓴다. 열 순서가 바뀌어도 파일 안의 순서로 읽는다.
@@ -77,9 +87,20 @@ export function fromJson(text: string): LoadResult {
   // 일정은 재생성해도 원래 calendar 다음에 둬야 이어하기 전후의 키 순서까지 같다.
   const ordered = Object.fromEntries(Object.entries(raw).flatMap(([k, v]) => k === 'calendar' ? [[k, v], ['schedule', null]] : [[k, v]]))
   const world = ordered as unknown as World
+  if (Array.isArray(raw.statOrder)) {
+    const ids = Object.keys(players), key = (i: string | number) => typeof i === 'number' ? ids[i] : i
+    const order = raw.statOrder.map(key)
+    const restore = (keys: string[], values: unknown[]) => Object.fromEntries(keys.map((id, i) => [id, values[i]]))
+    ordered.stats = restore(order, raw.stats as unknown[])
+    for (const name of ['played', 'short', 'history']) {
+      const pair = raw[name]
+      if (Array.isArray(pair)) ordered[name] = restore(pair[0]?.map(key) ?? order, pair[1])
+    }
+    delete ordered.statOrder
+  }
   const keys = raw.columns as typeof columns | undefined
   delete ordered.columns
-  if (isObj(raw.stats)) fillStats(world.stats, keys)
+  if (isObj(ordered.stats)) fillStats(world.stats, keys)
   if (isObj(raw.lastStats)) fillStats(world.lastStats!, keys)
   restoreLevels(world)
   migrateCareer(world)

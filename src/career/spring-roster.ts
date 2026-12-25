@@ -2,7 +2,7 @@
 import { aflBonus } from './afl'
 import { LEVELS } from '../data/teams'
 import type { Position } from '../sim/types'
-import { merit, springScore } from './perf'
+import { futureMerit as merit, springScore } from './perf'
 import { mayRefuse, optionsLeft, removeFromForty } from './roster'
 import { ACTIVE_SIZE, CORE_SLOTS, IL_LONG_DAYS, IL_MIN_DAYS, INFIELD, OFFSEASON, OUTFIELD, PITCHER_COUNT, ROSTER_FORTY } from './rules'
 import { isPitcher, clubKey, type ClubKey, type World } from './world'

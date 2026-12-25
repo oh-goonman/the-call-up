@@ -1,4 +1,4 @@
-import { merit } from './perf'
+import { futureMerit as merit } from './perf'
 import { renewMinorContract } from './minor-contract'
 import { MINOR_LEVEL_SALARY_K } from './rules'
 import { createRng, hashSeed } from '../sim/rng'

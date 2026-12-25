@@ -258,6 +258,7 @@ export type MyState = {
 export type Waiver = { id: string; teamId: string; sinceDay: number }
 export type Phase = 'season' | 'postseason' | 'offseason'
 export type World = {
+  short?: Record<string, [club: string, games: number[][]]>
   archiveYear?: number
   departed?: import('./archive').Archive['players']
   aged?: true

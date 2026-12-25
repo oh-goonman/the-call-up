@@ -1,4 +1,4 @@
-import { merit } from './perf'
+import { futureMerit as merit } from './perf'
 import { teamDisplayName } from '../data/teams'
 import { retarget } from './my-contract'
 import { CLAIM_MARGIN, DFA_DAYS, DFA_TRADE_CHANCE, OUTRIGHT_REFUSE_SERVICE } from './rules'

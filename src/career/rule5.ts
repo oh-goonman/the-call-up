@@ -1,4 +1,4 @@
-import { merit } from './perf'
+import { futureMerit as merit } from './perf'
 import { minorContractOf } from './minor-contract'
 import { aflBonus } from './afl'
 import { LEVELS, TEAMS, teamDisplayName } from '../data/teams'

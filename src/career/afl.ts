@@ -5,11 +5,11 @@ import type { CareerEvent } from './events'
 import { type ManagerCall, type SideSnapshot } from './lineup'
 import { onRecovery } from './medical'
 import { overall } from './overall'
-import { perfBonus } from './perf'
+import { minorPerformance } from './perf'
 import { AFL, GAME_SKILL_CAP, GAME_SKILL_GAIN, INTL, RULE5_YEARS_OLD, SERVICE_DAYS_PER_YEAR } from './rules'
 import { addPopularity } from './style'
 import { gainPosSkill } from './training'
-import { addNews, clubKey, emptyStat, offForty, statOf, worldRng, type StatLine, type World } from './world'
+import { addNews, clubKey, emptyStat, offForty, worldRng, type StatLine, type World } from './world'
 import { playTournamentDay } from './tournament-day'
 
 export const AFL_TEAMS = ['글렌데일 데저트도그스', '메사 솔라삭스', '피오리아 하벨리나스', '솔트리버 래프터스', '스코츠데일 스콜피언스', '서프라이즈 사와로스']
@@ -42,8 +42,8 @@ export function aflDate(day: number): string {
 
 /** 구단별로 보낼 유망주: 싱글A~트리플A의 서비스 1년 미만 어린 선수. 능력치와 올해 성적 순이되 덜 뛴 선수와 곧 룰5 대상인 선수를 얹어 준다. */
 export function selectAfl(world: World): Record<string, string[]> {
-  const score = (id: string) => overall(world.players[id]) + perfBonus(world, id)
-    + (statOf(world, id).g < AFL.fewGames ? AFL.fewBonus : 0)
+  const score = (id: string) => overall(world.players[id]) + minorPerformance(world, id).score
+    + (minorPerformance(world, id).games < AFL.fewGames ? AFL.fewBonus : 0)
     + (offForty(world, id) && world.status[id].proSeasons >= RULE5_YEARS_OLD - 1 ? AFL.rule5Bonus : 0)
   const out: Record<string, string[]> = {}
   for (const t of TEAMS) {

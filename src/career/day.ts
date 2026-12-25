@@ -3,7 +3,7 @@ import { freshness } from '../sim/familiarity'
 import { trainRisk } from './coach-effect'
 import { absDay } from './form'
 import { adjustForStarter } from './platoon-order'
-import { merit } from './perf'
+import { merit, recordRecent } from './perf'
 import { TEAMS, type Level } from '../data/teams'
 import { simulateGame, type BattingLine, type GameInput, type GameResult, type PitchingLine, type TeamGameSide } from '../sim/game'
 import type { InjurySpec } from './world'
@@ -199,7 +199,7 @@ export function playScheduledGame(world: World, g: ScheduledGame, day: number, o
   updateForm(world, result, starterPitchers) // 평소 성적과 견주므로 시즌 기록에 더하기 전에
   if (o.postseason) addSplit(world, (world.me.postSplits ??= []), g.level, result, starters)
   if (!o.postseason) {
-    for (const id of appeared(result)) if (!world.status[id].rehab) enterLevel(world, id, g.level)
+    for (const id of appeared(result)) if (!world.status[id].rehab) { enterLevel(world, id, g.level); recordRecent(world, id, result, starters.has(id)) }
     for (const id of appeared(result)) if (!before?.has(id)) { const s = lineOf(world, id); s.g++; if (starters.has(id) && !g.resume) s.gs++ }
     for (const [id, l] of Object.entries(result.batting)) addBatting(lineOf(world, id).bat, l)
     for (const [id, l] of Object.entries(result.pitching)) addPitching(lineOf(world, id).pitch, l)

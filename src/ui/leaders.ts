@@ -1,7 +1,8 @@
 import { rate3 } from '../util'
 import { totalBases, era } from '../career/metrics'
-import { addBatting, addPitching, clubKey, emptyStat, type StatLine, type World } from '../career/world'
-import { TEAMS, type Level } from '../data/teams'
+import { clubKey, type StatLine, type World } from '../career/world'
+import { levelStats } from '../career/level-stats'
+import { LEVELS, TEAMS, type Level } from '../data/teams'
 
 type LeaderRow = { rank: number; id: string; name: string; teamId: string; value: string; me: boolean }
 type Board = { title: string; rows: LeaderRow[]; note?: string }
@@ -31,28 +32,19 @@ const PITCHING: Cat[] = [
 ]
 const TOP = 5
 
-/** 내 선수의 그 레벨 기록과 팀. 레벨별 기록이 없는 예전 저장은 지금 레벨의 시즌 기록을 쓴다 */
-function myLine(world: World, level: Level): { teamId: string; stat: StatLine } | null {
-  const me = world.me, year = (me.splits ?? []).filter(s => s.year === world.year)
-  if (!year.length) {
-    const stat = world.stats[me.playerId]
-    return me.level === level && !me.freeAgent && stat ? { teamId: me.teamId, stat } : null
-  }
-  const here = year.filter(s => s.level === level)
-  if (!here.length) return null
-  const stat = emptyStat()
-  for (const s of here) { addBatting(stat.bat, s.stat.bat); addPitching(stat.pitch, s.stat.pitch) }
-  return { teamId: here.at(-1)!.teamId, stat }
-}
-
-/** 그 레벨·리그의 이번 정규 시즌 순위. 다른 선수는 시즌 합산 기록이라 옮겨 온 선수는 지금 레벨에 나온다 */
+/** 그 레벨·리그의 이번 정규 시즌 순위. 실제로 그 레벨에서 뛴 기록만 센다 */
 export function leaderBoards(world: World, level: Level, league: 'AL' | 'NL', pitcher: boolean): Board[] {
   const myId = world.me.playerId
   const teams = TEAMS.filter(t => t.league === league).map(t => t.id)
-  const pool = teams.flatMap(teamId => world.clubs[clubKey(teamId, level)].filter(id => id !== myId).map(id => ({ id, teamId, stat: world.stats[id] })))
-  const mine = myLine(world, level)
-  if (mine && teams.includes(mine.teamId)) pool.push({ id: myId, ...mine })
-  const players = pool.filter(x => x.stat && (world.players[x.id].position === 'P') === pitcher)
+  const players: { id: string; teamId: string; stat: StatLine }[] = []
+  for (const teamId of teams) for (const at of LEVELS) for (const id of world.clubs[clubKey(teamId, at)]) {
+    if (id === myId || (world.players[id].position === 'P') !== pitcher || (at !== level && !world.played?.[id])) continue
+    const stat = levelStats(world, id, at).find(r => r.level === level)?.stat
+    if (stat) players.push({ id, teamId, stat })
+  }
+  const stat = levelStats(world, myId).find(r => r.level === level)?.stat
+  const teamId = world.me.splits?.filter(s => s.year === world.year && s.level === level).at(-1)?.teamId ?? world.me.teamId
+  if (stat && teams.includes(teamId) && (world.players[myId].position === 'P') === pitcher) players.push({ id: myId, teamId, stat })
   const games = (teamId: string) => { const s = world.standings[clubKey(teamId, level)]; return s.w + s.l }
 
   return (pitcher ? PITCHING : BATTING).map(cat => {

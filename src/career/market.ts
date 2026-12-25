@@ -3,7 +3,7 @@ import { createRng, hashSeed } from '../sim/rng'
 import { deferDiscount } from './clauses'
 import { LEVELS, TEAMS } from '../data/teams'
 import { isUtility } from './generate'
-import { perfBonus } from './perf'
+import { futureBonus as perfBonus } from './perf'
 import { overall } from './overall'
 import {
   AGE_DECLINE_PER_YEAR, AGE_DECLINE_START, ARB_FACTOR, ARB_MIN_SERVICE, FA_SERVICE_YEARS, INITIAL_SPEND, SERVICE_DAYS_PER_YEAR, CBT_SURCHARGES, CBT_TAX_RATES, CBT_THRESHOLD_K, MARKET_BASE_OVERALL, MARKET_CAP_K, MARKET_EXP, MARKET_K, MINOR_LEVEL_SALARY_K, MINOR_SALARY_K, MIN_SALARY_K,

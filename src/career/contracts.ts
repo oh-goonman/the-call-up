@@ -1,4 +1,4 @@
-import { merit } from './perf'
+import { futureMerit as merit } from './perf'
 import { createRng, hashSeed } from '../sim/rng'
 import { TEAMS, teamDisplayName } from '../data/teams'
 import { defaultChoice, expireMine } from './choices'

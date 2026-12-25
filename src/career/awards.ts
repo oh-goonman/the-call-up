@@ -13,7 +13,7 @@ import { overall } from './overall'
 import { INFIELD, posKo } from './rules'
 import { levelStats, seasonScore } from './perf'
 import { mlbPct } from './standings'
-import { isRookie, isPitcher, addNews, clubKey, emptyStat, worldRng, type NewsGroup, type StatLine, type World } from './world'
+import { isRookie, isPitcher, addNews, emptyStat, worldRng, type NewsGroup, type StatLine, type World } from './world'
 import { FIELD_POSITIONS as FIELD } from './generate'
 import { leanEvent } from './leanings'
 
@@ -45,7 +45,7 @@ export function pitchValue(l: PitchingLine): number {
   return ((4.6 - (earnedRuns(l) * 27) / l.outs) * (l.outs / 3)) / 9
 }
 
-const statOf = (w: World, id: string): StatLine => w.stats[id] ?? emptyStat()
+const statOf = (w: World, id: string): StatLine => levelStats(w, id).find(r => r.level === 'MLB')?.stat ?? emptyStat()
 const value = (w: World, id: string) => (isPitcher(w, id) ? pitchValue(statOf(w, id).pitch) * 0.8 : batValue(statOf(w, id).bat))
 /** MVP만 보는 값: 성적에 수비·주루·팀 성적을 조금 얹는다 */
 function mvpScore(w: World, id: string, teamPct: number): number {
@@ -55,12 +55,7 @@ function mvpScore(w: World, id: string, teamPct: number): number {
   return value(w, id) + defense + running + Math.max(0, teamPct - 0.5) * 20
 }
 
-/** 올스타가 보는 성적. 내 선수는 메이저 기록만 본다(나눈 기록이 없는 예전 저장은 전체) */
-function starStat(w: World, id: string): StatLine {
-  if (id !== w.me.playerId) return statOf(w, id)
-  const levels = levelStats(w, id)
-  return levels.length ? levels.find(x => x.level === 'MLB')?.stat ?? emptyStat() : statOf(w, id)
-}
+const starStat = statOf
 /** 올스타 출전 조건: 타자 150타석, 투수 8선발이나 20경기 */
 function playedEnough(w: World, id: string): boolean {
   const s = starStat(w, id)
@@ -73,7 +68,8 @@ function starScore(w: World, id: string): number {
 }
 
 function mlbIds(w: World, league: LeagueId): string[] {
-  return TEAMS.filter(t => t.league === league).flatMap(t => w.clubs[clubKey(t.id, 'MLB')])
+  return TEAMS.filter(t => t.league === league).flatMap(t => Object.entries(w.clubs)
+    .filter(([key]) => key.startsWith(t.id + ':')).flatMap(([key, ids]) => key.endsWith(':MLB') ? ids : ids.filter(id => w.played?.[id] === 'MLB' || w.left?.[id]?.MLB)))
 }
 const best = (ids: string[], f: (id: string) => number): string | undefined => ids.length ? ids.reduce((a, b) => (f(b) > f(a) ? b : a)) : undefined
 const top = (ids: string[], f: (id: string) => number, n: number) => [...ids].sort((a, b) => f(b) - f(a)).slice(0, n)
@@ -159,11 +155,11 @@ export function computeAwards(world: World): AwardResult[] {
     const st = (id: string) => statOf(world, id)
     const val = (id: string) => value(world, id)
     const rookies = ids.filter(id => isRookie(world.status[id]))
-    const pct = new Map(TEAMS.filter(t => t.league === league).flatMap(t => world.clubs[clubKey(t.id, 'MLB')].map(id => [id, mlbPct(world, t.id)] as const)))
+    const pct = new Map(TEAMS.filter(t => t.league === league).flatMap(t => Object.entries(world.clubs).filter(([key]) => key.startsWith(t.id + ':')).flatMap(([, ids]) => ids.map(id => [id, mlbPct(world, t.id)] as const))))
     // 재기상: 뛴 적이 있는 선수 가운데 지난 시즌보다 가장 크게 오른 선수. 지난 점수가 없으면(부상·결장) -1로 본다
-    const gain = (id: string) => seasonScore(world, id) - (world.prev![id] ?? -1)
-    const bounced = Object.keys(world.prev ?? {}).length
-      ? ids.filter(id => world.status[id].mlbSeasons > 0 && (isPitcher(world, id) ? st(id).pitch.outs >= 150 : st(id).bat.pa >= 200) && seasonScore(world, id) > 0 && gain(id) >= 1)
+    const gain = (id: string) => seasonScore(world, id, 'MLB') - (world.history?.[id]?.find(([y, l]) => y === world.year - 1 && l === 'MLB')?.[3] ?? world.prev?.[id] ?? -1)
+    const bounced = Object.keys(world.history ?? world.prev ?? {}).length
+      ? ids.filter(id => world.status[id].mlbSeasons > 0 && (isPitcher(world, id) ? st(id).pitch.outs >= 150 : st(id).bat.pa >= 200) && seasonScore(world, id, 'MLB') > 0 && gain(id) >= 1)
       : []
     const sp = pit.filter(id => st(id).gs >= 10)
     const sp2 = sp.length ? sp : pit.filter(id => st(id).gs >= 1)

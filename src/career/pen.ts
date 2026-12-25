@@ -1,7 +1,7 @@
 import { ensureOrder } from './batting-order'
 import type { PitchRating, Player } from '../sim/types'
 import { openerInclined, rotationOf } from './lineup'
-import { perfBonus } from './perf'
+import { perfBonus, statAt } from './perf'
 import { PEN, ROTATION_SIZE } from './rules'
 import { absDay } from './form'
 import { managerOf } from './staff'
@@ -28,7 +28,7 @@ const fit = (p: Player, role: PenRole): number =>
 function perf(world: World, p: Player, role: PenRole): number {
   let x = perfBonus(world, p.id) * PEN.perfWeight
   if (role === 'closer') {
-    const line = world.stats[p.id]?.pitch, chances = line ? line.sv + (line.bs ?? 0) : 0
+    const line = statAt(world, p.id)?.pitch, chances = line ? line.sv + (line.bs ?? 0) : 0
     if (line && chances >= PEN.saveChances) x += (line.sv / chances - PEN.saveRate) * PEN.saveSwing
   }
   return x

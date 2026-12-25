@@ -13,6 +13,7 @@ import { newWorld } from './fixtures'
 // 성적 점수는 world.prev에 적은 값을 그대로 쓴다(표본 크기는 world.stats가 정한다)
 vi.mock('../../src/career/perf', async orig => ({
   ...await orig<typeof import('../../src/career/perf')>(),
+  evalBonus: (w: { me: { playerId: string }; prev?: Record<string, number> }) => w.prev?.[w.me.playerId] ?? 0,
   levelPerfBonus: (w: { prev?: Record<string, number> }, id: string) => w.prev?.[id] ?? 0,
 }))
 

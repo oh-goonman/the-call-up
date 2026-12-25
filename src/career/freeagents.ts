@@ -1,5 +1,5 @@
 import { renewMinorContract } from './minor-contract'
-import { merit } from './perf'
+import { futureMerit as merit } from './perf'
 import { LEVELS, teamDisplayName, type Level } from '../data/teams'
 import { addRookie } from './growth'
 import { settleQo } from './qo'

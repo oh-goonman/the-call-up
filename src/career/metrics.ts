@@ -36,10 +36,15 @@ export function hitterScore(b: BattingLine, base: Baseline, field = 0): number {
 export function pitcherScore(s: StatLine, base: Baseline): number {
   const p = s.pitch
   if (!p.outs) return 0
-  const byFip = (base.era - fip(p, base)) * 2.6, byRuns = (base.era - era(p)) * 2
-  if (isStarter(s)) return clamp(0.5 * byFip + 0.5 * byRuns + clamp((p.outs / s.gs - 15) / 8, -0.4, 0.4), -4, 4)
   const ir = n(p.ir)
   const stranded = ir ? clamp((0.3 - n(p.irs) / ir) * 2, -0.4, 0.4) * Math.min(1, ir / 20) : 0
+  return pitchingGrade(base, fip(p, base), era(p), isStarter(s) ? p.outs / s.gs : 0, stranded)
+}
+
+/** 시즌 원본과 최근 경기 요약의 FIP·평균자책점을 같은 척도로 비교한다. */
+export function pitchingGrade(base: Baseline, byField: number, byEra: number, outsPerStart: number, stranded = 0): number {
+  const byFip = (base.era - byField) * 2.6, byRuns = (base.era - byEra) * 2
+  if (outsPerStart) return clamp(0.5 * byFip + 0.5 * byRuns + clamp((outsPerStart - 15) / 8, -0.4, 0.4), -4, 4)
   return clamp(0.7 * byFip + 0.3 * byRuns + stranded, -4, 4)
 }
 

@@ -17,7 +17,7 @@ import { notMine, stopEvent, type CareerEvent } from './events'
 import { nextDraftOrder, runAmateurDraft } from './draft'
 import { faOffers, isFreeAgent, mustDecide, openFreeAgency, requestExtension } from './my-contract'
 import { cbtPayroll, cbtTax } from './market'
-import { moveBonus, perfBonus as formBonus, weeklyTrust } from './perf'
+import { moveBonus, evalBonus as formBonus, weeklyTrust, levelStats } from './perf'
 import { applyFront, frontTradeAllowed, retireUnsigned, signMajor, weekNotices } from './offseason'
 import { settleSeasonMoney } from './money'
 import { awardPpi } from './ppi'
@@ -315,7 +315,7 @@ function endPostseason(world: World, note: Note, events: CareerEvent[]): void {
   const before = me.awards.length
   if (awardPpi(world, computeAwards(world)).includes(me.teamId)) { note('news', '유망주 승격 보상: 드래프트 지명권을 받았습니다'); notMine(events) }
   me.seasons.push({ year: world.year, teamId: me.teamId, level: me.level, stat: structuredClone(statOf(world, me.playerId)), ratings: myRatings(world) })
-  for (const t of TEAMS) for (const id of world.clubs[clubKey(t.id, 'MLB')]) if ((world.stats[id]?.g ?? 0) > 0) world.status[id].mlbSeasons++
+  for (const id in world.stats) if (world.status[id] && levelStats(world, id).some(r => r.level === 'MLB' && r.stat.g)) world.status[id].mlbSeasons++
   settleMinorContracts(world)
   for (const s of Object.values(world.status)) s.proSeasons++
   world.phase = 'offseason'; world.offseasonWeek = 0; me.pendingTrade = null

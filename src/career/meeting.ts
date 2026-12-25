@@ -5,7 +5,7 @@ import { postMinutes } from './minutes'
 import { metricsOf } from './front-shift'
 import { expectedPcts } from './manager-review'
 import { payrollRoom } from './market'
-import { teamStrength } from './offers'
+import { perfBonus } from './perf'
 import { overall } from './overall'
 import { coachOf, frontOf, type CoachStyle, type FrontStyle } from './staff'
 import { clubKey, type World } from './world'
@@ -99,8 +99,12 @@ function teamStates(world: World, winter = false): Record<string, TeamState> {
   const per = (f: (id: string) => number) => Object.fromEntries(ids.map(id => [id, f(id)]))
   const gm = (id: string) => Math.max(1, snapOf(world, id).w + snapOf(world, id).l)
   const rs = per(id => snapOf(world, id).rs / gm(id)), ra = per(id => snapOf(world, id).ra / gm(id))
-  const bat = zOf(per(id => teamStrength(world.players, world.clubs, id, false))), arm = zOf(per(id => teamStrength(world.players, world.clubs, id, true)))
-  const best = (id: string, pos: Position) => Math.max(0, ...world.clubs[clubKey(id, 'MLB')].map(p => world.players[p]).filter(p => p.position === pos).map(overall))
+  const strength = (team: string, pitcher: boolean) => {
+    const club = world.clubs[clubKey(team, 'MLB')].filter(id => (world.players[id].position === 'P') === pitcher)
+    return club.reduce((s, id) => s + overall(world.players[id]) + perfBonus(world, id, 'MLB'), 0) / Math.max(1, club.length)
+  }
+  const bat = zOf(per(id => strength(id, false))), arm = zOf(per(id => strength(id, true)))
+  const best = (id: string, pos: Position) => Math.max(0, ...world.clubs[clubKey(id, 'MLB')].map(p => world.players[p]).filter(p => p.position === pos).map(p => overall(p) + perfBonus(world, p.id, 'MLB')))
   const posMean = Object.fromEntries(BAT_POS.map(pos => [pos, ids.reduce((a, id) => a + best(id, pos), 0) / ids.length]))
   const out: Record<string, TeamState> = {}
   for (const id of ids) {

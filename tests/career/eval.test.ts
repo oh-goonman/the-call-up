@@ -1,4 +1,4 @@
-import { evalBonus, levelPerfBonus, moveBonus, statSheet, trustBonus } from '../../src/career/perf'
+import { futureBonus, trend, evalBonus, levelPerfBonus, moveBonus, statSheet, trustBonus } from '../../src/career/perf'
 import { emptyStat, type World } from '../../src/career/world'
 import type { Level } from '../../src/data/teams'
 import { newWorld, pitcherInput, playedLog } from './fixtures'
@@ -27,7 +27,7 @@ test('시즌 중 평가는 시즌 75%에 최근 25%를 섞는다', () => {
 test('최근 기록이 적으면 그만큼만 섞고, 시즌 중이 아니면 시즌 전체만 본다', () => {
   const w = hitter(60, 2), season = levelPerfBonus(w, w.me.playerId), full = evalBonus(w) - season
   w.me.log = w.me.log!.slice(0, 5) // 20타석
-  expect(evalBonus(w) - season).toBeLessThan(full / 2)
+  expect(evalBonus(w) - season).toBeCloseTo(full / 2) // 40타석 창의 절반
   w.phase = 'offseason'
   expect(evalBonus(w)).toBe(season)
 })
@@ -38,4 +38,15 @@ test('AI에는 지금 레벨 기록만 보낸다', () => {
   played(w, 'AAA', aaa); played(w, 'AA', aa)
   w.stats[id] = { ...emptyStat(), g: 20, gs: 20, pitch: pit(300, 48) }
   expect(statSheet(w, id).IP).toBe(50)
+})
+
+test('다년 평가는 연도와 표본으로 가중하고 충분한 두 시즌부터 꾸준함을 반영한다', () => {
+  const w = newWorld(1), id = w.me.playerId, level = w.me.level
+  w.history = { [id]: [[2026, level, 100, 2], [2025, level, 200, -1], [2024, level, 100, 1]] }
+  expect(trend(w, id).long).toBeCloseTo((1000 - 800 + 300) / 1600)
+  w.history[id] = [[2026, level, 100, 2], [2025, level, 10, 1]]
+  expect(trend(w, id).spread).toBeUndefined()
+  w.history[id] = [[2026, level, 100, 2], [2025, level, 100, 2]]
+  expect(trend(w, id).spread).toBe(0)
+  expect(futureBonus(w, id)).toBeGreaterThan(2)
 })

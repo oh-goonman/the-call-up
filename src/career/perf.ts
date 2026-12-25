@@ -1,19 +1,22 @@
+import { levelStats } from './level-stats'
+export { levelStats }
 import { adjustTrust, npcOf } from '../npc/state'
 import { clamp } from '../util'
 import { luckPoints } from './analytics'
 import { policyMerit } from './policy-effect'
 import { overall } from './overall'
-import { clubLog } from './form'
-import { DEFAULT_BASE, era, hitterScore, metricSheet, statScore, totalBases, type Baseline } from './metrics'
+import { earnedRuns, type GameResult } from '../sim/game'
+import { stintLog } from './form'
+import { DEFAULT_BASE, era, pitchingGrade, woba, metricSheet, statScore, totalBases, type Baseline } from './metrics'
 import { LEVELS, type Level } from '../data/teams'
-import { LEVEL_STAT_DISCOUNT, PEN, TRUST_BONUS_MAX, TRUST_PERF, LINEUP_RECENT_PA, EVAL_RECENT } from './rules'
+import { LEVEL_STAT_DISCOUNT, PEN, TRUST_BONUS_MAX, TRUST_PERF, EVAL_RECENT } from './rules'
 import { addBatting, addPitching, emptyStat, type ClubKey, type StatLine, type World } from './world'
 
 
 /** 표본 크기(타자 타석, 투수 아웃)와 그 최소치 */
 const sample = (isP: boolean, s: StatLine): number => (isP ? s.pitch.outs : s.bat.pa)
 const minSample = (isP: boolean): number => (isP ? 45 : 60)
-/** 올 시즌과 지난 시즌을 섞는 비율 */
+/** 옛 저장에 원본 없이 남은 점수 하나를 읽을 때만 쓰는 비율 */
 const NOW_WEIGHT = 0.7
 
 /** 선수가 지금 속한 레벨. 소속이 없으면(FA) 메이저로 본다 */
@@ -54,55 +57,129 @@ const baseOf = (world: World, level: Level): Baseline => world.lg?.[level] ?? DE
 /** 시범경기 성적 점수(−4~4). 경기가 적어 최소 표본(타석 40, 아웃 30)을 낮춘다 */
 export const springScore = (isP: boolean, s: StatLine): number => (sample(isP, s) >= (isP ? 30 : 40) ? statScore(s, isP, DEFAULT_BASE) : 0)
 
-/** 지난 시즌 점수와 섞는다. 지난 기록이 없으면 표본을 채워야 값이 난다 */
-function blend(world: World, id: string, now: number, count: number, min: number): number {
-  const prev = world.prev?.[id]
-  if (prev === undefined) return count >= min ? now : 0
-  const w = NOW_WEIGHT * Math.min(1, count / min)
-  return w * now + (1 - w) * prev
+const FORM = {
+  years: [5, 4, 3], // 최신 시즌부터 표본에 곱하는 가중치
+  carry: 0.15, // 시즌 표본을 채운 뒤에도 남기는 과거 비중
+  future: 0.75, // 장기 판단에서 다년 성적의 비중
+  stability: 0.12, // 시즌 점수 표준편차 1점당 계약 평가 차이
+  neutral: 1, // 꾸준함 가감이 없는 표준편차
 }
 
-/** 구단과 감독이 선수를 평가하는 값: 능력치 + 성적. 위 레벨 자리를 견줄 때는 as에 그 레벨을 준다(아래 레벨의 호성적과 위 레벨의 부진은 깎는다) */
-export function merit(world: World, id: string, as?: Level): number {
-  return meritBase(world, id, as) + policyMerit(world, world.players[id].age, teamOf(world, id))   // 내 구단 선수에는 월간 회의 방침이 얹힌다
-}
-function meritBase(world: World, id: string, as?: Level): number {
-  const ability = overall(world.players[id])
-  if (id === world.me.playerId) return ability + evalBonus(world) + penBonus(world, id, world.me.level, as)
-  if (!world.stats[id] && world.prev?.[id] === undefined) return ability
-  const at = levelOf(world, id), below = as ? LEVELS.indexOf(as) - LEVELS.indexOf(at) : 0
-  const score = perfBonus(world, id, at)
-  const discounted = below > 0 ? score > 0 : below < 0 && score < 0
-  return ability + score * (discounted ? LEVEL_STAT_DISCOUNT ** Math.abs(below) : 1) + penBonus(world, id, at, as)
+type Sample = { n: number; value: number }
+const mixed = (a: number, b: number, weight: number) => a + (b - a) * weight
+
+function translate(score: number, from: Level, to: Level, pitcher: boolean, base: Baseline, target: Baseline): number {
+  const gap = LEVELS.indexOf(to) - LEVELS.indexOf(from)
+  if (!gap) return score
+  const ratio = pitcher ? target.era / base.era : target.woba / base.woba
+  const discount = gap * score > 0 ? LEVEL_STAT_DISCOUNT ** Math.abs(gap) : 1
+  return clamp(score * (Number.isFinite(ratio) && ratio > 0 ? ratio : 1) * discount, -4, 4)
 }
 
-/** 올 시즌 지표로 만든 성적 점수(지난 시즌 제외). 표본이 작으면 0 */
-export function seasonScore(world: World, id: string, level?: Level): number {
-  const isP = world.players[id].position === 'P', s = world.stats[id]
-  return s && sample(isP, s) >= minSample(isP) ? scored(world, id, s, isP, baseOf(world, level ?? levelOf(world, id))) : 0
+/** 지금 뛰는 레벨에 한정한 원본. 이동 후 첫 경기 전에는 비어 있다. */
+export function statAt(w: World, id: string, level = levelOf(w, id)): StatLine | undefined {
+  return levelStats(w, id, levelOf(w, id)).find(r => r.level === level)?.stat
 }
 
-/** 성적 보정(−4~4): 올 시즌 지표와 지난 시즌 점수. 월드를 바꾸지 않는다. */
-export function perfBonus(world: World, id: string, level?: Level): number {
-  const isP = world.players[id].position === 'P', s = world.stats[id]
-  const count = s ? sample(isP, s) : 0
-  return blend(world, id, count ? scored(world, id, s!, isP, baseOf(world, level ?? levelOf(world, id))) : 0, count, minSample(isP))
+/** 해당 레벨의 시즌 점수. 시상처럼 다른 레벨을 섞지 않는 용도다. */
+export function seasonScore(w: World, id: string, level = levelOf(w, id)): number {
+  const p = w.players[id].position === 'P', s = statAt(w, id, level)
+  return s && sample(p, s) >= minSample(p) ? scored(w, id, s, p, baseOf(w, level)) : 0
 }
 
-/** 지금 클럽의 최근 타석으로 만든 내 타자 성적 보정(−4~4). 타석이 적으면 그만큼 줄인다. */
-export function recentBonus(world: World): number {
-  const stat = emptyStat()
-  for (const e of [...clubLog(world)].reverse()) {
-    if (stat.bat.pa >= LINEUP_RECENT_PA) break
-    if (e.bat) addBatting(stat.bat, e.bat)
+function current(w: World, id: string, to: Level, minors = false): Sample {
+  const pitcher = w.players[id].position === 'P'
+  let n = 0, sum = 0
+  for (const { level, stat } of levelStats(w, id, w.played?.[id] ?? levelOf(w, id))) {
+    if (minors && level === 'MLB') continue
+    const count = sample(pitcher, stat)
+    if (!count) continue
+    const base = baseOf(w, level)
+    sum += count * translate(scored(w, id, stat, pitcher, base), level, to, pitcher, base, baseOf(w, to))
+    n += count
   }
-  return stat.bat.pa ? hitterScore(stat.bat, baseOf(world, world.me.level), stat.field) * Math.min(1, stat.bat.pa / LINEUP_RECENT_PA) : 0
+  return { n, value: n ? sum / n : 0 }
+}
+
+function past(w: World, id: string, to: Level, pitcher: boolean): Sample[] {
+  const years: Sample[] = []
+  for (const [year, level, n, score] of w.history?.[id] ?? []) {
+    const i = w.year - year - 1
+    if (i < 0 || i >= FORM.years.length) continue
+    const lg = w.lgPast?.[year] ?? w.recentYears?.find(a => a.year === year)?.lg
+    const row = years[i] ??= { n: 0, value: 0 }
+    row.value += n * translate(score, level, to, pitcher, lg?.[level] ?? DEFAULT_BASE, lg?.[to] ?? DEFAULT_BASE)
+    row.n += n
+  }
+  for (const r of years) if (r) r.value /= r.n
+  return years
+}
+
+function weighted(rows: Sample[], min: number): number {
+  let sum = 0, n = 0
+  rows.forEach((r, i) => {
+    if (!r) return
+    const weight = r.n * FORM.years[i]
+    n += weight; sum += r.value * weight
+  })
+  return sum / Math.max(n, min * FORM.years[0])
+}
+
+/** 올해 표본이 생기면 올해부터 세 해, 개막 전에는 직전 세 해를 쓴다. 흔들림은 표본을 채운 해만 센다. */
+export function trend(w: World, id: string, to = levelOf(w, id)) {
+  const pitcher = w.players[id].position === 'P', min = minSample(pitcher)
+  const now = current(w, id, to), previous = past(w, id, to, pitcher)
+  const rows = now.n ? [now, ...previous.slice(0, 2)] : previous
+  const enough = rows.filter(r => r && r.n >= min)
+  const mean = enough.reduce((s, r) => s + r.value, 0) / (enough.length || 1)
+  const spread = enough.length < 2 ? undefined : Math.sqrt(enough.reduce((s, r) => s + (r.value - mean) ** 2, 0) / enough.length)
+  const prior = previous.length ? weighted(previous, min) : w.prev?.[id]
+  const confidence = Math.min(1, now.n / min)
+  const season = prior === undefined ? (now.n >= min ? now.value : 0) : mixed(prior, now.value, confidence * (1 - FORM.carry))
+  const long = previous.length ? weighted(rows, min) : season
+  return { season, long, spread }
+}
+
+/** 시즌 중심 판단. 지난 원본이 없는 옛 저장은 기존 점수 한 해를 임시로 쓴다. */
+export function perfBonus(w: World, id: string, level?: Level): number {
+  if (!w.stats[id] && !w.history?.[id] && id !== w.me.playerId) return w.prev?.[id] ?? 0
+  const to = level ?? (id === w.me.playerId ? w.me.level : levelOf(w, id))
+  if (w.history?.[id]) return trend(w, id, to).season
+  const now = current(w, id, to), prev = w.prev?.[id], min = minSample(w.players[id].position === 'P')
+  if (prev === undefined) return now.n >= min ? now.value : 0
+  return mixed(prev, now.value, Math.min(1, now.n / min) * NOW_WEIGHT)
+}
+
+export const levelPerfBonus = perfBonus
+
+/** 장기 계약과 거래에서는 여러 해의 수준과 꾸준함을 함께 본다. */
+export function futureBonus(w: World, id: string, to?: Level): number {
+  if (!w.history?.[id]) return perfBonus(w, id, to)
+  const { season, long, spread } = trend(w, id, to)
+  return mixed(season, long, FORM.future) + (spread === undefined ? 0 : (FORM.neutral - spread) * FORM.stability)
+}
+
+/** 보호 명단·계약·개막 경쟁용 평가. */
+export function futureMerit(w: World, id: string, to?: Level): number {
+  return overall(w.players[id]) + futureBonus(w, id, to) + policyMerit(w, w.players[id].age, teamOf(w, id)) + penBonus(w, id, levelOf(w, id), to)
+}
+
+/** AFL 선발에는 마이너에서 뛴 경기만 반영한다. */
+export function minorPerformance(w: World, id: string) {
+  const result = current(w, id, levelOf(w, id), true)
+  return { score: result.n >= minSample(w.players[id].position === 'P') ? result.value : 0,
+    games: levelStats(w, id).reduce((g, r) => g + (r.level === 'MLB' ? 0 : r.stat.g), 0) }
+}
+
+/** 승강은 시즌에 최근 기용 성적을 조금 섞는다. */
+export function merit(w: World, id: string, as?: Level): number {
+  return overall(w.players[id]) + evalBonus(w, id, as) + penBonus(w, id, levelOf(w, id), as) + policyMerit(w, w.players[id].age, teamOf(w, id))
 }
 
 /** 지금 클럽의 최근 경기 기록. 타자는 타석, 투수는 아웃이 EVAL_RECENT에 찰 때까지 거슬러 모은다 */
 function recentStat(world: World, isP: boolean): StatLine {
   const stat = emptyStat()
-  for (const e of [...clubLog(world)].reverse()) {
+  for (const e of [...stintLog(world)].reverse()) {
     if (sample(isP, stat) >= (isP ? EVAL_RECENT.outs : EVAL_RECENT.pa)) break
     if (!(isP ? e.pitch : e.bat)) continue
     stat.g++; if (e.started) stat.gs++
@@ -112,14 +189,58 @@ function recentStat(world: World, isP: boolean): StatLine {
   return stat
 }
 
-/** 내 선수를 평가하는 성적 점수(−4~4). 시즌 중에는 시즌 전체에 최근 성적을 섞는다(최근 기록이 적으면 그만큼만) */
-export function evalBonus(world: World): number {
-  const id = world.me.playerId, season = levelPerfBonus(world, id)
-  if (world.phase !== 'season') return season
-  const isP = world.players[id].position === 'P', stat = recentStat(world, isP), n = sample(isP, stat)
+// 경기마다 표본과 wOBA 분자 또는 투수 FIP 분자·자책점만 남긴다.
+type Window = [club: string, games: number[][]]
+
+/** 양 팀의 최근 경기 창을 같은 방식으로 갱신한다. 클럽을 옮긴 뒤엔 처음부터 다시 센다. */
+export function recordRecent(w: World, id: string, result: GameResult, started: boolean): void {
+  const pitcher = w.players[id].position === 'P', b = result.batting[id], p = result.pitching[id]
+  const row = pitcher ? p && [p.outs, 13 * p.hr + 3 * (p.bb + p.hbp) - 2 * p.k, earnedRuns(p), +started]
+    : b && [b.pa, Math.round(woba(b) * (b.ab + b.bb + b.hbp + b.sf) * 100), b.ab + b.bb + b.hbp + b.sf]
+  if (!row || !pitcher && !row[0]) return
+  const key = seatOf(w, id)
+  if (!key) return
+  const recent = w.short ??= {}, games = recent[id]?.[0] === key ? recent[id][1] : []
+  games.unshift(row)
+  let n = 0, count = 0
+  for (const r of games) {
+    n += r[0]; count++
+    if (n >= (pitcher ? EVAL_RECENT.outs : EVAL_RECENT.pa)) break
+  }
+  games.length = count
+  recent[id] = [key, games]
+}
+
+function shortScore(w: World, id: string): Sample {
+  const pitcher = w.players[id].position === 'P', base = baseOf(w, levelOf(w, id))
+  const window: Window | undefined = w.short?.[id]
+  if (!window || window[0] !== seatOf(w, id)) {
+    if (id !== w.me.playerId) return { n: 0, value: 0 }
+    const stat = recentStat(w, pitcher)
+    return { n: sample(pitcher, stat), value: statScore(stat, pitcher, base) }
+  }
+  let n = 0, num = 0, den = 0, gs = 0
+  for (const r of window[1]) { n += r[0]; num += r[1]; den += r[2]; gs += r[3] ?? 0 }
+  if (!pitcher) return { n, value: den ? clamp((num / 100 / den - base.woba) * 48, -4, 4) : 0 }
+  const outsPerStart = gs * 2 >= window[1].length && gs ? n / gs : 0
+  return { n, value: n ? pitchingGrade(base, num * 3 / n + base.fipc, den * 27 / n, outsPerStart) : 0 }
+}
+
+/** 단기 대화와 기용에 쓰는 현 클럽의 최근 성적. */
+export function recentBonus(w: World, id = w.me.playerId): number {
+  const { n, value } = shortScore(w, id)
+  return value * Math.min(1, n / (w.players[id].position === 'P' ? EVAL_RECENT.outs : EVAL_RECENT.pa))
+}
+
+/** 표본이 모자랄 때에는 최근 성적의 비중을 줄인다. */
+export function evalBonus(w: World, id = w.me.playerId, to?: Level): number {
+  const season = perfBonus(w, id, to)
+  if (w.phase !== 'season' || (!w.short?.[id] && id !== w.me.playerId)) return season
+  const { n, value } = shortScore(w, id)
   if (!n) return season
-  const w = EVAL_RECENT.weight * Math.min(1, n / (isP ? EVAL_RECENT.outs : EVAL_RECENT.pa))
-  return (1 - w) * season + w * statScore(stat, isP, baseOf(world, world.me.level))
+  const pitcher = w.players[id].position === 'P', at = levelOf(w, id)
+  const score = to ? translate(value, at, to, pitcher, baseOf(w, at), baseOf(w, to)) : value
+  return mixed(season, score, EVAL_RECENT.weight * Math.min(1, n / (pitcher ? EVAL_RECENT.outs : EVAL_RECENT.pa)))
 }
 
 /** 승강 점수에 들어가는 감독·프런트 신뢰 보정 */
@@ -131,23 +252,6 @@ export function trustBonus(world: World): number {
 /** 승강 점수에서 능력치에 더하는 값: 내 성적과 신뢰 */
 export const moveBonus = (world: World): number => evalBonus(world) + trustBonus(world)
 
-/** 승강 판단용 내 성적 보정: 올 시즌 기록을 레벨별로 나눠 지금 레벨에 맞게 깎은 뒤 표본 크기로 섞는다. 레벨별 기록이 없는 예전 저장은 perfBonus. */
-export function levelPerfBonus(world: World, id: string): number {
-  const splits = id === world.me.playerId ? world.me.splits?.filter(s => s.year === world.year) : undefined
-  if (!splits?.length) return perfBonus(world, id)
-  const isP = world.players[id].position === 'P', here = LEVELS.indexOf(world.me.level)
-  let total = 0, sum = 0
-  for (const { level, stat } of splits) {
-    const n = sample(isP, stat)
-    if (!n) continue
-    const raw = scored(world, id, stat, isP, baseOf(world, level)), below = here - LEVELS.indexOf(level)
-    // 아래 레벨의 호성적과 윗 레벨의 부진만 깎는다
-    const discounted = below > 0 ? raw > 0 : below < 0 && raw < 0
-    total += n; sum += n * raw * (discounted ? LEVEL_STAT_DISCOUNT ** Math.abs(below) : 1)
-  }
-  return blend(world, id, total ? sum / total : 0, total, minSample(isP))
-}
-
 /** 감독이 성적을 보고 갖게 되는 신뢰 */
 const trustTarget = (world: World): number => clamp(50 + levelPerfBonus(world, world.me.playerId) * TRUST_PERF.per, 10, 90)
 
@@ -155,7 +259,7 @@ const trustTarget = (world: World): number => clamp(50 + levelPerfBonus(world, w
 function followPerf(world: World, role: 'manager' | 'front', step: number): void {
   const id = world.me.playerId
   const isP = world.players[id].position === 'P', s = world.stats[id]
-  if (world.prev?.[id] === undefined && !(s && sample(isP, s) >= minSample(isP))) return
+  if (!world.history?.[id] && world.prev?.[id] === undefined && !(s && sample(isP, s) >= minSample(isP))) return
   const gap = trustTarget(world) - npcOf(world, role).trust
   adjustTrust(world, role, clamp(gap * TRUST_PERF.pull, -step, step))
 }
@@ -171,8 +275,6 @@ export function capPraise(world: World, say: () => void): void {
   n.trust = Math.min(n.trust, cap)
 }
 
-import { levelStats } from './level-stats'
-export { levelStats }
 
 /** AI에게 보내는 올 시즌 성적표: 기본 기록과 세부 지표. 기록이 없으면 빈 객체 */
 export function statSheet(world: World, id: string): Record<string, string | number> {

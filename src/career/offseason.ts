@@ -25,7 +25,6 @@ import { passEarlyCampWeek } from './early-camp'
 import { extraPlayers } from './generate'
 import { forceRetire, growWeek, growWorld, releaseAged } from './growth'
 import { closeSeason } from './archive'
-import { seasonScore } from './perf'
 import { overall } from './overall'
 import { acceptCandidate, declineCandidate, positionCandidates, positionReason } from './positions'
 import { absDay, clubLog, stintLog } from './form'
@@ -355,10 +354,7 @@ function startNextSeason(world: World): void {
   markOpening(world)
   world.schedule = buildSchedule(createRng(world.scheduleSeed), 3, world.year)
   for (const k of Object.keys(world.standings)) world.standings[k] = { w: 0, l: 0, rs: 0, ra: 0 }
-  // 지난 시즌 점수는 다음 시즌 평가에 30% 섞는다
-  const scores: Record<string, number> = {}
-  for (const id of Object.keys(world.stats)) { const v = world.players[id] && seasonScore(world, id); if (v) scores[id] = Math.round(v * 100) / 100 }
-  world.prev = scores
+  delete world.prev; delete world.short
   if (Object.keys(world.lg ?? {}).length) (world.lgPast ??= {})[world.year - 1] = world.lg!
   world.lg = {}
   delete world.lastStats

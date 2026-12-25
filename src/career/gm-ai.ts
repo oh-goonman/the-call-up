@@ -5,7 +5,7 @@ import { signOf } from './front-sign'
 import { contextOf, raceOf } from './front-context'
 import { dealEvents, LOYALTY_BONUS, leanEvent, leaningsOf, payScore, rivalScore } from './leanings'
 import { teamStrength } from './offers'
-import { merit } from './perf'
+import { futureMerit as merit, merit as moveMerit } from './perf'
 import { createRng, hashSeed } from '../sim/rng'
 import { TEAMS } from '../data/teams'
 import { replaceable, signFreeAgent } from './freeagents'
@@ -28,7 +28,7 @@ export function gmMargins(world: World, teamId: string): { swap: number; dfa: nu
 /** 모든 구단의 2주 점검: AAA에 확실히 더 나은 선수가 있으면 MLB 선수와 맞바꾸거나(강등 불가·옵션 0이면) DFA한다. 구단당 최대 2건. */
 export function runGmCheck(world: World): { promoted: string[]; demoted: string[]; dfa: string[] } {
   const out = { promoted: [] as string[], demoted: [] as string[], dfa: [] as string[] }
-  const ov = (id: string) => merit(world, id, 'MLB') // MLB 자리를 두고 견준다
+  const ov = (id: string) => moveMerit(world, id, 'MLB') // MLB 자리를 두고 견준다
   const free = (id: string) => id !== world.me.playerId && !world.waivers.some(w => w.id === id) && world.status[id].il === null
   for (const t of [...TEAMS].sort((a, b) => byId(a.id, b.id))) {
     const { swap, dfa: dfaMargin, protect } = gmMargins(world, t.id)
@@ -53,8 +53,8 @@ export function runGmCheck(world: World): { promoted: string[]; demoted: string[
       const veteran = mayRefuse(st)
       if (!veteran && optionsLeft(st) > 0 && !optionLimitReached(world, m)) {
         exchangeMlbAaa(world, t.id, m, c); out.promoted.push(c); out.demoted.push(m); leanEvent(world, m, 'demote')
-      } else if (veteran ? badlyPlaying(world, m) || ((optionsLeft(st) <= 0 || optionLimitReached(world, m)) && ov(c) >= ov(m) + dfaFor(m))
-        : (optionsLeft(st) <= 0 || optionLimitReached(world, m)) && ov(c) >= ov(m) + dfaFor(m)) {
+      } else if (veteran ? badlyPlaying(world, m) || ((optionsLeft(st) <= 0 || optionLimitReached(world, m)) && merit(world, c, 'MLB') >= merit(world, m, 'MLB') + dfaFor(m))
+        : (optionsLeft(st) <= 0 || optionLimitReached(world, m)) && merit(world, c, 'MLB') >= merit(world, m, 'MLB') + dfaFor(m)) {
         out.promoted.push(dfa(world, t.id, m).replacement); out.dfa.push(m); leanEvent(world, m, 'demote')
       } else continue
       n++

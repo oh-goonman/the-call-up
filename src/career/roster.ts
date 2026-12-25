@@ -1,4 +1,4 @@
-import { merit, perfBonus } from './perf'
+import { merit, futureBonus, futureMerit } from './perf'
 import { minorContractOf } from './minor-contract'
 import { OPTION_ASSIGNMENTS_MAX, OPTION_RECALL_DAYS } from './rules'
 import { LEVELS, TEAMS } from '../data/teams'
@@ -54,7 +54,7 @@ export function addToForty(world: World, teamId: string, id: string): string | n
   if (f.length >= ROSTER_FORTY) {
     const mlb = new Set(world.clubs[clubKey(teamId, 'MLB')])
     const cands = f.filter(x => !mlb.has(x) && x !== world.me.playerId)
-      .sort((a, b) => merit(world, a, 'MLB') - merit(world, b, 'MLB') || (a < b ? -1 : 1))
+      .sort((a, b) => futureMerit(world, a, 'MLB') - futureMerit(world, b, 'MLB') || (a < b ? -1 : 1))
     if (!cands.length) throw new Error(`40인에서 뺄 선수가 없습니다: ${teamId}`)
     out = cands[0]
     f.splice(f.indexOf(out), 1)
@@ -66,7 +66,7 @@ export function addToForty(world: World, teamId: string, id: string): string | n
 /** 서비스 연차가 차 마이너행을 거부할 수 있는 선수 */
 export const mayRefuse = (st: PlayerStatus): boolean => serviceYears(st) >= OPTION_CONSENT_SERVICE
 /** 거부하는 선수를 구단이 DFA할 만큼 성적이 나쁜가 */
-export const badlyPlaying = (world: World, id: string): boolean => perfBonus(world, id) <= VETERAN_DFA_PERF
+export const badlyPlaying = (world: World, id: string): boolean => futureBonus(world, id) <= VETERAN_DFA_PERF
 
 type DemoteCheck = { ok: true } | { ok: false; reason: 'option' | 'clause' | 'rule5' | 'service' }
 

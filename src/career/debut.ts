@@ -10,7 +10,7 @@ import { canStretch, chooseGoal, GOAL_NAME, judgeAim, nextGoal, specialty, toolG
 import { setGoal } from './positions'
 import { rotationOf } from './lineup'
 import { overall } from './overall'
-import { levelPerfBonus, merit } from './perf'
+import { levelPerfBonus, merit, evalBonus, futureBonus, statAt } from './perf'
 import { activeRole, type Plan, type Role, type RoleState, type Why } from './role'
 import { BACKUP_GAP, MID_REVIEW, POSITION_KO } from './rules'
 import { weakestRatings } from './training'
@@ -52,7 +52,7 @@ function judgeDebut(world: World): Verdict {
 export function judge(world: World, reason: Reason): Verdict {
   if (reason === 'debut') return judgeDebut(world)
   const { me } = world, p = world.players[me.playerId], st = world.status[me.playerId], prev = me.role?.role
-  const score = levelPerfBonus(world, p.id), strength = overall(p) - LEVEL_MEAN[me.level] + PERF_POINTS * score
+  const score = reason === 'review' || reason === 'slump' ? evalBonus(world) : futureBonus(world, p.id), strength = overall(p) - LEVEL_MEAN[me.level] + PERF_POINTS * score
   const rival = mates(world)[0], good = strength >= 0, young = p.age <= YOUNG
   const great = strength >= GREAT && (!rival || merit(world, p.id) >= merit(world, rival.id))
   const blocked = p.position !== 'P' && !!rival && merit(world, rival.id) - merit(world, p.id) > BACKUP_GAP
@@ -75,7 +75,7 @@ export function judge(world: World, reason: Reason): Verdict {
 
 /** 성적 흐름: 호조 1, 부진 −1, 그 사이 0 */
 function trendOf(world: World): number {
-  const score = levelPerfBonus(world, world.me.playerId)
+  const score = evalBonus(world)
   return score >= MID_REVIEW.hot ? 1 : score <= MID_REVIEW.cold ? -1 : 0
 }
 /** 내 자리: 나보다 나은 경쟁자(투수는 선발 다섯 자리를 채울 만큼)가 있으면 1 */
@@ -87,16 +87,16 @@ function standingOf(world: World): number {
 const RANK: Record<Role, number> = { specialist: 0, prospect: 1, ready: 2, core: 3 }
 /** 올 시즌 성적을 평가할 만큼 뛰었는지 */
 function sampled(world: World): boolean {
-  const s = world.stats[world.me.playerId]
+  const s = statAt(world, world.me.playerId, world.me.level)
   return !!s && (world.players[world.me.playerId].position === 'P' ? s.pitch.outs >= MID_REVIEW.minOuts : s.bat.pa >= MID_REVIEW.minPA)
 }
 
 /** 시즌 중 평가. 진로를 바꾸는 얘기는 비시즌·이적 면담에서만 꺼낸다 */
 function judgeMid(world: World, why: Why, prev: RoleState): Verdict {
   const cold = trendOf(world) < 0
-  let { role, plan } = judge(world, why === 'cold' ? 'slump' : 'season')
+  let { role, plan } = judge(world, why === 'cold' ? 'slump' : 'review')
   // 시즌 중에는 성적이 받쳐 줄 때만 올리고 내린다(능력치만으로는 바꾸지 않는다)
-  const score = sampled(world) ? levelPerfBonus(world, world.me.playerId) : 0, up = score >= MID_REVIEW.proof
+  const score = sampled(world) ? evalBonus(world) : 0, up = score >= MID_REVIEW.proof
   if (RANK[role] > RANK[prev.role] ? !up : RANK[role] < RANK[prev.role] && score > -MID_REVIEW.proof) role = prev.role
   if (why === 'open' && role !== 'core') plan = 'play'
   else if (plan === 'play' && prev.plan !== 'play' && !up) plan = prev.plan === 'rebuild' ? 'develop' : prev.plan
