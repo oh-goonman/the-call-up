@@ -43,3 +43,13 @@ test('유형 분포(참고): 표준형이 가장 많고 모든 유형이 한 번
   expect(Object.keys(count).sort()).toEqual(Object.keys(PARK_OUTLINES).sort())
   expect(Math.max(...Object.values(count))).toBe(count.standard)
 })
+
+test('담장 반발: 메이저는 조사한 4곳만 보통이 아니고, 마이너는 높은 담장 유형만 높음', async () => {
+  const odd = Object.entries(MLB_PARKS).filter(([, g]) => g.wallBounce !== 'normal').map(([t, g]) => `${t}:${g.wallBounce}`).sort()
+  expect(odd).toEqual(['BOS:high', 'CHC:low', 'HOU:high', 'SF:high'])
+  for (const t of TEAMS) for (const lv of ['AAA', 'AA', 'A+', 'A', 'ROK'] as const) {
+    const type = parkTypeOf(t.id, lv), g = parkGeometryOf(t.id, lv)
+    if (type) expect(g.wallBounce).toBe(type === 'highWall' ? 'high' : 'normal')
+  }
+})
+

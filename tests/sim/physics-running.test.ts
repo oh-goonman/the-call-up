@@ -80,3 +80,18 @@ describe('도루와 견제', () => {
     for (const v of [pickoffMult(99, 1, 1), pickoffMult(1, 99, 99)]) { expect(v).toBeGreaterThanOrEqual(0.2); expect(v).toBeLessThanOrEqual(4) }
   })
 })
+
+describe('담장 반발', () => {
+  it('담장에 맞은 타구: 반발이 낮으면 공이 벽 밑에 남아 늦게 집고 장타가 늘며, 높으면 빨리 튀어나와 줄어든다', () => {
+    const wallBall = air(101, 18, 30)   // 담장(330 ft) 앞까지 가는 라인드라이브
+    const t = (b: 'low' | 'normal' | 'high') => retrieve(wallBall, 'LC', men(), 330, b).t
+    expect(t('low')).toBeGreaterThan(t('normal')); expect(t('normal')).toBeGreaterThan(t('high'))
+    const x = (b: 'low' | 'normal' | 'high') => batterExtra(wallBall, 'LC', men(), 50, 330, b).x2
+    expect(x('low')).toBeGreaterThanOrEqual(x('high'))
+  })
+  it('담장에 닿지 않는 타구는 반발과 무관하다', () => {
+    const short = air(80, 15, 45)
+    expect(retrieve(short, 'CF', men(), 400, 'low').t).toBe(retrieve(short, 'CF', men(), 400, 'high').t)
+  })
+})
+

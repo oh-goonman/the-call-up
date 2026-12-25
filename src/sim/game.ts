@@ -413,7 +413,7 @@ class GameSim {
   /** 안타 때 앞 주자가 더 가는지(물리 엔진). 물리 타구가 없으면 undefined */
   advancePhys(res: { ball?: Ball; zone?: Zone }, runner: Player, from: 1 | 2, to: 'third' | 'home'): Advance | undefined {
     if (!res.ball || !res.zone || res.zone === 'C') return undefined
-    return runnerAdvance(res.ball, res.zone, this.physMen(), runner.bat.speed, fenceAt(this.input.park ?? DEFAULT_PARK, res.ball.sa).dist, from, to, defenseRun(runner)?.extraBase ?? 0)
+    return runnerAdvance(res.ball, res.zone, this.physMen(), runner.bat.speed, fenceAt(this.input.park ?? DEFAULT_PARK, res.ball.sa).dist, from, to, defenseRun(runner)?.extraBase ?? 0, (this.input.park ?? DEFAULT_PARK).wallBounce)
   }
   armOf(p: Player | undefined): number { return p ? this.level(p.bat.arm) - 50 : 0 }
   outfielder(): Player { const f = this.h.f; return f.order[f.positions.indexOf(pick(this.rng, ['LF', 'CF', 'RF'] as const))] }

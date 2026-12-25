@@ -13,7 +13,7 @@ export type ParkGeometry = {
   azimuthEstimated?: true   // 방위를 찾지 못해 기본값을 둔 구장
   deepest: number           // 가장 깊은 지점의 거리
   highest: number           // 가장 높은 담장의 높이
-  wallBounce: WallBounce    // 담장 반발(낮음·보통·높음). 후속 단계에서 채운다
+  wallBounce: WallBounce    // 담장 반발(낮음·보통·높음). 메이저는 조사한 담장 재질·형태로 정했다(docs/design/park-data.md), 마이너 가상 구장은 높은 담장 유형만 높음
 }
 
 export const MLB_PARKS: Record<string, ParkGeometry> = {
@@ -26,15 +26,15 @@ export const MLB_PARKS: Record<string, ParkGeometry> = {
   PHI: { dist: [329, 344, 383, 401, 381, 342, 330], height: [11, 10, 9, 6, 10, 12, 12], altitudeM: 5, azimuthDeg: 22.5, deepest: 409, highest: 17, wallBounce: 'normal' },
   DET: { dist: [344, 356, 396, 420, 404, 346, 329], height: [8, 7, 7, 7, 7, 8, 9], altitudeM: 180, azimuthDeg: 157.5, deepest: 417, highest: 9, wallBounce: 'normal' },
   COL: { dist: [347, 369, 419, 415, 392, 358, 350], height: [12, 9, 8, 8, 13, 16, 16], altitudeM: 1580, azimuthDeg: 0, deepest: 422, highest: 16, wallBounce: 'normal' },
-  HOU: { dist: [315, 320, 366, 409, 381, 342, 326], height: [18, 22, 19, 9, 10, 9, 6], altitudeM: 15, azimuthDeg: 67.5, deepest: 416, highest: 24, wallBounce: 'normal' },
+  HOU: { dist: [315, 320, 366, 409, 381, 342, 326], height: [18, 22, 19, 9, 10, 9, 6], altitudeM: 15, azimuthDeg: 67.5, deepest: 416, highest: 24, wallBounce: 'high' },
   LAD: { dist: [329, 361, 378, 395, 378, 361, 330], height: [4, 7, 8, 8, 8, 6, 3], altitudeM: 150, azimuthDeg: 22.5, deepest: 395, highest: 8, wallBounce: 'normal' },
-  BOS: { dist: [310, 322, 360, 389, 375, 356, 301], height: [37, 37, 30, 17, 8, 4, 4], altitudeM: 5, azimuthDeg: 45, deepest: 417, highest: 37, wallBounce: 'normal' },
+  BOS: { dist: [310, 322, 360, 389, 375, 356, 301], height: [37, 37, 30, 17, 8, 4, 4], altitudeM: 5, azimuthDeg: 45, deepest: 417, highest: 37, wallBounce: 'high' },
   TEX: { dist: [329, 361, 394, 407, 391, 356, 326], height: [8, 8, 8, 8, 7, 7, 8], altitudeM: 180, azimuthDeg: 67.5, deepest: 411, highest: 10, wallBounce: 'normal' },
   CIN: { dist: [328, 347, 385, 404, 375, 348, 325], height: [11, 11, 10, 8, 8, 9, 12], altitudeM: 150, azimuthDeg: 112.5, deepest: 404, highest: 12, wallBounce: 'normal' },
   KC: { dist: [330, 356, 390, 410, 390, 356, 330], height: [8, 9, 9, 8, 9, 9, 10], altitudeM: 270, azimuthDeg: 45, deepest: 410, highest: 10, wallBounce: 'normal' },
   MIA: { dist: [344, 364, 385, 407, 392, 356, 335], height: [11, 11, 10, 8, 8, 9, 11], altitudeM: 2, azimuthDeg: 112.5, deepest: 403, highest: 11, wallBounce: 'normal' },
   WSH: { dist: [336, 367, 380, 402, 370, 366, 335], height: [9, 8, 8, 7, 12, 15, 16], altitudeM: 5, azimuthDeg: 22.5, deepest: 407, highest: 16, wallBounce: 'normal' },
-  SF: { dist: [339, 350, 381, 391, 406, 359, 309], height: [8, 8, 8, 9, 8, 13, 24], altitudeM: 3, azimuthDeg: 112.5, deepest: 413, highest: 24, wallBounce: 'normal' },
+  SF: { dist: [339, 350, 381, 391, 406, 359, 309], height: [8, 8, 8, 9, 8, 13, 24], altitudeM: 3, azimuthDeg: 112.5, deepest: 413, highest: 24, wallBounce: 'high' },
   SD: { dist: [335, 352, 388, 396, 395, 359, 322], height: [4, 5, 6, 7, 7, 8, 10], altitudeM: 10, azimuthDeg: 0, deepest: 399, highest: 10, wallBounce: 'normal' },
   PIT: { dist: [325, 371, 400, 399, 383, 351, 320], height: [5, 5, 7, 10, 10, 14, 22], altitudeM: 225, azimuthDeg: 112.5, deepest: 409, highest: 22, wallBounce: 'normal' },
   CLE: { dist: [325, 354, 377, 405, 378, 358, 325], height: [20, 20, 16, 8, 8, 9, 12], altitudeM: 200, azimuthDeg: 0, deepest: 409, highest: 20, wallBounce: 'normal' },
@@ -45,7 +45,7 @@ export const MLB_PARKS: Record<string, ParkGeometry> = {
   MIN: { dist: [339, 358, 388, 404, 377, 340, 328], height: [8, 8, 8, 8, 18, 22, 20], altitudeM: 250, azimuthDeg: 90, deepest: 410, highest: 23, wallBounce: 'normal' },
   TB: { dist: [314, 346, 390, 404, 381, 339, 321], height: [5, 9, 10, 9, 10, 10, 9], altitudeM: 15, azimuthDeg: 45, deepest: 415, highest: 11, wallBounce: 'normal' },
   ATL: { dist: [335, 374, 386, 400, 383, 352, 325], height: [5, 7, 8, 8, 13, 15, 15], altitudeM: 320, azimuthDeg: 157.5, deepest: 402, highest: 15, wallBounce: 'normal' },
-  CHC: { dist: [355, 352, 364, 397, 392, 354, 353], height: [11, 11, 11, 11, 11, 11, 11], altitudeM: 180, azimuthDeg: 45, deepest: 401, highest: 11, wallBounce: 'normal' },
+  CHC: { dist: [355, 352, 364, 397, 392, 354, 353], height: [11, 11, 11, 11, 11, 11, 11], altitudeM: 180, azimuthDeg: 45, deepest: 401, highest: 11, wallBounce: 'low' },
   NYY: { dist: [318, 357, 395, 408, 375, 334, 314], height: [8, 8, 8, 8, 8, 8, 8], altitudeM: 10, azimuthDeg: 67.5, deepest: 409, highest: 9, wallBounce: 'normal' },
 }
 

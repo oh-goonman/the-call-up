@@ -98,7 +98,7 @@ export function seasonEnv(seed: number, year: number): Env {
 export const envFor = (seed: number, year: number, level: Level, home: string): Env =>
   combineEnv(LEVEL_ENV[level], seasonEnv(seed, year), level === 'MLB' ? parkEnvOf(home) : undefined)
 
-/** 물리 엔진에서 구장의 홈런 효과는 담장·고도가 정하므로 구장 환경에서 홈런 배수는 뺀다(안타·장타 배수는 남긴다) */
-const parkEnvOf = (home: string): Partial<Env> | undefined => { const e = PARK_ENV[home]; return e && { hit: e.hit, xbh: e.xbh } }
+/** 구장의 홈런·장타 효과는 담장 윤곽·고도·반발 물리가 정하므로 구장 환경에서는 안타 배수만 쓴다 */
+const parkEnvOf = (home: string): Partial<Env> | undefined => { const e = PARK_ENV[home]; return e && { hit: e.hit } }
 /** 한 경기의 구장 입력: 홈 구단·레벨의 구장 윤곽 */
 export const physicsFor = (level: Level, home: string) => ({ park: parkGeometryOf(home, level) })

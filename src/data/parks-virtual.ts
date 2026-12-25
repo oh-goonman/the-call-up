@@ -68,7 +68,7 @@ export function parkGeometryOf(teamId: string, level: Level): ParkGeometry {
   const name = parkNameOf(teamId, level), r = createRng(hashSeed(0, 'park', name))
   const flip = type === 'asymmetric' && r.next() < 0.5, o = PARK_OUTLINES[type]
   const az = [0, 22.5, 45, 67.5, 90, 112.5, 135, 157.5][Math.floor(r.next() * 8)]   // 메이저 구장에 흔한 방위(북~남남동)
-  return { dist: flip ? [...o.dist].reverse() : [...o.dist], height: [...o.height], altitudeM: 50, azimuthDeg: az, deepest: Math.max(...o.dist), highest: Math.max(...o.height), wallBounce: 'normal' }
+  return { dist: flip ? [...o.dist].reverse() : [...o.dist], height: [...o.height], altitudeM: 50, azimuthDeg: az, deepest: Math.max(...o.dist), highest: Math.max(...o.height), wallBounce: type === 'highWall' ? 'high' : 'normal' }
 }
 
 /** 그 구장이 어느 유형인가(메이저는 null) */

@@ -7,7 +7,7 @@ import { HIT_TABLE, LEAGUE } from '../league'
 import { createRng } from '../rng'
 import type { BattedBallType, FieldPosition, Quality } from '../types'
 import { KIND_OF, pickDir, pickZone, ZONE_FIELDERS, zoneMods, type Zone } from '../zones'
-import { fenceAt } from '../../data/parks-geometry'
+import { fenceAt, type WallBounce } from '../../data/parks-geometry'
 import { drawBall, type Ball } from './batted'
 import { ALIGN, ALIGN_XY, AVG_MAN, AVG_MEN, chase, dist, FIELD, FT_PER_MPH, groundPlay, outChance, reactOf, sig, speedOf, xy, type Man, type Men } from './field'
 import { flightOf } from './flight'
@@ -19,7 +19,9 @@ export const RUN = {
   accel: 0.4, leg: 94.5,           // 출발 가속 시간(초), 베이스 사이 달리는 거리(피트, 코너 보정 포함)
   tagAccel: 0,                   // 태그업은 베이스를 밟고 서 있다가 출발
   lead: 1.4,                       // 주자의 리드 보정(초, 주자가 이미 베이스에서 떨어져 있다)
-  roll: 15, rollSpeed: 20,         // 낙하한 공이 굴러 가는 거리(피트)와 속도
+  roll: 15, rollSpeed: 20,        // 낙하한 공이 굴러 가는 거리(피트)와 속도
+  rebound: { low: 3, normal: 15, high: 22 } as Record<WallBounce, number>,   // 담장에 닿은 공이 안쪽으로 튀어나오는 거리(피트): 낮음은 벽 밑에 남고 높음은 멀리 튄다
+  wallDelay: { low: 0.6, normal: 0.3, high: 0.2 } as Record<WallBounce, number>,   // 담장에 닿은 뒤 공을 쥘 수 있게 되기까지(초): 죽은 공은 벽 밑에서 파내야 하고, 잘 튀는 공은 야수 쪽으로 곧장 돌아온다
   gbRetrieve: 235, lineRetrieve: 380, gbSlow: 0.8,    // 내야를 뚫은 땅볼이 외야수에게 가는 거리와 평균 속도 배수
   pick: 0.3, release: 0.5,        // 공을 집어 드는 시간, 던지기 준비 시간(수비력 50 기준, 점당 줄어듦)
   far: 220, farFactor: 0.9,        // 이 거리보다 먼 송구는 속도가 줄어든다
@@ -42,18 +44,22 @@ export function throwTime(from: [number, number], to: [number, number], m: Man):
 
 export type Retrieval = { t: number; at: [number, number]; who: FieldPosition }
 /** 못 잡은 타구를 야수가 집어 던질 수 있게 되는 시각과 위치, 집는 야수 */
-export function retrieve(ball: Ball, zone: Zone, men: Men, wall: number): Retrieval {
+export function retrieve(ball: Ball, zone: Zone, men: Men, wall: number, bounce: WallBounce = 'normal'): Retrieval {
   const kind = KIND_OF[zone], f = ball.la >= 8 ? (ball.flight0 ?? flightOf(ball.ev0 ?? ball.ev, ball.la, 1, 0)) : null
   let R: [number, number], tBall: number
   if (f && !((kind === 'in' || kind === 'ifgap' || kind === 'ifline') && f.range <= 165)) {
-    const landD = Math.min(f.range, wall), tLand = f.range <= wall ? f.hang : f.hang * (wall / f.range), rd = Math.min(landD + RUN.roll, wall)
-    R = xy(ball.sa, rd); tBall = tLand + (rd - landD) / RUN.rollSpeed
+    const landD = Math.min(f.range, wall), tLand = f.range <= wall ? f.hang : f.hang * (wall / f.range)
+    if (landD + RUN.roll >= wall) { // 담장에 닿는다: 반발만큼 안쪽으로 튀어나온 곳에서 집는다
+      const reb = RUN.rebound[bounce]
+      R = xy(ball.sa, wall - reb); tBall = tLand + (wall - landD) / RUN.rollSpeed + RUN.wallDelay[bounce]
+    } else { const rd = landD + RUN.roll; R = xy(ball.sa, rd); tBall = tLand + RUN.roll / RUN.rollSpeed }
   } else if (f) { R = xy(ball.sa, f.range); tBall = f.hang }
   else {
     const vb = Math.max(35, (ball.ev0 ?? ball.ev) * FT_PER_MPH * RUN.gbSlow)
     // 야수 정면 땅볼은 내야에서 처리, 내야를 뚫은 땅볼은 외야수가 집고, 선상 땅볼은 구석까지 굴러 간다
-    const rd = kind === 'in' ? 120 : kind === 'ifline' ? Math.min(wall * 0.92, RUN.lineRetrieve) : RUN.gbRetrieve
-    R = xy(ball.sa, rd); tBall = rd / vb
+    let rd = kind === 'in' ? 120 : kind === 'ifline' ? Math.min(wall * 0.92, RUN.lineRetrieve) : RUN.gbRetrieve, extra = 0
+    if (kind === 'ifline' && rd >= wall * 0.92) { rd -= RUN.rebound[bounce] - RUN.rebound.normal; extra = RUN.wallDelay[bounce] - RUN.wallDelay.normal }   // 선상 땅볼은 구석 담장에 닿는다(보통 반발을 기준으로 더하고 뺀다)
+    R = xy(ball.sa, rd); tBall = rd / vb + extra
   }
   let best: Retrieval = { t: 99, at: R, who: 'CF' }
   for (const pos of Object.keys(ALIGN) as Exclude<FieldPosition, 'C'>[]) {
@@ -66,16 +72,16 @@ export function retrieve(ball: Ball, zone: Zone, men: Men, wall: number): Retrie
 
 const manOf = (men: Men, pos: FieldPosition): Man => men[pos] ?? AVG_MAN
 /** 타자가 2루타 이상이 될 확률과 3루타일 확률(못 잡은 타구, 칸 정규화 전) */
-export function batterExtra(ball: Ball, zone: Zone, men: Men, batterSpeed: number, wall: number): { x2: number; x3: number } {
-  const r = retrieve(ball, zone, men, wall), m = manOf(men, r.who)
+export function batterExtra(ball: Ball, zone: Zone, men: Men, batterSpeed: number, wall: number, bounce: WallBounce = 'normal'): { x2: number; x3: number } {
+  const r = retrieve(ball, zone, men, wall, bounce), m = manOf(men, r.who)
   const m2 = r.t + throwTime(r.at, B2, m) - runTime(batterSpeed, 2), m3 = r.t + throwTime(r.at, B3, m) - runTime(batterSpeed, 3)
   return { x2: sig((m2 - RUN.bat2) / RUN.sBat), x3: sig((m3 - RUN.bat3) / RUN.sBat) }
 }
 
 export type Advance = { go: number; out: number; who: FieldPosition }
 /** 앞 주자가 못 잡은 타구에서 더 가는 확률(go)과 송구에 잡힐 확률(out). from 1·2루 주자, to 목표(3루·홈) */
-export function runnerAdvance(ball: Ball, zone: Zone, men: Men, runnerSpeed: number, wall: number, from: 1 | 2, to: 'third' | 'home', bias = 0): Advance {
-  const r = retrieve(ball, zone, men, wall), m = manOf(men, r.who)
+export function runnerAdvance(ball: Ball, zone: Zone, men: Men, runnerSpeed: number, wall: number, from: 1 | 2, to: 'third' | 'home', bias = 0, bounce: WallBounce = 'normal'): Advance {
+  const r = retrieve(ball, zone, men, wall, bounce), m = manOf(men, r.who)
   const nBases = to === 'home' ? 4 - from : 3 - from
   // 주루 성향(bias, 준족형 +·안정형 −)은 판단과 스타트가 좋아지는 것으로 보고 여유(초)에 더한다
   const margin = r.t + throwTime(r.at, to === 'home' ? HOME : B3, m) - (runTime(runnerSpeed, nBases) - RUN.lead) + bias * RUN.styleSec
@@ -119,9 +125,9 @@ export const computeExtraK = (): Record<string, { kx: number; kt: number }> => O
 export const EXTRA_K: Record<string, { kx: number; kt: number }> = EXTRA_K_TABLE
 
 /** 안타가 장타(2루타 이상)일 확률과 그 가운데 3루타일 확률(칸 정규화 후). 포수 앞 구역은 null */
-export function extraOdds(type: BattedBallType, quality: Quality, ball: Ball, zone: Zone, men: Men, batterSpeed: number, wall: number): { xbh: number; triple: number } | null {
+export function extraOdds(type: BattedBallType, quality: Quality, ball: Ball, zone: Zone, men: Men, batterSpeed: number, wall: number, bounce: WallBounce = 'normal'): { xbh: number; triple: number } | null {
   if (zone === 'C') return null
-  const e = batterExtra(ball, zone, men, batterSpeed, wall), k = EXTRA_K[`${type}${quality}`]
+  const e = batterExtra(ball, zone, men, batterSpeed, wall, bounce), k = EXTRA_K[`${type}${quality}`]
   return { xbh: Math.min(1, e.x2 * k.kx * RUN.scaleX), triple: Math.min(0.5, e.x3 * k.kt * RUN.scaleT) }
 }
 
