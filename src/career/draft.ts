@@ -1,3 +1,4 @@
+import { preserve } from './archive'
 import { merit } from './perf'
 import { minorContractOf } from './minor-contract'
 import { NATIONALITY_WEIGHTS, TEAMS, type Level, type Nationality } from '../data/teams'
@@ -81,7 +82,7 @@ export function intake(world: World, rng: Rng, teamId: string, prospects: Prospe
     let id = rookie.id, n = 1
     while (world.players[id]) id = `${rookie.id}-${n++}`
     club[club.indexOf(out)] = id
-    delete world.players[out]; delete world.status[out]; delete world.stats[out]
+    preserve(world, out); delete world.players[out]; delete world.status[out]
     world.players[id] = { ...rookie, id, age: p.age }; world.status[id] = freshStatus()
     const contract = minorContractOf(world, id)
     contract.entryYear = world.year + (world.phase === 'offseason' ? 1 : 0)

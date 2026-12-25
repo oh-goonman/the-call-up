@@ -1,4 +1,4 @@
-import { currentSlot, freeSlot, saveWorld, toJson } from '../../save'
+import { currentSlot, freeSlot, saveWorld, exportGame } from '../../save'
 import type { Ctx } from '../app'
 import { h } from '../dom'
 import { savePicker } from './start'
@@ -65,8 +65,8 @@ export function renderSettings(ctx: Ctx): HTMLElement {
     h('div', { className: 'row' },
       w && h('button', { disabled: ctx.ui.busy, onclick: async () => { try { await saveWorld(ctx.store,
         w); ctx.say('저장했습니다') } catch (e) { ctx.say(e instanceof Error ? e.message : '저장하지 못했습니다') } } }, '지금 저장'),
-      w && h('button', { id: 'export', disabled: ctx.ui.busy, onclick: () => {
-        const url = URL.createObjectURL(new Blob([toJson(w)], { type: 'application/json' }))
+      w && h('button', { id: 'export', disabled: ctx.ui.busy, onclick: async () => {
+        const url = URL.createObjectURL(new Blob([await exportGame(ctx.store, w)], { type: 'application/json' }))
         const a = h('a', { href: url, download: `baseball-career-${w.players[w.me.playerId].name}-${w.year}.json` })
         document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 10_000) // 바로 해제하면 일부 브라우저에서 다운로드가 취소된다
       } }, '파일로 내보내기'),

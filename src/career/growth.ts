@@ -1,3 +1,4 @@
+import { preserve } from './archive'
 import { createRng, hashSeed, normal, type Rng } from '../sim/rng'
 import type { Player, Position } from '../sim/types'
 import { clampRating, generatePlayer, RATING_MAX, RATING_MIN } from './generate'
@@ -73,7 +74,7 @@ export function releaseAged(world: World): void {
       const p = world.players[id]
       if (keep.has(id) || p.age <= MINOR_AGE_CAP[level as keyof typeof MINOR_AGE_CAP]) continue
       ids.splice(ids.indexOf(id), 1)
-      delete world.players[id]; delete world.status[id]; delete world.stats[id]
+      preserve(world, id); delete world.players[id]; delete world.status[id]
       addRookie(world, rng, teamId, p.position)
     }
   }
@@ -83,6 +84,7 @@ export function releaseAged(world: World): void {
 export function growWorld(world: World): { retired: string[] } {
   const rng = worldRng(world)
   const myId = world.me.playerId
+  world.aged = true
   for (const p of Object.values(world.players)) p.age++
 
   const retired: string[] = []
@@ -95,7 +97,7 @@ export function growWorld(world: World): { retired: string[] } {
       if (teamId === world.me.teamId && world.forty[teamId].includes(id)) farewellPlayer(world, id)   // 내 구단 40인의 은퇴
       ids.splice(ids.indexOf(id), 1)
       removeFromForty(world, teamId, id)
-      delete world.players[id]; delete world.status[id]
+      preserve(world, id); delete world.players[id]; delete world.status[id]
       addRookie(world, rng, teamId, p.position)
     }
   }
@@ -104,7 +106,7 @@ export function growWorld(world: World): { retired: string[] } {
     if (!aiRetires(rng, world.players[id])) continue
     if (world.status[id]?.faExit && world.status[id].faFrom === world.me.teamId) farewellPlayer(world, id)   // 내 구단에서 FA로 나간 선수의 은퇴
     world.freeAgents.splice(world.freeAgents.indexOf(id), 1)
-    delete world.players[id]; delete world.status[id]
+    preserve(world, id); delete world.players[id]; delete world.status[id]
   }
   return { retired }
 }

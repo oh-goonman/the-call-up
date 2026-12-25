@@ -258,6 +258,12 @@ export type MyState = {
 export type Waiver = { id: string; teamId: string; sinceDay: number }
 export type Phase = 'season' | 'postseason' | 'offseason'
 export type World = {
+  archiveYear?: number
+  departed?: import('./archive').Archive['players']
+  aged?: true
+  history?: Record<string, import('./archive').SeasonPoint[]>
+  recentYears?: import('./archive').Archive[] // 아래 두 필드는 본 저장에서 제외
+  pendingYears?: Record<number, import('./archive').Archive>
   version: number; seed: number; rngState: number; scheduleSeed: number
   year: number; dayIndex: number; phase: Phase; offseasonWeek: number; offseasonWeeks?: number
   players: Record<string, Player>; status: Record<string, PlayerStatus>

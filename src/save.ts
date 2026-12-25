@@ -1,3 +1,4 @@
+import { HISTORY, migrateCareer, rememberSeason, type Archive } from './career/archive'
 import { restoreLevels } from './career/level-stats'
 import { SAVE_VERSION, emptyBat, emptyPitch, type StatLine, type World } from './career/world'
 import { emptyField } from './sim/game'
@@ -9,7 +10,7 @@ import { buildSchedule } from './career/schedule'
 import { createRng } from './sim/rng'
 import { isObj } from './util'
 
-export interface KeyValueStore { getItem(k: string): string | null; setItem(k: string, v: string): void | Promise<void>; removeItem(k: string): void | Promise<void> }
+export interface KeyValueStore { replace?: import('./ui/store').Backend['replace']; archive?: import('./ui/store').Backend; getItem(k: string): string | null; setItem(k: string, v: string): void | Promise<void>; removeItem(k: string): void | Promise<void> }
 export const SAVE_KEY = 'baseball-career-save'
 /** 저장 칸. 1번은 칸이 하나이던 때의 키를 그대로 써서 옛 저장이 이어진다 */
 export const SAVE_KEYS = [SAVE_KEY, `${SAVE_KEY}-2`, `${SAVE_KEY}-3`]
@@ -24,7 +25,7 @@ type LoadResult = { ok: true; world: World } | { ok: false; reason: 'invalid' | 
 
 /** 일정은 scheduleSeed로 다시 만들 수 있어 저장하지 않는다. */
 export function toJson(world: World): string {
-  const { schedule: _schedule, ...rest } = world
+  const { schedule: _schedule, recentYears: _recent, pendingYears: _pending, ...rest } = world
   void _schedule
   return JSON.stringify({ ...rest, columns, stats: sparseStats(world.stats), ...(world.lastStats && { lastStats: sparseStats(world.lastStats) }) })
 }
@@ -81,6 +82,7 @@ export function fromJson(text: string): LoadResult {
   if (isObj(raw.stats)) fillStats(world.stats, keys)
   if (isObj(raw.lastStats)) fillStats(world.lastStats!, keys)
   restoreLevels(world)
+  migrateCareer(world)
   initializeMinorContracts(world)
   if (world.offseasonWeeks !== OFFSEASON.weeks) toWeekly(world)
   if (world.me.chats) world.me.chats = world.me.chats.filter(c => !['meet.role', 'meet.plan'].includes(c.topic as string)) // 둘로 나뉘어 있던 옛 면담
@@ -121,17 +123,116 @@ export async function decompress(b64: string): Promise<string> {
 export const currentSlot = (store: KeyValueStore): number => { const n = Number(store.getItem(SLOT_KEY)); return SAVE_KEYS[n] ? n : 0 }
 export const useSlot = (store: KeyValueStore, slot: number): void => void store.setItem(SLOT_KEY, String(slot))
 
+const yearKey = (key: string, year: number) => `${key}-archive-${year}`
+
+async function readYear(text: string, year: number): Promise<Archive> {
+  const a: Archive = JSON.parse(await decompress(text))
+  if (a.year !== year || !isObj(a.players) || !isObj(a.lines) || !isObj(a.lg)) throw Error(SAVE_MESSAGES.invalid)
+  return a
+}
+
+/** 칸을 교체할 때 이전 커리어와 실패한 저장의 보관 키까지 정리한다. */
+export async function clearArchives(store: KeyValueStore, slot: number): Promise<void> {
+  const db = store.archive
+  if (db) for (const k of await db.keys?.() ?? []) if (String(k).startsWith(SAVE_KEYS[slot] + '-archive-')) await db.delete(String(k))
+}
+
 export async function saveWorld(store: KeyValueStore, world: World): Promise<void> {
-  const key = SAVE_KEYS[currentSlot(store)] // 압축하는 동안 칸이 바뀔 수 있어 먼저 정한다
-  const text = await compress(toJson(world))
-  // 한도는 따로 두지 않고 저장소가 거절할 때 알린다
-  try { await store.setItem(key, text) } catch { throw new Error(SAVE_MESSAGES.full) }
+  const key = SAVE_KEYS[currentSlot(store)], db = store.archive
+  try {
+    const pending = Object.values(world.pendingYears ?? {})
+    let archiveYear = world.archiveYear
+    if (db) for (const a of pending) {
+      await db.put(yearKey(key, a.year), await compress(JSON.stringify(a)))
+      archiveYear = Math.max(archiveYear ?? 0, a.year)
+    }
+    const main = db && archiveYear ? { ...world, history: undefined, archiveYear } : { ...world, archiveYear: undefined }
+    await store.setItem(key, await compress(toJson(main)))
+    if (archiveYear) world.archiveYear = archiveYear
+    for (const a of pending) delete world.pendingYears![a.year]
+    if (pending.length && !Object.keys(world.pendingYears!).length) delete world.pendingYears
+  } catch { throw new Error(SAVE_MESSAGES.full) }
 }
 
 export async function loadWorld(store: KeyValueStore, slot = currentSlot(store)): Promise<LoadResult | null> {
-  const text = store.getItem(SAVE_KEYS[slot])
+  const key = SAVE_KEYS[slot], text = store.getItem(key)
   if (text === null) return null
-  try { return fromJson(await decompress(text)) } catch { return { ok: false, reason: 'invalid' } }
+  try {
+    const r = fromJson(await decompress(text))
+    if (r.ok && store.archive && r.world.archiveYear) {
+      const w = r.world, recent: Archive[] = []
+      for (let year = w.year - HISTORY; year <= r.world.archiveYear; year++) {
+        const data = await store.archive.get(yearKey(key, year))
+        if (data) recent.push(await readYear(data, year))
+      }
+      w.recentYears = recent
+      for (const a of recent) rememberSeason(w, a)
+    }
+    return r
+  } catch { return { ok: false, reason: 'invalid' } }
+}
+
+/** 기록실과 파일 내보내기에서만 이전 시즌을 순서대로 읽는다. */
+export async function* archiveSeasons(store: KeyValueStore, w: World): AsyncGenerator<Archive> {
+  const key = SAVE_KEYS[currentSlot(store)], db = store.archive
+  const known = new Map([...w.recentYears ?? [], ...Object.values(w.pendingYears ?? {})].map(a => [a.year, a]))
+  const years = new Set(known.keys())
+  for (const k of await db?.keys?.() ?? []) if (String(k).startsWith(key + '-archive-')) {
+    const year = Number(String(k).split('-').at(-1))
+    if (year <= (w.archiveYear ?? 0)) years.add(year)
+  }
+  for (const year of [...years].sort((a, b) => b - a)) {
+    const cached = known.get(year)
+    if (cached) yield cached
+    else {
+      const data = await db?.get(yearKey(key, year))
+      if (data) yield await readYear(data, year)
+    }
+  }
+}
+
+// 가져온 파일은 기존 보관소와 본 저장까지 한 트랜잭션으로 교체한다.
+export async function replaceGame(store: KeyValueStore, slot: number, w: World): Promise<void> {
+  const key = SAVE_KEYS[slot], years = new Map<string, string>()
+  if (store.archive) for (const a of Object.values(w.pendingYears ?? {})) {
+    years.set(yearKey(key, a.year), await compress(JSON.stringify(a)))
+    w.archiveYear = Math.max(w.archiveYear ?? 0, a.year)
+  }
+  const main = await compress(toJson(w.archiveYear ? { ...w, history: undefined } : w))
+  if (store.replace) await store.replace(key, main, years)
+  else {
+    await clearArchives(store, slot)
+    for (const [k, v] of years) await store.archive?.put(k, v)
+    await store.setItem(key, main)
+  }
+  delete w.pendingYears
+}
+
+/** 파일 하나로 옮길 수 있도록 원본은 시즌마다 따로 압축한다. */
+export async function exportGame(store: KeyValueStore, w: World): Promise<string> {
+  const years: Record<number, string> = {}
+  for await (const a of archiveSeasons(store, w)) years[a.year] = await compress(JSON.stringify(a))
+  return JSON.stringify({ main: JSON.parse(toJson(w)), years })
+}
+
+/** 옛 단일 월드 파일도 받는다. 전체 검증을 마친 뒤에만 칸을 교체한다. */
+export async function importGame(text: string): Promise<LoadResult> {
+  try {
+    const file = JSON.parse(text)
+    if (!file?.main) return fromJson(text)
+    const r = fromJson(JSON.stringify(file.main))
+    if (!r.ok) return r
+    const w = r.world
+    delete w.archiveYear
+    const pending = w.pendingYears ??= {}
+    for (const [year, data] of Object.entries(file.years)) {
+      if (typeof data !== 'string' || !Number.isInteger(+year) || +year >= w.year) throw Error()
+      pending[+year] = await readYear(data, +year)
+    }
+    w.recentYears = Object.values(pending).filter(a => a.year >= w.year - HISTORY)
+    if (!w.history) for (const a of w.recentYears) rememberSeason(w, a)
+    return r
+  } catch { return { ok: false, reason: 'invalid' } }
 }
 
 export const hasSave = (store: KeyValueStore, slot = currentSlot(store)): boolean => store.getItem(SAVE_KEYS[slot]) !== null

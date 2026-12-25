@@ -1,4 +1,4 @@
-import { currentSlot, freeSlot, fromJson, hasSave, lastSlot, loadWorld, SAVE_KEYS, SAVE_MESSAGES, useSlot } from '../../save'
+import { currentSlot, freeSlot, replaceGame, importGame, hasSave, lastSlot, loadWorld, SAVE_KEYS, SAVE_MESSAGES, useSlot } from '../../save'
 import type { Ctx } from '../app'
 import { ask } from '../ask'
 import { h, kvRow } from '../dom'
@@ -23,7 +23,7 @@ function savedInfo(ctx: Ctx, slot: number): HTMLElement {
   const remove = () => h('button', { className: 'danger', onclick: async () => {
     if (!await ask(`저장 ${slot + 1}을 삭제할까요? 되돌릴 수 없습니다.`, '삭제')) return
     const playing = slot === currentSlot(ctx.store)
-    ctx.store.removeItem(SAVE_KEYS[slot])
+    await ctx.store.removeItem(SAVE_KEYS[slot])
     if (playing) ctx.setWorld(null)
     ctx.say('') // 다 찼다는 알림이 남지 않게 지운다
   } }, '삭제')
@@ -44,10 +44,11 @@ export const savePicker = (ctx: Ctx, slot: () => number): HTMLElement =>
     onchange: async (e: Event) => {
       const file = (e.target as HTMLInputElement).files?.[0]
       if (!file) return
-      const r = fromJson(await file.text())
+      const r = await importGame(await file.text())
       if (!r.ok) return ctx.say(SAVE_MESSAGES[r.reason])
       const n = slot()
       if (n < 0) return ctx.say(FULL)
+      try { await replaceGame(ctx.store, n, r.world) } catch { return ctx.say(SAVE_MESSAGES.full) }
       useSlot(ctx.store, n); ctx.setWorld(r.world); ctx.go('day')
     } })
 

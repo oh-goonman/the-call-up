@@ -24,6 +24,7 @@ import { runIntlSigning } from './draft'
 import { passEarlyCampWeek } from './early-camp'
 import { extraPlayers } from './generate'
 import { forceRetire, growWeek, growWorld, releaseAged } from './growth'
+import { closeSeason } from './archive'
 import { seasonScore } from './perf'
 import { overall } from './overall'
 import { acceptCandidate, declineCandidate, positionCandidates, positionReason } from './positions'
@@ -347,6 +348,7 @@ export function rebalanceOrg(world: World, teamId: string, fixed?: { mlb: string
 function startNextSeason(world: World): void {
   const rng = worldRng(world)
   rollPitchStat(world); evolveRepertoires(world); resetSlump(world); rollScout(world) // 구종 성적은 절반만 남기고, AI 투수의 구종을 한 해치 바꾼다
+  closeSeason(world)
   world.year++; world.dayIndex = 0; world.phase = 'season'; world.offseasonWeek = 0
   world.scheduleSeed = Math.floor(rng.next() * 2 ** 32) >>> 0
   world.calendar = 3
@@ -359,8 +361,7 @@ function startNextSeason(world: World): void {
   world.prev = scores
   if (Object.keys(world.lg ?? {}).length) (world.lgPast ??= {})[world.year - 1] = world.lg!
   world.lg = {}
-  world.lastStats = {} // 선수 정보 창에 보여 줄 지난 시즌 MLB·AAA 기록
-  for (const t of TEAMS) for (const l of ['MLB', 'AAA'] as const) for (const id of world.clubs[clubKey(t.id, l)]) { const s = world.stats[id]; if (s?.g) world.lastStats[id] = s }
+  delete world.lastStats
   delete world.played; delete world.left
   world.stats = {}; world.makeups = {}; world.madeUp = {}; world.postseason = null; world.allStars = null
   delete world.half; delete world.minorPost
