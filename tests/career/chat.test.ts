@@ -164,7 +164,7 @@ const AUTO: Record<TopicId, string> = {
   'slump.body': 'push', 'slump.confidence': 'talk', 'slump.pressure': 'own', 'slump.luck': 'trust', 'slump.tactic': 'accept', 'slump.skill': 'basics',
   'coach.direction': 'weak', 'coach.tech': 'follow', 'coach.position': 'continue',
   'media.interview': 'quiet', 'media.controversy': 'quiet',
-  'medical.injury': 'full', 'medical.rehab': 'slow', 'medical.fatigue': 'fine', 'medical.checkup': 'same',
+  'medical.injury': 'full', 'medical.rehab': 'slow', 'medical.fatigue': 'fine', 'medical.wear': 'fine', 'medical.checkup': 'same',
   'front.notice': 'ready', 'front.trade': 'stay', 'front.review': 'meet',
 }
 test.each([[HIGH, 'stay'], [LOW, 'lower']])('장기 부진의 자동 대답은 신뢰 %i이면 %s, 나머지 주제는 고정', (trust, longCold) => {

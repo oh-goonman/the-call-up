@@ -70,7 +70,7 @@ type Prepared = { call: ManagerCall | null; mySide: SideSnapshot | null; mySide2
 export type FastMode = 'nextGame' | 'week' | 'nextEvent' | 'seasonEnd'
 type DayGame = { opponent: string; home: boolean; weather: Weather | null }
 type DayBrief = {
-  dayIndex: number; month: number; dom: number; phase: Phase; teamId: string; level: Level; fatigue: number; injury: string | null; rehab?: true
+  dayIndex: number; month: number; dom: number; phase: Phase; teamId: string; level: Level; fatigue: number; wear: number; injury: string | null; rehab?: true
   game: DayGame | null; games: DayGame[]; actions: MyAction['kind'][]
 }
 
@@ -105,7 +105,7 @@ export function dayBrief(world: World): DayBrief {
   }))
   return {
     dayIndex: world.dayIndex, ...dateOfDay(world.dayIndex), phase: world.phase, teamId: me.teamId, level: me.level,
-    fatigue: st.fatigue, injury: st.injury?.name ?? null, ...(st.rehab && { rehab: true as const }), game: games[0] ?? null, games,
+    fatigue: st.fatigue, wear: st.wear ?? 0, injury: st.injury?.name ?? null, ...(st.rehab && { rehab: true as const }), game: games[0] ?? null, games,
     actions: ACTIONS.filter(k => validateAction(world, k === 'fielding' ? { kind: 'fielding' } : { kind: k }) === null),
   }
 }

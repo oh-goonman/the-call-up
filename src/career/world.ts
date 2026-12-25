@@ -48,6 +48,7 @@ export type PlayerStatus = {
   minorContract?: { entryYear: number; entryAge: number; seasons: number; seasonsLeft: number; bonusK: number; fortyYear?: number; settledYear?: number }
   optionAssignment?: { year: number; count: number; day: number }
   fatigue: number                          // 0~100
+  wear?: number                            // 누적 피로 0~100(없으면 0). 피로가 높은 날이 이어지면 쌓이고 천천히 빠진다(wear.ts)
   hist?: { part: InjuryPart; day: number; major: boolean }[]   // 최근 1년의 부상 부위(같은 부위 재발 위험). 최대 6개
   number?: number                          // 등번호(클럽 안에서 겹치지 않는다)
   numberClub?: string                      // 그 번호를 받은 클럽

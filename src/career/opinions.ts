@@ -1,3 +1,4 @@
+import { WEAR, wearOf } from './wear'
 import { clamp } from '../util'
 import { fatigueShift } from './coach-effect'
 import { coachTone } from './coach-voice'
@@ -35,6 +36,7 @@ function coachView(world: World, dir: Direction): { stance: number; text: string
 function medicalView(world: World, dir: Direction): { stance: number; text: string } | null {
   const st = world.status[world.me.playerId], more = dir === 'more' ? 1 : -1
   if (st.fatigue >= 70) return { stance: -more, text: '회복 지표가 좋지 않아 무리하면 부상 위험이 큽니다' }
+  if (wearOf(st) >= WEAR.talk) return { stance: -0.5 * more, text: '시즌 내내 쌓인 부담이 커서 부하를 줄이는 편이 안전합니다' }
   if ((st.hist?.length ?? 0) >= 3) return { stance: -0.5 * more, text: '최근 부상이 잦아 부하를 조절하는 편이 안전합니다' }
   return null
 }

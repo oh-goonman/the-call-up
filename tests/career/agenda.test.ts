@@ -479,7 +479,7 @@ test('fastAgenda: 기용에서 멈추면 chat 항목이 있는 저녁 일정, �
       delete w.agenda; delete w.me.chats // 지난 일정의 대화(통보 등)는 대답한 것으로 친다
       const r = await fastAgenda(w, 'seasonEnd', D)
       stoppedFor = r.stoppedFor
-      if (r.days === 0) break
+      if (r.days === 0 && stoppedFor !== 'usage') break // 첫날 감독 면담으로 멈춘 것은 대답한 셈 치고 잇는다
     }
   }
   expect(stoppedFor).toBe('usage'); expect(auto()).toBe(true)

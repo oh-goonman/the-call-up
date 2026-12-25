@@ -38,7 +38,7 @@ export function playTournamentDay<T>(world: World, rng: Rng, o: {
     const condition: Record<string, number> = {}
     for (const t of [home, away]) for (const p of [...t.lineup.map(x => x.player), ...t.bench, t.startingPitcher, ...t.bullpen]) {
       const st = world.status[p.id]
-      condition[p.id] = conditionDelta(rng, st.fatigue, st.adaptDays)
+      condition[p.id] = conditionDelta(st.fatigue, st.adaptDays)
     }
     const result = simulateGame({ home, away, weather: INDOOR, postseason: false, condition, ...o.rules, boost: o.boost ? { id, amount: o.boost } : undefined,
       hurt: inGameHurt(world, o.day, rng.getState()) }, rng)

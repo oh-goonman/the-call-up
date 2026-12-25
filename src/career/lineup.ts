@@ -1,3 +1,4 @@
+import { WEAR, wearOf } from './wear'
 import { LEVELS, type Level } from '../data/teams'
 import { penStreak } from './status'
 import { inMinorPost } from './minor-post'
@@ -105,7 +106,7 @@ function planned(world: World, ids: string[], p: Player): boolean {
   if (isMe && myRole(world, ids)?.role !== 'core') return false
   const [lo, hi] = p.position === 'C' ? REST_PLAN.catcher : REST_PLAN.period
   const u = createRng(hashSeed(world.seed, 'restcycle', p.id)).next()
-  const period = Math.max(2, Math.round((lo + Math.floor(u * (hi - lo + 1))) * (p.age >= REST_PLAN.oldAge ? REST_PLAN.older : 1) * (isMe ? REST_PLAN.core : 1)))
+  const period = Math.max(2, Math.round((lo + Math.floor(u * (hi - lo + 1))) * (p.age >= REST_PLAN.oldAge ? REST_PLAN.older : 1) * (isMe ? REST_PLAN.core : 1) * (1 - wearOf(world.status[p.id]) / 200)))   // 누적 피로가 높으면 정기 휴식이 잦다
   const offset = Math.floor(createRng(hashSeed(world.seed, 'restoffset', p.id)).next() * period)
   if ((standing.w + standing.l + offset) % period !== 0) return false
   return ids.some(id => id !== p.id && world.players[id].position !== 'P' && !world.status[id].injury && world.status[id].il === null
@@ -114,7 +115,7 @@ function planned(world: World, ids: string[], p: Player): boolean {
 
 /** 감독이 그날 이 야수를 쉬게 하는 이유. 지쳤으면 'tired'(90까지 확률이 오르고 같은 날에는 늘 같은 답), 정기 휴식이면 'plan' */
 export function restReason(world: World, ids: string[], p: Player, day: number): 'tired' | 'plan' | null {
-  const f = world.status[p.id].fatigue
+  const f = world.status[p.id].fatigue + wearOf(world.status[p.id]) / WEAR.managerRest   // 시즌 내내 닳은 몸이면 일찍 쉬게 한다
   const from = p.id === world.me.playerId && myRole(world, ids)?.role === 'core' ? REST.core : p.position === 'C' ? REST.catcher : REST.from
   if (f >= REST_FATIGUE || (f > from && createRng(hashSeed(world.seed, 'rest', p.id, world.year, day)).next() < (f - from) / (REST_FATIGUE - from))) return 'tired'
   return planned(world, ids, p) ? 'plan' : null

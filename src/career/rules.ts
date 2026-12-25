@@ -272,6 +272,7 @@ export const TALK = {
     rust: { normal: 10, slow: 3 },
     hard: { p: 0.25, worse: 1.5, better: 0.8 },
     fatigue: { from: 80, cool: 10, risk: 1.5, days: 3 },
+    wear: { cool: 20, risk: 1.3, days: 7, sit: 3, ease: 10 },   // 누적 피로 몸 관리(여는 값은 wear.ts의 WEAR.talk): 쉬면 sit경기 빠지고 누적 −ease, 괜찮다면 days일 부상 위험 ×risk
     checkup: { from: 30, gap: 60, spread: 15, train: 0.6, risk: 0.7, days: 21 }, // 간격은 gap ~ gap+spread-1일
   },
 }

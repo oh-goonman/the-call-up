@@ -1,3 +1,4 @@
+import { WEAR, wearOf } from './wear'
 import { PART_KO } from './injury-cause'
 import { isCool } from './chat'
 import type { DayReport } from './day'
@@ -93,6 +94,8 @@ export function bodyTalks(world: World, report: DayReport): Pending[] {
   const found: Pending[] = []
   if (st.fatigue >= TALK.medical.fatigue.from && !isCool(world, 'medical.fatigue', world.dayIndex))
     found.push({ topic: 'medical.fatigue', facts: `피로가 ${Math.round(st.fatigue)}까지 쌓였습니다.`, p: 1 })
+  if (wearOf(st) >= WEAR.talk && !isCool(world, 'medical.wear', world.dayIndex))
+    found.push({ topic: 'medical.wear', facts: `누적 피로가 ${Math.round(wearOf(st))}까지 쌓였습니다.`, p: 1 })
   if (checkupDue(world, report)) found.push({ topic: 'medical.checkup', facts: '정기 검진을 받았습니다.', p: 1 })
   return found
 }

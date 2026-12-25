@@ -379,7 +379,7 @@ export function renderDay(ctx: Ctx): HTMLElement {
   const rows = (...r: HTMLElement[]) => h('table', { className: 'kv' }, h('tbody', {}, ...r))
   const form = formLevel(w), press = pressLevel(w.status[me.id].press)
   const status = [
-    rows(row('피로', `${Math.round(b.fatigue)}/100`), row('자신감', h('span', { className: `form-chip ${form.tone}` }, form.label)), row('부담감', h('span', { className: `form-chip ${press.tone}` }, press.label)),
+    rows(row('피로', `${Math.round(b.fatigue)}/100`), row('누적 피로', `${Math.round(b.wear)}/100`), row('자신감', h('span', { className: `form-chip ${form.tone}` }, form.label)), row('부담감', h('span', { className: `form-chip ${press.tone}` }, press.label)),
       row('부상', b.injury ? `${b.injury} (${w.status[me.id].injury!.daysLeft}일 남음)` : '없음')),
   ]
   const contract = [

@@ -1,3 +1,4 @@
+import { recoveryMult, wearDay, wearPitch, wearRisk } from './wear'
 import { freshness } from '../sim/familiarity'
 import { trainRisk } from './coach-effect'
 import { absDay } from './form'
@@ -81,7 +82,7 @@ function injure(world: World, rng: Rng, id: string, where: string, o: { moment: 
   if (st.injury) return false
   const now = absDay(world), recent = (st.hist ?? []).filter(h => now - h.day <= 365)
   const prone = INJURY_FX.recur && recent.some(h => h.major)   // 큰 부상을 겪은 몸은 조금 더 다치기 쉽다
-  const spec = rollInjury(rng, { ...o, risk: o.risk * (prone ? 1.2 : 1), pitcher: world.players[id].position === 'P', fatigue: st.fatigue, recent })
+  const spec = rollInjury(rng, { ...o, risk: o.risk * (prone ? 1.2 : 1) * wearRisk(st), pitcher: world.players[id].position === 'P', fatigue: st.fatigue, recent })
   if (!spec) return false
   if (spec.part) st.hist = [...recent, { part: spec.part, day: now, major: spec.severity === 'major' }].slice(-6)
   st.injury = { name: spec.name, daysLeft: midpointDays(spec), spec, how: howText(where, spec.cause) }
@@ -127,6 +128,7 @@ export function afterGame(world: World, result: GameResult, starterPitchers: Set
     const pitcher = id in result.pitching
     st.fatigue = clamp(st.fatigue + gameFatigue(result.batting[id], result.pitching[id]), 0, 100)
     if (pitcher) {
+      wearPitch(st, pitches)
       st.availableFromDay = day + pitcherRest(pitches, starterPitchers.has(id))
       if (starterPitchers.has(id)) st.lastStartDay = day
       st.streak = penStreak(st, day) + 1
@@ -175,7 +177,7 @@ export function playScheduledGame(world: World, g: ScheduledGame, day: number, o
   const condition: Record<string, number> = {}, streak: Record<string, number> = {}, pressure: Record<string, number> = {}, consec: Record<string, number> = {}, fresh: Record<string, number> = {}
   for (const p of [...sidePlayers(home), ...sidePlayers(away)]) {
     const st = world.status[p.id]
-    condition[p.id] = conditionDelta(rng, st.fatigue, st.adaptDays)
+    condition[p.id] = conditionDelta(st.fatigue, st.adaptDays)
     streak[p.id] = streakOf(st)
     if (st.press) pressure[p.id] = st.press
     if (g.level === 'MLB') { const f = freshness(st, p.position === 'P'); if (f > 0) fresh[p.id] = f }   // 메이저 새 얼굴
@@ -237,7 +239,8 @@ export function endOfDay(world: World, playedIds: Set<string>, ids = Object.keys
   let myRecovered = false
   for (const id of ids) {
     const st = world.status[id]
-    if (!playedIds.has(id)) st.fatigue = clamp(st.fatigue - 25, 0, 100)
+    wearDay(st, playedIds.has(id))   // 회복 전의 그날 피로로
+    if (!playedIds.has(id)) st.fatigue = clamp(st.fatigue - 25 * recoveryMult(st), 0, 100)
     tickRehab(world, st)
     if (st.injury) {
       const record = id === world.me.playerId ? world.me.injuries?.at(-1) : undefined

@@ -1,3 +1,4 @@
+import { easeWear } from './wear'
 import { fromRole } from './news'
 import { adjustTrust, npcOf, remember, ROLE_KO, type NpcRole } from '../npc/state'
 import type { FieldPosition } from '../sim/types'
@@ -23,7 +24,7 @@ export type TopicId =
   | 'slump.body' | 'slump.confidence' | 'slump.pressure' | 'slump.luck' | 'slump.tactic' | 'slump.skill'
   | 'coach.direction' | 'coach.tech' | 'coach.position'
   | 'media.interview' | 'media.controversy'
-  | 'medical.injury' | 'medical.rehab' | 'medical.fatigue' | 'medical.checkup'
+  | 'medical.injury' | 'medical.rehab' | 'medical.fatigue' | 'medical.wear' | 'medical.checkup'
   | 'front.notice' | 'front.review' | 'front.trade'
   | 'debut.hello' | 'debut.strength' | 'debut.goal' | 'meet.team'
 export type Chat = { id: string; topic: TopicId; role: NpcRole; title: string; facts: string; line: string | null; ctx: Record<string, number | string>; club?: ClubKey }
@@ -296,6 +297,16 @@ export const TOPICS: Record<TopicId, Topic> = {
     apply(w, _, id) {
       if (id === 'fine') addRisk(w, M.fatigue.risk, M.fatigue.days)
       else { addUsage(w, { sit: [nextGame(w)] }); tire(w, N.restFatigue) }
+    },
+  },
+  'medical.wear': {
+    role: 'medical', title: '몸 관리', light: true, cool: M.wear.cool, skipFast: true,
+    options: opts(['rest', '며칠 쉬겠습니다. 시즌은 길고, 지금 몸을 추스르는 게 맞습니다.'], ['fine', '괜찮습니다. 아직은 버틸 만합니다.', true]),
+    apply(w, _, id) {
+      if (id === 'fine') return addRisk(w, M.wear.risk, M.wear.days)
+      const day = nextGameDay(w)
+      addUsage(w, { sit: Array.from({ length: M.wear.sit }, (_, i) => absDay(w, day) + i) })
+      easeWear(myStatus(w), M.wear.ease)
     },
   },
   'medical.checkup': {

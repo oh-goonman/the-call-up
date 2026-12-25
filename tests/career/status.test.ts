@@ -1,12 +1,10 @@
 import { createRng } from '../../src/sim/rng'
 import { conditionDelta, midpointDays, pitcherRest, rollInjury } from '../../src/career/status'
 
-test('컨디션: 피로가 높을수록 평균이 낮고 −6~4 안', () => {
-  const r = createRng(1)
-  const mean = (f: number, a = 0) => { let s = 0; for (let i = 0; i < 4000; i++) { const d = conditionDelta(r, f, a); expect(d).toBeGreaterThanOrEqual(-6); expect(d).toBeLessThanOrEqual(4); s += d } return s / 4000 }
-  expect(mean(0)).toBeGreaterThan(mean(80)); expect(mean(80)).toBeGreaterThan(mean(100))
-  expect(mean(0)).toBeCloseTo(0, 0)
-  expect(mean(0, 5)).toBeLessThan(mean(0) - 1.5)
+test('그날 능력치 가감: 무작위 없이 피로 60 초과분 감점과 적응 기간 −2', () => {
+  expect([0, 60, 72, 84, 100].map(f => conditionDelta(f, 0))).toEqual([0, 0, -1, -2, -3])
+  expect(conditionDelta(0, 5)).toBe(-2)
+  expect(conditionDelta(100, 5)).toBe(-5)
 })
 test('부상 확률은 피로·투구 수에 따라 늘고 심각도 분포가 대략 60/30/10', () => {
   const r = createRng(2)

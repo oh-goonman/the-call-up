@@ -1,12 +1,11 @@
 import type { BattingLine, PitchingLine } from '../sim/game'
-import { normal, type Rng } from '../sim/rng'
+import type { Rng } from '../sim/rng'
 import type { InjuryPart, InjurySpec, PlayerStatus } from './world'
-import { clamp } from '../util'
 
 
-/** 그날 컨디션 보정(능력치에 더한다). 피로가 높을수록, 스타일 변경 적응 중일수록 낮다. */
-export function conditionDelta(rng: Rng, fatigue: number, adaptDays: number): number {
-  return clamp(Math.round(normal(rng, 0, 1.5) - Math.max(0, fatigue - 60) / 12) - (adaptDays > 0 ? 2 : 0), -6, 4)
+/** 그날 능력치 가감: 피로 감점(피로 60 초과분 ÷ 12)과 적응 기간(스타일 변경·긴 부상 복귀 뒤 −2). 무작위 흔들림은 없다 */
+export function conditionDelta(fatigue: number, adaptDays: number): number {
+  return Math.max(-6, (Math.round(-Math.max(0, fatigue - 60) / 12) - (adaptDays > 0 ? 2 : 0)) || 0)   // −0을 0으로
 }
 
 /** 한 경기에 나온 피로. 많이 던지고 많이 들어설수록, 고생한 경기(주자·실점·범타)일수록 크다. 투수는 투구 기록만 본다 */

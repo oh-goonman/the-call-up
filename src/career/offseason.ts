@@ -1,3 +1,4 @@
+import { addWear, wearSeason } from './wear'
 import { joinText } from '../util'
 import { reviewCoaches } from './coach-turnover'
 import { holdMeetings } from './meeting'
@@ -365,11 +366,13 @@ function startNextSeason(world: World): void {
   const { s1, s2, s3, s5 } = world.me.styleChanged, changed = s1 || s2 || s3 || s5 // 4축은 타석 폼이 아니라 적응 기간이 없다
   for (const [id, st] of Object.entries(world.status)) {
     st.fatigue = 0; st.availableFromDay = -99; st.lastStartDay = st.lastPitchDay = -99 // 부상 일수는 그대로 이어진다
+    wearSeason(st) // 누적 피로는 비시즌에 대부분 풀린다
     delete st.qoFrom
     if (id === world.me.playerId && changed) st.adaptDays = 30
   }
-  if (world.aflTired) { world.status[world.me.playerId].fatigue = AFL.fatigue; delete world.aflTired }
-  if (world.intlTired) { world.status[world.me.playerId].fatigue = INTL.wbcFatigue; delete world.intlTired }
+  // AFL·WBC를 뛴 몸은 누적 피로가 남는다
+  if (world.aflTired) { const st = world.status[world.me.playerId]; addWear(st, AFL.fatigue); delete world.aflTired }
+  if (world.intlTired) { const st = world.status[world.me.playerId]; addWear(st, INTL.wbcFatigue); delete world.intlTired }
   world.me.styleChanged = { s1: false, s2: false, s3: false }
   delete world.me.roleAsked; delete world.me.posAsked; delete world.me.offMet
   world.me.talks = []

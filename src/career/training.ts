@@ -2,6 +2,7 @@ import { trainMult } from './coach-effect'
 import { fromRole } from './news'
 import { absDay } from './form'
 import { fillPractice, switchPosition } from './positions'
+import { recoveryMult, WEAR, wearOf } from './wear'
 import { easeSlump } from './streak'
 import { mentalOf } from './style'
 import { FIELD_POSITIONS } from './generate'
@@ -32,7 +33,7 @@ function effect(isPitcher: boolean, a: MyAction): { exp: Partial<Record<Rating, 
 export function autoRest(world: World, a: MyAction, hasGame: boolean): boolean {
   if (a.kind === 'rest') return false
   const p = world.players[world.me.playerId], st = world.status[p.id]
-  return st.fatigue + effect(p.position === 'P', a).fatigue + (hasGame ? AUTO_GAME_FATIGUE : 0) >= AUTO_REST_FATIGUE
+  return st.fatigue + effect(p.position === 'P', a).fatigue + (hasGame ? AUTO_GAME_FATIGUE : 0) >= AUTO_REST_FATIGUE - wearOf(st) / WEAR.autoRest   // 누적 피로가 높으면 일찍 쉰다
 }
 
 /** 이 훈련이 경험치를 주는 능력치들(휴식은 없다) */
@@ -124,7 +125,7 @@ export function applyAction(world: World, a: MyAction): void {
   for (const b of used) if (b.uses !== undefined) b.uses--
   if (a.kind === 'rest') easeSlump(st, mentalOf(world, p.id).rest) // 부진 중의 휴식은 감을 더 빨리 돌려놓는다
   if (world.me.boosts) world.me.boosts = world.me.boosts.filter(b => b.uses !== 0)
-  st.fatigue = clamp(st.fatigue + fatigue, 0, 100)
+  st.fatigue = clamp(st.fatigue + (fatigue < 0 ? fatigue * recoveryMult(st) : fatigue), 0, 100)   // 휴식도 누적 피로가 높으면 덜 풀린다
 
   if (a.kind === 'pitching' && p.pitch) {
     const fam = a.family ?? mainFamily(p), rep = (p.repertoire ??= { ...repertoireOf(p) })
