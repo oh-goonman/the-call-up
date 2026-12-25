@@ -975,7 +975,7 @@ class GameSim {
         ...(outcome === 'E' ? { fx: 'E' as const } : line.sf > sf0 ? { fx: 'SF' as const } : (line.gidp ?? 0) > gdp0 ? { fx: 'DP' as const } : {}), ...(at && res.bbType && outcome !== 'HR' && { fp: at }), ...(res.ball && { bl: [res.ball.ev, res.ball.la, res.ball.sa, res.ball.dist ?? 0] as [number, number, number, number] }) })
     }
     pline.dfs = (pline.dfs ?? 0) + paCtx.defenseFielding - 50
-    if (res.bbType && res.quality) { // 타구 질로 본 기대 wOBA와 실제 wOBA(실책은 아웃과 같다). 선수 평가에서 운을 가려낼 때 쓴다
+    if (res.bbType && res.quality) { // 맞은 타구(물리)로 본 기대 wOBA와 실제 wOBA(실책은 아웃과 같다). 선수 평가에서 운을 가려낼 때 쓴다
       const xv = xwoba(xe!), av = WOBA[outcome] ?? 0
       const xw = Math.round(xv * WOBA_MILLI), ww = Math.round(av * WOBA_MILLI)
       line.xw = (line.xw ?? 0) + xw; line.ww = (line.ww ?? 0) + ww; line.xn = (line.xn ?? 0) + 1

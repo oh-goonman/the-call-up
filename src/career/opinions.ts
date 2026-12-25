@@ -39,7 +39,7 @@ function medicalView(world: World, dir: Direction): { stance: number; text: stri
   return null
 }
 
-/** 분석팀: 타구 질로 계산한 기대 결과와 실제 결과의 차이로 본다. 결과가 나빴어도 내용이 좋으면 기회를 줄 만하고, 결과만 좋았다면 거품이다 */
+/** 분석팀: 맞은 타구로 계산한 기대 결과와 실제 결과의 차이로 본다. 결과가 나빴어도 내용이 좋으면 기회를 줄 만하고, 결과만 좋았다면 거품이다 */
 function analystView(world: World, dir: Direction): { stance: number; text: string } {
   const gap = luckGap(world)
   if (!gap) return { stance: 0, text: '아직 자료가 부족해 판단하기 어렵습니다' }
@@ -64,7 +64,7 @@ function analystQuality(world: World): View {
   const x = expectedQuality(world)
   if (!x) return { stance: 0, text: '아직 자료가 부족해 판단하기 어렵습니다' }
   const s = clamp(x.q / 0.04, -1, 1) * x.rel
-  return x.q > 0.015 ? { stance: s, text: '타구 질로 본 기대 성적이 좋습니다' } : x.q < -0.015 ? { stance: s, text: '타구 질로 본 기대 성적이 아쉽습니다' } : { stance: 0, text: '기대 성적은 평균 수준입니다' }
+  return x.q > 0.015 ? { stance: s, text: '맞은 타구로 본 기대 성적이 좋습니다' } : x.q < -0.015 ? { stance: s, text: '맞은 타구로 본 기대 성적이 아쉽습니다' } : { stance: 0, text: '기대 성적은 평균 수준입니다' }
 }
 
 /** 집중 훈련(코치가 결정): 감독은 일정과 피로, 분석팀은 기대 성적의 흐름, 프런트는 육성 계획 */

@@ -36,7 +36,7 @@ const MIN_BIP = 40
 const HIT_CONV = 48, PITCH_CONV = 70
 
 /**
- * 운을 가린 점수 보정(−1~1). 타구 질로 본 기대 wOBA와 실제 wOBA의 차이를 점수로 옮기고, 구단의 활용 비중만큼 반영한다.
+ * 운을 가린 점수 보정(−1~1). 맞은 타구로 본 기대 wOBA와 실제 wOBA의 차이를 점수로 옮기고, 구단의 활용 비중만큼 반영한다.
  * 운이 나빴으면(기대보다 실제가 낮으면) 양수, 운이 좋았으면 음수.
  */
 export function luckPoints(world: World, stat: StatLine, isP: boolean, teamId: string | undefined): number {

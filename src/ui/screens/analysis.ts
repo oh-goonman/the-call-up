@@ -74,7 +74,7 @@ function luckPane(w: NonNullable<Ctx['world']>, rows: ScoutRow[], role: Role): H
   const out: HTMLElement[] = [
     h('h3', {}, role === 'bat' ? '기대 성적 대 실제 성적' : '기대 허용 성적 대 실제 허용 성적'),
     table(['지표', '실제', '기대', '차이', '판정'], toRows(rows)),
-    h('p', { className: 'note' }, `인플레이 타구 ${agg.bip}개 기준입니다. 표본이 작으면(40개 미만) 차이가 클 수 있으니 참고만 하세요. 기대 성적은 타구의 종류와 질로 계산하며 구장·날씨·수비·주력이 반영됩니다. 물리 엔진 타구의 기대 홈런은 같은 타구가 메이저 30개 구장에서 평균 날씨(21°C, 무풍)로 담장을 넘을 비율이라, 구장과 날씨의 덕·탓도 차이에 잡힙니다.`),
+    h('p', { className: 'note' }, `인플레이 타구 ${agg.bip}개 기준입니다. 표본이 작으면(40개 미만) 차이가 클 수 있으니 참고만 하세요. 기대 성적은 맞은 타구(속도·각도·방향)와 상대 수비로 계산합니다. 기대 홈런은 같은 타구가 메이저 30개 구장에서 평균 날씨(21°C, 무풍)로 담장을 넘을 비율이라, 구장과 날씨의 덕·탓도 차이에 잡힙니다.`),
   ]
   if (risp.length >= 10) out.push(h('h3', {}, `득점권(${risp.length}타석)`), table(['지표', '실제', '기대', '차이', '판정'], toRows(risp)))
   if (role === 'pit') {
@@ -117,7 +117,7 @@ function trendPane(ctx: Ctx, rows: ScoutRow[], role: Role): HTMLElement[] {
     xLabels: pts.slice(from).map(p => p.label), ref: { y: mean, label: '평균' },
     bands: segs.filter(s => s.to >= from).map(s => ({ from: Math.max(s.from, from) - from, to: s.to - from, color: s.kind === 'hot' ? '#16a34a' : '#dc2626' })),
   })
-  const legend = h('p', { className: 'note' }, `최근 ${win}경기 이동 평균 ${role === 'pit' ? '허용 wOBA' : 'wOBA'}(${good}). 파란 실선이 실제, 주황 점선이 타구 질로 본 기대, 초록 띠는 호조 구간, 빨간 띠는 부진 구간입니다.`)
+  const legend = h('p', { className: 'note' }, `최근 ${win}경기 이동 평균 ${role === 'pit' ? '허용 wOBA' : 'wOBA'}(${good}). 파란 실선이 실제, 주황 점선이 맞은 타구로 본 기대, 초록 띠는 호조 구간, 빨간 띠는 부진 구간입니다.`)
   const blk = blocks(games, 15)
   return [
     h('div', { className: 'field' }, h('span', {}, '이동 평균'), dropdown('이동 평균', [5, 10, 15, 20].map(n => ({ value: String(n), label: `최근 ${n}경기` })), String(win), v => { win = Number(v); ctx.refresh() })),
@@ -314,7 +314,7 @@ function summary(rows: ScoutRow[], role: 'bat' | 'pit', seasons: number[]): HTML
   return [
     h('h3', {}, `${label} 요약`), table(['구분', ...lineHead(role)], [['합계', ...lineOf(totalOf(rows))],
       ...seasons.map(y => [`${y}년`, ...lineOf(totalOf(rows.filter(r => r.y === y)))])]),
-    h('p', { className: 'note' }, '기대 지표는 맞은(친) 타구의 종류와 질로 계산한 기대 결과입니다(구장·날씨·수비·주력 반영). 물리 엔진으로 기록된 타구의 기대 홈런은 같은 타구가 메이저 30개 구장에서 평균 날씨로 담장을 넘을 비율입니다. 실제와의 차이가 크면 결과가 운에 좌우됐다는 뜻입니다.'),
+    h('p', { className: 'note' }, '기대 지표는 맞은(친) 타구(속도·각도·방향)와 상대 수비로 계산한 기대 결과입니다. 기대 홈런은 같은 타구가 메이저 30개 구장에서 평균 날씨로 담장을 넘을 비율입니다(예전 기록은 타구의 종류와 질로 계산). 실제와의 차이가 크면 결과가 운에 좌우됐다는 뜻입니다.'),
     ...ballSummaryBlock(rows, role),
   ]
 }
