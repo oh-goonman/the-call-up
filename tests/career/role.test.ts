@@ -8,7 +8,7 @@ import { LEVEL_MEAN } from '../../src/career/generate'
 import { buildSide, rotationOf } from '../../src/career/lineup'
 import { onInjury, onRecovery } from '../../src/career/medical'
 import { activeRole, shownRole, type Plan, type Role } from '../../src/career/role'
-import { clubKey } from '../../src/career/world'
+import { clubKey, emptyStat } from '../../src/career/world'
 import { newWorld, pitcherInput } from './fixtures'
 
 type W = ReturnType<typeof newWorld>
@@ -48,7 +48,7 @@ test('입단 뒤: 겪은 일이 먼저고, 그다음 실력과 나이', () => {
   expect(at('season', 26, -8)).toBe('specialist/convert')
   expect(at('season', 34, -8)).toBe('specialist/play')
   expect(at('injury', 27, 30, 'core')).toBe('core/rebuild')
-  expect(at('demoted', 27, 0, 'core')).toBe('ready/rebuild')
+  expect(at('demoted', 27, 0, 'core')).toBe('ready/play') // 성적 때문이 아니면(표본 없음) 새 레벨에서 평소대로
   expect(at('slump', 27, 0, 'specialist')).toBe('specialist/convert')
 })
 
@@ -135,4 +135,26 @@ test('불펜을 지망한 투수의 첫 면담은 선발진이 아니라 불펜 
   const rivals = String(chat.ctx.rivals).split('\n').map(line => line.split(' · ')[0])
   expect(rivals.length).toBeGreaterThan(0)
   expect(rivals.filter(n => rotation.includes(n))).toEqual([])
+})
+
+test('강등: 위 레벨에서 충분히 뛰고 성적이 나빴을 때만 재정비, 잠깐 올라갔다 온 것(확장 엔트리)은 평소대로', () => {
+  const demoted = (pa: number, h: number) => {
+    const w = give(set(newWorld(1), 27, 0), 'ready'), id = w.me.playerId
+    w.me.role!.level = 'MLB' // 메이저에서 내려왔다
+    const s = emptyStat(); s.g = 30; Object.assign(s.bat, { pa, ab: pa - 5, h, bb: 5, k: Math.round(pa * 0.3) })
+    w.stats[id] = structuredClone(s); w.left = { ...w.left, [id]: { MLB: s } } // 시즌 합계에서 메이저 몫이 전부다
+    const r = judge(w, 'demoted')
+    return `${r.role}/${r.plan}`
+  }
+  expect(demoted(12, 1)).toBe('ready/play')      // 9월 확장 엔트리: 몇 타석뿐
+  expect(demoted(80, 10)).toMatch(/\/rebuild$/)  // 80타석 1할대: 성적 때문에 내려왔다
+  expect(demoted(80, 26)).toBe('ready/play')     // 성적은 괜찮았다(자리 정리)
+})
+
+test('경쟁자들보다 나으면 리그 평균에 못 미쳐도 백업 요원이 아니다', () => {
+  const w = set(newWorld(1), 27, -8), id = w.me.playerId, pos = w.players[id].position
+  expect(judge(w, 'season').role).toBe('specialist')
+  for (const x of w.clubs[clubKey(w.me.teamId, w.me.level)]) if (x !== id && w.players[x].position === pos)
+    for (const k of Object.keys(w.players[x].bat)) (w.players[x].bat as unknown as Record<string, number>)[k] = LEVEL_MEAN[w.me.level] - 15
+  expect(judge(w, 'season').role).toBe('ready')
 })

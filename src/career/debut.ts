@@ -10,7 +10,7 @@ import { canStretch, chooseGoal, GOAL_NAME, judgeAim, nextGoal, specialty, toolG
 import { setGoal } from './positions'
 import { rotationOf } from './lineup'
 import { overall } from './overall'
-import { levelPerfBonus, merit, evalBonus, futureBonus, statAt } from './perf'
+import { levelPerfBonus, merit, evalBonus, futureBonus, perfBonus, statAt } from './perf'
 import { activeRole, type Plan, type Role, type RoleState, type Why } from './role'
 import { BACKUP_GAP, MID_REVIEW, POSITION_KO } from './rules'
 import { weakestRatings } from './training'
@@ -30,6 +30,28 @@ const TOP_ROUND = 3, BIG_BONUS_K = 1000
 const mates = (world: World) => world.clubs[clubKey(world.me.teamId, world.me.level)]
   .filter(id => id !== world.me.playerId && world.status[id].il === null).map(id => world.players[id])
   .filter(x => x.position === world.players[world.me.playerId].position).sort((a, b) => merit(world, b.id) - merit(world, a.id))
+
+/** 면담에서 견주는 경쟁자: 야수는 같은 포지션 1위, 선발로 키우는 투수는 선발진, 불펜으로 키우는 투수는 선발진 밖의 상위 다섯 */
+function rivalsOf(world: World, goal = world.me.goal) {
+  const { me } = world, p = world.players[me.playerId], isP = p.position === 'P'
+  const pen = isP && goal === 'reliever'
+  const rotation = isP ? rotationOf(world, world.clubs[clubKey(me.teamId, me.level)], p.id) : []
+  return pen ? mates(world).filter(x => !rotation.includes(x) && !world.status[x.id].injury).slice(0, 5) : isP ? rotation : mates(world).slice(0, 1)
+}
+/** 경쟁자들의 평균 평가 이상이면 리그 평균에 못 미쳐도 그 팀에서는 쓸 만한 선수다 */
+function beatsRivals(world: World): boolean {
+  const rivals = rivalsOf(world)
+  return rivals.length > 0 && merit(world, world.me.playerId) >= rivals.reduce((a, x) => a + merit(world, x.id), 0) / rivals.length
+}
+/** 떠난 레벨에서 성적 때문에 내려왔는가: 어느 정도 뛰었고(시즌 중 평가 표본의 절반) 성적이 나빴다.
+ *  확장 엔트리가 끝났거나 부상자가 돌아와 자리를 비워 준 것처럼 잠깐 올라갔다 내려온 것은 아니다 */
+function poorStint(world: World): boolean {
+  const { me } = world, from = me.role?.level, isP = world.players[me.playerId].position === 'P'
+  if (!from) return false
+  const s = statAt(world, me.playerId, from)
+  const enough = !!s && (isP ? s.pitch.outs >= MID_REVIEW.minOuts / 2 : s.bat.pa >= MID_REVIEW.minPA / 2)
+  return enough && perfBonus(world, me.playerId, from) <= -MID_REVIEW.proof
+}
 
 /** 첫 입단은 보여 준 것이 없으니 입단 방식·나이·능력치로만 본다. 전력 핵심은 없다 */
 function judgeDebut(world: World): Verdict {
@@ -53,13 +75,14 @@ export function judge(world: World, reason: Reason): Verdict {
   if (reason === 'debut') return judgeDebut(world)
   const { me } = world, p = world.players[me.playerId], st = world.status[me.playerId], prev = me.role?.role
   const score = reason === 'review' || reason === 'slump' ? evalBonus(world) : futureBonus(world, p.id), strength = overall(p) - LEVEL_MEAN[me.level] + PERF_POINTS * score
-  const rival = mates(world)[0], good = strength >= 0, young = p.age <= YOUNG
+  const rival = mates(world)[0], good = strength >= 0 || beatsRivals(world), young = p.age <= YOUNG
   const great = strength >= GREAT && (!rival || merit(world, p.id) >= merit(world, rival.id))
   const blocked = p.position !== 'P' && !!rival && merit(world, rival.id) - merit(world, p.id) > BACKUP_GAP
 
   if (reason === 'injury') return v(p.age >= OLD ? 'specialist' : prev ?? (good ? 'ready' : young ? 'prospect' : 'specialist'), 'rebuild')
   if (reason === 'waiver') return v(st.outrighted && me.role?.teamId === me.teamId ? 'specialist' : good ? 'ready' : young ? 'prospect' : 'specialist', 'rebuild')
-  if (reason === 'demoted') return v(prev === 'core' ? 'ready' : prev === 'ready' ? (young ? 'prospect' : 'specialist') : prev ?? 'specialist', 'rebuild')
+  // 성적 때문에 내려왔을 때만 재정비다. 그 밖의 강등(확장 엔트리 종료·자리 정리)은 새 레벨에서 평소대로 본다
+  if (reason === 'demoted' && poorStint(world)) return v(prev === 'core' ? 'ready' : prev === 'ready' ? (young ? 'prospect' : 'specialist') : prev ?? 'specialist', 'rebuild')
   if (reason === 'slump') {
     if (prev === 'specialist') return v('specialist', 'convert')
     return v(prev === 'core' ? 'ready' : prev === 'prospect' || young ? 'prospect' : 'specialist', 'rebuild')
@@ -184,9 +207,7 @@ export function queueMeeting(world: World, reason: Reason, hello = greeting(worl
   const rival = isP ? undefined : mates(world)[0]
   // 불펜으로 뛸 투수의 경쟁자는 선발진에 들지 않는 투수다(평가가 높은 다섯)
   const pen = isP && (next ?? me.goal) === 'reliever', staff = pen ? '불펜 투수진' : '선발 투수진'
-  const rotation = isP ? rotationOf(world, world.clubs[clubKey(me.teamId, me.level)], p.id) : []
-  const rivals = pen ? mates(world).filter(x => !rotation.includes(x) && !world.status[x.id].injury).slice(0, 5)
-    : isP ? rotation : rival ? [rival] : []
+  const rivals = rivalsOf(world, next ?? me.goal)
   const spot = POSITION_KO[p.position as keyof typeof POSITION_KO]
   const versus = isP ? `${staff}: ${rivals.map(score).join(', ')}\n${mine}`
     : rival ? `${spot} 경쟁자 ${score(rival)}, ${mine}` : `${spot} 자리에는 경쟁자가 없습니다`
