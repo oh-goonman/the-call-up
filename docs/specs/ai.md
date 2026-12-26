@@ -17,7 +17,7 @@
 | 메디컬 | 회복 일수 | 부상의 최소~최대 일수 안 |
 | 미디어·팬 | 인기 변화 | 부진 -5~0, 활약 0~5 |
 
-담당마다 Gemini, 로컬(Ollama), 규칙 중에서 고른다.
+담당마다 Gemini, 로컬(Ollama), 규칙 중에서 고른다. 기본값(`DEFAULT_SETTINGS`, [settings.ts](../../src/llm/settings.ts)): 사용 켜짐, 감독·프런트 Gemini, 메디컬·미디어 로컬, Gemini 모델 `gemini-3.5-flash-lite`, 최소 호출 간격 4초. 키가 없고 Ollama가 꺼져 있으면 모든 담당이 규칙으로 떨어져 규칙만 쓸 때와 같다.
 
 ## 호출 순서
 
@@ -30,4 +30,4 @@
 
 - API 키는 브라우저에만 저장하고 저장 파일에 넣지 않는다.
 - Gemini를 쓰면 게임 상태가 Google로 전송된다.
-- Ollama 기본 모델은 `qwen3.5:9b`. 브라우저 접속을 허용하려면 `OLLAMA_ORIGINS`가 필요하다(방법은 [README](../../README.md)).
+- Ollama 기본 모델은 `qwen3.5:9b`. 브라우저 접속을 허용하려면 `OLLAMA_ORIGINS`가 필요하다(방법은 [AI 연결 안내](../guide/08-AI-연결.md)).

@@ -1,5 +1,7 @@
 # 메이저 30개 구장 데이터 병합 결과
 
+> 상태: 구현됨(구장 자료). 지금 동작과 수치는 [경기 시뮬레이션](../specs/game-simulation.md)의 물리 엔진 절에 있다(이 문서는 설계 과정 기록이라 그 뒤의 조정은 반영하지 않았을 수 있다).
+
 > 물리엔진 M0의 일부. 코드: [parks-geometry.ts](../../src/data/parks-geometry.ts). 설계: [physics-engine.md](physics-engine.md).
 
 ## 출처와 쓴 필드
