@@ -18,7 +18,7 @@ import { nextDraftOrder, runAmateurDraft } from './draft'
 import { faOffers, isFreeAgent, mustDecide, openFreeAgency, requestExtension } from './my-contract'
 import { cbtPayroll, cbtTax } from './market'
 import { moveBonus, evalBonus as formBonus, weeklyTrust, levelStats } from './perf'
-import { applyFront, frontTradeAllowed, retireUnsigned, signMajor, weekNotices } from './offseason'
+import { applyFront, frontTradeAllowed, protectedMove, retireUnsigned, signMajor, weekNotices } from './offseason'
 import { settleSeasonMoney } from './money'
 import { awardPpi } from './ppi'
 import { clearIL, expandRosters, processIL, settleSeason, shrinkRosters } from './roster'
@@ -49,7 +49,6 @@ import { ensurePen, patchPen } from './pen'
 import { adjustForStarter } from './platoon-order'
 import { holdMeetings } from './meeting'
 import { reviewManagers } from './manager-review'
-import { moveOf } from './front-move'
 import { AGENT_EXTEND_DAY, CBT_HARD_OVER_K, DRAFT_LOTTERY_PICKS, CBT_THRESHOLD_K, GM_INTERVAL_DAYS, IL_LONG_DAYS, POSITION_KO, SEPTEMBER } from './rules'
 import { dateOfDay, weatherFor, type ScheduledGame } from './schedule'
 import { addPopularity, mentalOf } from './style'
@@ -274,7 +273,7 @@ async function frontCheck(world: World, decisions: Decisions, free: boolean, not
   if (world.phase === 'season' && !free && world.dayIndex > 0 && checkDue(world.dayIndex, me.recheck) && !status().il && !world.waivers.some(w => w.id === me.playerId)) {
     delete me.recheck
     const p = player()
-    const r = await decisions.front({ player: p, level: me.level, perfBonus: moveBonus(world), age: p.age, canTrade: canTradeMe(world), day: world.year + world.dayIndex, move: moveOf(world, me.teamId) })
+    const r = await decisions.front({ player: p, level: me.level, perfBonus: moveBonus(world), age: p.age, canTrade: canTradeMe(world), day: world.year + world.dayIndex, move: protectedMove(world) })
     applyFront(world, r.move === 'trade' && !frontTradeAllowed(world) ? 'hold' : r.move, r.line, (kind, text, from, veto, official) => {
       note(kind, text, from, veto, official)
       if (from !== 'front' || (kind !== 'promotion' && kind !== 'demotion' && kind !== 'dfa')) return

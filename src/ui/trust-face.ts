@@ -1,3 +1,4 @@
+import { popularityBand } from '../career/popularity'
 import { h } from './dom'
 
 /** 신뢰도 다섯 구간: 숫자 대신 표정으로 보인다 */
@@ -16,12 +17,23 @@ export function trustBand(trust: number): { band: TrustBand; label: string } {
   return { band: b.band, label: b.label }
 }
 
-/** 표정 아이콘(원·눈·입). label을 주면 옆에 구간 이름도 적는다 */
-export function trustFace(trust: number, o: { size?: number; label?: boolean } = {}): HTMLElement {
-  const b = BANDS.find(x => trust >= x.from) ?? BANDS[BANDS.length - 1], size = o.size ?? 22
-  const icon = h('span', { className: `trust-face ${b.band}`, role: 'img', 'aria-label': `신뢰 ${b.label}`, title: `신뢰 ${b.label}`, style: `display:inline-block;width:${size}px;height:${size}px;vertical-align:middle` })
+/** 표정 아이콘(원·눈·입). 사용자가 준 다섯 구간 SVG. what은 읽어 주는 이름(신뢰·인기), label은 그 구간 이름 */
+function faceIcon(value: number, what: string, label: string, size: number): HTMLElement {
+  const b = BANDS.find(x => value >= x.from) ?? BANDS[BANDS.length - 1]
+  const icon = h('span', { className: `trust-face ${b.band}`, role: 'img', 'aria-label': `${what} ${label}`, title: `${what} ${label}`, style: `display:inline-block;width:${size}px;height:${size}px;vertical-align:middle` })
   // 정해진 모양만 그리는 고정 문자열이다(사용자 입력이 들어가지 않는다)
   icon.innerHTML = `<svg viewBox="0 0 80 80" width="${size}" height="${size}" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><circle cx="40" cy="40" r="39" fill="${b.color}"/>`
     + `<circle cx="26" cy="31" r="5.2" fill="#1C1B1F"/><circle cx="54" cy="31" r="5.2" fill="#1C1B1F"/><path d="${b.mouth}" fill="none" stroke="#1C1B1F" stroke-width="4" stroke-linecap="round"/></svg>`
-  return o.label ? h('span', { className: 'trust', style: 'display:inline-flex;align-items:center;gap:6px' }, icon, b.label) : icon
+  return icon
+}
+
+/** 신뢰 표정. label을 주면 옆에 구간 이름도 적는다 */
+export function trustFace(trust: number, o: { size?: number; label?: boolean } = {}): HTMLElement {
+  const label = trustBand(trust).label, icon = faceIcon(trust, '신뢰', label, o.size ?? 22)
+  return o.label ? h('span', { className: 'trust', style: 'display:inline-flex;align-items:center;gap:6px' }, icon, label) : icon
+}
+
+/** 팬 반응(인기 0~100): 신뢰와 같은 다섯 구간 표정(같은 경계 0·20·40·60·80), 구간 이름만 인기용. 숫자는 보이지 않는다 */
+export function popularityFace(popularity: number, o: { size?: number } = {}): HTMLElement {
+  return faceIcon(popularity, '인기', popularityBand(popularity).label, o.size ?? 22)
 }

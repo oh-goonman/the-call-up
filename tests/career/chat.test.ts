@@ -122,7 +122,7 @@ test('media.interview: 선택지마다 표의 효과가 난다', () => {
 test('media.interview: 부진한 날은 선택지와 효과가 다르다', () => {
   const pop = newWorld(1).me.popularity, bad = { ctx: { good: 0 } }
   const own = play('media.interview', 'own', bad)
-  expect([own.trust('manager'), own.me.popularity]).toEqual([2, pop - 2])
+  expect([own.trust('manager'), own.me.popularity]).toEqual([2, pop + 1]) // 책임지는 대답은 감독도 팬도 좋게 본다
   const deflect = play('media.interview', 'deflect', bad)
   expect([deflect.trust('manager'), deflect.me.popularity]).toEqual([-3, pop + 2])
   const quiet = play('media.interview', 'quiet', bad)

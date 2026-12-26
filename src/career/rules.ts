@@ -259,7 +259,7 @@ export const TALK = {
   debut: { days: 28, sitEvery: 3, rebuildEvery: 4, planDays: 56, stamina: 300 },   // 입단·이적 면담
 
   answer: {                                                       // 대답의 효과. 음수는 줄어든다
-    accept: 2, refused: -3, lower: 3, ownForm: -4, boast: -2, honest: -3, cover: 3, popularity: 3, ownUpPop: -2, deflect: -3, deflectPop: 2,
+    accept: 2, refused: -3, lower: 3, ownForm: -4, boast: -2, honest: -3, cover: 3, popularity: 3, ownUpPop: 1, deflect: -3, deflectPop: 2,
     order: 3, restFatigue: -20, keepFatigue: 10, keepDays: 3, adaptDays: 3, fieldingExp: 6,
   },
   trade: {                                                        // 이적 요청

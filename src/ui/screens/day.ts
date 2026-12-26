@@ -1,6 +1,6 @@
 import { windText } from '../../sim/weather'
 import { localize, temp } from '../../units'
-import { trustFace } from '../trust-face'
+import { popularityFace, trustFace } from '../trust-face'
 import { NATIONALITY_KO } from '../../data/teams'
 import { recallLine } from '../format'
 import { teamDisplayName, TEAMS, type Nationality } from '../../data/teams'
@@ -423,7 +423,8 @@ export function renderDay(ctx: Ctx): HTMLElement {
         !agenda && !invitePending(w) && ctx.ui.message ? retryOpen(ctx) : null,
         reminder,
         playing ? null : h('h3', {}, '최근 경기'), playing ? null : recentGames(w)),
-      h('div', {}, h('h3', {}, '주변 사람'), table(['이름', '신뢰'], formatNpcRows(w).map(n => [
-        h('button', { type: 'button', className: 'link', onclick: () => openPerson(ctx, n) }, `${n.role} ${n.name}`), n.trust === null ? '-' : trustFace(n.trust)])),
+      h('div', {}, h('h3', {}, '주변 사람'), table(['이름', '신뢰·인기'], [...formatNpcRows(w).map(n => [
+        h('button', { type: 'button', className: 'link', onclick: () => openPerson(ctx, n) }, `${n.role} ${n.name}`), n.trust === null ? '-' : trustFace(n.trust)]),
+        ['팬', popularityFace(w.me.popularity)]]),
         ...contract, chipRow(roleChips({ ...shownRole(w), job: shownJob(w) }, true)))))
 }

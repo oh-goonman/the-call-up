@@ -12,6 +12,7 @@ import {
 import { moneyOf } from './front-money'
 import { financeFactor } from './policy-ai'
 import { clubKey, type World } from './world'
+import { popularityValueMult } from './popularity'
 
 /** 현재 연봉. 계약이 없으면 40인은 최저, 그 밖은 마이너 연봉. */
 export function salaryOf(world: World, id: string): number {
@@ -32,7 +33,8 @@ export function marketValue(world: World, id: string): number {
   const s = overall(p) + perfBonus(world, id) * (role ? PEN.weight[role] : 1) + (role ? PEN.value[role] : 0) + (isUtility(p) ? UTILITY_BONUS : 0) - MARKET_BASE_OVERALL
   const base = MIN_SALARY_K + MARKET_K * Math.max(0, s) ** MARKET_EXP
   const age = Math.max(0.2, 1 - AGE_DECLINE_PER_YEAR * Math.max(0, p.age - AGE_DECLINE_START))
-  return Math.max(MIN_SALARY_K, Math.round(Math.min(MARKET_CAP_K, base) * age))
+  const fame = id === world.me?.playerId ? popularityValueMult(world) : 1   // 인기는 내 선수만 있다
+  return Math.max(MIN_SALARY_K, Math.round(Math.min(MARKET_CAP_K, base * fame) * age))
 }
 
 /** 구단 예산. 시드와 팀으로만 정해져 시즌이 지나도 불변. */

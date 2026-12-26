@@ -8,6 +8,7 @@ import { fixNumbers } from './numbers'
 import type { Position } from '../sim/types'
 import { createRng, hashSeed } from '../sim/rng'
 import { agentPerks, promoteAgent } from './agents'
+import { popularityProtect, popularityTradeShield } from './popularity'
 import { defaultChoice, offerMinorOptout } from './choices'
 import { capPraise, levelPerfBonus, moveBonus, merit, recentFacts, seasonFacts } from './perf'
 import { LEVELS, NATIONALITY_KO, teamDisplayName, TEAMS, type Level, type Nationality } from '../data/teams'
@@ -146,8 +147,12 @@ function tradeReason(world: World): boolean {
 }
 
 /** 시즌 중 구단이 먼저 하는 트레이드. 까닭이 있어야 하고, 팀에 온 해나 뛴 경기가 모자랄 때는 드물게만 한다. */
+/** 프런트 판단에 쓰는 성향 값. 인기가 높으면 강등 전에 더 참는다(popularity.ts) */
+export const protectedMove = (world: World) => { const m = moveOf(world, world.me.teamId); return { ...m, patience: m.patience + popularityProtect(world) } }
+
 export function frontTradeAllowed(world: World): boolean {
   if (!tradeReason(world)) return false
+  if (world.me.popularity > 40 && worldRng(world).next() < popularityTradeShield(world)) return false // 팬들의 관심이 큰 선수는 쉽게 보내지 않는다
   if (world.me.teamSince === world.year) return worldRng(world).next() < SAME_YEAR_TRADE_P
   const kind = world.players[world.me.playerId].position === 'P' ? 'pitcher' : 'hitter'
   return clubLog(world).filter(e => e.played).length >= minGames(world, MOVE_MIN_GAMES[kind]) || worldRng(world).next() < UNPLAYED_TRADE_P
@@ -486,7 +491,7 @@ async function weekReorg(world: World, decisions: Decisions, note: Note): Promis
     const n = openFreeAgency(world).length
     if (n) note('offer', `${n}개 구단이 FA 계약을 제안했습니다`)
   } else if (!world.status[p.id].il) {
-    const r = await decisions.front({ player: p, level: world.me.level, perfBonus: moveBonus(world), age: p.age, canTrade: canTradeMe(world), day: world.year, move: moveOf(world, world.me.teamId) })
+    const r = await decisions.front({ player: p, level: world.me.level, perfBonus: moveBonus(world), age: p.age, canTrade: canTradeMe(world), day: world.year, move: protectedMove(world) })
     applyFront(world, r.move, r.line, note)
   }
 }
