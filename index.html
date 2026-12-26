@@ -115,10 +115,13 @@
       nav .step { margin: 0; padding: 8px 14px; opacity: .55; border-left: 4px solid transparent }
       nav .step.on { opacity: 1; font-weight: 700; background: rgb(0 0 0 / .25); border-left-color: #fff }
       main.intro { width: 100%; max-width: 720px; padding: 20px 28px }
-      main.create.wide { max-width: 1088px }
-      .create-split > .create-side h3:first-child { margin-top: 0 }
+      main.create.wide { max-width: 1240px }
+      .create-split > div > h3:first-child { margin-top: 0 }
       .create-split > div:first-child { min-width: 320px }
-      @media (min-width: 900px) { .create-split { display: grid; grid-template-columns: max-content 340px; gap: 40px; align-items: start } }
+      /* 포지션 · 스타일 · 구종을 한 줄에 나란히 */
+      @media (min-width: 900px) { .create-split { display: grid; grid-template-columns: max-content minmax(300px, 1fr); gap: 32px; align-items: start } }
+      @media (min-width: 1180px) { .create-split.three { grid-template-columns: max-content minmax(300px, 1fr) 340px } }
+      @media (min-width: 900px) and (max-width: 1179px) { .create-split.three > div:last-child { grid-column: 1 / -1 } }
       main.intro h3:first-child { margin-top: 0 }
       main.intro section.slot h3 { margin-top: 20px }
       main.intro table td:first-child { width: 160px }

@@ -131,15 +131,15 @@ export function renderCreate(ctx: Ctx): HTMLElement[] {
         v => set(v ? { route: 'posting', age: Math.max(i.age, POSTING_MIN_AGE) } : { route: undefined })) : null,
       num('age', '나이', i.route ? POSTING_MIN_AGE : 16, 40), num('heightCm', '키(cm)', 150, 220), num('weightKg', '몸무게(kg)', 45, 170),
     ]
-    if (d.step === 1) return [h('div', { className: 'create-split' }, h('div', {}, ...[
+    if (d.step === 1) return [h('div', { className: `create-split${isP ? ' three' : ''}` }, h('div', {}, ...[
       h('h3', {}, '포지션'),
       positionPicker(),
       select('타석', [['R', '우타'], ['L', '좌타'], ['S', '양타']], i.bats, v => set({ bats: v as 'L' | 'R' | 'S' })),
       select('투구', [['R', '우투'], ['L', '좌투']], i.throws, v => set({ throws: v as 'L' | 'R' })),
       isP ? field('투구폼', dropdown('투구폼', ARM_SLOTS.map(s => ({ value: s, label: ARM_KO[s], desc: ARM_DESC[s] })), i.armSlot ?? 'three', v => set({ armSlot: v as ArmSlot }))) : null,
       aimsFor(i.position).length > 1 ? select('육성 지망', aimsFor(i.position).map(g => [g, GOAL_NAME[g]]), i.aim!, v => set({ aim: v as Goal })) : null,
-      h('h3', {}, isP ? '투구 스타일' : '타격 스타일'), ...styles,
-    ]), ...(isP ? [h('div', { className: 'create-side' }, ...pitchPicker())] : []))]
+    ]), h('div', { className: 'create-side' }, h('h3', {}, isP ? '투구 스타일' : '타격 스타일'), ...styles),
+    ...(isP ? [h('div', { className: 'create-side' }, ...pitchPicker())] : []))]
     if (d.step === 2) {
       const p = player()
       return [...entryLines(),
@@ -180,7 +180,7 @@ export function renderCreate(ctx: Ctx): HTMLElement[] {
   }
 
   return [introNav(...STEPS.map((label, n) => navStep(`${n + 1}. ${label}`, n === d.step))), ...(guideOpen ? [createGuideBox(d.step, () => { guideOpen = false; ctx.refresh() })] : []),
-    h('main', { className: `intro create${d.step === 1 && i.position === 'P' ? ' wide' : ''}` },
+    h('main', { className: `intro create${d.step === 1 ? ' wide' : ''}` },
     d.step === 0 ? h('h3', {}, '기본 정보') : d.step === 2 ? h('h3', {}, '능력치') : null,
     ...body(),
     h('div', { className: 'row' },
