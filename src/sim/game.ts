@@ -151,6 +151,9 @@ const ADV_FIX = 1.13 // 구역별 진루 배수의 평균 보정(시즌 측정�
 const PITCH_EXTEND = 4, PITCH_THIRD = 13
 /** 마지막 이닝에 선발이 이만큼 던졌으면 이닝 시작에 마무리로 바꾼다(구원 투수는 투구 수와 상관없이 바꾼다) */
 const CLOSER_STARTER_PITCHES = 75
+/** 보직별 한 번 등판의 기준 길이(아웃). 구원 투수가 이만큼 던지면 다음 이닝 시작에 바꾼다(투구 수 한도는 그대로 따로 본다).
+ *  필승조·중간계투는 1이닝, 추격조는 조금 더, 스윙맨·롱릴리프·패전조는 2이닝. 이닝이 바뀔 때만 보므로 이닝 중간에 올라온 투수는 그 이닝을 마저 던진다 */
+export const ROLE_OUTS: Record<PenRole, number> = { closer: 3, setup: 3, middle: 3, oneout: 3, chase: 4, swing: 6, long: 6, mopup: 6, opener: 3 }
 /** 3타자 규칙: 투수는 이만큼 상대하거나 그 이닝을 끝내야 바꿀 수 있다(부상은 예외) */
 const MIN_BATTERS = 3
 export const canChangePitcher = (o: { mustPull?: boolean; atStart: boolean; batters: number }): boolean => !!o.mustPull || o.atStart || o.batters >= MIN_BATTERS
@@ -329,7 +332,10 @@ class GameSim {
     // 3타자 규칙: 3명을 상대했거나 이닝이 막 시작될 때(앞 이닝을 끝냈을 때)만 바꾼다. 부상은 예외다.
     // 이닝 시작에 막 올라온 투수(마무리 투입)는 앞 이닝을 끝낸 투수가 아니다: 아직 아무도 상대하지 않았으면 바꾸지 않는다
     const canChange = canChangePitcher({ mustPull: f.mustPull, atStart: atStart && (done.bf > 0 || done.outs > 0), batters: done.bf })
-    const needsChange = f.mustPull || (canChange && (spent || !!oneout || !!closer || f.pitcherPitches >= this.pitchLimit(f) || (f.isStarter && f.pitcherRuns >= f.plan.starterRunLimit)))
+    // 보직의 기준 길이를 채운 구원 투수는 이닝이 바뀔 때 내린다
+    const r0 = !f.isStarter && roles ? role(f.pitcher) ?? 'middle' : undefined
+    const stint = r0 !== undefined && atStart && done.outs >= ROLE_OUTS[r0]
+    const needsChange = f.mustPull || (canChange && (spent || stint || !!oneout || !!closer || f.pitcherPitches >= this.pitchLimit(f) || (f.isStarter && f.pitcherRuns >= f.plan.starterRunLimit)))
     if (!needsChange) return
     const avail = (id: string | null) => (id ? f.bullpen.find(p => p.id === id && !usedPitchers.has(p.id)) : undefined)
     /** 3일째인 투수는 3점 차 이내의 필승조·마무리만 낸다. 필승조는 이틀째인 투수보다 쉰 투수가 먼저다 */
