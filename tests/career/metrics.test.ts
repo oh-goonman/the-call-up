@@ -54,7 +54,7 @@ test('레벨 평균은 그 레벨 선수들의 기록으로 잡는다', () => {
   expect(b.MLB).toEqual(DEFAULT_BASE)
 })
 
-test('기록실의 세부 지표 표와 AI에게 보내는 성적표', () => {
+test('분석 화면의 세부 지표 표와 AI에게 보내는 성적표', () => {
   const w = newWorld(1), id = w.me.playerId
   expect(statSheet(w, id)).toEqual({})
   w.stats[id] = hitter({})

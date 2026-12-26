@@ -15,8 +15,7 @@ import { pressLevel } from '../../career/pressure'
 import { emptyPitchStat, pitchLine } from '../../career/pitch-stat'
 import { FAMILY_KO, PITCH_INFO, repertoireOf, type PitchType } from '../../sim/repertoire'
 
-// 화면을 다시 그려도 고른 탭과 펼친 상태가 남는다
-let showAdvanced = false
+// 화면을 다시 그려도 고른 탭이 남는다
 let tab: 'stats' | 'ratings' | 'history' | 'archive' = 'stats'
 const TABS = [['stats', '기록'], ['ratings', '능력치'], ['history', '이력'], ['archive', '기록 보관소']] as const
 
@@ -28,16 +27,13 @@ export function renderRecords(ctx: Ctx): HTMLElement {
 
 function statsPane({ world }: Ctx): (HTMLElement | null)[] {
   const w = world!, me = w.players[w.me.playerId]
-  const { head: names, tips, season, career, post, titles, intl, afl, advanced } = recordTables(w)
+  const { head: names, tips, season, career, post, titles, intl, afl } = recordTables(w) // 세이버매트릭스·WAR은 분석 화면(종합 성적)에서 본다
   // 표마다 새 노드가 필요하다
   const head = () => names.map(n => h('abbr', { 'data-tip': tips[n], tabIndex: 0 }, n))
   return [
     h('h3', {}, '시즌 기록'),
     season.length ? table(['연도', '소속', '레벨', ...head()], season) : h('p', {}, '아직 출전 기록이 없습니다.'),
     w.me.rehabStat ? h('p', {}, `올 시즌 재활 경기 ${w.me.rehabStat.g}경기(시즌 기록에는 넣지 않습니다): ${me.position === 'P' ? formatPitchLine(w.me.rehabStat.pitch) : formatBatLine(w.me.rehabStat.bat)}`) : null,
-    advanced.rows.length ? h('details', { open: showAdvanced, ontoggle: (e: Event) => { showAdvanced = (e.target as HTMLDetailsElement).open } },
-      h('summary', {}, '세부 지표'),
-      table(['연도', '소속', '레벨', ...advanced.head.map(n => h('abbr', { 'data-tip': advanced.tips[n], tabIndex: 0 }, n))], advanced.rows)) : null,
     fieldingRows(w).length ? h('h3', {}, '수비 세부(올 시즌)') : null,
     fieldingRows(w).length ? table(['포지션', '기회', '아웃', '처리율', '실책', '기대 아웃', '기대 대비', '풋아웃', '보살'], fieldingRows(w)) : null,
     runningRow(w) ? h('h3', {}, '주루 세부(올 시즌)') : null,
