@@ -11,6 +11,8 @@ import { dropdown } from './dropdown'
 import { emblem } from './emblem'
 import { choiceView, clauseDraft, draftTerms, formatSalary, hasTarget, INCENTIVE_KO, OPTION_KO, talkRows, termsLine, type ClauseDraft } from './format'
 import { stepper } from './stepper'
+import { worldCompetition } from '../career/competition'
+import { competitionLine } from './competition-line'
 
 /** 요청 입력값: 안내 문구로 다시 그려도 남게 한다. */
 const drafts: Record<string, { years: string; salary: string; open: boolean; clauses: ClauseDraft }> = {}
@@ -68,6 +70,12 @@ export const historyList = (talk: Talk): HTMLElement | null =>
   talk.history.length ? h('ul', {}, ...talk.history.map(x => h('li', {}, `${x.by === 'me' ? '나' : '구단'}: ${termsLine(x.terms)}${x.line ? ` "${x.line}"` : ''}`))) : null
 
 /** 협상 하나의 내용: 구단 제시, 주고받은 기록, 조항, 버튼 */
+/** FA 제안 구단에서 내 주 포지션의 경쟁 강도(입단 제안 칩과 같은 기준). 마이너 계약이면 트리플A부터 센다 */
+function competitionNote(w: World, talk: Talk): HTMLElement {
+  const minor = !!talk.terms.minor
+  return competitionLine(worldCompetition(w, minor)(talk.teamId), minor ? 'AAA' : w.me.level, w.players[w.me.playerId].position === 'P')
+}
+
 export function talkBody(ctx: Ctx, talk: Talk): (Node | null)[] {
   const row = talkRows(ctx.world!)[ctx.world!.me.talks.indexOf(talk)]
   const w = ctx.world!, id = talk.teamId, busy = ctx.ui.busy
@@ -93,6 +101,7 @@ export function talkBody(ctx: Ctx, talk: Talk): (Node | null)[] {
 
   return [
     h('h4', {}, emblem(id), `${row.team} · ${row.kind}`),
+    talk.kind === 'fa' && (talk.state === 'open' || talk.state === 'final') ? competitionNote(w, talk) : null,
     h('p', {}, `구단 제시: ${row.terms} · ${row.state}`, talk.state === 'open' || talk.state === 'final' ? ` · ${row.deadline}` : ''),
     historyList(talk),
     talk.state === 'open' && talk.kind !== 'arbitration' ? clauseInputs(d) : null,

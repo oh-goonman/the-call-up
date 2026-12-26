@@ -6,7 +6,7 @@ import { BATTER_STYLES, choices, PITCHER_STYLES, type StyleEffect } from '../../
 import { entryFor } from '../../career/draft'
 import { createCareer } from '../../career/late-entry'
 import { entryOffers, type Offer } from '../../career/offers'
-import { COMPETITION_KO, type Competition } from '../../career/competition'
+import { competitionLine } from '../competition-line'
 import { MENTAL_STYLES } from '../../career/style'
 import { createMyPlayer, FIELD_POSITIONS, type MyPlayerInput } from '../../career/generate'
 import { fieldPicker } from '../field-picker'
@@ -26,13 +26,6 @@ import { AXIS5_KO, AXIS_KO, formatEntry, formatSalary, ratingLabel } from '../fo
 import { aimsFor, GOAL_NAME, type Goal } from '../../career/goal'
 
 const seed = () => crypto.getRandomValues(new Uint32Array(1))[0]
-/** 입단 제안의 경쟁 강도 칩과 그 까닭(배정 레벨·위 레벨의 같은 포지션 수, 메이저 주전의 나이·계약) */
-function competitionLine(c: Competition, level: string, isP: boolean): HTMLElement {
-  const tone = { low: 'green', mid: 'gray', high: 'red' }[c.tier]
-  const parts = [`${level === 'MLB' ? '메이저' : LEVEL_NAME_KO[level as 'ROK']} 같은 포지션 ${c.rivals}명`, ...(level === 'MLB' ? [] : [`위 레벨 ${c.upper}명`]),
-    ...(c.starter ? [`메이저 ${isP ? '5선발' : '주전'} ${c.starter.age}세 · 종합 ${c.starter.overall} · 계약 ${c.starter.years}년`] : [])]
-  return h('span', { className: 'compete' }, h('span', { className: `form-chip ${tone}` }, COMPETITION_KO[c.tier]), parts.join(' · '))
-}
 type Draft = { seed: number; step: number; input: MyPlayerInput; /** 포지션을 골랐는가(처음에는 아무것도 고르지 않은 상태) */ posChosen: boolean; teamId?: string; offers?: { key: string; list: Offer[] } }
 const STEPS = ['기본 정보', '포지션·스타일', '능력치', '에이전트·확인']
 

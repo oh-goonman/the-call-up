@@ -3,7 +3,7 @@ import type { Player } from '../sim/types'
 import { LEVEL_MEAN } from './generate'
 import { ageDrift } from './growth'
 import { overall } from './overall'
-import { clubKey, initialMlbDays, initialYearsLeft, replacedBy, type ClubKey } from './world'
+import { clubKey, initialMlbDays, initialYearsLeft, replacedBy, type ClubKey, type World } from './world'
 
 /**
  * 입단 제안 구단에서 내 주 포지션의 경쟁 강도. 배정 레벨부터 메이저까지 같은 주 포지션 선수를 본다(위 레벨일수록 가볍게).
@@ -40,9 +40,9 @@ const value = (p: Player) => NOW_SHARE * overall(p) + (1 - NOW_SHARE) * project(
 const logistic = (x: number) => 1 / (1 + Math.exp(-x))
 
 /** 구단별 경쟁 강도를 구하는 함수. 리그 30개 구단과 견주려고 레벨별 평균 인원과 기준 점수를 한 번만 계산한다 */
-export function competitionFor(seed: number, me: Player, level: Level, players: Players, clubs: Clubs): (teamId: string) => Competition {
+export function competitionFor(seed: number, me: Player, level: Level, players: Players, clubs: Clubs, yearsOf: YearsOf = initialYears(seed)): (teamId: string) => Competition {
   const avg = new Map<Level, number>()
-  const raw = (teamId: string) => rawAt(seed, me, teamId, level, players, clubs, avg)
+  const raw = (teamId: string) => rawAt(me, teamId, level, players, clubs, avg, yearsOf)
   const all = TEAMS.map(t => raw(t.id).score), mean = all.reduce((a, b) => a + b, 0) / all.length
   const sd = Math.sqrt(all.reduce((a, b) => a + (b - mean) ** 2, 0) / all.length)
   return teamId => {
@@ -51,7 +51,17 @@ export function competitionFor(seed: number, me: Player, level: Level, players: 
   }
 }
 
-function rawAt(seed: number, me: Player, teamId: string, level: Level, players: Players, clubs: Clubs, avg: Map<Level, number>): Omit<Competition, 'tier'> {
+/** 메이저 선수의 잔여 계약 연수. 입단 화면은 월드를 만들기 전이라 처음 계약과 같은 식으로 구하고, 경력 중(FA 협상)에는 실제 계약을 본다 */
+export type YearsOf = (p: Player) => number
+const initialYears = (seed: number): YearsOf => p => initialYearsLeft(seed, p.id, initialMlbDays(seed, p.id, p.age))
+
+/** 경력 중 FA 제안 구단의 경쟁 강도. 마이너 계약이면 트리플A부터, 메이저 계약이면 지금 레벨부터 본다 */
+export function worldCompetition(world: World, minor: boolean): (teamId: string) => Competition {
+  const me = world.players[world.me.playerId]
+  return competitionFor(world.seed, me, minor ? 'AAA' : world.me.level, world.players, world.clubs, p => world.status[p.id]?.contract?.yearsLeft ?? 1)
+}
+
+function rawAt(me: Player, teamId: string, level: Level, players: Players, clubs: Clubs, avg: Map<Level, number>, yearsOf: YearsOf): Omit<Competition, 'tier'> {
   const pos = me.position, slots = pos === 'P' ? 5 : 1
   const ladder = LEVELS.slice(LEVELS.indexOf(level))
   const club = (t: string, l: Level) => clubs[clubKey(t, l)].map(id => players[id]).filter(p => p && p.id !== me.id)
@@ -72,7 +82,7 @@ function rawAt(seed: number, me: Player, teamId: string, level: Level, players: 
       if (i < slots) {   // 주전: 나이가 많거나 계약이 곧 끝나면 자리가 빨리 빈다
         if (p.age >= 33) t *= 0.75; else if (p.age >= 30) t *= 0.9
         if (l === 'MLB') {
-          const years = initialYearsLeft(seed, p.id, initialMlbDays(seed, p.id, p.age))
+          const years = yearsOf(p)
           t *= years <= 1 ? 0.75 : years === 2 ? 0.9 : 1.05
           if (i === slots - 1) starter = { age: p.age, overall: Math.round(overall(p)), years }
         }
