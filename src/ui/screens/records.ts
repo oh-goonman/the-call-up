@@ -1,4 +1,6 @@
 import { ARM_DESC, ARM_KO, armSlotOf } from '../../sim/arm-slot'
+import { radarChart } from '../radar'
+import { myRatings, type Rating, type World } from '../../career/world'
 import { careerLog, contractLine, formatBatLine, formatEntry, formatPitchLine, formLevel, injuryRows, newsWhen, ratingRows, roleChips } from '../format'
 import { isFreeAgent } from '../../career/my-contract'
 import { shownRole } from '../../career/role'
@@ -49,10 +51,21 @@ function statsPane({ world }: Ctx): (HTMLElement | null)[] {
 /** 부호를 붙인 소수 */
 const signed = (x: number, digits: number) => `${x > 0 ? '+' : ''}${x.toFixed(digits)}`
 
+/** 능력치 육각 차트: 지금(채움)·지난 시즌(점선)·입단 때(점점이). 꼭짓점 아래에 지난 시즌 대비와 다음 1점까지의 진행 */
+function ratingRadar(w: World): HTMLElement {
+  const rows = ratingRows(w), keys = Object.keys(myRatings(w)) as Rating[]
+  const last = w.me.seasons.at(-1)?.ratings, start = w.me.startRatings
+  const overlays = [
+    ...(last ? [{ name: '지난 시즌', values: keys.map(k => last[k] ?? 0), dash: '5 3', color: '#667085' }] : []),
+    ...(start ? [{ name: '입단 때', values: keys.map(k => start[k] ?? 0), dash: '1 3', color: '#98a2b3' }] : []),
+  ]
+  return radarChart({ title: '내 능력치', overlays, axes: rows.map(([label, now, vsLast, , next]) => ({ label, value: now, sub: [vsLast === '-' ? '' : `지난 ${vsLast}`, next === '-' ? '' : next].filter(Boolean).join(' · ') || undefined })) })
+}
+
 function ratingsPane({ world }: Ctx): HTMLElement[] {
   const w = world!, form = formLevel(w)
   return [
-    h('h3', {}, '능력치'), table(['능력치', '값', '지난 시즌 대비', '입단 대비', '다음 1점'], ratingRows(w)),
+    h('h3', {}, '능력치'), ratingRadar(w),
     ...(w.players[w.me.playerId].position === 'P' ? [h('h3', {}, '구종'), h('p', {}, `투구폼: ${ARM_KO[armSlotOf(w.players[w.me.playerId])]} — ${ARM_DESC[armSlotOf(w.players[w.me.playerId])]}`), table(['구종', '계열', '숙련도', '투구', '피안타율', '헛스윙률', '구종가치', '100구당'], Object.entries(repertoireOf(w.players[w.me.playerId])).sort((a, b) => b[1] - a[1]).map(([t, v]) => {
       const l = pitchLine(w.me.pitchStat?.[t as PitchType] ?? emptyPitchStat())
       return [PITCH_INFO[t as PitchType].nameKo + ((w.me.learning ?? []).includes(t as PitchType) ? ' (익히는 중)' : ''), FAMILY_KO[PITCH_INFO[t as PitchType].family], Math.floor(v), l.n, l.avg === null ? '-' : l.avg.toFixed(3).slice(1), l.whiff === null ? '-' : `${Math.round(l.whiff * 100)}%`,

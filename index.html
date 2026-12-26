@@ -398,6 +398,11 @@
       @keyframes spin { to { transform: rotate(360deg) } }
       @media (prefers-reduced-motion: reduce) { .progress.busy svg { animation-duration: 2.4s } .progress circle, .progress.done path { transition: none } }
       .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
+      /* 능력치 육각 차트(radar.ts) */
+      .radar-box { margin: 4px 0 12px } .radar-box svg.radar { max-width: 100%; height: auto; display: block }
+      .radar-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: center; margin: 2px 0 0 }
+      .radar-legend .swatch { display: inline-block; width: 18px; height: 0; margin-right: 6px; vertical-align: middle }
+      .radar-legend .swatch.now { height: 10px; border: 2px solid var(--blue-500); background: var(--blue-100) }
       .form-chip { display: inline-block; margin-left: 8px; padding: 0 10px; border-radius: 3px; font-size: 14px; font-weight: 700; line-height: 24px }
       .form-chip.best { background: var(--green-ink); color: #fff }
       .form-chip.good { background: var(--green-50); color: var(--green-ink) }

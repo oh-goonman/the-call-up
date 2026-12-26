@@ -7,6 +7,7 @@ import { entryFor } from '../../career/draft'
 import { createCareer } from '../../career/late-entry'
 import { entryOffers, type Offer } from '../../career/offers'
 import { competitionLine } from '../competition-line'
+import { radarChart } from '../radar'
 import { MENTAL_STYLES } from '../../career/style'
 import { createMyPlayer, FIELD_POSITIONS, type MyPlayerInput } from '../../career/generate'
 import { fieldPicker } from '../field-picker'
@@ -147,7 +148,7 @@ export function renderCreate(ctx: Ctx): HTMLElement[] {
     if (d.step === 2) {
       const p = player()
       return [...entryLines(),
-        table(['능력치', '값'], (isP ? Object.entries(p.pitch!) : Object.entries(p.bat)).map(([k, v]) => [ratingLabel(k as never), v])),
+        radarChart({ title: '시작 능력치', axes: (isP ? Object.entries(p.pitch!) : Object.entries(p.bat)).map(([k, v]) => ({ label: ratingLabel(k as never), value: v })) }),
         ...(isP ? [h('p', {}, `투구폼: ${ARM_KO[p.armSlot ?? 'three']}`), h('h3', {}, '구종'), table(['구종', '숙련도'], Object.entries(repertoireOf(p)).map(([t, v]) => [PITCH_INFO[t as PitchType].nameKo, v]))]
           : [h('h3', {}, '포지션 숙련도'), table(['포지션', '숙련도'], FIELD_POSITIONS.filter(x => (p.posSkill?.[x] ?? 0) > 0).map(x => [posKo(x), p.posSkill![x]]))])]
     }
