@@ -1,7 +1,6 @@
 import { ARM_DESC, ARM_KO, armSlotOf } from '../../sim/arm-slot'
 import { careerLog, contractLine, formatBatLine, formatEntry, formatPitchLine, formLevel, injuryRows, newsWhen, ratingRows, roleChips } from '../format'
 import { isFreeAgent } from '../../career/my-contract'
-import { fieldingRows, runningRow } from '../../career/report'
 import { shownRole } from '../../career/role'
 import { archiveAt, archiveYears } from '../../save'
 import { pagedTable } from '../paged'
@@ -34,10 +33,6 @@ function statsPane({ world }: Ctx): (HTMLElement | null)[] {
     h('h3', {}, '시즌 기록'),
     season.length ? table(['연도', '소속', '레벨', ...head()], season) : h('p', {}, '아직 출전 기록이 없습니다.'),
     w.me.rehabStat ? h('p', {}, `올 시즌 재활 경기 ${w.me.rehabStat.g}경기(시즌 기록에는 넣지 않습니다): ${me.position === 'P' ? formatPitchLine(w.me.rehabStat.pitch) : formatBatLine(w.me.rehabStat.bat)}`) : null,
-    fieldingRows(w).length ? h('h3', {}, '수비 세부(올 시즌)') : null,
-    fieldingRows(w).length ? table(['포지션', '기회', '아웃', '처리율', '실책', '기대 아웃', '기대 대비', '풋아웃', '보살'], fieldingRows(w)) : null,
-    runningRow(w) ? h('h3', {}, '주루 세부(올 시즌)') : null,
-    runningRow(w) ? table(['도루', '도루 실패', '도루 성공률', '추가 진루 기회', '추가 진루', '추가 진루율', '진루사'], [runningRow(w)!]) : null,
     post.length || titles.length ? h('h3', {}, '포스트시즌') : null,
     titles.length ? h('p', {}, titles.join(' · ')) : null,
     post.length ? table(['연도', '소속', '레벨', ...head()], post) : null,
