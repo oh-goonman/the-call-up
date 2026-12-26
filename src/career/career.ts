@@ -27,6 +27,7 @@ import { runGmCheck } from './gm-ai'
 import { growWeek } from './growth'
 import { easeSlump, tickForm } from './streak'
 import { followCoach, logEffort } from './coach-trust'
+import { setPostRosters } from './post-roster'
 import { tickPressure } from './pressure'
 import { slumpTalks } from './slump'
 import { settleWaivers } from './waivers'
@@ -220,7 +221,7 @@ export function seasonDayStart(world: World, note: Note, events: CareerEvent[]):
 
 /** 그날의 경기(포스트시즌이면 포스트시즌 경기)를 치르고 기록·소식을 남긴다. 주 1회 성장도 여기서 한다.
  *  내 더블헤더 날이면 1차전 뒤에 멈춘다(world.midday). 그때 부르면 2차전부터 치르고 하루를 마친다 */
-function playToday(world: World, free: boolean, plan: { call?: ManagerCall; mySide?: SideSnapshot; mySide2?: SideSnapshot }, note: Note, postNews: (text: string) => void): DayReport | null {
+function playToday(world: World, free: boolean, plan: { call?: ManagerCall; mySide?: SideSnapshot; mySide2?: SideSnapshot }, note: Note, postNews: (text: string) => void, announce: (e: CareerEvent[]) => void = () => {}): DayReport | null {
   const me = world.me, player = () => world.players[me.playerId], status = () => world.status[me.playerId]
   const { call, mySide, mySide2 } = plan
   let report: DayReport | null = null
@@ -247,6 +248,7 @@ function playToday(world: World, free: boolean, plan: { call?: ManagerCall; mySi
   } else {
     const ps = world.postseason!, team = me.teamId, round = ps.round, out = round !== 'done' && ps.eliminated.includes(team), champion = ps.champion
     playPostseasonDay(world, { call, mySide })
+    if (world.postseason!.round !== round && world.postseason!.round !== 'done') announce(setPostRosters(world)) // 다음 라운드 26인
     if (me.level === 'MLB' && !free && round !== 'done') {
       if (!out && ps.eliminated.includes(team)) postNews(`팀이 ${ROUND_KO[round]}에서 탈락했습니다`)
       else if (!champion && ps.champion === team) {
@@ -311,6 +313,7 @@ function endRegularSeason(world: World, fast: boolean, note: Note, events: Caree
   if (up && me.level !== 'MLB') note('demotion', '확장 로스터가 끝나 AAA로 돌아갑니다')
   world.postseason = seedPostseason(world)
   if (me.level === 'MLB' && postseasonTeams(world.postseason).includes(me.teamId)) postNews('팀이 포스트시즌에 진출했습니다')
+  events.push(...setPostRosters(world)) // 와일드카드 26인
   note('phase', '정규시즌이 끝났습니다')
   reviewManagers(world, 'end', note, events) // 시즌 평가: 포스트시즌 진출이 가려진 뒤
   events.push(...openTalks(world, [reviewTalk(world, 'end')].flatMap(p => p ?? []), { fast, day: world.dayIndex }))
@@ -399,7 +402,7 @@ async function stepDayInner(world: World, action: MyAction, decisions: Decisions
     }
   }
 
-  report = playToday(world, free, { call, mySide, mySide2 }, note, postNews)
+  report = playToday(world, free, { call, mySide, mySide2 }, note, postNews, e => events.push(...e))
   const paused = (world as { midday?: Midday }).midday // 위에서 없음을 확인했지만 playToday가 남긴다
   if (paused) {
     // 더블헤더 1차전 뒤: 몸 상태 처리(메디컬)부터는 2차전을 치른 뒤에 하루 몫으로 한 번 한다
@@ -422,7 +425,7 @@ async function secondHalf(world: World, decisions: Decisions, o: StepOpts): Prom
   const free = isFreeAgent(world), hadInjury = world.midday!.wasHurt ?? world.midday!.hurt
   // 멈춘 동안 추가 인원·재활 선수는 제자리에 있으니 하루를 시작할 때와 같다
   const startClub = clubKey(me.teamId, me.level), rosterBefore = snapMlb(world)
-  const report = playToday(world, free, { call: o.prepared?.call ?? undefined, mySide2: o.prepared?.mySide2 }, note, postNews)
+  const report = playToday(world, free, { call: o.prepared?.call ?? undefined, mySide2: o.prepared?.mySide2 }, note, postNews, e => events.push(...e))
   return dayAfter(world, decisions, o, { report, events, note, postNews, free, hadInjury, startClub, rosterBefore, halfTime: false, allStar: null })
 }
 

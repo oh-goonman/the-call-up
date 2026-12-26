@@ -29,5 +29,5 @@ test('구종가치를 구종별로 쌓고, 평균 수준 투수는 100구당 0 �
   const [t, s] = Object.entries(w.me.pitchStat!)[0], before = s!.rv!
   expect(pitchLine(s!).rv100).toBeCloseTo(before / s!.n * 100, 6)
   rollPitchStat(w)
-  expect(w.me.pitchStat![t as keyof typeof w.me.pitchStat]!.rv).toBeCloseTo(before / 2, 6)
+  expect((w.me.pitchStat as Record<string, { rv?: number }>)[t].rv).toBeCloseTo(before / 2, 6)
 })
