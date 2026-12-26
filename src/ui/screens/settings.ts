@@ -10,6 +10,7 @@ import type { LlmSettings } from '../../llm/settings'
 import { keysOf } from '../../util'
 import { tabbed } from '../shell'
 import { progressDone, progressStart } from '../progress'
+import { KRW_PER_USD } from '../../units'
 
 const TASK_KO: Record<TaskKind, string> = { manager: '감독', front: '프런트', medical: '메디컬', media: '미디어·팬' }
 const WHO_KO: Record<Provider | 'rules', string> = { gemini: 'Gemini', local: '로컬 모델', rules: '규칙' }
@@ -35,7 +36,7 @@ function llmPanel(ctx: Ctx): HTMLElement {
     if (saving) return
     saving = true
     progressStart()
-    try { ctx.setSettings(d); draft = null; await new Promise(r => setTimeout(r, 350)); progressDone(true) }
+    try { ctx.setSettings({ ...d, units: ctx.settings.units }); draft = null; await new Promise(r => setTimeout(r, 350)); progressDone(true) }
     catch (err) { progressDone(false); ctx.say(err instanceof Error ? err.message : '저장하지 못했습니다') }
     finally { saving = false }
   }
@@ -73,6 +74,10 @@ export function renderSettings(ctx: Ctx): HTMLElement {
         document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 10_000) // 바로 해제하면 일부 브라우저에서 다운로드가 취소된다
       } }, '파일로 내보내기'),
       h('button', { disabled: ctx.ui.busy, onclick: () => pick.click() }, '파일 불러오기'), pick),
+    h('h3', {}, '단위'),
+    h('div', { className: 'field' }, h('span', {}, '거리·속도·금액'), dropdown('단위', [{ value: 'us', label: '피트 · mph · 달러' }, { value: 'metric', label: '미터 · km/h · 원' }], ctx.settings.units,
+      v => { ctx.setSettings({ ...ctx.settings, units: v as LlmSettings['units'] }); ctx.refresh() })),
+    h('p', { className: 'note' }, `원은 1달러 = ${KRW_PER_USD.toLocaleString('ko-KR')}원으로 바꿔 보여 줍니다. 계약 협상에서 입력하는 금액은 달러(만 달러) 그대로입니다.`),
     h('h3', {}, '기타'),
     h('div', { className: 'row' },
       w && h('button', { disabled: ctx.ui.busy, onclick: () => { w.me.tour = true; ctx.ui.tour = 0; ctx.refresh() } }, '화면 안내 다시 보기'),

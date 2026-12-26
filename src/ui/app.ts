@@ -1,4 +1,5 @@
 import type { FieldPosition } from '../sim/types'
+import { setUnits } from '../units'
 import { chatOf, chooseTraining, fastAgenda, LINEUP_TALKS, nextDay, openDay, refreshLineup, resolveItem, runDay, skipWeeks, finishQuietDay, advanceEmptyDay } from '../career/agenda'
 import { type FastMode } from '../career/career'
 import type { CareerEvent } from '../career/events'
@@ -67,6 +68,7 @@ export function mountApp(root: HTMLElement, store: KeyValueStore): void {
     // 화면 안내 중에는 안내하는 탭을 띄우고 화면 조작을 막는다
     const touring = !!world?.me.tour && !['start', 'onboard', 'create'].includes(ui.screen), step = ui.tour ?? 0
     if (touring) ui.screen = TOUR[step].screen
+    setUnits(settings.units) // 화면 단위(그리기 전에)
     globalThis.document?.documentElement.style.setProperty('--team', teamColor(['start', 'onboard', 'create'].includes(ui.screen) ? null : world))
     globalThis.document?.documentElement.style.setProperty('--accent', teamAccent(['start', 'onboard', 'create'].includes(ui.screen) ? null : world))
     if (world?.me.retired && !['start', 'onboard', 'create', 'settings'].includes(ui.screen)) root.append(renderEnd(ctx)) // 끝난 저장은 메뉴 없이 마무리 화면만

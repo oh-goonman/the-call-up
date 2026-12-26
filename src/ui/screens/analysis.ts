@@ -1,4 +1,5 @@
 import { rate3 } from '../../util'
+import { dist, speed, speedNum, speedUnit } from '../../units'
 import { usageOf } from '../../career/analytics'
 import { npcOf } from '../../npc/state'
 import { opinionOf } from '../../career/opinion'
@@ -141,12 +142,12 @@ function ballTrendBlock(rows: ScoutRow[], role: Role): HTMLElement[] {
   if (t.labels.length < 5) return []
   const who = role === 'pit' ? '허용한 ' : ''
   const from = Math.min(3, t.labels.length - 1), sl = <T,>(a: T[]) => a.slice(from)
-  const b = ballBlocks(rows, 15), tab = (x: ReturnType<typeof ballBlocks>['blocks']) => x.map(v => [v.label, v.games, v.n, `${v.ev.toFixed(1)} mph`, `${Math.round(v.hard * 100)}%`, v.dist === null ? '-' : `${Math.round(v.dist)} ft`, v.hr])
+  const b = ballBlocks(rows, 15), tab = (x: ReturnType<typeof ballBlocks>['blocks']) => x.map(v => [v.label, v.games, v.n, speed(v.ev), `${Math.round(v.hard * 100)}%`, v.dist === null ? '-' : dist(v.dist), v.hr])
   const head = ['기간', '경기', '타구', `${who}평균 타구 속도`, '강타', '평균 비거리', '홈런']
   return [
     h('h3', {}, `${who}타구 속도·비거리 추세`),
-    lineChart({ width: 760, series: [{ name: '타구 속도', color: '#2563eb', values: sl(t.ev) }], xLabels: sl(t.labels), yFmt: v => `${v.toFixed(0)} mph` }) as unknown as HTMLElement,
-    lineChart({ width: 760, series: [{ name: '비거리', color: '#16a34a', values: sl(t.dist) }], xLabels: sl(t.labels), yFmt: v => `${v.toFixed(0)} ft` }) as unknown as HTMLElement,
+    lineChart({ width: 760, series: [{ name: '타구 속도', color: '#2563eb', values: sl(t.ev) }], xLabels: sl(t.labels), yFmt: v => speed(v, 0) }) as unknown as HTMLElement,
+    lineChart({ width: 760, series: [{ name: '비거리', color: '#16a34a', values: sl(t.dist) }], xLabels: sl(t.labels), yFmt: v => dist(v) }) as unknown as HTMLElement,
     h('p', { className: 'note' }, `최근 ${win}경기 이동 평균입니다(위 이동 평균 설정을 따름). 평균 비거리는 공중에 뜬 타구만 셉니다. 물리 엔진으로 기록된 타구만 반영됩니다.`),
     h('h3', {}, '시즌별 타구'), table(head, tab(b.seasons)),
     h('h3', {}, '15경기별 타구'), pagedTable('trend:ballblocks', head, tab(b.blocks)),
@@ -252,8 +253,8 @@ function summaryTables(rows: ScoutRow[], a: 'bat' | 'pit'): HTMLElement[] {
       [[s.pitches, pc(s.swing), pc(s.contact), pc(s.whiff), pc(sh.hard), ...kinds.map(pc), ...dirs.map(pc)]]),
   ] : [
     h('h3', {}, '투구 지표'),
-    table(['투구', '평균 구속(mph)', '스트라이크율', '헛스윙 유도율', '강타 허용', '땅볼', '라인드라이브', '뜬공', '팝업'],
-      [[s.pitches, s.mph.toFixed(1), pc(s.strike), pc(s.whiff), pc(sh.hard), ...kinds.map(pc)]]),
+    table(['투구', `평균 구속(${speedUnit()})`, '스트라이크율', '헛스윙 유도율', '강타 허용', '땅볼', '라인드라이브', '뜬공', '팝업'],
+      [[s.pitches, speedNum(s.mph).toFixed(1), pc(s.strike), pc(s.whiff), pc(sh.hard), ...kinds.map(pc)]]),
   ]
 }
 
@@ -265,8 +266,8 @@ function pitchGroupPane(ctx: Ctx, rows: ScoutRow[], role: Role, by: 'type' | 'sp
   return [
     h('div', { className: 'field' }, h('span', {}, '구종'), dropdown('구종', [{ value: 'all', label: '전체' }, ...[...used].sort((a, b) => a - b).map(t => ({ value: String(t), label: PITCH_INFO[PITCH_TYPES[t]].nameKo }))], typeSel, v => { typeSel = v; ctx.refresh() })),
     h('h3', {}, by === 'type' ? (role === 'pit' ? '구종 완성도(내가 던진 구종)' : '구종 대응력(내가 상대한 구종)') : '구속 구간별'),
-    pagedTable(`pitch:${by}`, [by === 'type' ? '구종' : '구속(mph)', '투구', '비중', '구종가치', '100구당', '평균 구속', '스윙률', '컨택률', '헛스윙률', '스트라이크율', role === 'pit' ? '피안타율(인플레이)' : '안타율(인플레이)'],
-      g.map(x => { const rv = role === 'pit' ? x.rv : -x.rv; return [x.label, x.n, pc(x.share), runs(rv, 1), x.n ? runs(rv / x.n * 100, 2) : '-', x.mph.toFixed(1), pc(x.swing), pc(x.contact), pc(x.whiff), pc(x.strike), x.bip ? `${rate3(x.hit)} (${x.bip})` : '-'] })),
+    pagedTable(`pitch:${by}`, [by === 'type' ? '구종' : `구속(${speedUnit()})`, '투구', '비중', '구종가치', '100구당', '평균 구속', '스윙률', '컨택률', '헛스윙률', '스트라이크율', role === 'pit' ? '피안타율(인플레이)' : '안타율(인플레이)'],
+      g.map(x => { const rv = role === 'pit' ? x.rv : -x.rv; return [by === 'speed' ? x.label.replace(/\d+/g, n => String(Math.round(speedNum(+n)))) : x.label, x.n, pc(x.share), runs(rv, 1), x.n ? runs(rv / x.n * 100, 2) : '-', speed(x.mph), pc(x.swing), pc(x.contact), pc(x.whiff), pc(x.strike), x.bip ? `${rate3(x.hit)} (${x.bip})` : '-'] })),
     h('p', { className: 'note' }, `구종가치는 그 ${role === 'pit' ? '구종으로 막아 낸' : '구종을 상대로 만든'} 점수입니다(공마다 볼카운트와 타석 결과의 득점 가치 합, +가 좋음, 메이저 평균 기준). 스윙률·스트라이크율은 투구 대비, 컨택률·헛스윙률은 스윙 대비입니다. 인플레이 안타율은 그 구종으로 타석이 끝난 타구 기준(홈런 포함)입니다.`),
   ]
 }
@@ -374,7 +375,7 @@ function replayPane(ctx: Ctx, rows: ScoutRow[], role: 'bat' | 'pit'): HTMLElemen
       h('div', {}, ...r.p.map(p => h('div', {}, pitchText(p)))), playText(r, sideOf(r)) + (r.rbi ? ` · ${r.rbi}타점` : ''), exitOf(r, i) ?? '-'])),
     h('p', { className: 'note' }, `상대 ${teamLabel(list[0].opp)}. ` + (list.some(r => r.bl) ? '타구 속도·각도·비거리는 경기에서 실제로 뽑힌 값입니다. 값이 없는 타석은 비거리를 적지 않습니다.' : '타구 속도·각도는 타구의 종류와 질로 환산한 표시용 값이며 경기 계산에는 쓰이지 않습니다.'))),
     ...(air.length ? [h('div', { className: 'an-card' }, h('div', { className: 'field' }, h('span', {}, '타구 상세'),
-      dropdown('타구 상세', air.map(r => ({ value: String(list.indexOf(r)), label: `${r.inn}회 ${playText(r, sideOf(r))} · ${r.bl![0]} mph · ${r.bl![3]} ft` })), detail, v => { detail = v; ctx.refresh() }))),
+      dropdown('타구 상세', air.map(r => ({ value: String(list.indexOf(r)), label: `${r.inn}회 ${playText(r, sideOf(r))} · ${speed(r.bl![0], 0)} · ${dist(r.bl![3])}` })), detail, v => { detail = v; ctx.refresh() }))),
       ballDetail(list[Number(detail)], sideOf(list[Number(detail)]))] : []),
   ]
 }

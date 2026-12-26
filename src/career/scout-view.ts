@@ -1,4 +1,5 @@
 import { KIND, addAgg, addRow, aggOf, emptyAgg, teamLabel, type ScoutAgg, type ScoutRow } from './scout'
+import { dist, speed } from '../units'
 import { PITCH_INFO, PITCH_TYPES } from '../sim/repertoire'
 import { PEN_NAME } from './pen'
 import { DIR_KO, ZONE_KO, type Dir, type Zone } from '../sim/zones'
@@ -81,11 +82,11 @@ export function gamesOf(rows: ScoutRow[], role: Role = 'bat'): { id: string; lab
 }
 /** 타구 속도·각도. 물리 엔진 기록(bl)이 있으면 실제 값(비거리 포함), 예전 기록은 타구 질·종류에서 환산한 표시용 값(같은 타석은 늘 같은 값) */
 export function exitOf(r: ScoutRow, salt: number): string | null {
-  if (r.bl) { const [ev, la, , dist] = r.bl; return `${ev} mph · ${la}°${dist ? ` · ${dist} ft` : ''}${r.z ? ` · ${ZONE_KO[r.z as Zone]}` : ''}` }
+  if (r.bl) { const [ev, la, , d] = r.bl; return `${speed(ev)} · ${la}°${d ? ` · ${dist(d)}` : ''}${r.z ? ` · ${ZONE_KO[r.z as Zone]}` : ''}` }
   if (!r.q || !r.bt) return null
   const base = { weak: 71, medium: 86, hard: 98, barrel: 105 }[r.q] ?? 85, la = { GB: -8, LD: 14, FB: 30, PU: 58 }[r.bt] ?? 10
   const j = (k: number) => (((r.d * 31 + salt * 17 + k * 13 + r.inn * 7) % 7) - 3)
-  return `${base + j(1)} mph · ${la + j(2) * 1.5}°${r.z ? ` · ${ZONE_KO[r.z as Zone]}` : ''}`
+  return `${speed(base + j(1), 0)} · ${la + j(2) * 1.5}°${r.z ? ` · ${ZONE_KO[r.z as Zone]}` : ''}`
 }
 export function paText(r: ScoutRow): string {
   const NAME: Record<string, string> = { K: '삼진', BB: '볼넷', HBP: '몸에 맞는 공', '1B': '안타', '2B': '2루타', '3B': '3루타', HR: '홈런', OUT: '아웃' }
@@ -129,5 +130,5 @@ export function playText(r: ScoutRow, side: 'L' | 'R' = 'R'): string {
 }
 export function pitchText(p: number[]): string {
   const kind = { B: '볼', C: '루킹', S: '헛스윙', F: '파울', X: '인플레이', H: '몸에 맞음' }[KIND[p[3]]]
-  return `${PITCH_INFO[PITCH_TYPES[p[0]]].nameKo} ${(p[2] / 10).toFixed(1)} · ${p[1] === 25 ? '격자 밖' : `${p[1] + 1}번`} · ${kind}`
+  return `${PITCH_INFO[PITCH_TYPES[p[0]]].nameKo} ${speed(p[2] / 10)} · ${p[1] === 25 ? '격자 밖' : `${p[1] + 1}번`} · ${kind}`
 }

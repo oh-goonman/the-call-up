@@ -1,4 +1,5 @@
 import { normal, type Rng } from './rng'
+import { speed } from '../units'
 import type { Climate, Team } from '../data/teams'
 
 /**
@@ -22,7 +23,7 @@ export function windText(w: Weather): string {
   if (mph < 1) return '바람 거의 없음'
   const r = ((dir - 45) * Math.PI) / 180, out = mph * Math.cos(r), side = mph * Math.sin(r)
   const parts = [Math.abs(out) >= 1 ? (out > 0 ? '외야로(순풍)' : '홈 쪽으로(역풍)') : '', Math.abs(side) >= 1 ? (side > 0 ? '좌→우' : '우→좌') : ''].filter(Boolean)
-  return `바람 ${Math.round(mph)} mph ${parts.join('·')}`
+  return `바람 ${speed(mph, 0)} ${parts.join('·')}`
 }
 
 export function rollWeather(rng: Rng, team: Team, month: number, rainRate = 0.06): Weather {

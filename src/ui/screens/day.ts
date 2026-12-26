@@ -1,4 +1,5 @@
 import { windText } from '../../sim/weather'
+import { localizeMoney } from '../../units'
 import { trustFace } from '../trust-face'
 import { NATIONALITY_KO } from '../../data/teams'
 import { recallLine } from '../format'
@@ -185,7 +186,7 @@ function itemPanel(ctx: Ctx, a: Agenda, item: AgendaItem): HTMLElement {
   return h('section', { className: 'offer' },
     h('h4', {}, item.from ? `${npcOf(w, item.from).name} ${ROLE_KO[item.from]}` : item.title),
     choice ? h('p', {}, h('strong', {}, choice.title)) : null,
-    chat?.ctx.me ? versus(chat) : h('p', { className: 'agenda-text' }, choice ? choice.text : liveText(w, item)),
+    chat?.ctx.me ? versus(chat) : h('p', { className: 'agenda-text' }, localizeMoney(choice ? choice.text : liveText(w, item))),
     // 그날 경기 결과와 내 성적은 경기 일정에서만 보여 준다
     item.kind === 'game' ? lastResult(a.report, a.intl === undefined ? undefined : intlHeader(w, a.intl)?.split(' · ')[0], a.items.filter(i => i.kind === 'game').indexOf(item),
       [w.me.teamId, `intl-${w.players[w.me.playerId].nationality}`, ...(w.afl ? [aflTeamId(w.afl.mine)] : [])]) : null,
@@ -388,7 +389,7 @@ export function renderDay(ctx: Ctx): HTMLElement {
   ]
   const notices = [
     ctx.ui.stopNote ? h('p', { className: 'note' }, ctx.ui.stopNote) : null,
-    ...dayNotices(ctx.ui.lastEvents).map(e => h('p', { className: `event ${e.kind}` }, e.text)),
+    ...dayNotices(ctx.ui.lastEvents).map(e => h('p', { className: `event ${e.kind}` }, localizeMoney(e.text))),
   ].flatMap(x => x ?? [])
   // FA의 답변 기한 안내. 상자가 밀리지 않게 아래에 둔다
   const reminder = isFreeAgent(w) ? h('p', { className: 'note' }, `${mustSign ? 'FA 상태입니다. 오늘 제안에 답해야 합니다.' : pendingFa ? 'FA 상태입니다. 답변 기한이 남아 있습니다.' : 'FA 상태입니다.'} 일정 목록에서 결정하세요.`) : null

@@ -1,4 +1,5 @@
 import { injuryLabel } from '../career/injury-cause'
+import { money } from '../units'
 import { levelStats } from '../career/level-stats'
 import { keyStats } from './records'
 import { shownNumber } from '../career/numbers'
@@ -318,7 +319,8 @@ export function serviceLabel(st: PlayerStatus): string {
   return `서비스 ${serviceYears(st)}년 ${st.mlbDays % SERVICE_DAYS_PER_YEAR}일 · 옵션 ${optionsLeft(st)}년 남음`
 }
 
-export const formatSalary = (k: number): string => `${+(k / 10).toFixed(1)}만 달러`
+/** 연봉(천 달러) → 지금 단위의 금액 문구 */
+export const formatSalary = (k: number): string => money(k)
 
 export function recallLine(world: World, id: string): string {
   if (TEAMS.some(t => world.clubs[clubKey(t.id, 'MLB')].includes(id))) return ''
