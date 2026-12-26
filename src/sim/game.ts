@@ -195,6 +195,14 @@ export function withForm(p: Player, cond: Record<string, number> | undefined, st
   return { ...p, bat: adj(p.bat, pitcher ? [] : BAT_FORM), pitch: p.pitch && adj(p.pitch, pitcher ? PITCH_FORM : []) }
 }
 
+/**
+ * 타석에서 타자의 컨택·파워·선구를 그 리그의 보통 능력치 쪽으로 이만큼 줄여 쓴다(1이면 그대로).
+ * 같은 능력치 차이라도 타자 쪽이 투수보다 결과를 더 크게 흔들어(특히 평균 아래에서 약 1.3배) 맞춘 값이다.
+ * 기준이 그 리그의 보통 능력치라 평균 타자와 레벨별 환경(LEVEL_ENV)은 그대로이고, 타자 사이의 격차만 줄어든다. 주루·수비는 건드리지 않는다
+ */
+export const BAT_SPREAD = { below: 0.7, above: 0.9 }
+/** 기준(running이 없을 때 = 메이저의 보통 능력치) */
+const BAT_CENTER_MLB = 52
 const s2Mod = (p: Player, key: 'steal' | 'tactic' | 'advance' | 'dp') => BATTER_STYLES.s2[p.batStyles.s2].pa?.[key] ?? 1
 const adv = (base: number, runner: Player, extra = 1) => clamp((base + (runner.bat.speed - 50) * 0.004) * s2Mod(runner, 'advance') * extra, 0, 0.98)
 const defenseRun = (p: Player) => DEFENSE_RUN[p.batStyles.s5 ?? 'balanced']
@@ -302,6 +310,17 @@ class GameSim {
   }
   bulk(s: Side): boolean { const r = s.plan.roles?.[s.pitcher.id]; return r === 'long' || r === 'swing' }
   /** 쌩쌩한 투구 수를 넘긴 만큼 구속·구위·무브먼트·제구가 떨어진다 */
+  private spreadCache = new Map<Player, Player>()
+  /** 타석에 쓰는 타자(BAT_SPREAD만큼 리그 보통 능력치 쪽으로 줄인 컨택·파워·선구). 같은 선수 객체는 경기 동안 한 번만 만든다 */
+  spread(p: Player): Player {
+    let q = this.spreadCache.get(p)
+    if (!q) {
+      const c = this.input.running?.speed ?? BAT_CENTER_MLB, f = (r: number) => c + (r < c ? BAT_SPREAD.below : BAT_SPREAD.above) * (r - c)
+      q = { ...p, bat: { ...p.bat, contact: f(p.bat.contact), power: f(p.bat.power), eye: f(p.bat.eye) } }
+      this.spreadCache.set(p, q)
+    }
+    return q
+  }
   tired(s: Side): number {
     const st = this.legs(s.pitcher.pitch!.stamina)
     const fresh = s.isStarter ? (40 + st * 0.9) * this.starterScale : this.bulk(s) ? 25 + st * 0.7 : 10 + st * 0.3 // 롱릴리프·스윙맨은 60구까지 던지므로 그 안에서는 지치지 않는다
@@ -970,7 +989,7 @@ class GameSim {
     const defense = Object.values(fielders) as number[], fielderStats: Partial<Record<FieldPosition, { speed: number; arm: number }>> = {}
     f.order.forEach((p, i) => { const pos = f.positions[i]; if (pos !== 'DH') fielderStats[pos as FieldPosition] = { speed: p.bat.speed, arm: p.bat.arm } })
     const paCtx = {
-      batter, pitcher: f.pitcher, defenseFielding: defense.reduce((a, x) => a + x, 0) / defense.length, fielders, fielderStats,
+      batter: this.spread(batter), pitcher: f.pitcher, defenseFielding: defense.reduce((a, x) => a + x, 0) / defense.length, fielders, fielderStats,
       weather: input.weather, clutch, timesFaced, freshP: input.fresh?.[f.pitcher.id], freshB: input.fresh?.[batter.id], guessTarget: this.guess.get(batter.id) ?? null, postseason: input.postseason, env: input.env, park: input.park,
       batterBoost: (input.boost?.id === batter.id ? input.boost.amount : 0) + (clutch ? pressureDelta(input.pressure?.[batter.id]) : 0),
       pitcherBoost: (input.boost?.id === f.pitcher.id ? input.boost.amount : 0) - this.tired(f) - this.worn(f.pitcher) + (clutch ? pressureDelta(input.pressure?.[f.pitcher.id]) : 0),
