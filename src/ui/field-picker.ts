@@ -22,9 +22,9 @@ const SHORT: Record<Position, string> = { P: '투수', C: '포수', '1B': '1루'
 const ORDER: Position[] = ['P', ...FIELD_POSITIONS, 'DH']
 export const MAX_POSITIONS = 1 + MY_EXTRA_MAX
 
-/** 자리를 눌렀을 때의 새 선택(처음이 주 포지션). 마지막 하나는 뺄 수 없다 */
+/** 자리를 눌렀을 때의 새 선택(처음이 주 포지션). 처음에는 아무것도 고르지 않은 상태이고, 모두 빼면 다시 빈 선택이다 */
 export function togglePosition(sel: Position[], p: Position): Position[] {
-  if (sel.includes(p)) return sel.length > 1 ? sel.filter(x => x !== p) : sel
+  if (sel.includes(p)) return sel.filter(x => x !== p)
   if (p === 'P') return ['P']                                                     // 투수는 혼자
   if (p === 'DH') return (['DH', ...sel.filter(x => x !== 'P')] as Position[]).slice(0, MAX_POSITIONS) // 지명타자는 주 포지션으로
   const rest = sel.filter(x => x !== 'P')
@@ -32,7 +32,7 @@ export function togglePosition(sel: Position[], p: Position): Position[] {
 }
 
 export function fieldPicker(o: { selected: Position[]; onChange: (next: Position[]) => void }): HTMLElement {
-  const sel = o.selected.length ? o.selected : ['SS' as Position], main = sel[0], extras = sel.slice(1) as FieldPosition[], n = sel.length as 1 | 2 | 3
+  const sel = o.selected, main = sel[0] as Position | undefined, extras = sel.slice(1) as FieldPosition[], n = sel.length as 0 | 1 | 2 | 3
   const at = (dx: number, dy: number) => `${HOME.x + dx},${HOME.y + dy}`
   const first = at(BASE * 0.707, -BASE * 0.707), second = at(0, -BASE * 1.414), third = at(-BASE * 0.707, -BASE * 0.707)
   const ground = svg('svg', { width: W, height: H, viewBox: `0 0 ${W} ${H}`, 'aria-hidden': 'true', class: 'field-art' },
@@ -42,10 +42,10 @@ export function fieldPicker(o: { selected: Position[]; onChange: (next: Position
     svg('line', { x1: HOME.x, y1: HOME.y, x2: HOME.x - 150, y2: HOME.y - 150, class: 'line' }), svg('line', { x1: HOME.x, y1: HOME.y, x2: HOME.x + 150, y2: HOME.y - 150, class: 'line' }),
     ...[first, second, third].map(p => { const [x, y] = p.split(',').map(Number); return svg('rect', { x: x - 4, y: y - 4, width: 8, height: 8, class: 'base', transform: `rotate(45 ${x} ${y})` }) }))
   const pitcher = main === 'P'
-  /** 그 자리의 숙련도(고른 자리) 또는 넣었을 때의 숙련도. 투수·지명타자 자리와 투수를 고른 동안은 없다 */
+  /** 그 자리의 숙련도(고른 자리) 또는 넣었을 때의 숙련도. 아무것도 고르지 않았거나 투수를 고른 동안, 투수·지명타자 자리는 없다 */
   const skillOf = (p: Position): number | null => {
-    if (p === 'P' || p === 'DH' || pitcher) return null
-    if (p === main) return MY_POS_SPLIT[n][0]
+    if (!main || p === 'P' || p === 'DH' || pitcher) return null
+    if (p === main) return MY_POS_SPLIT[n as 1 | 2 | 3][0]
     if (extras.includes(p as FieldPosition)) return extraSkill(main, p as FieldPosition, n as 2 | 3)
     return n < MAX_POSITIONS ? extraSkill(main, p as FieldPosition, (n + 1) as 2 | 3) : null
   }
@@ -53,7 +53,7 @@ export function fieldPicker(o: { selected: Position[]; onChange: (next: Position
     const isMain = p === main, on = sel.includes(p), skill = skillOf(p)
     const blocked = !on && !pitcher && p !== 'P' && p !== 'DH' && sel.length >= MAX_POSITIONS
     const role = isMain ? '주 포지션' : on ? '추가 포지션' : ''
-    const label = `${posKo(p)}${role ? ` · ${role}` : ''}${skill !== null && on ? ` · 숙련도 ${skill}` : ''}${blocked ? ` (포지션은 최대 ${MAX_POSITIONS}개)` : !on && skill !== null ? ` · 넣으면 숙련도 ${skill}` : ''}${on && sel.length > 1 ? ' (누르면 뺍니다)' : ''}`
+    const label = `${posKo(p)}${role ? ` · ${role}` : ''}${skill !== null && on ? ` · 숙련도 ${skill}` : ''}${blocked ? ` (포지션은 최대 ${MAX_POSITIONS}개)` : !on && skill !== null ? ` · 넣으면 숙련도 ${skill}` : ''}${on ? ' (누르면 뺍니다)' : ''}`
     return h('button', {
       type: 'button', className: `spot${p === 'DH' ? ' dh' : ''}${isMain ? ' main' : on ? ' on' : ''}${skill !== null && skill < ELIGIBLE_SKILL ? ' low' : ''}`,
       'aria-pressed': String(on), 'aria-disabled': blocked ? 'true' : undefined, 'aria-label': label, title: label,
@@ -61,6 +61,6 @@ export function fieldPicker(o: { selected: Position[]; onChange: (next: Position
     }, h('b', {}, SHORT[p]), isMain && sel.length > 1 ? h('small', {}, `주 ${skill ?? ''}`.trim()) : skill !== null && (on || !blocked) ? h('small', {}, String(skill)) : null)
   })
   return h('div', { className: 'field-box' },
-    h('div', { className: 'field-head' }, h('b', {}, sel.map(posKo).join(' · '))),
+    h('div', { className: 'field-head' }, sel.length ? h('b', {}, sel.map(posKo).join(' · ')) : h('span', {}, '포지션을 고르세요')),
     h('div', { className: 'field-pick', style: `width:${W}px;height:${H}px` }, ground, ...spots))   // 설명은 선수 만들기 안내(create-guide)에 있다
 }

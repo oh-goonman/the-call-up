@@ -25,7 +25,7 @@ import { AXIS5_KO, AXIS_KO, formatEntry, formatSalary, ratingLabel } from '../fo
 import { aimsFor, GOAL_NAME, type Goal } from '../../career/goal'
 
 const seed = () => crypto.getRandomValues(new Uint32Array(1))[0]
-type Draft = { seed: number; step: number; input: MyPlayerInput; teamId?: string; offers?: { key: string; list: Offer[] } }
+type Draft = { seed: number; step: number; input: MyPlayerInput; /** 포지션을 골랐는가(처음에는 아무것도 고르지 않은 상태) */ posChosen: boolean; teamId?: string; offers?: { key: string; list: Offer[] } }
 const STEPS = ['기본 정보', '포지션·스타일', '능력치', '에이전트·확인']
 
 /** 투수는 구종을 5축 규칙에 맞게 골라야 다음으로 넘어간다(처음에는 아무것도 고르지 않은 상태다). 타자는 null */
@@ -47,7 +47,7 @@ let draft: Draft | null = null
 let guideOpen = true
 
 function fresh(): Draft {
-  return { seed: seed(), step: 0, input: {
+  return { seed: seed(), step: 0, posChosen: false, input: {
     name: '', position: 'SS', nationality: 'KOR', age: 19, heightCm: 180, weightKg: 80, bats: 'R', throws: 'R',
     aim: 'SS',
     batStyles: { s1: 'contact', s2: 'speed', s3: 'calm', s5: 'balanced' }, pitchStyles: { s1: 'power', s2: 'aggressive', s3: 'strikeout', s5: 'fastball' }, careerStyle: 'steady',
@@ -58,7 +58,7 @@ export function renderCreate(ctx: Ctx): HTMLElement[] {
   if (!draft) guideOpen = true // 새로 만들기를 시작하면 안내를 다시 연다
   const d = (draft ??= fresh())
   const i = d.input
-  const isP = i.position === 'P'
+  const isP = d.posChosen && i.position === 'P'
   const set = (patch: Partial<MyPlayerInput>) => { Object.assign(i, patch); ctx.refresh() }
   // label로 감싸면 글자만 눌러도 목록의 첫 버튼이 눌린다. 이름은 각 칸의 aria-label이 준다
   const field = (label: string, control: HTMLElement) => h('div', { className: 'field' }, h('span', {}, label), control)
@@ -88,8 +88,10 @@ export function renderCreate(ctx: Ctx): HTMLElement[] {
       pitchWheel({ picked: picked(), s5, throws: i.throws, onToggle: t => set({ pitches: picked().includes(t) ? picked().filter(x => x !== t) : [...picked(), t] }) })]
   }
   // 포지션은 야구장 그림에서 모두 고른다: 처음 고른 자리가 주 포지션, 나머지는 추가 포지션(숙련도를 나눈다)
-  const positionPicker = () => fieldPicker({ selected: [i.position, ...(i.extraPositions ?? []).filter(x => x !== i.position)], onChange: next => {
+  const positionPicker = () => fieldPicker({ selected: d.posChosen ? [i.position, ...(i.extraPositions ?? []).filter(x => x !== i.position)] : [], onChange: next => {
     const [main, ...rest] = next
+    d.posChosen = !!main
+    if (!main) return set({ extraPositions: [] })
     set({ position: main, extraPositions: rest as FieldPosition[], ...(main !== i.position && { aim: aimsFor(main)[0] }) })
   } })
   const level = startLevel(i.age)
@@ -137,7 +139,7 @@ export function renderCreate(ctx: Ctx): HTMLElement[] {
       select('타석', [['R', '우타'], ['L', '좌타'], ['S', '양타']], i.bats, v => set({ bats: v as 'L' | 'R' | 'S' })),
       select('투구', [['R', '우투'], ['L', '좌투']], i.throws, v => set({ throws: v as 'L' | 'R' })),
       isP ? field('투구폼', dropdown('투구폼', ARM_SLOTS.map(s => ({ value: s, label: ARM_KO[s], desc: ARM_DESC[s] })), i.armSlot ?? 'three', v => set({ armSlot: v as ArmSlot }))) : null,
-      aimsFor(i.position).length > 1 ? select('육성 지망', aimsFor(i.position).map(g => [g, GOAL_NAME[g]]), i.aim!, v => set({ aim: v as Goal })) : null,
+      d.posChosen && aimsFor(i.position).length > 1 ? select('육성 지망', aimsFor(i.position).map(g => [g, GOAL_NAME[g]]), i.aim!, v => set({ aim: v as Goal })) : null,
     ]), h('div', { className: 'create-side' }, h('h3', {}, isP ? '투구 스타일' : '타격 스타일'), ...styles),
     ...(isP ? [h('div', { className: 'create-side' }, ...pitchPicker())] : []))]
     if (d.step === 2) {
@@ -157,7 +159,7 @@ export function renderCreate(ctx: Ctx): HTMLElement[] {
 
   const go = (step: number) => { d.step = step; ctx.say('') }
   const next = () => {
-    const why = d.step === 0 ? basicsError(i) : d.step === 1 ? pitchError(i) : null
+    const why = d.step === 0 ? basicsError(i) : d.step === 1 ? (d.posChosen ? pitchError(i) : '포지션을 고르세요') : null
     if (why) {
       // 빈 이름은 그 칸에만 알린다. 나머지 오류는 아래 문구로 보인다
       ctx.say(i.name.trim() ? why : '')
