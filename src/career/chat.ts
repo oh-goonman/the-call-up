@@ -421,7 +421,8 @@ function lineKey({ topic, ctx }: Chat): string {
 
 /** 정해 둔 대사(line)가 없으면 틀에서 고른다. id 앞의 날짜로 골라 다시 그려도 같다 */
 export function chatLine(chat: Chat): string {
-  if (chat.line !== null) return chat.line
+  if (chat.line != null) return chat.line
   const list = CHAT_LINES[lineKey(chat)]
+  if (!list?.length) return chat.facts || '상황을 확인해 주세요.'
   return list[(Number.parseInt(chat.id, 10) || 0) % list.length]
 }

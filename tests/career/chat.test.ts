@@ -247,6 +247,10 @@ test('상황이 다르면 다른 틀을 쓴다', () => {
 test('미리 정해진 대사가 있으면 그것을 보여 준다', () => {
   expect(chatLine({ ...at('medical.injury', 0), line: '진단입니다' })).toBe('진단입니다')
 })
+test('문장 목록이 없는 저장된 대화도 하루 화면에서 표시된다', () => {
+  expect(chatLine({ ...at('meet.team', 0), facts: '새 팀과의 면담입니다.' })).toBe('새 팀과의 면담입니다.')
+  expect(chatLine({ ...at('usage.pen', 0, { move: 'unknown' }), facts: '보직이 바뀌었습니다.' })).toBe('보직이 바뀌었습니다.')
+})
 test('부상 진단과 구단 통보도 여러 문장을 돌려 쓴다', () => {
   const days = Array.from({ length: 12 }, (_, i) => i)
   const medical = days.map(seed => lines.medical('햄스트링', 7, seed))
