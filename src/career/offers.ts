@@ -1,6 +1,7 @@
 import { TEAMS, type Level } from '../data/teams'
 import { createRng, hashSeed } from '../sim/rng'
 import type { Player } from '../sim/types'
+import { competitionFor, type Competition } from './competition'
 import { entryFor } from './draft'
 import { LEVEL_MEAN } from './generate'
 import { teamBudget } from './market'
@@ -11,7 +12,8 @@ import { buildLeague, clubKey, type ClubKey, type Entry, type World } from './wo
 import { clamp } from '../util'
 
 /** rank: 메이저 전력 순위(1이 가장 강함). bat·arm: 메이저 야수·투수의 평균 종합. rival: 넘어야 할 선수의 종합(야수는 같은 포지션 최고, 투수는 선발 다섯째). 없으면 null */
-export type Offer = { teamId: string; bonusK: number; rank: number; bat: number; arm: number; rival: number | null; level?: 'MLB' | 'AAA'; salaryK?: number; years?: number }
+export type Offer = { teamId: string; bonusK: number; rank: number; bat: number; arm: number; rival: number | null; level?: 'MLB' | 'AAA'; salaryK?: number; years?: number; competition?: Competition }
+// competition은 생성 화면의 제안(entryOffers)에만 붙인다
 // level·salaryK·years는 포스팅 제안에만 있다(salaryK·years는 메이저 계약)
 type Players = Record<string, Player>
 type Clubs = Record<ClubKey, string[]>
@@ -60,5 +62,7 @@ export function offersFor(seed: number, me: Player, entry: Entry, level: Level, 
 /** 생성 화면에서 보여 줄 제안. 같은 시드·선수면 createWorld가 같은 것을 만든다 */
 export function entryOffers(input: { seed: number; me: MyPlayerInput }): Offer[] {
   const { players, clubs, me, level } = buildLeague(input)
-  return offersFor(input.seed, me, entryFor(me, level, input.me.route), level, players, clubs)
+  const offers = offersFor(input.seed, me, entryFor(me, level, input.me.route), level, players, clubs)
+  const at = new Map<Level, (teamId: string) => Competition>()   // 포스팅은 제안마다 레벨(메이저·트리플A)이 다르다
+  return offers.map(o => { const l = o.level ?? level; if (!at.has(l)) at.set(l, competitionFor(input.seed, me, l, players, clubs)); return { ...o, competition: at.get(l)!(o.teamId) } })
 }

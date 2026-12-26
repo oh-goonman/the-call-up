@@ -446,6 +446,17 @@ export function buildLeague(input: { seed: number; me: MyPlayerInput }) {
   return { rng, players, status, clubs, standings, level, randomTeam, me }
 }
 
+/** 처음 만든 메이저 선수의 서비스 일수(나이로 추정). 변동은 hashSeed(시드, id)라 rng 흐름을 쓰지 않아 입단 제안의 경쟁 강도도 같은 값을 쓴다 */
+export function initialMlbDays(seed: number, id: string, age: number): number {
+  const u = createRng(hashSeed(seed, 'service', id)).next()
+  return Math.min(15 * SERVICE_DAYS_PER_YEAR, Math.max(0, Math.round((age - 23 + u - 0.5) * SERVICE_DAYS_PER_YEAR)))
+}
+/** 처음 40인 선수의 잔여 계약 연수. 서비스 연차에 따른다 */
+export function initialYearsLeft(seed: number, id: string, mlbDays: number): number {
+  const sy = Math.floor(mlbDays / SERVICE_DAYS_PER_YEAR), u = createRng(hashSeed(seed, 'contract', id)).next()
+  return Math.min(CONTRACT_MAX_YEARS, sy < ARB_MIN_SERVICE ? 1 + Math.floor(u * 2) : sy < FA_SERVICE_YEARS ? 1 + Math.floor(u * 3) : 1 + Math.floor(u * 5))
+}
+
 /**
  * teamId를 주면 그 구단의 제안을 받아들인다(국제 계약·자유계약). 없으면 무작위.
  * late면 내 선수를 클럽에 넣지 않고 무소속으로 둔다(late-entry.ts가 입단 전까지의 리그를 진행한 뒤 넣는다)
@@ -492,7 +503,7 @@ export function createWorld(input: { seed: number; me: MyPlayerInput; teamId?: s
     status[id].proSeasons = Math.max(0, players[id].age - 19) // 처음 만든 선수는 19세 입단으로 추정
     const age = players[id].age, u = createRng(hashSeed(input.seed, 'service', id)).next()
     const inForty = TEAMS.some(t => forty[t.id].includes(id)), isMlb = TEAMS.some(t => clubs[clubKey(t.id, 'MLB')].includes(id))
-    if (isMlb) status[id].mlbDays = Math.min(15 * SERVICE_DAYS_PER_YEAR, Math.max(0, Math.round((age - 23 + u - 0.5) * SERVICE_DAYS_PER_YEAR)))
+    if (isMlb) status[id].mlbDays = initialMlbDays(input.seed, id, age)
     else if (inForty && age > 25) status[id].mlbDays = Math.round((age - 25 + u) * SERVICE_DAYS_PER_YEAR / 3)
     if (inForty) status[id].optionsUsed = Math.min(OPTION_YEARS, Math.max(0, Math.floor((age - 22) / 3 + u * 1.5)))
   }
@@ -500,9 +511,7 @@ export function createWorld(input: { seed: number; me: MyPlayerInput; teamId?: s
   // 초기 계약. 서비스 연차에 따라 연봉·잔여 연수를 정한다(마찬가지로 hashSeed로 결정, rng 흐름 소비 없음).
   for (const t of TEAMS) for (const id of forty[t.id]) {
     if (id === me.id) continue
-    const sy = Math.floor(status[id].mlbDays / SERVICE_DAYS_PER_YEAR), u = createRng(hashSeed(input.seed, 'contract', id)).next()
-    const yearsLeft = Math.min(CONTRACT_MAX_YEARS, sy < ARB_MIN_SERVICE ? 1 + Math.floor(u * 2) : sy < FA_SERVICE_YEARS ? 1 + Math.floor(u * 3) : 1 + Math.floor(u * 5))
-    status[id].contract = { salaryK: MIN_SALARY_K, yearsLeft } // 연봉은 월드를 만든 뒤 예산에 맞춘다
+    status[id].contract = { salaryK: MIN_SALARY_K, yearsLeft: initialYearsLeft(input.seed, id, status[id].mlbDays) } // 연봉은 월드를 만든 뒤 예산에 맞춘다
   }
 
   if (offer?.level === 'MLB') status[me.id].contract = { salaryK: offer.salaryK!, yearsLeft: offer.years! }
