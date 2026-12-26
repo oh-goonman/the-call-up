@@ -191,6 +191,7 @@ export type MyState = {
   postSplits?: SeasonLine[]                // 포스트시즌 내 기록(정규시즌 기록과 섞지 않는다)
   minorTitles?: { year: number; teamId: string; level: Level }[]
   startRatings?: Partial<Record<Rating, number>> // 입단 때 능력치(예전 저장에는 없음)
+  effort?: string                          // 최근 하루하루의 노력('1' 훈련한 날, '0' 거른 날). 코치 신뢰의 목표값에 쓴다
   routine: { gameDay: MyAction; offDay: MyAction }
   pendingOffer: PositionCandidate | null   // 감독이 권한 포지션 제안
   posSwitch?: FieldPosition                // 받아들였지만 숙련도가 모자라 준비 중인 새 주 포지션. 숙련도가 출전 수준이 되면 옮긴다

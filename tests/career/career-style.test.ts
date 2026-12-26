@@ -4,7 +4,6 @@ import { ruleDecisions } from '../../src/career/decisions'
 import { FORM } from '../../src/career/rules'
 import { easeSlump, tickForm, updateForm } from '../../src/career/streak'
 import { aiMentalStyle, mentalOf, MENTAL_STYLES } from '../../src/career/style'
-import { applyAction } from '../../src/career/training'
 import { emptyBat, emptyStat, type CareerStyle, type World, myStatus } from '../../src/career/world'
 import { newWorld, nextWeek, pitcherInput } from './fixtures'
 

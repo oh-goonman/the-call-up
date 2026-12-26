@@ -102,12 +102,12 @@ test('투수는 선발 아니면 대기 문구', async () => {
   const { events } = await stepDay(w, REST, ruleDecisions)
   expect(events.find(e => e.kind === 'npc')!.text).toMatch(/선발로 나갑니다|벤치에서 대기/)
 })
-test('신뢰도: 훈련 +0.2, 멀쩡한 휴식 −0.2, 포지션 수락 +2·거절 −3, 기억 기록', async () => {
+test('신뢰도: 훈련은 코치 신뢰를 매일 바꾸지 않고 노력으로 남는다, 포지션 수락 +2·거절 −3, 기억 기록', async () => {
   const w = newWorld(1)
   await stepDay(w, { kind: 'allround' }, ruleDecisions, { fast: true })
-  expect(npcOf(w, 'coach').trust).toBeCloseTo(50.2)
+  expect(npcOf(w, 'coach').trust).toBe(50); expect(w.me.effort).toBe('1')
   await stepDay(w, REST, ruleDecisions, { fast: true })
-  expect(npcOf(w, 'coach').trust).toBeCloseTo(50)
+  expect(npcOf(w, 'coach').trust).toBe(50); expect(w.me.effort).toHaveLength(2)
   const before = npcOf(w, 'manager').trust
   w.me.pendingOffer = { kind: 'expand', position: '1B', reason: 'opportunity' }; respondPosition(w, true)
   expect(npcOf(w, 'manager').trust).toBeCloseTo(before + 2)

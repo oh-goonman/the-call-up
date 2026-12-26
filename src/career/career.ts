@@ -26,6 +26,7 @@ import { fromRole, noteInto, postIl, postMoves, postSeasonResult, snapMlb, type 
 import { runGmCheck } from './gm-ai'
 import { growWeek } from './growth'
 import { easeSlump, tickForm } from './streak'
+import { followCoach, logEffort } from './coach-trust'
 import { tickPressure } from './pressure'
 import { slumpTalks } from './slump'
 import { settleWaivers } from './waivers'
@@ -259,6 +260,8 @@ function playToday(world: World, free: boolean, plan: { call?: ManagerCall; mySi
     if (world.phase === 'season' && !free && !status().injury && !status().il) {
       weeklyTrust(world)
     }
+    if (world.phase === 'season' && !free) followCoach(world) // 다쳐 있어도 코치는 노력을 본다
+
   }
   return report
 }
@@ -377,10 +380,7 @@ async function stepDayInner(world: World, action: MyAction, decisions: Decisions
   const startClub = clubKey(me.teamId, me.level)
   const rosterBefore = snapMlb(world)
 
-  // 코치 신뢰도: 훈련하면 조금 오르고, 멀쩡한데 쉬면 조금 내린다
-  if (free) { /* 소속팀 코치가 없다 */ }
-  else if (action.kind === 'rest') { if (!status().injury) adjustTrust(world, 'coach', -0.2) }
-  else adjustTrust(world, 'coach', 0.2)
+  // 코치 신뢰도는 매일 오르내리지 않고, 하루 끝에 남긴 노력과 시즌 성장을 보고 매주 목표값으로 다가간다(coach-trust.ts)
   const hadInjury = status().injury !== null
   if (!o.trained) applyAction(world, action)
   if (!free) trainingHurt(world, action, world.dayIndex)
@@ -443,6 +443,7 @@ async function dayAfter(world: World, decisions: Decisions, o: StepOpts, c: DayC
   const { report, events, note, postNews, free, hadInjury, startClub, rosterBefore, halfTime, allStar } = c
   const me = world.me, status = () => world.status[me.playerId]
   await bodyCheck(world, decisions, hadInjury, note, events)
+  if (!free) logEffort(world, report)
   restEase(world, report)
   const il = processIL(world) // 포스트시즌에도 다 나은 선수가 복귀하도록 비시즌 전까지 매일
   postIl(world, il)

@@ -204,6 +204,9 @@ export const TRUST_BONUS_MAX = 3
 /** 감독은 주마다 성적을 본다: 기대 신뢰 = 50 + 성적 점수(−4~4) × per. 차이의 pull만큼(최대 step) 다가가고, 대답으로는 기대 신뢰 + slack까지만 오른다 */
 /** 프런트는 4주마다 같은 기대 신뢰에 frontStep까지만 다가간다 */
 export const TRUST_PERF = { per: 10, pull: 0.25, step: 5, slack: 5, frontStep: 2 }
+/** 코치 신뢰의 목표값 = base + effort×(최근 window일 중 훈련한 날의 비율) + growth×(올 시즌 능력치 평균 증가/growthScale, −1/3~1).
+ *  매주 남은 차이의 pull만큼, 최대 step씩 다가간다. 목표+slack보다 높으면 overStep까지 내려온다. 기록이 minDays보다 적으면 그대로 */
+export const COACH_TRUST = { base: 30, effort: 45, growth: 15, growthScale: 3, window: 28, minDays: 7, pull: 0.2, step: 1.5, slack: 10, overStep: 3 }
 /** 지금 클럽의 최근 games경기 중 most경기 이하만 뛰면 점수와 상관없이 내려보낸다 */
 export const IDLE_DEMOTE = { hitter: { games: 10, most: 1 }, pitcher: { games: 15, most: 1 } }
 /** 시즌 중 내 선수 평가에 섞는 최근 성적: 비중과, 최근으로 보는 타석(타자)·아웃(투수) */
