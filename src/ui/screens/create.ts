@@ -28,7 +28,7 @@ import { aimsFor, GOAL_NAME, type Goal } from '../../career/goal'
 
 const seed = () => crypto.getRandomValues(new Uint32Array(1))[0]
 type Draft = { seed: number; step: number; input: MyPlayerInput; /** 포지션을 골랐는가(처음에는 아무것도 고르지 않은 상태) */ posChosen: boolean; teamId?: string; offers?: { key: string; list: Offer[] } }
-const STEPS = ['기본 정보', '포지션·스타일', '능력치', '에이전트·확인']
+const STEPS = ['기본 정보', '포지션·스타일', '능력치', '확인·입단 제안']
 
 /** 투수는 구종을 5축 규칙에 맞게 골라야 다음으로 넘어간다(처음에는 아무것도 고르지 않은 상태다). 타자는 null */
 export function pitchError(input: MyPlayerInput): string | null {
