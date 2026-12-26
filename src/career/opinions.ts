@@ -7,10 +7,12 @@ import { npcOf, ROLE_KO } from '../npc/state'
 import { STAFF, stakeOf, type Duty, type Staff } from './authority'
 import { expectedQuality, expectedTrend, luckGap } from './slump'
 import { benchStreak, startedRecently } from './form'
-import { levelPerfBonus } from './perf'
+import { levelPerfBonus, merit } from './perf'
+import { penFit, PEN_RANK } from './pen'
+import { stintLog } from './form'
 import { streakOf } from './streak'
 import { optionLimitReached, optionsLeft } from './roster'
-import type { World } from './world'
+import { clubKey, isPitcher, type PenRole, type World } from './world'
 
 /** 의견 한 줄: 누가, ○인지 △인지, 요청에 찬성(+)·반대(−)하는 정도(−1~1), 말, 확률에 얹히는 값 */
 export type Opinion = { role: Staff; stake: '○' | '△'; stance: number; text: string; shift: number }
@@ -59,6 +61,92 @@ function frontView(world: World, dir: Direction): { stance: number; text: string
 }
 
 type View = { stance: number; text: string }
+/** 감독에게 하는 기용 요청의 종류: 선발 기회, 타순, 불펜 보직, 몸 상태로 보는 요청(로테이션·휴식) */
+export type AskKind = 'start' | 'slot' | 'role' | 'body'
+
+const mates = (world: World) => (world.clubs[clubKey(world.me.teamId, world.me.level)] ?? []).filter(id => id !== world.me.playerId && !world.status[id].injury && world.status[id].il === null)
+
+/** 선발 기회(코치): 몸이 무거우면 몸 얘기가 먼저고, 아니면 같은 자리 경쟁자와 견준 기량을 말한다 */
+function coachStart(world: World): View {
+  const body = coachView(world, 'more')
+  if (body.stance < 0) return body
+  const pos = world.players[world.me.playerId].position, mine = merit(world, world.me.playerId)
+  const best = Math.max(-Infinity, ...mates(world).filter(id => world.players[id].position === pos).map(id => merit(world, id)))
+  if (best === -Infinity || best <= mine) return { stance: 0.7, text: '기량으로는 같은 자리 경쟁자보다 낫습니다. 기회를 줄 만합니다' }
+  if (best - mine <= 3) return { stance: 0.2, text: '같은 자리 경쟁자와 기량 차이가 크지 않습니다' }
+  return { stance: -0.5, text: '아직 같은 자리 경쟁자와 기량 차이가 있습니다' }
+}
+/** 선발 기회(분석팀): 맞은 타구로 본 기대 성적의 수준 */
+function analystStart(world: World): View {
+  const v = analystQuality(world)
+  return v.stance > 0 ? { stance: v.stance, text: '맞은 타구로 본 기대 성적이 좋아 기회를 줄 만합니다' } : v.stance < 0 ? { stance: v.stance, text: '맞은 타구로 본 기대 성적이 아직 아쉽습니다' } : v
+}
+
+/** 최근 선발로 선 타순(가장 많이 선 칸). 없으면 null */
+function usualSlot(world: World): number | null {
+  const starts = stintLog(world).filter(e => e.started && e.slot).slice(-10)
+  if (!starts.length) return null
+  const count = new Map<number, number>()
+  for (const e of starts) count.set(e.slot!, (count.get(e.slot!) ?? 0) + 1)
+  return [...count].sort((a, b) => b[1] - a[1])[0][0]
+}
+/** 타순(분석팀): 가려는 자리의 역할(앞 타순은 출루, 중심 타선은 장타)과 내 타격 성향을 같은 팀 타자들과 견준다 */
+function analystSlot(world: World, dir: Direction): View {
+  const cur = usualSlot(world)
+  if (cur === null) return { stance: 0, text: '아직 선발로 선 기록이 적어 판단하기 어렵습니다' }
+  if (dir === 'less') return { stance: 0, text: '타순을 내리는 건 성향보다 부담의 문제라 따로 의견은 없습니다' }
+  const target = cur >= 6 ? 'middle' : cur >= 3 ? 'top' : null
+  if (!target) return { stance: -0.3, text: '이미 앞 타순이라 더 올라갈 자리가 마땅치 않습니다' }
+  const bats = mates(world).filter(id => !isPitcher(world, id)).map(id => world.players[id].bat), me = world.players[world.me.playerId].bat
+  const onBase = (b: typeof me) => (b.eye + b.contact) / 2, avg = (f: (b: typeof me) => number) => bats.reduce((a, b) => a + f(b), 0) / Math.max(1, bats.length)
+  const gap = target === 'top' ? onBase(me) - avg(onBase) : me.power - avg(b => b.power)
+  const what = target === 'top' ? '출루 능력' : '장타력', where = target === 'top' ? '앞 타순' : '중심 타선'
+  return gap >= 5 ? { stance: 0.7, text: `${what}이 팀에서 좋은 편이라 ${where}에 맞습니다` } : gap >= -2 ? { stance: 0, text: `${what}은 팀 평균 수준이라 ${where}에 꼭 맞는다고 하긴 어렵습니다` }
+    : { stance: -0.6, text: `${where}에 서기에는 ${what}이 아쉽습니다` }
+}
+/** 타순(코치): 요즘 타격감 */
+function coachSlot(world: World, dir: Direction): View {
+  const form = streakOf(world.status[world.me.playerId]), more = dir === 'more' ? 1 : -1
+  if (form >= 2) return { stance: 0.5 * more, text: '요즘 타격감이 좋습니다' }
+  if (form <= -2) return { stance: -0.5 * more, text: '타격감이 떨어져 있어 부담을 덜어 주는 편이 낫습니다' }
+  return coachView(world, dir)
+}
+
+/** 보직마다 코치가 보는 능력: 뒷문은 구위·구속, 길게 던지는 보직은 체력, 원포인트는 구위 */
+const ROLE_NEEDS: Partial<Record<PenRole, { keys: ('stuff' | 'velocity' | 'stamina' | 'control')[]; good: string; bad: string }>> = {
+  closer: { keys: ['stuff', 'velocity'], good: '구위와 구속이 좋아 뒷문을 맡길 만합니다', bad: '뒷문을 맡기에는 구위가 아직 부족합니다' },
+  setup: { keys: ['stuff', 'velocity'], good: '구위가 좋아 필승조로 쓸 만합니다', bad: '필승조로 쓰기에는 구위가 아직 부족합니다' },
+  oneout: { keys: ['stuff'], good: '구위로 강타자 한 명을 잡을 힘이 있습니다', bad: '강타자를 상대하기에는 구위가 아쉽습니다' },
+  long: { keys: ['stamina', 'control'], good: '체력과 제구가 좋아 길게 던질 수 있습니다', bad: '길게 던지기에는 체력이 부족합니다' },
+  swing: { keys: ['stamina', 'control'], good: '체력이 좋아 선발과 불펜을 오갈 수 있습니다', bad: '선발과 불펜을 오가기에는 체력이 부족합니다' },
+}
+/** 불펜 보직(코치): 몸이 무거우면 몸 얘기가 먼저, 아니면 그 보직에 필요한 능력을 같은 팀 투수들과 견준다 */
+function coachRole(world: World, role: PenRole, dir: Direction): View {
+  const body = coachView(world, dir)
+  if (body.stance < 0 && dir === 'more') return body
+  const need = ROLE_NEEDS[role]
+  if (!need) return { stance: 0, text: '그 보직은 몸 상태만 괜찮으면 맡을 수 있습니다' }
+  const arms = mates(world).filter(id => isPitcher(world, id)).map(id => world.players[id].pitch!), me = world.players[world.me.playerId].pitch!
+  const score = (p: typeof me) => need.keys.reduce((a, k) => a + p[k], 0) / need.keys.length
+  const gap = score(me) - arms.reduce((a, p) => a + score(p), 0) / Math.max(1, arms.length)
+  return gap >= 3 ? { stance: 0.6, text: need.good } : gap <= -3 ? { stance: -0.6, text: need.bad } : { stance: 0, text: '그 보직에 필요한 능력은 팀 평균 수준입니다' }
+}
+/** 불펜 보직(분석팀): 그 보직에 불펜에서 몇 번째로 어울리는지(주간 배정과 같은 점수: 능력 적합도 + 보직 중요도를 반영한 성적) */
+function analystRole(world: World, role: PenRole): View {
+  const { rank, size } = penFit(world, role)
+  if (!size) return { stance: 0, text: '불펜 자료가 부족해 판단하기 어렵습니다' }
+  const seats = role === 'closer' || role === 'oneout' ? 1 : role === 'setup' ? 2 : 3
+  if (rank === 0) return { stance: 1, text: '그 보직 적합도가 불펜에서 가장 높습니다' }
+  if (rank < seats) return { stance: 0.5, text: '그 보직을 맡을 만한 적합도입니다' }
+  if (rank < seats + 2) return { stance: -0.3, text: '그 보직에 조금 더 어울리는 투수가 있습니다' }
+  return { stance: -0.8, text: '그 보직에는 더 어울리는 투수가 여럿 있습니다' }
+}
+/** 불펜 보직(메디컬): 연투가 잦은 중요한 보직인데 몸에 쌓인 부담이 클 때만 반대한다 */
+function medicalRole(world: World, role: PenRole, dir: Direction): View | null {
+  const st = world.status[world.me.playerId]
+  if (dir === 'more' && PEN_RANK[role] <= PEN_RANK.setup && (st.fatigue >= 60 || wearOf(st) >= WEAR.talk)) return { stance: -0.8, text: '연투가 잦은 보직이라 쌓인 부담이 걱정됩니다' }
+  return medicalView(world, dir)
+}
 /** 지금 주전으로 뛰고 있는가(타자: 최근 5경기 4번 이상 선발, 투수: 선발 로테이션이거나 자주 등판) */
 const regular = (world: World) => benchStreak(world) < 1 && startedRecently(world, 5) >= 4
 /** 분석팀: 기대 성적의 수준. 좋은 성적이 예상되면 +(붙잡을 가치), 나쁘면 − */
@@ -110,7 +198,7 @@ function renewView(world: World, role: Staff): View | null {
 }
 
 /** 업무와 방향에 대한 ○·△ 의견들과 수락 확률에 더할 값. ●(결정자)의 판단은 기존 공식이 한다. arg는 집중 훈련 종류 같은 요청의 선택값 */
-export function opinionsFor(world: World, duty: Duty, dir: Direction, arg?: string): { opinions: Opinion[]; delta: number } {
+export function opinionsFor(world: World, duty: Duty, dir: Direction, arg?: string, kind: AskKind = 'body'): { opinions: Opinion[]; delta: number } {
   const out: Opinion[] = []
   const push = (role: Staff, stake: '○' | '△', v: View | null) => {
     if (!v) return
@@ -122,10 +210,22 @@ export function opinionsFor(world: World, duty: Duty, dir: Direction, arg?: stri
     if (duty === 'training') push(role, stake, trainingView(world, role, arg ?? ''))
     else if (duty === 'trade') push(role, stake, tradeView(world, role))
     else if (duty === 'renew') push(role, stake, renewView(world, role))
-    else if (stake === '○') { if (role === 'coach') push(role, stake, coachView(world, dir)); else if (role === 'medical') push(role, stake, medicalView(world, dir)); else if (role === 'analyst') push(role, stake, analystView(world, dir)) }
+    else if (stake === '○') push(role, stake, usageView(world, role, dir, kind, arg, duty === 'slumpUse'))
     else if (role === 'front') push(role, stake, frontView(world, dir))
   }
   return { opinions: out, delta: out.reduce((a, o) => a + o.shift, 0) }
+}
+
+/** 기용 요청의 ○ 의견: 요청 종류마다 그 요청에 맞는 것을 본다. 부진 중의 분석팀은 운(기대 대비 실제)을 먼저 말한다 */
+function usageView(world: World, role: Staff, dir: Direction, kind: AskKind, arg: string | undefined, slump: boolean): View | null {
+  const pen = kind === 'role' && arg ? arg as PenRole : null
+  if (role === 'coach') return kind === 'start' && dir === 'more' ? coachStart(world) : kind === 'slot' ? coachSlot(world, dir) : pen ? coachRole(world, pen, dir) : coachView(world, dir)
+  if (role === 'medical') return pen ? medicalRole(world, pen, dir) : medicalView(world, dir)
+  if (role === 'analyst') {
+    if (slump) return analystView(world, dir)
+    return kind === 'start' && dir === 'more' ? analystStart(world) : kind === 'slot' ? analystSlot(world, dir) : pen ? analystRole(world, pen) : analystView(world, dir)
+  }
+  return null
 }
 
 export const opinionText = (o: Opinion[]): string => o.map(x => `${ROLE_KO[x.role]}: ${x.text}`).join(' · ')

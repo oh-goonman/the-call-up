@@ -18,7 +18,7 @@ import { isFreeAgent } from './my-contract'
 import { addBoost, trainedRatings, validateAction } from './training'
 import { clamp } from '../util'
 import { policyShift } from './policy-effect'
-import { opinionsFor, opposedBy, opinionText, type Direction } from './opinions'
+import { opinionsFor, opposedBy, opinionText, type AskKind, type Direction } from './opinions'
 import type { Duty } from './authority'
 import { streakOf } from './streak'
 
@@ -47,7 +47,7 @@ function penStanding(w: World): { rank: number; role: PenRole } {
   return { rank, role }
 }
 /** 기용 요청이 권한 표의 어느 업무인지와 방향(더 뛰겠다/덜 뛰겠다). 부진·호조 중이면 그 업무로 바뀐다. 해당 없으면 null */
-function dutyOf(w: World, id: RequestId, arg?: Arg): { duty: Duty; dir: Direction } | null {
+function dutyOf(w: World, id: RequestId, arg?: Arg): { duty: Duty; dir: Direction; kind: AskKind } | null {
   const form = streakOf(w.status[w.me.playerId])
   const base: Partial<Record<RequestId, [Duty, Direction]>> = {
     'mgr.start': ['start', 'more'], 'mgr.rotation': ['start', 'less'], 'mgr.rest': ['start', 'less'],
@@ -57,13 +57,14 @@ function dutyOf(w: World, id: RequestId, arg?: Arg): { duty: Duty; dir: Directio
   }
   const b = base[id]
   if (!b) return null
-  return { duty: id.startsWith('mgr.') && form <= -2 ? 'slumpUse' : id.startsWith('mgr.') && form >= 2 ? 'hotUse' : b[0], dir: b[1] }
+  const kind: AskKind = id === 'mgr.start' ? 'start' : id === 'mgr.slot' ? 'slot' : id === 'mgr.role' ? 'role' : 'body' // 의견이 무엇을 볼지
+  return { duty: id.startsWith('mgr.') && form <= -2 ? 'slumpUse' : id.startsWith('mgr.') && form >= 2 ? 'hotUse' : b[0], dir: b[1], kind }
 }
 /** 의견들과 구단 방침이 더하는 값. 방침이 영향을 주면 policy에 설명이 붙는다 */
 const opinionPlan = (w: World, id: RequestId, arg?: Arg): (ReturnType<typeof opinionsFor> & { policy?: string }) | null => {
   const x = dutyOf(w, id, arg)
   if (!x) return null
-  const op = opinionsFor(w, x.duty, x.dir, arg), pol = policyShift(w, id, x.dir)
+  const op = opinionsFor(w, x.duty, x.dir, arg, x.kind), pol = policyShift(w, id, x.dir)
   return { ...op, delta: op.delta + pol.shift, ...(pol.text && { policy: pol.text }) }
 }
 const opinionLine = (op: NonNullable<ReturnType<typeof opinionPlan>>): string => [op.opinions.length ? opinionText(op.opinions) : '', op.policy ?? ''].filter(Boolean).join(' · ')
