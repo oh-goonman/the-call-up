@@ -19,3 +19,19 @@ test('불펜 보직은 경기 전 아침 일정에서 알리고, 저녁에는 �
   const { penTalk } = await import('../../src/career/talks')
   expect(penTalk(w)).toBeNull()
 })
+
+test('주중에 승격한 불펜 투수는 다음 주를 기다리지 않고 다음 아침에 새 클럽 보직을 통보받는다', async () => {
+  const w = newWorld(1, { position: 'P', pitchStyles: { s1: 'power', s2: 'aggressive', s3: 'strikeout' } })
+  w.phase = 'season'; w.dayIndex = 22; delete w.me.debut; delete w.me.review
+  const me = w.me.playerId
+  w.players[me].pitch = { ...w.players[me].pitch!, stamina: 15 } // 선발진에 들지 않는 불펜 투수
+  const from = clubKey(w.me.teamId, w.me.level), to = clubKey(w.me.teamId, 'MLB')
+  refreshPen(w) // 22일(주간 평가 다음 날)의 보직
+  w.clubs[from] = w.clubs[from].filter(id => id !== me); w.clubs[to] = [...w.clubs[to], me]; w.me.level = 'MLB'
+  const { ensurePen, patchPen, myPenRole } = await import('../../src/career/pen')
+  const { penTalk } = await import('../../src/career/talks')
+  expect(w.pen![to].roles[me]).toBeUndefined()
+  ensurePen(w); patchPen(w) // 다음 아침(주간 평가 날이 아니다)
+  expect(myPenRole(w)).toBeDefined()
+  expect(penTalk(w)).toMatchObject({ topic: 'usage.pen', ctx: { move: 'new', newRole: myPenRole(w) } })
+})

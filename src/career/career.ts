@@ -43,7 +43,7 @@ import { autoAnswer, queueChat, TOPICS } from './chat'
 import { eventGame, eventSide, inEvent } from './event-day'
 import { coachTalks, longSlump, managerTalks, mediaTalks, openTalks, penTalk } from './talks'
 import { rehabDown, withRehab } from './rehab'
-import { ensurePen } from './pen'
+import { ensurePen, patchPen } from './pen'
 import { adjustForStarter } from './platoon-order'
 import { holdMeetings } from './meeting'
 import { reviewManagers } from './manager-review'
@@ -200,7 +200,7 @@ export async function bodyCheck(world: World, decisions: Decisions, hadInjury: b
 export function seasonDayStart(world: World, note: Note, events: CareerEvent[]): { halfTime: boolean; allStar: MyGameReport | null } {
   const me = world.me
   let halfTime = false, allStar: MyGameReport | null = null
-  ensurePen(world) // 불펜 보직은 매주 첫날에 다시 정한다
+  ensurePen(world); patchPen(world) // 불펜 보직은 매주 첫날에 다시 정하고, 주중에 바뀐 명단은 그날 고친다
   if (world.dayIndex > 0 && dateOfDay(world.dayIndex).dom === 1) { reviewManagers(world, 'month', note, events); holdMeetings(world) } // 프런트의 월간 감독 평가, 4자 회의
   if (me.strategy === 'extend' && world.dayIndex >= AGENT_EXTEND_DAY && requestExtension(world).ok) note('offer', '에이전트가 구단에 연장 계약을 요청했습니다')
   const kind = world.schedule[world.dayIndex]?.kind
@@ -466,6 +466,7 @@ async function dayAfter(world: World, decisions: Decisions, o: StepOpts, c: DayC
   if (world.phase === 'season' && !free) pursueTrade(world, note)
   await frontCheck(world, decisions, free, note, events)
   postMoves(world, rosterBefore) // 프런트가 정한 승격·강등까지 끝난 뒤에 올린다
+  patchPen(world) // 오늘 바뀐 명단의 불펜 보직을 바로 채운다(새로 온 투수가 다음 주까지 보직 없이 있지 않게)
 
   if (world.phase === 'season' && !free) midReview(world, halfTime)
 

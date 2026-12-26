@@ -34,15 +34,20 @@ function perf(world: World, p: Player, role: PenRole): number {
   return x
 }
 
-/** 이 클럽 투수들의 보직. prev는 지난 배정이고, 같은 보직을 계속 맡을 때 가산점을 줘 매주 뒤집히지 않게 한다 */
-export function assignPen(world: World, key: ClubKey, prev: Record<string, PenRole> = {}): Record<string, PenRole> {
-  const ids = world.clubs[key] ?? [], team = key.slice(0, key.indexOf(':'))
-  const rotation = new Set(rotationOf(world, ids).map(p => p.id))
-  const pool = ids.filter(id => isPitcher(world, id) && !rotation.has(id) && !world.status[id].injury && world.status[id].il === null)
-    .sort().map(id => world.players[id])
+/** 보직을 맡을 투수: 로테이션 밖의 건강한 투수(id 순) */
+function penPool(world: World, key: ClubKey): string[] {
+  const ids = world.clubs[key] ?? [], rotation = new Set(rotationOf(world, ids).map(p => p.id))
+  return ids.filter(id => isPitcher(world, id) && !rotation.has(id) && !world.status[id].injury && world.status[id].il === null).sort()
+}
+
+/** 이 클럽 투수들의 보직. prev는 지난 배정이고, 같은 보직을 계속 맡을 때 sticky만큼 가산점을 줘 매주 뒤집히지 않게 한다 */
+export function assignPen(world: World, key: ClubKey, prev: Record<string, PenRole> = {}, sticky: number = PEN.sticky): Record<string, PenRole> {
+  const team = key.slice(0, key.indexOf(':'))
+  const rotation = new Set(rotationOf(world, world.clubs[key] ?? []).map(p => p.id))
+  const pool = penPool(world, key).map(id => world.players[id])
   const n = pool.length, left = new Set(pool), roles: Record<string, PenRole> = {}
   // worst면 가장 못한 선수를 고른다. 어느 쪽이든 지난 보직을 이어 맡는 쪽에 가산점이 간다
-  const score = (p: Player, role: PenRole, worst: boolean) => (worst ? -1 : 1) * (fit(p, role) + perf(world, p, role)) + (prev[p.id] === role ? PEN.sticky : 0)
+  const score = (p: Player, role: PenRole, worst: boolean) => (worst ? -1 : 1) * (fit(p, role) + perf(world, p, role)) + (prev[p.id] === role ? sticky : 0)
   const take = (role: PenRole, count: number, worst = false) => {
     for (let i = 0; i < count && left.size; i++) {
       let pick: Player | undefined, best = 0
@@ -72,6 +77,20 @@ export function refreshPen(world: World): void {
   for (const key of Object.keys(world.clubs) as ClubKey[]) {
     const prev = pen[key]?.roles
     pen[key] = { year: world.year, day: world.dayIndex, roles: assignPen(world, key, prev), prev: prev ?? {} }
+  }
+}
+
+/**
+ * 주중에 명단이 바뀐 클럽(승격·강등·이적·부상으로 보직 없는 불펜 투수가 생겼거나 보직을 가진 투수가 빠졌다)의 보직을 바로 고친다.
+ * 남은 투수는 보직을 지키고 빈 자리만 채운다(클로저가 빠지면 가장 어울리는 투수가 올라가고 그 자리를 다시 채운다). 주간 평가 날짜는 그대로 둔다.
+ * 하루 시작·아침 일정·하루 끝에서만 부른다: 라인업을 짤 때마다 부르면 느리고, 경기 동안의 임시 이동(더블헤더 추가 인원·재활)에 보직이 흔들린다.
+ */
+export function patchPen(world: World): void {
+  if (world.phase !== 'season' || !world.pen) return
+  for (const [key, cur] of Object.entries(world.pen) as [ClubKey, NonNullable<World['pen']>[ClubKey]][]) {
+    const pool = penPool(world, key)
+    if (pool.length === Object.keys(cur.roles).length && pool.every(id => id in cur.roles)) continue
+    world.pen[key] = { ...cur, roles: assignPen(world, key, cur.roles, PEN.keep) }
   }
 }
 

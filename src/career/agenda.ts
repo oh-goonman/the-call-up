@@ -6,7 +6,7 @@ import { welcomeOf } from './debut'
 import { ceremonyCards } from './awards'
 import type { NpcRole } from '../npc/state'
 import { answerChat, chatGone, isCool, queueChat, type Chat, type TopicId } from './chat'
-import { ensurePen } from './pen'
+import { ensurePen, patchPen } from './pen'
 import { bodyTalks } from './medical'
 import { morningUsageTalk, openTalks, penTalk, type Pending } from './talks'
 import { askLineup, bodyCheck, dayBrief, fastForward, stepDay, type FastMode } from './career'
@@ -305,7 +305,7 @@ async function planDay(world: World, a: Agenda, decisions: Decisions): Promise<v
   }
   addNumber(world, items)
   // 불펜 보직은 그날 경기부터 적용되니 경기 전에 감독이 알린다. 알렸으면 저녁에는 다시 알리지 않는다
-  ensurePen(world)
+  ensurePen(world); patchPen(world)
   const penChat = penTalk(world)
   if (penChat) { const c = queueChat(world, penChat.topic, penChat.facts, penChat.ctx); add(items, 'chat', c.facts, { from: c.role, title: c.title, ref: c.id }) }
   const { games, injury } = dayBrief(world)

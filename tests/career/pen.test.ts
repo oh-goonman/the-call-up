@@ -1,4 +1,4 @@
-import { assignPen, myPenRole, refreshPen } from '../../src/career/pen'
+import { assignPen, ensurePen, myPenRole, patchPen, refreshPen } from '../../src/career/pen'
 import { emptyStat, clubKey, type PenRole, type World } from '../../src/career/world'
 import { newWorld } from './fixtures'
 
@@ -36,4 +36,29 @@ test('주간 갱신은 모든 클럽에 보직을 저장하고, 다시 해도 �
   refreshPen(w)
   for (const k of Object.keys(first)) expect(w.pen![k as keyof typeof w.pen].roles).toEqual(first[k as keyof typeof first].roles)
   expect(myPenRole(w) === undefined || ROLES.includes(myPenRole(w)!)).toBe(true)
+})
+
+test('주중 명단 변화: 올라온 투수는 바로 보직을 받고, 남은 투수는 보직을 지키며, 빠진 클로저 자리는 채운다', () => {
+  const w = newWorld(1); w.phase = 'season'; w.dayIndex = 3
+  refreshPen(w)
+  const key = mlb(w), aaa = clubKey(w.me.teamId, 'AAA'), before = { ...w.pen![key].roles }, day = w.pen![key].day
+  const closer = Object.keys(before).find(id => before[id] === 'closer')!
+  const up = w.clubs[aaa].find(id => id in w.pen![aaa].roles)! // AAA 불펜 투수
+  // 클로저를 내리고 AAA 불펜 투수를 올린다
+  w.clubs[key] = [...w.clubs[key].filter(id => id !== closer), up]
+  w.clubs[aaa] = [...w.clubs[aaa].filter(id => id !== up), closer]
+  ensurePen(w); patchPen(w) // 아침: 주간 평가 날이 아니어도 고친다
+  const after = w.pen![key].roles
+  expect(after[up]).toBeDefined(); expect(after[closer]).toBeUndefined()
+  expect(count(after, 'closer')).toBe(1)
+  expect(w.pen![aaa].roles[closer]).toBeDefined()
+  // 빈 자리 없이 한 명이 더 오면 남은 투수의 보직(중간계투 말고)은 그대로다
+  const kept = { ...after }, extra = w.clubs[aaa].find(id => id in w.pen![aaa].roles && id !== closer)!
+  w.clubs[key] = [...w.clubs[key], extra]; w.clubs[aaa] = w.clubs[aaa].filter(id => id !== extra)
+  patchPen(w)
+  expect(w.pen![key].roles[extra]).toBeDefined()
+  for (const id of Object.keys(kept)) if (kept[id] !== 'middle') expect(w.pen![key].roles[id]).toBe(kept[id])
+  expect(w.pen![key].day).toBe(day) // 주간 평가 날짜는 그대로
+  // 바뀐 것이 없으면 다시 불러도 그대로다
+  const same = structuredClone(w.pen); patchPen(w); expect(w.pen).toEqual(same)
 })
