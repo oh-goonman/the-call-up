@@ -52,13 +52,18 @@ export const savePicker = (ctx: Ctx, slot: () => number): HTMLElement =>
       useSlot(ctx.store, n); ctx.setWorld(r.world); ctx.go('day')
     } })
 
-export function renderStart(ctx: Ctx): HTMLElement[] {
+/** 처음 화면의 남색 메뉴. 처음 화면에서 연 설정도 이 메뉴를 그대로 쓴다(onSettings면 설정이 눌린 상태) */
+export function startNav(ctx: Ctx, onSettings = false): HTMLElement {
   const pick = savePicker(ctx, () => freeSlot(ctx.store)), last = lastSlot(ctx.store)
   const ifRoom = (go: () => void) => () => freeSlot(ctx.store) < 0 ? ctx.say(FULL) : go()
-  return [introNav(
-      h('button', { className: 'tab', onclick: ifRoom(() => ctx.go('onboard')) }, '새 게임'),
-      h('button', { className: 'tab', disabled: last < 0, onclick: () => resume(ctx, last) }, '이어하기'),
-      h('button', { className: 'tab', onclick: ifRoom(() => pick.click()) }, '파일 불러오기'), pick,
-      h('button', { className: 'tab', onclick: () => ctx.go('settings') }, '설정')),
+  return introNav(
+    h('button', { className: 'tab', onclick: ifRoom(() => ctx.go('onboard')) }, '새 게임'),
+    h('button', { className: 'tab', disabled: last < 0, onclick: () => resume(ctx, last) }, '이어하기'),
+    h('button', { className: 'tab', onclick: ifRoom(() => pick.click()) }, '파일 불러오기'), pick,
+    h('button', { className: onSettings ? 'tab on' : 'tab', 'aria-current': onSettings ? 'page' : undefined, onclick: () => ctx.go('settings') }, '설정'))
+}
+
+export function renderStart(ctx: Ctx): HTMLElement[] {
+  return [startNav(ctx),
     h('main', { className: 'intro' }, h('p', {}, '선수 한 명으로 입단부터 은퇴까지, 하루씩 시즌을 보냅니다.'), ...SAVE_KEYS.map((_, i) => savedInfo(ctx, i)))]
 }

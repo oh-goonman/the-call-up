@@ -27,7 +27,7 @@ import { renderRoster } from './screens/roster'
 import { renderRecords } from './screens/records'
 import { renderAnalysis } from './screens/analysis'
 import { renderSettings } from './screens/settings'
-import { renderStart } from './screens/start'
+import { renderStart, startNav } from './screens/start'
 import { sideNav, teamAccent, teamColor, topBar } from './shell'
 import { hideTip, installTips } from './tooltip'
 import { TOUR, tourBox } from './tour'
@@ -82,7 +82,7 @@ export function mountApp(root: HTMLElement, store: KeyValueStore): void {
         const count: Partial<Record<Screen, number>> = unread(world)
         root.append(sideNav(world, TABS.map(([s, label]) => h('button', { className: s === ui.screen ? 'tab on' : 'tab', disabled: ui.busy || touring, onclick: () => go(s) }, label,
           count[s] ? h('span', { className: 'badge', 'aria-label': `새 알림 ${count[s]}건` }, count[s]! > 99 ? '99+' : String(count[s])) : null))), ...(ui.screen === 'day' ? [] : [topBar(world, () => go('day'), ui.busy || touring)])) // 하루 화면의 상단 줄은 버튼이 있어 그 화면이 그린다
-      }
+      } else root.append(startNav(ctx, true)) // 처음 화면에서 연 설정은 처음 화면의 메뉴를 그대로 둔다
       const body = { day: renderDay, schedule: renderSchedule, records: renderRecords, league: renderLeague, roster: renderRoster, market: renderMarket, agent: renderAgent, analysis: renderAnalysis,
         inbox: renderInbox, settings: renderSettings }[ui.screen]
       const main = body(ctx)
