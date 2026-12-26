@@ -10,7 +10,7 @@ import { stintLog } from './form'
 import { DEFAULT_BASE, era, pitchingGrade, woba, metricSheet, statScore, totalBases, type Baseline } from './metrics'
 import { LEVELS, type Level } from '../data/teams'
 import { LEVEL_STAT_DISCOUNT, PEN, TRUST_BONUS_MAX, TRUST_PERF, EVAL_RECENT } from './rules'
-import { addBatting, addPitching, emptyStat, type ClubKey, type StatLine, type World } from './world'
+import { addBatting, addPitching, emptyStat, type ClubKey, type PenRole, type StatLine, type World } from './world'
 
 
 /** 표본 크기(타자 타석, 투수 아웃)와 그 최소치 */
@@ -150,7 +150,24 @@ export function perfBonus(w: World, id: string, level?: Level): number {
   return mixed(prev, now.value, Math.min(1, now.n / min) * NOW_WEIGHT)
 }
 
-export const levelPerfBonus = perfBonus
+/** 보직 중요도(PEN.weight). 지금 레벨에서 견줄 때만 붙인다. 보직이 없으면(선발·타자) 1 */
+export function roleWeight(w: World, id: string, to?: Level): number {
+  if (!w.pen || (to && to !== levelOf(w, id))) return 1
+  const key = seatOf(w, id), role = key && w.pen[key]?.roles[id]
+  return role ? PEN.weight[role] : 1
+}
+
+/** 이 레벨에서의 평가용 성적 점수: 보직 중요도를 곱한다(감독 신뢰·요청·주변 의견이 쓴다). 보직 배정 자체는 곱하지 않은 perfBonus를 쓴다 */
+export const levelPerfBonus = (w: World, id: string, level?: Level): number => perfBonus(w, id, level) * roleWeight(w, id, level)
+
+/** 연봉 평가의 보직: 그 시즌 세이브·홀드로 보고, 모자라면 지금 보직표를 본다 */
+export function roleOfRecord(w: World, id: string): PenRole | undefined {
+  const s = w.stats[id]?.pitch
+  if (s && s.sv >= PEN.record.sv) return 'closer'
+  if (s && s.hld >= PEN.record.hld) return 'setup'
+  const key = seatOf(w, id)
+  return key ? w.pen?.[key]?.roles[id] : undefined
+}
 
 /** 장기 계약과 거래에서는 여러 해의 수준과 꾸준함을 함께 본다. */
 export function futureBonus(w: World, id: string, to?: Level): number {
@@ -234,6 +251,9 @@ export function recentBonus(w: World, id = w.me.playerId): number {
 
 /** 표본이 모자랄 때에는 최근 성적의 비중을 줄인다. */
 export function evalBonus(w: World, id = w.me.playerId, to?: Level): number {
+  return rawEval(w, id, to) * roleWeight(w, id, to) // 중요한 보직일수록 같은 성적을 더 크게 본다
+}
+function rawEval(w: World, id: string, to?: Level): number {
   const season = perfBonus(w, id, to)
   if (w.phase !== 'season' || (!w.short?.[id] && id !== w.me.playerId)) return season
   const { n, value } = shortScore(w, id)

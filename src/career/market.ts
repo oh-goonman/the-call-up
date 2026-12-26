@@ -3,11 +3,11 @@ import { createRng, hashSeed } from '../sim/rng'
 import { deferDiscount } from './clauses'
 import { LEVELS, TEAMS } from '../data/teams'
 import { isUtility } from './generate'
-import { futureBonus as perfBonus } from './perf'
+import { futureBonus as perfBonus, roleOfRecord } from './perf'
 import { overall } from './overall'
 import {
   AGE_DECLINE_PER_YEAR, AGE_DECLINE_START, ARB_FACTOR, ARB_MIN_SERVICE, FA_SERVICE_YEARS, INITIAL_SPEND, SERVICE_DAYS_PER_YEAR, CBT_SURCHARGES, CBT_TAX_RATES, CBT_THRESHOLD_K, MARKET_BASE_OVERALL, MARKET_CAP_K, MARKET_EXP, MARKET_K, MINOR_LEVEL_SALARY_K, MINOR_SALARY_K, MIN_SALARY_K,
-  TEAM_BUDGET_JITTER, TEAM_BUDGET_K, UTILITY_BONUS,
+  PEN, TEAM_BUDGET_JITTER, TEAM_BUDGET_K, UTILITY_BONUS,
 } from './rules'
 import { moneyOf } from './front-money'
 import { financeFactor } from './policy-ai'
@@ -27,7 +27,9 @@ export function salaryOf(world: World, id: string): number {
 /** 연 적정 연봉(K$). 능력치의 제곱에 비례하고 노령 감가가 붙는다. */
 export function marketValue(world: World, id: string): number {
   const p = world.players[id]
-  const s = overall(p) + perfBonus(world, id) + (isUtility(p) ? UTILITY_BONUS : 0) - MARKET_BASE_OVERALL
+  // 구원 투수는 보직이 값을 바꾼다: 중요한 보직일수록 성적을 크게 보고(PEN.weight), 보직 가치(PEN.value)를 더한다
+  const role = p.position === 'P' ? roleOfRecord(world, id) : undefined
+  const s = overall(p) + perfBonus(world, id) * (role ? PEN.weight[role] : 1) + (role ? PEN.value[role] : 0) + (isUtility(p) ? UTILITY_BONUS : 0) - MARKET_BASE_OVERALL
   const base = MIN_SALARY_K + MARKET_K * Math.max(0, s) ** MARKET_EXP
   const age = Math.max(0.2, 1 - AGE_DECLINE_PER_YEAR * Math.max(0, p.age - AGE_DECLINE_START))
   return Math.max(MIN_SALARY_K, Math.round(Math.min(MARKET_CAP_K, base) * age))

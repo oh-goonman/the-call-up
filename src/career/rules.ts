@@ -289,8 +289,12 @@ export const PEN = {
   saveChances: 3, saveRate: 0.75, saveSwing: 16, // 클로저: 세이브 기회가 이만큼 넘으면 (성공률−기준)×배율을 더한다
   openerP: 0.15,              // 선발이 충분해도 오프너를 쓰는 감독 성향의 구단 비율
   openerMinRelievers: 7,      // 오프너를 두려면 필요한 불펜 인원
-  // 성적 평가·승강 판단에 더하는 보직 가치(능력 척도). 중요한 보직일수록 같은 성적을 더 높이 친다
+  // 성적 평가·승강 판단·연봉에 더하는 보직 가치(능력 척도). 중요한 보직일수록 높다
   value: { closer: 3, setup: 2, oneout: 0, middle: 0, swing: 0.5, opener: 0, chase: -0.5, long: -1, mopup: -2 },
+  // 보직 중요도: 성적 점수(좋든 나쁘든)에 곱한다. 접전 후반을 맡는 보직일수록 같은 성적을 더 크게 본다(평가·감독 신뢰·주변 의견·연봉)
+  weight: { closer: 1.5, setup: 1.3, oneout: 1.1, middle: 1, opener: 1, swing: 0.9, chase: 0.8, long: 0.8, mopup: 0.6 },
+  // 연봉 평가의 보직: 그 시즌 세이브·홀드가 이만큼이면 클로저·셋업맨으로 본다(FA라 보직표에 없어도)
+  record: { sv: 10, hld: 12 },
   // 등판이 드문 보직은 '거의 못 뛴다'를 볼 때 더 긴 기간(배수)을 본다
   idleWindow: { oneout: 2, opener: 2, long: 2, mopup: 2, swing: 1.5 },
   openerDayP: 0.2,            // 오프너 성향의 구단이 선발이 쉬고 있어도 오프너로 시작하는 날의 비율
