@@ -1,5 +1,5 @@
 import { rate3 } from '../../util'
-import { dist, speed, speedNum, speedUnit } from '../../units'
+import { dist, speed, speedNum, speedUnit, temp } from '../../units'
 import { usageOf } from '../../career/analytics'
 import { npcOf } from '../../npc/state'
 import { opinionOf } from '../../career/opinion'
@@ -76,7 +76,7 @@ function luckPane(w: NonNullable<Ctx['world']>, rows: ScoutRow[], role: Role): H
   const head = ['지표', '실제', '기대', '차이', '판정']
   const main = (): HTMLElement[] => [
     table(head, toRows(rows)),
-    h('p', { className: 'note' }, `인플레이 타구 ${agg.bip}개 기준입니다. 표본이 작으면(40개 미만) 차이가 클 수 있으니 참고만 하세요. 기대 성적은 맞은 타구(속도·각도·방향)와 상대 수비로 계산합니다. 기대 홈런은 같은 타구가 메이저 30개 구장에서 평균 날씨(21°C, 무풍)로 담장을 넘을 비율이라, 구장과 날씨의 덕·탓도 차이에 잡힙니다.`),
+    h('p', { className: 'note' }, `인플레이 타구 ${agg.bip}개 기준입니다. 표본이 작으면(40개 미만) 차이가 클 수 있으니 참고만 하세요. 기대 성적은 맞은 타구(속도·각도·방향)와 상대 수비로 계산합니다. 기대 홈런은 같은 타구가 메이저 30개 구장에서 평균 날씨(${temp(21)}, 무풍)로 담장을 넘을 비율이라, 구장과 날씨의 덕·탓도 차이에 잡힙니다.`),
     ...teamNote(w, agg, role),
   ]
   let support: HTMLElement[] | null = null

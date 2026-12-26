@@ -75,7 +75,7 @@ export function renderSettings(ctx: Ctx): HTMLElement {
       } }, '파일로 내보내기'),
       h('button', { disabled: ctx.ui.busy, onclick: () => pick.click() }, '파일 불러오기'), pick),
     h('h3', {}, '단위'),
-    h('div', { className: 'field' }, h('span', {}, '거리·속도·금액'), dropdown('단위', [{ value: 'us', label: '피트 · mph · 달러' }, { value: 'metric', label: '미터 · km/h · 원' }], ctx.settings.units,
+    h('div', { className: 'field' }, h('span', {}, '거리·속도·금액·기온'), dropdown('단위', [{ value: 'us', label: '피트 · mph · 달러 · 화씨' }, { value: 'metric', label: '미터 · km/h · 원 · 섭씨' }], ctx.settings.units,
       v => { ctx.setSettings({ ...ctx.settings, units: v as LlmSettings['units'] }); ctx.refresh() })),
     h('p', { className: 'note' }, `원은 1달러 = ${KRW_PER_USD.toLocaleString('ko-KR')}원으로 바꿔 보여 줍니다. 계약 협상에서 입력하는 금액은 달러(만 달러) 그대로입니다.`),
     h('h3', {}, '기타'),

@@ -1,5 +1,5 @@
 import { weatherOf, ballSummary, envEffect, hasBall, isBarrel, isHard, otherParks, parkFit, regrets, replay, shapeOf, weatherTable, homerParkCount } from '../../career/ball-view'
-import { dist as len, speed, speedNum } from '../../units'
+import { dist as len, localizeTemp, speed, speedNum, temp } from '../../units'
 import { playText } from '../../career/scout-view'
 import type { ScoutRow } from '../../career/scout'
 import { teamLabel } from '../../career/scout'
@@ -32,9 +32,9 @@ export function ballDetail(r: ScoutRow, side: 'L' | 'R'): HTMLElement {
     const wallText = m.kind === 'over' ? `담장 위로 ${len(m.ft, 1)} 높이로 넘어갔습니다.` : m.kind === 'below' ? `담장 앞에서 담장보다 ${len(m.ft, 1)} 낮았습니다.` : m.kind === 'short' ? `담장까지 ${len(m.ft)} 모자랐습니다.` : ''
     out.push(h('p', {}, `그 방향 담장: 거리 ${len(p.wall.dist)} · 높이 ${len(p.wall.height, 1)} — ${wallText}`))
   }
-  if (env) out.push(h('p', {}, `환경이 비거리에 더한 값(22°C·해수면·무풍 기준): 고도 ${ft(env.alt)} · 기온 ${ft(env.temp)} · 바람 ${ft(env.wind)} → 합계 ${ft(env.total)}`
+  if (env) out.push(h('p', {}, `환경이 비거리에 더한 값(${temp(22)}·해수면·무풍 기준): 고도 ${ft(env.alt)} · 기온 ${ft(env.temp)} · 바람 ${ft(env.wind)} → 합계 ${ft(env.total)}`
       + (Math.abs(env.drift) >= 1 ? ` · 옆바람에 ${env.drift > 0 ? '우익' : '좌익'} 쪽으로 ${len(Math.abs(env.drift))} 밀림` : '')),
-    h('p', { className: 'note' }, `그날 ${r.wx![0]}°C · ${windText(weatherOf(r))}. 고도·기온·바람(진행 방향 성분)을 차례로 켜 가며 비거리 변화를 나눈 값이고, 옆바람은 낙하 지점을 좌우로 민 거리입니다.`))
+    h('p', { className: 'note' }, `그날 ${temp(r.wx![0])} · ${windText(weatherOf(r))}. 고도·기온·바람(진행 방향 성분)을 차례로 켜 가며 비거리 변화를 나눈 값이고, 옆바람은 낙하 지점을 좌우로 민 거리입니다.`))
   if (parks && p?.margin.kind !== 'none') {
     const n = parks.filter(x => x.homer).length
     out.push(h('h3', {}, `같은 날씨에서 다른 메이저 구장이었다면: 홈런 ${n}곳`),
@@ -151,13 +151,13 @@ function fit(c: BallCtx, air: ScoutRow[]): HTMLElement[] {
   const actual = new Map<string, number>()
   for (const r of air) if (r.o === 'HR' && r.lv === 'MLB') actual.set(r.park, (actual.get(r.park) ?? 0) + 1)
   const mine = c.team, total = air.filter(r => r.o === 'HR').length
-  return [h('p', {}, `내 공중 타구 ${n}개를 메이저 30개 구장에 평균 날씨(21°C, 무풍)로 대입했을 때의 홈런 수입니다. 실제 홈런은 ${total}개였습니다.`),
+  return [h('p', {}, `내 공중 타구 ${n}개를 메이저 30개 구장에 평균 날씨(${temp(21)}, 무풍)로 대입했을 때의 홈런 수입니다. 실제 홈런은 ${total}개였습니다.`),
     pagedTable('ball:fit', ['순위', '구장', '구단', '기대 홈런', '그 구장에서 친 홈런(실제)'], list.map((x, i) => [i + 1, x.team === mine ? h('strong', {}, `${x.name} (내 구단)`) : x.name, teamLabel(x.team), x.hr, actual.get(x.team) ?? 0])),
     h('p', { className: 'note' }, '구장마다 담장의 거리·높이·고도가 달라 같은 타구도 결과가 달라집니다. 내 타구가 당겨치는 쪽이 짧은 구장일수록 순위가 높아집니다. 마이너 경기의 타구도 같은 방식으로 메이저 구장에 대입합니다.')]
 }
 
 function weather(air: ScoutRow[]): HTMLElement[] {
-  const w = weatherTable(air), rowv = (x: ReturnType<typeof weatherTable>['temp'][number]) => [x.label, x.n, x.hr, x.dist === null ? '-' : len(x.dist)]
+  const w = weatherTable(air), rowv = (x: ReturnType<typeof weatherTable>['temp'][number]) => [localizeTemp(x.label), x.n, x.hr, x.dist === null ? '-' : len(x.dist)]
   return [h('h3', {}, '기온대별'), table(['기온', '공중 타구', '홈런', '평균 비거리'], w.temp.map(rowv)),
     h('h3', {}, '바람별'), table(['바람', '공중 타구', '홈런', '평균 비거리'], w.wind.map(rowv)),
     h('p', { className: 'note' }, '발사각 8° 이상의 공중 타구만 셉니다. 평균 비거리는 표본이 5개 이상일 때만 보입니다. 바람은 중견수 방향 기준이며 ±0.3 이내를 무풍으로 봅니다. 더운 날과 순풍에 비거리가 늘지만 상대·구장이 섞여 있어 참고용입니다.')]

@@ -1,6 +1,6 @@
 /**
- * 화면 단위 설정: 미국식(피트·mph·달러)과 미터식(미터·km/h·원). 게임 안의 값은 늘 미국식으로 저장하고, 보여 줄 때만 바꾼다.
- * 저장된 소식 문장도 달러로 남고, 화면에 그릴 때 localizeMoney가 원으로 바꾼다.
+ * 화면 단위 설정: 미국식(피트·mph·달러·화씨)과 미터식(미터·km/h·원·섭씨). 게임 안의 값은 늘 미국식으로 저장하고, 보여 줄 때만 바꾼다.
+ * 저장된 소식·일정 문장도 달러·섭씨로 남고, 화면에 그릴 때 localize가 지금 단위로 바꾼다.
  */
 export type UnitSystem = 'us' | 'metric'
 let current: UnitSystem = 'us'
@@ -25,6 +25,15 @@ export const speedUnit = (): string => (current === 'metric' ? 'km/h' : 'mph')
 /** 속도(mph) → "95.0 mph" 또는 "152.9 km/h" */
 export const speed = (mph: number, digits = 1): string => `${fix(speedNum(mph), digits)} ${speedUnit()}`
 
+/** 기온(섭씨) → "72°F" 또는 "22°C" */
+export const temp = (c: number): string => (current === 'metric' ? `${Math.round(c)}°C` : `${Math.round(c * 9 / 5 + 32)}°F`)
+/** 문장 속 섭씨 기온("21°C", "11~20°C", "13℃")을 지금 단위로 바꾼다. 미터식이면 그대로 */
+export function localizeTemp(text: string): string {
+  if (current === 'metric') return text
+  const f = (c: string) => String(Math.round(Number(c) * 9 / 5 + 32))
+  return text.replace(/(-?\d+)(?:~(-?\d+))?(?:°C|℃)/g, (_, a: string, b?: string) => `${f(a)}${b ? `~${f(b)}` : ''}°F`)
+}
+
 /** 원 금액 문구: 1억 이상은 "10.9억 원", 그 밖은 "3,500만 원" */
 function won(krw: number): string {
   if (Math.abs(krw) >= 1e8) return `${+(krw / 1e8).toFixed(1)}억 원`
@@ -32,6 +41,9 @@ function won(krw: number): string {
 }
 /** 금액(천 달러) → "78만 달러" 또는 "10.9억 원" */
 export const money = (k: number): string => (current === 'metric' ? won(k * 1000 * KRW_PER_USD) : `${+(k / 10).toFixed(1)}만 달러`)
+
+/** 저장된 문장을 지금 단위로(금액·기온) */
+export const localize = (text: string): string => localizeTemp(localizeMoney(text))
 
 /** 문장 속 달러 금액("2,500만 달러", "1.2억 달러")을 지금 단위로 바꾼다. 미국식이면 그대로 */
 export function localizeMoney(text: string): string {
