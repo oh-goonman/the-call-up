@@ -45,6 +45,7 @@ export type MyPlayerInput = {
   name: string; position: Position; nationality: Nationality; age: number; heightCm: number; weightKg: number
   bats: 'L' | 'R' | 'S'; throws: 'L' | 'R'; batStyles: BatterStyles; pitchStyles: PitcherStyles | null
   pitches?: PitchType[]   // 투수의 구종(없으면 5축 기본 구성)
+  extraPositions?: FieldPosition[]   // 야수의 추가 포지션(최대 MY_EXTRA_MAX). 고를수록 숙련도를 나눈다
   armSlot?: ArmSlot       // 투수의 투구폼(없으면 스리쿼터)
   careerStyle?: CareerStyle
   aim?: Goal // 새 게임에서 고른 육성 지망
@@ -220,9 +221,15 @@ export function generatePlayer(rng: Rng, opts: { level: Level; position: Positio
 
 /** 내 선수는 고른 포지션만 익힌 채 시작한다. 지명타자는 수비 위치가 없다. */
 const MY_POS_SKILL = 80
-function mySkillFor(position: Position): Record<FieldPosition, number> | null {
+/** 추가 포지션을 고를 수 있는 수와, 고른 포지션 수(주 포지션 포함 1~3)별 숙련도 [주 포지션, 추가 포지션]. 추가 포지션도 출전 기준(70) 이상이다 */
+export const MY_EXTRA_MAX = 2
+export const MY_POS_SPLIT: Record<1 | 2 | 3, [number, number]> = { 1: [MY_POS_SKILL, 0], 2: [77, 72], 3: [75, 70] }
+/** 내 선수의 포지션 숙련도: 주 포지션과 추가 포지션에 나눠 준다(구종을 여럿 고르면 숙련도를 나누는 것과 같다). 지명타자는 수비 숙련도가 없다 */
+export function mySkillFor(position: Position, extras: FieldPosition[] = []): Record<FieldPosition, number> | null {
   if (position === 'P') return null
-  return Object.fromEntries(FIELD_POSITIONS.map(p => [p, p === position ? MY_POS_SKILL : 0])) as Record<FieldPosition, number>
+  const more = [...new Set(extras)].filter(p => p !== position).slice(0, MY_EXTRA_MAX)
+  const [main, extra] = MY_POS_SPLIT[(more.length + 1) as 1 | 2 | 3]
+  return Object.fromEntries(FIELD_POSITIONS.map(p => [p, p === position ? main : more.includes(p) ? extra : 0])) as Record<FieldPosition, number>
 }
 
 export function createMyPlayer(rng: Rng, input: MyPlayerInput, level: Level): Player {
@@ -244,7 +251,7 @@ export function createMyPlayer(rng: Rng, input: MyPlayerInput, level: Level): Pl
     body: { heightCm: input.heightCm, weightKg: input.weightKg }, bats: input.bats, throws: input.throws,
     batStyles: input.batStyles, pitchStyles: input.position === 'P' ? input.pitchStyles : null,
   })
-  if (input.position !== 'P') return { ...me, posSkill: mySkillFor(input.position) }
+  if (input.position !== 'P') return { ...me, posSkill: mySkillFor(input.position, input.extraPositions) }
   const s5 = input.pitchStyles!.s5 ?? 'fastball', pitches = input.pitches ?? DEFAULT_PITCHES[s5]
   const bad = repertoireProblem(pitches, s5)
   if (bad) throw new Error(bad)

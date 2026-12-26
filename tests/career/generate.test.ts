@@ -114,3 +114,16 @@ test('같은 레벨 선수끼리 종합 능력치 편차가 충분하다(재능�
   expect(sd).toBeGreaterThan(4.3); expect(sd).toBeLessThan(6.2)
   expect(m).toBeGreaterThan(50); expect(m).toBeLessThan(54)
 })
+
+test('내 야수는 추가 포지션을 최대 둘 고를 수 있고, 고를수록 숙련도를 나눈다(추가 포지션도 출전 기준 이상)', async () => {
+  const { MY_POS_SPLIT, mySkillFor } = await import('../../src/career/generate')
+  const { ELIGIBLE_SKILL } = await import('../../src/sim/types')
+  expect(mySkillFor('SS')!.SS).toBe(MY_POS_SPLIT[1][0])
+  const two = mySkillFor('SS', ['2B'])!
+  expect([two.SS, two['2B']]).toEqual(MY_POS_SPLIT[2]); expect(two.SS).toBeLessThan(mySkillFor('SS')!.SS)
+  const three = mySkillFor('SS', ['2B', '3B', 'CF'])! // 셋째는 버린다
+  expect([three.SS, three['2B'], three['3B'], three.CF]).toEqual([MY_POS_SPLIT[3][0], MY_POS_SPLIT[3][1], MY_POS_SPLIT[3][1], 0])
+  for (const k of [2, 3] as const) expect(MY_POS_SPLIT[k][1]).toBeGreaterThanOrEqual(ELIGIBLE_SKILL)
+  const dh = mySkillFor('DH', ['1B'])! // 지명타자는 추가 포지션만 수비 숙련도가 있다
+  expect(dh['1B']).toBe(MY_POS_SPLIT[2][1])
+})

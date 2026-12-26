@@ -6,11 +6,11 @@ import { entryFor } from '../../career/draft'
 import { createCareer } from '../../career/late-entry'
 import { entryOffers, type Offer } from '../../career/offers'
 import { MENTAL_STYLES } from '../../career/style'
-import { createMyPlayer, type MyPlayerInput } from '../../career/generate'
+import { createMyPlayer, FIELD_POSITIONS, MY_EXTRA_MAX, MY_POS_SPLIT, type MyPlayerInput } from '../../career/generate'
 import { MINOR_FA_SEASONS, POSITION_KO, POSTING_MEAN, POSTING_MIN_AGE, posKo } from '../../career/rules'
 import { myRng, startLevel, type CareerStyle } from '../../career/world'
 import { LEVEL_NAME_KO, CREATABLE_NATIONS, TEAMS, type Nationality, teamById } from '../../data/teams'
-import type { Position } from '../../sim/types'
+import type { FieldPosition, Position } from '../../sim/types'
 import { clearArchives, freeSlot, useSlot } from '../../save'
 import type { Ctx } from '../app'
 import { h, table } from '../dom'
@@ -84,6 +84,17 @@ export function renderCreate(ctx: Ctx): HTMLElement[] {
     return [h('h3', {}, '구종'), h('p', {}, `${REPERTOIRE_SIZE[s5][0]}~${REPERTOIRE_SIZE[s5][1]}개 · 패스트볼 계열 하나 이상${MAIN_FAMILY[s5] ? ` · 주무기(${FAMILY_KO[MAIN_FAMILY[s5]!]})` : ''}`),
       pitchWheel({ picked: picked(), s5, throws: i.throws, onToggle: t => set({ pitches: picked().includes(t) ? picked().filter(x => x !== t) : [...picked(), t] }) })]
   }
+  // 야수의 추가 포지션: 구종처럼 여럿 고를수록 숙련도를 나눈다(주 포지션 포함 최대 3개)
+  const extraPicker = () => {
+    const extras = (i.extraPositions ?? []).filter(x => x !== i.position), [main, extra] = MY_POS_SPLIT[(extras.length + 1) as 1 | 2 | 3]
+    const toggle = (x: FieldPosition) => set({ extraPositions: extras.includes(x) ? extras.filter(y => y !== x) : extras.length < MY_EXTRA_MAX ? [...extras, x] : extras })
+    return h('div', { className: 'field' }, h('span', {}, `추가 포지션(최대 ${MY_EXTRA_MAX}개)`),
+      h('div', {}, h('div', { className: 'tabs' }, ...FIELD_POSITIONS.filter(x => x !== i.position).map(x => h('button', { type: 'button', 'aria-pressed': String(extras.includes(x)),
+        disabled: !extras.includes(x) && extras.length >= MY_EXTRA_MAX, onclick: () => toggle(x) }, posKo(x)))),
+        h('p', { className: 'note' }, extras.length
+          ? `숙련도: ${i.position === 'DH' ? '' : `${posKo(i.position)} ${main} · `}${extras.map(x => `${posKo(x)} ${extra}`).join(' · ')} (여럿 고를수록 나눠 가집니다. 70 이상이면 그 자리에 나설 수 있습니다)`
+          : `숙련도: ${i.position === 'DH' ? '수비 포지션 없음' : `${posKo(i.position)} ${main}`}. 추가 포지션을 고르면 숙련도를 나눠 처음부터 여러 자리에 나설 수 있습니다.`)))
+  }
   const level = startLevel(i.age)
   const player = () => createMyPlayer(myRng(d.seed), { ...i, name: i.name.trim() || '이름' }, level)
   const entryLines = () => {
@@ -125,7 +136,8 @@ export function renderCreate(ctx: Ctx): HTMLElement[] {
     ]
     if (d.step === 1) return [h('div', { className: 'create-split' }, h('div', {}, ...[
       h('h3', {}, '포지션'),
-      select('포지션', POSITIONS.map(p => [p, posKo(p)]), i.position, v => set({ position: v as Position, aim: aimsFor(v as Position)[0] })),
+      select('포지션', POSITIONS.map(p => [p, posKo(p)]), i.position, v => set({ position: v as Position, aim: aimsFor(v as Position)[0], extraPositions: (i.extraPositions ?? []).filter(x => x !== v) })),
+      isP ? null : extraPicker(),
       select('타석', [['R', '우타'], ['L', '좌타'], ['S', '양타']], i.bats, v => set({ bats: v as 'L' | 'R' | 'S' })),
       select('투구', [['R', '우투'], ['L', '좌투']], i.throws, v => set({ throws: v as 'L' | 'R' })),
       isP ? field('투구폼', dropdown('투구폼', ARM_SLOTS.map(s => ({ value: s, label: ARM_KO[s], desc: ARM_DESC[s] })), i.armSlot ?? 'three', v => set({ armSlot: v as ArmSlot }))) : null,
@@ -136,7 +148,8 @@ export function renderCreate(ctx: Ctx): HTMLElement[] {
       const p = player()
       return [...entryLines(),
         table(['능력치', '값'], (isP ? Object.entries(p.pitch!) : Object.entries(p.bat)).map(([k, v]) => [ratingLabel(k as never), v])),
-        ...(isP ? [h('p', {}, `투구폼: ${ARM_KO[p.armSlot ?? 'three']}`), h('h3', {}, '구종'), table(['구종', '숙련도'], Object.entries(repertoireOf(p)).map(([t, v]) => [PITCH_INFO[t as PitchType].nameKo, v]))] : [])]
+        ...(isP ? [h('p', {}, `투구폼: ${ARM_KO[p.armSlot ?? 'three']}`), h('h3', {}, '구종'), table(['구종', '숙련도'], Object.entries(repertoireOf(p)).map(([t, v]) => [PITCH_INFO[t as PitchType].nameKo, v]))]
+          : [h('h3', {}, '포지션 숙련도'), table(['포지션', '숙련도'], FIELD_POSITIONS.filter(x => (p.posSkill?.[x] ?? 0) > 0).map(x => [posKo(x), p.posSkill![x]]))])]
     }
     return [
       h('h3', {}, '내 선수'),
