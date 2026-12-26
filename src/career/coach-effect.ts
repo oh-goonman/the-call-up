@@ -14,7 +14,7 @@ export const COACH_FX = {
   fatigueShift: { hard: 10, normal: 0, soft: -10 } as Record<Intensity, number>,      // 코치가 피로를 보는 기준 이동(의견)
 }
 
-/** 지도 방식별로 보너스를 받는 능력치: 분석은 선구안·컨택·제구·커맨드, 전문은 파워·구위·무브먼트, 고전은 수비·주력·송구·체력 */
+/** 지도 방식별로 보너스를 받는 능력치: 분석형은 선구안·컨택·제구·커맨드, 전문형은 파워·구위·무브먼트, 고전형은 수비·주력·송구·체력 */
 const MATCH: Record<Era, Rating[]> = {
   analytic: ['eye', 'contact', 'control', 'command'],
   specialist: ['power', 'stuff', 'movement'],
