@@ -1,4 +1,4 @@
-import { extraSkill, FIELD_POSITIONS, MY_EXTRA_MAX, MY_POS_SPLIT, posGroup } from '../career/generate'
+import { extraSkill, FIELD_POSITIONS, MY_EXTRA_MAX, MY_POS_SPLIT } from '../career/generate'
 import { posKo } from '../career/rules'
 import { ELIGIBLE_SKILL, type FieldPosition, type Position } from '../sim/types'
 import { svg } from './charts'
@@ -60,12 +60,7 @@ export function fieldPicker(o: { selected: Position[]; onChange: (next: Position
       style: `left:${SPOT[p].x - SPOT_W / 2}px;top:${SPOT[p].y - SPOT_H / 2}px;width:${SPOT_W}px;height:${SPOT_H}px`, onclick: () => { if (!blocked) o.onChange(togglePosition(sel, p)) },
     }, h('b', {}, SHORT[p]), isMain && sel.length > 1 ? h('small', {}, `주 ${skill ?? ''}`.trim()) : skill !== null && (on || !blocked) ? h('small', {}, String(skill)) : null)
   })
-  const group = main === 'P' || main === 'DH' ? null : posGroup(main as FieldPosition)
-  const note = pitcher ? '투수는 다른 포지션과 함께 고를 수 없습니다. 수비 위치를 누르면 야수로 바뀝니다.'
-    : main === 'DH' ? `지명타자는 수비 숙련도가 없습니다. 수비 위치를 ${MY_EXTRA_MAX}개까지 더 고르면 ${MY_POS_SPLIT[2][1]}(하나)·${MY_POS_SPLIT[3][1]}(둘)을 받습니다.`
-      : `처음 고른 자리가 주 포지션이고 ${MAX_POSITIONS}개까지 고를 수 있습니다. 여럿 고를수록 숙련도를 나누고, 주 포지션과 같은 묶음(${group === 'C' ? '포수' : group === 'IF' ? '내야' : '외야'})은 더, 다른 묶음은 덜 받아 출전 기준(${ELIGIBLE_SKILL}) 아래라 훈련으로 올려야 나설 수 있습니다. 숫자는 그 자리를 넣었을 때의 숙련도입니다.`
   return h('div', { className: 'field-box' },
     h('div', { className: 'field-head' }, h('b', {}, sel.map(posKo).join(' · '))),
-    h('div', { className: 'field-pick', style: `width:${W}px;height:${H}px` }, ground, ...spots),
-    h('p', { className: 'note' }, note))
+    h('div', { className: 'field-pick', style: `width:${W}px;height:${H}px` }, ground, ...spots))   // 설명은 선수 만들기 안내(create-guide)에 있다
 }

@@ -1,4 +1,5 @@
 import { pitchWheel } from '../pitch-wheel'
+import { createGuideBox } from '../create-guide'
 import { NATIONALITY_KO } from '../../data/teams'
 import { DEFAULT_PITCHES, FAMILY_KO, MAIN_FAMILY, PITCH_INFO, REPERTOIRE_SIZE, repertoireOf, repertoireProblem, type PitchType } from '../../sim/repertoire'
 import { BATTER_STYLES, choices, PITCHER_STYLES, type StyleEffect } from '../../sim/styles'
@@ -42,6 +43,8 @@ export function basicsError(input: MyPlayerInput): string | null {
   catch (e) { return e instanceof Error ? e.message : '입력을 확인하세요' }
 }
 let draft: Draft | null = null
+/** 선수 만들기 안내를 펼쳐 두는가. 새로 만들기를 시작할 때 다시 연다 */
+let guideOpen = true
 
 function fresh(): Draft {
   return { seed: seed(), step: 0, input: {
@@ -52,6 +55,7 @@ function fresh(): Draft {
 }
 
 export function renderCreate(ctx: Ctx): HTMLElement[] {
+  if (!draft) guideOpen = true // 새로 만들기를 시작하면 안내를 다시 연다
   const d = (draft ??= fresh())
   const i = d.input
   const isP = i.position === 'P'
@@ -175,12 +179,14 @@ export function renderCreate(ctx: Ctx): HTMLElement[] {
     if (made) { draft = null; ctx.go('day') } // 처리 중에는 go가 무시된다
   }
 
-  return [introNav(...STEPS.map((label, n) => navStep(`${n + 1}. ${label}`, n === d.step))), h('main', { className: `intro create${d.step === 1 && i.position === 'P' ? ' wide' : ''}` },
+  return [introNav(...STEPS.map((label, n) => navStep(`${n + 1}. ${label}`, n === d.step))), ...(guideOpen ? [createGuideBox(d.step, () => { guideOpen = false; ctx.refresh() })] : []),
+    h('main', { className: `intro create${d.step === 1 && i.position === 'P' ? ' wide' : ''}` },
     d.step === 0 ? h('h3', {}, '기본 정보') : d.step === 2 ? h('h3', {}, '능력치') : null,
     ...body(),
     h('div', { className: 'row' },
       d.step > 0 ? h('button', { onclick: () => go(d.step - 1) }, '이전') : null,
       d.step < STEPS.length - 1 ? h('button', { className: 'primary', onclick: next }, '다음')
         : h('button', { className: 'primary', onclick: start }, '이 선수로 시작'),
-      h('button', { onclick: () => { draft = null; ctx.go('start') } }, '취소')))]
+      h('button', { onclick: () => { draft = null; ctx.go('start') } }, '취소'),
+      guideOpen ? null : h('button', { onclick: () => { guideOpen = true; ctx.refresh() } }, '안내')))]
 }
