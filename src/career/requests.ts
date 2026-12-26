@@ -169,7 +169,9 @@ const DEFS: Record<RequestId, Def> = {
       if (!inSeason(w)) return '시즌 중에만 할 수 있습니다'
       const day = nextGameDay(w)
       if (w.me.usage?.b2b === absDay(w, day)) return '다음 경기는 이미 연투에 대비하고 있습니다'
-      if (penStreak(myStatus(w), day) >= ASK.b2b.max) return `이미 ${ASK.b2b.max}연투를 했습니다. 하루는 쉬어야 합니다`
+      const streak = penStreak(myStatus(w), day)
+      if (streak === 0) return '다음 경기 전날 던지지 않아 연투가 아닙니다' // 대비할 연투가 없다(이어 던진 일수가 0이면 효과도 없다)
+      if (streak >= ASK.b2b.max) return `이미 ${ASK.b2b.max}연투를 했습니다. 하루는 쉬어야 합니다`
       return null
     },
     decide(w) {
