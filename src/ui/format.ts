@@ -213,8 +213,8 @@ export function tweetOf(world: World, item: NewsItem): { name: string; handle: s
 
 /** 소식함의 NPC 표: 소속 팀 기준 5역할. 처음 보는 NPC는 이때 만들어진다. */
 export function formatNpcRows(world: World): { key: NpcRole; role: string; name: string; trust: number | null; opinion: string }[] {
-  // 기자의 신뢰도와 분석팀의 분석 활용도는 화면에 보이지 않는다(null)
-  return NPC_ORDER.map(r => { const n = npcOf(world, r); return { key: r, role: ROLE_KO[r], name: n.name, trust: r === 'media' || r === 'analyst' ? null : Math.round(n.trust), opinion: opinionOf(world, r) } })
+  // 기자·메디컬은 신뢰도가 없고 분석팀의 분석 활용도는 화면에 보이지 않는다(null)
+  return NPC_ORDER.map(r => { const n = npcOf(world, r); return { key: r, role: ROLE_KO[r], name: n.name, trust: r === 'media' || r === 'analyst' || r === 'medical' ? null : Math.round(n.trust), opinion: opinionOf(world, r) } })
 }
 
 /** 설정 입력의 문제(저장 전에 막는다). */

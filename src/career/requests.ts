@@ -272,8 +272,9 @@ const DEFS: Record<RequestId, Def> = {
       return null
     },
     decide(w) {
-      const sev = hurt(w)!.injury.spec.severity, t = T(w, 'medical')
-      return { p: clamp({ minor: 0.9, moderate: 0.6, major: 0.25 }[sev] + (t - 50) / 200, 0.05, 0.95), yes: sev === 'minor' ? 'safe' : 'trust', no: sev === 'major' || t >= 45 ? 'severe' : 'lowTrust' }
+      // 메디컬에는 신뢰도가 없다: 부상 정도만 본다
+      const sev = hurt(w)!.injury.spec.severity
+      return { p: { minor: 0.9, moderate: 0.6, major: 0.25 }[sev], yes: sev === 'minor' ? 'safe' : 'trust', no: 'severe' }
     },
     apply(w) { return rushReturn(w) ? `복귀가 앞당겨졌습니다. 남은 일수 ${hurt(w)!.injury.daysLeft}일` : null },
   },
@@ -292,7 +293,7 @@ const DEFS: Record<RequestId, Def> = {
   'med.program': {
     role: 'medical', label: '관리 프로그램을 받고 싶습니다', cool: ASK.program.cool as [number, number], penalty: ASK.program.penalty, applies: () => true,
     why(w) { return myStatus(w).injury ? '부상 중에는 할 수 없습니다' : null },
-    decide(w) { const t = T(w, 'medical'); return { p: clamp(0.8 + (t - 50) / 250, 0.3, 0.95), yes: myStatus(w).fatigue >= 60 ? 'tired' : 'ok', no: 'busy' } },
+    decide(w) { return { p: 0.8, yes: myStatus(w).fatigue >= 60 ? 'tired' : 'ok', no: 'busy' } },
     apply(w) {
       const { train, risk, days } = M.checkup
       addBoost(w, { rating: 'all', mult: train, until: absDay(w) + days })
@@ -351,7 +352,7 @@ export function ask(world: World, id: RequestId, arg?: Arg): AskResult {
   const label = arg ? d.options?.(world).find(o => o.arg === arg)?.label ?? d.label : d.label
   remember(world, d.role, `요청: ${label} → ${ok ? '수락' : '거절'}`)
   addNews(world, `${ROLE_KO[d.role]}에게 요청: ${label} → ${ok ? '수락' : '거절'}`)
-  return { id, role: d.role, label, ok, key: `${d.lines ?? id}.${ok ? 'yes' : 'no'}.${reason}`, effect: ok ? effect! : d.penalty ? `${ROLE_KO[d.role]} 신뢰 ${d.penalty}` : '', ...(op && (op.opinions.length || op.policy) && { opinions: opinionLine(op) + (opposed.length ? ` · 반대한 ${opposed.map(r => ROLE_KO[r]).join('·')} 신뢰 −1` : '') }) }
+  return { id, role: d.role, label, ok, key: `${d.lines ?? id}.${ok ? 'yes' : 'no'}.${reason}`, effect: ok ? effect! : d.penalty && d.role !== 'medical' ? `${ROLE_KO[d.role]} 신뢰 하락` : '', ...(op && (op.opinions.length || op.policy) && { opinions: opinionLine(op) + (opposed.length ? ` · 반대한 ${opposed.map(r => ROLE_KO[r]).join('·')} 신뢰 하락` : '') }) } // 신뢰도는 숫자로 보이지 않는다
 }
 
 /** 이 결과에 쓸 수 있는 대답 후보(따뜻한 말투부터) */
@@ -359,7 +360,7 @@ export const linesOf = (r: AskResult): string[] => REQUEST_LINES[r.key]
 
 /** LLM 없이 고른다: 신뢰가 높을수록 앞쪽(따뜻한 말투). 같은 날 같은 결과면 같은 문장 */
 export function ruleLine(world: World, r: AskResult): string {
-  const list = linesOf(r), t = npcOf(world, r.role).trust
+  const list = linesOf(r), t = r.role === 'medical' ? 50 : npcOf(world, r.role).trust // 메디컬은 신뢰도가 없어 늘 같은 말투 폭
   const jitter = (roll(world, `ask.line.${r.key}`, world.dayIndex) - 0.5) * 2
   return list[clamp(Math.round((1 - t / 100) * (list.length - 1) + jitter), 0, list.length - 1)]
 }

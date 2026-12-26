@@ -114,7 +114,7 @@ export function opinionsFor(world: World, duty: Duty, dir: Direction, arg?: stri
   const out: Opinion[] = []
   const push = (role: Staff, stake: '○' | '△', v: View | null) => {
     if (!v) return
-    out.push({ role, stake, stance: v.stance, text: v.text, shift: (role === 'analyst' ? ANALYST_W * analyticsWeight(world, world.me.teamId, world.players[world.me.playerId].position === 'P' ? 'pitching' : 'order') : OPINION_W * (stake === '○' ? 0.5 + npcOf(world, role).trust / 100 : 1)) * v.stance })
+    out.push({ role, stake, stance: v.stance, text: v.text, shift: (role === 'analyst' ? ANALYST_W * analyticsWeight(world, world.me.teamId, world.players[world.me.playerId].position === 'P' ? 'pitching' : 'order') : OPINION_W * (stake === '○' && role !== 'medical' ? 0.5 + npcOf(world, role).trust / 100 : 1)) * v.stance })
   }
   for (const role of STAFF) {
     const stake = stakeOf(duty, role)
