@@ -3,8 +3,6 @@ import { fromRole } from './news'
 import { absDay } from './form'
 import { fillPractice, switchPosition } from './positions'
 import { recoveryMult, WEAR, wearOf } from './wear'
-import { easeSlump } from './streak'
-import { mentalOf } from './style'
 import { FIELD_POSITIONS } from './generate'
 import { ELIGIBLE_SKILL, type FieldPosition, type Player } from '../sim/types'
 import { pruneLearning } from './pitch-offer'
@@ -123,7 +121,7 @@ export function applyAction(world: World, a: MyAction): void {
     st.exp[k] = (st.exp[k] ?? 0) + v * Math.max(1, ...mults.filter(m => m >= 1)) * Math.min(1, ...mults) * trainMult(world, k)   // 코치 성향 보너스
   }
   for (const b of used) if (b.uses !== undefined) b.uses--
-  if (a.kind === 'rest') easeSlump(st, mentalOf(world, p.id).rest) // 부진 중의 휴식은 감을 더 빨리 돌려놓는다
+  if (a.kind === 'rest') st.restDay = world.dayIndex // 부진 중의 휴식은 그날 경기에 빠졌을 때만 감을 돌려놓는다(하루를 마칠 때 본다)
   if (world.me.boosts) world.me.boosts = world.me.boosts.filter(b => b.uses !== 0)
   st.fatigue = clamp(st.fatigue + (fatigue < 0 ? fatigue * recoveryMult(st) : fatigue), 0, 100)   // 휴식도 누적 피로가 높으면 덜 풀린다
 

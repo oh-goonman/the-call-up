@@ -37,17 +37,14 @@ test('감의 폭: 꾸준형 ×0.6, 기복형 ×1.4, 회복형은 오를 때만 �
   expect(cold('streaky')).toBeCloseTo(cold() * 1.4, 6); expect(cold('steady')).toBeCloseTo(cold() * 0.6, 6); expect(cold('rebound')).toBeCloseTo(cold(), 6)
 })
 
-test('회복형: 슬럼프가 하루 지나면 더 많이 식고, 휴식하면 두 번 쉰 만큼 풀린다', () => {
+test('회복형: 슬럼프가 하루 지나면 더 많이 식고, 휴식하면 1.5번 쉰 만큼 풀린다', () => {
   // 까닭 없는 감(운)이 끼지 않는 날을 찾아 견준다
   const day = (s: CareerStyle | undefined, d: number) => { const w = styled(s); w.dayIndex = d; myStatus(w).form = -4; tickForm(w); return myStatus(w).form ?? 0 }
   let d = 0
-  while (Math.abs(day(undefined, d) - -4 * FORM.keep.bat) > 1e-9) d++
-  expect(day('rebound', d)).toBeCloseTo(-4 * FORM.keep.bat ** 1.5, 6)
+  while (Math.abs(day(undefined, d) - -4 * FORM.keepSlump.bat) > 1e-9) d++
+  expect(day('rebound', d)).toBeCloseTo(-4 * FORM.keepSlump.bat ** 1.5, 6)
   const rest = (power: number) => { const w = styled(); myStatus(w).form = -4; easeSlump(myStatus(w), power); return myStatus(w).form! }
   expect(rest(1)).toBeCloseTo(-4 * FORM.rest, 6); expect(rest(2)).toBeCloseTo(-4 * FORM.rest ** 2, 6)
-  // 훈련에서 쉴 때 회복형의 멘탈이 쓰인다
-  const w = styled('rebound'); myStatus(w).form = -4; applyAction(w, { kind: 'rest' })
-  expect(myStatus(w).form).toBeCloseTo(-4 * FORM.rest ** 2, 6)
 })
 
 test('생성 때 고른 멘탈이 저장된다', () => {

@@ -225,7 +225,8 @@ export const LEVEL_STAT_DISCOUNT = 0.5
 
 /** 감독·코치·기자 대화의 발생 조건과 효과 */
 /** 부진 진단 대화의 조치 효과(자신감·부담감은 −5~5 척도) */
-export const SLUMP_FX = { talk: 1.5, train: 0.7, relax: 2.5, own: 0.8, trust: 1.0, check: 0.5, accept: 0.5 } as const
+/** 부진 진단 대화의 효과. 자신감 쪽(talk·train·trust·check·accept)은 mend 동안 부진이 식는 지수에 더하는 값(신뢰 50 기준), 부담감 쪽(relax·own)은 calm 동안 목표 부담감에서 빼는 값 */
+export const SLUMP_FX = { talk: 1.5, train: 0.7, relax: 2, own: 0.8, trust: 1.0, check: 0.5, accept: 0.5, days: 7 } as const
 
 export const TALK = {
   complain: { recheck: 7, managerTrust: -1, managerGap: 30 },   // 프런트 통보에 이의 제기: 7일 뒤 재점검, 감독 신뢰 -1(30일에 한 번)
@@ -353,10 +354,12 @@ export const MINOR_STARTER = 0.88 // 마이너 선발의 투구 수 상한 배�
 export const FORM = {
   max: 5, minSample: 40,              // 평소 성적을 알 만큼의 타석·상대 타자
   show: 2,                            // 이만큼은 쌓여야 흐름으로 본다(작은 오르내림은 보통)
-  keep: { bat: 0.94, sp: 0.96, rp: 0.95 }, // 하루에 남는 비율
+  keep: { bat: 0.94, sp: 0.96, rp: 0.95 }, // 하루에 남는 비율(호조)
+  keepSlump: { bat: 0.955, sp: 0.97, rp: 0.963 }, // 부진일 때 하루에 남는 비율: 부진은 저절로는 천천히 식고, 좋은 경기로 벗어난다
   gain: { bat: 0.375, sp: 0.275, rp: 0.495 }, // 경기 하나로는 칩이 거의 바뀌지 않는 크기
   tired: 50,                          // 이 피로부터는 감이 절반만 올라온다
-  rest: 0.75,                         // 부진 중 휴식 한 번에 남는 비율
+  rest: 0.88,                         // 부진 중 휴식 한 번에 남는 비율(경기에 빠진 날만)
+  mend: 7,                            // 부진 진단 대화의 효과가 이어지는 날 수: 그동안 부진이 더 빨리 식는다
   luck: { p: 0.02, size: 3 },         // 까닭 없이 오거나 빠지는 감
 } as const
 

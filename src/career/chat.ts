@@ -71,6 +71,13 @@ const press = (humble: string, confident: string, team: string, effect: Record<'
   },
 })
 
+/** 들어준 사람의 신뢰가 효과를 키운다: 신뢰 0이면 절반, 50이면 그대로, 100이면 1.5배 */
+const heard = (w: World, role: NpcRole) => 0.5 + npcOf(w, role).trust / 100
+/** 부진 진단 대화(자신감): 며칠 동안 부진이 더 빨리 식는다 */
+const mend = (w: World, role: NpcRole, power: number) => { myStatus(w).mend = { year: w.year, until: w.dayIndex + SLUMP_FX.days - 1, power: power * heard(w, role) } }
+/** 부진 진단 대화(부담감): 며칠 동안 목표 부담감이 낮아지고 빨리 내려간다 */
+const calm = (w: World, amount: number) => { myStatus(w).calm = { year: w.year, until: w.dayIndex + SLUMP_FX.days - 1, amount: amount * heard(w, 'manager') } }
+
 export const TOPICS: Record<TopicId, Topic> = {
   'debut.hello': press('아직 모든 것이 새롭습니다. 하나씩 배우겠습니다.', '준비는 끝났습니다. 빨리 보여 드리고 싶습니다.', '좋은 동료들과 함께하게 돼 기쁩니다.',
     { humble: { pop: 1, manager: 1 }, confident: { pop: 3, manager: -1 }, team: { manager: 1, front: 1 } }),
@@ -143,38 +150,36 @@ export const TOPICS: Record<TopicId, Topic> = {
       else { addUsage(w, { sit: [nextGame(w)] }); tire(w, N.restFatigue) }
     },
   },
+  // ---- 부진 진단의 효과는 바로 오르지 않고 며칠에 걸쳐 난다(mend·calm). 들어준 사람의 신뢰가 높을수록 크다 ----
   'slump.confidence': {
     role: 'coach', title: '부진 진단', light: true, cool: null,
     options: opts(['talk', '면담으로 생각을 정리하겠습니다. 무엇이 잘못됐는지 같이 짚어 주십시오.', true], ['train', '훈련으로 감을 되찾겠습니다. 더 해 보겠습니다.']),
     apply(w, _, id) {
-      const st = myStatus(w)
-      if (id === 'talk') { st.form = Math.min(0, (st.form ?? 0) + SLUMP_FX.talk); adjustTrust(w, 'coach', N.accept) }
-      else { st.form = Math.min(0, (st.form ?? 0) + SLUMP_FX.train); boost(w, 'all') }
+      if (id === 'talk') { mend(w, 'coach', SLUMP_FX.talk); adjustTrust(w, 'coach', N.accept) }
+      else { mend(w, 'coach', SLUMP_FX.train); boost(w, 'all') }
     },
   },
   'slump.pressure': {
     role: 'manager', title: '부진 진단', light: true, cool: null,
     options: opts(['relax', '부담을 덜 수 있게 자리를 조정해 주십시오.'], ['own', '맡겨 주십시오. 이겨 내 보이겠습니다.', true]),
     apply(w, _, id) {
-      const st = myStatus(w)
-      if (id === 'relax') { st.press = (st.press ?? 0) - SLUMP_FX.relax; demote(w) }
-      else { st.press = (st.press ?? 0) - SLUMP_FX.own; adjustTrust(w, 'manager', N.accept) }
+      if (id === 'relax') { calm(w, SLUMP_FX.relax); demote(w) }
+      else { calm(w, SLUMP_FX.own); adjustTrust(w, 'manager', N.accept) }
     },
   },
   'slump.luck': {
     role: 'coach', title: '부진 진단', light: true, cool: null,
     options: opts(['trust', '결과는 곧 따라올 겁니다. 하던 대로 가겠습니다.', true], ['check', '타구 질을 점검하는 훈련을 더 하겠습니다.']),
     apply(w, _, id) {
-      const st = myStatus(w)
-      if (id === 'trust') st.form = Math.min(0, (st.form ?? 0) + SLUMP_FX.trust)
-      else { st.form = Math.min(0, (st.form ?? 0) + SLUMP_FX.check); boost(w, 'all') }
+      if (id === 'trust') mend(w, 'coach', SLUMP_FX.trust)
+      else { mend(w, 'coach', SLUMP_FX.check); boost(w, 'all') }
     },
   },
   'slump.tactic': {
     role: 'manager', title: '부진 진단', light: true, cool: null,
     options: opts(['restore', '원래 자리로 돌려 주십시오. 익숙한 자리에서 해야 합니다.'], ['accept', '맡은 자리에서 해내겠습니다.', true]),
     apply(w, _, id) {
-      if (id === 'accept') { myStatus(w).form = Math.min(0, (myStatus(w).form ?? 0) + SLUMP_FX.accept); adjustTrust(w, 'manager', N.accept); return }
+      if (id === 'accept') { mend(w, 'manager', SLUMP_FX.accept); adjustTrust(w, 'manager', N.accept); return }
       if (!trustHigh(w, 'manager')) { adjustTrust(w, 'manager', N.refused); return }
       if (w.me.usage) { delete w.me.usage.order; delete w.me.usage.bullpen }
     },

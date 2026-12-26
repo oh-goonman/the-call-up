@@ -75,10 +75,12 @@ test('타자는 컨택·파워·선구만, 투수는 구속·구위·무브먼�
   // 컨디션은 전부에, 흐름은 그 위에
   expect(withForm(hitter, { [hitter.id]: 1 }, { [hitter.id]: 4 }).bat.speed).toBe(Math.min(99, hitter.bat.speed + 1))
 })
-test('부진 중에 쉬면 더 빨리 돌아오고, 호조는 그대로다', () => {
+test('휴식 훈련은 고른 순간 감을 바꾸지 않고, 그날을 표시만 한다(경기에 빠졌는지는 하루 끝에 본다)', () => {
   const w = newWorld(1), st = w.status[w.me.playerId]
-  st.form = -4; applyAction(w, { kind: 'rest' }); expect(st.form).toBe(-4 * FORM.rest)
-  st.form = 4; applyAction(w, { kind: 'rest' }); expect(st.form).toBe(4)
+  st.form = -4; applyAction(w, { kind: 'rest' }); expect(st.form).toBe(-4); expect(st.restDay).toBe(w.dayIndex)
+})
+test('부진은 호조보다 천천히 식는다', () => {
+  expect(FORM.keepSlump.bat).toBeGreaterThan(FORM.keep.bat); expect(FORM.keepSlump.sp).toBeGreaterThan(FORM.keep.sp); expect(FORM.keepSlump.rp).toBeGreaterThan(FORM.keep.rp)
 })
 test('하루를 진행하면 경기 결과로 흐름이 생긴다', async () => {
   const w = newWorld(2)

@@ -12,7 +12,7 @@ export const BIG_GAME_BOOST = 3
 export const MENTAL_STYLES: Record<CareerStyle, { nameKo: string; originalKo: string; descKo: string } & Partial<MentalMods>> = {
   steady: { nameKo: '꾸준형', descKo: '감이 크게 오르내리지 않습니다', originalKo: '자신감의 변동↓ · 잘 풀릴 때도 덜 오름 · 부담감↓', gain: 0.6, press: 0.8 },
   streaky: { nameKo: '기복형', descKo: '잘 풀리면 크게 오르고, 안 풀리면 깊이 처집니다', originalKo: '자신감의 변동↑ · 슬럼프도 깊음 · 부담감↑', gain: 1.4, press: 1.3 },
-  rebound: { nameKo: '회복형', descKo: '슬럼프에서 빨리 털고 일어납니다', originalKo: '슬럼프 회복↑ · 잘 풀릴 때 덜 오름 · 부담감이 빨리 풀림', gainUp: 0.9, slump: 1.5, rest: 2, pressRate: 1.6 },
+  rebound: { nameKo: '회복형', descKo: '슬럼프에서 빨리 털고 일어납니다', originalKo: '슬럼프 회복↑ · 잘 풀릴 때 덜 오름 · 부담감이 빨리 풀림', gainUp: 0.9, slump: 1.5, rest: 1.5, pressRate: 1.6 },
   bigGame: { nameKo: '큰경기형', descKo: '중요한 순간일수록 집중력이 날카로워집니다', originalKo: '포스트시즌·순위 경쟁·개막전·홈 최종전·국가대표전에서 능력치 +3 · 평소 잘 풀릴 때 덜 오름', gainUp: 0.9, bigGame: true },
 }
 

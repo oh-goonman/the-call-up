@@ -25,7 +25,7 @@ import { clearIL, expandRosters, processIL, settleSeason, shrinkRosters } from '
 import { fromRole, noteInto, postIl, postMoves, postSeasonResult, snapMlb, type Note } from './news'
 import { runGmCheck } from './gm-ai'
 import { growWeek } from './growth'
-import { tickForm } from './streak'
+import { easeSlump, tickForm } from './streak'
 import { tickPressure } from './pressure'
 import { slumpTalks } from './slump'
 import { settleWaivers } from './waivers'
@@ -50,7 +50,7 @@ import { reviewManagers } from './manager-review'
 import { moveOf } from './front-move'
 import { AGENT_EXTEND_DAY, CBT_HARD_OVER_K, DRAFT_LOTTERY_PICKS, CBT_THRESHOLD_K, GM_INTERVAL_DAYS, IL_LONG_DAYS, POSITION_KO, SEPTEMBER } from './rules'
 import { dateOfDay, weatherFor, type ScheduledGame } from './schedule'
-import { addPopularity } from './style'
+import { addPopularity, mentalOf } from './style'
 import { applyAction, autoRest, pruneEffects, validateAction } from './training'
 import { milestones } from './milestones'
 import { addNews, clubKey, myRatings, statOf, type ClubKey, type MyAction, type Phase, type World, newsDay } from './world'
@@ -429,11 +429,21 @@ async function secondHalf(world: World, decisions: Decisions, o: StepOpts): Prom
 type DayCtx = { report: DayReport | null; events: CareerEvent[]; note: Note; postNews: (text: string) => void; free: boolean; hadInjury: boolean
   startClub: ClubKey; rosterBefore: ReturnType<typeof snapMlb>; halfTime: boolean; allStar: MyGameReport | null }
 
+/** 휴식을 고른 날 경기에 빠졌으면(경기가 없는 날 포함) 부진이 풀린다. 뛰면서 휴식 훈련만 고른 날은 효과가 없다. 포스트시즌은 따지지 않는다 */
+export function restEase(world: World, report: DayReport | null): void {
+  const st = world.status[world.me.playerId]
+  if (st.restDay === undefined) return
+  const sat = report !== null && report.dayIndex === st.restDay && ![report.myGame, report.myGame2].some(g => g?.played)
+  delete st.restDay
+  if (sat) easeSlump(st, mentalOf(world, world.me.playerId).rest)
+}
+
 /** 경기를 다 치른 뒤의 하루: 몸 상태, 명단 이동, 미디어·프런트, 면담 */
 async function dayAfter(world: World, decisions: Decisions, o: StepOpts, c: DayCtx): Promise<StepResult> {
   const { report, events, note, postNews, free, hadInjury, startClub, rosterBefore, halfTime, allStar } = c
   const me = world.me, status = () => world.status[me.playerId]
   await bodyCheck(world, decisions, hadInjury, note, events)
+  restEase(world, report)
   const il = processIL(world) // 포스트시즌에도 다 나은 선수가 복귀하도록 비시즌 전까지 매일
   postIl(world, il)
   if (il.placed.includes(me.playerId)) {

@@ -65,6 +65,9 @@ export type PlayerStatus = {
   adaptDays: number                        // 스타일 변경 적응 남은 일수
   press?: number   // 부담감(−5~5, 0은 지운다). 승부처에서만 능력치에서 깎인다. 메이저 구단 선수와 내 선수만 계산한다
   form?: number   // 자신감(−5~5, 0은 지운다). 타격감·투구감을 이어받은 값이고 능력치에 그대로 더해진다
+  mend?: { year: number; until: number; power: number } // 부진 진단 대화의 효과(내 선수): until(dayIndex)까지 부진이 식는 지수에 power를 더한다
+  calm?: { year: number; until: number; amount: number } // 부담을 덜어 준 효과(내 선수): until까지 목표 부담감에서 amount를 빼고 빨리 내려간다
+  restDay?: number // 휴식 훈련을 고른 날(dayIndex). 그날 경기에 빠졌으면 하루를 마칠 때 부진이 풀린다
   returnDay?: number   // 부상에서 돌아온 날(absDay): 복귀 직후 며칠은 감독이 하위 타선에 둔다
   mlbSeasons: number
   mlbAb?: number; mlbOuts?: number             // 지난 시즌까지의 통산 MLB 타수·아웃(신인 자격)

@@ -45,8 +45,11 @@ export function tickForm(world: World): void {
     const starters = new Set(rotationOf(world, ids).map(p => p.id))
     for (const id of ids) {
       const st = world.status[id]
-      const keep = FORM.keep[world.players[id].position !== 'P' ? 'bat' : starters.has(id) ? 'sp' : 'rp']
-      let form = (st.form ?? 0) * ((st.form ?? 0) < 0 ? keep ** mentalOf(world, id).slump : keep)
+      const kind = world.players[id].position !== 'P' ? 'bat' : starters.has(id) ? 'sp' : 'rp'
+      // 부진은 호조보다 천천히 식는다. 부진 진단 대화를 한 뒤 며칠은 더 빨리 식는다(내 선수)
+      const mend = st.mend && st.mend.year === world.year && st.mend.until >= world.dayIndex ? st.mend.power : 0
+      if (st.mend && !mend) delete st.mend
+      let form = (st.form ?? 0) * ((st.form ?? 0) < 0 ? FORM.keepSlump[kind] ** (mentalOf(world, id).slump + mend) : FORM.keep[kind])
       // 난수는 늘 같은 수만큼 뽑는다. 올 시즌 한 경기도 안 뛴 선수에게는 감이 오지도 빠지지도 않는다(0경기인데 부진으로 뜨지 않게)
       if (rng.next() < FORM.luck.p) { const d = rng.next() < 0.5 ? FORM.luck.size : -FORM.luck.size; if (world.stats[id]?.g) form = clamp(form + d) }
       if (Math.abs(form) < 0.1) delete st.form

@@ -8,7 +8,8 @@ import type { World } from './world'
  */
 export const PRESS = {
   max: 5,
-  rate: 0.15,                 // 하루에 목표 쪽으로 가는 비율
+  rate: 0.15,                 // 하루에 목표 쪽으로 올라가는 비율
+  rateDown: 0.07,             // 내려갈 때의 비율: 한 번 쌓인 부담은 원인이 사라져도 천천히 풀린다(부담을 덜어 준 동안은 rate)
   postseason: 2.5, contend: 1, contendLate: 1.5, lateDay: 110, skid: 0.8, finalYear: 1, rookie: 0.7, opener: 1.5, vet: -0.7, slump: 0.25,
   rookieAb: 130, rookieOuts: 150,
 } as const
@@ -49,8 +50,11 @@ export function tickPressure(world: World): void {
       if (!mlb && !mine) continue
       const st = world.status[id]
       const m = mentalOf(world, id)
-      const target = targetOf(world, id, level, ctx)
-      const next = (st.press ?? 0) + (target - (st.press ?? 0)) * Math.min(1, PRESS.rate * (m.pressRate ?? 1))
+      const calm = st.calm && st.calm.year === world.year && st.calm.until >= world.dayIndex ? st.calm.amount : 0
+      if (st.calm && !calm) delete st.calm
+      const target = clamp(targetOf(world, id, level, ctx) - calm), cur = st.press ?? 0
+      const rate = target > cur || calm ? PRESS.rate : PRESS.rateDown
+      const next = cur + (target - cur) * Math.min(1, rate * (m.pressRate ?? 1))
       if (Math.abs(next) < 0.1) delete st.press
       else st.press = next
     }
