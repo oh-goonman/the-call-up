@@ -1,5 +1,6 @@
 import { clubKey, type World } from '../../src/career/world'
-import { playDay, playScheduledGame, endOfDay } from '../../src/career/day'
+import { playDay, playFirst, playSecond, playScheduledGame, endOfDay } from '../../src/career/day'
+import { fromJson, toJson } from '../../src/save'
 import { buildSide, managerOptions, snapshotSide } from '../../src/career/lineup'
 import { GAMES_PER_LEVEL } from '../../src/career/rules'
 import { TEAMS } from '../../src/data/teams'
@@ -66,6 +67,36 @@ test('playDay는 mySide의 선발과 타순으로 내 팀의 첫 경기만 치�
   expect(report.myGame!.played).toBe(true)
   expect(w.stats[other].gs).toBe(1)
   expect(w.stats[playerId].gs).toBe(1) // 두 번째 경기는 평소대로(피로한 내 선수는 선발 제외)
+})
+
+test('더블헤더: playFirst는 내 2차전 앞에서 멈추고, 저장했다 이어 치러도 한 번에 치른 날과 같다', () => {
+  for (const level of ['A', 'MLB'] as const) { // MLB는 더블헤더 추가 인원이 붙는다
+    const dh = (w: World) => {
+      w.me.level = level
+      if (!w.clubs[clubKey(w.me.teamId, level)].includes(w.me.playerId)) for (const l of ['ROK', 'A', 'A+', 'AA', 'AAA', 'MLB'] as const) {
+        const k = clubKey(w.me.teamId, l); w.clubs[k] = w.clubs[k].filter(id => id !== w.me.playerId)
+      }
+      if (!w.clubs[clubKey(w.me.teamId, level)].includes(w.me.playerId)) w.clubs[clubKey(w.me.teamId, level)].push(w.me.playerId)
+      w.makeups[0] = [{ level, home: w.me.teamId, away: w.me.teamId === 'SF' ? 'LAD' : 'SF' }]
+      return w
+    }
+    const a = dh(newWorld(1)), b = dh(newWorld(1))
+    const whole = playDay(a)
+    const first = playFirst(b)
+    expect(b.midday).toBeDefined(); expect(b.dayIndex).toBe(0)
+    expect(first.myGame).toEqual(whole.myGame); expect(first.myGame2).toBeUndefined()
+    const mine = b.standings[clubKey(b.me.teamId, level)]
+    expect(mine.w + mine.l).toBe(1) // 2차전은 아직이다
+    const loaded = fromJson(toJson(b)); if (!loaded.ok) throw new Error('load')
+    const c = loaded.world
+    const rest = playSecond(c)
+    expect(c.midday).toBeUndefined(); expect(c.dayIndex).toBe(1)
+    expect(rest.myGame2).toEqual(whole.myGame2)
+    // 저장 왕복은 상태 표기를 다듬으므로 한 번에 치른 쪽도 왕복해 견준다
+    const same = fromJson(toJson(a)); if (!same.ok) throw new Error('load')
+    const pick = (w: World) => JSON.stringify([w.stats, w.standings, w.status, w.clubs, w.makeups, w.rngState, w.me])
+    expect(pick(c)).toBe(pick(same.world))
+  }
 })
 
 test('mySide의 선수가 경기 레벨의 클럽에 없으면 쓰지 않는다', () => {

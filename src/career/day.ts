@@ -284,75 +284,135 @@ export function pastRainouts(world: World, level: Level, before: number): { make
   return { makeups }
 }
 
-/** 메이저 더블헤더 날(8월까지): 40인 명단의 AAA 선수 한 명을 하루만 올린다. 되돌리는 함수를 돌려준다.
+/** 메이저 더블헤더 날(8월까지): 40인 명단의 AAA 선수 한 명을 하루만 올린다. 되돌리는 함수와 올린 선수(팀 → id)를 돌려준다.
+ *  picked를 주면 다시 고르지 않고 그 선수를 올린다(더블헤더 2차전: 1차전 등판으로 고르는 순서가 바뀌면 안 된다).
  *  shortcut: 내 선수는 올리지 않는다(하루짜리 콜업의 화면·통보가 필요해지면 다룬다) */
-function addExtraMen(world: World, day: number, games: ScheduledGame[]): () => void {
+function addExtraMen(world: World, day: number, games: ScheduledGame[], picked?: Record<string, string>): { back: () => void; picked: Record<string, string> } {
+  const out: Record<string, string> = {}
   const month = world.schedule[day]?.month
-  if (month === undefined || month >= SEPTEMBER) return () => {}
+  if (!picked && (month === undefined || month >= SEPTEMBER)) return { back: () => {}, picked: out }
   const count: Record<string, number> = {}
   for (const g of games) if (g.level === 'MLB') for (const t of [g.home, g.away]) count[t] = (count[t] ?? 0) + 1
   const saved: [ClubKey, string[]][] = []
-  for (const team of Object.keys(count).filter(t => count[t] > 1)) {
+  for (const team of picked ? Object.keys(picked) : Object.keys(count).filter(t => count[t] > 1)) {
     const mlb = clubKey(team, 'MLB'), aaa = clubKey(team, 'AAA'), forty = new Set(world.forty[team])
     const ready = (id: string) => world.status[id].availableFromDay <= day
-    const extra = world.clubs[aaa]
+    const extra = picked ? world.clubs[aaa].find(id => id === picked[team]) : world.clubs[aaa]
       .filter(id => id !== world.me.playerId && forty.has(id) && !world.status[id].injury && world.status[id].il === null && !world.status[id].rehab)
       .sort((a, b) => Number(world.players[b].position === 'P') - Number(world.players[a].position === 'P') || Number(ready(b)) - Number(ready(a)) || merit(world, b,
         'MLB') - merit(world, a, 'MLB'))[0]
     if (!extra) continue
+    out[team] = extra
     saved.push([mlb, world.clubs[mlb]], [aaa, world.clubs[aaa]])
     world.clubs[mlb] = [...world.clubs[mlb], extra]
     world.clubs[aaa] = world.clubs[aaa].filter(id => id !== extra)
   }
-  return () => { for (const [key, ids] of saved) world.clubs[key] = ids }
+  return { back: () => { for (const [key, ids] of saved.reverse()) world.clubs[key] = ids }, picked: out }
 }
 
-export function playDay(world: World, o: { call?: ManagerCall; mySide?: SideSnapshot; mySide2?: SideSnapshot } = {}): DayReport {
-  const day = world.dayIndex
-  const entry = world.schedule[day]
-  const me = world.me
-  const hadInjury = world.status[me.playerId]?.injury != null
-  const report: DayReport = { dayIndex: day, games: 0, postponed: 0, myGame: null, myInjury: null, myRecovered: false }
-  const played = new Set<string>()
-  const mine = (g: ScheduledGame) => !me.freeAgent && g.level === me.level && (g.home === me.teamId || g.away === me.teamId)
+type PlayOpts = { call?: ManagerCall; mySide?: SideSnapshot; mySide2?: SideSnapshot }
+/** 그날 치를(또는 비로 밀릴) 경기를 치르는 순서대로. 순연·이어하기 경기가 먼저다 */
+type Step = { g: ScheduledGame; makeup: boolean; weather?: Weather }
+const rained = (s: Step) => !s.makeup && !!s.weather?.rain
+/** 하루를 치르는 동안의 상태 */
+type DayRun = { day: number; o: PlayOpts; report: DayReport; played: Set<string>; twice: Record<string, number>; nth: number; hurt: boolean; sendBack: () => void; rehabBack: () => void }
 
-  let nth = 0 // 내 팀의 몇 번째 경기인지: 아침에 정한 라인업을 순서대로 쓴다
-  const pair = (g: ScheduledGame) => `${g.level}:${[g.home, g.away].sort().join()}`
+/**
+ * 더블헤더 1차전을 치르고 멈춘 하루(저장된다). 2차전부터 이어서 치른다.
+ * 그날 경기는 늘 같은 순서로 치르고 내 2차전 바로 앞에서만 멈추므로, 멈췄다 이어 치러도 한 번에 치른 하루와 같다.
+ * 멈춘 동안 추가 인원·재활 선수는 제자리에 돌려 두고(extra로 같은 선수를 다시 올린다) played는 그날 뛴 선수다.
+ */
+export type Midday = { day: number; next: number; extra: Record<string, string>; played: string[]; hurt: boolean; wasHurt?: boolean; report: DayReport }
+
+const pairOf = (g: ScheduledGame) => `${g.level}:${[g.home, g.away].sort().join()}`
+const isMine = (world: World, g: ScheduledGame) => !world.me.freeAgent && g.level === world.me.level && (g.home === world.me.teamId || g.away === world.me.teamId)
+
+function stepsOf(world: World, day: number, makeups: ScheduledGame[]): Step[] {
+  const today = (world.schedule[day]?.games ?? []).map(g => ({ g, makeup: false, weather: weatherFor(world.seed, world.year, day, g, false, world.calendar) }))
+  return [...makeups.map(g => ({ g, makeup: true })), ...today]
+}
+
+function twiceOf(steps: Step[]): Record<string, number> {
   const twice: Record<string, number> = {}
-  const run = (g: ScheduledGame, makeup: boolean, series?: MinorSeries) => {
-    const innings = g.level !== 'MLB' && twice[pair(g)] > 1 ? MINOR_DOUBLEHEADER_INNINGS : undefined
-    // 경기 중 비는 처음 치르는 날에만. 이어서 치를 날이 있어야 멈춘다
-    const stop = world.calendar && !makeup && !series ? stopInning(world.seed, world.year, day, g) : null
-    const to = stop === null ? null : makeupDayFor(world, day, g)
-    const my = mine(g) ? ++nth : 0
-    const out = playScheduledGame(world, g, day, { makeup, postseason: !!series, call: my ? o.call : undefined, mySide: my === 1 ? o.mySide : undefined,
-      planned: my === 2 ? o.mySide2 : undefined, innings, stopAfter: to === null ? undefined : stop! })
-    if (!out) return
-    report.games++
-    for (const id of appeared(out.result)) played.add(id)
-    if (series) recordMinor(world, series, out.result.homeRuns > out.result.awayRuns)
-    if (out.result.halted === 'suspended') {
-      const r = out.result
-      ;(world.makeups[to!] ??= []).push({ ...g, from: day, resume: { inning: r.innings, home: r.homeRuns, away: r.awayRuns, winner: r.winnerId, loser: r.loserId,
-        innings: innings ?? 9, appeared: [...appeared(r)] } })
-    }
-    if (mine(g)) {
-      const r = out.result
-      const game: MyGameReport = {
-        level: g.level, home: g.home, away: g.away, homeRuns: r.homeRuns, awayRuns: r.awayRuns, innings: r.innings, weather: out.weather,
-        postponed: false, played: me.playerId in r.batting || me.playerId in r.pitching,
-        bat: r.batting[me.playerId] ?? null, pitch: r.pitching[me.playerId] ?? null, ...out.mine,
-        scheduled: g.resume?.innings ?? innings ?? 9, ...(world.status[me.playerId].rehab && { rehab: true as const }), ...(r.halted && { halted: r.halted }), ...(series && { post: true as const }),
-      }
-      if (!report.myGame) report.myGame = game
-      else report.myGame2 = game // 순연 경기가 겹친 날
-    }
+  for (const s of steps) if (!rained(s)) twice[pairOf(s.g)] = (twice[pairOf(s.g)] ?? 0) + 1
+  return twice
+}
+
+function playOne(world: World, run: DayRun, g: ScheduledGame, makeup: boolean, series?: MinorSeries): void {
+  const { day, o, report, played, twice } = run, me = world.me
+  const innings = g.level !== 'MLB' && twice[pairOf(g)] > 1 ? MINOR_DOUBLEHEADER_INNINGS : undefined
+  // 경기 중 비는 처음 치르는 날에만. 이어서 치를 날이 있어야 멈춘다
+  const stop = world.calendar && !makeup && !series ? stopInning(world.seed, world.year, day, g) : null
+  const to = stop === null ? null : makeupDayFor(world, day, g)
+  const my = isMine(world, g) ? ++run.nth : 0 // 내 팀의 몇 번째 경기인지: 아침에 정한 라인업을 순서대로 쓴다
+  const out = playScheduledGame(world, g, day, { makeup, postseason: !!series, call: my ? o.call : undefined, mySide: my === 1 ? o.mySide : undefined,
+    planned: my === 2 ? o.mySide2 : undefined, innings, stopAfter: to === null ? undefined : stop! })
+  if (!out) return
+  report.games++
+  for (const id of appeared(out.result)) played.add(id)
+  if (series) recordMinor(world, series, out.result.homeRuns > out.result.awayRuns)
+  if (out.result.halted === 'suspended') {
+    const r = out.result
+    ;(world.makeups[to!] ??= []).push({ ...g, from: day, resume: { inning: r.innings, home: r.homeRuns, away: r.awayRuns, winner: r.winnerId, loser: r.loserId,
+      innings: innings ?? 9, appeared: [...appeared(r)] } })
   }
+  if (isMine(world, g)) {
+    const r = out.result
+    const game: MyGameReport = {
+      level: g.level, home: g.home, away: g.away, homeRuns: r.homeRuns, awayRuns: r.awayRuns, innings: r.innings, weather: out.weather,
+      postponed: false, played: me.playerId in r.batting || me.playerId in r.pitching,
+      bat: r.batting[me.playerId] ?? null, pitch: r.pitching[me.playerId] ?? null, ...out.mine,
+      scheduled: g.resume?.innings ?? innings ?? 9, ...(world.status[me.playerId].rehab && { rehab: true as const }), ...(r.halted && { halted: r.halted }), ...(series && { post: true as const }),
+    }
+    if (!report.myGame) report.myGame = game
+    else report.myGame2 = game // 순연 경기가 겹친 날
+  }
+}
+
+function runSteps(world: World, run: DayRun, steps: Step[], from: number, until: number): void {
+  for (const s of steps.slice(from, until)) {
+    if (!rained(s)) { playOne(world, run, s.g, s.makeup); continue }
+    const { g, weather } = s, report = run.report
+    report.postponed++
+    const to = makeupDayFor(world, run.day, g)
+    if (to !== null) (world.makeups[to] ??= []).push({ ...g, from: run.day })
+    if (isMine(world, g) && !report.myGame)
+      report.myGame = { level: g.level, home: g.home, away: g.away, homeRuns: 0, awayRuns: 0, innings: 0, weather: weather!, postponed: true, played: false, bat: null, pitch: null,
+        started: false, slot: null, role: null, unavailable: false }
+  }
+}
+
+function closeDay(world: World, run: DayRun): DayReport {
+  const { day, report, played } = run
+  for (const { s, g } of minorGames(world)) if (!weatherFor(world.seed, world.year, day, g, false, world.calendar).rain) playOne(world, run, g, false, s)
+  run.rehabBack() // 서비스 타임은 원래 레벨로 센다
+
+  world.lg = levelBaselines(world)
+  report.myRecovered = endOfDay(world, played).myRecovered
+  accrueDay(world)
+  run.sendBack() // 서비스 타임을 센 뒤에 돌려보낸다
+  const inj = world.status[world.me.playerId]?.injury
+  if (inj && !run.hurt) report.myInjury = inj.spec
+  world.dayIndex++
+  return report
+}
+
+/** 하루를 한 번에 치른다 */
+export function playDay(world: World, o: PlayOpts = {}): DayReport {
+  const report = playFirst(world, o)
+  return world.midday ? playSecond(world, o) : report
+}
+
+/** 하루를 시작해 치른다. 내 더블헤더 날이면 2차전 앞에서 멈추고 world.midday를 남긴다(그때 돌려주는 기록에는 1차전만 있다) */
+export function playFirst(world: World, o: PlayOpts = {}): DayReport {
+  const day = world.dayIndex
+  const hurt = world.status[world.me.playerId]?.injury != null
+  const report: DayReport = { dayIndex: day, games: 0, postponed: 0, myGame: null, myInjury: null, myRecovered: false }
 
   // 장거리 이동: 그날 경기 전에 MLB 선수 피로가 오른다. 비로 밀렸거나 순연해 치르는 곳도 거친 경기장이다
   if (day === 0) world.parks = {} // 새 시즌은 이동 없이 시작한다
   const parks = (world.parks ??= {}), tired = new Set<string>()
-  for (const g of [...(world.makeups[day] ?? []), ...(entry?.games ?? [])]) if (g.level === 'MLB') for (const t of [g.home, g.away]) {
+  for (const g of [...(world.makeups[day] ?? []), ...(world.schedule[day]?.games ?? [])]) if (g.level === 'MLB') for (const t of [g.home, g.away]) {
     if (parks[t] && !tired.has(t) && travelHours(parks[t], g.home) >= TRAVEL_MIN_HOURS) {
       tired.add(t)
       for (const id of world.clubs[clubKey(t, 'MLB')]) { const st = world.status[id]; st.fatigue = clamp(st.fatigue + TRAVEL_FATIGUE, 0, 100) }
@@ -364,31 +424,29 @@ export function playDay(world: World, o: { call?: ManagerCall; mySide?: SideSnap
   const makeups = world.makeups[day] ?? []
   delete world.makeups[day]
   if (makeups.length) (world.madeUp ??= {})[day] = makeups
-  const today = (entry?.games ?? []).map(g => ({ g, weather: weatherFor(world.seed, world.year, day, g, false, world.calendar) }))
-  const playing = [...makeups, ...today.filter(x => !x.weather.rain).map(x => x.g)]
-  for (const g of playing) twice[pair(g)] = (twice[pair(g)] ?? 0) + 1
-  const sendBack = addExtraMen(world, day, playing)
+  const steps0 = stepsOf(world, day, makeups)
+  const extra = addExtraMen(world, day, steps0.filter(s => !rained(s)).map(s => s.g))
   const rehabBack = rehabDown(world)
-  for (const g of makeups) run(g, true)
-  for (const { g, weather } of today) {
-    if (!weather.rain) { run(g, false); continue }
-    report.postponed++
-    const to = makeupDayFor(world, day, g)
-    if (to !== null) (world.makeups[to] ??= []).push({ ...g, from: day })
-    if (mine(g) && !report.myGame)
-      report.myGame = { level: g.level, home: g.home, away: g.away, homeRuns: 0, awayRuns: 0, innings: 0, weather, postponed: true, played: false, bat: null, pitch: null,
-        started: false, slot: null, role: null, unavailable: false }
-  }
-
-  for (const { s, g } of minorGames(world)) if (!weatherFor(world.seed, world.year, day, g, false, world.calendar).rain) run(g, false, s)
-  rehabBack() // 서비스 타임은 원래 레벨로 센다
-
-  world.lg = levelBaselines(world)
-  report.myRecovered = endOfDay(world, played).myRecovered
-  accrueDay(world)
-  sendBack() // 서비스 타임을 센 뒤에 돌려보낸다
-  const inj = world.status[me.playerId]?.injury
-  if (inj && !hadInjury) report.myInjury = inj.spec
-  world.dayIndex++
+  const steps = stepsOf(world, day, makeups) // 재활 경기면 내 레벨이 바뀐 뒤에 내 경기를 가린다
+  const run: DayRun = { day, o, report, played: new Set(), twice: twiceOf(steps), nth: 0, hurt, sendBack: extra.back, rehabBack }
+  const mine = steps.flatMap((s, i) => (!rained(s) && isMine(world, s.g) ? [i] : []))
+  const pause = mine.length > 1 ? mine[1] : null
+  runSteps(world, run, steps, 0, pause ?? steps.length)
+  if (pause === null) return closeDay(world, run)
+  rehabBack(); extra.back()
+  world.midday = { day, next: pause, extra: extra.picked, played: [...run.played], hurt, report }
   return report
+}
+
+/** 멈춘 더블헤더 날을 2차전부터 이어 치르고 하루를 마친다. 돌려주는 기록에는 두 경기가 다 있다 */
+export function playSecond(world: World, o: PlayOpts = {}): DayReport {
+  const m = world.midday
+  if (!m || m.day !== world.dayIndex) throw new Error('이어 치를 더블헤더가 없습니다')
+  delete world.midday
+  const extra = addExtraMen(world, m.day, [], m.extra)
+  const rehabBack = rehabDown(world)
+  const steps = stepsOf(world, m.day, world.madeUp?.[m.day] ?? [])
+  const run: DayRun = { day: m.day, o, report: m.report, played: new Set(m.played), twice: twiceOf(steps), nth: 1, hurt: m.hurt, sendBack: extra.back, rehabBack }
+  runSteps(world, run, steps, m.next, steps.length)
+  return closeDay(world, run)
 }

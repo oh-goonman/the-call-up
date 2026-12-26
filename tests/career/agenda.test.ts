@@ -13,6 +13,7 @@ import { teamDisplayName, TEAMS } from '../../src/data/teams'
 import { npcOf } from '../../src/npc/state'
 import { fromJson, toJson } from '../../src/save'
 import { addRisk } from '../../src/career/medical'
+import { asksFor } from '../../src/career/requests'
 import { newWorld, pitcherInput, strongMe, REST } from './fixtures'
 
 const D = ruleDecisions
@@ -497,10 +498,21 @@ test('더블헤더: 경기 항목이 두 개이고 두 경기 모두 치른다',
   await openDay(w, D)
   const games = () => w.agenda!.items.filter(i => i.kind === 'game')
   expect(games().map(i => i.title)).toEqual(['경기 1', '경기 2'])
+  // 1차전만 치르고 멈춘다: 2차전 항목이 남고, 기록에는 1차전만 있고, 그 사이에는 요청·넘기기를 막는다
   await clear(w); await runDay(w, D)
-  expect(games().every(i => i.done)).toBe(true)
-  expect(w.agenda!.report!.myGame).not.toBeNull()
-  expect(w.agenda!.report!.myGame2).toBeDefined()
+  expect(w.agenda!.stage).toBe('between'); expect(w.midday).toBeDefined()
+  expect(games().map(i => !!i.done)).toEqual([true, false])
+  expect(w.agenda!.report!.myGame).not.toBeNull(); expect(w.agenda!.report!.myGame2).toBeUndefined()
+  expect(asksFor(w, 'manager').every(a => a.why)).toBe(true)
+  await expect(fastAgenda(w, 'nextGame', D)).rejects.toThrow()
+  // 저장했다 불러와도 2차전부터 이어 치른다
+  const r = fromJson(toJson(w)); if (!r.ok) throw new Error('load')
+  const l = r.world
+  await clear(l); expect(canPlay(l)).toBe(true); await runDay(l, D)
+  expect(l.agenda!.stage).toBe('evening'); expect(l.midday).toBeUndefined()
+  expect(l.agenda!.items.filter(i => i.kind === 'game').every(i => i.done)).toBe(true)
+  expect(l.agenda!.report!.myGame).toEqual(w.agenda!.report!.myGame); expect(l.agenda!.report!.myGame2).toBeDefined()
+  expect(l.dayIndex).toBe(w.dayIndex + 1)
 })
 
 test('더블헤더: 면담에서 두 경기의 출전을 알려 주고, 말한 대로 나간다', async () => {
@@ -511,7 +523,7 @@ test('더블헤더: 면담에서 두 경기의 출전을 알려 주고, 말한 �
     await openDay(w, D)
     const meeting = w.agenda!.items.find(i => i.kind === 'meeting')!.text
     const [first, second] = [/1차전: (.+)/, /2차전: (.+)/].map(r => meeting.match(r)?.[1])
-    await clear(w); await runDay(w, D)
+    await clear(w); await runDay(w, D); await clear(w); await runDay(w, D)
     const told = (r: NonNullable<typeof w.agenda>['report'], n: 1 | 2) => {
       const x = n === 1 ? r!.myGame! : r!.myGame2!
       return x.slot ? `${x.slot}번 ${POSITION_KO[x.pos as 'SS']}로 나갑니다.` : x.role === 'SP' ? '선발로 나갑니다.' : '벤치에서 대기합니다.'

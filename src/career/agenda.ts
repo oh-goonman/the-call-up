@@ -35,7 +35,7 @@ import { positionReason } from './positions'
 type AgendaKind = 'meeting' | 'training' | 'game' | 'notice' | 'position' | 'pitchOffer' | 'consent' | 'trade' | 'choice' | 'talk' | 'chat' | 'week' | 'announce' | 'offmeet' | 'award' | 'camp' | 'number' | 'earlycamp'
 export type AgendaItem = { id: string; kind: AgendaKind; from?: NpcRole; title: string; text: string; done: boolean; ref?: string; roster?: RosterLine[]; groups?: NewsGroup[] }
 export type Agenda = {
-  year: number; dayIndex: number; stage: 'morning' | 'evening'; planned: boolean; items: AgendaItem[]
+  year: number; dayIndex: number; stage: 'morning' | 'between' | 'evening'; planned: boolean; items: AgendaItem[]
   trained?: true // action의 훈련을 고를 때 이미 적용했다(피로가 바로 보이게). 하루를 진행할 때 다시 적용하지 않는다
   told?: CareerEvent[] // 훈련을 미리 적용하면서 나온 통보. 하루를 마칠 때 저녁 일정에 넣는다
   action: MyAction | null; call: ManagerCall | null; side: SideSnapshot | null; side2?: SideSnapshot; report: DayReport | null
@@ -431,7 +431,8 @@ export function resolveItem(world: World, id: string, answer: string): void {
 
 export function canPlay(world: World): boolean {
   const a = world.agenda
-  return a?.stage === 'morning' && a.planned && a.items.every(i => i.kind === 'game' || i.kind === 'week' || isDone(world, i))
+  // between: 더블헤더 1차전을 치르고 2차전을 기다린다
+  return (a?.stage === 'morning' || a?.stage === 'between') && !!a.planned && a.items.every(i => i.kind === 'game' || i.kind === 'week' || isDone(world, i))
 }
 
 /** 일정을 넘기는 동안 누군가(기사 말고)가 알려 온 소식을 이벤트에 합친다. 말한 사람이 생기면 일정 항목이 된다 */
@@ -478,8 +479,19 @@ export async function runDay(world: World, decisions: Decisions, wholeWeek = fal
     return dropEchoes(world, events.filter(e => !isItemEvent(e)))
   }
   const action: MyAction = a.action ?? { kind: 'rest' }
-  const { report, events: happened } = a.intl !== undefined ? await stepIntlDay(world, action, decisions, { call: a.call, mySide: a.side, trained: a.trained })
-    : await stepDay(world, action, decisions, { trained: a.trained, prepared: { call: a.call, mySide: a.side, mySide2: a.side2 } })
+  const step: { report: DayReport | null; events: CareerEvent[]; half?: true } = a.intl !== undefined ? await stepIntlDay(world, action, decisions, { call: a.call, mySide: a.side, trained: a.trained })
+    : await stepDay(world, action, decisions, { trained: a.trained, prepared: { call: a.call, mySide: a.side, mySide2: a.side2 }, pause: true })
+  const { report, events: happened, half } = step
+  if (half) {
+    // 더블헤더 1차전을 치렀다: 2차전 항목만 남기고, 그 사이에 생긴 알림을 붙인다
+    const last = a.items.filter(i => i.kind === 'game').at(-1)
+    for (const i of a.items) if (i !== last) i.done = true
+    a.stage = 'between'; a.report = report
+    const events = withTold(world, before, [...(a.told ?? []), ...happened])
+    delete a.told // 아침에 미뤄 둔 통보는 여기서 붙였다
+    a.items.push(...itemsFromEvents(world, events))
+    return events.filter(e => !isItemEvent(e))
+  }
   a.stage = 'evening'; a.report = report
   // 저녁에 같은 종류의 대기 상태가 새로 생겨도 아침 항목이 되살아나지 않게
   for (const i of a.items) i.done = true
@@ -516,6 +528,7 @@ export async function advanceEmptyDay(world: World, decisions: Decisions): Promi
 /** 빠르게 넘기고, 이벤트 때문에 멈췄으면 그날의 저녁 일정을 띄운다. */
 export async function fastAgenda(world: World, mode: FastMode, decisions: Decisions): Promise<{ days: number; stoppedFor: CareerEvent['kind'] | 'done'; events: CareerEvent[]; told: string[] }> {
   if (world.agenda?.stage === 'evening' && currentItem(world)) throw new Error('저녁 일정을 먼저 끝내야 합니다')
+  if (world.agenda?.stage === 'between' || world.midday) throw new Error('더블헤더 2차전을 먼저 치러야 합니다')
   const morning = world.agenda
   if (world.me.debut || morning?.items.some(i => (isWelcome(i) || i.kind === 'offmeet') && !isDone(world, i))) throw new Error('입단식·감독 면담·등번호를 먼저 끝내야 합니다')
   delete world.agenda

@@ -293,9 +293,7 @@ function agendaView(ctx: Ctx, a: Agenda, mustSign: boolean, notices: HTMLElement
   // 결과·알림 확인은 내용 아래에, 날을 넘기는 버튼은 상단 줄 오른쪽에 둔다
   const actions: HTMLElement[] = []
   if (unseen) panel.append(h('button', { id: 'seen-result', className: 'primary', disabled: busy, onclick: () => {
-    // 더블헤더면 두 번째 경기 결과도 이어서 보여 준다
-    const games = a.items.filter(i => i.kind === 'game')
-    ctx.ui.unseen = a.report?.myGame2 ? games[games.indexOf(unseen) + 1]?.id : undefined
+    ctx.ui.unseen = undefined // 더블헤더 2차전은 따로 치르고 그 결과를 따로 보여 준다
     // 결과를 보여 준 항목이 아직 안 끝난 상태(다른 알림이 같이 있는 캠프 결과)면 이 버튼이 그 항목의 확인도 대신한다
     if (!isDone(w, unseen)) void ctx.resolve(unseen.id, 'ok')
     else ctx.refresh()
@@ -308,7 +306,7 @@ function agendaView(ctx: Ctx, a: Agenda, mustSign: boolean, notices: HTMLElement
       if (camp > 1) actions.push(h('button', { id: 'play-week', disabled: busy || mustSign, onclick: () => ctx.play(true) }, '이번 주 한 번에'))
       else if (a.week !== undefined && a.items.length === 1 && a.week < OFFSEASON.camp - 1) actions.push(h('button', { id: 'skip-weeks', disabled: busy, onclick: () => ctx.skipWeeks() }, '다음 일정까지'))
       actions.push(h('button', { id: 'play', className: 'primary', disabled: busy || mustSign, onclick: () => ctx.play() },
-        camp > 0 ? '경기 진행' : a.week !== undefined ? '1주 진행' : a.items.some(i => i.kind === 'game') ? '경기 진행' : '다음 날'))
+        camp > 0 ? '경기 진행' : a.week !== undefined ? '1주 진행' : a.stage === 'between' ? '2차전 진행' : a.items.some(i => i.kind === 'game') ? '경기 진행' : '다음 날'))
     }
     if (!told && canNextDay(w)) actions.push(h('button', { id: 'next-day', className: 'primary', disabled: busy, onclick: () => ctx.nextDay() }, a.week !== undefined ? '다음' : '다음 날'))
   }
@@ -340,7 +338,7 @@ export function renderDay(ctx: Ctx): HTMLElement {
   const mustSign = mustDecide(w)
   // 시즌 중 FA 제안이 남아 있으면 빠르게 넘기기는 멈춘다
   const pendingFa = !offseason && isFreeAgent(w) && faOffers(w).length > 0
-  const unfinished = !!evening && currentItem(w) !== null
+  const unfinished = (!!evening && currentItem(w) !== null) || w.agenda?.stage === 'between' // 더블헤더 2차전 전에는 넘기지 않는다
   // 실패하면 메시지가 남아 다시 열지 않는다(아래 '다시 시도')
   if (needsOpenDay(w) && !ctx.ui.busy && !ctx.ui.message) queueMicrotask(() => ctx.openDay())
   const routine = (slot: 'gameDay' | 'offDay', label: string) => h('div', { className: 'field' }, h('span', {}, label),

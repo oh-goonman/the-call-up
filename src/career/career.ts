@@ -9,7 +9,7 @@ import { defaultChoice, offerMinorOptout } from './choices'
 import { announceAllStars, announceAwards, computeAwards, playAllStarGame } from './awards'
 import { adjustTrust, remember } from '../npc/state'
 import { lines, type Decisions } from './decisions'
-import { finishMinorPost, playDay, trainingHurt, type DayReport, type MyGameReport } from './day'
+import { finishMinorPost, playFirst, playSecond, trainingHurt, type Midday, type DayReport, type MyGameReport } from './day'
 import { inningsText, recordGame } from './form'
 import { applyManagerCall, buildSide, buildSideFrom, managerOptions, restReason, secondSide, snapshotSide, type ManagerCall, type SideSnapshot } from './lineup'
 import { hitterValue } from './overall'
@@ -53,7 +53,7 @@ import { dateOfDay, weatherFor, type ScheduledGame } from './schedule'
 import { addPopularity } from './style'
 import { applyAction, autoRest, pruneEffects, validateAction } from './training'
 import { milestones } from './milestones'
-import { addNews, clubKey, myRatings, statOf, type MyAction, type Phase, type World, newsDay } from './world'
+import { addNews, clubKey, myRatings, statOf, type ClubKey, type MyAction, type Phase, type World, newsDay } from './world'
 import { clamp, joinText } from '../util'
 import { checkDue } from './front-reason'
 import { allStarReason } from './notice-reason'
@@ -64,7 +64,8 @@ export { advanceWeek, rebalanceOrg, requestRetire, respondConsent, respondPositi
 export { perfBonus } from './perf'
 export { respondPitch }
 
-type StepResult = { report: DayReport | null; events: CareerEvent[] }
+/** half: 더블헤더 1차전을 치르고 멈췄다(report에는 1차전만 있다). 다시 stepDay를 부르면 2차전부터 이어 치른다 */
+type StepResult = { report: DayReport | null; events: CareerEvent[]; half?: true }
 /** 아침에 이미 정한 값: 다시 묻지 않는다 */
 type Prepared = { call: ManagerCall | null; mySide: SideSnapshot | null; mySide2?: SideSnapshot }
 export type FastMode = 'nextGame' | 'week' | 'nextEvent' | 'seasonEnd'
@@ -216,20 +217,24 @@ export function seasonDayStart(world: World, note: Note, events: CareerEvent[]):
   return { halfTime, allStar }
 }
 
-/** 그날의 경기(포스트시즌이면 포스트시즌 경기)를 치르고 기록·소식을 남긴다. 주 1회 성장도 여기서 한다 */
+/** 그날의 경기(포스트시즌이면 포스트시즌 경기)를 치르고 기록·소식을 남긴다. 주 1회 성장도 여기서 한다.
+ *  내 더블헤더 날이면 1차전 뒤에 멈춘다(world.midday). 그때 부르면 2차전부터 치르고 하루를 마친다 */
 function playToday(world: World, free: boolean, plan: { call?: ManagerCall; mySide?: SideSnapshot; mySide2?: SideSnapshot }, note: Note, postNews: (text: string) => void): DayReport | null {
   const me = world.me, player = () => world.players[me.playerId], status = () => world.status[me.playerId]
   const { call, mySide, mySide2 } = plan
   let report: DayReport | null = null
-  tickForm(world); tickPressure(world)
-  world.today = world.dayIndex
+  const resumed = world.midday
+  if (!resumed) { tickForm(world); tickPressure(world); world.today = world.dayIndex }
   if (world.phase === 'season') {
-    report = playDay(world, { call, mySide, mySide2 })
-    recordGame(world, report)
-    for (const m of milestones(world, report)) { // 기사는 마일스톤만 쓴다
+    report = resumed ? playSecond(world, { call, mySide2 }) : playFirst(world, { call, mySide, mySide2 })
+    // 1차전은 멈출 때 이미 적었다: 이어 치른 날은 2차전만 적는다
+    const part = resumed?.report.myGame ? { ...report, myGame: report.myGame2 ?? null, myGame2: undefined } : report
+    recordGame(world, part)
+    for (const m of milestones(world, part)) { // 기사는 마일스톤만 쓴다
       note('news', m, 'media')
       world.news.at(-1)!.bio = m.replace(`${player().name}, `, '').replace(/\.$/, '')
     }
+    if (world.midday) return report
     offerMinorOptout(world, note)
     const outcome = minorOutcome(world)
     if (outcome) {
@@ -340,13 +345,16 @@ function endPostseason(world: World, note: Note, events: CareerEvent[]): void {
 
 
 /** 하루를 진행하고, 이동한 선수의 등번호를 정리한다 */
-export async function stepDay(world: World, action: MyAction, decisions: Decisions, o: { fast?: boolean; prepared?: Prepared; trained?: boolean } = {}): Promise<StepResult> {
+export async function stepDay(world: World, action: MyAction, decisions: Decisions, o: StepOpts = {}): Promise<StepResult> {
   const r = await stepDayInner(world, action, decisions, o)
   fixNumbers(world)
   return r
 }
 
-async function stepDayInner(world: World, action: MyAction, decisions: Decisions, o: { fast?: boolean; prepared?: Prepared; trained?: boolean }): Promise<StepResult> {
+type StepOpts = { fast?: boolean; prepared?: Prepared; trained?: boolean; pause?: boolean }
+
+async function stepDayInner(world: World, action: MyAction, decisions: Decisions, o: StepOpts): Promise<StepResult> {
+  if (world.midday) return secondHalf(world, decisions, o)
   const events: CareerEvent[] = []
   const me = world.me
   if (me.retired) return { report: null, events }
@@ -392,7 +400,39 @@ async function stepDayInner(world: World, action: MyAction, decisions: Decisions
   }
 
   report = playToday(world, free, { call, mySide, mySide2 }, note, postNews)
+  const paused = (world as { midday?: Midday }).midday // 위에서 없음을 확인했지만 playToday가 남긴다
+  if (paused) {
+    // 더블헤더 1차전 뒤: 몸 상태 처리(메디컬)부터는 2차전을 치른 뒤에 하루 몫으로 한 번 한다
+    paused.wasHurt = hadInjury
+    if (!o.pause) {
+      const rest = await secondHalf(world, decisions, { ...o, prepared: { call: call ?? null, mySide: mySide ?? null, mySide2 } })
+      return { report: rest.report, events: [...events, ...rest.events] }
+    }
+    if (status().injury && !paused.hurt) events.push({ kind: 'injury', text: '1차전 도중 몸에 이상이 생겨 2차전에는 나서지 않습니다', from: 'medical' })
+    return { report, events, half: true }
+  }
+  return dayAfter(world, decisions, o, { report, events, note, postNews, free, hadInjury, startClub, rosterBefore, halfTime, allStar })
+}
 
+/** 멈춘 더블헤더 날: 2차전부터 치르고 하루를 마친다 */
+async function secondHalf(world: World, decisions: Decisions, o: StepOpts): Promise<StepResult> {
+  const events: CareerEvent[] = [], me = world.me
+  const note = noteInto(world, events)
+  const postNews = (text: string) => { note('postseason', text, 'manager'); events.at(-1)!.title = '포스트시즌' }
+  const free = isFreeAgent(world), hadInjury = world.midday!.wasHurt ?? world.midday!.hurt
+  // 멈춘 동안 추가 인원·재활 선수는 제자리에 있으니 하루를 시작할 때와 같다
+  const startClub = clubKey(me.teamId, me.level), rosterBefore = snapMlb(world)
+  const report = playToday(world, free, { call: o.prepared?.call ?? undefined, mySide2: o.prepared?.mySide2 }, note, postNews)
+  return dayAfter(world, decisions, o, { report, events, note, postNews, free, hadInjury, startClub, rosterBefore, halfTime: false, allStar: null })
+}
+
+type DayCtx = { report: DayReport | null; events: CareerEvent[]; note: Note; postNews: (text: string) => void; free: boolean; hadInjury: boolean
+  startClub: ClubKey; rosterBefore: ReturnType<typeof snapMlb>; halfTime: boolean; allStar: MyGameReport | null }
+
+/** 경기를 다 치른 뒤의 하루: 몸 상태, 명단 이동, 미디어·프런트, 면담 */
+async function dayAfter(world: World, decisions: Decisions, o: StepOpts, c: DayCtx): Promise<StepResult> {
+  const { report, events, note, postNews, free, hadInjury, startClub, rosterBefore, halfTime, allStar } = c
+  const me = world.me, status = () => world.status[me.playerId]
   await bodyCheck(world, decisions, hadInjury, note, events)
   const il = processIL(world) // 포스트시즌에도 다 나은 선수가 복귀하도록 비시즌 전까지 매일
   postIl(world, il)

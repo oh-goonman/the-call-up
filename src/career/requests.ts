@@ -317,11 +317,13 @@ function whyNot(w: World, id: RequestId, arg?: Arg): string | null {
 
 /** 이 역할에게 할 수 있는 요청 목록(지금 못 하는 것도 이유와 함께). 집중 훈련은 훈련 종류별로 하나씩 */
 export function asksFor(world: World, role: NpcRole): Ask[] {
+  // 더블헤더 두 경기 사이에는 요청하지 않는다(그날 라인업은 아침에 두 경기 몫을 다 정했다)
+  const between = world.agenda?.stage === 'between' ? '더블헤더 두 경기 사이에는 요청할 수 없습니다' : undefined
   return ORDER.filter(id => DEFS[id].role === role && DEFS[id].applies(world)).flatMap((id): Ask[] => {
     const d = DEFS[id]
     const hint = (arg?: Arg) => { const op = opinionPlan(world, id, arg); return op && (op.opinions.length || op.policy) ? { hint: opinionLine(op) } : {} }
-    if (!d.options) return [{ id, role, label: d.label, why: whyNot(world, id), ...hint() }]
-    return d.options(world).map(o => ({ id, role, label: o.label, arg: o.arg, why: whyNot(world, id, o.arg), ...hint(o.arg) }))
+    if (!d.options) return [{ id, role, label: d.label, why: between ?? whyNot(world, id), ...hint() }]
+    return d.options(world).map(o => ({ id, role, label: o.label, arg: o.arg, why: between ?? whyNot(world, id, o.arg), ...hint(o.arg) }))
   })
 }
 

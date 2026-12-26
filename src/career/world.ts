@@ -28,6 +28,7 @@ import type { PostseasonState } from './postseason'
 import type { PositionCandidate } from './positions'
 import type { NpcRole, NpcState } from '../npc/state'
 import type { Agenda } from './agenda'
+import type { Midday } from './day'
 import { ARB_MIN_SERVICE, CONTRACT_MAX_YEARS, CORE_SLOTS, EXTRA_SLOTS, INFIELD, OUTFIELD, FA_SERVICE_YEARS, HITTER_SLOTS, MIN_SALARY_K, OPTION_YEARS, ROOKIE_MAX_AB, ROOKIE_MAX_DAYS, ROOKIE_MAX_OUTS, PITCHER_COUNT, ROSTER_FORTY,
   SERVICE_DAYS_PER_YEAR, OFFSEASON } from './rules'
 import type { IntlRecord, IntlState } from './intl/tournament'
@@ -317,6 +318,7 @@ export type World = {
   today?: number                           // stepDay가 도는 동안 치르는 날(소식 날짜용)
   schedule: ScheduleDay[]                  // 저장하지 않음(scheduleSeed로 다시 만든다)
   agenda?: Agenda                          // 진행 중인 오늘 일정
+  midday?: Midday                          // 더블헤더 1차전을 치르고 멈춘 하루(2차전부터 이어 치른다)
   intl?: IntlState                         // 진행 중인 국제전(phase는 offseason 그대로)
   intlDone?: string                        // 마지막으로 연 대회("연도:종류")
   eventWeek?: string                       // 대표팀·AFL에 참가한 비시즌 주("연도:주"). 그 주는 따로 훈련·캠프를 하지 않는다
