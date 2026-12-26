@@ -1,4 +1,5 @@
 import { joinText } from '../util'
+import { rehabPlan } from './rehab-program'
 import { campReason } from './notice-reason'
 import { eventWeek } from './world'
 import { teamDisplayName } from '../data/teams'
@@ -194,12 +195,13 @@ export async function openDay(world: World, decisions: Decisions): Promise<Agend
 const morningOf = (world: World, planned: boolean, items: AgendaItem[], extra: Partial<Agenda> = {}): Agenda =>
   ({ year: world.year, dayIndex: world.dayIndex, stage: 'morning', planned, items, action: null, call: null, side: null, report: null, ...extra })
 
-/** 훈련 항목. 다친 날은 휴식으로 정해 두고 메디컬 알림을 대신 올린다 */
+/** 훈련 항목. 다친 날은 훈련 대신 메디컬의 재활 훈련을 받는다(고르지 않는다) */
 function addTraining(world: World, a: Agenda): void {
   const injury = world.status[world.me.playerId].injury
   if (!injury) return add(a.items, 'training', '오늘 할 훈련을 고릅니다')
   a.action = { kind: 'rest' }
-  add(a.items, 'notice', `${injury.name}: ${injury.daysLeft}일 남았습니다`, { from: 'medical', title: ROLE_TITLE.medical })
+  const plan = rehabPlan(world)
+  add(a.items, 'notice', `${injury.name}: ${injury.daysLeft}일 남았습니다\n${plan ? `${plan.title} — ${plan.text}` : ''}`.trim(), { from: 'medical', title: '재활 훈련' })
 }
 
 function startInvite(world: World): Agenda {

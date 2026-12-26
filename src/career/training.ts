@@ -1,4 +1,5 @@
 import { trainMult } from './coach-effect'
+import { rehabPlan } from './rehab-program'
 import { fromRole } from './news'
 import { absDay } from './form'
 import { fillPractice, switchPosition } from './positions'
@@ -122,6 +123,8 @@ export function applyAction(world: World, a: MyAction): void {
   }
   for (const b of used) if (b.uses !== undefined) b.uses--
   if (a.kind === 'rest') st.restDay = world.dayIndex // 부진 중의 휴식은 그날 경기에 빠졌을 때만 감을 돌려놓는다(하루를 마칠 때 본다)
+  // 다쳐 있으면 쉬는 날이 재활 훈련 날이다: 부위·단계별 프로그램의 경험치가 쌓인다
+  if (a.kind === 'rest' && st.injury) for (const [k, v] of Object.entries(rehabPlan(world)?.exp ?? {}) as [Rating, number][]) st.exp[k] = (st.exp[k] ?? 0) + v
   if (world.me.boosts) world.me.boosts = world.me.boosts.filter(b => b.uses !== 0)
   st.fatigue = clamp(st.fatigue + (fatigue < 0 ? fatigue * recoveryMult(st) : fatigue), 0, 100)   // 휴식도 누적 피로가 높으면 덜 풀린다
 
