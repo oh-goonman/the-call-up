@@ -81,7 +81,7 @@ export const PITCHER_STYLES: Table<PitcherStyles> = {
     eater: { nameKo: '이닝이터', descKo: '지치지 않는 체력으로 긴 이닝을 책임집니다', originalKo: '체력↑ · 맞혀 잡기 · 구위·구속↓ · 부상↓', ratings: { stamina: 14, control: 4, command: 4, stuff: -5, velocity: -5 },
       pa: { k: 0.96, bb: 0.9, hit: 0.96 }, injury: 0.85 },
     doctorK: { nameKo: '닥터K', descKo: '방망이에 공을 맞히지 못하게 만듭니다', originalKo: '삼진↑↑ · 볼넷↑ · 변화구 헛스윙', ratings: { stuff: 8, velocity: 2, control: -14, command: -4 },
-      dist: { GB: 0.4, LD: 0.2, FB: 0.29, PU: 0.11, pull: 0.4 }, pa: { k: 1.2, bb: 1.1, hit: 1.06 } },
+      dist: { GB: 0.4, LD: 0.2, FB: 0.29, PU: 0.11, pull: 0.4 }, pa: { k: 1.18, bb: 1.1, hit: 1.07 } },
   },
   s2: {
     aggressive: { nameKo: '공격형', descKo: '초구부터 스트라이크를 던집니다', originalKo: '공격적 초구 스트라이크형', pa: { bb: 0.9, pitches: 0.9, hit: 1.05 } },

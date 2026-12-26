@@ -37,7 +37,7 @@ const PITCH_PARAMS = {
   buntSwing: { heart: 0.9, edge: 0.85, ring: 0.3, waste: 0.02, off: 0 } as Record<CellClass, number>, buntMiss: 0.05, buntFoul: 0.15,
   // 스타일·환경의 삼진·볼넷·투구 수 배수를 투구 모델로 옮기는 계수(보정으로 정함): 삼진 배수의 로그를 컨택 판정 로짓에, 볼넷 배수의 로그를 존을 노리는 몫에, 투구 수 배수를 파울에 곱한다
   // 계수 행렬의 역행렬: (삼진, 볼넷, 투구 수) 로그 배수 → (컨택 로짓 이동, 존 몫 이동, 파울 로그 배수). 삼진·볼넷은 서로 영향을 주므로 함께 풀었다.
-  // 투구 수 배수는 따로 옮기지 않는다: 파울을 늘리면 삼진이 크게 늘어서 균형을 깨기 때문이다(구종이 들어오면 타석의 길이로 다시 본다)
+  // 투구 수 배수는 여기서 옮기지 않는다: 파울을 늘리면 삼진이 크게 늘어서 균형을 깨기 때문이다. 대신 resolvePaPitches가 결과를 정한 뒤 2스트라이크 파울 개수로 옮긴다
   knobInv: [[3.3924, 0.2752, 0], [0.0151, 0.2439, 0], [0, 0, 0]] as number[][],
   foul2: 0.06,
   // 구종별 효과: zone 존을 노리는 몫 배수, row 목표를 아래(+)·위(−)로 옮길 확률, chase 존 밖 스윙 배수, contact 컨택 로짓 이동(+ 맞히기 쉬움), gb 땅볼 배수, fb 뜬공 배수
@@ -115,9 +115,33 @@ type Stopped = { stopped: true; pitches: number }
 /** 표시용 구속(mph). 구속 능력치 50이 약 93.5이고 10점에 3mph. 경기 결과에는 쓰지 않는다 */
 const mphOf = (velocity: number, n = 0): number => Math.round((93.5 + 0.3 * (velocity - 50) + ((n * 7) % 5 - 2) * 0.3) * 10) / 10
 
+/** 투구 수 배수를 2스트라이크까지 간 타석의 파울로만 옮기므로 그 몫으로 나눠 키운다. 그런 타석은 원래 길어서 늘릴 때와 줄일 때를 따로 맞췄다(측정) */
+const TWO_STRIKE_SHARE = { up: 0.8, down: 0.55 }
+
 export function resolvePaPitches(ctx: PaContext, rng: Rng, log?: PitchRec[]): PitchPa
 export function resolvePaPitches(ctx: PaContext, rng: Rng, log: PitchRec[] | undefined, hooks: PitchHooks): PitchPa | Stopped
+/**
+ * 한 타석을 투구 단위로 치른다. 스타일의 투구 수 배수(pitches)는 결과를 정한 뒤 2스트라이크 파울의 개수로만 옮긴다:
+ * 2스트라이크 파울은 볼카운트를 바꾸지 않으니 삼진·볼넷·안타는 그대로이고 투구 수(투수의 체력 소모·교체)만 달라진다.
+ * (파울 확률 자체를 바꾸면 2스트라이크에서 삼진 기회가 늘어 삼진·볼넷이 같이 흔들린다)
+ */
 export function resolvePaPitches(ctx: PaContext, rng: Rng, log?: PitchRec[], hooks?: PitchHooks): PitchPa | Stopped {
+  const seen = { foul2: 0 }
+  const res = playPitches(ctx, rng, log, hooks, seen)
+  const mP = styleMods(ctx).mult('pitches')
+  if ('stopped' in res || mP === 1 || res.strikes < 2 || res.bunt) return res
+  const want = (mP - 1) * res.pitches / (mP > 1 ? TWO_STRIKE_SHARE.up : TWO_STRIKE_SHARE.down), u = rng.next()
+  const change = want > 0 ? Math.floor(want + u) : -Math.min(seen.foul2, Math.floor(-want + u))
+  if (!change) return res
+  if (log?.length) {
+    const last = log[log.length - 1]
+    if (change > 0) log.splice(log.length - 1, 0, ...Array.from({ length: change }, () => ({ ...last, s: 2, kind: 'F' as const, res: undefined })))
+    else { let k = -change; for (let i = log.length - 2; i >= 0 && k > 0; i--) if (log[i].kind === 'F' && log[i].s === 2) { log.splice(i, 1); k-- } }
+  }
+  return { ...res, pitches: res.pitches + change }
+}
+
+function playPitches(ctx: PaContext, rng: Rng, log: PitchRec[] | undefined, hooks: PitchHooks | undefined, seen: { foul2: number }): PitchPa | Stopped {
   const ms = styleMods(ctx), { batterDelta, pitcherDelta } = ms
   const bat = (k: 'contact' | 'eye') => ctx.batter.bat[k] + batterDelta
   const pit = ctx.pitcher.pitch!
@@ -195,7 +219,7 @@ export function resolvePaPitches(ctx: PaContext, rng: Rng, log?: PitchRec[], hoo
     if (kind === 'B') { if (++b === 4) return { outcome: 'BB', bbType: null, quality: null, pitches: n, balls: b, strikes: s } }
     else if (kind === 'H') return { outcome: 'HBP', bbType: null, quality: null, pitches: n, balls: b, strikes: s }
     else if (kind === 'C' || kind === 'S') { if (++s === 3) return { outcome: 'K', bbType: null, quality: null, pitches: n, balls: b, strikes: s } }
-    else if (kind === 'F') { if (s < 2) s++ }
+    else if (kind === 'F') { if (s < 2) s++; else seen.foul2++ }
     else {
       const rc = resolveContact(ctx, ms, rng, n, contactLoc(cell, ty, leftBat))
       if (rc.foul) { if (log) log[log.length - 1].kind = 'F'; if (s < 2) s++ }   // 옆바람에 밀려 파울 라인 밖: 파울

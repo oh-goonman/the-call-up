@@ -44,11 +44,11 @@ describe('투구폼', () => {
     const r = Object.fromEntries(ARM_SLOTS.map(a => [a, run(a, 1200)])) as Record<ArmSlot, { ra: number; gb: number }>
     for (const a of ARM_SLOTS) expect(Math.abs(r[a].ra / r.three.ra - 1), a).toBeLessThan(0.03)
     expect(r.over.gb).toBeLessThan(r.three.gb); expect(r.three.gb).toBeLessThan(r.side.gb); expect(r.side.gb).toBeLessThan(r.under.gb)
-    const gap = (a: ArmSlot) => run(a, 200, 'L').ra - run(a, 200, 'R').ra
+    const gap = (a: ArmSlot) => run(a, 500, 'L').ra - run(a, 500, 'R').ra
     const g = ARM_SLOTS.map(gap)
     for (let i = 1; i < g.length; i++) expect(g[i], ARM_SLOTS[i]).toBeGreaterThan(g[i - 1])
-  }, 900000)
+  }, 1500000)
   test('리그에 폼이 섞여도 득점은 스리쿼터만 있을 때의 ±1.5% 안', () => {
     expect(Math.abs(run(undefined, 400).ra / run('three', 400).ra - 1)).toBeLessThan(0.015)
-  }, 900000)
+  }, 1500000)
 })
