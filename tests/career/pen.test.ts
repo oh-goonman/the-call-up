@@ -1,6 +1,7 @@
 import { assignPen, ensurePen, myPenRole, patchPen, refreshPen } from '../../src/career/pen'
 import { emptyStat, clubKey, type PenRole, type World } from '../../src/career/world'
 import { newWorld } from './fixtures'
+import { PEN } from '../../src/career/rules'
 
 const ROLES: PenRole[] = ['closer', 'setup', 'middle', 'oneout', 'swing', 'long', 'opener', 'chase', 'mopup']
 const mlb = (w: World) => clubKey(w.me.teamId, 'MLB')
@@ -61,4 +62,24 @@ test('주중 명단 변화: 올라온 투수는 바로 보직을 받고, 남은 
   expect(w.pen![key].day).toBe(day) // 주간 평가 날짜는 그대로
   // 바뀐 것이 없으면 다시 불러도 그대로다
   const same = structuredClone(w.pen); patchPen(w); expect(w.pen).toEqual(same)
+})
+
+test('부상 복귀: 클로저는 다쳐 빠졌다가 돌아오면 추격조부터 등판할 때마다 한 단계씩 올라 원래 자리를 되찾는다', () => {
+  const w = newWorld(1); w.phase = 'season'; w.dayIndex = 3
+  refreshPen(w)
+  const key = mlb(w), roles = () => w.pen![key].roles
+  const closer = Object.keys(roles()).find(id => roles()[id] === 'closer')!, st = w.status[closer]
+  st.injury = { name: 't', daysLeft: 10, spec: { name: 't', severity: 'minor', minDays: 5, maxDays: 15 } }
+  patchPen(w)
+  const interim = Object.keys(roles()).find(id => roles()[id] === 'closer')!
+  expect(roles()[closer]).toBeUndefined(); expect(interim).not.toBe(closer); expect(w.pen![key].away?.[closer]).toBe('closer')
+  st.injury = null; patchPen(w) // 돌아왔다
+  expect(roles()[closer]).toBe('chase'); expect(roles()[interim]).toBe('closer')
+  const seen: string[] = []
+  for (let d = 10; d < 16; d++) { st.lastPitchDay = d; patchPen(w); seen.push(roles()[closer]) }
+  expect(seen).toEqual(['chase', 'middle', 'middle', 'setup', 'setup', 'closer'])
+  expect(roles()[interim]).toBe('setup') // 대신 맡던 투수는 비운 자리로
+  expect(Object.values(roles()).filter(r => r === 'closer')).toHaveLength(1)
+  expect(w.pen![key].ramp).toBeUndefined()
+  expect(PEN.days).toBe(14)
 })

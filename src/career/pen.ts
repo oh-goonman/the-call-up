@@ -71,12 +71,52 @@ export function assignPen(world: World, key: ClubKey, prev: Record<string, PenRo
   return roles
 }
 
-/** 모든 클럽의 보직을 다시 정한다(주 1회, 시즌 첫날). 옛 저장은 처음 부를 때 채운다 */
+type PenState = NonNullable<World['pen']>[ClubKey]
+/** 부상 복귀 사다리: 낮은 중요도부터 원래 보직까지 한 단계씩 오른다. 여기 없는 보직(롱릴리프·스윙맨 등)은 바로 돌아간다 */
+const LADDER: PenRole[] = ['chase', 'middle', 'setup', 'closer']
+
+/**
+ * 보직을 새로 정한 뒤 부상 복귀를 반영한다. 다쳐서 빠진 보직 투수는 원래 보직을 기억해 두고(away),
+ * 돌아오면 추격조부터 PEN.rampApps번 등판할 때마다 한 단계씩 올려 원래 보직에 닿으면 멈춘다(ramp). 클로저 자리에 올라가면 대신 맡던 투수와 맞바꾼다.
+ */
+function withReturns(world: World, key: ClubKey, old: PenState | undefined, next: PenState): PenState {
+  const ids = new Set(world.clubs[key] ?? []), away = { ...old?.away }, ramp = { ...old?.ramp }
+  for (const [id, role] of Object.entries(old?.roles ?? {})) {
+    const st = world.status[id]
+    if (ids.has(id) && !(id in next.roles) && (st.injury || st.il !== null)) away[id] = ramp[id]?.goal ?? role
+  }
+  for (const id of Object.keys(away)) {
+    if (!ids.has(id)) { delete away[id]; continue }
+    if (!(id in next.roles)) continue // 아직 빠져 있다
+    const goal = away[id]; delete away[id]
+    if (LADDER.indexOf(goal) > 0) ramp[id] = { goal, apps: 0, seen: world.status[id].lastPitchDay }
+  }
+  const roles = { ...next.roles }
+  for (const [id, r] of Object.entries(ramp)) {
+    if (!(id in roles) || !ids.has(id)) { delete ramp[id]; continue }
+    const last = world.status[id].lastPitchDay
+    if (last !== undefined && last !== r.seen) { r.apps++; r.seen = last }
+    const top = LADDER.indexOf(r.goal), rung = LADDER[Math.min(top, Math.floor(r.apps / PEN.rampApps))]
+    const was = roles[id]
+    if (was !== rung) {
+      // 자리를 맞바꾼다: 그 단계를 맡던 투수가 내가 비운 보직을 받는다. 비운 자리가 클로저인데 맞바꿀 투수가 없으면 셋업맨이 올라간다
+      const holder = Object.keys(roles).find(x => x !== id && roles[x] === rung) ?? (was === 'closer' ? Object.keys(roles).find(x => x !== id && roles[x] === 'setup') : undefined)
+      if (holder && (rung === 'closer' || was === 'closer' || was === 'setup')) roles[holder] = was
+      roles[id] = rung
+    }
+    if (rung === r.goal) delete ramp[id]
+  }
+  const { away: _a, ramp: _r, ...rest } = next // 비었으면 옛 기록이 남지 않게 뺀다
+  return { ...rest, roles, ...(Object.keys(away).length && { away }), ...(Object.keys(ramp).length && { ramp }) }
+}
+
+/** 모든 클럽의 보직을 다시 정한다(PEN.days마다, 시즌 첫날). 옛 저장은 처음 부를 때 채운다 */
 export function refreshPen(world: World): void {
   const pen = (world.pen ??= {})
   for (const key of Object.keys(world.clubs) as ClubKey[]) {
-    const prev = pen[key]?.roles
-    pen[key] = { year: world.year, day: world.dayIndex, roles: assignPen(world, key, prev), prev: prev ?? {} }
+    const old = pen[key], prev = old?.roles
+    const fresh = { year: world.year, day: world.dayIndex, roles: assignPen(world, key, prev), prev: prev ?? {} }
+    pen[key] = old?.year === world.year ? withReturns(world, key, old, fresh) : fresh // 새 시즌은 부상 복귀 기록을 잇지 않는다
   }
 }
 
@@ -89,8 +129,9 @@ export function patchPen(world: World): void {
   if (world.phase !== 'season' || !world.pen) return
   for (const [key, cur] of Object.entries(world.pen) as [ClubKey, NonNullable<World['pen']>[ClubKey]][]) {
     const pool = penPool(world, key)
-    if (pool.length === Object.keys(cur.roles).length && pool.every(id => id in cur.roles)) continue
-    world.pen[key] = { ...cur, roles: assignPen(world, key, cur.roles, PEN.keep) }
+    const same = pool.length === Object.keys(cur.roles).length && pool.every(id => id in cur.roles)
+    if (same && !cur.ramp) continue
+    world.pen[key] = withReturns(world, key, cur, same ? cur : { ...cur, roles: assignPen(world, key, cur.roles, PEN.keep) })
   }
 }
 
