@@ -127,6 +127,12 @@ test('코치 의견: 핵심 능력이 내 평균보다 3 이상 높으면 잘 �
   expect(styleOpinion(w, 's1', 'contact')).toMatchObject({ tone: 'bad' })
   expect(styleOpinion(w, 's1', 'eye')).toMatchObject({ tone: 'ok' })
   expect(styleOpinion(w, 's5', 'balanced').tone).toBe('ok')
+  // 능력치 보정이 없는 1축은 핵심 능력으로 따진다: 갭히터는 컨택·파워, OPS형은 파워·선구안, 올라운더는 따지지 않는다
+  Object.assign(myPlayer(w).bat, { contact: 62, power: 62, eye: 50, speed: 44, fielding: 44, arm: 44 })
+  expect(styleOpinion(w, 's1', 'gap')).toMatchObject({ tone: 'good' })
+  Object.assign(myPlayer(w).bat, { contact: 38, power: 38, eye: 56, speed: 56, fielding: 56, arm: 56 })
+  expect(styleOpinion(w, 's1', 'gap')).toMatchObject({ tone: 'bad' })
+  expect(styleOpinion(w, 's1', 'allround').tone).toBe('ok')
 })
 
 test('1축이 우려이고 잘 맞는 것이 있으면 코치가 권한다', () => {
