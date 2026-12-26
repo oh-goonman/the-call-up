@@ -30,6 +30,7 @@ const resignNote = (world: World, team: string, id: string): void => { if (team 
 function release(world: World, r: ContractResult, out: Out[], id: string, team: string, salary: number, kind: string): void {
   releaseToPool(world, team, id)
   if (kind === 'FA' && team === world.me.teamId) world.status[id].faExit = true   // 재계약하지 못하고 FA로 나간 내 구단 선수
+  if (kind === '논텐더') world.status[id].faCut = true
   leanEvent(world, id, kind === '논텐더' ? 'release' : 'renewFail')   // 논텐더는 구단의 방출, 만료 FA는 재계약 결렬
   r.freeAgents.push(id)
   out.push({ id, salary, text: `방출: ${teamDisplayName(team, 'MLB')} — ${world.players[id].name} (${kind})` })
@@ -101,7 +102,7 @@ function settleOne(world: World, r: ContractResult, out: Out[], id: string, team
 /** 40인 선수의 계약을 한 해 줄이고, 만료되면 서비스 연차에 따라 갱신·조정·논텐더·FA로 처리한다(내 선수는 방출 없음). */
 export function settleContracts(world: World): ContractResult {
   world.qoK = qoAmount(world) // 계약을 바꾸기 전의 연봉으로 정한다
-  for (const st of Object.values(world.status)) delete st.faTo // 새 FA 시장: 지난 계약은 표에서 내린다
+  for (const st of Object.values(world.status)) { delete st.faTo; delete st.faCut } // 새 FA 시장: 지난 계약과 방출 표시는 표에서 내린다
   const r: ContractResult = { renewed: [], arbitrated: [], nonTendered: [], freeAgents: [] }
   const out: Out[] = []
   const done = new Set<string>()

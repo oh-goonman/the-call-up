@@ -80,6 +80,7 @@ export type PlayerStatus = {
   tradedFrom?: { team: string; at: number } // 마지막으로 트레이드해 보낸 팀과 그때의 absDay
   faFrom?: string                          // FA 시장에 나오기 전의 팀 id
   faTo?: string                            // 이번 시장에서 계약한 팀 id
+  faCut?: true                             // 계약 만료가 아니라 방출(논텐더·웨이버 방출·영입에 밀림)로 풀에 들어왔다. 새 시장에서 지운다
   mlbDays: number                          // 통산 MLB 서비스 일수(등록 일수, IL 포함)
   seasonMlbDays: number                    // 이번 시즌 누적(최대 SERVICE_DAYS_PER_YEAR)
   minorDays: number                        // 이번 시즌 40인 소속 마이너 일수

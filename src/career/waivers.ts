@@ -77,7 +77,7 @@ export function resolveWaivers(world: World, o: { all?: boolean } = {}): { claim
       else addNews(world, `웨이버 영입: ${teamDisplayName(w.teamId, 'MLB')} → ${teamDisplayName(c.claimant, 'MLB')} — ${world.players[w.id].name}`, 'transfer', false,
         { tag: '웨이버 영입', refs: refsOf(world, [w.id]) })
     } else if (w.id !== world.me.playerId && mayRefuse(world.status[w.id])) { // 마이너행을 거부할 선수는 방출한다
-      releaseToPool(world, w.teamId, w.id)
+      releaseToPool(world, w.teamId, w.id); world.status[w.id].faCut = true
       leanEvent(world, w.id, 'release')
       addNews(world, `방출: ${teamDisplayName(w.teamId, 'MLB')} — ${world.players[w.id].name}`, 'transfer', false, { tag: '방출', refs: refsOf(world, [w.id]) })
     } else { world.status[w.id].outrighted = true; outrighted.push(w.id) }

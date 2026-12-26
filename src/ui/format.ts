@@ -24,7 +24,7 @@ import { validateAction } from '../career/training'
 import type { CareerEvent } from '../career/events'
 import { currentItem, weekDate, type AgendaItem } from '../career/agenda'
 import { earnedRuns, type BattingLine, type PitchingLine } from '../sim/game'
-import type { FieldPosition, Player } from '../sim/types'
+import type { FieldPosition, Player, Position } from '../sim/types'
 import { RATING_KO } from '../career/decisions'
 import { dateOfDay } from '../career/schedule'
 import type { LlmSettings } from '../llm/settings'
@@ -364,12 +364,14 @@ export function payrollRows(world: World): { teamId: string; payroll: number; bu
 }
 
 /** FA 시장: 미계약 선수와 이번에 계약한 선수를 적정 연봉 높은 순으로 상위 limit명. from·to는 팀 id. */
-export function faRows(world: World, limit: number): { id: string; name: string; position: string; age: number; ovr: number; ask: number; from: string | null; to: string | null; terms: string | null }[] {
+/** FA 시장 표: 풀의 모든 미계약 선수와 이번 시장에서 계약한 선수(시장 가치 순). limit을 주면 앞에서 자른다. cut은 방출로 풀에 들어온 선수 */
+export function faRows(world: World, limit?: number): { id: string; name: string; pos: Position; position: string; age: number; ovr: number; ask: number; from: string | null; to: string | null; terms: string | null; cut: boolean }[] {
   const signed = Object.keys(world.status).filter(id => world.status[id].faTo)
-  return [...new Set([...world.freeAgents, ...signed])].map(id => ({ id, ask: marketValue(world, id) }))
-    .sort((a, b) => b.ask - a.ask || (a.id < b.id ? -1 : 1)).slice(0, limit)
-    .map(({ id, ask }) => { const p = world.players[id]; return { id, name: p.name, position: posKo(p.position), age: p.age, ovr: Math.round(overall(p)), ask,
-      from: world.status[id].faFrom ?? null, to: world.status[id].faTo ?? null, terms: faTerms(world.status[id]) } })
+  const all = [...new Set([...world.freeAgents, ...signed])].filter(id => world.players[id]).map(id => ({ id, ask: marketValue(world, id) }))
+    .sort((a, b) => b.ask - a.ask || (a.id < b.id ? -1 : 1))
+  return (limit === undefined ? all : all.slice(0, limit))
+    .map(({ id, ask }) => { const p = world.players[id], st = world.status[id]; return { id, name: p.name, pos: p.position, position: posKo(p.position), age: p.age, ovr: Math.round(overall(p)), ask,
+      from: st.faFrom ?? null, to: st.faTo ?? null, terms: faTerms(st), cut: !!st.faCut } })
 }
 
 /** FA 시장에서 맺은 계약의 내용. 미계약이면 null. 계약 객체 없이 팀만 있으면 마이너 계약이다 */

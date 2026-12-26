@@ -289,6 +289,19 @@ test('faRows: 원 소속팀을 적고, 계약한 선수도 계약한 팀과 함�
   expect(faRows(w, 999).filter(r => r.to === 'LAD' && r.id === id)).toEqual([])
 })
 
+test('faRows: 한도 없이 풀 전체를 보이고, 영입에 밀려 방출된 선수는 방출 표시가 붙으며 새 시장에서 지운다', () => {
+  const w = newWorld(1)
+  w.freeAgents = w.forty[w.me.teamId].slice(0, 30).filter(id => id !== w.me.playerId)
+  expect(faRows(w)).toHaveLength(w.freeAgents.length) // 15명에서 자르지 않는다
+  const id = w.clubs['NYY:MLB'].find(x => w.players[x].position !== 'P')!
+  releaseToPool(w, 'NYY', id) // 계약 만료처럼 그냥 풀로
+  expect(faRows(w).find(r => r.id === id)!.cut).toBe(false)
+  const { released } = signFreeAgent(w, 'LAD', id, { salaryK: 5000, yearsLeft: 2 }, 'MLB')
+  expect(faRows(w).find(r => r.id === released)!.cut).toBe(true) // LAD가 영입하며 밀어낸 선수
+  settleContracts(w)
+  expect(w.status[released]?.faCut).toBeUndefined()
+})
+
 test('입력칸의 금액은 만 달러', () => {
   const t = { years: 3, salaryK: 5000, bonusK: 1500, incentive: { kind: 'pa' as const, target: 500, bonusK: 200 } }
   const d = clauseDraft(t)

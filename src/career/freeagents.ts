@@ -74,7 +74,7 @@ export function giftPlayer(world: World, from: string, id: string, to: string, o
   target[i] = id
   removeFromForty(world, to, gone)
   const so = world.status[gone]
-  so.il = null; so.contract = null; delete so.rule5; so.faFrom = to; delete so.faTo
+  so.il = null; so.contract = null; delete so.rule5; so.faFrom = to; delete so.faTo; so.faCut = true
   world.waivers = world.waivers.filter(w => w.id !== gone)
   world.freeAgents.push(gone)
   if (onForty ?? (wasForty || level === 'MLB')) addToForty(world, to, id) // 40인 선수와 메이저 선수는 받는 팀의 40인에 들어간다
@@ -110,7 +110,7 @@ export function signFreeAgent(world: World, teamId: string, faId: string, contra
   const so = world.status[out], sf = world.status[faId]
   so.contract = null; sf.contract = contract; sf.outrighted = false
   if (!contract || contract.minor) renewMinorContract(world, faId, contract?.yearsLeft ?? 1)
-  so.faFrom = teamId; delete so.faTo; sf.faTo = teamId
+  so.faFrom = teamId; delete so.faTo; so.faCut = true; sf.faTo = teamId
   rememberTeam(world, out, teamId)
   // 내 구단과의 계약이 끝나 FA로 나갔던 선수가 다른 구단과 계약하면 감사, 내 구단으로 돌아오면 환영
   const exited = sf.faExit && sf.faFrom === world.me.teamId
