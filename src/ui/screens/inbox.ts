@@ -65,7 +65,7 @@ export function renderInbox(ctx: Ctx): HTMLElement {
   if (!items.length) { readAll.disabled = true; return tabbed('inbox', bar, h('p', {}, '소식이 없습니다.')) }
   const body = h('article', {})
   const rows = items.map(n => h('button', { type: 'button', onclick: () => open(n) },
-    h('i', {}), h('small', {}, newsWhen(n).replace(/^\d+년 /, '')), h('span', {}, authorOf(w, n).name), h('span', {}, n.title ?? bodyOf(n))))
+    h('i', {}), h('small', { title: newsWhen(n) }, newsWhen(n).replace(/^\d+년 /, '').replace(/ .요일$/, '')), h('span', {}, authorOf(w, n).name), h('span', {}, n.title ?? bodyOf(n))))
   const mark = (n: NewsItem, row: HTMLElement) => {
     const on = itemKey(n) === selected[tab]
     row.setAttribute('aria-pressed', String(on))
