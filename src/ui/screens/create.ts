@@ -6,7 +6,7 @@ import { entryFor } from '../../career/draft'
 import { createCareer } from '../../career/late-entry'
 import { entryOffers, type Offer } from '../../career/offers'
 import { MENTAL_STYLES } from '../../career/style'
-import { createMyPlayer, FIELD_POSITIONS, MY_EXTRA_MAX, type MyPlayerInput } from '../../career/generate'
+import { createMyPlayer, FIELD_POSITIONS, type MyPlayerInput } from '../../career/generate'
 import { fieldPicker } from '../field-picker'
 import { MINOR_FA_SEASONS, POSITION_KO, POSTING_MEAN, POSTING_MIN_AGE, posKo } from '../../career/rules'
 import { myRng, startLevel, type CareerStyle } from '../../career/world'
@@ -42,8 +42,6 @@ export function basicsError(input: MyPlayerInput): string | null {
   catch (e) { return e instanceof Error ? e.message : '입력을 확인하세요' }
 }
 let draft: Draft | null = null
-
-const POSITIONS: Position[] = ['P', 'C', '1B', '2B', '3B', 'SS', 'LF', 'CF', 'RF', 'DH']
 
 function fresh(): Draft {
   return { seed: seed(), step: 0, input: {
@@ -85,12 +83,11 @@ export function renderCreate(ctx: Ctx): HTMLElement[] {
     return [h('h3', {}, '구종'), h('p', {}, `${REPERTOIRE_SIZE[s5][0]}~${REPERTOIRE_SIZE[s5][1]}개 · 패스트볼 계열 하나 이상${MAIN_FAMILY[s5] ? ` · 주무기(${FAMILY_KO[MAIN_FAMILY[s5]!]})` : ''}`),
       pitchWheel({ picked: picked(), s5, throws: i.throws, onToggle: t => set({ pitches: picked().includes(t) ? picked().filter(x => x !== t) : [...picked(), t] }) })]
   }
-  // 야수의 추가 포지션: 야구장 그림에서 고른다. 구종처럼 여럿 고를수록 숙련도를 나누고, 다른 묶음(포수·내야·외야)은 덜 받는다
-  const extraPicker = () => {
-    const extras = (i.extraPositions ?? []).filter(x => x !== i.position)
-    const toggle = (x: FieldPosition) => set({ extraPositions: extras.includes(x) ? extras.filter(y => y !== x) : extras.length < MY_EXTRA_MAX ? [...extras, x] : extras })
-    return [h('h3', {}, '추가 포지션'), fieldPicker({ position: i.position, extras, onToggle: toggle })]
-  }
+  // 포지션은 야구장 그림에서 모두 고른다: 처음 고른 자리가 주 포지션, 나머지는 추가 포지션(숙련도를 나눈다)
+  const positionPicker = () => fieldPicker({ selected: [i.position, ...(i.extraPositions ?? []).filter(x => x !== i.position)], onChange: next => {
+    const [main, ...rest] = next
+    set({ position: main, extraPositions: rest as FieldPosition[], ...(main !== i.position && { aim: aimsFor(main)[0] }) })
+  } })
   const level = startLevel(i.age)
   const player = () => createMyPlayer(myRng(d.seed), { ...i, name: i.name.trim() || '이름' }, level)
   const entryLines = () => {
@@ -132,13 +129,13 @@ export function renderCreate(ctx: Ctx): HTMLElement[] {
     ]
     if (d.step === 1) return [h('div', { className: 'create-split' }, h('div', {}, ...[
       h('h3', {}, '포지션'),
-      select('포지션', POSITIONS.map(p => [p, posKo(p)]), i.position, v => set({ position: v as Position, aim: aimsFor(v as Position)[0], extraPositions: (i.extraPositions ?? []).filter(x => x !== v) })),
+      positionPicker(),
       select('타석', [['R', '우타'], ['L', '좌타'], ['S', '양타']], i.bats, v => set({ bats: v as 'L' | 'R' | 'S' })),
       select('투구', [['R', '우투'], ['L', '좌투']], i.throws, v => set({ throws: v as 'L' | 'R' })),
       isP ? field('투구폼', dropdown('투구폼', ARM_SLOTS.map(s => ({ value: s, label: ARM_KO[s], desc: ARM_DESC[s] })), i.armSlot ?? 'three', v => set({ armSlot: v as ArmSlot }))) : null,
       aimsFor(i.position).length > 1 ? select('육성 지망', aimsFor(i.position).map(g => [g, GOAL_NAME[g]]), i.aim!, v => set({ aim: v as Goal })) : null,
       h('h3', {}, isP ? '투구 스타일' : '타격 스타일'), ...styles,
-    ]), h('div', { className: 'create-side' }, ...(isP ? pitchPicker() : extraPicker())))]
+    ]), ...(isP ? [h('div', { className: 'create-side' }, ...pitchPicker())] : []))]
     if (d.step === 2) {
       const p = player()
       return [...entryLines(),
@@ -178,7 +175,7 @@ export function renderCreate(ctx: Ctx): HTMLElement[] {
     if (made) { draft = null; ctx.go('day') } // 처리 중에는 go가 무시된다
   }
 
-  return [introNav(...STEPS.map((label, n) => navStep(`${n + 1}. ${label}`, n === d.step))), h('main', { className: `intro create${d.step === 1 ? ' wide' : ''}` },
+  return [introNav(...STEPS.map((label, n) => navStep(`${n + 1}. ${label}`, n === d.step))), h('main', { className: `intro create${d.step === 1 && i.position === 'P' ? ' wide' : ''}` },
     d.step === 0 ? h('h3', {}, '기본 정보') : d.step === 2 ? h('h3', {}, '능력치') : null,
     ...body(),
     h('div', { className: 'row' },
