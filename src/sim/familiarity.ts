@@ -11,7 +11,7 @@ import { armSlotOf } from './arm-slot'
 export const FAM = {
   tto: [-0.3, 0.9, 2.1, 2.9],    // 대결 1·2·3·4번째 이상의 타자 가감(리그 평균이 0에 가깝도록: 구원 투수 때문에 첫 대결 타석이 가장 많다)
   arsenalTto: 0.5,                // 팔색조는 타자 쪽 이득(+)에 이만큼 곱한다
-  rare: { side: 0.2, under: 0.3, funky: 2.0 } as Record<string, number>,   // 투수 쪽 낯섦(타자에게서 뺀다)
+  rare: { side: 0.2, under: 0.1, funky: 2.0 } as Record<string, number>,   // 투수 쪽 낯섦(타자에게서 뺀다)
   rareLate: 0.4,                  // 세 번째 대결부터 드문 유형 효과에 곱한다
   freshP: 2.5, freshB: 1.2,       // 새 얼굴이 완전히 낯설 때의 가감(투수는 타자에게서 빼고, 타자는 타자에게 더한다)
   outsFade: 60, abFade: 100,      // 메이저 통산 아웃·타수가 이만큼 쌓이면 새 얼굴 효과가 사라진다

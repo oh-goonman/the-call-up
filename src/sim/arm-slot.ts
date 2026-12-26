@@ -24,7 +24,7 @@ export const ARM = {
   over:  { platoon: 0.8,  gb: 0.95, fb: 1.05, mph: 0.5, fit: { four: 2, curve: 2, splitter: 1, fork: 1, two: -1, sweeper: -2 } },
   three: { platoon: 1,    gb: 1,    fb: 1,    mph: 0,   fit: {} },
   side:  { platoon: 1.35, gb: 1.02, fb: 0.98, mph: -2,  fit: { two: 1, slider: 1, sweeper: 1, four: -3, curve: -3, splitter: -2, fork: -2, change: -2 } },
-  under: { platoon: 1.6,  gb: 1.07, fb: 0.93, mph: -6,  fit: { two: 1, change: 1, four: -4, curve: -3, slider: -2, splitter: -2, fork: -2, sweeper: -2 } },
+  under: { platoon: 1.6,  gb: 1.06, fb: 0.94, mph: -6,  fit: { two: 1, change: 1, four: -4, curve: -3, slider: -2, splitter: -2, fork: -2, sweeper: -2 } },
 } as Record<ArmSlot, { platoon: number; gb: number; fb: number; mph: number; fit: Partial<Record<PitchType, number>> }>
 
 /** id로 정하는 폼(분포대로) */

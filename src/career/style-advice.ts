@@ -10,7 +10,7 @@ const BAT: BatRating[] = ['contact', 'power', 'eye', 'speed', 'fielding', 'arm']
 const PITCH: PitchRating[] = ['velocity', 'stuff', 'movement', 'control', 'command', 'stamina']
 /** 능력치 보정이 있는 스타일은 오르는 것이 핵심 능력이다. 보정이 없는 스타일은 여기 적는다. 둘 다 없으면 따지지 않는다 */
 const BAT_KEYS: Record<string, Rating[]> = {
-  slugEye: ['power', 'eye'], hardGb: ['contact', 'power'], pullAir: ['power'],   // 올라운더는 핵심 능력이 없다(따지지 않음)
+  slugEye: ['power', 'eye'],   // 올라운더는 핵심 능력이 없다(따지지 않음)
   firstPitch: ['contact'], grind: ['eye'], speed: ['speed'], guess: ['eye'], onBase: ['eye'], freeSwing: ['power'],
   clutch: ['power'], teamBatting: ['contact'], oppo: ['contact'], calm: ['eye'],
   gamble: ['speed', 'fielding'], steady: ['fielding'], smart: ['speed', 'fielding'],

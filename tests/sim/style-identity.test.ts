@@ -22,17 +22,14 @@ function line(b: Player, p: Player) {
     gb: rs.filter(x => x.bbType === 'GB').length / bip, fb: rs.filter(x => x.bbType === 'FB' || x.bbType === 'PU').length / bip }
 }
 
-test('타자 1축은 성적 모양이 갈린다: 컨택형 삼진 최소, 장타형·거포 선구안 삼진·홈런 최다, 선구안형 볼넷 최다, 갭히터 2루타, 강한 땅볼·당겨치는 뜬공의 타구', () => {
-  const P = pitcher('funky'), L = Object.fromEntries((['power', 'contact', 'eye', 'gap', 'slugEye', 'allround', 'hardGb', 'pullAir'] as const).map(s => [s, line(batter(s), P)]))
+test('타자 1축은 성적 모양이 갈린다: 컨택형 삼진 최소, 장타형·OPS형 삼진·홈런 많음, 선구안형 볼넷 최다, 갭히터 2루타', () => {
+  const P = pitcher('funky'), L = Object.fromEntries((['power', 'contact', 'eye', 'gap', 'slugEye', 'allround'] as const).map(s => [s, line(batter(s), P)]))
   const others = (s: string) => Object.entries(L).filter(([k]) => k !== s).map(([, v]) => v)
   expect(Math.min(...others('contact').map(x => x.k))).toBeGreaterThan(L.contact.k)
   for (const s of ['power', 'slugEye']) { expect(L[s].k).toBeGreaterThan(L.allround.k * 1.1); expect(L[s].hr).toBeGreaterThan(L.allround.hr) }
   expect(Math.max(...others('eye').map(x => x.bb))).toBeLessThan(L.eye.bb)
   expect(L.slugEye.bb).toBeGreaterThan(L.power.bb)
   expect(L.gap.d).toBeGreaterThan(L.allround.d)
-  expect(Math.max(...others('hardGb').map(x => x.gb))).toBeLessThan(L.hardGb.gb)
-  expect(L.hardGb.hr).toBeLessThan(L.allround.hr)
-  expect(L.pullAir.fb).toBeGreaterThan(L.allround.fb); expect(L.pullAir.hr).toBeGreaterThan(L.allround.hr); expect(L.pullAir.k).toBeLessThan(L.power.k)
 })
 
 test('투수 1축도 갈린다: 닥터K 삼진 최다, 제구파 볼넷 최소, 땅볼형 땅볼 최다, 뜬공형 뜬공 최다', () => {

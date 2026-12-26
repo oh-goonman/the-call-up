@@ -15,7 +15,7 @@ test('장타형 + 준족형은 파워와 주력이 함께 오른다', () => {
 })
 
 test('1축은 컨택·파워·선구, 5축은 주력·수비·어깨 안에서만 주고받는다', () => {
-  expect(choices(BATTER_STYLES.s1)).toEqual(['power', 'contact', 'eye', 'gap', 'slugEye', 'allround', 'hardGb', 'pullAir'])
+  expect(choices(BATTER_STYLES.s1)).toEqual(['power', 'contact', 'eye', 'gap', 'slugEye', 'allround'])
   expect(choices(BATTER_STYLES.s5)).toEqual(['runner', 'defender', 'cannon', 'balanced'])
   for (const [axis, group] of [['s1', ['contact', 'power', 'eye']], ['s5', ['speed', 'fielding', 'arm']]] as const)
     for (const key of choices(BATTER_STYLES[axis] as Record<string, StyleEffect>) as string[]) {
