@@ -1,4 +1,5 @@
 import type { ParkGeometry } from './parks-geometry'
+import { createRng, hashSeed } from '../sim/rng'
 
 /**
  * 메이저 밖 대회의 구장: AFL(애리조나 스프링캠프 구장, 실외)과 국가대표 대회(돔과 열대 실외 구장).
@@ -39,22 +40,35 @@ const V = {
   miami: { name: '론디포 파크', geometry: park(344, 384, 400, 5, 9), indoor: true, temp: [22, 22] },
 } satisfies Record<string, EventPark>
 
-/**
- * 국가대표 대회 구장: 조별 리그는 조(A~D)마다 후보 구장이 있고 대회 해마다 돌아가며 쓴다. 그 뒤(2라운드·슈퍼라운드·토너먼트)는 결선 구장.
- */
-export const INTL_PARKS: Record<'wbc' | 'premier12', { pools: EventPark[][]; final: EventPark }> = {
-  wbc: {
-    pools: [[V.sanjuan, V.taichung], [V.houston], [V.tokyo, V.osaka], [V.miami, V.gocheok]],
-    final: V.miami,
-  },
-  premier12: {
-    pools: [[V.guadalajara, V.tepic], [V.taipei, V.tianmu], [V.nagoya, V.osaka], [V.taichung, V.taoyuan, V.gocheok]],
-    final: V.tokyo,
-  },
+/** 대회를 열 수 있는 나라와 그 나라 구장(큰 구장부터). 순서는 인프라 크기: 결선은 개최국 가운데 가장 앞선 나라의 첫 구장에서 치른다 */
+export type Host = 'USA' | 'JPN' | 'TPE' | 'KOR' | 'MEX' | 'PUR'
+export const HOST_PARKS: Record<Host, EventPark[]> = {
+  USA: [V.miami, V.houston],
+  JPN: [V.tokyo, V.osaka, V.nagoya],
+  TPE: [V.taipei, V.taichung, V.taoyuan, V.tianmu],
+  KOR: [V.gocheok],
+  MEX: [V.guadalajara, V.tepic],
+  PUR: [V.sanjuan],
 }
+export const HOST_ORDER: Host[] = ['USA', 'JPN', 'TPE', 'KOR', 'MEX', 'PUR']
+export const HOST_KO: Record<Host, string> = { USA: '미국', JPN: '일본', TPE: '대만', KOR: '대한민국', MEX: '멕시코', PUR: '푸에르토리코' }
+/** 대회별 개최 후보: WBC는 미국이 늘 열고 나머지 두 곳을 고른다. 프리미어12는 미국 없이 세 곳 */
+const HOST_POOL: Record<'wbc' | 'premier12', { always: Host[]; pick: Host[] }> = {
+  wbc: { always: ['USA'], pick: ['JPN', 'TPE', 'KOR', 'MEX', 'PUR'] },
+  premier12: { always: [], pick: ['JPN', 'TPE', 'MEX', 'KOR'] },
+}
+export const HOSTS_PER_EVENT = 3
 
-/** 그 해 그 조의 구장(후보를 해마다 돌아가며) */
-export const poolPark = (kind: 'wbc' | 'premier12', group: number, year: number): EventPark => {
-  const slot = INTL_PARKS[kind].pools[group % INTL_PARKS[kind].pools.length]
-  return slot[year % slot.length]
+/** 그 해 대회의 개최국 세 곳(인프라 큰 순). 시드·대회·연도로 정해진다 */
+export function hostsOf(seed: number, kind: 'wbc' | 'premier12', year: number): Host[] {
+  const { always, pick } = HOST_POOL[kind], rng = createRng(hashSeed(seed, 'intl-hosts', kind, year))
+  const rest = pick.map(h => ({ h, u: rng.next() })).sort((a, b) => a.u - b.u).map(x => x.h)
+  return [...always, ...rest].slice(0, HOSTS_PER_EVENT).sort((a, b) => HOST_ORDER.indexOf(a) - HOST_ORDER.indexOf(b))
 }
+/** 조별 리그 조(0부터)의 구장: 조를 개최국에 돌아가며 나누고, 한 나라가 두 조를 맡으면 그 나라의 다음 구장을 쓴다 */
+export function poolPark(hosts: Host[], group: number): EventPark {
+  const parks = HOST_PARKS[hosts[group % hosts.length]]
+  return parks[Math.floor(group / hosts.length) % parks.length]
+}
+/** 결선 구장: 개최국 가운데 인프라가 가장 큰 나라의 대표 구장 */
+export const finalPark = (hosts: Host[]): EventPark => HOST_PARKS[[...hosts].sort((a, b) => HOST_ORDER.indexOf(a) - HOST_ORDER.indexOf(b))[0]][0]

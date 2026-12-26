@@ -85,13 +85,22 @@ test('대회에 참가한 주는 소속팀 캠프에 없다', () => {
 })
 
 test('국가대표 경기는 조별 리그는 그 조의 구장, 그 뒤는 결선 구장에서 치른다', async () => {
-  const { INTL_PARKS, poolPark } = await import('../../src/data/event-parks')
+  const { HOST_PARKS, HOST_ORDER, hostsOf } = await import('../../src/data/event-parks')
   const { intlVenue } = await import('../../src/career/intl/tournament')
-  const w = start(), s = w.intl!
-  s.groups.forEach((g, i) => { expect(intlVenue(s, g[0]).name).toBe(poolPark('premier12', i, s.year).name); expect(INTL_PARKS.premier12.pools[i]).toContainEqual(intlVenue(s, g[0])) })
-  // 사진의 구장이 모두 어느 대회의 후보에 있다
-  const names = new Set([...Object.values(INTL_PARKS).flatMap(k => [...k.pools.flat(), k.final]).map(p => p.name)])
-  for (const n of ['도쿄돔', '교세라돔 오사카', '반테린돔 나고야', '고척스카이돔', '타이베이돔', '타이중 인터콘티넨탈 구장', '타오위안 국제야구장', '톈무 야구장', '에스타디오 파나메리카노', '콜로소 델 파시피코', '히람 비손 스타디움']) expect(names.has(n)).toBe(true)
+  const w = start(), s = w.intl!, hosts = s.hosts!
+  expect(hosts).toHaveLength(3); expect(hosts).not.toContain('USA') // 프리미어12는 미국 밖
+  expect(hosts).toEqual(hostsOf(w.seed, 'premier12', w.year))
+  // 조별 리그는 개최국 구장에서만, 네 조가 개최국 세 곳에 나뉜다
+  const at = s.groups.map(g => intlVenue(w, s, g[0]))
+  for (const p of at) expect(hosts.some(h => HOST_PARKS[h].includes(p))).toBe(true)
+  expect(new Set(at.map(p => hosts.find(h => HOST_PARKS[h].includes(p)))).size).toBe(3)
+  // 결선은 개최국 가운데 인프라가 가장 큰 나라의 대표 구장
   finish(w)
-  expect(intlVenue(w.intl!, w.intl!.groups[0][0]).name).toBe(INTL_PARKS.premier12.final.name)
+  const top = [...hosts].sort((a, b) => HOST_ORDER.indexOf(a) - HOST_ORDER.indexOf(b))[0]
+  expect(intlVenue(w, w.intl!, w.intl!.groups[0][0])).toBe(HOST_PARKS[top][0])
+  // WBC는 미국이 늘 개최국이라 결선은 미국
+  expect(hostsOf(1, 'wbc', 2026)).toContain('USA')
+  // 사진의 구장이 모두 어느 나라 구장에 있다
+  const names = new Set(Object.values(HOST_PARKS).flat().map(p => p.name))
+  for (const n of ['도쿄돔', '교세라돔 오사카', '반테린돔 나고야', '고척스카이돔', '타이베이돔', '타이중 인터콘티넨탈 구장', '타오위안 국제야구장', '톈무 야구장', '에스타디오 파나메리카노', '콜로소 델 파시피코', '히람 비손 스타디움']) expect(names.has(n)).toBe(true)
 })

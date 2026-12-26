@@ -1,4 +1,6 @@
 import { joinText } from '../util'
+import { intlHosts } from './intl/tournament'
+import { HOST_KO } from '../data/event-parks'
 import { rehabPlan } from './rehab-program'
 import { campReason } from './notice-reason'
 import { eventWeek } from './world'
@@ -206,7 +208,7 @@ function addTraining(world: World, a: Agenda): void {
 
 function startInvite(world: World): Agenda {
   const items: AgendaItem[] = [], name = world.afl ? 'AFL' : TOURNAMENT_KO[world.intl!.kind]
-  const ask = world.afl ? '애리조나 가을 리그에 참가할까요? 거절하면 프런트의 신뢰가 조금 내려갑니다.' : `대표팀에 발탁됐습니다. ${name}에 참가할까요? 참가하면 인기도가 오르고, 거절하면 내려갑니다.`
+  const ask = world.afl ? '애리조나 가을 리그에 참가할까요? 거절하면 프런트의 신뢰가 조금 내려갑니다.' : `대표팀에 발탁됐습니다. ${name}(개최국: ${intlHosts(world, world.intl!).map(h => HOST_KO[h]).join('·')})에 참가할까요? 참가하면 인기도가 오르고, 거절하면 내려갑니다.`
   add(items, 'announce', ask, { from: 'front', title: `${name} 명단 발표`, ref: 'invite', roster: rosterLines(world, eventSide(world).ids) })
   return morningOf(world, true, items)
 }

@@ -1,5 +1,5 @@
 import type { Nationality } from '../../data/teams'
-import { INTL_PARKS, poolPark, type EventPark } from '../../data/event-parks'
+import { finalPark, hostsOf, poolPark, type EventPark, type Host } from '../../data/event-parks'
 import { type MyGameReport } from '../day'
 import { type ManagerCall, type SideSnapshot } from '../lineup'
 import { onRecovery } from '../medical'
@@ -17,6 +17,7 @@ export type IntlState = {
   games: IntlGame[][]                                   // games[day]
   champion: Nationality | null; runnerUp: Nationality | null
   second?: Nationality[][]; super?: Nationality[]        // 프리미어12의 2라운드 조와 슈퍼라운드 팀
+  hosts?: Host[]                                         // 개최국 세 곳(인프라 큰 순). 예전 저장에는 없어 시드로 다시 정한다
   stat: StatLine                                        // 내 국제전 성적
 }
 export type IntlResult = 'champion' | 'runnerUp' | 'semi' | 'quarter' | 'group'
@@ -64,7 +65,7 @@ export function createTournament(world: World, kind: Tournament): IntlState {
   // 시즌 끝의 피로·등판 간격이 대회를 막지 않게
   for (const id of Object.values(rosters).flat()) Object.assign(world.status[id], { fatigue: 0, availableFromDay: -99, lastStartDay: -99, lastPitchDay: -99 })
   world.intlDone = `${world.year}:${kind}`
-  return (world.intl = { kind, year: world.year, day: 0, stage: 'invite', nations, groups, rosters, temps, games, champion: null, runnerUp: null, stat: emptyStat() })
+  return (world.intl = { kind, year: world.year, day: 0, stage: 'invite', nations, groups, rosters, temps, games, champion: null, runnerUp: null, stat: emptyStat(), hosts: hostsOf(world.seed, kind, world.year) })
 }
 
 const winner = (g: IntlGame): Nationality => (g.runs![0] > g.runs![1] ? g.home : g.away)
@@ -80,10 +81,13 @@ function ranking(world: World, group: Nationality[], games: IntlGame[]): Nationa
   return rows.sort((a, b) => b.w - a.w || b.diff - a.diff || a.lot - b.lot).map(r => r.n)
 }
 
-/** 그날 경기의 구장: 조별 리그는 그 조의 구장, 그 뒤(2라운드·슈퍼라운드·토너먼트)는 결선 구장 */
-export function intlVenue(s: IntlState, home: Nationality): EventPark {
-  const i = s.groups.findIndex(gr => gr.includes(home))
-  return s.day < poolDays(s) && i >= 0 ? poolPark(s.kind, i, s.year) : INTL_PARKS[s.kind].final
+/** 그 대회의 개최국 세 곳 */
+export const intlHosts = (world: World, s: IntlState): Host[] => s.hosts ?? hostsOf(world.seed, s.kind, s.year)
+
+/** 그날 경기의 구장: 조별 리그는 개최국에 나눈 그 조의 구장, 그 뒤(2라운드·슈퍼라운드·토너먼트)는 개최국 가운데 인프라가 가장 큰 나라의 결선 구장 */
+export function intlVenue(world: World, s: IntlState, home: Nationality): EventPark {
+  const hosts = intlHosts(world, s), i = s.groups.findIndex(gr => gr.includes(home))
+  return s.day < poolDays(s) && i >= 0 ? poolPark(hosts, i) : finalPark(hosts)
 }
 
 /** 하루치 경기를 모두 치른다. 시즌 기록·순위는 건드리지 않는다. */
@@ -96,7 +100,7 @@ export function playIntlDay(world: World, o: { call?: ManagerCall; mySide?: Side
     boost: mentalOf(world, id).bigGame ? BIG_GAME_BOOST : 0, greatNews: true,
     ...(s.kind === 'wbc' && { rules: wbcRules(s) }),
     // 조별 리그는 그 조의 구장, 그 뒤(2라운드·슈퍼라운드·토너먼트)는 결선 구장
-    venue: g => intlVenue(s, g.home),
+    venue: g => intlVenue(world, s, g.home),
   })
   s.day++
   const pool = poolDays(s), last = s.games[s.day - 1]
