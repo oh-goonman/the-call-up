@@ -3,7 +3,8 @@ import { DEFAULT_BASE, era, statScore, woba } from './metrics'
 import { sumSeasons } from './world'
 import { mean } from '../util'
 import { POSITION_KO } from './rules'
-import { aggOf, W, type ScoutAgg, type ScoutRow } from './scout'
+import { aggOf, KIND, W, type ScoutAgg, type ScoutRow } from './scout'
+import { pitchValue } from './pitch-stat'
 import { gameId, roleOf, type Dim, type Role } from './scout-view'
 import { keyOf } from './scout-view'
 import type { StatLine, World } from './world'
@@ -196,22 +197,28 @@ export function shapes(rows: ScoutRow[]): { n: number; type: Record<string, numb
   const norm = (o: Record<string, number>) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, n ? v / n : 0]))
   return { n, type: norm(type), dir: norm(dir), hard: n ? hard / n : 0 }
 }
-type PitchGroup = { label: string; n: number; share: number; mph: number; swing: number; contact: number; whiff: number; strike: number; bip: number; hit: number }
+type PitchGroup = { label: string; n: number; share: number; mph: number; swing: number; contact: number; whiff: number; strike: number; bip: number; hit: number; rv: number }
+const OUTCOMES = new Set(['K', 'BB', 'HBP', '1B', '2B', '3B', 'HR', 'OUT'])
+/** 분석 기록의 공 하나의 구종가치(투수 쪽 +). 타석이 끝난 공은 그 타석의 결과로 본다(실책 등은 아웃) */
+export const rowPitchValue = (r: ScoutRow, i: number): number => {
+  const p = r.p[i], last = i === r.p.length - 1, res = (last && OUTCOMES.has(r.o) ? r.o : 'OUT') as Parameters<typeof pitchValue>[0]['res']
+  return pitchValue({ b: Math.floor(p[4] / 3), s: p[4] % 3, kind: KIND[p[3]], res })
+}
 const SPEED_BUCKETS = ['80 미만', '80~85', '85~90', '90~95', '95 이상']
 const speedKey = (mph: number) => SPEED_BUCKETS[mph < 80 ? 0 : mph < 85 ? 1 : mph < 90 ? 2 : mph < 95 ? 3 : 4]
 /** 구종별·구속 구간별 투구 지표. types를 주면 그 구종(번호)만 본다. hit은 그 투구로 끝난 인플레이 가운데 안타(홈런 포함) 비율 */
 export function pitchGroups(rows: ScoutRow[], by: 'type' | 'speed', label: (t: number) => string, types?: number[]): PitchGroup[] {
-  const m = new Map<string, { n: number; mph: number; sw: number; ct: number; wh: number; st: number; bip: number; hit: number }>()
+  const m = new Map<string, { n: number; mph: number; sw: number; ct: number; wh: number; st: number; bip: number; hit: number; rv: number }>()
   let total = 0
   for (const r of rows) r.p.forEach((p, i) => {
     if (types?.length && !types.includes(p[0])) return
-    const key = by === 'type' ? label(p[0]) : speedKey(p[2] / 10), g = m.get(key) ?? m.set(key, { n: 0, mph: 0, sw: 0, ct: 0, wh: 0, st: 0, bip: 0, hit: 0 }).get(key)!
-    g.n++; total++; g.mph += p[2] / 10
+    const key = by === 'type' ? label(p[0]) : speedKey(p[2] / 10), g = m.get(key) ?? m.set(key, { n: 0, mph: 0, sw: 0, ct: 0, wh: 0, st: 0, bip: 0, hit: 0, rv: 0 }).get(key)!
+    g.n++; total++; g.mph += p[2] / 10; g.rv += rowPitchValue(r, i)
     if (isSwing(p[3])) g.sw++; if (p[3] === 3 || p[3] === 4) g.ct++; if (p[3] === 2) g.wh++; if (p[3] >= 1 && p[3] <= 4) g.st++
     if (p[3] === 4 && i === r.p.length - 1) { g.bip++; if (['1B', '2B', '3B', 'HR'].includes(r.o)) g.hit++ }
   })
   const order = by === 'speed' ? SPEED_BUCKETS : null
-  return [...m].map(([key, g]) => ({ label: key, n: g.n, share: total ? g.n / total : 0, mph: g.mph / g.n, swing: g.n ? g.sw / g.n : 0, contact: g.sw ? g.ct / g.sw : 0, whiff: g.sw ? g.wh / g.sw : 0, strike: g.n ? g.st / g.n : 0, bip: g.bip, hit: g.bip ? g.hit / g.bip : 0 }))
+  return [...m].map(([key, g]) => ({ label: key, n: g.n, share: total ? g.n / total : 0, mph: g.mph / g.n, swing: g.n ? g.sw / g.n : 0, contact: g.sw ? g.ct / g.sw : 0, whiff: g.sw ? g.wh / g.sw : 0, strike: g.n ? g.st / g.n : 0, bip: g.bip, hit: g.bip ? g.hit / g.bip : 0, rv: g.rv }))
     .sort((a, b) => (order ? order.indexOf(a.label) - order.indexOf(b.label) : b.n - a.n))
 }
 

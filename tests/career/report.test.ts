@@ -121,6 +121,11 @@ test('투구 단위 지표: 스윙·컨택·헛스윙, 구종·구속 구간별 
   expect(g.map(x => x.label)).toEqual(['구종3', '구종0']); expect(g[0].n).toBe(4); expect(g[0].bip).toBe(1); expect(g[0].hit).toBe(1)
   expect(pitchGroups(rows, 'speed', t => `${t}`).map(x => x.label)).toEqual(['80~85', '85~90', '95 이상']) // 구속 구간은 느린 쪽부터(투구가 있는 구간만)
   expect(pitchGroups(rows, 'type', t => `구종${t}`, [0]).map(x => x.label)).toEqual(['구종0'])
+  // 구종가치: 공마다 볼카운트 변화, 타석을 끝낸 공은 결과(1-1에서 맞은 단타는 −0.475)
+  const { rowPitchValue } = await import('../../src/career/report')
+  expect(rowPitchValue(rows[0], 2)).toBeCloseTo(-0.015 - 0.46, 6)
+  expect(rowPitchValue(rows[0], 0)).toBeLessThan(0) // 초구 볼
+  expect(g.reduce((a, x) => a + x.rv, 0)).toBeCloseTo(rows.flatMap(r => r.p.map((_, i) => rowPitchValue(r, i))).reduce((a, x) => a + x, 0), 6)
   const sh = shapes(rows)
   expect(sh.n).toBe(1); expect(sh.type.GB).toBe(1); expect(sh.dir.pull).toBe(1); expect(sh.hard).toBe(1)
 })
