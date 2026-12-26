@@ -1,4 +1,5 @@
 import type { Nationality } from '../../data/teams'
+import { INTL_PARKS, type EventPark } from '../../data/event-parks'
 import { type MyGameReport } from '../day'
 import { type ManagerCall, type SideSnapshot } from '../lineup'
 import { onRecovery } from '../medical'
@@ -79,6 +80,12 @@ function ranking(world: World, group: Nationality[], games: IntlGame[]): Nationa
   return rows.sort((a, b) => b.w - a.w || b.diff - a.diff || a.lot - b.lot).map(r => r.n)
 }
 
+/** 그날 경기의 구장: 조별 리그는 그 조의 구장, 그 뒤(2라운드·슈퍼라운드·토너먼트)는 결선 구장 */
+export function intlVenue(s: IntlState, home: Nationality): EventPark {
+  const at = INTL_PARKS[s.kind], i = s.groups.findIndex(gr => gr.includes(home))
+  return s.day < poolDays(s) && i >= 0 ? at.pools[i % at.pools.length] : at.final
+}
+
 /** 하루치 경기를 모두 치른다. 시즌 기록·순위는 건드리지 않는다. */
 export function playIntlDay(world: World, o: { call?: ManagerCall; mySide?: SideSnapshot } = {}): { finished: boolean; myGame: MyGameReport | null } {
   const s = world.intl!
@@ -88,6 +95,8 @@ export function playIntlDay(world: World, o: { call?: ManagerCall; mySide?: Side
     games: s.games[s.day], mine: nation, day, stat: s.stat, allIds: Object.values(s.rosters).flat(), rosters: n => s.rosters[n]!, teamId: intlTeamId, call: o.call, mySide: o.mySide,
     boost: mentalOf(world, id).bigGame ? BIG_GAME_BOOST : 0, greatNews: true,
     ...(s.kind === 'wbc' && { rules: wbcRules(s) }),
+    // 조별 리그는 그 조의 구장, 그 뒤(2라운드·슈퍼라운드·토너먼트)는 결선 구장
+    venue: g => intlVenue(s, g.home),
   })
   s.day++
   const pool = poolDays(s), last = s.games[s.day - 1]

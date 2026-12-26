@@ -1,4 +1,5 @@
 import { LEVELS, TEAMS } from '../data/teams'
+import { AFL_PARKS } from '../data/event-parks'
 import { adjustTrust, remember } from '../npc/state'
 import { type MyGameReport } from './day'
 import type { CareerEvent } from './events'
@@ -115,6 +116,7 @@ export function playAflDay(world: World, o: { call?: ManagerCall; mySide?: SideS
   const myGame = playTournamentDay(world, rng, {
     games: s.games[s.day], mine: s.mine, day, stat: s.stat, allIds: s.rosters.flat(), rosters: i => s.rosters[i], teamId: aflTeamId, call: o.call, mySide: o.mySide,
     onMyGame: (spot, ran) => { if (ran) grow(world, spot.pos) },
+    venue: g => AFL_PARKS[g.home], // 홈 팀의 스프링캠프 구장
   })
   s.day++
   const seed = () => aflStandings(s).map(r => r.team)

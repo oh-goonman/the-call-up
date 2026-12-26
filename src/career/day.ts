@@ -44,6 +44,7 @@ export type MyGameReport = {
   level: Level; home: string; away: string; homeRuns: number; awayRuns: number; innings: number
   weather: Weather; postponed: boolean; played: boolean   // played: 내 선수가 출전
   scheduled?: number; halted?: GameResult['halted']       // 정규 이닝, 비로 멈췄는지
+  venue?: string          // 대회(AFL·국가대표) 구장 이름
   bat: BattingLine | null; pitch: PitchingLine | null
 } & MySpot
 /** 내 선수의 선발 여부, 타순(1~9), 투수 보직, 경기 전 부상·IL 여부 */

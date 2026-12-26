@@ -125,3 +125,15 @@ test('하루 일정: 팀 미팅·훈련·경기를 거쳐 다음 날로 간다',
   nextDay(w)
   expect((await openDay(w, ruleDecisions)).intl).toBe(1)
 })
+
+test('AFL 경기는 홈 팀의 애리조나 구장에서 실외로 치른다', async () => {
+  const { AFL_PARKS } = await import('../../src/data/event-parks')
+  expect(AFL_PARKS).toHaveLength(AFL_TEAMS.length)
+  for (const p of AFL_PARKS) { expect(p.geometry.dist).toHaveLength(7); expect(p.indoor).toBe(false) }
+  const w = fall()
+  createAfl(w); respondAfl(w, true)
+  const home = w.afl!.games[0].find(g => g.home === w.afl!.mine || g.away === w.afl!.mine)!.home
+  const { myGame } = playAflDay(w)
+  expect(myGame!.venue).toBe(AFL_PARKS[home].name)
+  expect(myGame!.weather.indoor).toBe(false)
+})

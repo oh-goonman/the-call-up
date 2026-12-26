@@ -20,7 +20,10 @@ export const TEAM_ACCENT: Record<string, string> = {
   ARI: '#30ced8', COL: '#c4ced4', LAD: '#a5acaf', SD: '#ffc425', SF: '#27251f',
 }
 
-const NATION_COLOR: Record<Nationality, string> = {
+/** AFL 여섯 팀의 색(AFL_TEAMS 순서): 데저트도그스 보라, 솔라삭스 주황, 하벨리나스 청록, 래프터스 짙은 청록, 스콜피언스 빨강, 사와로스 초록 */
+export const AFL_COLOR = ['#4b2e83', '#d2561d', '#00796b', '#00505a', '#a6192e', '#2e7d32']
+
+export const NATION_COLOR: Record<Nationality, string> = {
   USA: '#0a3161', DOM: '#002d62', VEN: '#7a1530', CUB: '#002a8f', MEX: '#006341', PUR: '#b91c1c',
   CAN: '#c8102e', PAN: '#005293', COL: '#5c4400', KOR: '#0047a0', JPN: '#9e1b32', TPE: '#000095',
   NED: '#ae1c28', ITA: '#006341', ISR: '#0038b8', GBR: '#012169', CZE: '#11457e', AUS: '#00573f', BRA: '#006b3f', NCA: '#0061a8', ESP: '#aa151b', CHN: '#b91c1c',

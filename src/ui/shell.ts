@@ -4,19 +4,22 @@ import { eventGame, inEvent } from '../career/event-day'
 import type { World } from '../career/world'
 import { shownNumber } from '../career/numbers'
 import { h } from './dom'
-import { TEAM_ACCENT, TEAM_COLOR } from './emblem'
-import { dayHeader, saveSummary } from './format'
+import { AFL_COLOR, NATION_COLOR, TEAM_ACCENT, TEAM_COLOR } from './emblem'
+import { dayHeader, nationalTeam, saveSummary } from './format'
 import { posKo } from '../career/rules'
 
 /* 모든 게임 화면의 공통 틀: 왼쪽 메뉴의 선수 표시와 상단 줄 */
 
 export const NO_TEAM_COLOR = '#0c2340'
 
+/** 대회 중이면 그 팀 색: AFL 팀, 국가대표(나라 색). 아니면 null */
+const eventColor = (world: World): string | null => world.afl?.stage === 'play' ? AFL_COLOR[world.afl.mine] : nationalTeam(world) ? NATION_COLOR[nationalTeam(world)!] : null
+
 export const teamColor = (world: World | null): string =>
-  !world || world.me.retired || world.me.freeAgent ? NO_TEAM_COLOR : TEAM_COLOR[world.me.teamId]
+  !world || world.me.retired ? NO_TEAM_COLOR : eventColor(world) ?? (world.me.freeAgent ? NO_TEAM_COLOR : TEAM_COLOR[world.me.teamId])
 
 export const teamAccent = (world: World | null): string =>
-  !world || world.me.retired || world.me.freeAgent ? '#fff' : TEAM_ACCENT[world.me.teamId]
+  !world || world.me.retired || world.me.freeAgent || eventColor(world) ? '#fff' : TEAM_ACCENT[world.me.teamId]
 
 export function sideNav(world: World, tabs: HTMLElement[]): HTMLElement {
   const me = world.players[world.me.playerId]

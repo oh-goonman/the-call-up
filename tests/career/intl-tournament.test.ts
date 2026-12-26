@@ -83,3 +83,12 @@ test('대회에 참가한 주는 소속팀 캠프에 없다', () => {
   w.offseasonWeek++
   expect(campOf(w)).not.toBeNull()
 })
+
+test('국가대표 경기는 조별 리그는 그 조의 구장, 그 뒤는 결선 구장에서 치른다', async () => {
+  const { INTL_PARKS } = await import('../../src/data/event-parks')
+  const { intlVenue } = await import('../../src/career/intl/tournament')
+  const w = start(), s = w.intl!
+  s.groups.forEach((g, i) => expect(intlVenue(s, g[0]).name).toBe(INTL_PARKS.premier12.pools[i].name))
+  finish(w)
+  expect(intlVenue(w.intl!, w.intl!.groups[0][0]).name).toBe(INTL_PARKS.premier12.final.name)
+})

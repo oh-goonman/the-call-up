@@ -1,6 +1,7 @@
 import { simulateGame, type TeamGameSide } from '../sim/game'
-import type { Rng } from '../sim/rng'
-import { INDOOR } from '../sim/weather'
+import { createRng, hashSeed, type Rng } from '../sim/rng'
+import { INDOOR, WIND_MAX, windOf, type Weather } from '../sim/weather'
+import type { EventPark } from '../data/event-parks'
 import { afterGame, appeared, endOfDay, inGameHurt, mySpot, type MyGameReport } from './day'
 import { applyManagerCall, buildSideFrom, restoreSide, type ManagerCall, type SideSnapshot } from './lineup'
 import { onRecovery } from './medical'
@@ -9,7 +10,14 @@ import { addBatting, addNews, addPitching, type StatLine, type World } from './w
 
 type Game<T> = { home: T; away: T; runs?: [home: number, away: number] }
 
-/** AFL·국제전의 하루치 경기를 모두 치른다(실내, 시즌 기록·순위는 건드리지 않는다). 내 팀 경기의 보고서를 돌려준다.
+/** 대회 구장의 그날 날씨: 돔은 실내, 실외는 그 무렵 기온 범위와 약한 바람(비는 없다). 월드 난수를 쓰지 않는다 */
+function venueWeather(world: World, v: EventPark, day: number, key: string): Weather {
+  if (v.indoor) return INDOOR
+  const rng = createRng(hashSeed(world.seed, 'event-weather', world.year, day, key))
+  return { tempC: Math.round(v.temp[0] + rng.next() * (v.temp[1] - v.temp[0])), rain: false, indoor: false, ...windOf(rng.next() * WIND_MAX, rng.next() * 360) }
+}
+
+/** AFL·국제전의 하루치 경기를 모두 치른다(대회 구장, 시즌 기록·순위는 건드리지 않는다). 내 팀 경기의 보고서를 돌려준다.
  *  T는 팀을 가리키는 값(AFL은 번호, 국제전은 국적) */
 export function playTournamentDay<T>(world: World, rng: Rng, o: {
   games: Game<T>[]; mine: T; day: number; stat: StatLine
@@ -19,6 +27,7 @@ export function playTournamentDay<T>(world: World, rng: Rng, o: {
   rules?: { pitchMax: number; mercy: boolean }                // 대회 규칙(WBC)
   greatNews?: boolean                                         // 호수비를 소식으로 남기는가
   onMyGame?: (spot: ReturnType<typeof mySpot>, ran: boolean) => void
+  venue?: (g: Game<T>) => EventPark                           // 그 경기의 구장(없으면 중립 실내)
 }): MyGameReport | null {
   const id = world.me.playerId
   const side = (t: T): TeamGameSide => {
@@ -40,7 +49,8 @@ export function playTournamentDay<T>(world: World, rng: Rng, o: {
       const st = world.status[p.id]
       condition[p.id] = conditionDelta(st.fatigue, st.adaptDays)
     }
-    const result = simulateGame({ home, away, weather: INDOOR, postseason: false, condition, ...o.rules, boost: o.boost ? { id, amount: o.boost } : undefined,
+    const v = o.venue?.(g), weather = v ? venueWeather(world, v, o.day, String(g.home)) : INDOOR
+    const result = simulateGame({ home, away, weather, ...(v && { park: v.geometry }), postseason: false, condition, ...o.rules, boost: o.boost ? { id, amount: o.boost } : undefined,
       hurt: inGameHurt(world, o.day, rng.getState()) }, rng)
     g.runs = [result.homeRuns, result.awayRuns]
     afterGame(world, result, new Set([home.startingPitcher.id, away.startingPitcher.id]), o.day, rng)
@@ -57,7 +67,7 @@ export function playTournamentDay<T>(world: World, rng: Rng, o: {
     const spot = mySpot(world, mine, result, unavailable)
     o.onMyGame?.(spot, ran)
     myGame = {
-      level: 'MLB', home: o.teamId(g.home), away: o.teamId(g.away), homeRuns: result.homeRuns, awayRuns: result.awayRuns, innings: result.innings, weather: INDOOR,
+      level: 'MLB', home: o.teamId(g.home), away: o.teamId(g.away), homeRuns: result.homeRuns, awayRuns: result.awayRuns, innings: result.innings, weather, ...(v && { venue: v.name }),
       postponed: false, played: ran, bat: result.batting[id] ?? null, pitch: result.pitching[id] ?? null, ...spot,
     }
   }

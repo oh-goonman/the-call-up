@@ -70,7 +70,7 @@ function lastResult(r: DayReport | null | undefined, date: string | undefined, n
   const line = g.bat ? formatBatLine(g.bat) : g.pitch ? formatPitchLine(g.pitch) : '출전하지 않았습니다'
   const side = (id: string, runs: number) => h('p', { className: 'side' }, h('span', {}, name(id)), h('strong', {}, String(runs)))
   return h('div', { className: 'event result' },
-    h('p', { className: 'note' }, outcome, `${date}${gameNote(g)}`),
+    h('p', { className: 'note' }, outcome, `${date}${gameNote(g)}${g.venue ? ` · ${g.venue}` : ''}`),
     side(g.away, g.awayRuns), side(g.home, g.homeRuns),
     h('p', {}, line))
 }
