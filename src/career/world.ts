@@ -169,7 +169,7 @@ export type { PenRole }
 /** 클럽의 불펜 보직(매주 갱신). prev는 지난 배정으로, 바뀐 선수를 알아낼 때 쓴다 */
 type PenState = { year: number; day: number; roles: Record<string, PenRole>; prev: Record<string, PenRole>
   away?: Record<string, PenRole>   // 다쳐서 빠진 투수의 원래 보직
-  ramp?: Record<string, { goal: PenRole; apps: number; seen?: number }> // 부상에서 돌아와 낮은 보직부터 원래 보직(goal)으로 올라가는 중. apps는 돌아온 뒤 등판 수, seen은 마지막으로 센 등판일
+  ramp?: Record<string, { goal: PenRole; apps: number; seen?: number; outs?: number; er?: number }> // 부상에서 돌아와 낮은 보직부터 원래 보직(goal)으로 올라가는 중. apps는 좋은 복귀 등판의 진행, seen은 마지막으로 센 등판일, outs·er은 그때의 시즌 누적(다음 등판의 결과를 가린다)
 }
 export type Boost = { rating: Rating | 'all'; mult: number; until: number; uses?: number }
 export type CareerStyle = 'steady' | 'streaky' | 'rebound' | 'bigGame'

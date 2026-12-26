@@ -83,3 +83,20 @@ test('부상 복귀: 클로저는 다쳐 빠졌다가 돌아오면 추격조부�
   expect(w.pen![key].ramp).toBeUndefined()
   expect(PEN.days).toBe(14)
 })
+
+test('부상 복귀: 복귀 등판 결과가 나쁘면 올라가지 않고 감을 더 잡는다', () => {
+  const w = newWorld(1); w.phase = 'season'; w.dayIndex = 3
+  refreshPen(w)
+  const key = mlb(w), roles = () => w.pen![key].roles
+  const closer = Object.keys(roles()).find(id => roles()[id] === 'closer')!, st = w.status[closer]
+  st.injury = { name: 't', daysLeft: 10, spec: { name: 't', severity: 'minor', minDays: 5, maxDays: 15 } }
+  patchPen(w); st.injury = null; patchPen(w)
+  const s = (w.stats[closer] ??= emptyStat())
+  /** 등판 하나: 잡은 아웃과 자책점 */
+  const outing = (d: number, outs: number, er: number) => { s.pitch.outs += outs; s.pitch.r += er; st.lastPitchDay = d; patchPen(w); return roles()[closer] }
+  expect([outing(10, 3, 0), outing(11, 3, 0)]).toEqual(['chase', 'middle']) // 좋은 등판 두 번에 한 단계
+  expect(outing(12, 3, 1)).toBe('middle') // 1자책이지만 1이닝을 막았다: 그대로
+  expect(outing(13, 1, 3)).toBe('chase') // 무너졌다: 한 단계 뒤로
+  expect([outing(14, 3, 0), outing(15, 3, 0)]).toEqual(['chase', 'middle'])
+  expect(w.pen![key].ramp?.[closer]?.goal).toBe('closer') // 아직 올라가는 중
+})

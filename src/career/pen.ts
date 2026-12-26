@@ -2,6 +2,7 @@ import { ensureOrder } from './batting-order'
 import type { PitchRating, Player } from '../sim/types'
 import { openerInclined, rotationOf } from './lineup'
 import { perfBonus, statAt } from './perf'
+import { earnedRuns } from '../sim/game'
 import { PEN, ROTATION_SIZE } from './rules'
 import { absDay } from './form'
 import { managerOf } from './staff'
@@ -89,13 +90,18 @@ function withReturns(world: World, key: ClubKey, old: PenState | undefined, next
     if (!ids.has(id)) { delete away[id]; continue }
     if (!(id in next.roles)) continue // 아직 빠져 있다
     const goal = away[id]; delete away[id]
-    if (LADDER.indexOf(goal) > 0) ramp[id] = { goal, apps: 0, seen: world.status[id].lastPitchDay }
+    if (LADDER.indexOf(goal) > 0) ramp[id] = { goal, apps: 0, seen: world.status[id].lastPitchDay, ...totals(world, id) }
   }
   const roles = { ...next.roles }
   for (const [id, r] of Object.entries(ramp)) {
     if (!(id in roles) || !ids.has(id)) { delete ramp[id]; continue }
     const last = world.status[id].lastPitchDay
-    if (last !== undefined && last !== r.seen) { r.apps++; r.seen = last }
+    if (last !== undefined && last !== r.seen) {
+      // 복귀 등판의 결과: 무자책이면 한 걸음, 1자책이라도 1이닝 이상 막았으면 그대로, 더 나쁘면 한 단계만큼 뒤로(감을 더 잡는다)
+      const now = totals(world, id), outs = now.outs - (r.outs ?? now.outs), er = now.er - (r.er ?? now.er)
+      r.apps = er === 0 ? r.apps + 1 : er === 1 && outs >= 3 ? r.apps : Math.max(0, r.apps - PEN.rampApps)
+      Object.assign(r, { seen: last }, now)
+    }
     const top = LADDER.indexOf(r.goal), rung = LADDER[Math.min(top, Math.floor(r.apps / PEN.rampApps))]
     const was = roles[id]
     if (was !== rung) {
@@ -109,6 +115,9 @@ function withReturns(world: World, key: ClubKey, old: PenState | undefined, next
   const { away: _a, ramp: _r, ...rest } = next // 비었으면 옛 기록이 남지 않게 뺀다
   return { ...rest, roles, ...(Object.keys(away).length && { away }), ...(Object.keys(ramp).length && { ramp }) }
 }
+
+/** 지금 레벨의 시즌 누적 아웃·자책점(복귀 등판 하나의 결과를 차이로 가린다) */
+const totals = (world: World, id: string) => { const p = world.stats[id]?.pitch; return { outs: p?.outs ?? 0, er: p ? earnedRuns(p) : 0 } }
 
 /** 모든 클럽의 보직을 다시 정한다(PEN.days마다, 시즌 첫날). 옛 저장은 처음 부를 때 채운다 */
 export function refreshPen(world: World): void {
