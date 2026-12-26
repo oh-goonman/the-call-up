@@ -233,6 +233,7 @@ export type MyState = {
   numberAsk?: 'debut' | 'moved'             // 등번호를 고를 차례(입단·이적)
   numberClub?: string                       // 번호를 마지막으로 확인한 클럽(구단 이동 감지)
   prefNumber?: number                       // 마지막으로 고른 번호. 새 구단에서 먼저 시도
+  numbers?: Record<string, number>          // 클럽별로 고른 번호. 그 클럽에 다시 오면 묻지 않고 이 번호를 쓴다
   entry: Entry
   payments: { year: number; amountK: number }[]   // 앞으로 받을 계약금·유예분(수수료 떼기 전)
   seasonContract: Contract | null          // 시즌 중 연장했을 때 올해 적용되는 옛 계약

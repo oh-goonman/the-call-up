@@ -70,3 +70,25 @@ test('저장하고 불러와도 번호가 같고, 예전 me.number는 옮겨진�
   expect(migrated.ok && migrated.world.status[w.me.playerId].number).toBe(77)
   expect(migrated.ok && migrated.world.me.number).toBeUndefined()
 })
+
+test('이미 번호를 고른 클럽으로 돌아오면 다시 묻지 않고 그 번호를 쓴다', () => {
+  const w = newWorld(3), me = w.me.playerId
+  const home = clubKey(w.me.teamId, w.me.level), other = clubKey(w.me.teamId, w.me.level === 'AAA' ? 'AA' : 'AAA')
+  const move = (to: typeof home) => {
+    for (const k of [home, other]) w.clubs[k] = w.clubs[k].filter(id => id !== me)
+    w.clubs[to] = [...w.clubs[to], me]; w.me.level = to.slice(to.indexOf(':') + 1) as typeof w.me.level
+    fixNumbers(w)
+  }
+  const free = (k: typeof home) => Array.from({ length: 99 }, (_, i) => i + 1).find(n => n !== 42 && !w.clubs[k].some(id => w.status[id].number === n))!
+  w.me.numberAsk = 'moved'
+  const first = free(home); expect(setMyNumber(w, first)).toBeNull()
+  move(other) // 처음 가는 클럽: 묻는다
+  expect(w.me.numberAsk).toBe('moved')
+  const second = free(other); expect(setMyNumber(w, second)).toBeNull()
+  // 다른 선수가 그 사이 내 옛 번호를 가져가도 내가 우선이다
+  const taker = w.clubs[home].find(id => id !== me)!; w.status[taker].number = first
+  move(home) // 돌아왔다: 묻지 않고 예전 번호
+  expect(w.me.numberAsk).toBeUndefined(); expect(w.status[me].number).toBe(first); expect(w.status[taker].number).not.toBe(first)
+  move(other)
+  expect(w.me.numberAsk).toBeUndefined(); expect(w.status[me].number).toBe(second)
+})

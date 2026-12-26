@@ -9,13 +9,20 @@ const usable = (n: unknown): n is number => typeof n === 'number' && Number.isIn
 /**
  * 모든 클럽(구단×레벨)에서 번호가 없거나 겹치는 선수에게 번호를 준다. 멱등이고 월드 난수를 쓰지 않는다.
  * 내 선수가 우선이고 밀려나지 않는다. 그 클럽에 있던 선수가 새로 온 선수보다 앞선다.
- * 내 구단이 바뀐 것을 발견하면 번호를 고르도록 me.numberAsk를 세운다.
+ * 내 클럽이 바뀐 것을 발견하면, 예전에 그 클럽에서 고른 번호가 있으면 그 번호를 다시 쓰고, 없으면 번호를 고르도록 me.numberAsk를 세운다.
  */
 export function fixNumbers(world: World): void {
   const { me, status } = world
   if (me.number !== undefined) { // 예전 저장: 착용식에서 정한 번호
     if (status[me.playerId].number === undefined && usable(me.number)) status[me.playerId].number = me.number
     delete me.number
+  }
+  const now = clubKey(me.teamId, me.level)
+  if (me.numberClub !== now) {
+    const back = me.numbers?.[now] // 이미 번호를 고른 클럽으로 돌아왔다(승격·강등을 오가거나 친정 복귀)
+    if (usable(back)) { status[me.playerId].number = back; delete me.numberAsk }
+    else if (me.numberClub !== undefined) me.numberAsk = 'moved'
+    me.numberClub = now
   }
   for (const [key, ids] of Object.entries(world.clubs)) {
     const rank = (id: string) => (id === me.playerId ? 0 : status[id].numberClub === key ? 1 : 2)
@@ -34,11 +41,11 @@ export function fixNumbers(world: World): void {
       taken.add(n)
     }
   }
-  const now = clubKey(me.teamId, me.level)
-  if (me.numberClub !== now) {
-    if (me.numberClub !== undefined) me.numberAsk = 'moved'
-    me.numberClub = now
-  }
+}
+
+/** 지금 클럽에서 고른 번호를 기억한다 */
+const remember = (world: World, n: number | undefined) => {
+  if (usable(n)) (world.me.numbers ??= {})[clubKey(world.me.teamId, world.me.level)] = n
 }
 
 /** 화면에 보일 등번호. 내 선수는 번호를 정하기 전(착용식·이적 직후)에는 비운다 */
@@ -65,6 +72,7 @@ export function setMyNumber(world: World, n: number): string | null {
   if (owner && owner.id !== me.playerId) return `${n}번은 ${owner.name}이(가) 쓰고 있습니다`
   world.status[me.playerId].number = n
   me.prefNumber = n
+  remember(world, n)
   delete me.numberAsk
   return null
 }
@@ -72,5 +80,6 @@ export function setMyNumber(world: World, n: number): string | null {
 /** 배정된 번호를 그대로 쓴다 */
 export function keepMyNumber(world: World): void {
   world.me.prefNumber = world.status[world.me.playerId].number
+  remember(world, world.me.prefNumber)
   delete world.me.numberAsk
 }
