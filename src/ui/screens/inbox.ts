@@ -32,7 +32,9 @@ function article(w: World, store: Ctx['store'], n: NewsItem): HTMLElement {
       n.title ? h('p', {}, ...withNames(w, store, n.text, n.refs)) : h('p', {}, ...(tag ? [tag, ' '] : []), ...withNames(w, store, bodyOf(n), n.refs)),
       n.lines ? list(n.lines) : null,
       first ? h('div', {}, h('h4', {}, first.head), list(first.lines)) : null,
-      rest.length ? h('details', {}, h('summary', {}, isClubs(rest) ? `다른 구단 ${rest.length}곳 보기` : `${rest.length}개 더 보기`),
+      // 회의록처럼 모두 읽어야 하는 글은 접지 않는다
+      ...(n.open ? rest.map(g => h('div', {}, h('h4', {}, g.head), list(g.lines))) : []),
+      !n.open && rest.length ? h('details', {}, h('summary', {}, isClubs(rest) ? `다른 구단 ${rest.length}곳 보기` : `${rest.length}개 더 보기`),
         ...rest.flatMap(g => [h('h4', {}, g.head), list(g.lines)])) : null))
 }
 

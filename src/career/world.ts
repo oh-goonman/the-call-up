@@ -112,6 +112,7 @@ export type NewsItem = {
   year: number; dayIndex: number; week?: number; weekday?: number; text: string; kind?: 'transfer' | 'media' | 'mine' | 'office' | 'club'
   read?: true; turning?: true; by?: { name: string; team: string }
   title?: string; lines?: string[]; groups?: NewsGroup[]
+  open?: true                     // groups를 접지 않고 모두 보인다(회의록)
   from?: NpcRole                  // 글쓴이 역할(없으면 구단 공식 계정)
   ceremony?: true                 // 내 수상 소식: 일정에서는 시상식 항목이 대신 알린다
   tag?: string                    // 이적 유형(이적시장 탭)

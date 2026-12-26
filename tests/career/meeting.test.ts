@@ -51,11 +51,16 @@ test('경기 전에는 회의가 없다', () => { const w = newWorld(1); holdMee
 
 import { minutesOf } from '../../src/career/minutes'
 import { unreadTabs } from '../../src/ui/format'
-test('회의록은 해당 없는 안건을 한 줄로 묶고 결정자·주제·구간만 남긴다', () => {
+test('회의록은 13개 안건을 모두 심의해 결정자·주제·구간을 남기고, 해당 없는 안건은 지금 방침을 이어 가는 까닭을 남긴다', () => {
   const r = rule({ ...base, recent: 0.3, expect: 0.45, runRank: 25, raRank: 5, batZ: -1, payRatio: 1.1 })
   const m = minutesOf(r), text = [...m.lines, ...m.groups.flatMap(g => [g.head, ...g.lines])].join('\n')
+  expect(m.groups).toHaveLength(13)
   expect(m.groups.map(g => g.head)).toEqual(expect.arrayContaining(['시즌 목표', '팀 전체 부진', '투타 불균형', '재정 조정']))
-  expect(m.lines[0]).toMatch(/^해당 없음: .*팀 전체 호조/)
+  const hot = m.groups.find(g => g.head === '팀 전체 호조 (현 방침 유지)')!
+  expect(hot.lines[0]).toBe('결정: 감독 — 부진 안건에서 함께 다룹니다'); expect(hot.lines[1]).toBe('분석팀 자료 · 최근 흐름: 기대보다 나쁨')
+  expect(hot.lines.filter(l => /^(감독|코치|메디컬|프런트|분석팀) · /.test(l))).toHaveLength(5)
+  expect(m.changed).toBe(m.groups.filter(g => !g.head.endsWith('(현 방침 유지)')).length - 1) // 시즌 목표는 세지 않는다
+  for (const g of m.groups) expect(g.lines[0]).not.toMatch(/현 상태를 유지합니다$/) // 해당 없는 까닭이 모두 문구로 있다
   const slump = m.groups.find(g => g.head === '팀 전체 부진')!
   expect(slump.lines[0]).toBe('결정: 프런트 — 전력 보강을 검토합니다')
   expect(slump.lines.filter(l => l.endsWith('(결정)'))).toEqual(['프런트 · 전력 보강 검토 (결정)'])
@@ -69,7 +74,9 @@ test('내 구단 회의록만 소식함 구단 탭에 올라간다', () => {
   holdMeetings(w)
   expect(w.news.filter(n => n.kind === 'club')).toHaveLength(1)
   expect(unreadTabs(w).club).toBe(1)
-  expect(w.news.find(n => n.kind === 'club')!.title).toMatch(/^\d{4}년 \d{2}월자 구단수뇌부 회의 결과$/)
+  const n = w.news.find(n => n.kind === 'club')!
+  expect(n.title).toMatch(/^\d{4}년 \d{2}월자 구단수뇌부 회의 결과$/)
+  expect(n.open).toBe(true); expect(n.groups).toHaveLength(13); expect(n.lines![0]).toMatch(/^13개 안건을 심의했고/) // 소식함에서 접지 않고 모두 보인다
 })
 
 import { policyMerit, policyShift, POLICY_CAP } from '../../src/career/policy-effect'

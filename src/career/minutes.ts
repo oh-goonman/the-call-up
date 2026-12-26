@@ -34,8 +34,42 @@ const GOAL_KO: Record<string, string> = { title: '우승권', playoff: '포스�
 const CAUSE_KO: Record<string, string> = { roster: '전력 부족', condition: '컨디션 관리', skill: '기술·심리', tactics: '기용·전술', luck: '운' }
 const SIDE_KO: Record<string, string> = { bats: '타선', arms: '투수진' }
 
+/** 해당 없는 안건의 결정 문구: 왜 지금 방침을 이어 가는지 */
+const KEEP: Record<AgendaId, Record<string, string>> = {
+  goal: {},
+  slump: { even: '흐름이 기대만큼이라 지금처럼 지켜봅니다', early: '아직 판단할 경기가 적어 지켜봅니다', hot: '호조 안건에서 함께 다룹니다' },
+  hot: { even: '흐름이 기대만큼이라 평소 운영을 이어 갑니다', early: '아직 판단할 경기가 적어 지켜봅니다', slump: '부진 안건에서 함께 다룹니다' },
+  balance: { even: '투타가 고르게 돌아가 지금 운용을 이어 갑니다' },
+  boost: { covered: '당장 보강할 자리는 없습니다', noRoom: '얇은 자리가 있지만 예산 여유가 없어 보강을 미룹니다' },
+  generation: { mid: '지금 선수단 구성을 이어 갑니다', thinFarm: '고령화가 보이지만 이어받을 유망주가 부족해 세대교체를 미룹니다' },
+  winNow: { balanced: '전력 투자는 평소 수준을 지킵니다', rebuild: '리빌딩 쪽으로 기울어 다루지 않습니다' },
+  rebuild: { balanced: '장기 계획은 평소대로 갑니다', winNow: '윈나우 쪽으로 기울어 다루지 않습니다' },
+  tactics: { fine: '최근 성적이 무난해 지금 전술을 유지합니다', early: '아직 판단할 경기가 적어 지금 전술을 유지합니다' },
+  develop: { thin: '육성은 평소 계획대로 갑니다' },
+  fatigue: { normal: '선수단 피로가 보통이라 지금 휴식 주기를 유지합니다' },
+  injury: { low: '부상자가 적어 지금 관리 방식을 유지합니다' },
+  finance: { mid: '예산 안에서 운영하고 있어 지금 예산을 유지합니다' },
+}
+/** 해당 없는 안건의 분석팀 자료(구간·범주만) */
+const CALM: Record<AgendaId, Record<string, string>> = {
+  goal: {},
+  slump: { even: '최근 흐름: 기대 수준', early: '최근 흐름: 경기 수가 적어 판단 보류', hot: '최근 흐름: 기대보다 좋음' },
+  hot: { even: '최근 흐름: 기대 수준', early: '최근 흐름: 경기 수가 적어 판단 보류', slump: '최근 흐름: 기대보다 나쁨' },
+  balance: { even: '투타 균형: 고름' },
+  boost: { covered: '가장 얇은 자리: 큰 공백 없음', noRoom: '가장 얇은 자리: 공백 있음, 예산 여유 없음' },
+  generation: { mid: '연령 구조: 보통', thinFarm: '연령 구조: 고령, 유망주 층 얇음' },
+  winNow: { balanced: '전략 기울기: 중간', rebuild: '전략 기울기: 리빌딩 쪽' },
+  rebuild: { balanced: '전략 기울기: 중간', winNow: '전략 기울기: 윈나우 쪽' },
+  tactics: { fine: '최근 승률: 무난', early: '최근 승률: 경기 수 부족' },
+  develop: { thin: '육성 자원: 보통 이하' },
+  fatigue: { normal: '피로도: 보통 구간' },
+  injury: { low: '부상자 비율: 낮은 구간' },
+  finance: { mid: '재정 상태: 예산 안' },
+}
+
 /** 방침 결과 문구(범주만) */
 function result(id: AgendaId, r: Ruling): string {
+  if (r.state === 'none') return KEEP[id][r.note ?? ''] ?? '현 상태를 유지합니다'
   const p = r.policy
   switch (id) {
     case 'goal': return `올 시즌 목표는 ${GOAL_KO[p]}입니다`
@@ -55,6 +89,7 @@ function result(id: AgendaId, r: Ruling): string {
 }
 /** 분석팀 자료(구간·범주만) */
 function data(id: AgendaId, r: Ruling): string {
+  if (r.state === 'none') return CALM[id][r.note ?? ''] ?? '특이 사항 없음'
   switch (id) {
     case 'goal': return `예상 승률 구간: ${GOAL_KO[r.state]}`
     case 'slump': return `부진 원인 범주: ${CAUSE_KO[r.arg!]}`
@@ -78,20 +113,21 @@ const COACH_LEAN: Partial<Record<AgendaId, Record<string, string>>> = {
   develop: { youth: '유망주 중심', veteran: '기존 선수 중심' },
 }
 
-/** 한 달 회의의 회의록. 해당 없는 안건은 접어 한 줄로 묶는다 */
-export function minutesOf(rulings: Rulings): { lines: string[]; groups: NewsGroup[] } {
-  const live = AGENDAS.filter(id => rulings[id].state !== 'none'), idle = AGENDAS.filter(id => rulings[id].state === 'none')
-  const groups = live.map(id => {
+/** 한 달 회의의 회의록. 13개 안건을 모두 심의한다: 해당 없는 안건도 결정(지금 방침을 이어 가는 까닭)·분석팀 자료·의견을 남긴다 */
+export function minutesOf(rulings: Rulings): { lines: string[]; groups: NewsGroup[]; changed: number } {
+  const changed = AGENDAS.filter(id => id !== 'goal' && rulings[id].state !== 'none').length
+  const groups = AGENDAS.map(id => {
     const r = rulings[id], by = ROLES_OF(r.by)
-    return { head: AGENDA_KO[id], lines: [`결정: ${BY_KO[r.by]} — ${result(id, r)}`, `분석팀 자료 · ${data(id, r)}`,
+    return { head: `${AGENDA_KO[id]}${r.state === 'none' ? ' (현 방침 유지)' : ''}`, lines: [`결정: ${BY_KO[r.by]} — ${result(id, r)}`, `분석팀 자료 · ${data(id, r)}`,
       ...(Object.keys(ROLE_KO) as Role[]).map(role => `${ROLE_KO[role]} · ${TOPIC[id][role]}${role === 'coach' && r.arg && COACH_LEAN[id]?.[r.arg] ? ` — ${COACH_LEAN[id]![r.arg]}` : ''}${by.includes(role) ? ' (결정)' : ''}`)] }
   })
-  return { lines: idle.length ? [`해당 없음: ${idle.map(id => AGENDA_KO[id]).join(', ')}`] : [], groups }
+  return { lines: [], groups, changed }
 }
 
 /** 내 구단의 회의록을 소식함(구단)에 올린다 */
 export function postMinutes(world: World, rulings: Rulings, winter = false): void {
-  const { lines, groups } = minutesOf(rulings)
+  const { lines, groups, changed } = minutesOf(rulings)
   const title = winter ? `${world.year}년 비시즌 구단수뇌부 회의 결과` : `${world.year}년 ${String(dateOfDay(world.dayIndex).month).padStart(2, '0')}월자 구단수뇌부 회의 결과`
-  addNews(world, `${title}: ${groups.length}개 안건을 다뤘습니다`, 'club', false, { title, lines: [`${groups.length}개 안건을 다뤘습니다${winter ? ' (지난 시즌 전체 기준)' : ''}`, ...lines], groups })
+  const summary = `${groups.length}개 안건을 심의했고 ${changed ? `${changed}개 안건에서 방침을 정했습니다` : '모든 안건에서 지금 방침을 이어 갑니다'}`
+  addNews(world, `${title}: ${summary}`, 'club', false, { title, lines: [`${summary}${winter ? ' (지난 시즌 전체 기준)' : ''}`, ...lines], groups, open: true })
 }

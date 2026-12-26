@@ -19,8 +19,8 @@ export type AgendaId = typeof AGENDAS[number]
 export const AGENDA_KO: Record<AgendaId, string> = { goal: '시즌 목표', slump: '팀 전체 부진', hot: '팀 전체 호조', balance: '투타 불균형', boost: '전력 보강', generation: '세대교체',
   winNow: '윈나우', rebuild: '리빌딩', tactics: '팀 전술 변경', develop: '육성 방향', fatigue: '체력 관리', injury: '부상 관리', finance: '재정 조정' }
 export type Decider = 'front' | 'manager' | 'coach' | 'medical' | 'manager+coach' | 'coach+front' | 'manager+coach+medical' | 'medical+manager'
-/** state가 'none'이면 이 안건은 해당 없음이고 방침은 현 상태 유지다 */
-export type Ruling = { state: string; by: Decider; policy: string; arg?: string }
+/** state가 'none'이면 이 안건은 해당 없음이고 방침은 현 상태 유지다. note는 해당 없는 까닭(회의록에 남는 구간) */
+export type Ruling = { state: string; by: Decider; policy: string; arg?: string; note?: string }
 export type Rulings = Record<AgendaId, Ruling>
 type Snap = { w: number; l: number; rs: number; ra: number }
 /** 구단 방침. 다음 회의까지 유효하다. snap은 그 회의 때의 순위표(다음 회의의 '최근 한 달'을 재는 기준) */
@@ -39,10 +39,10 @@ export type TeamState = {
   style: FrontStyle; games: number
   coach?: CoachStyle                                 // 그 구단 코치의 성향(체력·육성 안건에 쓴다)
 }
-const none = (by: Decider): Ruling => ({ state: 'none', by, policy: 'keep' })
+const none = (by: Decider, note: string): Ruling => ({ state: 'none', by, policy: 'keep', note })
 const LEAN: Partial<Record<FrontStyle, number>> = { winNow: 1, bigMarket: 0.5, rebuild: -1, develop: -0.5, smallMarket: -0.3 }
 
-/** 팀 상태 → 12개 안건 판정. 같은 입력이면 같은 결과 */
+/** 팀 상태 → 13개 안건(시즌 목표와 12개) 판정. 같은 입력이면 같은 결과 */
 export function rule(s: TeamState): Rulings {
   const flow = s.recent === null ? 0 : s.recent - s.expect
   const luck = s.pct - s.pyth                      // 양수 = 득실에 비해 승수가 많다(운이 좋음)
@@ -55,32 +55,33 @@ export function rule(s: TeamState): Rulings {
   // 부진·호조는 같은 지표(기대 대비 최근 승률) 하나로 판정해 동시에 켜지지 않는다
   const slumpOn = flow <= -0.1, hotOn = flow >= 0.1
   const slumpCause = s.expect < 0.47 ? 'roster' : tired ? 'condition' : luck <= -0.04 ? 'luck' : s.young >= 11 ? 'skill' : 'tactics'
-  const slump: Ruling = !slumpOn ? none('manager') : {
+  const calm = s.recent === null ? 'early' : 'even' // 해당 없을 때: 판단할 경기가 적거나, 기대만큼 흘러간다
+  const slump: Ruling = !slumpOn ? none('manager', hotOn ? 'hot' : calm) : {
     state: flow <= -0.15 ? 'severe' : 'on', arg: slumpCause,
     by: slumpCause === 'roster' ? 'front' : slumpCause === 'condition' ? 'manager+coach+medical' : slumpCause === 'skill' ? 'coach' : 'manager',
     policy: { roster: 'reinforce', condition: 'rest', skill: 'coaching', tactics: 'lineup', luck: 'hold' }[slumpCause] ?? 'keep' }
-  const hot: Ruling = !hotOn ? none('manager') : luck >= 0.04 ? { state: 'on', arg: 'luck', by: 'front', policy: 'reviewGoal' } : { state: 'on', arg: 'skill', by: 'manager', policy: 'keepWay' }
+  const hot: Ruling = !hotOn ? none('manager', slumpOn ? 'slump' : calm) : luck >= 0.04 ? { state: 'on', arg: 'luck', by: 'front', policy: 'reviewGoal' } : { state: 'on', arg: 'skill', by: 'manager', policy: 'keepWay' }
 
   const rankGap = s.runRank - s.raRank                // 양수 = 득점이 실점보다 순위가 나쁘다(타선이 약함)
-  const balance: Ruling = Math.abs(rankGap) < 12 ? none('manager') : {
+  const balance: Ruling = Math.abs(rankGap) < 12 ? none('manager', 'even') : {
     state: rankGap > 0 ? 'batsWeak' : 'armsWeak', arg: rankGap > 0 ? 'bats' : 'arms',
     by: weakZ <= -0.5 ? 'front' : 'manager', policy: weakZ <= -0.5 ? 'reinforce' : 'method' }
 
-  const boost: Ruling = s.weakPos && s.weakPos.gap <= -6 && s.room > 0 ? { state: 'need', by: 'front', policy: 'target', arg: s.weakPos.pos } : none('front')
+  const boost: Ruling = s.weakPos && s.weakPos.gap <= -6 && s.room > 0 ? { state: 'need', by: 'front', policy: 'target', arg: s.weakPos.pos } : none('front', s.weakPos && s.weakPos.gap <= -6 ? 'noRoom' : 'covered')
 
   const generation: Ruling = s.coreAge >= 29.5 && s.farm >= 28 ? { state: 'on', by: 'front', policy: 'younger' }
-    : s.coreAge <= 26 ? { state: 'young', by: 'front', policy: 'keep' } : none('front')
+    : s.coreAge <= 26 ? { state: 'young', by: 'front', policy: 'keep' } : none('front', s.coreAge >= 29.5 ? 'thinFarm' : 'mid')
 
   // 윈나우·리빌딩은 전략 기울기 하나로 판정한다. 한쪽이 켜지면 다른 쪽은 해당 없음
   const lean = (LEAN[s.style] ?? 0) + clamp((s.expect - 0.5) * 10, -1, 1) + clamp((s.pct - 0.5) * 5, -0.5, 0.5)
-  const winNow: Ruling = lean >= 1 ? { state: 'on', by: 'front', policy: 'invest' } : none('front')
-  const rebuild: Ruling = lean <= -1 ? { state: 'on', by: 'front', policy: 'longTerm' } : none('front')
+  const winNow: Ruling = lean >= 1 ? { state: 'on', by: 'front', policy: 'invest' } : none('front', lean <= -1 ? 'rebuild' : 'balanced')
+  const rebuild: Ruling = lean <= -1 ? { state: 'on', by: 'front', policy: 'longTerm' } : none('front', lean >= 1 ? 'winNow' : 'balanced')
 
-  const tactics: Ruling = s.recent !== null && s.recent <= 0.4 ? { state: 'on', by: 'manager', policy: 'adjust', arg: weakSide } : none('manager')
-  const develop: Ruling = s.farm >= 33 || s.young >= 11 ? { state: 'on', by: 'coach+front', policy: 'push', ...(s.coach && { arg: s.coach.focus }) } : none('coach+front')
-  const fatigue: Ruling = worn ? { state: 'on', by: 'manager+coach+medical', policy: 'rest', ...(s.coach && { arg: s.coach.intensity }) } : none('manager+coach+medical')
-  const injury: Ruling = hurtOn ? { state: s.hurt >= 0.14 ? 'severe' : 'on', by: 'medical+manager', policy: 'rehabFirst' } : none('medical+manager')   // 부상 관리: 메디컬이 정하고 감독이 따른다
-  const finance: Ruling = s.payRatio >= 1 ? { state: 'tight', by: 'front', policy: 'tighten' } : s.payRatio <= 0.8 ? { state: 'loose', by: 'front', policy: 'expand' } : none('front')
+  const tactics: Ruling = s.recent !== null && s.recent <= 0.4 ? { state: 'on', by: 'manager', policy: 'adjust', arg: weakSide } : none('manager', s.recent === null ? 'early' : 'fine')
+  const develop: Ruling = s.farm >= 33 || s.young >= 11 ? { state: 'on', by: 'coach+front', policy: 'push', ...(s.coach && { arg: s.coach.focus }) } : none('coach+front', 'thin')
+  const fatigue: Ruling = worn ? { state: 'on', by: 'manager+coach+medical', policy: 'rest', ...(s.coach && { arg: s.coach.intensity }) } : none('manager+coach+medical', 'normal')
+  const injury: Ruling = hurtOn ? { state: s.hurt >= 0.14 ? 'severe' : 'on', by: 'medical+manager', policy: 'rehabFirst' } : none('medical+manager', 'low')   // 부상 관리: 메디컬이 정하고 감독이 따른다
+  const finance: Ruling = s.payRatio >= 1 ? { state: 'tight', by: 'front', policy: 'tighten' } : s.payRatio <= 0.8 ? { state: 'loose', by: 'front', policy: 'expand' } : none('front', 'mid')
 
   return { goal: { state: goal, by: 'front', policy: goal }, slump, hot, balance, boost, generation, winNow, rebuild, tactics, develop, fatigue, injury, finance }
 }
