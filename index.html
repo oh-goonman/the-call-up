@@ -119,8 +119,8 @@
       .create-split > div > h3:first-child { margin-top: 0 }
       .create-split > div:first-child { min-width: 320px }
       /* 포지션 · 스타일 · 구종을 한 줄에 나란히 */
-      @media (min-width: 900px) { .create-split { display: grid; grid-template-columns: max-content minmax(300px, 1fr); gap: 32px; align-items: start } }
-      @media (min-width: 1180px) { .create-split.three { grid-template-columns: max-content minmax(300px, 1fr) 340px } }
+      @media (min-width: 900px) { .create-split { display: grid; grid-template-columns: max-content 360px; gap: 32px; align-items: start } }
+      @media (min-width: 1180px) { .create-split.three { grid-template-columns: max-content 360px 340px } }
       @media (min-width: 900px) and (max-width: 1179px) { .create-split.three > div:last-child { grid-column: 1 / -1 } }
       main.intro h3:first-child { margin-top: 0 }
       main.intro section.slot h3 { margin-top: 20px }
