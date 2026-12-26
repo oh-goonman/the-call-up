@@ -12,10 +12,12 @@ import { h } from './dom'
 const W = 300, H = 262
 /** 자리의 화면 좌표(홈플레이트가 아래 가운데). 지명타자는 그림 밖 왼쪽 아래 */
 const SPOT: Record<Position, { x: number; y: number }> = {
-  P: { x: 150, y: 180 }, C: { x: 150, y: 244 }, '1B': { x: 210, y: 168 }, '2B': { x: 180, y: 128 }, SS: { x: 120, y: 128 }, '3B': { x: 90, y: 168 },
-  LF: { x: 62, y: 78 }, CF: { x: 150, y: 44 }, RF: { x: 238, y: 78 }, DH: { x: 34, y: 236 },
+  P: { x: 150, y: 182 }, C: { x: 150, y: 244 }, '1B': { x: 222, y: 166 }, '2B': { x: 190, y: 124 }, SS: { x: 110, y: 124 }, '3B': { x: 78, y: 166 },
+  LF: { x: 60, y: 76 }, CF: { x: 150, y: 40 }, RF: { x: 240, y: 76 }, DH: { x: 38, y: 240 },
 }
 const HOME = { x: 150, y: 222 }, BASE = 60   // 내야 한 변(그림용)
+/** 자리 버튼의 크기(가로로 긴 알약: 이름과 숙련도를 한 줄에). 위치는 transform 없이 잡는다(버튼을 누를 때의 축소 효과가 transform을 덮어써 버튼이 튀면 클릭이 빗나간다) */
+const SPOT_W = 70, SPOT_H = 30
 const SHORT: Record<Position, string> = { P: '투수', C: '포수', '1B': '1루', '2B': '2루', '3B': '3루', SS: '유격', LF: '좌익', CF: '중견', RF: '우익', DH: '지명' }
 const ORDER: Position[] = ['P', ...FIELD_POSITIONS, 'DH']
 export const MAX_POSITIONS = 1 + MY_EXTRA_MAX
@@ -55,7 +57,7 @@ export function fieldPicker(o: { selected: Position[]; onChange: (next: Position
     return h('button', {
       type: 'button', className: `spot${p === 'DH' ? ' dh' : ''}${isMain ? ' main' : on ? ' on' : ''}${skill !== null && skill < ELIGIBLE_SKILL ? ' low' : ''}`,
       'aria-pressed': String(on), 'aria-disabled': blocked ? 'true' : undefined, 'aria-label': label, title: label,
-      style: `left:${SPOT[p].x}px;top:${SPOT[p].y}px`, onclick: () => { if (!blocked) o.onChange(togglePosition(sel, p)) },
+      style: `left:${SPOT[p].x - SPOT_W / 2}px;top:${SPOT[p].y - SPOT_H / 2}px;width:${SPOT_W}px;height:${SPOT_H}px`, onclick: () => { if (!blocked) o.onChange(togglePosition(sel, p)) },
     }, h('b', {}, SHORT[p]), isMain && sel.length > 1 ? h('small', {}, `주 ${skill ?? ''}`.trim()) : skill !== null && (on || !blocked) ? h('small', {}, String(skill)) : null)
   })
   const group = main === 'P' || main === 'DH' ? null : posGroup(main as FieldPosition)

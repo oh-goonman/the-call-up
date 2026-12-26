@@ -503,8 +503,8 @@
       .field-art { position: absolute; left: 0; top: 0; pointer-events: none }
       .field-art .grass { fill: #d9ead3 } .field-art .dirt { fill: #ead9c2 } .field-art .infield { fill: #cfe3c6; stroke: #fff; stroke-width: 2 }
       .field-art .line { stroke: #fff; stroke-width: 2 } .field-art .mound { fill: #ead9c2; stroke: #fff } .field-art .base { fill: #fff }
-      .field-pick .spot { position: absolute; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; justify-content: center; width: 46px; height: 46px; padding: 0; margin: 0; border: 2px solid var(--blue-200); border-radius: 50%; background: #fff; color: var(--gray-800); line-height: 1.1; cursor: pointer }
-      .field-pick .spot b { font-size: 12px } .field-pick .spot small { font-size: 11px; color: var(--gray-600) }
+      .field-pick .spot { position: absolute; display: flex; flex-direction: row; align-items: center; justify-content: center; gap: 4px; min-height: 0; padding: 0 4px; margin: 0; border: 2px solid var(--blue-200); border-radius: 999px; white-space: nowrap; background: #fff; color: var(--gray-800); line-height: 1.1; cursor: pointer }
+      .field-pick .spot:active:not(:disabled) { transform: none } .field-pick .spot b { font-size: 12px } .field-pick .spot small { font-size: 11px; color: var(--gray-600) }
       .field-pick .spot.on { border-color: var(--team); background: var(--blue-50) }
       .field-pick .spot.main { border-color: var(--team); background: var(--team); color: #fff } .field-pick .spot.main small { color: #fff }
       .field-pick .spot.low small { color: var(--red-ink) }
