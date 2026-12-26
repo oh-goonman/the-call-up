@@ -85,10 +85,13 @@ test('대회에 참가한 주는 소속팀 캠프에 없다', () => {
 })
 
 test('국가대표 경기는 조별 리그는 그 조의 구장, 그 뒤는 결선 구장에서 치른다', async () => {
-  const { INTL_PARKS } = await import('../../src/data/event-parks')
+  const { INTL_PARKS, poolPark } = await import('../../src/data/event-parks')
   const { intlVenue } = await import('../../src/career/intl/tournament')
   const w = start(), s = w.intl!
-  s.groups.forEach((g, i) => expect(intlVenue(s, g[0]).name).toBe(INTL_PARKS.premier12.pools[i].name))
+  s.groups.forEach((g, i) => { expect(intlVenue(s, g[0]).name).toBe(poolPark('premier12', i, s.year).name); expect(INTL_PARKS.premier12.pools[i]).toContainEqual(intlVenue(s, g[0])) })
+  // 사진의 구장이 모두 어느 대회의 후보에 있다
+  const names = new Set([...Object.values(INTL_PARKS).flatMap(k => [...k.pools.flat(), k.final]).map(p => p.name)])
+  for (const n of ['도쿄돔', '교세라돔 오사카', '반테린돔 나고야', '고척스카이돔', '타이베이돔', '타이중 인터콘티넨탈 구장', '타오위안 국제야구장', '톈무 야구장', '에스타디오 파나메리카노', '콜로소 델 파시피코', '히람 비손 스타디움']) expect(names.has(n)).toBe(true)
   finish(w)
   expect(intlVenue(w.intl!, w.intl!.groups[0][0]).name).toBe(INTL_PARKS.premier12.final.name)
 })

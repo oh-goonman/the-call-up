@@ -1,5 +1,5 @@
 import type { Nationality } from '../../data/teams'
-import { INTL_PARKS, type EventPark } from '../../data/event-parks'
+import { INTL_PARKS, poolPark, type EventPark } from '../../data/event-parks'
 import { type MyGameReport } from '../day'
 import { type ManagerCall, type SideSnapshot } from '../lineup'
 import { onRecovery } from '../medical'
@@ -82,8 +82,8 @@ function ranking(world: World, group: Nationality[], games: IntlGame[]): Nationa
 
 /** 그날 경기의 구장: 조별 리그는 그 조의 구장, 그 뒤(2라운드·슈퍼라운드·토너먼트)는 결선 구장 */
 export function intlVenue(s: IntlState, home: Nationality): EventPark {
-  const at = INTL_PARKS[s.kind], i = s.groups.findIndex(gr => gr.includes(home))
-  return s.day < poolDays(s) && i >= 0 ? at.pools[i % at.pools.length] : at.final
+  const i = s.groups.findIndex(gr => gr.includes(home))
+  return s.day < poolDays(s) && i >= 0 ? poolPark(s.kind, i, s.year) : INTL_PARKS[s.kind].final
 }
 
 /** 하루치 경기를 모두 치른다. 시즌 기록·순위는 건드리지 않는다. */
