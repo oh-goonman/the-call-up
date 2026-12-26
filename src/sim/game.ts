@@ -84,6 +84,7 @@ export type GameResult = {
   fielding?: Record<string, Record<string, FieldLine>>   // 선수 → 포지션 → 수비 기록
   walkOff: 'HR' | 'other' | null
   great: string[]   // 도박형의 호수비를 한 선수(한 번마다 하나)
+  hurt?: string[]   // 경기 중 다쳐서 바뀐 선수(투수는 3타자 규칙 밖에서 내려간다)
   halted?: 'called' | 'suspended'  // 비: called는 그대로 끝, suspended는 나중에 이어서
   winnerId: string | null; loserId: string | null
   pitchLog?: PitchLogEntry[]   // 투구 단위 엔진에서 pitchLogFor 선수가 관련된 타석의 투구들
@@ -229,6 +230,7 @@ class GameSim {
     } else this.fld(handler, at).po++
   }
   great: string[] = []
+  hurtIds: string[] = []
   home: Side; away: Side
   batIdx: Map<Side, number>
   faced = new Map<string, number>()
@@ -324,8 +326,9 @@ class GameSim {
     // 세이브 상황의 마지막 이닝은 깨끗한 이닝 시작(아웃 없고 주자 없음)에 마무리를 올린다
     const closer = roles && this.h.outs === 0 && runners === 0 && inning >= reg && lead > 0 && lead <= 3 && role(f.pitcher) !== 'closer' && (!f.isStarter || f.pitcherPitches >= CLOSER_STARTER_PITCHES)
       ? f.bullpen.find(p => role(p) === 'closer' && !usedPitchers.has(p.id) && this.consec(p) < 3) : undefined
-    // 3타자 규칙: 3명을 상대했거나 이닝이 막 시작될 때(앞 이닝을 끝냈을 때)만 바꾼다. 부상은 예외다
-    const canChange = canChangePitcher({ mustPull: f.mustPull, atStart, batters: done.bf })
+    // 3타자 규칙: 3명을 상대했거나 이닝이 막 시작될 때(앞 이닝을 끝냈을 때)만 바꾼다. 부상은 예외다.
+    // 이닝 시작에 막 올라온 투수(마무리 투입)는 앞 이닝을 끝낸 투수가 아니다: 아직 아무도 상대하지 않았으면 바꾸지 않는다
+    const canChange = canChangePitcher({ mustPull: f.mustPull, atStart: atStart && (done.bf > 0 || done.outs > 0), batters: done.bf })
     const needsChange = f.mustPull || (canChange && (spent || !!oneout || !!closer || f.pitcherPitches >= this.pitchLimit(f) || (f.isStarter && f.pitcherRuns >= f.plan.starterRunLimit)))
     if (!needsChange) return
     const avail = (id: string | null) => (id ? f.bullpen.find(p => p.id === id && !usedPitchers.has(p.id)) : undefined)
@@ -483,11 +486,12 @@ class GameSim {
   injuries(batter: Player, idx: number, pitches: number, ev?: HurtEvent): void {
     const { input, usedPitchers, inning } = this, { b, f, bases } = this.h
     if (!input.hurt || this.gameOver) return
-    if (!f.mustPull && f.bullpen.some(p => !usedPitchers.has(p.id)) && input.hurt(f.pitcher, true, pitches, inning, false, ev)) f.mustPull = true
+    if (!f.mustPull && f.bullpen.some(p => !usedPitchers.has(p.id)) && input.hurt(f.pitcher, true, pitches, inning, false, ev)) { f.mustPull = true; this.hurtIds.push(f.pitcher.id) }
     const sub = b.bench.find(p => canPlayAt(p, b.positions[idx]))
     if (!sub) return
     const bi = bases.findIndex(r => r?.id === batter.id)
     if (!input.hurt(batter, false, 0, inning, bi >= 0, ev)) return
+    this.hurtIds.push(batter.id)
     b.order[idx] = sub; b.bench = b.bench.filter(p => p !== sub)
     this.bl(sub) // 타석이 없어도 출전 기록에 잡히게
     if (bi >= 0) this.takeBase(bi, sub)
@@ -732,11 +736,17 @@ class GameSim {
     const first = this.playerAt('1B'), ss = this.playerAt('SS')
     const toFirst = () => { this.fld(f.pitcher, 'P').a++; if (first) this.fld(first, '1B').po++ }
     let kind: 'sac' | 'out' | 'dp'
-    if (u < succ) {
+    // 번트는 타석 처음에 정한다. 그 사이 견제사·도루자로 2아웃이 되거나 주자가 사라졌으면, 또는 도루로 2·3루가 다 찼으면 희생·병살이 될 수 없다
+    const canSac = this.h.outs < 2 && !!(bases[0] || bases[1]) && !(bases[1] && bases[2]), canDp = this.h.outs < 2 && !!bases[0]
+    if (!canSac) {
+      line.ab++; this.recordOut(); toFirst(); kind = 'out'
+    } else if (u < succ) {
       line.sh++; this.recordOut(); toFirst(); kind = 'sac'
       if (bases[1]) { bases[2] = bases[1] }
       bases[1] = bases[0]; bases[0] = null
     } else if (u < succ + (1 - succ) * 0.833) {
+      line.ab++; this.recordOut(); toFirst(); kind = 'out'
+    } else if (!canDp) {
       line.ab++; this.recordOut(); toFirst(); kind = 'out'
     } else {
       line.ab++; bases[0] = null; this.recordOut(2); kind = 'dp'
@@ -1016,6 +1026,8 @@ class GameSim {
       const idx = this.batIdx.get(b)!
       const lead = f.runs - b.runs
       this.changePitcher(f, lead, -this.diff(), h.bases.filter(Boolean).length, first)
+      // 이닝을 시작하는 투수: 연장 자동 주자는 이 투수가 지고, 물려받은 주자로 세지 않는다
+      if (first) { h.onMound = f.pitcher; for (const r of h.bases) if (r) this.charged.set(r.id, f.pitcher) }
       first = false
       this.substitutions(idx, lead)
       const batter = b.order[idx]
@@ -1062,9 +1074,14 @@ class GameSim {
       this.inning++
     }
     if (this.halted !== 'suspended') { this.decide(home, away); this.decide(away, home) }
+    // 공 하나 던지지 않고 바뀐 투수는 나오지 않은 것이다(이어 치른 경기에서 이닝 시작에 마무리로 바뀐 그날 선발)
+    for (const s of [home, away]) for (const x of s.used.slice(0, -1)) {
+      const l = this.pitching[x.p.id]
+      if (l && !l.bf && !l.outs && !l.pitches && !l.w && !l.l) delete this.pitching[x.p.id]
+    }
     const halted = this.halted
     return { homeRuns: home.runs, awayRuns: away.runs, innings: this.inning, batting: this.batting, pitching: this.pitching, fieldingChances: this.fieldingChances, fielding: this.fielding,
-      great: this.great, walkOff: this.walkOffKind, ...(halted && { halted }), ...(this.pitchLog.length && { pitchLog: this.pitchLog }), ...(this.paLog.length && { paLog: this.paLog }), winnerId: this.winner, loserId: this.loser }
+      great: this.great, walkOff: this.walkOffKind, ...(halted && { halted }), ...(this.hurtIds.length && { hurt: this.hurtIds }), ...(this.pitchLog.length && { pitchLog: this.pitchLog }), ...(this.paLog.length && { paLog: this.paLog }), winnerId: this.winner, loserId: this.loser }
   }
 }
 

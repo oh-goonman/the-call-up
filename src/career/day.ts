@@ -151,6 +151,9 @@ export function mySpot(world: World, side: TeamGameSide, result: GameResult, una
   }
 }
 
+/** 시험용: 치른 경기를 모두 지켜본다(기록 검사기). 평소에는 비어 있다 */
+export const gameWatch: { fn?: (result: GameResult, home: TeamGameSide, away: TeamGameSide, g: ScheduledGame) => void } = {}
+
 const boostOf = (world: World, g: ScheduledGame, postseason: boolean) => { const amount = bigGameBoost(world, g, postseason); return amount ? { id: world.me.playerId, amount } : undefined }
 
 /** 경기 한 번을 시뮬레이션하고 기록·피로·부상을 반영한다. 우천 판정은 호출한 쪽이 한다. */
@@ -191,6 +194,7 @@ export function playScheduledGame(world: World, g: ScheduledGame, day: number, o
     running: g.level === 'MLB' ? undefined : { speed: LEVEL_MEAN[g.level] }, env: envFor(world.seed, world.year, g.level, g.home), ...physicsFor(g.level, g.home), innings: g.resume?.innings ?? o.innings,
     stopAfter: o.stopAfter, resume: g.resume, boost: boostOf(world, g, o.postseason), hurt: inGameHurt(world, day, rng.getState()),
     pitchLogFor: world.me.playerId }, rng)
+  gameWatch.fn?.(result, home, away, g)
   recordPitches(world, result.pitchLog); recordPa(world, result.paLog, g.level); recordScout(world, result, { home: g.home, away: g.away, level: g.level, weather })
 
   const starters = new Set([...home.lineup, ...away.lineup].map(s => s.player.id).concat(home.startingPitcher.id, away.startingPitcher.id))
