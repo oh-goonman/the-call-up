@@ -224,12 +224,20 @@ const MY_POS_SKILL = 80
 /** 추가 포지션을 고를 수 있는 수와, 고른 포지션 수(주 포지션 포함 1~3)별 숙련도 [주 포지션, 추가 포지션]. 추가 포지션도 출전 기준(70) 이상이다 */
 export const MY_EXTRA_MAX = 2
 export const MY_POS_SPLIT: Record<1 | 2 | 3, [number, number]> = { 1: [MY_POS_SKILL, 0], 2: [77, 72], 3: [75, 70] }
-/** 내 선수의 포지션 숙련도: 주 포지션과 추가 포지션에 나눠 준다(구종을 여럿 고르면 숙련도를 나누는 것과 같다). 지명타자는 수비 숙련도가 없다 */
+/** 주 포지션과 다른 묶음(포수·내야·외야)의 추가 포지션 숙련도: 출전 기준(70) 아래라 훈련으로 올려야 나설 수 있다 */
+export const MY_POS_FAR: Record<2 | 3, number> = { 2: 66, 3: 64 }
+/** 수비 위치의 묶음: 포수, 내야, 외야 */
+export const posGroup = (p: FieldPosition): 'C' | 'IF' | 'OF' => (p === 'C' ? 'C' : (INFIELD as readonly string[]).includes(p) ? 'IF' : 'OF')
+/** 추가 포지션 하나의 숙련도(주 포지션 포함 고른 수 n). 지명타자는 수비 묶음이 없어 모두 같은 묶음으로 본다 */
+export function extraSkill(position: Position, extra: FieldPosition, n: 2 | 3): number {
+  return position === 'DH' || position === 'P' || posGroup(position) === posGroup(extra) ? MY_POS_SPLIT[n][1] : MY_POS_FAR[n]
+}
+/** 내 선수의 포지션 숙련도: 주 포지션과 추가 포지션에 나눠 준다(구종을 여럿 고르면 숙련도를 나누는 것과 같다). 같은 묶음은 더, 다른 묶음은 덜 받는다. 지명타자는 수비 숙련도가 없다 */
 export function mySkillFor(position: Position, extras: FieldPosition[] = []): Record<FieldPosition, number> | null {
   if (position === 'P') return null
-  const more = [...new Set(extras)].filter(p => p !== position).slice(0, MY_EXTRA_MAX)
-  const [main, extra] = MY_POS_SPLIT[(more.length + 1) as 1 | 2 | 3]
-  return Object.fromEntries(FIELD_POSITIONS.map(p => [p, p === position ? main : more.includes(p) ? extra : 0])) as Record<FieldPosition, number>
+  const more = [...new Set(extras)].filter(p => p !== position).slice(0, MY_EXTRA_MAX), n = (more.length + 1) as 1 | 2 | 3
+  const main = MY_POS_SPLIT[n][0]
+  return Object.fromEntries(FIELD_POSITIONS.map(p => [p, p === position ? main : more.includes(p) ? extraSkill(position, p, n as 2 | 3) : 0])) as Record<FieldPosition, number>
 }
 
 export function createMyPlayer(rng: Rng, input: MyPlayerInput, level: Level): Player {

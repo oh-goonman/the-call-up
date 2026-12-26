@@ -497,6 +497,19 @@
       .wheel .tag.tr { transform: translate(0, -50%) }
       .wheel .tag.tt { transform: translate(-50%, -100%) }
       .wheel .tag.tb { transform: translate(-50%, 0) }
+      /* 선수 생성: 추가 포지션 야구장 */
+      .field-box { max-width: 330px; margin: 6px auto 2px }
+      .field-pick { position: relative; margin: 0 auto }
+      .field-art { position: absolute; left: 0; top: 0; pointer-events: none }
+      .field-art .grass { fill: #d9ead3 } .field-art .dirt { fill: #ead9c2 } .field-art .infield { fill: #cfe3c6; stroke: #fff; stroke-width: 2 }
+      .field-art .line { stroke: #fff; stroke-width: 2 } .field-art .mound { fill: #ead9c2; stroke: #fff } .field-art .base { fill: #fff }
+      .field-pick .spot { position: absolute; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; justify-content: center; width: 46px; height: 46px; padding: 0; margin: 0; border: 2px solid var(--blue-200); border-radius: 50%; background: #fff; color: var(--gray-800); line-height: 1.1; cursor: pointer }
+      .field-pick .spot b { font-size: 12px } .field-pick .spot small { font-size: 11px; color: var(--gray-600) }
+      .field-pick .spot.on { border-color: var(--team); background: var(--blue-50) }
+      .field-pick .spot.main { border-color: var(--team); background: var(--team); color: #fff; cursor: default } .field-pick .spot.main small { color: #fff }
+      .field-pick .spot.low small { color: var(--red-ink) }
+      .field-pick .spot[aria-disabled="true"]:not(.main) { opacity: .45; cursor: not-allowed }
+      .field-pick .spot:focus-visible { outline: 3px solid var(--blue-500); outline-offset: 2px }
       .wheel-picked { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; margin-top: 8px }
       .wheel-picked span { padding: 2px 10px; border: 1px solid var(--blue-500); border-radius: 999px; font-size: 13px; color: var(--blue-700); background: var(--blue-50) }
     </style>

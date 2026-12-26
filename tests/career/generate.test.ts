@@ -127,3 +127,14 @@ test('내 야수는 추가 포지션을 최대 둘 고를 수 있고, 고를수�
   const dh = mySkillFor('DH', ['1B'])! // 지명타자는 추가 포지션만 수비 숙련도가 있다
   expect(dh['1B']).toBe(MY_POS_SPLIT[2][1])
 })
+
+test('추가 포지션은 주 포지션과 같은 묶음(포수·내야·외야)이면 더, 다른 묶음이면 덜 받아 출전 기준 아래다', async () => {
+  const { MY_POS_FAR, MY_POS_SPLIT, mySkillFor } = await import('../../src/career/generate')
+  const { ELIGIBLE_SKILL } = await import('../../src/sim/types')
+  expect(mySkillFor('SS', ['2B'])!['2B']).toBe(MY_POS_SPLIT[2][1])   // 내야끼리
+  expect(mySkillFor('SS', ['CF'])!.CF).toBe(MY_POS_FAR[2])            // 내야 → 외야
+  expect(mySkillFor('C', ['1B'])!['1B']).toBe(MY_POS_FAR[2])          // 포수는 따로
+  const mix = mySkillFor('CF', ['LF', 'SS'])!
+  expect([mix.CF, mix.LF, mix.SS]).toEqual([MY_POS_SPLIT[3][0], MY_POS_SPLIT[3][1], MY_POS_FAR[3]])
+  for (const k of [2, 3] as const) expect(MY_POS_FAR[k]).toBeLessThan(ELIGIBLE_SKILL)
+})
