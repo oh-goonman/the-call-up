@@ -32,9 +32,9 @@ test('체력이 높은 선발은 더 오래 던진다', () => {
 }, 60000)
 
 test('체력이 바닥난 불펜은 지쳐서 더 내준다', () => {
-  const [lo, hi] = [0, 100].map(v => games(a => setAll(a.bullpen, 'stamina', v), 4000))
-  expect(lo.ra - hi.ra).toBeGreaterThan(-0.03) // 투구 단위 엔진에서는 효과가 표본 오차(±0.03)에 묻힌다. 방향만 본다
-}, 60000)
+  const [lo, hi] = [0, 100].map(v => games(a => setAll(a.bullpen, 'stamina', v), 12000))
+  expect(lo.ra - hi.ra).toBeGreaterThan(-0.03) // 투구 단위 엔진에서는 효과가 작아 방향만 본다(4,000경기는 표준오차가 약 0.07이라 12,000경기로 본다)
+}, 180000)
 
 test('외야수와 키스톤의 어깨는 실점을 줄이고, 외야수에게 보살이 쌓인다', () => {
   const [lo, hi] = [30, 70].map(v => games(a => setAll(fielders(a, 'LF', 'CF', 'RF', '2B', 'SS'), 'arm', v), 4000))
@@ -47,9 +47,10 @@ test('포수의 도루 허용과 저지를 기록한다', () => {
   expect(hi.csA / (hi.csA + hi.sbA)).toBeGreaterThan(lo.csA / (lo.csA + lo.sbA) + 0.15)
 }, 60000)
 
-const batter = (key: string, v: number) => { const p = styledBatter('gap'); setAll([p], key, v); return p }
-const line = (b: Player, p = styledPitcher('command')) => paLine(b, p, 100000, 5)
-const flatPitcher = (key: string, v: number) => { const p = styledPitcher('command'); for (const k of Object.keys(p.pitch!)) setAll([p], k, 50); setAll([p], key, v); return p }
+// 기준 선수는 경기 보정이 거의 없는 스타일(올라운더·변칙파)로 둔다: 능력치의 효과만 본다
+const batter = (key: string, v: number) => { const p = styledBatter('allround'); setAll([p], key, v); return p }
+const line = (b: Player, p = styledPitcher('funky')) => paLine(b, p, 100000, 5)
+const flatPitcher = (key: string, v: number) => { const p = styledPitcher('funky'); for (const k of Object.keys(p.pitch!)) setAll([p], k, 50); setAll([p], key, v); return p }
 
 test('컨택 10점은 타율 약 2푼 4리', () => {
   const d = line(batter('contact', 70)).avg - line(batter('contact', 30)).avg

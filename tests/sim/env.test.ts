@@ -30,7 +30,7 @@ test.each([
   ['hit', 1.2, (l: { h: number; hr: number }) => l.h - l.hr, 1.08],
   ['xbh', 1.4, (l: { d: number; t: number }) => l.d + l.t, 1.15],
 ] as const)('%s 배수를 올리면 그 항목이 늘어난다', (key, mult, pick, atLeast) => {
-  const base = total(150, undefined, pick as never), up = total(150, { [key]: mult }, pick as never)
+  const base = total(300, undefined, pick as never), up = total(300, { [key]: mult }, pick as never)   // 팀을 같은 난수로 만들어 갈라지므로 150경기는 흔들린다
   expect(up / base).toBeGreaterThan(atLeast)
 })
 test('도루 배수를 올리면 시도가 늘어난다', () => {

@@ -85,9 +85,10 @@ function randomPitchStyles(rng: Rng): PitcherStyles {
 
 export function jitterDist(rng: Rng, base: BattedBallDist): BattedBallDist {
   const j = () => clamp(normal(rng, 0, 0.02), -0.04, 0.04)
-  const raw = (['GB', 'LD', 'FB', 'PU'] as const).map(k => Math.max(0.02, base[k] + j()))
-  const sum = raw.reduce((a, b) => a + b, 0)
-  const [GB, LD, FB, PU] = raw.map(x => x / sum)
+  const MIN = 0.02, raw = (['GB', 'LD', 'FB', 'PU'] as const).map(k => Math.max(MIN, base[k] + j()))
+  // 하한을 넘는 몫만 늘이거나 줄여 합을 1로 맞춘다(전체를 나누면 하한 아래로 내려갈 수 있다)
+  const free = raw.reduce((a, b) => a + b - MIN, 0), scale = (1 - MIN * raw.length) / free
+  const [GB, LD, FB, PU] = raw.map(x => MIN + (x - MIN) * scale)
   return { GB, LD, FB, PU, pull: clamp(base.pull + j(), 0.2, 0.6) }
 }
 

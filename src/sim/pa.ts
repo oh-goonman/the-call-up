@@ -146,7 +146,7 @@ function contactOdds(ctx: PaContext, ms: ReturnType<typeof styleMods>, bbType: B
   // 장타 계산은 필요할 때만(기대 아웃은 안타 확률만 쓴다)
   const ext = !surf || !needExt ? null : avg ? (memo!.avgE !== undefined ? memo!.avgE : (memo!.avgE = extraOdds(bbType, quality, surf.ball, surf.zone, men(), bat('speed'), wall, (ctx.park ?? DEFAULT_PARK).wallBounce, ctx.park)))
     : (memo!.realE !== undefined ? memo!.realE : (memo!.realE = extraOdds(bbType, quality, surf.ball, surf.zone, men(), bat('speed'), wall, (ctx.park ?? DEFAULT_PARK).wallBounce, ctx.park)))
-  return { hr: cell.hr * longBall * hrMultiplier(ctx.weather) * mult('hr') * env.hr, hit, xbh: Math.min(1, (ext ? ext.xbh : cell.xbh * (zm?.xbh ?? 1)) * env.xbh), triple: Math.min(0.5, ext ? ext.triple : cell.triple * (zm?.tri ?? 1)) }
+  return { hr: cell.hr * longBall * hrMultiplier(ctx.weather) * mult('hr') * env.hr, hit, xbh: Math.min(1, (ext ? ext.xbh : cell.xbh * (zm?.xbh ?? 1)) * env.xbh * mult('xbh')), triple: Math.min(0.5, ext ? ext.triple : cell.triple * (zm?.tri ?? 1)) }
 }
 
 /** 평균 수비력(50)의 야수가 그 구역에서 처리했을 때 아웃이 될 확률(홈런 제외, 실책 전). 야수의 처리 성적을 기대 아웃과 견줄 때 쓴다 */

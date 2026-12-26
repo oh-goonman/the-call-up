@@ -36,7 +36,7 @@ function net(f?: (p: Player) => Player, games = 2500): number {
 
 test('1축·5축 스타일은 한 팀 전원이 골라도 경기당 득실차가 평균 팀 대비 ±0.35 안', () => {
   const base = net()
-  for (const s of ['power', 'contact', 'eye', 'gap'] as const) expect(Math.abs(net(bat(s)) - base), s).toBeLessThan(0.35)
+  for (const s of ['power', 'contact', 'eye', 'gap', 'slugEye', 'allround', 'hardGb', 'pullAir'] as const) expect(Math.abs(net(bat(s)) - base), s).toBeLessThan(0.35)
   for (const s of ['runner', 'defender', 'cannon'] as const) expect(Math.abs(net(athlete(s)) - base), s).toBeLessThan(0.35)
-  for (const s of ['eater', 'doctorK'] as const) expect(Math.abs(net(pit(s)) - base)).toBeLessThan(0.35)
-}, 600000)
+  for (const s of ['power', 'command', 'funky', 'groundball', 'flyball', 'eater', 'doctorK'] as const) expect(Math.abs(net(pit(s)) - base), s).toBeLessThan(0.35)
+}, 1500000)

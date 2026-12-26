@@ -11,8 +11,8 @@ export type Quality = 'weak' | 'medium' | 'hard' | 'barrel'
 export type BattedBallDist = Record<BattedBallType, number> & { pull: number }
 
 export type BatterStyles = {
-  s1: 'power' | 'contact' | 'eye' | 'gap' | 'glove' | 'speedster'
-  s2: 'firstPitch' | 'grind' | 'speed' | 'guess' | 'onBase'
+  s1: 'power' | 'contact' | 'eye' | 'gap' | 'slugEye' | 'allround' | 'hardGb' | 'pullAir' | 'glove' | 'speedster'
+  s2: 'firstPitch' | 'grind' | 'speed' | 'guess' | 'onBase' | 'freeSwing'
   s3: 'clutch' | 'teamBatting' | 'oppo' | 'calm'
   s5?: 'runner' | 'defender' | 'cannon' | 'balanced' | 'gamble' | 'steady' | 'smart'   // 운동 능력(뒤의 셋은 예전 저장). 없으면 balanced(4축 멘탈은 내 선수의 careerStyle)
 }

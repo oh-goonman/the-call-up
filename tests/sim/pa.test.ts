@@ -5,10 +5,10 @@ import { resolvePa, type PaContext, type PaResult } from '../../src/sim/pa'
 
 const avgBatter = (s: Partial<BatterStyles> = {}): Player => ({ ...generatePlayer(createRng(9), { level: 'MLB', position: '1B', mean: 50 }),
   bat: { contact: 50, power: 50, eye: 50, speed: 50, fielding: 50, arm: 50 },
-  batStyles: { s1: 'gap', s2: 'firstPitch', s3: 'calm', ...s } as BatterStyles })
+  batStyles: { s1: 'allround', s2: 'firstPitch', s3: 'calm', ...s } as BatterStyles })
 const avgPitcher = (): Player => ({ ...generatePlayer(createRng(8), { level: 'MLB', position: 'P', mean: 50 }),
   pitch: { velocity: 50, stuff: 50, movement: 50, control: 50, command: 50, stamina: 50 },
-  pitchStyles: { s1: 'command', s2: 'cat', s3: 'calculated' } }) // 2축이 타자의 초구공략과 상쇄
+  pitchStyles: { s1: 'funky', s2: 'cat', s3: 'calculated' } }) // 2축이 타자의 초구공략과 상쇄. 1축은 경기 보정이 거의 없는 스타일
 const ctx = (b: Player, p: Player): PaContext => ({ batter: b, pitcher: p, defenseFielding: 50,
   weather: { tempC: 22, windOut: 0, rain: false, indoor: true }, clutch: false, timesFaced: 1, guessTarget: null, postseason: false })
 const run = (c: PaContext, n = 20000, seed = 1) => { const r = createRng(seed); return Array.from({ length: n }, () => resolvePa(c, r)) }
