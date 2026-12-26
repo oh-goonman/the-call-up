@@ -12,7 +12,7 @@ import type { World } from './world'
 
 /** 윈나우, 리빌딩, 육성중심, 데이터, 전통, 빅마켓, 스몰마켓 */
 export type FrontStyle = 'winNow' | 'rebuild' | 'develop' | 'data' | 'traditional' | 'bigMarket' | 'smallMarket'
-/** 전통 / 80~00년대(역할 분업) / 현대 */
+/** 전통형 / 분업형(보직 분업) / 분석형 */
 export type Era = 'classic' | 'specialist' | 'analytic'
 /** 타순 결정 / 투수 기용 / 선발 외 선수 활용 */
 export type ManagerStyle = { order: Era; pitching: Era; bench: Era }

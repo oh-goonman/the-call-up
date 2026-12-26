@@ -59,7 +59,7 @@ export function assignPen(world: World, key: ClubKey, prev: Record<string, PenRo
   // 오프너는 선발이 모자라거나 감독 성향이 그럴 때만 쓴다
   const opener = n >= PEN.openerMinRelievers && (rotation.size < ROTATION_SIZE || openerInclined(world, team))
   const era = managerOf(world, team).style.pitching
-  const roleful = era !== 'classic' // 전통 감독은 마무리·롱릴리프 말고는 중간계투로 쓴다
+  const roleful = era !== 'classic' // 전통형 감독은 마무리·롱릴리프 말고는 중간계투로 쓴다
   take('closer', 1)
   if (roleful) take('setup', Math.min(2, Math.max(0, n - 1)))
   if (opener) take('opener', 1)
