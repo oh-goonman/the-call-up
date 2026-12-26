@@ -61,7 +61,7 @@ export function pitchCandidate(world: World): PitchOffer | null {
 
   // 습득: 자리가 있고 동시에 익히는 구종이 2개 미만이며, 능력치가 잘 맞는 구종
   if (have.length < hi && learning.length < LEARN_MAX) {
-    // 코치의 지도 방식이 어느 계열을 먼저 권하는지만 바꾼다(권할 만한 기준은 그대로): 고전형은 패스트볼, 전문은 브레이킹, 분석은 오프스피드
+    // 코치의 지도 방식이 어느 계열을 먼저 권하는지만 바꾼다(권할 만한 기준은 그대로): 고전형은 패스트볼, 전문형은 브레이킹, 분석형은 오프스피드
     const like = LIKES[coachOf(world, world.me.teamId).style.pitching]
     const pool = PITCH_TYPES.filter(t => rep[t] === undefined)
       .map(t => ({ t, v: fit(p as never, t) })).sort((a, b) => (b.v + (PITCH_INFO[b.t].family === like ? LIKE_BONUS : 0)) - (a.v + (PITCH_INFO[a.t].family === like ? LIKE_BONUS : 0)) || PITCH_TYPES.indexOf(a.t) - PITCH_TYPES.indexOf(b.t))
