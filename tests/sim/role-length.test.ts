@@ -1,4 +1,4 @@
-import { ROLE_OUTS, simulateGame, type TeamGameSide } from '../../src/sim/game'
+import { IDLE, ROLE_OUTS, simulateGame, type TeamGameSide } from '../../src/sim/game'
 import type { PenRole } from '../../src/sim/plan'
 import { createRng } from '../../src/sim/rng'
 import { indoor, makeSide } from './fixtures'
@@ -20,4 +20,19 @@ test('구원 투수는 보직의 기준 길이를 채우면 다음 이닝 시작
     expect(outs[r].filter(x => x > 2 * ROLE_OUTS[r as PenRole]).length / outs[r].length).toBeLessThan(0.05)
   }
   expect(avg('long')).toBeGreaterThan(avg('setup'))
+})
+
+test('감각 유지: 오래 쉰 구원 투수는 점수 차와 상관없이 경기 후반에 나온다(세이브 상황만 빼고)', () => {
+  const play = (idleDays: number) => {
+    const rng = createRng(9); let used = 0
+    for (let i = 0; i < 200; i++) {
+      const home = withRoles(makeSide(rng, 'H')), away = withRoles(makeSide(rng, 'A'))
+      const target = home.bullpen.find(p => home.plan.roles![p.id] === 'chase')!
+      const idle = Object.fromEntries([...home.bullpen, ...away.bullpen].map(p => [p.id, p === target ? idleDays : 1]))
+      const r = simulateGame({ home, away, weather: indoor, postseason: false, idle }, rng)
+      if (r.pitching[target.id]) used++
+    }
+    return used / 200
+  }
+  expect(play(IDLE.force)).toBeGreaterThan(play(1) + 0.15)
 })

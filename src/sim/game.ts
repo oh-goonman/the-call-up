@@ -38,6 +38,7 @@ export type GameInput = {
   home: TeamGameSide; away: TeamGameSide; weather: Weather; postseason: boolean; condition?: Record<string, number>; streak?: Record<string, number>; pressure?: Record<string, number>   // pressure: 부담감(−5~5). 승부처에서만 능력치에 반영
   fresh?: Record<string, number>   // 메이저 새 얼굴 정도(0~1, familiarity.ts). 없으면 0
   consec?: Record<string, number>            // 투수가 오늘 전까지 이어 던진 일수. 없으면 0
+  idle?: Record<string, number>              // 구원 투수가 마지막 등판 뒤 쉰 날 수(감각 유지 등판). 없으면 따지지 않는다
   starterScale?: number                      // 선발의 투구 수 상한 배수. 없으면 1(메이저)
   running?: { speed: number }   // 그 리그의 보통 능력치(도루·체력·어깨의 기준). 없으면 메이저
   env?: Env                     // 리그 환경(레벨·시즌·구장). 없으면 중립
@@ -154,6 +155,9 @@ const CLOSER_STARTER_PITCHES = 75
 /** 보직별 한 번 등판의 기준 길이(아웃). 구원 투수가 이만큼 던지면 다음 이닝 시작에 바꾼다(투구 수 한도는 그대로 따로 본다).
  *  필승조·중간계투는 1이닝, 추격조는 조금 더, 스윙맨·롱릴리프·패전조는 2이닝. 이닝이 바뀔 때만 보므로 이닝 중간에 올라온 투수는 그 이닝을 마저 던진다 */
 export const ROLE_OUTS: Record<PenRole, number> = { closer: 3, setup: 3, middle: 3, oneout: 3, chase: 4, swing: 6, long: 6, mopup: 6, opener: 3 }
+/** 감각 유지: prefer일 넘게 쉰 구원 투수는 세이브·홀드가 아닌 자리에 먼저 나오고, force일 넘게 쉬었으면 경기 후반(정규 이닝 3회 전부터)
+ *  이닝 시작에 점수 차와 상관없이 올린다(세이브 상황만 빼고: 마무리 몫이다) */
+export const IDLE = { prefer: 5, force: 7 }
 /** 3타자 규칙: 투수는 이만큼 상대하거나 그 이닝을 끝내야 바꿀 수 있다(부상은 예외) */
 const MIN_BATTERS = 3
 export const canChangePitcher = (o: { mustPull?: boolean; atStart: boolean; batters: number }): boolean => !!o.mustPull || o.atStart || o.batters >= MIN_BATTERS
@@ -332,10 +336,15 @@ class GameSim {
     // 3타자 규칙: 3명을 상대했거나 이닝이 막 시작될 때(앞 이닝을 끝냈을 때)만 바꾼다. 부상은 예외다.
     // 이닝 시작에 막 올라온 투수(마무리 투입)는 앞 이닝을 끝낸 투수가 아니다: 아직 아무도 상대하지 않았으면 바꾸지 않는다
     const canChange = canChangePitcher({ mustPull: f.mustPull, atStart: atStart && (done.bf > 0 || done.outs > 0), batters: done.bf })
+    // 감각 유지: 오래 쉰 구원 투수(지금 던지는 투수 말고, 연투 중이 아닌)
+    const idleOf = (p: Player) => input.idle?.[p.id] ?? 0
+    const rusty = (min: number) => input.idle ? f.bullpen.filter(p => p !== f.pitcher && !usedPitchers.has(p.id) && !this.consec(p) && idleOf(p) >= min).sort((a, b) => idleOf(b) - idleOf(a))[0] : undefined
+    const saveNow = inning >= reg && lead > 0 && lead <= 3
+    const keepSharp = roles && atStart && !f.isStarter && inning >= reg - 2 && !saveNow ? rusty(IDLE.force) : undefined
     // 보직의 기준 길이를 채운 구원 투수는 이닝이 바뀔 때 내린다
     const r0 = !f.isStarter && roles ? role(f.pitcher) ?? 'middle' : undefined
     const stint = r0 !== undefined && atStart && done.outs >= ROLE_OUTS[r0]
-    const needsChange = f.mustPull || (canChange && (spent || stint || !!oneout || !!closer || f.pitcherPitches >= this.pitchLimit(f) || (f.isStarter && f.pitcherRuns >= f.plan.starterRunLimit)))
+    const needsChange = f.mustPull || (canChange && (spent || stint || !!keepSharp || !!oneout || !!closer || f.pitcherPitches >= this.pitchLimit(f) || (f.isStarter && f.pitcherRuns >= f.plan.starterRunLimit)))
     if (!needsChange) return
     const avail = (id: string | null) => (id ? f.bullpen.find(p => p.id === id && !usedPitchers.has(p.id)) : undefined)
     /** 3일째인 투수는 3점 차 이내의 필승조·마무리만 낸다. 필승조는 이틀째인 투수보다 쉰 투수가 먼저다 */
@@ -352,7 +361,8 @@ class GameSim {
       return undefined
     }
     const lateInn = inning >= reg - 3, save = inning >= reg && lead > 0 && lead <= 3, hold = (inning === reg - 2 || inning === reg - 1) && lead > 0
-    let next: Player | undefined = oneout ?? closer
+    let next: Player | undefined = oneout ?? closer ?? keepSharp
+    if (!next && roles && !save && !hold) next = rusty(IDLE.prefer) // 세이브·홀드가 아닌 자리는 오래 쉰 투수부터
     if (!next && roles) {
       // 상황별 보직 순서. 마무리는 세이브 상황에만 나온다
       if (save) next = byRole(['closer', 'setup', 'middle', 'chase'], true)

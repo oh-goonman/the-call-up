@@ -179,7 +179,7 @@ export function playScheduledGame(world: World, g: ScheduledGame, day: number, o
   const home = prepared(g.home) ? home0 : adjustForStarter(world, home0, away0.startingPitcher), away = prepared(g.away) ? away0 : adjustForStarter(world, away0, home0.startingPitcher)
   const myStatus = world.status[world.me.playerId] // 경기 전에 본다: 경기 중에 다칠 수 있다
   const unavailable = myStatus.injury !== null || myStatus.il !== null
-  const condition: Record<string, number> = {}, streak: Record<string, number> = {}, pressure: Record<string, number> = {}, consec: Record<string, number> = {}, fresh: Record<string, number> = {}
+  const condition: Record<string, number> = {}, streak: Record<string, number> = {}, pressure: Record<string, number> = {}, consec: Record<string, number> = {}, fresh: Record<string, number> = {}, idle: Record<string, number> = {}
   for (const p of [...sidePlayers(home), ...sidePlayers(away)]) {
     const st = world.status[p.id]
     condition[p.id] = conditionDelta(st.fatigue, st.adaptDays)
@@ -187,10 +187,11 @@ export function playScheduledGame(world: World, g: ScheduledGame, day: number, o
     if (st.press) pressure[p.id] = st.press
     if (g.level === 'MLB') { const f = freshness(st, p.position === 'P'); if (f > 0) fresh[p.id] = f }   // 메이저 새 얼굴
     consec[p.id] = Math.max(0, penStreak(st, day) - (p.id === world.me.playerId && preparedForB2b(world, day) ? 1 : 0)) // 연투에 대비한 투수는 하루 덜 던진 것으로 본다
+    if (p.position === 'P') idle[p.id] = st.lastPitchDay === undefined || st.lastPitchDay > day ? day : day - st.lastPitchDay - 1 // 올해 아직 안 던졌으면 개막부터 센다
   }
   const weather = weatherFor(world.seed, world.year, day, g, o.makeup, world.calendar)
   const before = g.resume && new Set(g.resume.appeared) // 이어하기: 앞부분에 이미 나온 선수는 경기 수를 다시 세지 않는다
-  const result = simulateGame({ home, away, weather, postseason: o.postseason, condition, streak, pressure, fresh, consec, starterScale: g.level === 'MLB' ? undefined : MINOR_STARTER,
+  const result = simulateGame({ home, away, weather, postseason: o.postseason, condition, streak, pressure, fresh, consec, ...(!o.postseason && { idle }), starterScale: g.level === 'MLB' ? undefined : MINOR_STARTER,
     running: g.level === 'MLB' ? undefined : { speed: LEVEL_MEAN[g.level] }, env: envFor(world.seed, world.year, g.level, g.home), ...physicsFor(g.level, g.home), innings: g.resume?.innings ?? o.innings,
     stopAfter: o.stopAfter, resume: g.resume, boost: boostOf(world, g, o.postseason), hurt: inGameHurt(world, day, rng.getState()),
     pitchLogFor: world.me.playerId }, rng)
