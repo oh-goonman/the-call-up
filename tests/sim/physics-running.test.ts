@@ -31,9 +31,10 @@ describe('주루·송구', () => {
     for (const s of [20, 50, 85]) { const r = a(s); expect(r.go + r.out).toBeLessThanOrEqual(1.0001); expect(r.go).toBeGreaterThanOrEqual(0); expect(r.out).toBeGreaterThanOrEqual(0) }
   })
   it('태그업: 깊은 뜬공이 얕은 뜬공보다 잘 간다, 어깨 약한 야수일수록 잘 간다', () => {
-    expect(tagUp(air(95, 38, 45), AVG_MAN, 50, 'home')).toBeGreaterThanOrEqual(tagUp(air(85, 50, 45), AVG_MAN, 50, 'home'))
-    expect(tagUp(air(95, 35, 45), { ...AVG_MAN, arm: 20 }, 50, 'home')).toBeGreaterThanOrEqual(tagUp(air(95, 35, 45), { ...AVG_MAN, arm: 85 }, 50, 'home'))
-    expect(tagUp(air(95, 35, 45), AVG_MAN, 85, 'home')).toBeGreaterThanOrEqual(tagUp(air(95, 35, 45), AVG_MAN, 20, 'home'))
+    expect(tagUp(air(95, 38, 45), AVG_MAN, 50, 'home').go).toBeGreaterThanOrEqual(tagUp(air(85, 50, 45), AVG_MAN, 50, 'home').go)
+    expect(tagUp(air(95, 35, 45), { ...AVG_MAN, arm: 20 }, 50, 'home').go).toBeGreaterThanOrEqual(tagUp(air(95, 35, 45), { ...AVG_MAN, arm: 85 }, 50, 'home').go)
+    expect(tagUp(air(95, 35, 45), AVG_MAN, 85, 'home').go).toBeGreaterThanOrEqual(tagUp(air(95, 35, 45), AVG_MAN, 20, 'home').go)
+    for (const s of [20, 50, 85]) { const r = tagUp(air(90, 40, 45), AVG_MAN, s, 'home'); expect(r.go + r.out).toBeLessThanOrEqual(1.0001); expect(r.out).toBeGreaterThanOrEqual(0) }
   })
   it('칸 정규화 배수가 유한하고 0 이상', () => {
     for (const v of Object.values(EXTRA_K)) { expect(Number.isFinite(v.kx)).toBe(true); expect(v.kx).toBeGreaterThanOrEqual(0); expect(Number.isFinite(v.kt)).toBe(true) }

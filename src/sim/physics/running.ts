@@ -27,9 +27,11 @@ export const RUN = {
   far: 220, farFactor: 0.9,        // 이 거리보다 먼 송구는 속도가 줄어든다
   bat2: -0.5, bat3: 0.6, sBat: 1,// 타자가 2루·3루를 시도하는 여유 기준(초)과 흐릿함
   attempt: 0.3, sAtt: 0.08, sSafe: 0.05,   // 주자가 더 가려고 하는 여유 기준, 시도 흐릿함, 안전 흐릿함
+  hitAttempt: 0.1, sHitAtt: 0.25, sHitSafe: 0.12,   // 안타 때 추가 진루: 시도 기준, 주자 판단의 흐릿함(여유를 잘못 읽는 폭), 송구·태그의 흐릿함
   scaleX: 1.07, scaleT: 1.13,      // 리그 평균 2루타·3루타 비율을 맞추는 마지막 보정(시즌 측정)
   styleSec: 1.5,                   // 주루 성향 보정 1당 여유(초)
   tagAttempt: -0.8,                 // 태그업 시도 기준
+  tagMisread: 0.1, sTagAtt: 0.15, sTagSafe: 0.08,   // 태그업 송구 아웃: 잘못 읽고 뛰는 기준, 그 흐릿함, 송구·태그의 흐릿함
 }
 
 const HOME: [number, number] = [0, 0], B2 = xy(45, 127.28), B3 = xy(0, 90)
@@ -86,15 +88,18 @@ export function runnerAdvance(ball: Ball, zone: Zone, men: Men, runnerSpeed: num
   const nBases = to === 'home' ? 4 - from : 3 - from
   // 주루 성향(bias, 준족형 +·안정형 −)은 판단과 스타트가 좋아지는 것으로 보고 여유(초)에 더한다
   const margin = r.t + throwTime(r.at, to === 'home' ? HOME : B3, m) - (runTime(runnerSpeed, nBases) - RUN.lead) + bias * RUN.styleSec
-  const attempt = sig((margin - RUN.attempt) / RUN.sAtt), safe = sig(margin / RUN.sSafe)
+  const attempt = sig((margin - RUN.hitAttempt) / RUN.sHitAtt), safe = sig(margin / RUN.sHitSafe)
   return { go: attempt * safe, out: attempt * (1 - safe), who: r.who }
 }
 
-/** 뜬공이 잡힌 뒤 주자가 태그업으로 더 가는 확률. 잡은 지점(낙하 지점)에서 목표까지 송구 대 주자 */
-export function tagUp(ball: Ball, catcher: Man, runnerSpeed: number, to: 'third' | 'home', bias = 0): number {
+/** 뜬공이 잡힌 뒤 주자가 태그업으로 더 가는(go)·뛰다 송구에 잡히는(out) 확률. 잡은 지점(낙하 지점)에서 목표까지 송구 대 주자 */
+export function tagUp(ball: Ball, catcher: Man, runnerSpeed: number, to: 'third' | 'home', bias = 0): { go: number; out: number } {
   const f = ball.flight0 ?? flightOf(ball.ev0 ?? ball.ev, ball.la, 1, 0), P = xy(ball.sa, f.range)
   const margin = throwTime(P, to === 'home' ? HOME : B3, catcher) - runTime(runnerSpeed, 1, RUN.tagAccel)
-  return clamp(sig((margin - RUN.tagAttempt) / RUN.sAtt) * sig(margin / RUN.sSafe) + bias, 0, 0.99)
+  const go = clamp(sig((margin - RUN.tagAttempt) / RUN.sAtt) * sig(margin / RUN.sSafe) + bias, 0, 0.99)
+  // 득점 확률은 그대로 두고, 아슬아슬한 송구를 잘못 읽고 뛰다 잡히는 몫만 더한다(태그업은 여유가 0 근처에 몰려 시도 자체를 흐리면 희생플라이가 줄어든다)
+  const out = sig((margin - RUN.tagMisread) / RUN.sTagAtt) * (1 - sig(margin / RUN.sTagSafe))
+  return { go, out: clamp(out, 0, 1 - go) }
 }
 
 // ── 칸 정규화(타자의 2루타·3루타) ──

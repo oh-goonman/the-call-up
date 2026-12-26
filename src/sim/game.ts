@@ -923,13 +923,23 @@ class GameSim {
       case 'OUT': {
         const before = this.h.outs
         const catcher = at && res.ball && res.ball.la >= 8 ? this.physMen()[at as Exclude<FieldPosition, 'C'>] : undefined   // 물리 엔진: 잡은 야수의 송구 대 주자(태그업)
-        if (res.bbType === 'FB' && bases[2] && before < 2 &&
-          rng.next() < (catcher ? clamp(tagUp(res.ball!, catcher, bases[2].bat.speed, 'home') * (b3?.sacFly ?? 1), 0, 0.99)
-            : clamp((0.7 + (bases[2].bat.speed - 50) * 0.004 - this.armOf(handler) * 0.005) * (b3?.sacFly ?? 1), 0, 0.98))) {
-          line.sf++; this.recordOut(); this.creditOut(res.bbType, handler, at)
-          const r3 = bases[2]; bases[2] = null
-          score(r3, batter)
-          break
+        if (res.bbType === 'FB' && bases[2] && before < 2) {
+          const tag = catcher ? tagUp(res.ball!, catcher, bases[2].bat.speed, 'home') : null, fly = b3?.sacFly ?? 1
+          const goP = tag ? clamp(tag.go * fly, 0, 0.99) : clamp((0.7 + (bases[2].bat.speed - 50) * 0.004 - this.armOf(handler) * 0.005) * fly, 0, 0.98)
+          const outP = tag ? clamp(tag.out * fly, 0, 1 - goP) : 0, u = rng.next()
+          if (u < goP) {
+            line.sf++; this.recordOut(); this.creditOut(res.bbType, handler, at)
+            const r3 = bases[2]; bases[2] = null
+            score(r3, batter)
+            break
+          }
+          if (u < goP + outP) { // 홈 송구에 잡힘: 타자의 뜬공과 주자, 아웃 둘(잡은 외야수가 보살, 포수가 풋아웃)
+            line.ab++; this.recordOut(2); this.creditOut(res.bbType, handler, at)
+            const r3 = bases[2]; bases[2] = null; bump(this.bl(r3), 'oob')
+            const thrower = this.playerAt(at as FieldPosition); if (thrower) { bump(this.bl(thrower), 'ast'); this.fld(thrower, at as FieldPosition).a++ }
+            const rec = this.playerAt('C'); if (rec) this.fld(rec, 'C').po++
+            break
+          }
         }
         line.ab++
         if (res.bbType === 'GB' && bases[0] && before < 2 && !hitAndRun) {
@@ -960,7 +970,7 @@ class GameSim {
         }
         // 뜬공 태그업: 2루 주자 3루 진루
         if (this.h.outs < 3 && res.bbType === 'FB' && bases[1] && !bases[2]) {
-          const go = this.extra(0.3, bases[1], handler, 'third', 1, catcher ? { go: tagUp(res.ball!, catcher, bases[1].bat.speed, 'third'), out: 0, who: at as FieldPosition } : undefined)
+          const go = this.extra(0.3, bases[1], handler, 'third', 1, catcher ? { ...tagUp(res.ball!, catcher, bases[1].bat.speed, 'third'), who: at as FieldPosition } : undefined)
           if (go === 'go') bases[2] = bases[1]
           if (go !== 'stay') bases[1] = null
           if (go === 'out') this.recordOut()
