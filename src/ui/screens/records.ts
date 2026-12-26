@@ -55,14 +55,18 @@ function statsPane({ world }: Ctx): (HTMLElement | null)[] {
   ]
 }
 
+/** 부호를 붙인 소수 */
+const signed = (x: number, digits: number) => `${x > 0 ? '+' : ''}${x.toFixed(digits)}`
+
 function ratingsPane({ world }: Ctx): HTMLElement[] {
   const w = world!, form = formLevel(w)
   return [
     h('h3', {}, '능력치'), table(['능력치', '값', '지난 시즌 대비', '입단 대비', '다음 1점'], ratingRows(w)),
-    ...(w.players[w.me.playerId].position === 'P' ? [h('h3', {}, '구종'), h('p', {}, `투구폼: ${ARM_KO[armSlotOf(w.players[w.me.playerId])]} — ${ARM_DESC[armSlotOf(w.players[w.me.playerId])]}`), table(['구종', '계열', '숙련도', '투구', '피안타율', '헛스윙률'], Object.entries(repertoireOf(w.players[w.me.playerId])).sort((a, b) => b[1] - a[1]).map(([t, v]) => {
+    ...(w.players[w.me.playerId].position === 'P' ? [h('h3', {}, '구종'), h('p', {}, `투구폼: ${ARM_KO[armSlotOf(w.players[w.me.playerId])]} — ${ARM_DESC[armSlotOf(w.players[w.me.playerId])]}`), table(['구종', '계열', '숙련도', '투구', '피안타율', '헛스윙률', '구종가치', '100구당'], Object.entries(repertoireOf(w.players[w.me.playerId])).sort((a, b) => b[1] - a[1]).map(([t, v]) => {
       const l = pitchLine(w.me.pitchStat?.[t as PitchType] ?? emptyPitchStat())
-      return [PITCH_INFO[t as PitchType].nameKo + ((w.me.learning ?? []).includes(t as PitchType) ? ' (익히는 중)' : ''), FAMILY_KO[PITCH_INFO[t as PitchType].family], Math.floor(v), l.n, l.avg === null ? '-' : l.avg.toFixed(3).slice(1), l.whiff === null ? '-' : `${Math.round(l.whiff * 100)}%`]
-    }))] : []),
+      return [PITCH_INFO[t as PitchType].nameKo + ((w.me.learning ?? []).includes(t as PitchType) ? ' (익히는 중)' : ''), FAMILY_KO[PITCH_INFO[t as PitchType].family], Math.floor(v), l.n, l.avg === null ? '-' : l.avg.toFixed(3).slice(1), l.whiff === null ? '-' : `${Math.round(l.whiff * 100)}%`,
+        l.rv === null || !l.n ? '-' : signed(l.rv, 1), l.rv100 === null ? '-' : signed(l.rv100, 2)]
+    })), h('p', { className: 'note' }, '구종가치: 그 구종으로 막아 낸 점수(볼카운트와 타석 결과의 득점 가치 합, +가 좋음). 100구당은 던진 공 100개마다의 값입니다.')] : []),
     h('h3', {}, '선수 특징'), table(['항목', '내용'], [
       ['자신감', h('span', { className: `form-chip ${form.tone}` }, form.label)],
       ['부담감', h('span', { className: `form-chip ${pressLevel(w.status[w.me.playerId].press).tone}` }, pressLevel(w.status[w.me.playerId].press).label)],

@@ -48,7 +48,8 @@ test('거절하면 코치 신뢰가 깎이고, 투구 기록은 구종별로 쌓
   const before = npcOf(w, 'coach').trust
   w.me.pendingPitch = { kind: 'drop', pitch: 'slider', why: 'x' }; respondPitch(w, false)
   expect(npcOf(w, 'coach').trust).toBeLessThan(before)
-  const e = (type: string, kind: string, res?: string) => ({ pitcherId: w.me.playerId, type, kind, res }) as unknown as PitchLogEntry
+  const e = (type: string, kind: string, res?: string) => ({ pitcherId: w.me.playerId, type, kind, res, b: 0, s: 0 }) as unknown as PitchLogEntry
   recordPitches(w, [e('slider', 'S'), e('slider', 'F'), e('slider', 'X', 'HR'), e('slider', 'X', 'OUT'), e('slider', 'B')])
-  expect(w.me.pitchStat!.slider).toEqual({ n: 5, sw: 4, wh: 1, ab: 2, h: 1, hr: 1 })
+  expect(w.me.pitchStat!.slider).toMatchObject({ n: 5, sw: 4, wh: 1, ab: 2, h: 1, hr: 1 })
+  expect(w.me.pitchStat!.slider!.rv).toBeTypeOf('number') // 구종가치도 쌓인다
 })
