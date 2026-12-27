@@ -7,7 +7,7 @@ import { absDay, persona } from './form'
 import { createRng, hashSeed } from '../sim/rng'
 import { LINEUP_FORM_WEIGHT } from './rules'
 import { managerOf, type Era } from './staff'
-import { clubKey, type ClubKey, type World } from './world'
+import { clubKey, firstValue, type ClubKey, type World } from './world'
 
 /**
  * 감독 성향(타순 결정)에 따른 타순. 칸마다 그 성향이 보는 능력으로 점수를 매겨, 중요한 칸부터 점수가 가장 높은 남은 선수를 앉힌다.
@@ -119,7 +119,7 @@ function refreshOrder(world: World): void {
 /** 시즌 중 그 주의 타순이 정해져 있게 한다(불펜 보직과 같은 때) */
 export function ensureOrder(world: World): void {
   if (world.phase !== 'season') return
-  const first = Object.values(world.order ?? {})[0]
+  const first = firstValue(world.order)
   if (!first || first.year !== world.year || (world.dayIndex % ORDER_DAYS === 0 && first.day !== world.dayIndex)) refreshOrder(world)
 }
 

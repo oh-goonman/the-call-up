@@ -80,7 +80,7 @@ function riskOf(world: World, id: string, day: number, pitching: boolean): numbe
 }
 
 /** 다치지 않은 선수에게 부상을 굴려 붙인다. 다쳤으면 true */
-function injure(world: World, rng: Rng, id: string, where: string, o: { moment: InjuryMoment; pitches: number; risk: number; causes: Causes }): boolean {
+function injure(world: World, rng: Rng, id: string, where: string, o: { moment: InjuryMoment; pitches: number; risk: number; causes: Causes | (() => Causes) }): boolean {
   const st = world.status[id]
   if (st.injury) return false
   const now = absDay(world), recent = (st.hist ?? []).filter(h => now - h.day <= 365)
@@ -109,7 +109,7 @@ export function inGameHurt(world: World, day: number, ...key: (string | number)[
   return (p, pitching, pitches, inning, onBase, ev) => {
     const share = p.id === world.me.playerId ? INJURY_SHARE.game : INJURY_SHARE.aiGame
     return injure(world, rng, p.id, `${inning}회`,
-      { moment: 'game', pitches: pitches * 20, risk: riskOf(world, p.id, day, pitching) * share / (pitching ? 12 : 2.3), causes: inGameCauses(p, pitching, onBase, world.status[p.id].fatigue, ev) })
+      { moment: 'game', pitches: pitches * 20, risk: riskOf(world, p.id, day, pitching) * share / (pitching ? 12 : 2.3), causes: () => inGameCauses(p, pitching, onBase, world.status[p.id].fatigue, ev) })
   }
 }
 

@@ -63,7 +63,7 @@ export const INJURY_FX = { recur: true, days: true, scar: true }
 /** 같은 부위를 다시 다칠 위험: 1년 안에 다쳤던 부위는 3배(큰 부상이었으면 4배)로 뽑힌다 */
 const RECUR = 3, RECUR_MAJOR = 4
 
-export function rollInjury(rng: Rng, o: { pitcher: boolean; pitches: number; fatigue: number; risk?: number; moment?: InjuryMoment; causes?: [cause: string, weight: number][]; recent?: { part: InjuryPart; major: boolean }[] }): InjurySpec | null {
+export function rollInjury(rng: Rng, o: { pitcher: boolean; pitches: number; fatigue: number; risk?: number; moment?: InjuryMoment; causes?: [cause: string, weight: number][] | (() => [cause: string, weight: number][]); recent?: { part: InjuryPart; major: boolean }[] }): InjurySpec | null {
   const p = (o.pitcher ? 0.003 + o.pitches * 0.00005 + o.fatigue * 0.00003 : 0.002 + o.fatigue * 0.00003) * (o.risk ?? 1)
   if (rng.next() >= p) return null
   const u = rng.next()
@@ -72,7 +72,7 @@ export function rollInjury(rng: Rng, o: { pitcher: boolean; pitches: number; fat
   const fits = (e: Entry) => (!e[2] || e[2] === (o.pitcher ? 'P' : 'B')) && (!o.moment || e[1].includes(MOMENT[o.moment]))
   const pool = t.list.filter(fits)
   // 원인을 고르고, 그 원인에 맞는 부상만 남긴다
-  const causes = (o.causes ?? []).filter(([, w]) => w > 0)
+  const causes = ((typeof o.causes === 'function' ? o.causes() : o.causes) ?? []).filter(([, w]) => w > 0)   // 함수면 다쳤을 때만 만든다(경기 중엔 타석마다 굴린다)
   let cause: string | undefined, entries = pool
   if (causes.length) {
     cause = 'load'; entries = pool.filter(e => e[4].includes('l'))

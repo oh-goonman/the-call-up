@@ -570,3 +570,9 @@ export const isRookie = (st: PlayerStatus): boolean => st.mlbDays - st.seasonMlb
 export const eventWeek = (world: World): boolean => world.phase === 'offseason' && world.eventWeek === `${world.year}:${world.offseasonWeek}`
 
 export const isPitcher = (world: World, id: string): boolean => world.players[id].position === 'P'
+
+/** 객체의 첫 값(Object.values(o)[0]과 같다). 매일 여러 번 부르는 곳에서 배열을 만들지 않으려고 쓴다 */
+export function firstValue<T>(o: Partial<Record<string, T>> | undefined): T | undefined {
+  for (const k in o) return o[k]
+  return undefined
+}

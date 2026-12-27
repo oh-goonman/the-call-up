@@ -6,7 +6,7 @@ import { earnedRuns } from '../sim/game'
 import { PEN, ROTATION_SIZE } from './rules'
 import { absDay } from './form'
 import { managerOf } from './staff'
-import { clubKey, isPitcher, type ClubKey, type PenRole, type World } from './world'
+import { clubKey, firstValue, isPitcher, type ClubKey, type PenRole, type World } from './world'
 
 /** 보직별로 능력치를 보는 비중(합 1). 원포인트·오프너는 체력을 거의 보지 않고, 스윙맨·롱릴리프는 체력이 중심이다 */
 const FIT: Record<PenRole, Partial<Record<PitchRating, number>>> = {
@@ -148,7 +148,7 @@ export function patchPen(world: World): void {
 export function ensurePen(world: World): void {
   if (world.phase !== 'season') return
   ensureOrder(world) // 타순도 같은 때에 다시 정한다
-  const first = Object.values(world.pen ?? {})[0]
+  const first = firstValue(world.pen)
   if (!first || first.year !== world.year || (world.dayIndex % PEN.days === 0 && first.day !== world.dayIndex)) refreshPen(world)
 }
 
