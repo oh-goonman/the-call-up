@@ -13,7 +13,7 @@ import { meanSe, num, sec, table, type Opts, type Pool } from './stats'
 
 export type SeasonTask = { kind: 'season'; seed: number; boost?: { key: PitchRating; delta: number } }
 type Hit = { pa: number; ab: number; h: number; d: number; t: number; hr: number; bb: number; hbp: number; sf: number; k: number; sb: number; cs: number }
-export type SeasonResult = { counts: LeagueCounts; winPct: number[]; ms: number; hash: number; ra: number[]; hitters: Hit[] }
+export type SeasonResult = { counts: LeagueCounts; winPct: number[]; ms: number; hash: number; ra: number[]; hitters: Hit[]; starters: [stamina: number, outsPerStart: number][] }
 
 const KEYS = ['ab', 'h', 'hr', 'k', 'pa', 'sf', 'sb', 'cs', 'bb', 'hbp', 'd', 't'] as const
 
@@ -25,10 +25,12 @@ export function seasonTask(t: SeasonTask): SeasonResult {
     for (const id of ids) { const p = w.players[id]; if (p.pitch) p.pitch[t.boost.key] = Math.max(1, Math.min(99, p.pitch[t.boost.key] + t.boost.delta)) }
   while (w.phase === 'season' && w.dayIndex < w.schedule.length) playDay(w)
   const c = { games: 0, runs: 0, ...Object.fromEntries(KEYS.map(k => [k, 0])) } as LeagueCounts
-  const hitters: Hit[] = []
+  const hitters: Hit[] = [], starters: [number, number][] = []
   for (const id of Object.keys(w.players)) {
-    const mlb = levelStats(w, id).find(r => r.level === 'MLB')?.stat.bat
-    if (!mlb) continue
+    const line = levelStats(w, id).find(r => r.level === 'MLB')?.stat, mlb = line?.bat
+    if (!line || !mlb) continue
+    const pit = w.players[id].pitch
+    if (pit && line.gs >= 10 && line.gs >= 0.8 * line.g) starters.push([pit.stamina, line.pitch.outs / line.gs])
     for (const k of KEYS) c[k] += mlb[k] ?? 0
     c.runs += mlb.r ?? 0
     if (w.players[id].position !== 'P') hitters.push({ pa: mlb.pa, ab: mlb.ab, h: mlb.h, d: mlb.d, t: mlb.t, hr: mlb.hr, bb: mlb.bb, hbp: mlb.hbp, sf: mlb.sf, k: mlb.k, sb: mlb.sb, cs: mlb.cs })
@@ -37,7 +39,7 @@ export function seasonTask(t: SeasonTask): SeasonResult {
   c.games = TEAMS.reduce((s, x) => { const st = w.standings[clubKey(x.id, 'MLB')]; return s + st.w + st.l }, 0) / 2
   const ra = TEAMS.map(x => { const st = w.standings[clubKey(x.id, 'MLB')]; return st.ra / Math.max(1, st.w + st.l) })
   const teamGames = c.games * 2 / TEAMS.length
-  return { counts: c, winPct, ms: performance.now() - t0, hash: hashSeed(JSON.stringify(w)), ra, hitters: hitters.filter(x => x.pa >= 3.1 * teamGames) }   // 규정타석 타자만   // 시즌 끝 월드 전체의 검사합: 최적화 전후가 같아야 한다
+  return { counts: c, winPct, ms: performance.now() - t0, hash: hashSeed(JSON.stringify(w)), ra, hitters: hitters.filter(x => x.pa >= 3.1 * teamGames), starters }   // 규정타석 타자만   // 시즌 끝 월드 전체의 검사합: 최적화 전후가 같아야 한다
 }
 
 export async function runSeason(o: Opts, pool: Pool): Promise<void> {
@@ -48,7 +50,11 @@ export async function runSeason(o: Opts, pool: Pool): Promise<void> {
   console.log(table([['지표', '값'], ...Object.entries(s).map(([k, v]) => [k, v.toFixed(3)])]))
   // 실제 MLB 팀 승률 표준편차는 대략 0.06~0.08
   const sd = res.map(r => meanSe(r.winPct).sd)
-  console.log(`\n팀 승률 표준편차 ${meanSe(sd).mean.toFixed(3)} (시즌별 ${sd.map(x => x.toFixed(3)).join(' ')})`)
+  // 선발의 체력과 선발 1회당 이닝: 체력이 이닝을 얼마나 늘리는지(최소제곱 기울기)
+  const sp = res.flatMap(r => r.starters), mx = sp.reduce((a, x) => a + x[0], 0) / sp.length, my = sp.reduce((a, x) => a + x[1], 0) / sp.length
+  const slope = sp.reduce((a, x) => a + (x[0] - mx) * (x[1] - my), 0) / sp.reduce((a, x) => a + (x[0] - mx) ** 2, 0)
+  console.log(`\n선발(선발 10회 이상) ${sp.length}명 · 체력 평균 ${mx.toFixed(1)} · 선발당 ${(my / 3).toFixed(2)}이닝 · 체력 +10에 ${(slope * 10 / 3).toFixed(2)}이닝`)
+  console.log(`팀 승률 표준편차 ${meanSe(sd).mean.toFixed(3)} (시즌별 ${sd.map(x => x.toFixed(3)).join(' ')})`)
   // 규정타석 타자 기록 분포(시즌 평균): 능력치 차이가 기록 차이를 얼마나 만드는지 실제와 견준다
   const per = (f: (r: SeasonResult) => number) => (res.reduce((a, r) => a + f(r), 0) / res.length).toFixed(1)
   const q = (xs: number[], p: number) => { const s = [...xs].sort((a, b) => a - b); return s[Math.min(s.length - 1, Math.floor(p * s.length))] }

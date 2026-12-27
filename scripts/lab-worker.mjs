@@ -2,9 +2,9 @@
 import { parentPort, workerData } from 'node:worker_threads'
 
 const lab = await import(workerData.bundle)
-parentPort.on('message', ({ id, task }) => {
+parentPort.on('message', async ({ id, task }) => {
   try {
-    parentPort.postMessage({ id, result: lab.runTask(task) })
+    parentPort.postMessage({ id, result: await lab.runTask(task) })   // 커리어 진행 실험은 비동기다
   } catch (e) {
     parentPort.postMessage({ id, error: e instanceof Error ? e.stack ?? e.message : String(e) })
   }
