@@ -9,7 +9,7 @@ import { bestMinor, serviceYears, swapPlayers } from './roster'
 import { payrollRoom } from './market'
 import { giftPlayer, replaceable } from './freeagents'
 import { LEVEL_MEAN } from './generate'
-import { NEG_TRUST_VETO, PICK_CONTEND_MULT, PICK_REBUILD_MULT, TRADE_DEADLINE, TRADE_OPEN_WEEK, TRADE_MARGIN, TRADES_PER_CHECK, CASH_PER_POINT,
+import { GM_INTERVAL_DAYS, NEG_TRUST_VETO, PICK_CONTEND_MULT, PICK_REBUILD_MULT, TRADE_DEADLINE, TRADE_OPEN_WEEK, TRADE_MARGIN, TRADES_PER_CHECK, TRADE_SEASON, CASH_PER_POINT,
   PACKAGE_CHANCE, PROSPECT_BASE, RETAIN_MIN_SALARY_K, RETAIN_PCTS, PROSPECT_WEIGHT, PROSPECT_AGE_END, VETO_SERVICE, VETO_TEAM_YEARS } from './rules'
 import { dateOfDay } from './schedule'
 import { addNews, clubKey, clubOf, worldRng, type TradeSweet, type World } from './world'
@@ -134,6 +134,14 @@ export function isTradeWindow(world: World): boolean {
 }
 
 /** 구단 간 선수 맞교환. 창이 닫혀 있으면 월드와 RNG를 건드리지 않는다. */
+/** 정규시즌의 오늘 트레이드 점검 한도. 0이면 점검하지 않는다 */
+export function seasonTradeLimit(world: World): number {
+  if (world.phase !== 'season' || world.dayIndex <= 0 || !isTradeWindow(world)) return 0
+  const d = dateOfDay(world.dayIndex)
+  if (d.month === TRADE_DEADLINE.month && d.dom > TRADE_DEADLINE.day - TRADE_SEASON.deadlineDays) return TRADE_SEASON.perDay
+  return world.dayIndex % GM_INTERVAL_DAYS === 0 ? TRADE_SEASON.early : 0
+}
+
 export function runTrades(world: World, max = TRADES_PER_CHECK): { a: string; b: string }[] {
   if (!isTradeWindow(world)) return []
   const rng = worldRng(world), done: { a: string; b: string }[] = [], used = new Set<string>()

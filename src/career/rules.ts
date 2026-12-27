@@ -92,6 +92,8 @@ export const PROSPECT_AGE_END = 28        // 이 나이면 더 클 여지가 없
 export const PICK_REBUILD_MULT = 1.4         // 리빌딩 팀은 유망주를 더 치고, 우승을 노리는 팀은 덜 친다
 export const PICK_CONTEND_MULT = 0.8
 export const TRADES_PER_CHECK = 6
+/** 시즌 중 트레이드 일정: 마감 주(마감일 앞 DEADLINE_DAYS일)에는 날마다 DEADLINE_PER_DAY건까지, 그 전에는 GM 점검 날 EARLY_PER_CHECK건까지(실제로도 대부분 마감 주에 몰린다) */
+export const TRADE_SEASON = { deadlineDays: 8, perDay: 8, early: 2 }
 export const MIN_SALARY_K = 780             // 천 달러 단위. 2022–2026 MLB 노사협약의 2026년 최저 연봉
 export const MINOR_SALARY_K = 60
 /** 2023 마이너 협약의 연간 최저 보수(K$). 40인 밖 선수에게 적용한다. */

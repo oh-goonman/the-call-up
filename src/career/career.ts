@@ -38,7 +38,7 @@ import { pitchCandidate, pitchOfferLine, respondPitch } from './pitch-offer'
 import { positionCandidates, positionReason } from './positions'
 import { inMinorPost, minorGames, minorOutcome, seedMinorPost } from './minor-post'
 import { ROUND_KO, playPostseasonDay, postseasonTeams, seedPostseason, seriesGame } from './postseason'
-import { canTradeMe, runTrades } from './trade'
+import { canTradeMe, runTrades, seasonTradeLimit } from './trade'
 import { bodyTalks, onInjury, onRecovery } from './medical'
 import { pursueTrade, reviewTalk, tradeTalk } from './front-talks'
 import { autoAnswer, queueChat, TOPICS } from './chat'
@@ -475,7 +475,7 @@ async function dayAfter(world: World, decisions: Decisions, o: StepOpts, c: DayC
     adjustTrust(world, 'manager', t === 'great' ? 2 : -1); remember(world, 'manager', memo); remember(world, 'media', memo)
   }
 
-  if (world.phase === 'season' && world.dayIndex > 0 && world.dayIndex % GM_INTERVAL_DAYS === 0) runTrades(world)
+  { const n = seasonTradeLimit(world); if (n) runTrades(world, n) }   // 마감 주에 몰린다
   if (world.phase === 'season' && !free) pursueTrade(world, note)
   await frontCheck(world, decisions, free, note, events)
   postMoves(world, rosterBefore) // 프런트가 정한 승격·강등까지 끝난 뒤에 올린다

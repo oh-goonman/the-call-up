@@ -9,7 +9,7 @@ import { GM_INTERVAL_DAYS } from './rules'
 import { processIL } from './roster'
 import { tickForm } from './streak'
 import { tickPressure } from './pressure'
-import { runTrades } from './trade'
+import { runTrades, seasonTradeLimit } from './trade'
 import { pruneEffects } from './training'
 import { settleWaivers } from './waivers'
 import type { MyPlayerInput } from './generate'
@@ -51,7 +51,7 @@ function leagueDay(world: World): void {
   postIl(world, processIL(world))
   settleWaivers(world, note)
   if (world.dayIndex % GM_INTERVAL_DAYS === 7) runGmCheck(world)
-  if (world.dayIndex % GM_INTERVAL_DAYS === 0) runTrades(world)
+  { const n = seasonTradeLimit(world); if (n) runTrades(world, n) }
   pruneEffects(world)
   delete world.today
   fixNumbers(world)
