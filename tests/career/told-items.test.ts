@@ -9,7 +9,8 @@ import { newWorld } from './fixtures'
 
 const coachWord = (a: Agenda | undefined) => a?.items.filter(i => i.from === 'coach' && i.text.includes('포지션 가능')) ?? []
 /** 3루 숙련도가 수비 훈련 한 번이면 채워지는 선수 */
-const nearly = (w: World) => { w.players[w.me.playerId].posSkill!['3B'] = ELIGIBLE_SKILL - 1; w.status[w.me.playerId].practice = ['3B'] }
+const nearly = (w: World) => { w.players[w.me.playerId].posSkill!['3B'] = ELIGIBLE_SKILL - 0.1;   // 한 번에 오르는 양은 코치·나이에 따라 달라 바로 아래로 둔다
+  w.status[w.me.playerId].practice = ['3B'] }
 
 test('코치의 통보(새 포지션 가능)는 그날 저녁 일정 항목으로 나온다', async () => {
   const w = newWorld(1)

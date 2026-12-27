@@ -2,6 +2,7 @@ import { assignPen, ensurePen, myPenRole, patchPen, refreshPen } from '../../src
 import { emptyStat, clubKey, type PenRole, type World } from '../../src/career/world'
 import { newWorld } from './fixtures'
 import { PEN } from '../../src/career/rules'
+import { managerOf } from '../../src/career/staff'
 
 const ROLES: PenRole[] = ['closer', 'setup', 'middle', 'oneout', 'swing', 'long', 'opener', 'chase', 'mopup']
 const mlb = (w: World) => clubKey(w.me.teamId, 'MLB')
@@ -9,7 +10,9 @@ const count = (r: Record<string, PenRole>, role: PenRole) => Object.values(r).fi
 const line = (w: World, id: string, p: Partial<ReturnType<typeof emptyStat>['pitch']>) => { const s = emptyStat(); s.g = 60; Object.assign(s.pitch, p); w.stats[id] = s }
 
 test('보직은 비로테이션 투수에게만 주고, 마무리 1명·셋업 2명이며 같은 입력이면 같다', () => {
-  const w = newWorld(1), key = mlb(w), a = assignPen(w, key)
+  const w = newWorld(1), key = mlb(w)
+  managerOf(w, w.me.teamId).style.pitching = 'specialist'   // 전통형 감독은 셋업을 따로 두지 않는다(월드 구성에 따라 다르다)
+  const a = assignPen(w, key)
   expect(assignPen(w, key)).toEqual(a)
   expect(Object.values(a).every(r => ROLES.includes(r))).toBe(true)
   expect(Object.keys(a).every(id => w.players[id].position === 'P' && w.clubs[key].includes(id))).toBe(true)

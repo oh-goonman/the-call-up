@@ -42,7 +42,7 @@ test('도루 배수가 커도 시도 확률의 상한은 그대로다', () => {
     const r = createRng(21)
     const fast = (id: string) => {
       const s = makeSide(r, id)
-      for (const p of [...s.lineup.map(x => x.player), ...s.bench]) p.bat.speed = 90
+      for (const p of [...s.lineup.map(x => x.player), ...s.bench]) p.bat.speed = 99   // 시도 확률이 배수 없이도 상한(STEAL.max)에 닿는 주력
       return s
     }
     let n = 0

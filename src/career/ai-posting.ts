@@ -3,6 +3,7 @@ import { createRng, hashSeed, normal, pick, randInt } from '../sim/rng'
 import type { Position } from '../sim/types'
 import { preserve } from './archive'
 import { generatePlayer } from './generate'
+import { minorContractOf } from './minor-contract'
 import { refsOf } from './news'
 import { posKo, POSTING_MEAN } from './rules'
 import { addNews, freshStatus, type World } from './world'
@@ -33,6 +34,7 @@ export function postAiPlayers(world: World): string[] {
       while (world.players[id]) id = `${p.id}-${i++}`
       world.players[id] = { ...p, id, age: randInt(rng, ...AI_POSTING.age) }
       world.status[id] = { ...freshStatus(), posted: world.year }
+      minorContractOf(world, id)   // 다른 경로로 만든 선수처럼 계약 기록을 미리 만든다(읽을 때 만들어지면 저장본과 어긋난다)
       world.freeAgents.push(id)
       out.push(id)
       addNews(world, `포스팅 공시: ${p.name} (${NATIONALITY_KO[nat]}, ${posKo(position)}, ${world.players[id].age}세)`, 'transfer', false, { tag: '포스팅', refs: refsOf(world, [id]) })

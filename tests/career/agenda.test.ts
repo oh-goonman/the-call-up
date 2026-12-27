@@ -176,8 +176,10 @@ test('부상 중과 경기 없는 날에도 다음 날로 간다', async () => {
   expect(o.dayIndex).toBe(d0 + 1)
 })
 test('우천이면 팀 미팅과 경기 항목이 없다', async () => {
-  const w = newWorld(7)
-  await toDay(w, b => !!b.game?.weather?.rain)
+  // 내 구단이 지붕 있는 구장이면 비가 오지 않으니, 비 오는 날이 있는 월드를 찾는다
+  let w: World | undefined
+  for (const seed of [7, 8, 9, 10, 11]) { const x = newWorld(seed); try { await toDay(x, b => !!b.game?.weather?.rain); w = x; break } catch { /* 다음 시드 */ } }
+  if (!w) throw new Error('비 오는 날이 있는 월드가 없습니다')
   await openDay(w, D)
   expect(kinds(w)).not.toContain('meeting'); expect(kinds(w)).not.toContain('game')
 })

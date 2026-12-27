@@ -15,9 +15,10 @@ test('활용도는 프런트 성향과 시장으로 정해지고 가중치는 1�
 test('같은 기록이라도 분석을 받아들이는 구단일수록 불운을 더 반영한다', () => {
   const w = newWorld(1), t = w.me.teamId, m = managerOf(w, t), f = frontOf(w, t)
   m.style.order = 'analytic'; f.style = 'data'
-  const high = luckPoints(w, unlucky(), false, t), hiAcc = acceptOf(w, t, 'order')
+  // 상한(1)에 닿지 않는 크기의 불운으로 견준다
+  const high = luckPoints(w, unlucky(40), false, t), hiAcc = acceptOf(w, t, 'order')
   m.style.order = 'classic'; f.style = 'traditional'
-  const low = luckPoints(w, unlucky(), false, t)
+  const low = luckPoints(w, unlucky(40), false, t)
   expect(high).toBeGreaterThan(low); expect(low).toBeGreaterThanOrEqual(0); expect(hiAcc).toBeGreaterThan(acceptOf(w, t, 'order'))
   expect(high).toBeLessThanOrEqual(1)
 })

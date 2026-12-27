@@ -19,6 +19,10 @@ function set(w: W, age: number, diff: number): W {
   for (const r of [p.bat, p.pitch]) if (r) for (const k of Object.keys(r)) (r as Record<string, number>)[k] = v
   return w
 }
+/** 같은 포지션 경쟁자를 약하게 해 '자리가 막힘'(진로 재설계) 판정을 뺀다. 월드 구성(시드)에 따라 강한 경쟁자가 있을 수 있다 */
+const noRival = (w: W): W => { const id = w.me.playerId, pos = w.players[id].position
+  for (const x of w.clubs[clubKey(w.me.teamId, w.me.level)]) if (x !== id && w.players[x].position === pos) for (const k of Object.keys(w.players[x].bat)) (w.players[x].bat as unknown as Record<string, number>)[k] = LEVEL_MEAN[w.me.level] - 15
+  return w }
 const give = (w: W, role: Role, plan: Plan = 'play') => { w.me.role = { role, plan, teamId: w.me.teamId, level: w.me.level, year: w.year }; return w }
 
 test('첫 입단: 지명 순위·계약금·나이·실력으로 정해지고 전력 핵심은 없다', () => {
@@ -40,7 +44,7 @@ test('첫 입단: 지명 순위·계약금·나이·실력으로 정해지고 �
 
 test('입단 뒤: 겪은 일이 먼저고, 그다음 실력과 나이', () => {
   const at = (reason: Parameters<typeof judge>[1], age: number, diff: number, prev: Role = 'ready') => {
-    const r = judge(give(set(newWorld(1), age, diff), prev), reason)
+    const w0 = set(newWorld(1), age, diff), r = judge(give(reason === 'demoted' ? noRival(w0) : w0, prev), reason)   // 강등 검사는 자리 사정을 뺀다
     return `${r.role}/${r.plan}`
   }
   expect(at('season', 27, 30)).toBe('core/play')
@@ -139,7 +143,7 @@ test('불펜을 지망한 투수의 첫 면담은 선발진이 아니라 불펜 
 
 test('강등: 위 레벨에서 충분히 뛰고 성적이 나빴을 때만 재정비, 잠깐 올라갔다 온 것(확장 엔트리)은 평소대로', () => {
   const demoted = (pa: number, h: number) => {
-    const w = give(set(newWorld(1), 27, 0), 'ready'), id = w.me.playerId
+    const w = give(noRival(set(newWorld(1), 27, 0)), 'ready'), id = w.me.playerId
     w.me.role!.level = 'MLB' // 메이저에서 내려왔다
     const s = emptyStat(); s.g = 30; Object.assign(s.bat, { pa, ab: pa - 5, h, bb: 5, k: Math.round(pa * 0.3) })
     w.stats[id] = structuredClone(s); w.left = { ...w.left, [id]: { MLB: s } } // 시즌 합계에서 메이저 몫이 전부다

@@ -5,6 +5,7 @@ import { reorderLineup, buildSide, snapshotSide } from '../../src/career/lineup'
 import { playPostseasonDay, seedPostseason } from '../../src/career/postseason'
 import { clubKey, type World } from '../../src/career/world'
 import { TEAMS } from '../../src/data/teams'
+import type { Player, Position } from '../../src/sim/types'
 import { npcOf } from '../../src/npc/state'
 import { newWorld, pitcherInput, playedLog, strongMe, REST } from './fixtures'
 
@@ -62,6 +63,9 @@ test('감독이 내 선수를 빼면 벤치 문구가 나온다', async () => {
   const w = newWorld(5), id = w.me.playerId
   setBatAll(w, id, 99)
   await toGameDay(w)
+  // 내 자리를 대신 맡을 벤치 선수가 있게 한다(월드 구성에 따라 없을 수 있다)
+  const pos = w.players[id].position as Exclude<Position, 'P'>
+  for (const x of w.clubs[clubKey(w.me.teamId, w.me.level)]) if (x !== id && w.players[x].position !== 'P') w.players[x].posSkill = { ...w.players[x].posSkill, [pos]: 80 } as NonNullable<Player['posSkill']>
   const gs = w.stats[id]?.gs ?? 0
   let swapped = false
   const { d } = spy({ lineup: async c => {

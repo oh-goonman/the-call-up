@@ -39,7 +39,8 @@ test('대표팀 순위: 조 네 개, 승패를 센다', () => {
 test('대표팀 선수단: 구단 밖 선수는 리그나 무소속으로 적는다', () => {
   const w = start()
   const [temp, fa] = w.intl!.rosters.KOR!.filter(id => id !== w.me.playerId)
-  w.intl!.temps.push(temp)
+  w.intl!.temps = w.intl!.temps.filter(id => id !== fa)   // fa는 임시 선수가 아닌 무소속(리그 선수가 적은 나라는 명단 대부분이 임시 선수다)
+  if (!w.intl!.temps.includes(temp)) w.intl!.temps.push(temp)
   for (const ids of Object.values(w.clubs)) for (const id of [temp, fa]) { const i = ids.indexOf(id); if (i >= 0) ids.splice(i, 1) }
   const rows = intlRosterRows(w)
   const team = (id: string) => rows.find(r => r.name === w.players[id].name)!.team

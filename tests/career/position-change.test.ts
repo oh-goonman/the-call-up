@@ -42,8 +42,11 @@ test('확대로 익힌 자리는 변경해도 남고, 그 자리로 변경 요�
 
 /** 나보다 훨씬 나은 선수들 사이 */
 function weak(w: World) {
-  for (const id of w.clubs[clubKey(w.me.teamId, w.me.level)]) if (w.players[id].position !== 'P' && id !== w.me.playerId)
+  for (const id of w.clubs[clubKey(w.me.teamId, w.me.level)]) if (w.players[id].position !== 'P' && id !== w.me.playerId) {
     for (const k of Object.keys(w.players[id].bat)) (w.players[id].bat as unknown as Record<string, number>)[k] = 70
+    // 주전이 쉬는 날 내 선수가 대신 나가지 않게, 다른 내야수도 2루를 볼 수 있게 한다
+    if (['SS', '3B', '1B'].includes(w.players[id].position)) w.players[id].posSkill = { ...w.players[id].posSkill, '2B': Math.max(w.players[id].posSkill?.['2B'] ?? 0, 70) } as NonNullable<typeof w.players[string]['posSkill']>
+  }
 }
 const spot = (w: World) => buildSide(w, w.me.teamId, w.me.level, 1).lineup.find(s => s.player.id === w.me.playerId)?.position ?? null
 const gamesAgo = (w: World, pos: FieldPosition, others: number) => {
