@@ -177,9 +177,12 @@ test('내 선수 이동의 맞교환 상대가 되지 않는다', () => {
 test('지명 때 방금 AAA로 내려간 선수는 꽉 찬 40인에서 밀려나지 않는다', () => {
   const w = newWorld(2)
   noneEligible(w)
-  const id = club(w, 'LAD', 'ROK').find(x => x !== w.me.playerId && w.players[x].position !== 'P')!
+  const to = w.draftOrder.find(t => t !== 'LAD')!
+  // 지명 팀 메이저에 내려보낼 수 있는 같은 포지션 선수가 있는 야수를 고른다(월드 구성에 기대지 않게)
+  const sendable = (pos: string) => club(w, to, 'MLB').some(x => w.players[x].position === pos && canSendDown(w, x).ok)
+  const id = club(w, 'LAD', 'ROK').find(x => x !== w.me.playerId && w.players[x].position !== 'P' && sendable(w.players[x].position))!
   makeStar(w, id, best(w, w.players[id].position))
-  const to = w.draftOrder.find(t => t !== 'LAD')!, pos = w.players[id].position
+  const pos = w.players[id].position
   for (const x of club(w, to, 'AA')) { if (w.forty[to].length >= ROSTER_FORTY) break; setRatings(w, x, 99); w.forty[to].push(x) }
   const m = club(w, to, 'MLB').filter(x => w.players[x].position === pos && canSendDown(w, x).ok).sort((a, b) => ov(w, a) - ov(w, b))[0]
   setRatings(w, m, 1)

@@ -189,7 +189,9 @@ export function extraPlayers(rng: Rng, level: Level, need: { hit: number; pit: n
   return positions.map(position => generatePlayer(rng, { level, position, usedNames }))
 }
 
-const AMATEUR_WEIGHTS = { ...NATIONALITY_WEIGHTS, JPN: 0, KOR: 0, TPE: 0 }
+/** AA 이하 생성 비율: 일본·한국·대만의 몫을 도미니카·베네수엘라(국제 계약의 두 나라)로 옮긴다. 모든 나라에 비례로 나누면 미국 비율이 올라가 메이저가 마이너에서 채워지며 미국 비율이 따라 오른다 */
+const ASIA = NATIONALITY_WEIGHTS.JPN + NATIONALITY_WEIGHTS.KOR + NATIONALITY_WEIGHTS.TPE
+const AMATEUR_WEIGHTS = { ...NATIONALITY_WEIGHTS, JPN: 0, KOR: 0, TPE: 0, DOM: NATIONALITY_WEIGHTS.DOM + ASIA * 0.55, VEN: NATIONALITY_WEIGHTS.VEN + ASIA * 0.45 }
 
 export function generatePlayer(rng: Rng, opts: { level: Level; position: Position; mean?: number; usedNames?: Set<string>; nationality?: Nationality }): Player {
   const isP = opts.position === 'P'

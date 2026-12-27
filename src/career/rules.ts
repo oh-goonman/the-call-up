@@ -182,7 +182,7 @@ export const DRAFT_SCORE_SD = 15             // 내 입단 평가: 작을수록 
 export const DRAFT_TOP_BONUS = 8             // 1순위 신인 평균 = ROK 평균 + 이 값
 export const DRAFT_LAST_BONUS = -8           // 마지막 순위. 사이는 선형
 export const INTL_AGE_NEW: [number, number] = [16, 18]
-export const INTL_MEAN_BONUS = [4, 1, -1, -2, -3]   // 길이 = 팀당 국제 계약 수
+export const INTL_MEAN_BONUS = [4, 2, 0, -1, -2, -3]   // 길이 = 팀당 국제 계약 수
 export const RULE5_YOUNG_AGE = 18            // 이 나이 이하로 입단하면 룰5 자격이 한 해 늦다
 export const RULE5_YEARS_YOUNG = 5
 export const RULE5_YEARS_OLD = 4
