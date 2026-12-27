@@ -3,7 +3,7 @@ import { loadWorld, saveWorld, type KeyValueStore } from '../../src/save'
 import type { Ctx } from '../../src/ui/app'
 import { mountApp } from '../../src/ui/app'
 import { onlyTab } from '../../src/ui/store'
-import { newWorld } from '../career/fixtures'
+import { newWorld } from '../support/career'
 
 // 화면은 그리지 않고 ctx만 붙잡는다
 const seen = vi.hoisted(() => ({ ctx: null as unknown }))

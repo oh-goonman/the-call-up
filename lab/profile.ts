@@ -2,7 +2,7 @@ import type { PaResult } from '../src/sim/pa'
 import { resolvePaPitches } from '../src/sim/pitch'
 import { createRng } from '../src/sim/rng'
 import type { BatterStyles, PitcherStyles } from '../src/sim/types'
-import { indoor, styledBatter, styledPitcher } from '../tests/sim/fixtures'
+import { indoor, styledBatter, styledPitcher } from '../tests/support/sim'
 import { BAT_S1, PIT_S1 } from './style-variants'
 import { list, num, sec, table, type Opts, type Pool } from './stats'
 

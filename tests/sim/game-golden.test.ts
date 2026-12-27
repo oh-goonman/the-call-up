@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import { simulateGame, type GameInput } from '../../src/sim/game'
 import { createRng } from '../../src/sim/rng'
-import { indoor, makeSide } from './fixtures'
+import { indoor, makeSide } from '../support/sim'
 
 /**
  * simulateGame을 나눠도 결과가 한 글자도 바뀌지 않는지 지키는 시험.

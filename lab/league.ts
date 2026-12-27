@@ -1,5 +1,5 @@
 import { createRng } from '../src/sim/rng'
-import { addCounts, leagueCounts, leagueRates, type LeagueCounts, type LeagueStats } from '../tests/sim/fixtures'
+import { addCounts, leagueCounts, leagueRates, type LeagueCounts, type LeagueStats } from '../tests/support/sim'
 import { num, sec, table, type Opts, type Pool } from './stats'
 
 // 리그 평균: 씨앗마다 30팀 리그를 새로 만들어 나눠 돌리고, 비율이 아니라 원 집계를 더한 뒤 비율을 낸다.

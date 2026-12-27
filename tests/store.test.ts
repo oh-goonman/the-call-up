@@ -4,7 +4,7 @@ import { archiveAt, archiveYears, exportGame, importGame, loadWorld, replaceGame
 import { expect, test } from 'vitest'
 import { SAVE_KEY, SAVE_KEYS, saveWorld, type KeyValueStore } from '../src/save'
 import { bigStore, type Backend } from '../src/ui/store'
-import { newWorld } from './career/fixtures'
+import { newWorld } from './support/career'
 
 const mem = (init: Record<string, string> = {}) => {
   const m = new Map(Object.entries(init))

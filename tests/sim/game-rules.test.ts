@@ -2,7 +2,7 @@ import { createRng } from '../../src/sim/rng'
 import { generatePlayer } from '../../src/career/generate'
 import { simulateGame, advanceOnGroundOut, chargedPitcher } from '../../src/sim/game'
 import type { Player } from '../../src/sim/types'
-import { makeSide, indoor } from './fixtures'
+import { makeSide, indoor } from '../support/sim'
 
 const r0 = createRng(99)
 const [a, b, c] = [0, 1, 2].map(() => generatePlayer(r0, { level: 'MLB', position: 'SS' }))

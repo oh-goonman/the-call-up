@@ -3,7 +3,7 @@ import { simulateGame, type TeamGameSide } from '../src/sim/game'
 import { randomRepertoire } from '../src/sim/repertoire'
 import { createRng, hashSeed } from '../src/sim/rng'
 import type { Player } from '../src/sim/types'
-import { indoor, makeSide } from '../tests/sim/fixtures'
+import { indoor, makeSide } from '../tests/support/sim'
 import { num, sec, table, type Opts, type Pool } from './stats'
 
 // 투구폼: 한 팀 투수 전원에게 폼 하나를 주고(구종도 그 폼에 맞게 다시 고름) 스리쿼터 팀과 겨룬다.

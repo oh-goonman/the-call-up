@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import { createRng } from '../../src/sim/rng'
 import { simulateGame, type TeamGameSide } from '../../src/sim/game'
-import { indoor, makeSide } from './fixtures'
+import { indoor, makeSide } from '../support/sim'
 
 test('승·패·세이브·홀드·완투·완봉 판정은 MLB 규칙을 지킨다', () => {
   const r = createRng(5)

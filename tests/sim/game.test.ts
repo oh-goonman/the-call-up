@@ -1,7 +1,7 @@
 import { createRng } from '../../src/sim/rng'
 import { generatePlayer } from '../../src/career/generate'
 import { simulateGame, effectiveFielding, type TeamGameSide } from '../../src/sim/game'
-import { makeSide, indoor } from './fixtures'
+import { makeSide, indoor } from '../support/sim'
 import { NEUTRAL, type Env } from '../../src/sim/env'
 
 test('1,000경기 모두 승자가 있고 끝난다', () => {

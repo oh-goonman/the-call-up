@@ -1,6 +1,6 @@
 import { simulateGame } from '../src/sim/game'
 import { createRng } from '../src/sim/rng'
-import { indoor } from '../tests/sim/fixtures'
+import { indoor } from '../tests/support/sim'
 import { MLB_PARKS } from '../src/data/parks-geometry'
 import { leagueSides } from './style-variants'
 import { num, type Opts } from './stats'

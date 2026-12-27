@@ -2,8 +2,8 @@ import { auditGame, type AuditTeam } from '../../src/sim/audit'
 import { simulateGame, type GameResult, type TeamGameSide } from '../../src/sim/game'
 import { createRng } from '../../src/sim/rng'
 import { gameWatch, playDay } from '../../src/career/day'
-import { newWorld } from '../career/fixtures'
-import { indoor, makeSide } from './fixtures'
+import { newWorld } from '../support/career'
+import { indoor, makeSide } from '../support/sim'
 
 const team = (s: TeamGameSide): AuditTeam => ({ batters: [...s.lineup.map(x => x.player.id), ...s.bench.map(p => p.id)], pitchers: [s.startingPitcher.id, ...s.bullpen.map(p => p.id)] })
 

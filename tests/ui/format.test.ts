@@ -4,7 +4,7 @@ import { settleContracts } from '../../src/career/contracts'
 import { agendaLabel, choiceView, ratingRows, STOP_KO, dayAction, fieldingOptions, formatBatLine, formatDate, formatPitchLine, ratingLabel, contractLine, faRows, formatEntry, formatSalary, payrollRows, rosterRows, serviceLabel, standingsRows, gamesBehind } from '../../src/ui/format'
 import { emptyStat } from '../../src/career/world'
 import { TEAMS } from '../../src/data/teams'
-import { newWorld } from '../career/fixtures'
+import { newWorld } from '../support/career'
 
 const bat = (o: Partial<ReturnType<typeof emptyStat>['bat']>) => ({ ...emptyStat().bat, ...o })
 const pit = (o: Partial<ReturnType<typeof emptyStat>['pitch']>) => ({ ...emptyStat().pitch, ...o })

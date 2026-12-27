@@ -4,8 +4,8 @@ import { clubKey, createWorld } from '../src/career/world'
 import { TEAMS } from '../src/data/teams'
 import { hashSeed } from '../src/sim/rng'
 import type { PitchRating } from '../src/sim/types'
-import { addCounts, leagueRates, type LeagueCounts } from '../tests/sim/fixtures'
-import { hitterInput } from '../tests/career/fixtures'
+import { addCounts, leagueRates, type LeagueCounts } from '../tests/support/sim'
+import { hitterInput } from '../tests/support/career'
 import { meanSe, num, sec, table, type Opts, type Pool } from './stats'
 
 // 시즌: 씨앗마다 월드를 새로 만들어 정규시즌 일정을 끝까지 치른다(하루 처리는 playDay만, 오프시즌·구단 운영 없음).

@@ -19,6 +19,7 @@
 | [AI 연결](ai.md) | Gemini·Ollama 담당과 안전 장치 |
 | [저장과 화면](save-and-ui.md) | 저장 형식, 화면 구성 |
 | [화면 디자인](ui.md) | 화면 배치와 색, 미국 생활 종료 화면 |
+| [시험과 실험실](testing.md) | 무엇을 시험으로 지키는지, 묶음과 실행 시점, 실험실 측정 규칙 |
 
 ## 제품 전제
 
@@ -46,7 +47,7 @@ src/
 - `sim`, `career`, `npc`, `llm`은 `document`, `window`, `localStorage`를 쓰지 않는다. DOM은 `ui`만 쓴다.
 - `Math.random`을 쓰지 않는다. 시드에서 만든 난수를 쓴다. 같은 시드와 같은 선택이면 결과가 같다.
 - 새 저장 필드는 선택 항목으로 더해 예전 저장도 읽히게 한다.
-- 결과 순서가 바뀌면 골든 테스트([game-golden](../../tests/sim/game-golden.test.ts), [world-golden](../../tests/career/world-golden.test.ts))가 깨진다.
+- 결과 순서가 바뀌면 골든 테스트([game-golden](../../tests/sim/game-golden.test.ts), [world-golden](../../tests/career/world/world-golden.slow.test.ts))가 깨진다.
 - 화면 테스트(`tests/ui`)는 모양까지 보지 않는다. 배치와 색은 브라우저에서 확인한다.
 
 ## 관련 조사

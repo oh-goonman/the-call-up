@@ -5,7 +5,7 @@ import { createNpcDecisions } from '../../src/npc/decisions'
 import { buildRequest } from '../../src/npc/prompts'
 import { npcOf } from '../../src/npc/state'
 import type { InjurySpec } from '../../src/career/world'
-import { newWorld } from '../career/fixtures'
+import { newWorld } from '../support/career'
 
 const spec: InjurySpec = { name: '햄스트링', severity: 'minor', minDays: 5, maxDays: 10 }
 type Seen = { task: TaskKind; req: LlmRequest; fast?: boolean }

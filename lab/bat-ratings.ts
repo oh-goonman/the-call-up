@@ -1,7 +1,7 @@
 import { simulateGame, type TeamGameSide } from '../src/sim/game'
 import { createRng } from '../src/sim/rng'
 import type { BatRating, Player } from '../src/sim/types'
-import { indoor } from '../tests/sim/fixtures'
+import { indoor } from '../tests/support/sim'
 import { list, meanSe, num, sec, table, f, type Opts, type Pool } from './stats'
 import { leagueSides, mapSide } from './style-variants'
 

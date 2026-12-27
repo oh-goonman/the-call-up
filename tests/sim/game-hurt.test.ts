@@ -1,6 +1,6 @@
 import { simulateGame } from '../../src/sim/game'
 import { createRng } from '../../src/sim/rng'
-import { indoor, makeSide } from './fixtures'
+import { indoor, makeSide } from '../support/sim'
 
 const sides = () => ({ home: makeSide(createRng(1), 'H'), away: makeSide(createRng(2), 'A') })
 

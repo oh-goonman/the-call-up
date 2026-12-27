@@ -2,7 +2,7 @@ import { simulateGame, type TeamGameSide } from '../src/sim/game'
 import { createRng } from '../src/sim/rng'
 import { BASE_DIST, BATTER_STYLES, PITCHER_STYLES } from '../src/sim/styles'
 import type { BatterStyles, PitcherStyles, Player } from '../src/sim/types'
-import { indoor, makeSide } from '../tests/sim/fixtures'
+import { indoor, makeSide } from '../tests/support/sim'
 
 // 한 팀 전원의 스타일 1축(또는 5축)만 바꿔, 같은 리그·같은 경기 번호에서 득실차가 얼마나 달라지는지 본다.
 // 밸런스 실험실(npm run lab -- styles)이 쓴다.
