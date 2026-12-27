@@ -4,7 +4,7 @@ import type { Level } from './teams'
  * 구단·레벨별 홈 구장 이름(영문 표기, 2026년 기준). 구장 이름이 같으면 같은 구장이다(구장 윤곽·날씨 같은 구장 데이터는 이름으로 묶는다).
  * 같은 구장을 쓰는 곳: 애슬레틱스(메이저)와 자이언츠(AAA), 마이애미·세인트루이스의 싱글A와 루키(네 구단이 한 구장),
  * 메츠 싱글A와 루키, 그리고 같은 스프링캠프 단지를 쓰는 루키 팀들.
- * 마이너 구장의 이름만 실제 이름이고, 구장의 윤곽(거리·담장)은 가상 유형이다(docs/design/physics-engine.md).
+ * 마이너 구장의 이름만 실제 이름이고, 구장의 윤곽(거리·담장)은 가상 유형이다(docs/guide/06-경기-시뮬레이션.md의 구장 자료).
  */
 export const PARK_NAMES: Record<string, Record<Level, string>> = {
   NYY: { MLB: "Yankee Stadium", AAA: "PNC Field", AA: "TD Bank Ballpark", "A+": "Heritage Financial Park", A: "George M. Steinbrenner Field", ROK: "Himes Complex" },

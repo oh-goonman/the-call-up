@@ -1,6 +1,6 @@
 /**
  * 메이저 30개 구장의 담장 윤곽(2025~26 시즌 기준). 거리·높이 모두 피트, 각도는 좌측 파울 라인 0°에서 우측 파울 라인 90°까지.
- * 출처와 병합 방법은 docs/design/park-data.md. 구장 이름은 ballparks.ts에 있다.
+ * 출처와 병합 방법은 docs/guide/06-경기-시뮬레이션.md의 구장 자료. 구장 이름은 ballparks.ts에 있다.
  * 사이 각도의 값은 선형 보간한다(fenceAt). 거리는 일곱 지점(15° 간격), 높이는 같은 지점에 맞춰 둔 값이다.
  */
 export const FENCE_ANGLES = [0, 15, 30, 45, 60, 75, 90] as const
@@ -13,7 +13,7 @@ export type ParkGeometry = {
   azimuthEstimated?: true   // 방위를 찾지 못해 기본값을 둔 구장
   deepest: number           // 가장 깊은 지점의 거리
   highest: number           // 가장 높은 담장의 높이
-  wallBounce: WallBounce    // 담장 반발(낮음·보통·높음). 메이저는 조사한 담장 재질·형태로 정했다(docs/design/park-data.md), 마이너 가상 구장은 높은 담장 유형만 높음
+  wallBounce: WallBounce    // 담장 반발(낮음·보통·높음). 메이저는 조사한 담장 재질·형태로 정했다(근거는 docs/guide/06-경기-시뮬레이션.md의 구장 자료), 마이너 가상 구장은 높은 담장 유형만 높음
 }
 
 export const MLB_PARKS: Record<string, ParkGeometry> = {

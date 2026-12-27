@@ -20,23 +20,6 @@
 | [저장과 화면](save-and-ui.md) | 저장 형식, 화면 구성 |
 | [화면 디자인](ui.md) | 화면 배치와 색, 미국 생활 종료 화면 |
 
-## 설계 기록
-
-기능을 들일 때의 설계와 실험 기록이다. 지금 동작과 수치는 위 명세가 원본이고, 설계 기록은 그 뒤의 조정을 반영하지 않았을 수 있다(각 문서 첫머리의 상태 줄 참고).
-
-| 문서 | 내용 | 상태 | 관련 명세 |
-| --- | --- | --- | --- |
-| [경기 물리엔진 도입](../design/physics-engine.md) | 타구 물리·비행·구장 담장으로의 전환 설계(M0~M3) | 구현됨 | [경기 시뮬레이션](game-simulation.md) |
-| [구장 자료](../design/park-data.md) | 30개 구장 담장 윤곽·고도의 출처와 합친 방법 | 구현됨 | [경기 시뮬레이션](game-simulation.md) |
-| [수비 물리](../design/physics-fielding.md) | 야수가 타구에 닿는지로 안타·아웃 판정 | 구현됨 | [경기 시뮬레이션](game-simulation.md) |
-| [안타 곡면](../design/physics-hit-surface.md) | 타구별 안타·장타 확률 표 | 폐기(수비·주루 물리로 대체) | — |
-| [주루·송구 물리](../design/physics-running.md) | 장타, 추가 진루·송구 아웃, 태그업, 병살, 도루·견제 | 구현됨(진루사 조정은 명세) | [경기 시뮬레이션](game-simulation.md) |
-| [바람](../design/physics-wind.md) | 풍향·옆바람 밀림·파울 처리 | 구현됨 | [경기 시뮬레이션](game-simulation.md) |
-| [투구폼](../design/arm-slot.md) | 팔 각도별 구종 궁합·땅볼·좌우 상성 | 구현됨(배수 조정은 명세) | [선수와 성장](player.md) |
-| [낯섦과 익숙함](../design/familiarity.md) | 같은 경기 대결 횟수·드문 유형·새 얼굴 | 구현됨 | [경기 시뮬레이션](game-simulation.md) |
-| [누적 피로](../design/wear.md) | 시즌 동안 닳는 몸 상태 | 구현됨 | [선수와 성장](player.md) |
-| [물리 분석 화면](../design/physics-analysis.md) | 타구값으로 만든 분석 탭 보기 | 구현됨 | [전력분석팀과 월간 회의](analysis.md) |
-
 ## 제품 전제
 
 - 취미용, 한 사람이 쓴다. 저장 칸은 3개다.
