@@ -151,6 +151,14 @@ test('강등: 위 레벨에서 충분히 뛰고 성적이 나빴을 때만 재�
   expect(demoted(80, 26)).toBe('ready/play')     // 성적은 괜찮았다(자리 정리)
 })
 
+test('새 시즌 면담: 더 넓힐 목표가 없는 불펜 투수라도 뛴 기록 없이 재정비를 받지 않는다', () => {
+  const w = give(set(newWorld(1, pitcherInput), 26, -8), 'specialist', 'convert')
+  w.me.goal = 'reliever'; w.me.role!.year = w.year - 1 // 지난해 면담 뒤 캠프를 마치고 개막했다
+  expect(reviewReason(w)).toBe('season')
+  queueMeeting(w, 'season')
+  expect(w.me.role!.plan).toBe('play')
+})
+
 test('경쟁자들보다 나으면 리그 평균에 못 미쳐도 백업 요원이 아니다', () => {
   const w = set(newWorld(1), 27, -8), id = w.me.playerId, pos = w.players[id].position
   expect(judge(w, 'season').role).toBe('specialist')
