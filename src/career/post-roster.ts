@@ -17,16 +17,19 @@ const CATCHERS = 2
  */
 export function pickPostRoster(world: World, teamId: string): string[] {
   const forty = new Set(world.forty[teamId])
-  const pool = [...world.clubs[clubKey(teamId, 'MLB')], ...world.clubs[clubKey(teamId, 'AAA')].filter(id => forty.has(id))]
-    .filter(id => { const st = world.status[id]; return !st.injury && st.il === null && !st.rehab && !(id === world.me.playerId && world.me.freeAgent) })
-  const value = new Map(pool.map(id => [id, merit(world, id, 'MLB')]))
+  const all = [...world.clubs[clubKey(teamId, 'MLB')], ...world.clubs[clubKey(teamId, 'AAA')].filter(id => forty.has(id))]
+    .filter(id => world.status[id].il === null && !(id === world.me.playerId && world.me.freeAgent))
+  const pool = all.filter(id => { const st = world.status[id]; return !st.injury && !st.rehab })
+  // 건강한 선수로 정원을 못 채우면 IL에 가지 않은(짧게 다친) 선수로 남은 자리를 채운다
+  const spare = all.filter(id => !pool.includes(id))
+  const value = new Map(all.map(id => [id, merit(world, id, 'MLB')]))
   const best = (ids: string[]) => [...ids].sort((a, b) => value.get(b)! - value.get(a)!)
-  const arms = best(pool.filter(id => isPitcher(world, id))).slice(0, PITCHER_COUNT)
+  const arms = [...best(pool.filter(id => isPitcher(world, id))), ...best(spare.filter(id => isPitcher(world, id)))].slice(0, PITCHER_COUNT)
   const bats = best(pool.filter(id => !isPitcher(world, id))), picked: string[] = []
   const take = (id: string | undefined) => { if (id && !picked.includes(id)) picked.push(id) }
   for (let i = 0; i < CATCHERS; i++) take(bats.find(id => !picked.includes(id) && world.players[id].position === 'C'))
   for (const pos of FIELD) if (!picked.some(id => canPlayAt(world.players[id], pos))) take(bats.find(id => !picked.includes(id) && canPlayAt(world.players[id], pos)))
-  for (const id of bats) if (picked.length < ACTIVE_SIZE - PITCHER_COUNT) take(id)
+  for (const id of [...bats, ...best(spare.filter(id => !isPitcher(world, id)))]) if (picked.length < ACTIVE_SIZE - PITCHER_COUNT) take(id)
   return [...arms, ...picked]
 }
 

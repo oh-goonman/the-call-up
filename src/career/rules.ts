@@ -20,13 +20,15 @@ export const TRAVEL_FATIGUE = 5
 /** 감독은 from부터 확률적으로 야수를 쉬게 한다(lineup의 REST_FATIGUE면 반드시). core는 전력 핵심인 내 선수 */
 export const REST = { from: 60, catcher: 45, core: 75 }
 /** 정기 휴식: N경기에 한 번 쉰다. N은 선수마다 범위 안에서 정해진다. 나이 든 선수는 더 자주, 내 핵심 선수는 덜 쉰다 */
-export const REST_PLAN = { period: [8, 20], catcher: [5, 10], oldAge: 33, older: 0.8, core: 1.3 }
+export const REST_PLAN = { period: [20, 40], catcher: [8, 16], oldAge: 33, older: 0.8, core: 1.3 }
 export const AUTO_REST_FATIGUE = 70 // 빠르게 넘길 때 그날 쌓일 피로(훈련 + 경기 예상)를 더해 이 값에 닿으면 훈련 대신 쉰다
 export const AUTO_GAME_FATIGUE = 6 // 빠르게 넘길 때 경기 하나로 쌓일 것으로 보는 피로
 export const SEPTEMBER = 9 // 9월부터 정규시즌 끝까지 투수·야수 1명씩 확장
 export const IL_MIN_DAYS = { hitter: 10, pitcher: 15 } as const
 /** 부상 확률을 시점별로 나눈 몫. 훈련하지 않는 AI 선수는 경기 중·경기 후 몫을 다 가진다 */
 export const INJURY_SHARE = { game: 0.45, after: 0.35, training: 0.15, aiGame: 0.6, aiAfter: 0.4 } as const
+/** AI 선수의 경기 중·경기 후 부상 확률 배수: 메이저 IL 등록이 실제(한 시즌 약 780회)에 맞게. 내 선수의 부상 빈도는 따로 둔다 */
+export const AI_INJURY_SCALE = 10
 export const CAMP_AI_RISK = 3                 // 다른 구단의 캠프 부상 배수. 구단당 한 주 0.4명(내 구단 캠프 경기의 실측)
 export const REHAB_MIN_DAYS = 11             // 이 이상 다치면 나은 뒤 한 단계 아래에서 재활 경기
 export const REHAB_DAYS = { hitter: 7, pitcher: 14 } as const

@@ -63,7 +63,7 @@ import { newWorld } from './fixtures'
 test('부위별 회복 일수: 팔꿈치 인대는 길고 손가락은 짧다', () => {
   const days = (name: string) => { const s = rolls({ pitcher: true, pitches: 500, fatigue: 50, moment: 'after', causes: [['pitch:four', 1]] }, 3000).find(x => x.name === name); return s ? [s.minDays, s.maxDays] : null }
   expect(days('팔꿈치 인대 파열')).toEqual([Math.round(41 * PART_DAYS.elbow * 1.25), Math.round(120 * PART_DAYS.elbow * 1.25)])
-  expect(days('손가락 물집')).toEqual([Math.round(2 * PART_DAYS.hand), Math.round(10 * PART_DAYS.hand)])
+  expect(days('손가락 물집')).toEqual([Math.round(1 * PART_DAYS.hand), Math.round(5 * PART_DAYS.hand)])
 })
 test('1년 안에 다친 부위는 더 자주 다시 뽑힌다', () => {
   const share = (recent?: { part: 'elbow'; major: boolean }[]) => { const s = rolls({ pitcher: true, pitches: 500, fatigue: 50, moment: 'after', causes: [['pitch:four', 1]], recent }, 3000); return s.filter(x => x.part === 'elbow').length / s.length }

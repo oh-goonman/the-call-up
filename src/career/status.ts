@@ -22,7 +22,7 @@ const MOMENT: Record<InjuryMoment, string> = { training: 'T', game: 'G', after: 
 type Entry = [name: string, moments: string, who: 'P' | 'B' | undefined, part: InjuryPart, tags: string]
 /** 원인 태그: a 던지는 팔(구종) l 피로·누적 w 스윙 h 사구 f 파울 타구 g 타구 처리 d 다이빙·펜스 t 송구 s 슬라이딩 r 전력 질주 c 충돌 */
 const INJURIES: Record<InjurySpec['severity'], { list: Entry[]; min: number; max: number }> = {
-  minor: { min: 2, max: 10, list: [
+  minor: { min: 1, max: 5, list: [
     ['근육 뭉침', 'TA', undefined, 'leg', 'lr'], ['경미한 허리 통증', 'TGA', undefined, 'trunk', 'lw'], ['발목 염좌', 'TG', undefined, 'ankle', 'rsf'],
     ['손가락 물집', 'TGA', 'P', 'hand', 'a'], ['손톱 깨짐', 'TG', 'P', 'hand', 'a'], ['전완근 뭉침', 'TA', 'P', 'forearm', 'a'], ['어깨 뻐근함', 'TA', 'P', 'shoulder', 'al'],
     ['손가락 타박상', 'TG', 'B', 'hand', 'gfs'], ['사구 타박상', 'G', 'B', 'trunk', 'h'], ['파울 타구 타박상', 'TG', 'B', 'ankle', 'f'], ['손목 통증', 'TGA', 'B', 'forearm', 'ws'],

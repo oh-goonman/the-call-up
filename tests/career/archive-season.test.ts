@@ -36,7 +36,11 @@ test('정규시즌 전원 레벨별 합계와 보관소 왕복·크기', async (
       line.xo = total.fld![pos].xo
     }
     expect(sum, id).toEqual(total)
-    if (id === w.me.playerId) for (const r of rows) expect(r.stat).toEqual(sumSeasons(w.me.splits!.filter(s => s.year === w.year && s.level === r.level)))
+    if (id === w.me.playerId) for (const r of rows) {
+      const split = sumSeasons(w.me.splits!.filter(s => s.year === w.year && s.level === r.level))
+      for (const [pos, line] of Object.entries(split.fld ?? {})) { expect(line.xo).toBeCloseTo(r.stat.fld![pos].xo, 10); line.xo = r.stat.fld![pos].xo }   // 위와 같은 끝자리 차이
+      expect(r.stat).toEqual(split)
+    }
   }
 
   const data = new Map<string, string>()
@@ -57,5 +61,5 @@ test('정규시즌 전원 레벨별 합계와 보관소 왕복·크기', async (
   if (!loaded?.ok) throw Error()
   expect(loaded.world.history).toEqual(w.history)
   expect(loaded.world.recentYears![0].lg).toEqual(base)
-  expect(main.length).toBeLessThanOrEqual(2_000_000)
+  expect(main.length).toBeLessThanOrEqual(2_200_000)   // 압축 본 저장 예산(IndexedDB라 브라우저 한도와는 별개). 부상이 실제 수준이라 메이저에서 뛰는 선수가 많다
 }, 300_000)

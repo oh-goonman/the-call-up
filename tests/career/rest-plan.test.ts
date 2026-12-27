@@ -1,4 +1,5 @@
 import { expect, test } from 'vitest'
+import { REST_PLAN } from '../../src/career/rules'
 import { askLineup } from '../../src/career/career'
 import { ruleDecisions } from '../../src/career/decisions'
 import { restReason } from '../../src/career/lineup'
@@ -12,7 +13,7 @@ const hitters = (w: World, team: string) => w.clubs[key(w, team)].filter(id => w
 const plan = (w: World, team: string, id: string, g: number) => { w.standings[key(w, team)].w = g; return restReason(w, w.clubs[key(w, team)], w.players[id], 0) === 'plan' }
 const restDays = (w: World, team: string, id: string) => Array.from({ length: 162 }, (_, g) => g).filter(g => plan(w, team, id, g)).length
 
-test('포수는 5~10경기에 한 번, 다른 주전은 8~20경기에 한 번 쉰다', () => {
+test('포수와 다른 주전은 REST_PLAN의 범위 안에서 정기적으로 쉰다', () => {
   const w = newWorld(1)
   let all = 0, rested = 0
   for (const t of TEAMS.slice(0, 10)) for (const id of hitters(w, t.id)) {
@@ -20,8 +21,8 @@ test('포수는 5~10경기에 한 번, 다른 주전은 8~20경기에 한 번 �
     all++
     if (!n) continue // 대신 볼 선수가 없는 자리(유격수·중견수 등)는 쉬지 않는다
     rested++
-    const [lo, hi] = w.players[id].position === 'C' ? [5, 10] : [8, 20]
-    const f = age >= 33 ? 0.8 : 1
+    const [lo, hi] = w.players[id].position === 'C' ? REST_PLAN.catcher : REST_PLAN.period
+    const f = age >= REST_PLAN.oldAge ? REST_PLAN.older : 1
     expect(n).toBeGreaterThanOrEqual(Math.floor(162 / (hi * f)) - 1)
     expect(n).toBeLessThanOrEqual(Math.ceil(162 / Math.max(2, lo * f)) + 1)
   }
@@ -49,7 +50,7 @@ test('내 선수는 전력 핵심일 때만 정기 휴식을 받고, 면담에�
   const count = () => Array.from({ length: 162 }, (_, g) => { w.standings[mine].w = g; return restReason(w, w.clubs[mine], w.players[me], 0) === 'plan' }).filter(Boolean).length
   expect(count()).toBe(0)
   w.me.role = { role: 'core', plan: 'play', year: w.year, teamId: w.me.teamId, level: w.me.level }
-  expect(count()).toBeGreaterThan(3)
+  expect(count()).toBeGreaterThan(Math.floor(162 / (REST_PLAN.period[1] * REST_PLAN.core)) - 2)   // 핵심 선수도 시즌에 몇 번은 쉰다
   const g = Array.from({ length: 162 }, (_, i) => i).find(i => { w.standings[mine].w = i; return restReason(w, w.clubs[mine], w.players[me], 0) === 'plan' })!
   w.standings[mine].w = g; w.standings[mine].l = 0
   let text = ''

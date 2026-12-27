@@ -55,8 +55,15 @@ export function addToForty(world: World, teamId: string, id: string): string | n
     const mlb = new Set(world.clubs[clubKey(teamId, 'MLB')])
     const cands = f.filter(x => !mlb.has(x) && x !== world.me.playerId)
       .sort((a, b) => futureMerit(world, a, 'MLB') - futureMerit(world, b, 'MLB') || (a < b ? -1 : 1))
-    if (!cands.length) throw new Error(`40인에서 뺄 선수가 없습니다: ${teamId}`)
-    out = cands[0]
+    if (cands.length) out = cands[0]
+    else {
+      // 40인이 모두 메이저 클럽(현역·10일 IL)이면, 가장 오래 빠질 IL 선수를 60일 IL로 옮겨 자리를 비운다(실제 구단도 그렇게 한다)
+      const il = f.filter(x => mlb.has(x) && x !== world.me.playerId && world.status[x].il && !world.status[x].il!.long && world.status[x].injury)
+        .sort((a, b) => world.status[b].injury!.daysLeft - world.status[a].injury!.daysLeft || (a < b ? -1 : 1))
+      if (!il.length) throw new Error(`40인에서 뺄 선수가 없습니다: ${teamId}`)
+      out = il[0]
+      world.status[out].il!.long = true
+    }
     f.splice(f.indexOf(out), 1)
   }
   f.push(id)

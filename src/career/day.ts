@@ -8,7 +8,7 @@ import { TEAMS, type Level } from '../data/teams'
 import { simulateGame, type BattingLine, type GameInput, type GameResult, type PitchingLine, type TeamGameSide } from '../sim/game'
 import type { InjurySpec } from './world'
 import { LEVEL_MEAN } from './generate'
-import { GAME_SKILL_CAP, GAME_SKILL_GAIN, CAMP_AI_RISK, INJURY_SHARE, MINOR_STARTER } from './rules'
+import { AI_INJURY_SCALE, GAME_SKILL_CAP, GAME_SKILL_GAIN, CAMP_AI_RISK, INJURY_SHARE, MINOR_STARTER } from './rules'
 import { envFor, physicsFor } from './env'
 import { gainPosSkill } from './training'
 import type { FieldPosition } from '../sim/types'
@@ -73,10 +73,10 @@ function addSplit(world: World, splits: SeasonLine[], level: Level, result: Game
   s.stat.field += result.fieldingChances[id] ?? 0
 }
 
-/** 다칠 확률의 배수: 내 선수의 몸 상태와 투구 스타일 */
+/** 다칠 확률의 배수: 내 선수의 몸 상태(AI 선수는 AI_INJURY_SCALE)와 투구 스타일 */
 function riskOf(world: World, id: string, day: number, pitching: boolean): number {
   const styles = pitching ? world.players[id].pitchStyles : undefined
-  return (id === world.me.playerId ? injuryRisk(world, day) : 1) * (pitching ? injuryMult(world.players[id]) : 1) * ((styles && PITCHER_STYLES.s1[styles.s1].injury) || 1)
+  return (id === world.me.playerId ? injuryRisk(world, day) : AI_INJURY_SCALE) * (pitching ? injuryMult(world.players[id]) : 1) * ((styles && PITCHER_STYLES.s1[styles.s1].injury) || 1)
 }
 
 /** 다치지 않은 선수에게 부상을 굴려 붙인다. 다쳤으면 true */
