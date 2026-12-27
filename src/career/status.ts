@@ -67,7 +67,7 @@ export function rollInjury(rng: Rng, o: { pitcher: boolean; pitches: number; fat
   const p = (o.pitcher ? 0.003 + o.pitches * 0.00005 + o.fatigue * 0.00003 : 0.002 + o.fatigue * 0.00003) * (o.risk ?? 1)
   if (rng.next() >= p) return null
   const u = rng.next()
-  const severity: InjurySpec['severity'] = u < 0.6 ? 'minor' : u < 0.9 ? 'moderate' : 'major'
+  const severity: InjurySpec['severity'] = u < 0.6 ? 'minor' : u < 0.85 ? 'moderate' : 'major'
   const t = INJURIES[severity]
   const fits = (e: Entry) => (!e[2] || e[2] === (o.pitcher ? 'P' : 'B')) && (!o.moment || e[1].includes(MOMENT[o.moment]))
   const pool = t.list.filter(fits)

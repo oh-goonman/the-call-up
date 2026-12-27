@@ -8,7 +8,7 @@ import { TEAMS, type Level } from '../data/teams'
 import { simulateGame, type BattingLine, type GameInput, type GameResult, type PitchingLine, type TeamGameSide } from '../sim/game'
 import type { InjurySpec } from './world'
 import { LEVEL_MEAN } from './generate'
-import { AI_INJURY_SCALE, GAME_SKILL_CAP, GAME_SKILL_GAIN, CAMP_AI_RISK, INJURY_SHARE, MINOR_STARTER } from './rules'
+import { AI_DAILY_RISK, AI_INJURY_SCALE, GAME_SKILL_CAP, GAME_SKILL_GAIN, CAMP_AI_RISK, INJURY_SHARE, MINOR_STARTER } from './rules'
 import { envFor, physicsFor } from './env'
 import { gainPosSkill } from './training'
 import type { FieldPosition } from '../sim/types'
@@ -120,6 +120,16 @@ export function aiCampHurt(world: World): void {
     const rng = createRng(hashSeed(world.seed, 'camphurt', world.year, world.offseasonWeek, t.id))
     for (const id of [...world.clubs[clubKey(t.id, 'MLB')], ...world.clubs[clubKey(t.id, 'AAA')]])
       if (injure(world, rng, id, '스프링캠프', { moment: 'game', pitches: 0, risk: CAMP_AI_RISK, causes: campCauses(world.players[id]) })) world.status[id].injury!.camp = true
+  }
+}
+
+/** 정규시즌 하루: 구단에 속한 AI 선수 전원이 출전과 상관없이 다칠 수 있다(연습·몸 관리). 월드 RNG를 쓰지 않는다 */
+export function aiDailyHurt(world: World, day: number): void {
+  if (world.phase !== 'season') return
+  const rng = createRng(hashSeed(world.seed, 'aidaily', world.year, day))
+  for (const ids of Object.values(world.clubs)) for (const id of ids) {
+    if (id === world.me.playerId || world.status[id].injury) continue
+    injure(world, rng, id, '훈련 중', { moment: 'training', pitches: 0, risk: AI_DAILY_RISK, causes: [['load', 1], ['sprint', 0.5], ['swing', 0.3]] })
   }
 }
 
@@ -394,6 +404,7 @@ function closeDay(world: World, run: DayRun): DayReport {
   run.rehabBack() // 서비스 타임은 원래 레벨로 센다
 
   world.lg = levelBaselines(world)
+  aiDailyHurt(world, run.day)
   report.myRecovered = endOfDay(world, played).myRecovered
   accrueDay(world)
   run.sendBack() // 서비스 타임을 센 뒤에 돌려보낸다

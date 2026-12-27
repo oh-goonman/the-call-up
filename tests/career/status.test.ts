@@ -6,7 +6,7 @@ test('그날 능력치 가감: 무작위 없이 피로 60 초과분 감점과 �
   expect(conditionDelta(0, 5)).toBe(-2)
   expect(conditionDelta(100, 5)).toBe(-5)
 })
-test('부상 확률은 피로·투구 수에 따라 늘고 심각도 분포가 대략 60/30/10', () => {
+test('부상 확률은 피로·투구 수에 따라 늘고 심각도 분포가 대략 60/25/15', () => {
   const r = createRng(2)
   const rate = (o: Parameters<typeof rollInjury>[1], n = 60000) => { let c = 0; for (let i = 0; i < n; i++) if (rollInjury(r, o)) c++; return c / n }
   expect(rate({ pitcher: false, pitches: 0, fatigue: 0 })).toBeCloseTo(0.002, 3)
@@ -14,7 +14,7 @@ test('부상 확률은 피로·투구 수에 따라 늘고 심각도 분포가 �
   expect(rate({ pitcher: true, pitches: 110, fatigue: 50 })).toBeGreaterThan(rate({ pitcher: true, pitches: 10, fatigue: 50 }))
   const sev = { minor: 0, moderate: 0, major: 0 }; let n = 0
   while (n < 3000) { const s = rollInjury(r, { pitcher: true, pitches: 100, fatigue: 100 }); if (s) { sev[s.severity]++; n++; expect(s.minDays).toBeLessThanOrEqual(s.maxDays) } }
-  expect(sev.minor / n).toBeCloseTo(0.6, 1); expect(sev.moderate / n).toBeCloseTo(0.3, 1); expect(sev.major / n).toBeCloseTo(0.1, 1)
+  expect(sev.minor / n).toBeCloseTo(0.6, 1); expect(sev.moderate / n).toBeCloseTo(0.25, 1); expect(sev.major / n).toBeCloseTo(0.15, 1)
 })
 test('midpointDays와 pitcherRest 값', () => {
   expect(midpointDays({ name: 'x', severity: 'minor', minDays: 2, maxDays: 10 })).toBe(6)
