@@ -15,14 +15,15 @@ test('같은 9명을 세 성향이 서로 다르게 세우고, 모두 9명을 �
   expect(new Set(orders.map(o => o.join())).size).toBeGreaterThan(1)
 })
 
-test('전통·80~00년대의 9번은 가장 약한 타자, 현대의 9번은 출루·주루가 가장 좋은 타자 쪽이다', () => {
+test('전통·80~00년대의 9번은 가장 약한 타자, 현대의 9번은 하위 타순 가운데 출루·주루가 가장 좋은 타자다', () => {
   const w = newWorld(1), ps = hitters(w)
   for (const e of ['classic', 'specialist'] as Era[]) {
     const nine = assignOrder(e, ps)[8], last = [...ps].sort((a, b) => hitterValue(a) - hitterValue(b))[0]
     expect(hitterValue(nine)).toBeLessThanOrEqual(hitterValue(last) + 8) // 7·8번을 채운 뒤 남은 약한 쪽
   }
-  const nine = assignOrder('analytic', ps)[8], ob = (p: typeof nine) => slotScore('analytic', 9, p)
-  expect(ps.filter(p => ob(p) > ob(nine)).length).toBeLessThanOrEqual(4) // 9번 칸을 앞서 채우므로 상위권에 든다
+  // 분석형은 1~6번을 먼저 채운 뒤 9번을 7·8번보다 앞서 채운다: 남은 선수 가운데 9번 칸 점수(선구안·주력)가 가장 높은 선수다
+  const order = assignOrder('analytic', ps), nine = order[8], ob = (p: typeof nine) => slotScore('analytic', 9, p)
+  for (const p of order.slice(6, 8)) expect(ob(nine)).toBeGreaterThanOrEqual(ob(p))
 })
 
 test('주간 타순은 같은 주에는 그대로이고 새 주에는 다시 정한다', () => {
