@@ -57,7 +57,7 @@ const PITCH_PARAMS = {
   sameHand: { breaking: 1.2, offspeed: 0.75 }, oppHand: { breaking: 0.85, offspeed: 1.3 }, fourBonus: 1.5,
   // 숙련도: 위력 배수 = profFloor + (1 − profFloor) × min(숙련도, 70) / 70, 사용 비중에는 숙련도/70(최대 1.15)을 곱한다
   profFloor: 0.7, typeMix: 0.5,
-  contactShift: 1.0, chaseScale: 1, foulScale: 1.6307, hbp: 0.004268, eyeChase: 1.2, eyeContact: -0.5, calledCommand: 0.25, chaseCommand: 0.4, contactBeta: 2.4, pitchBeta: 3.6,
+  contactShift: 1.2, chaseScale: 1, foulScale: 1.6307, hbp: 0.004268, eyeChase: 1.2, eyeContact: -0.5, calledCommand: 0.25, chaseCommand: 0.4, contactBeta: 2.4, pitchBeta: 3.6,
   // 높이: 위(0)에서 아래(4)로. 낮은 칸은 땅볼, 높은 칸은 뜬공·팝업
   height: [0.35, 0.18, 0, -0.18, -0.35],
   typeScale: { GB: 0.965, LD: 1.0014, FB: 1.03, PU: 0.9846 } as Record<BattedBallType, number>,
@@ -65,7 +65,7 @@ const PITCH_PARAMS = {
     heart: { weak: 0.55, medium: 0.85, hard: 1.7, barrel: 2.6 }, edge: { weak: 1.05, medium: 1.05, hard: 0.95, barrel: 0.8 },
     ring: { weak: 1.5, medium: 1, hard: 0.65, barrel: 0.35 }, waste: { weak: 1.6, medium: 1, hard: 0.6, barrel: 0.3 }, off: { weak: 1.6, medium: 1, hard: 0.6, barrel: 0.3 },
   } as Record<CellClass, Record<Quality, number>>,
-  qualityScale: { weak: 1.1249, medium: 1.068, hard: 0.89, barrel: 0.71 } as Record<Quality, number>,
+  qualityScale: { weak: 1.1249, medium: 1.068, hard: 0.80, barrel: 0.54 } as Record<Quality, number>,
 }
 const P = PITCH_PARAMS
 
