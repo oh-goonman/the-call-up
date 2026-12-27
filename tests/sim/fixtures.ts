@@ -31,19 +31,33 @@ import type { BatterStyles, PitcherStyles } from '../../src/sim/types'
 import { TEAMS } from '../../src/data/teams'
 import { MLB_PARKS } from '../../src/data/parks-geometry'
 
-type LeagueStats = { obp: number; slg: number; bbRate: number; hrRate: number; avg: number; runsPerTeamGame: number; kRate: number; babip: number; sbPerTeamGame: number; sbSuccess: number }
+export type LeagueStats = { obp: number; slg: number; bbRate: number; hrRate: number; avg: number; runsPerTeamGame: number; kRate: number; babip: number; sbPerTeamGame: number; sbSuccess: number }
 
-export function runLeague(rng: Rng, games: number): LeagueStats {
+export type LeagueCounts = { games: number; ab: number; h: number; hr: number; k: number; pa: number; sf: number; sb: number; cs: number; runs: number; bb: number; hbp: number; d: number; t: number }
+const COUNT_KEYS = ['ab', 'h', 'hr', 'k', 'pa', 'sf', 'sb', 'cs', 'bb', 'hbp', 'd', 't'] as const
+
+/** 리그 30팀(평균 50)을 만들어 games경기를 돌린 원 집계. 실험실은 씨앗별로 나눠 돌린 뒤 더한다 */
+export function leagueCounts(rng: Rng, games: number): LeagueCounts {
   const sides = TEAMS.map(t => makeSide(rng, t.id, { mean: 50 }))
-  let ab = 0, h = 0, hr = 0, k = 0, pa = 0, sf = 0, sb = 0, cs = 0, runs = 0, bb = 0, hbp = 0, d = 0, t = 0
+  const c: LeagueCounts = { games, runs: 0, ...Object.fromEntries(COUNT_KEYS.map(k => [k, 0])) } as LeagueCounts
   for (let i = 0; i < games; i++) {
     const home = pickR(rng, sides)
     let away = pickR(rng, sides)
     while (away === home) away = pickR(rng, sides)
     const g = simulateGame({ home, away, weather: indoor, postseason: false, park: MLB_PARKS[home.teamId] }, rng)
-    runs += g.homeRuns + g.awayRuns
-    for (const l of Object.values(g.batting)) { ab += l.ab; h += l.h; hr += l.hr; k += l.k; pa += l.pa; sf += l.sf; sb += l.sb; cs += l.cs; bb += l.bb; hbp += l.hbp; d += l.d; t += l.t }
+    c.runs += g.homeRuns + g.awayRuns
+    for (const l of Object.values(g.batting)) for (const k of COUNT_KEYS) c[k] += l[k]
   }
+  return c
+}
+
+export function addCounts(a: LeagueCounts, b: LeagueCounts): LeagueCounts {
+  return Object.fromEntries(Object.keys(a).map(k => [k, a[k as keyof LeagueCounts] + b[k as keyof LeagueCounts]])) as LeagueCounts
+}
+
+export const runLeague = (rng: Rng, games: number): LeagueStats => leagueRates(leagueCounts(rng, games))
+
+export function leagueRates({ games, ab, h, hr, k, pa, sf, sb, cs, runs, bb, hbp, d, t }: LeagueCounts): LeagueStats {
   return {
     obp: (h + bb + hbp) / (ab + bb + hbp + sf), slg: (h + d + 2 * t + 3 * hr) / ab, bbRate: bb / pa, hrRate: hr / pa,
     avg: h / ab, runsPerTeamGame: runs / (games * 2), kRate: k / pa, babip: (h - hr) / (ab - k - hr + sf),

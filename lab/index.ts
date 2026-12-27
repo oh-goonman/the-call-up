@@ -1,0 +1,51 @@
+// 밸런스 실험실 진입점. scripts/lab.mjs가 이 파일을 묶어 주 스레드와 워커에서 함께 쓴다.
+import { leagueTask, runLeagueAvg, type LeagueTask } from './league'
+import { runSeason, seasonTask, type SeasonTask } from './season'
+import { sec, type Opts, type Pool } from './stats'
+import { runStyles, stylesTask, type StylesTask } from './styles'
+
+type Task = StylesTask | LeagueTask | SeasonTask
+
+export function runTask(t: Task): unknown {
+  switch (t.kind) {
+    case 'styles': return stylesTask(t)
+    case 'league': return leagueTask(t)
+    case 'season': return seasonTask(t)
+  }
+}
+
+/** 워커로 나눠 돈 결과가 한 스레드에서 차례로 돈 결과와 똑같은지 본다 */
+async function runCheck(o: Opts, pool: Pool): Promise<void> {
+  const games = Number(o.games ?? 20)
+  const tasks: Task[] = [
+    ...[0, 1, 2, 3].flatMap(l => [0, games / 2].map(from => ({ kind: 'styles' as const, league: l, from, to: from + games / 2, variants: ['bat:power', 'run:runner', 'pit:doctorK'] }))),
+    ...[1, 2].map(seed => ({ kind: 'league' as const, seed, games })),
+  ]
+  let t = performance.now()
+  const par = await pool.run(tasks)
+  const tp = performance.now() - t
+  t = performance.now()
+  const ser = tasks.map(runTask)
+  const ts = performance.now() - t
+  const same = JSON.stringify(par) === JSON.stringify(ser)
+  console.log(`작업 ${tasks.length}개 · 워커 ${sec(tp)} · 한 스레드 ${sec(ts)} · ${same ? '결과 같음' : '결과 다름!'}`)
+  if (!same) throw new Error('병렬 결과가 직렬과 다르다: 엔진에 모듈 상태나 입력 변경이 있는지 본다')
+}
+
+const EXPERIMENTS: Record<string, { desc: string; run(o: Opts, pool: Pool): Promise<void> }> = {
+  styles: { desc: '스타일 균형(짝 비교·조기 종료). --only bat:power,pit --games 200 --round 16 --max 160 --z 3 --limit 0.35', run: runStyles },
+  league: { desc: '리그 평균(씨앗별로 나눠 합산). --games 6000 --shards 24', run: runLeagueAvg },
+  season: { desc: '정규시즌 통째로(씨앗마다 월드 하나). --seeds 6 --seed 1', run: runSeason },
+  check: { desc: '병렬과 직렬 결과가 같은지 확인. --games 20', run: runCheck },
+}
+
+export async function main(name: string | undefined, o: Opts, pool: Pool): Promise<void> {
+  const e = name ? EXPERIMENTS[name] : undefined
+  if (!e) {
+    console.log('npm run lab -- <실험> [--workers N] [옵션]\n')
+    for (const [k, v] of Object.entries(EXPERIMENTS)) console.log(`  ${k.padEnd(8)} ${v.desc}`)
+    if (name) throw new Error(`없는 실험: ${name}`)
+    return
+  }
+  await e.run(o, pool)
+}
