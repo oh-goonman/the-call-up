@@ -11,7 +11,9 @@ const bat = (s1: BatterStyles['s1'], s5: BatterStyles['s5']) =>
 test('장타형 + 준족형은 파워와 주력이 함께 오른다', () => {
   const plain = bat('gap', 'balanced'), both = bat('power', 'runner')
   const diff = Object.fromEntries(Object.entries(both).map(([k, v]) => [k, v - plain[k as keyof typeof plain]]))
-  expect(diff).toEqual({ contact: -9, power: 9, eye: 0, speed: 8, fielding: -4, arm: -4 })
+  const a1 = BATTER_STYLES.s1.power.ratings ?? {}, a5 = BATTER_STYLES.s5.runner.ratings ?? {}
+  expect(diff).toEqual(Object.fromEntries(Object.keys(plain).map(k => [k, ((a1 as Record<string, number>)[k] ?? 0) + ((a5 as Record<string, number>)[k] ?? 0)])))
+  expect(diff.power).toBeGreaterThan(0); expect(diff.speed).toBeGreaterThan(0)
 })
 
 test('1축은 컨택·파워·선구, 5축은 주력·수비·어깨 안에서만 주고받는다', () => {
@@ -21,7 +23,7 @@ test('1축은 컨택·파워·선구, 5축은 주력·수비·어깨 안에서�
     for (const key of choices(BATTER_STYLES[axis] as Record<string, StyleEffect>) as string[]) {
       const r = (BATTER_STYLES[axis] as Record<string, { ratings?: Record<string, number> }>)[key].ratings ?? {}
       expect(Object.keys(r).every(k => (group as readonly string[]).includes(k)), key).toBe(true)
-      expect(Object.values(r).reduce((a, b) => a + b, 0), key).toBe(0)
+      // 순효과(종합 비중 가중)는 ±0.3 안이다: styles.test
     }
 })
 

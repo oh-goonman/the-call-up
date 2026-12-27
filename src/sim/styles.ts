@@ -27,11 +27,11 @@ type Table<S> = { [K in keyof S]-?: Record<NonNullable<S[K]> & string, StyleEffe
 
 export const BATTER_STYLES: Table<BatterStyles> = {
   s1: {
-    power: { nameKo: '장타형', descKo: '큰 스윙으로 담장을 노리는 타자', originalKo: '홈런↑ · 삼진↑ · 타율↓', ratings: { power: 9, contact: -9 },
-      dist: { GB: 0.37, LD: 0.2, FB: 0.33, PU: 0.1, pull: 0.48 }, pa: { k: 1.12, hr: 1.03, hard: 1.08, hit: 0.97 } },
-    contact: { nameKo: '컨택형', descKo: '공을 정확히 맞혀 사방으로 보내는 스프레이 히터', originalKo: '삼진↓↓ · 타율↑ · 밀어치기↑ · 장타↓', ratings: { contact: 5, power: -5 },
+    power: { nameKo: '장타형', descKo: '큰 스윙으로 담장을 노리는 타자', originalKo: '홈런↑ · 삼진↑ · 타율↓', ratings: { power: 9, contact: -9, eye: -4 },
+      dist: { GB: 0.37, LD: 0.2, FB: 0.33, PU: 0.1, pull: 0.48 }, pa: { k: 1.12, hr: 1.08, hard: 1.08, hit: 0.97 } },
+    contact: { nameKo: '컨택형', descKo: '공을 정확히 맞혀 사방으로 보내는 스프레이 히터', originalKo: '삼진↓↓ · 타율↑ · 밀어치기↑ · 장타↓', ratings: { contact: 6, power: -5 },
       dist: { GB: 0.47, LD: 0.25, FB: 0.22, PU: 0.06, pull: 0.29 }, pa: { k: 0.75, bb: 0.9, hard: 0.91 } },
-    eye: { nameKo: '선구안형', descKo: '공을 끝까지 보고 고르는 타자', originalKo: '볼넷↑↑ · 삼진↓ · 타율↓', ratings: { eye: 8, power: -4, contact: -4 },
+    eye: { nameKo: '선구안형', descKo: '공을 끝까지 보고 고르는 타자', originalKo: '볼넷↑↑ · 삼진↓ · 타율↓', ratings: { eye: 10, power: -2, contact: -4 },
       pa: { bb: 1.6, k: 0.95, hit: 0.98 } },
     gap: { nameKo: '갭히터', descKo: '낮고 빠른 타구로 외야 사이를 가르는 타자', originalKo: '2루타↑ · 라인드라이브↑ · 홈런↓',
       dist: { GB: 0.43, LD: 0.24, FB: 0.27, PU: 0.06, pull: 0.38 }, pa: { k: 0.95, bb: 0.9, hr: 0.9, xbh: 1.0 } },
@@ -58,9 +58,9 @@ export const BATTER_STYLES: Table<BatterStyles> = {
     calm: { nameKo: '침착형', descKo: '승부처에서도 서두르지 않습니다', originalKo: '승부처: 볼넷↑ · 삼진↓ · 강한 타구 조금↓', clutch: { bb: 1.1, k: 0.9, hard: 0.95 } },
   },
   s5: {
-    runner: { nameKo: '준족형', descKo: '빠른 발로 도루와 추가 진루를 노립니다', originalKo: '주력↑ · 수비·어깨↓', ratings: { speed: 8, fielding: -4, arm: -4 }, pa: { steal: 1.3 } },
-    defender: { nameKo: '수비형', descKo: '어려운 타구를 한 번 더 걷어냅니다', originalKo: '수비·어깨↑ · 주력↓', ratings: { fielding: 6, arm: 2, speed: -8 } },
-    cannon: { nameKo: '강견형', descKo: '강한 어깨로 상대의 추가 베이스를 막습니다', originalKo: '어깨↑ · 주력·수비↓', ratings: { arm: 8, speed: -4, fielding: -4 } },
+    runner: { nameKo: '준족형', descKo: '빠른 발로 도루와 추가 진루를 노립니다', originalKo: '주력↑ · 수비·어깨↓', ratings: { speed: 6, fielding: -6, arm: -4 }, pa: { steal: 1.3 } },
+    defender: { nameKo: '수비형', descKo: '어려운 타구를 한 번 더 걷어냅니다', originalKo: '수비·어깨↑ · 주력↓', ratings: { fielding: 8, arm: 2, speed: -5 } },
+    cannon: { nameKo: '강견형', descKo: '강한 어깨로 상대의 추가 베이스를 막습니다', originalKo: '어깨↑ · 주력·수비↓', ratings: { arm: 10, speed: -2, fielding: -2 } },
     gamble: { legacy: true, nameKo: '도박형', descKo: '몸을 던지는 수비와 과감한 주루를 즐깁니다', originalKo: '호수비와 과감한 주루 · 실패하면 크게 잃음', pa: { steal: 1.3 } },
     steady: { legacy: true, nameKo: '안정형', descKo: '무리하지 않고 확실하게 처리합니다', originalKo: '장타를 덜 내주고 확실할 때만 뜀', pa: { steal: 0.7 } },
     balanced: { nameKo: '밸런스형', descKo: '상황에 맞춰 수비하고 뜁니다', originalKo: '보정 없음' },

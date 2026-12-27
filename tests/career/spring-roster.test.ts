@@ -44,12 +44,14 @@ test('첫 주에는 말소가 없고, 그 뒤 하루 한두 명씩 줄어 마지
 test('캠프에 있는 선수가 다치면 말소한 같은 종류의 선수를 부른다', () => {
   const w = inCamp()
   playWeek(w); w.offseasonWeek++; playWeek(w)
-  const hurt = w.me.camp!.list.find(id => isP(w, id) && id !== w.me.playerId)!
+  // 말소된 선수가 있는 종류(투수 또는 야수)에서 한 명이 다친다(어느 쪽이 먼저 말소되는지는 월드 구성에 따라 다르다)
+  const pitcher = w.me.camp!.cut.some(id => isP(w, id))
+  const hurt = w.me.camp!.list.find(id => isP(w, id) === pitcher && id !== w.me.playerId && !w.status[id].injury && !(w.me.camp!.hurt ?? []).includes(id))!   // 이미 다쳤던 선수는 재호출을 다시 부르지 않는다
   w.status[hurt].injury = { name: '어깨 염좌', daysLeft: 30 } as never
   w.offseasonWeek = OFFSEASON.camp; w.me.campDay = 0
   const { recalled } = cutCampDay(w)
   expect(recalled).toHaveLength(1)
-  expect(isP(w, recalled[0])).toBe(true)
+  expect(isP(w, recalled[0])).toBe(pitcher)
   expect(w.me.camp!.list).toContain(recalled[0])
 })
 test('말소된 내 선수는 마이너 캠프로 간다', () => {

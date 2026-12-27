@@ -110,6 +110,13 @@ const PITCH_ALLOC_MEAN: Partial<Record<PitchRating, number>> = (() => {
   return out
 })()
 
+/** 타자 1축 스타일 보정의 능력치별 평균(고를 수 있는 스타일이 고르게 나온다고 보고). 투수처럼 빼서 리그 평균이 스타일 때문에 움직이지 않게 한다 */
+const BAT_ALLOC_MEAN: Partial<Record<BatRating, number>> = (() => {
+  const styles = choices(BATTER_STYLES.s1).map(k => BATTER_STYLES.s1[k]), out: Partial<Record<BatRating, number>> = {}
+  for (const e of styles) for (const [k, v] of Object.entries(e.ratings ?? {})) out[k as BatRating] = (out[k as BatRating] ?? 0) + (v as number) / styles.length
+  return out
+})()
+
 type Body = { heightCm: number; weightKg: number }
 
 function build(rng: Rng, o: {
@@ -126,7 +133,7 @@ function build(rng: Rng, o: {
   const bmiTilt = isP ? 0 : clamp(Math.round(o.body.weightKg / (o.body.heightCm / 100) ** 2 - 24), -3, 3)
   const bat = Object.fromEntries(batKeys.map(k => {
     const tilt = k === 'power' ? bmiTilt : k === 'speed' ? -bmiTilt : 0
-    return [k, clampRating(r(isP ? 25 : o.mean) + (batAlloc[k] ?? 0) + tilt)]
+    return [k, clampRating(r(isP ? 25 : o.mean) + (batAlloc[k] ?? 0) - (isP ? 0 : BAT_ALLOC_MEAN[k] ?? 0) + tilt)]
   })) as Record<BatRating, number>
 
   let pitch: Record<PitchRating, number> | null = null

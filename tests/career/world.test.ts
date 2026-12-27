@@ -2,7 +2,7 @@ import { rebalanceOrg } from '../../src/career/offseason'
 import { LEVELS, TEAMS } from '../../src/data/teams'
 import { clubKey, createWorld, startLevel, worldRng, addNews, statOf, clubOf, addBatting, emptyBat } from '../../src/career/world'
 import type { BattingLine } from '../../src/sim/game'
-import { overall } from '../../src/career/overall'
+import { overall, BAT_W } from '../../src/career/overall'
 import { generatePlayer } from '../../src/career/generate'
 import { createRng } from '../../src/sim/rng'
 import { SAVE_VERSION } from '../../src/career/world'
@@ -117,7 +117,7 @@ test('overall: 99/1 경계와 투수·타자 구분', () => {
   expect(overall({ ...h, bat: { contact: 1, power: 1, eye: 1, speed: 1, fielding: 1, arm: 1 } })).toBeCloseTo(1, 6)
   expect(overall({ ...p, pitch: { velocity: 99, stuff: 99, movement: 99, control: 99, command: 99, stamina: 99 } })).toBeCloseTo(99, 6)
   const mixed = { ...h, bat: { contact: 80, power: 60, eye: 40, speed: 50, fielding: 70, arm: 30 } }
-  expect(overall(mixed)).toBeCloseTo(80 * .25 + 60 * .25 + 40 * .15 + 50 * .10 + 70 * .15 + 30 * .10, 6)
+  expect(overall(mixed)).toBeCloseTo(80 * BAT_W.contact + 60 * BAT_W.power + 40 * BAT_W.eye + 50 * BAT_W.speed + 70 * BAT_W.fielding + 30 * BAT_W.arm, 6)
 })
 
 test('월드 전체에서 선수 전체 이름이 모두 다르고, 내 이름과 같은 AI 선수가 없다', () => {
