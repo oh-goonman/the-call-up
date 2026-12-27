@@ -5,7 +5,7 @@ import { createMyPlayer } from '../../src/career/generate'
 import { entryOffers, type Offer } from '../../src/career/offers'
 import { overall } from '../../src/career/overall'
 import { clubKey, createWorld, myRng } from '../../src/career/world'
-import { NATIONALITY_WEIGHTS } from '../../src/data/teams'
+import { INTL_NATIONALITY_WEIGHTS, NATIONALITY_WEIGHTS } from '../../src/data/teams'
 import { hitterInput, newWorld } from './fixtures'
 
 const pro = { ...hitterInput, age: 27, route: 'posting' as const }
@@ -33,9 +33,11 @@ test('캐나다와 푸에르토리코는 드래프트 대상이다', () => {
   }
 })
 
-test('대만 선수 비율은 0.4이고 합은 그대로 100', () => {
-  expect(NATIONALITY_WEIGHTS.TPE).toBe(0.4)
+test('국적 비율은 합이 100이고, 국제 계약 비율은 드래프트 대상(미국·캐나다·푸에르토리코)이 없이 중남미 중심이다', () => {
   expect(Object.values(NATIONALITY_WEIGHTS).reduce((a, b) => a + b, 0)).toBeCloseTo(100)
+  expect(Object.values(INTL_NATIONALITY_WEIGHTS).reduce((a, b) => a + b, 0)).toBeCloseTo(100)
+  for (const n of ['USA', 'CAN', 'PUR'] as const) expect(INTL_NATIONALITY_WEIGHTS[n] ?? 0).toBe(0)
+  expect(INTL_NATIONALITY_WEIGHTS.DOM! + INTL_NATIONALITY_WEIGHTS.VEN!).toBeGreaterThan(70)
 })
 
 test('아마추어 지명에 캐나다·푸에르토리코 선수가 섞인다', () => {

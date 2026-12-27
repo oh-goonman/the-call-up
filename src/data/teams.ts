@@ -65,9 +65,21 @@ export function teamDisplayName(teamId: string, level: Level): string {
 
 export type Nationality = 'USA' | 'DOM' | 'VEN' | 'CUB' | 'MEX' | 'PUR' | 'CAN' | 'PAN' | 'COL' | 'KOR' | 'JPN' | 'TPE'
   | 'NED' | 'ITA' | 'ISR' | 'GBR' | 'CZE' | 'AUS' | 'BRA' | 'NCA' | 'ESP' | 'CHN'
+/**
+ * 선수 생성의 국적 비율(%): 2026 메이저 개막 명단(948명)의 출생지 분포. 게임에 없는 퀴라소·아루바·바하마·온두라스(7명)는 빼고 나눴다.
+ * 처음 월드와 은퇴 보충 선수, 드래프트 대상(미국·캐나다·푸에르토리코)의 비율에 쓴다. 국제 계약은 INTL_NATIONALITY_WEIGHTS
+ */
 export const NATIONALITY_WEIGHTS: Record<Nationality, number> = {
-  USA: 69.6, DOM: 11, VEN: 8, CUB: 2, MEX: 2, PUR: 2, CAN: 1.5, PAN: 1, COL: 1, KOR: 0.75, JPN: 0.75, TPE: 0.4,
-  NED: 0, ITA: 0, ISR: 0, GBR: 0, CZE: 0, AUS: 0, BRA: 0, NCA: 0, ESP: 0, CHN: 0, // 국제대회 임시 선수로만 나온다
+  USA: 74.51, DOM: 9.91, VEN: 6.4, CUB: 2.13, CAN: 2.03, JPN: 1.49, PUR: 1.49, MEX: 0.75, PAN: 0.43, COL: 0.32, KOR: 0.32, TPE: 0.11, NCA: 0.11,
+  NED: 0, ITA: 0, ISR: 0, GBR: 0, CZE: 0, AUS: 0, BRA: 0, ESP: 0, CHN: 0, // 국제대회 임시 선수로만 나온다
+}
+
+/**
+ * 국제 계약(16~17세 아마추어) 국적 비율(%). 메이저의 일본·한국 선수는 대부분 자국 프로를 거쳐 오므로 아마추어 계약은 중남미 중심이다.
+ * 도미니카·베네수엘라·멕시코·쿠바는 마이너 해외 출신 구성(43·33·5·5%)을 따르고, 나머지는 소수 국가에 나눴다
+ */
+export const INTL_NATIONALITY_WEIGHTS: Partial<Record<Nationality, number>> = {
+  DOM: 45, VEN: 34, CUB: 5, MEX: 5, PAN: 3, COL: 3, NCA: 1.5, TPE: 1.5, KOR: 1.5, JPN: 0.5,
 }
 
 /** 새 게임에서 고를 수 있는 국적. 나머지는 NPC 선수에게만 있다 */

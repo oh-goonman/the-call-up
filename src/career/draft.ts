@@ -1,7 +1,7 @@
 import { preserve } from './archive'
 import { merit } from './perf'
 import { minorContractOf } from './minor-contract'
-import { NATIONALITY_WEIGHTS, TEAMS, type Level, type Nationality } from '../data/teams'
+import { INTL_NATIONALITY_WEIGHTS, NATIONALITY_WEIGHTS, TEAMS, type Level, type Nationality } from '../data/teams'
 import type { Player } from '../sim/types'
 import { createRng, hashSeed, pickWeighted, randInt, type Rng } from '../sim/rng'
 import { generatePlayer, LEVEL_MEAN } from './generate'
@@ -115,9 +115,10 @@ export function draftSequence(world: World): string[] {
   }).flat()
 }
 
-/** 국적 비율에서 드래프트 대상(true) 또는 국제 계약 대상(false)만 남긴다 */
-const weightsOf = (domestic: boolean) => Object.fromEntries(Object.entries(NATIONALITY_WEIGHTS)
-  .map(([n, w]) => [n, DOMESTIC.includes(n as Nationality) === domestic ? w : 0])) as Record<Nationality, number>
+/** 드래프트 대상(true)은 생성 비율에서 미국·캐나다·푸에르토리코만, 국제 계약 대상(false)은 국제 계약 비율 */
+const weightsOf = (domestic: boolean) => domestic
+  ? Object.fromEntries(Object.entries(NATIONALITY_WEIGHTS).map(([n, w]) => [n, DOMESTIC.includes(n as Nationality) ? w : 0])) as Record<Nationality, number>
+  : { ...INTL_NATIONALITY_WEIGHTS } as Record<Nationality, number>
 
 export function runAmateurDraft(world: World): { teamId: string; id: string; pick: number }[] {
   const rng = createRng(hashSeed(world.seed, 'draft', world.year)), usedNames = namesOf(world)
