@@ -70,7 +70,7 @@ export const BATTER_STYLES: Table<BatterStyles> = {
 
 export const PITCHER_STYLES: Table<PitcherStyles> = {
   s1: {
-    power: { nameKo: '파워피처', descKo: '강속구로 타자를 힘으로 누릅니다', originalKo: '빗맞은 뜬공·팝업↑ · 안타↓ · 볼넷은 보통', ratings: { velocity: 10, stuff: 6, control: -14, movement: -8 }, pa: { bb: 0.8, hit: 0.95, weak: 1.05 },
+    power: { nameKo: '파워피처', descKo: '강속구로 타자를 힘으로 누릅니다', originalKo: '빗맞은 뜬공·팝업↑ · 안타↓ · 볼넷은 보통', ratings: { velocity: 7, stuff: 9, control: -14, movement: -9 }, pa: { bb: 0.8, hit: 0.95, weak: 1.05 },
       dist: { GB: 0.37, LD: 0.21, FB: 0.32, PU: 0.1, pull: 0.4 } },
     command: { nameKo: '제구파', descKo: '스트라이크를 마음대로 넣고 원하는 곳에 꽂는 투수', originalKo: '볼넷↓↓ · 삼진↓ · 맞혀 잡기', ratings: { control: 8, command: 8, movement: 8, velocity: -12, stuff: -4 }, pa: { k: 0.88, bb: 0.85 } },
     funky: { nameKo: '변칙파', descKo: '낯선 폼과 타이밍으로 타자를 흔듭니다', originalKo: '처음 보는 타자에게 강함 · 타순이 돌면 줄어듦', ratings: { movement: 6, velocity: -6 }, pa: { bb: 1.05 } },   // 낯섦(familiarity.ts의 드문 유형)이 타순이 돌기 전까지 더해진다
@@ -80,7 +80,7 @@ export const PITCHER_STYLES: Table<PitcherStyles> = {
       dist: { GB: 0.35, LD: 0.2, FB: 0.33, PU: 0.12, pull: 0.4 }, pa: { k: 1.03, bb: 1.05, hit: 0.93, hr: 1.1 } },
     eater: { nameKo: '이닝이터', descKo: '지치지 않는 체력으로 긴 이닝을 책임집니다', originalKo: '체력↑ · 맞혀 잡기 · 구위·구속↓ · 부상↓', ratings: { stamina: 14, control: 4, command: 4, stuff: -5, velocity: -5 },
       pa: { k: 0.96, bb: 0.9, hit: 0.96 }, injury: 0.85 },
-    doctorK: { nameKo: '닥터K', descKo: '방망이에 공을 맞히지 못하게 만듭니다', originalKo: '삼진↑↑ · 볼넷↑ · 변화구 헛스윙', ratings: { stuff: 8, velocity: 2, control: -14, command: -4 },
+    doctorK: { nameKo: '닥터K', descKo: '방망이에 공을 맞히지 못하게 만듭니다', originalKo: '삼진↑↑ · 볼넷↑ · 변화구 헛스윙', ratings: { stuff: 8, control: -8, command: -6 },
       dist: { GB: 0.4, LD: 0.2, FB: 0.29, PU: 0.11, pull: 0.4 }, pa: { k: 1.18, bb: 1.1, hit: 1.07 } },
   },
   s2: {
