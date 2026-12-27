@@ -1,5 +1,5 @@
 import { generatePlayer } from '../../src/career/generate'
-import { overall } from '../../src/career/overall'
+import { overall, PITCH_W } from '../../src/career/overall'
 import { PITCHER_STYLES } from '../../src/sim/styles'
 import { createRng } from '../../src/sim/rng'
 
@@ -19,7 +19,7 @@ test('종합 가치의 평균이 제구 하나이던 때와 같고, 모든 능�
 })
 
 test('1축 투수 스타일은 체력 약점이 없고, 능력치 보정이 종합 가치에 주는 순효과가 0 근처이다', () => {
-  const W = { stuff: 0.25, velocity: 0.2, movement: 0.2, control: 0.12, command: 0.13, stamina: 0.1 } as const
+  const W = PITCH_W
   for (const [k, e] of Object.entries(PITCHER_STYLES.s1)) {
     const r = e.ratings ?? {}, net = Object.entries(r).reduce((a, [x, v]) => a + W[x as keyof typeof W] * (v as number), 0)
     expect([k, Math.abs(net) <= 0.3, (r.stamina ?? 0) >= 0]).toEqual([k, true, true])

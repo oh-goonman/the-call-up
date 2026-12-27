@@ -11,7 +11,7 @@ import { leagueSides, mapSide } from './style-variants'
 const KEYS: PitchRating[] = ['velocity', 'stuff', 'movement', 'control', 'command', 'stamina']
 const KO: Record<PitchRating, string> = { velocity: '구속', stuff: '구위', movement: '무브먼트', control: '제구', command: '커맨드', stamina: '체력' }
 
-export type RatingsTask = { kind: 'ratings'; league: number; from: number; to: number; keys: PitchRating[]; delta: number }
+export type RatingsTask = { kind: 'ratings'; league: number; from: number; to: number; keys: PitchRating[]; delta: number; limit?: number }
 type Line = { ra: number; pa: number; k: number; bb: number; hr: number; gb: number; fb: number; bip: number; h: number }
 export type RatingsResult = { league: number; n: number; base: Line; v: Record<string, Line> }
 
@@ -31,7 +31,10 @@ function play(mine: TeamGameSide, a: TeamGameSide, league: number, i: number, ac
 }
 
 export function ratingsTask(t: RatingsTask): RatingsResult {
-  const { h, a } = leagueSides(t.league)
+  const l0 = leagueSides(t.league)
+  // --limit: 선발 기준 투구 수(감독 한도). 없으면 기본 계획 값
+  const withLimit = (s: TeamGameSide): TeamGameSide => t.limit ? { ...s, plan: { ...s.plan, starterPitchLimit: t.limit } } : s
+  const h = withLimit(l0.h), a = withLimit(l0.a)
   const sides = t.keys.map(k => mapSide(h, bump(k, t.delta)))
   const base = empty(), v: Record<string, Line> = Object.fromEntries(t.keys.map(k => [k, empty()]))
   for (let i = t.from; i < t.to; i++) {
@@ -43,9 +46,9 @@ export function ratingsTask(t: RatingsTask): RatingsResult {
 
 export async function runRatings(o: Opts, pool: Pool): Promise<void> {
   const keys = (list(o, 'only') as PitchRating[] | undefined) ?? KEYS
-  const leagues = num(o, 'leagues', 48), games = num(o, 'games', 200), delta = num(o, 'delta', 10), chunk = num(o, 'chunk', 100), t0 = performance.now()
+  const leagues = num(o, 'leagues', 48), games = num(o, 'games', 200), delta = num(o, 'delta', 10), chunk = num(o, 'chunk', 100), limit = o.limit ? Number(o.limit) : undefined, t0 = performance.now()
   const tasks: RatingsTask[] = []
-  for (let l = 0; l < leagues; l++) for (let from = 0; from < games; from += chunk) tasks.push({ kind: 'ratings', league: l, from, to: Math.min(games, from + chunk), keys, delta })
+  for (let l = 0; l < leagues; l++) for (let from = 0; from < games; from += chunk) tasks.push({ kind: 'ratings', league: l, from, to: Math.min(games, from + chunk), keys, delta, limit })
   const res = await pool.run<RatingsResult>(tasks)
   const sum = (ls: Line[]) => ls.reduce((x, y) => Object.fromEntries(Object.keys(x).map(k => [k, x[k as keyof Line] + y[k as keyof Line]])) as Line, empty())
   const base = sum(res.map(r => r.base))

@@ -78,7 +78,7 @@ export const PITCHER_STYLES: Table<PitcherStyles> = {
       dist: { GB: 0.51, LD: 0.2, FB: 0.22, PU: 0.07, pull: 0.4 }, pa: { k: 0.93, hr: 0.85, hit: 0.98 } },
     flyball: { nameKo: '뜬공형', descKo: '높은 공으로 뜬공을 끌어냅니다', originalKo: '뜬공·팝업↑ · 안타↓ · 홈런↑', ratings: { velocity: 4, stuff: 2, movement: -6 },
       dist: { GB: 0.35, LD: 0.2, FB: 0.33, PU: 0.12, pull: 0.4 }, pa: { k: 1.03, bb: 1.05, hit: 0.93, hr: 1.1 } },
-    eater: { nameKo: '이닝이터', descKo: '지치지 않는 체력으로 긴 이닝을 책임집니다', originalKo: '체력↑ · 맞혀 잡기 · 구위·구속↓ · 부상↓', ratings: { stamina: 14, control: 4, command: 4, stuff: -5, velocity: -5 },
+    eater: { nameKo: '이닝이터', descKo: '지치지 않는 체력으로 긴 이닝을 책임집니다', originalKo: '체력↑ · 맞혀 잡기 · 구위·구속↓ · 부상↓', ratings: { stamina: 14, control: 4, command: 4, stuff: -3, velocity: -3 },
       pa: { k: 0.96, bb: 0.9, hit: 0.96 }, injury: 0.85 },
     doctorK: { nameKo: '닥터K', descKo: '방망이에 공을 맞히지 못하게 만듭니다', originalKo: '삼진↑↑ · 볼넷↑ · 변화구 헛스윙', ratings: { stuff: 8, control: -8, command: -6 },
       dist: { GB: 0.4, LD: 0.2, FB: 0.29, PU: 0.11, pull: 0.4 }, pa: { k: 1.18, bb: 1.1, hit: 1.07 } },

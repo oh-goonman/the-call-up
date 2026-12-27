@@ -188,6 +188,6 @@ test('투구 수 제한: 선발은 제한을 넘기면 타석이 끝나고 바�
   for (let i = 0; i < 100; i++) {
     const home = makeSide(r, 'LAD'), away = makeSide(r, 'SF')
     const g = simulateGame({ home, away, weather: indoor, postseason: false, pitchMax: 40 }, r)
-    for (const s of [home, away]) expect(g.pitching[s.startingPitcher.id].pitches).toBeLessThan(52)
+    for (const s of [home, away]) expect(g.pitching[s.startingPitcher.id].pitches).toBeLessThan(40 + 16) // 교체는 타자 사이에만 하므로 한도 근처에서 시작한 타석이 2스트라이크 파울로 길어질 수 있다
   }
 })

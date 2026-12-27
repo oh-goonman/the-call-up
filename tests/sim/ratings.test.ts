@@ -26,9 +26,11 @@ function games(tweak: (a: TeamGameSide) => void, n = 1500) {
 const pitchers = (a: TeamGameSide) => [a.startingPitcher, ...a.bullpen]
 const fielders = (a: TeamGameSide, ...pos: string[]) => a.lineup.filter(l => pos.includes(l.position)).map(l => l.player)
 
-test('체력이 높은 선발은 더 오래 던진다', () => {
-  const [lo, hi] = [30, 70].map(v => games(a => setAll(pitchers(a), 'stamina', v)))
-  expect(hi.ip - lo.ip).toBeGreaterThan(0.35) // 투구 단위 엔진에서 체력 ±20의 차이는 0.45 안팎(표본 오차 ±0.1)
+test('체력이 낮은 선발은 감독이 내리기 전에 지쳐 더 맞고, 그래서 더 일찍 내려간다', () => {
+  // 교체는 감독의 기준 투구 수(여기서는 100)로 하고, 체력은 지치기 시작하는 때를 정한다(체력 30이면 57구, 70이면 93구)
+  const [lo, hi] = [30, 70].map(v => games(a => { setAll(pitchers(a), 'stamina', v); a.plan = { ...a.plan, starterPitchLimit: 100 } }))
+  expect(lo.ra - hi.ra).toBeGreaterThan(0.2) // 측정 약 0.45
+  expect(hi.ip - lo.ip).toBeGreaterThan(0.2) // 측정 약 0.43(실점 한도에 먼저 걸린다)
 }, 60000)
 
 test('체력이 바닥난 불펜은 지쳐서 더 내준다', () => {

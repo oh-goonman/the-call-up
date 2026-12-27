@@ -150,6 +150,10 @@ const WORN = [0, 2, 5]
 const BULK_PITCHES = 60
 const ADV_FIX = 1.13 // 구역별 진루 배수의 평균 보정(시즌 측정으로 맞춘다)
 const PITCH_EXTEND = 4, PITCH_THIRD = 13
+/** 선발 한도의 체력 안전장치: 65 + 체력×0.9(체력 30이면 92구). 지치기 시작하는 때보다 한참 뒤라, 체력이 낮으면 지친 채 던지는 구간이 생긴다 */
+const STAMINA_CAP = 65
+/** 선발이 지치기 시작하는 투구 수: FRESH_BASE + 체력×0.9. 메이저 선발 체력 중앙값(약 58)이면 82구쯤 */
+const FRESH_BASE = 30
 /** 마지막 이닝에 선발이 이만큼 던졌으면 이닝 시작에 마무리로 바꾼다(구원 투수는 투구 수와 상관없이 바꾼다) */
 const CLOSER_STARTER_PITCHES = 75
 /** 보직별 한 번 등판의 기준 길이(아웃). 구원 투수가 이만큼 던지면 다음 이닝 시작에 바꾼다(투구 수 한도는 그대로 따로 본다).
@@ -303,7 +307,8 @@ class GameSim {
   level(rating: number): number { return clamp(rating + this.shift, 0, 100) }
   legs(rating: number): number { return clamp(rating + this.shift * 0.6, 0, 100) } // 체력은 덜 맞춘다: 마이너 선발 이닝이 늘지 않게
   pitchLimit(s: Side): number {
-    const base = s.isStarter ? Math.min(s.plan.starterPitchLimit, 110, 50 + this.legs(s.pitcher.pitch!.stamina) * 0.9) * this.starterScale : this.bulk(s) ? BULK_PITCHES : 30
+    // 선발은 감독의 기준 투구 수로 내린다. 체력은 지치기 시작하는 때(tired)를 정하고, 한도에는 아주 낮은 체력의 안전장치로만 걸린다
+    const base = s.isStarter ? Math.min(s.plan.starterPitchLimit, 110, STAMINA_CAP + this.legs(s.pitcher.pitch!.stamina) * 0.9) * this.starterScale : this.bulk(s) ? BULK_PITCHES : 30
     // 전통형 감독은 잘 던지면(무실점) 더 끌고 가고, 분석형 감독은 세 번째 타순에서 점수를 내주기 시작하면 일찍 내린다
     const era = s.isStarter ? s.plan.era : undefined, bf = this.pl(s.pitcher).bf
     const limit = base + (era === 'classic' && s.pitcherRuns === 0 ? PITCH_EXTEND : 0) - (era === 'analytic' && bf >= 18 && s.pitcherRuns >= 2 ? PITCH_THIRD : 0)
@@ -324,7 +329,7 @@ class GameSim {
   }
   tired(s: Side): number {
     const st = this.legs(s.pitcher.pitch!.stamina)
-    const fresh = s.isStarter ? (40 + st * 0.9) * this.starterScale : this.bulk(s) ? 25 + st * 0.7 : 10 + st * 0.3 // 롱릴리프·스윙맨은 60구까지 던지므로 그 안에서는 지치지 않는다
+    const fresh = s.isStarter ? (FRESH_BASE + st * 0.9) * this.starterScale : this.bulk(s) ? 25 + st * 0.7 : 10 + st * 0.3 // 롱릴리프·스윙맨은 60구까지 던지므로 그 안에서는 지치지 않는다
     return Math.min(40, Math.max(0, s.pitcherPitches - fresh) * 0.4) // 끝없이 떨어지면 몇 천 타자까지 끝나지 않는 경기가 생긴다
   }
   consec(p: Player): number { return this.input.consec?.[p.id] ?? 0 }
