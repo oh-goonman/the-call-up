@@ -49,6 +49,8 @@ export const CORE_SLOTS: Position[] = ['C', 'C', '1B', '2B', '3B', 'SS', 'LF', '
 /** 레벨별로 26명(HITTER_SLOTS + 투수 13명) 위에 더 두는 인원. 야수 포지션은 팀마다 다르다 */
 export const EXTRA_SLOTS = { MLB: { hit: 0, pit: 0 }, AAA: { hit: 1, pit: 1 }, AA: { hit: 1, pit: 1 }, 'A+': { hit: 2, pit: 2 }, A: { hit: 2, pit: 2 }, ROK: { hit: 4, pit: 5 } }
 export const ROTATION_SIZE = 5
+/** 선발 투수의 자리 가치(능력 척도, 보직 가치 PEN.value와 같은 자리에 더한다). 선발은 불펜보다 이닝을 몇 배 던지고, 체력이 선발 자격(로테이션은 체력 상위 ROTATION_SIZE명)을 만든다 */
+export const STARTER_VALUE = 2
 
 export const POSITION_KO: Record<Exclude<Position, 'P'>, string> = {
   C: '포수', '1B': '1루수', '2B': '2루수', '3B': '3루수', SS: '유격수', LF: '좌익수', CF: '중견수', RF: '우익수', DH: '지명타자',
@@ -109,7 +111,7 @@ export const ARB_FACTOR = [0.4, 0.6, 0.8]
 export const ARB_MAX_K = 32_000      // 실제 조정 최고액(2026 스쿠발 3,200만 달러)
 export const MARKET_CAP_K = 60_000   // 실제 연평균 최고액 수준(2026 터커 6,000만 달러)
 export const MARKET_BASE_OVERALL = 48
-export const MARKET_K = 460   // 능력치 70은 약 5,600만으로 두고 중간 선수 값을 올렸다. 8시즌 측정: 사치세 대상 4~13팀
+export const MARKET_K = 415   // 능력치 70은 약 5,100만. 선발 자리 가치(STARTER_VALUE)를 더해도 리그 전체 시장 가치 합이 그대로이게 맞췄다
 export const MARKET_EXP = 1.55
 export const UTILITY_BONUS = 2
 export const AGE_DECLINE_START = 32

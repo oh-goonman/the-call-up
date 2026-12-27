@@ -9,7 +9,7 @@ import { earnedRuns, type GameResult } from '../sim/game'
 import { stintLog } from './form'
 import { DEFAULT_BASE, era, pitchingGrade, woba, metricSheet, statScore, totalBases, type Baseline } from './metrics'
 import { LEVELS, type Level } from '../data/teams'
-import { LEVEL_STAT_DISCOUNT, PEN, TRUST_BONUS_MAX, TRUST_PERF, EVAL_RECENT } from './rules'
+import { LEVEL_STAT_DISCOUNT, PEN, ROTATION_SIZE, STARTER_VALUE, TRUST_BONUS_MAX, TRUST_PERF, EVAL_RECENT } from './rules'
 import { addBatting, addPitching, emptyStat, type ClubKey, type PenRole, type StatLine, type World } from './world'
 
 
@@ -38,11 +38,28 @@ export function seatOf(world: World, id: string): ClubKey | undefined {
   return key
 }
 
-/** 불펜 보직의 가치. 지금 레벨에서 견줄 때만 붙인다(아래 레벨의 클로저를 위 레벨 자리와 견줄 때는 없다) */
+/** 선발 투수인지. 올 시즌 3경기 이상 나왔으면 선발 비율(절반 이상)로, 아니면 소속 구단 투수 가운데 체력 순위로 본다(로테이션은 체력 상위 ROTATION_SIZE명) */
+export function isStarter(world: World, id: string): boolean {
+  const p = world.players[id]
+  if (p.position !== 'P' || !p.pitch) return false
+  const s = world.stats[id]
+  if (s && s.g >= 3) return s.gs * 2 >= s.g
+  const key = seatOf(world, id)
+  if (!key) return false
+  const st = p.pitch.stamina
+  let above = 0
+  for (const x of world.clubs[key]) {
+    const q = world.players[x].pitch
+    if (x !== id && q && (q.stamina > st || (q.stamina === st && x < id)) && ++above >= ROTATION_SIZE) return false
+  }
+  return true
+}
+
+/** 보직의 가치: 불펜 보직은 PEN.value, 선발은 STARTER_VALUE. 지금 레벨에서 견줄 때만 붙인다(아래 레벨의 클로저를 위 레벨 자리와 견줄 때는 없다) */
 function penBonus(world: World, id: string, at: Level, as?: Level): number {
-  if (!world.pen || (as && as !== at)) return 0
-  const key = seatOf(world, id), role = key && world.pen[key]?.roles[id]
-  return role ? PEN.value[role] : 0
+  if (as && as !== at) return 0
+  const key = seatOf(world, id), role = key && world.pen?.[key]?.roles[id]
+  return role ? PEN.value[role] : isStarter(world, id) ? STARTER_VALUE : 0
 }
 /** 선수 소속 구단 id */
 const teamOf = (world: World, id: string): string | undefined => { const k = seatOf(world, id); return k?.slice(0, k.indexOf(':')) }

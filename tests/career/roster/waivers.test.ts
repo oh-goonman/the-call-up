@@ -61,6 +61,7 @@ describe('claimants', () => {
     const w = newWorld(), id = pick(w, 'NYY', true)
     dfa(w, 'NYY', id)
     for (const t of TEAMS) for (const x of aaa(w, t.id)) if (x !== id && w.players[x].position === 'P') w.players[x].pitch = { ...w.players[id].pitch! }
+    w.players[id].pitch!.stamina -= 1 // 체력이 같으면 id 순서로 선발(선발 자리 가치)이 갈리므로, DFA 투수는 선발이 아니게 둔다
     return { w, id }
   }
   it('청구 후보 / null / 승률 순', () => {
