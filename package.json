@@ -8,7 +8,6 @@
     "build": "tsc --noEmit && vite build",
     "test": "vitest run --project fast",
     "test:slow": "vitest run --project slow --maxWorkers=3",
-    "test:balance": "vitest run --project balance",
     "lab": "node scripts/lab.mjs"
   },
   "devDependencies": {

@@ -5,7 +5,7 @@ import type { BatterStyles, PitcherStyles, Player } from '../src/sim/types'
 import { indoor, makeSide } from '../tests/sim/fixtures'
 
 // 한 팀 전원의 스타일 1축(또는 5축)만 바꿔, 같은 리그·같은 경기 번호에서 득실차가 얼마나 달라지는지 본다.
-// style-new-balance 시험과 밸런스 실험실(npm run lab -- styles)이 함께 쓴다.
+// 밸런스 실험실(npm run lab -- styles)이 쓴다.
 const clamp = (x: number) => Math.max(1, Math.min(99, x))
 const shift = <K extends string>(cur: Record<K, number>, from: Partial<Record<K, number>>, to: Partial<Record<K, number>>) =>
   Object.fromEntries(Object.entries<number>(cur).map(([k, v]) => [k, clamp(v - (from[k as K] ?? 0) + (to[k as K] ?? 0))])) as Record<K, number>

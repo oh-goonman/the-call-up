@@ -8,7 +8,7 @@ import { num, sec, table, type Opts, type Pool } from './stats'
 export type LeagueTask = { kind: 'league'; seed: number; games: number }
 export const leagueTask = (t: LeagueTask): LeagueCounts => leagueCounts(createRng(t.seed), t.games)
 
-// calibration.test.ts의 '리그 평균이 MLB 수준' 범위
+// 리그 평균이 MLB 수준인지 보는 범위
 const RANGE: Partial<Record<keyof LeagueStats, [number, number]>> = {
   avg: [0.23, 0.255], runsPerTeamGame: [4.1, 4.9], kRate: [0.205, 0.245], babip: [0.278, 0.302], sbPerTeamGame: [0.35, 0.9], sbSuccess: [0.72, 0.84],
 }

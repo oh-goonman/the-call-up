@@ -23,7 +23,7 @@ export const CELLS: Record<Exclude<CellClass, 'off'>, number[]> = {
 export const CELL_CLASS: CellClass[] = Array.from({ length: 26 }, (_, c) =>
   c === OFF ? 'off' : (Object.keys(CELLS) as (keyof typeof CELLS)[]).find(k => CELLS[k].includes(c))!)
 
-/** 모든 값은 리그 평균(능력치 50 기준)에 맞춰 보정한다(tests/sim/pitch.test.ts의 보정 시험). */
+/** 모든 값은 리그 평균(능력치 50 기준)에 맞춰 보정한다. */
 const PITCH_PARAMS = {
   // 목표: 존 안을 노리는 몫(카운트별), 그 가운데 한가운데 몫, 존 밖 가운데 버리는 공의 몫
   zone0: 0.595, zoneBehind: 0.08, zoneAhead: 0.09, heart0: 0.20, heartBehind: 0.03, waste0: 0.15, wasteAhead: 0.12,

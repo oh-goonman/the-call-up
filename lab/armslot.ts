@@ -7,7 +7,7 @@ import { indoor, makeSide } from '../tests/sim/fixtures'
 import { num, sec, table, type Opts, type Pool } from './stats'
 
 // 투구폼: 한 팀 투수 전원에게 폼 하나를 주고(구종도 그 폼에 맞게 다시 고름) 스리쿼터 팀과 겨룬다.
-// 폼마다 실점·상대 땅볼 비율, 상대 타선이 모두 좌타일 때와 우타일 때의 실점 차(좌우 상성 폭)를 본다. arm-slot 시험과 같은 방식이다.
+// 폼마다 실점·상대 땅볼 비율, 상대 타선이 모두 좌타일 때와 우타일 때의 실점 차(좌우 상성 폭)를 본다.
 
 export type ArmTask = { kind: 'armslot'; slot: ArmSlot | 'mixed'; league: number; from: number; to: number; oppHand?: 'L' | 'R' }
 type ArmResult = { n: number; ra: number; gb: number; bip: number }
