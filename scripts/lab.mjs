@@ -36,7 +36,7 @@ await build({
 const bundle = pathToFileURL(resolve(outDir, 'index.mjs')).href
 const lab = await import(bundle)
 
-// 이 기계(8코어)에서는 4~6개를 넘기면 오히려 느려졌다(전력·메모리 대역 한계). 기본은 6개
+// 이 기계(8코어)의 짧은 측정에서 6개를 넘겨도 빨라지지 않았다(별도 프로세스도 같음, 원인 미확인). 기본은 6개
 const workers = Math.max(1, Number(opts.workers ?? Math.min(6, availableParallelism())))
 const pool = createPool(workers, bundle)
 console.log(`묶기 ${((performance.now() - t0) / 1000).toFixed(1)}초 · 워커 ${workers}개`)

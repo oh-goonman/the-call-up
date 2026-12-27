@@ -1,16 +1,20 @@
 // 밸런스 실험실 진입점. scripts/lab.mjs가 이 파일을 묶어 주 스레드와 워커에서 함께 쓴다.
+import { armTask, runArmSlot, type ArmTask } from './armslot'
 import { leagueTask, runLeagueAvg, type LeagueTask } from './league'
+import { profileTask, runProfile, type ProfileTask } from './profile'
 import { runSeason, seasonTask, type SeasonTask } from './season'
 import { sec, type Opts, type Pool } from './stats'
 import { runStyles, stylesTask, type StylesTask } from './styles'
 
-type Task = StylesTask | LeagueTask | SeasonTask
+type Task = StylesTask | LeagueTask | SeasonTask | ProfileTask | ArmTask
 
 export function runTask(t: Task): unknown {
   switch (t.kind) {
     case 'styles': return stylesTask(t)
     case 'league': return leagueTask(t)
     case 'season': return seasonTask(t)
+    case 'profile': return profileTask(t)
+    case 'armslot': return armTask(t)
   }
 }
 
@@ -34,8 +38,10 @@ async function runCheck(o: Opts, pool: Pool): Promise<void> {
 
 const EXPERIMENTS: Record<string, { desc: string; run(o: Opts, pool: Pool): Promise<void> }> = {
   styles: { desc: '스타일 균형(짝 비교·조기 종료). --only bat:power,pit --games 200 --round 16 --max 160 --z 3 --limit 0.35', run: runStyles },
-  league: { desc: '리그 평균(씨앗별로 나눠 합산). --games 6000 --shards 24', run: runLeagueAvg },
-  season: { desc: '정규시즌 통째로(씨앗마다 월드 하나). --seeds 6 --seed 1', run: runSeason },
+  league: { desc: '리그 평균(리그 여러 개로 나눠 합산). --games 6000 --shards 24', run: runLeagueAvg },
+  season: { desc: '정규시즌 통째로(월드 여러 개, 경기만 치르고 구단 운영은 없음). --seeds 6 --seed 1', run: runSeason },
+  profile: { desc: '스타일별 타석 성적 모양(K·BB·HR·2B·땅볼·뜬공). --only bat --pa 60000 --vs-bat allround --vs-pit funky', run: runProfile },
+  armslot: { desc: '투구폼별 실점·땅볼·좌우 상성 폭. --leagues 24 --games 400 --hand-games 200', run: runArmSlot },
   check: { desc: '병렬과 직렬 결과가 같은지 확인. --games 20', run: runCheck },
 }
 

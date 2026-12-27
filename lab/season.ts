@@ -32,6 +32,7 @@ export function seasonTask(t: SeasonTask): SeasonResult {
 
 export async function runSeason(o: Opts, pool: Pool): Promise<void> {
   const seeds = num(o, 'seeds', pool.workers), seed = num(o, 'seed', 1), t0 = performance.now()
+  console.log('정규시즌: 경기만 치른다(구단 운영·트레이드·콜업 판단 없음)')
   const res = await pool.run<SeasonResult>(Array.from({ length: seeds }, (_, i) => ({ kind: 'season', seed: seed + i })))
   const s = leagueRates(res.map(r => r.counts).reduce(addCounts))
   console.log(table([['지표', '값'], ...Object.entries(s).map(([k, v]) => [k, v.toFixed(3)])]))
