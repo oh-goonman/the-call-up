@@ -112,7 +112,7 @@ export type PitchHooks = {
 }
 type Stopped = { stopped: true; pitches: number }
 
-/** 표시용 구속(mph). 구속 능력치 50이 약 93.5이고 10점에 3mph. 경기 결과에는 쓰지 않는다 */
+/** 표시용 구속(mph). 구속 능력치 50이 약 93.5이고 10점에 3mph. 피로·연투 등 그날의 가감이 든 구속을 넣는다. 경기 결과에는 쓰지 않는다 */
 const mphOf = (velocity: number, n = 0): number => Math.round((93.5 + 0.3 * (velocity - 50) + ((n * 7) % 5 - 2) * 0.3) * 10) / 10
 
 /** 투구 수 배수를 2스트라이크까지 간 타석의 파울로만 옮기므로 그 몫으로 나눠 키운다. 그런 타석은 원래 길어서 늘릴 때와 줄일 때를 따로 맞췄다(측정) */
@@ -147,6 +147,7 @@ function playPitches(ctx: PaContext, ms: ReturnType<typeof styleMods>, rng: Rng,
   const pit = ctx.pitcher.pitch!
   const pq = 0.45 * (pit.stuff + pitcherDelta) + 0.55 * (pit.velocity + pitcherDelta) // 투수가 공으로 이기는 힘(움직임은 타구 질에 쓴다)
   const control = pit.control + pitcherDelta, command = pit.command + pitcherDelta
+  const veloNow = pit.velocity + pitcherDelta   // 표시 구속도 경기 계산과 같은 값: 지치거나 연투하면 떨어진다
   const err = clamp(P.err0 * 2 ** ((50 - command) / P.errDiv), 0.03, 0.9), meatball = clamp(P.meatball0 * 2 ** ((50 - command) / P.meatballDiv), 0.005, 0.4), zoneMiss = clamp(P.zoneMiss0 * 2 ** ((50 - control) / P.zoneMissDiv), 0.003, 0.7)
   const gross = clamp(P.gross0 * 2 ** ((50 - control) / P.grossDiv), 0.001, 0.15)
   const chaseCmd = clamp(1 + P.chaseCommand * (command - 50) / 50, 0.5, 1.5)   // 커맨드가 좋으면 존 바로 바깥 공이 스트라이크처럼 보여 더 속는다
@@ -211,14 +212,14 @@ function playPitches(ctx: PaContext, ms: ReturnType<typeof styleMods>, rng: Rng,
       const u = rng.next()
       if (u < P.buntMiss) kind = 'S'
       else if (u < P.buntMiss + P.buntFoul) kind = s === 2 ? 'S' : 'F'
-      else { if (log) log.push({ b, s, target, cell, mph: mphOf(pit.velocity, n) + Math.round((PITCH_INFO[type].mph + mphArm) * 10) / 10, type, kind: 'X' }); return { outcome: 'OUT', bbType: null, quality: null, pitches: n, balls: b, strikes: s, bunt: true } }
+      else { if (log) log.push({ b, s, target, cell, mph: mphOf(veloNow, n) + Math.round((PITCH_INFO[type].mph + mphArm) * 10) / 10, type, kind: 'X' }); return { outcome: 'OUT', bbType: null, quality: null, pitches: n, balls: b, strikes: s, bunt: true } }
     } else if (rng.next() < swing) {
       if (rng.next() >= sigmoid(logit(P.contact[cls]) + baseShift + ty.contact - RATING_BETA * P.pitchBeta * (pw.get(type)! - 50) / 50)) kind = 'S'
       else kind = rng.next() < clamp(P.foul[cls] * foulScale + (s === 2 ? P.foul2 : 0), 0, 0.85) ? 'F' : 'X'
     } else if (rng.next() < P.called[cls] + (cls === 'edge' ? P.calledCommand * (command - 50) / 50 : 0)) kind = 'C'
     else if (!inZone && cell % 5 === insideCol && rng.next() < P.hbp * 2 ** ((50 - control) / 22) * 5) kind = 'H'
     else kind = 'B'
-    if (log) log.push({ b, s, target, cell, mph: mphOf(pit.velocity, n) + Math.round((PITCH_INFO[type].mph + mphArm) * 10) / 10, type, kind })
+    if (log) log.push({ b, s, target, cell, mph: mphOf(veloNow, n) + Math.round((PITCH_INFO[type].mph + mphArm) * 10) / 10, type, kind })
     if (hooks?.after?.(cell, kind) === 'stop') return { stopped: true, pitches: n }
 
     if (kind === 'B') { if (++b === 4) return { outcome: 'BB', bbType: null, quality: null, pitches: n, balls: b, strikes: s } }
