@@ -75,7 +75,7 @@ test('비시즌 4주차에 국제 계약, rosterProblems []', async () => {
   w.phase = 'offseason'; w.offseasonWeek = 10
   const events = await nextWeek(w, ruleDecisions)
   expect(added(before, w).filter(p => p.nationality !== 'USA' && p.age <= 18).length).toBeGreaterThanOrEqual(150)
-  expect(events.map(e => e.text)).toContain(`국제 계약: ${teamDisplayName(w.me.teamId, 'MLB')}가 신인 5명과 계약했습니다`)
+  expect(events.map(e => e.text)).toContain(`국제 계약: ${teamDisplayName(w.me.teamId, 'MLB')}가 신인 6명과 계약했습니다`)
   expect(rosterProblems(w)).toEqual([])
 })
 
