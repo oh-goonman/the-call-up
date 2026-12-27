@@ -12,7 +12,8 @@ import { meanSe, num, sec, table, type Opts, type Pool } from './stats'
 // 시즌은 하루씩 이어지므로 씨앗 하나가 작업 하나다. 메이저 기록을 더해 리그 평균과 팀 승률 폭을 본다.
 
 export type SeasonTask = { kind: 'season'; seed: number; boost?: { key: PitchRating; delta: number } }
-export type SeasonResult = { counts: LeagueCounts; winPct: number[]; ms: number; hash: number; ra: number[] }
+type Hit = { pa: number; ab: number; h: number; d: number; t: number; hr: number; bb: number; hbp: number; sf: number; k: number; sb: number; cs: number }
+export type SeasonResult = { counts: LeagueCounts; winPct: number[]; ms: number; hash: number; ra: number[]; hitters: Hit[] }
 
 const KEYS = ['ab', 'h', 'hr', 'k', 'pa', 'sf', 'sb', 'cs', 'bb', 'hbp', 'd', 't'] as const
 
@@ -24,16 +25,19 @@ export function seasonTask(t: SeasonTask): SeasonResult {
     for (const id of ids) { const p = w.players[id]; if (p.pitch) p.pitch[t.boost.key] = Math.max(1, Math.min(99, p.pitch[t.boost.key] + t.boost.delta)) }
   while (w.phase === 'season' && w.dayIndex < w.schedule.length) playDay(w)
   const c = { games: 0, runs: 0, ...Object.fromEntries(KEYS.map(k => [k, 0])) } as LeagueCounts
+  const hitters: Hit[] = []
   for (const id of Object.keys(w.players)) {
     const mlb = levelStats(w, id).find(r => r.level === 'MLB')?.stat.bat
     if (!mlb) continue
     for (const k of KEYS) c[k] += mlb[k] ?? 0
     c.runs += mlb.r ?? 0
+    if (w.players[id].position !== 'P') hitters.push({ pa: mlb.pa, ab: mlb.ab, h: mlb.h, d: mlb.d, t: mlb.t, hr: mlb.hr, bb: mlb.bb, hbp: mlb.hbp, sf: mlb.sf, k: mlb.k, sb: mlb.sb, cs: mlb.cs })
   }
   const winPct = TEAMS.map(x => { const s = w.standings[clubKey(x.id, 'MLB')]; return s.w / Math.max(1, s.w + s.l) })
   c.games = TEAMS.reduce((s, x) => { const st = w.standings[clubKey(x.id, 'MLB')]; return s + st.w + st.l }, 0) / 2
   const ra = TEAMS.map(x => { const st = w.standings[clubKey(x.id, 'MLB')]; return st.ra / Math.max(1, st.w + st.l) })
-  return { counts: c, winPct, ms: performance.now() - t0, hash: hashSeed(JSON.stringify(w)), ra }   // 시즌 끝 월드 전체의 검사합: 최적화 전후가 같아야 한다
+  const teamGames = c.games * 2 / TEAMS.length
+  return { counts: c, winPct, ms: performance.now() - t0, hash: hashSeed(JSON.stringify(w)), ra, hitters: hitters.filter(x => x.pa >= 3.1 * teamGames) }   // 규정타석 타자만   // 시즌 끝 월드 전체의 검사합: 최적화 전후가 같아야 한다
 }
 
 export async function runSeason(o: Opts, pool: Pool): Promise<void> {
@@ -45,6 +49,26 @@ export async function runSeason(o: Opts, pool: Pool): Promise<void> {
   // 실제 MLB 팀 승률 표준편차는 대략 0.06~0.08
   const sd = res.map(r => meanSe(r.winPct).sd)
   console.log(`\n팀 승률 표준편차 ${meanSe(sd).mean.toFixed(3)} (시즌별 ${sd.map(x => x.toFixed(3)).join(' ')})`)
+  // 규정타석 타자 기록 분포(시즌 평균): 능력치 차이가 기록 차이를 얼마나 만드는지 실제와 견준다
+  const per = (f: (r: SeasonResult) => number) => (res.reduce((a, r) => a + f(r), 0) / res.length).toFixed(1)
+  const q = (xs: number[], p: number) => { const s = [...xs].sort((a, b) => a - b); return s[Math.min(s.length - 1, Math.floor(p * s.length))] }
+  const avg = (x: Hit) => x.h / x.ab, iso = (x: Hit) => (x.d + 2 * x.t + 3 * x.hr) / x.ab, obp = (x: Hit) => (x.h + x.bb + x.hbp) / (x.ab + x.bb + x.hbp + x.sf)
+  const mean = (f: (r: SeasonResult) => number) => res.reduce((a, r) => a + f(r), 0) / res.length
+  console.log(table([['규정타석 타자(시즌 평균)', '값'],
+    ['인원', per(r => r.hitters.length)],
+    ['홈런 1위 / 상위 10%', `${per(r => Math.max(...r.hitters.map(x => x.hr)))} / ${per(r => q(r.hitters.map(x => x.hr), 0.9))}`],
+    ['30홈런 이상 / 40홈런 이상', `${per(r => r.hitters.filter(x => x.hr >= 30).length)} / ${per(r => r.hitters.filter(x => x.hr >= 40).length)}`],
+    ['도루 1위 / 상위 10% / 중앙값', `${per(r => Math.max(...r.hitters.map(x => x.sb)))} / ${per(r => q(r.hitters.map(x => x.sb), 0.9))} / ${per(r => q(r.hitters.map(x => x.sb), 0.5))}`],
+    ['도루 순위 1·5·10·25·50위', [1, 5, 10, 25, 50].map(k => per(r => [...r.hitters.map(x => x.sb)].sort((x, y) => y - x)[k - 1] ?? 0)).join(' / ')],
+    ['홈런 순위 1·5·10·25·50위', [1, 5, 10, 25, 50].map(k => per(r => [...r.hitters.map(x => x.hr)].sort((x, y) => y - x)[k - 1] ?? 0)).join(' / ')],
+    ['20도루 이상 / 40도루 이상', `${per(r => r.hitters.filter(x => x.sb >= 20).length)} / ${per(r => r.hitters.filter(x => x.sb >= 40).length)}`],
+    ['타율 1위 / 3할 이상', `${mean(r => Math.max(...r.hitters.map(avg))).toFixed(3)} / ${per(r => r.hitters.filter(x => avg(x) >= 0.3).length)}`],
+    ['타율 상위 10% / 하위 10%', `${mean(r => q(r.hitters.map(avg), 0.9)).toFixed(3)} / ${mean(r => q(r.hitters.map(avg), 0.1)).toFixed(3)}`],
+    ['출루 1위 / 장타력(ISO) 1위', `${mean(r => Math.max(...r.hitters.map(obp))).toFixed(3)} / ${mean(r => Math.max(...r.hitters.map(iso))).toFixed(3)}`],
+    ['ISO 상위 10% / 하위 10%', `${mean(r => q(r.hitters.map(iso), 0.9)).toFixed(3)} / ${mean(r => q(r.hitters.map(iso), 0.1)).toFixed(3)}`],
+    ['삼진% 상위 10% / 하위 10%', `${mean(r => q(r.hitters.map(x => x.k / x.pa), 0.9) * 100).toFixed(1)} / ${mean(r => q(r.hitters.map(x => x.k / x.pa), 0.1) * 100).toFixed(1)}`],
+    ['볼넷% 상위 10% / 하위 10%', `${mean(r => q(r.hitters.map(x => x.bb / x.pa), 0.9) * 100).toFixed(1)} / ${mean(r => q(r.hitters.map(x => x.bb / x.pa), 0.1) * 100).toFixed(1)}`],
+  ]))
   console.log(`검사합 ${res.map(r => r.hash.toString(16)).join(' ')}`)
   console.log(`시즌 ${seeds}개 · 시즌당 ${sec(meanSe(res.map(r => r.ms)).mean)} · 전체 ${sec(performance.now() - t0)}`)
 }

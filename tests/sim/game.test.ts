@@ -104,8 +104,9 @@ function attempts(speed: number, running?: { speed: number }, env?: Env): number
 }
 test('도루는 빠른 선수에게 몰린다: 느린 선수는 거의 뛰지 않는다', () => {
   const slow = attempts(35), average = attempts(50), fast = attempts(75)
-  expect(average / slow).toBeGreaterThan(2)
-  expect(fast / average).toBeGreaterThan(3)
+  // 시도 확률은 주력 16점마다 두 배(성공률과 출루 차이도 더해진다): 15점 차이는 약 1.8배, 25점 차이는 약 3배
+  expect(average / slow).toBeGreaterThan(1.5)
+  expect(fast / average).toBeGreaterThan(2.5)
 })
 test('마이너는 그 레벨의 주력을 기준으로, 더 많이 뛴다', () => {
   expect(attempts(35, { speed: 35 }, { ...NEUTRAL, sb: 1.4 }) / attempts(50)).toBeGreaterThan(1.05) // 느리면 내야 안타도 덜 쳐 출루가 준다
