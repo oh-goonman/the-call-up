@@ -57,7 +57,7 @@ const PITCH_PARAMS = {
   sameHand: { breaking: 1.2, offspeed: 0.75 }, oppHand: { breaking: 0.85, offspeed: 1.3 }, fourBonus: 1.5,
   // 숙련도: 위력 배수 = profFloor + (1 − profFloor) × min(숙련도, 70) / 70, 사용 비중에는 숙련도/70(최대 1.15)을 곱한다
   profFloor: 0.7, typeMix: 0.5,
-  contactShift: 1.0, chaseScale: 1, foulScale: 1.6307, hbp: 0.004268, eyeChase: 1.2, eyeContact: -0.5, calledCommand: 0.1, contactBeta: 2.4, pitchBeta: 3.6,
+  contactShift: 1.0, chaseScale: 1, foulScale: 1.6307, hbp: 0.004268, eyeChase: 1.2, eyeContact: -0.5, calledCommand: 0.25, chaseCommand: 0.4, contactBeta: 2.4, pitchBeta: 3.6,
   // 높이: 위(0)에서 아래(4)로. 낮은 칸은 땅볼, 높은 칸은 뜬공·팝업
   height: [0.35, 0.18, 0, -0.18, -0.35],
   typeScale: { GB: 0.965, LD: 1.0014, FB: 1.03, PU: 0.9846 } as Record<BattedBallType, number>,
@@ -149,6 +149,7 @@ function playPitches(ctx: PaContext, ms: ReturnType<typeof styleMods>, rng: Rng,
   const control = pit.control + pitcherDelta, command = pit.command + pitcherDelta
   const err = clamp(P.err0 * 2 ** ((50 - command) / P.errDiv), 0.03, 0.9), meatball = clamp(P.meatball0 * 2 ** ((50 - command) / P.meatballDiv), 0.005, 0.4), zoneMiss = clamp(P.zoneMiss0 * 2 ** ((50 - control) / P.zoneMissDiv), 0.003, 0.7)
   const gross = clamp(P.gross0 * 2 ** ((50 - control) / P.grossDiv), 0.001, 0.15)
+  const chaseCmd = clamp(1 + P.chaseCommand * (command - 50) / 50, 0.5, 1.5)   // 커맨드가 좋으면 존 바로 바깥 공이 스트라이크처럼 보여 더 속는다
   const env = ctx.env ?? NEUTRAL, mK = ms.mult('k') * env.k, mBB = ms.mult('bb') * env.bb, mP = ms.mult('pitches')
   const t = [Math.log(mK), Math.log(mBB), Math.log(mP)], inv = P.knobInv
   const u = [0, 1, 2].map(i => inv[i][0] * t[0] + inv[i][1] * t[1] + inv[i][2] * t[2])   // 손잡이 이동량
@@ -203,7 +204,7 @@ function playPitches(ctx: PaContext, ms: ReturnType<typeof styleMods>, rng: Rng,
     // ③ 타자
     let swing = P.swing[cls]
     if (inZone) { if (b === 3 && s < 2) swing *= 0.55; else if (b === 0 && s === 0) swing *= 0.85; if (s === 2) swing *= 1.2; if (hooks?.hitAndRun) swing *= 1.18; swing = Math.min(0.97, swing) }
-    else { swing = Math.min(0.9, swing * P.chaseScale * ty.chase * eyeFactor * (s === 2 ? 1.2 : 1) * (hooks?.hitAndRun ? 1.35 : 1)) }
+    else { swing = Math.min(0.9, swing * P.chaseScale * ty.chase * eyeFactor * (cls === 'ring' ? chaseCmd : 1) * (s === 2 ? 1.2 : 1) * (hooks?.hitAndRun ? 1.35 : 1)) }
     let kind: PitchKind
     if (hooks?.bunt && rng.next() < P.buntSwing[cls]) {
       // 번트: 헛스윙, 파울(2스트라이크면 삼진), 페어는 경기 쪽이 처리한다
