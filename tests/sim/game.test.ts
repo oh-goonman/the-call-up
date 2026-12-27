@@ -40,7 +40,7 @@ test('선발은 투구 수 한계 근처에서 내려간다', () => {
     const g = simulateGame({ home, away: makeSide(r, 'SF'), weather: indoor, postseason: false }, r)
     counts.push(g.pitching[home.startingPitcher.id].pitches)
   }
-  expect(Math.max(...counts)).toBeLessThanOrEqual(80 + 12)
+  expect(Math.max(...counts)).toBeLessThanOrEqual(80 + 4 + 12) // 전통형은 무실점이면 4구 더 끌고, 교체는 타자 사이에만 하므로 한도 근처에서 시작한 타석은 끝까지 던진다
 })
 test('교체되어 나간 선수는 다시 타석에 서지 않는다', () => {
   const r = createRng(6)

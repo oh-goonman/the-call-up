@@ -4,7 +4,7 @@ import { runBench } from './bench'
 import { leagueTask, runLeagueAvg, type LeagueTask } from './league'
 import { profileTask, runProfile, type ProfileTask } from './profile'
 import { ratingsTask, runRatings, type RatingsTask } from './ratings'
-import { runSeason, seasonTask, type SeasonTask } from './season'
+import { runSeason, runSeasonRatings, seasonTask, type SeasonTask } from './season'
 import { sec, type Opts, type Pool } from './stats'
 import { runStyles, stylesTask, type StylesTask } from './styles'
 
@@ -46,6 +46,7 @@ const EXPERIMENTS: Record<string, { desc: string; run(o: Opts, pool: Pool): Prom
   profile: { desc: '스타일별 타석 성적 모양(K·BB·HR·2B·땅볼·뜬공). --only bat --pa 60000 --vs-bat allround --vs-pit funky', run: runProfile },
   armslot: { desc: '투구폼별 실점·땅볼·좌우 상성 폭. --leagues 24 --games 400 --hand-games 200', run: runArmSlot },
   ratings: { desc: '투수 능력치별 실점 효과(한 팀 투수 전원 +delta, 짝 비교). --only stuff,movement --delta 10 --leagues 48 --games 200', run: runRatings },
+  'season-ratings': { desc: '시즌 단위 투수 능력치 효과(절반 구단 투수 +delta, 기본 시즌과 짝). --only stamina,velocity,control --seeds 12', run: runSeasonRatings },
   bench: { desc: '엔진 속도(주 스레드, 경기당 ms와 결과 검사합). --games 500 --leagues 4 --reps 3. 프로파일은 node --cpu-prof scripts/lab.mjs bench', run: runBench },
   check: { desc: '병렬과 직렬 결과가 같은지 확인. --games 20', run: runCheck },
 }

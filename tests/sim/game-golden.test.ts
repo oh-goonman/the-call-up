@@ -39,7 +39,7 @@ function run(name: string, patch: (i: number) => Partial<GameInput>): string {
   return `${name}:${h.toString(16)}`
 }
 
-const GOLDEN = ["basic:cbec73bf","postseason:23cd6f58","sevenInnings:bc4f1d71","exhibition:aa6b2dab","rainStop:31d190df","resume:cbdb7f7b","boost:7ec85e11","env:8b6eb5eb","hurt:dcb0661a"]
+const GOLDEN = ["basic:c352a145","postseason:dd85653","sevenInnings:a31c816","exhibition:dcdba44","rainStop:91782ec1","resume:dd064855","boost:2e8e2bfa","env:66b0a7c6","hurt:a92c24d0"]
 
 test('simulateGame 결과 지키기(리팩토링 안전장치)', () => {
   const got = Object.entries(scenarios).map(([n, f]) => run(n, f))

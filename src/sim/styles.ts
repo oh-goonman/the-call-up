@@ -70,9 +70,9 @@ export const BATTER_STYLES: Table<BatterStyles> = {
 
 export const PITCHER_STYLES: Table<PitcherStyles> = {
   s1: {
-    power: { nameKo: '파워피처', descKo: '강속구로 타자를 힘으로 누릅니다', originalKo: '빗맞은 뜬공·팝업↑ · 안타↓ · 볼넷은 보통', ratings: { velocity: 7, stuff: 9, control: -14, movement: -9 }, pa: { bb: 0.8, hit: 0.95, weak: 1.05 },
+    power: { nameKo: '파워피처', descKo: '강속구로 타자를 힘으로 누릅니다', originalKo: '빗맞은 뜬공·팝업↑ · 안타↓ · 볼넷은 보통', ratings: { velocity: 7, stuff: 9, control: -14, movement: -9 }, pa: { bb: 0.8, hit: 0.95 },
       dist: { GB: 0.37, LD: 0.21, FB: 0.32, PU: 0.1, pull: 0.4 } },
-    command: { nameKo: '제구파', descKo: '스트라이크를 마음대로 넣고 원하는 곳에 꽂는 투수', originalKo: '볼넷↓↓ · 삼진↓ · 맞혀 잡기', ratings: { control: 8, command: 8, movement: 8, velocity: -12, stuff: -4 }, pa: { k: 0.88, bb: 0.85 } },
+    command: { nameKo: '제구파', descKo: '스트라이크를 마음대로 넣고 원하는 곳에 꽂는 투수', originalKo: '볼넷↓↓ · 삼진↓ · 맞혀 잡기', ratings: { control: 8, command: 8, movement: 8, velocity: -12, stuff: -4 }, pa: { k: 0.92, bb: 0.85 } },
     funky: { nameKo: '변칙파', descKo: '낯선 폼과 타이밍으로 타자를 흔듭니다', originalKo: '처음 보는 타자에게 강함 · 타순이 돌면 줄어듦', ratings: { movement: 6, velocity: -6 }, pa: { bb: 1.05 } },   // 낯섦(familiarity.ts의 드문 유형)이 타순이 돌기 전까지 더해진다
     groundball: { nameKo: '땅볼형', descKo: '낮게 던져 땅볼을 끌어냅니다', originalKo: '땅볼↑↑ · 홈런↓ · 삼진↓', ratings: { movement: 10, command: 4, stuff: -6, velocity: -5 },
       dist: { GB: 0.51, LD: 0.2, FB: 0.22, PU: 0.07, pull: 0.4 }, pa: { k: 0.93, hr: 0.85, hit: 0.98 } },

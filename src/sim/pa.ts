@@ -161,6 +161,9 @@ export function expectedContact(ctx: PaContext, ms: ReturnType<typeof styleMods>
   return [o.hr, hit - xbh, xbh * (1 - o.triple), xbh * o.triple]
 }
 
+/** 빠른 공은 강한 타구도 줄인다: 타구 질에서 구속의 몫(구위·무브먼트 평균의 몫이 1일 때). 능력치별 실점 효과를 종합 비중에 맞춘 값(npm run lab -- ratings) */
+const VELO_QUALITY = 0.4
+
 export function resolveContact(ctx: PaContext, ms: ReturnType<typeof styleMods>, rng: Rng, pitchCount: number, loc?: ContactLoc, allowFoul = true): PaResult {
   const { mult, batterDelta, pitcherDelta } = ms
   const env = ctx.env ?? NEUTRAL
@@ -174,7 +177,7 @@ export function resolveContact(ctx: PaContext, ms: ReturnType<typeof styleMods>,
 
   // 3단계: 타구 질
   // 파워는 강한 타구(안타)보다 홈런 쪽에 크게 건다
-  const edge = Math.exp((bat('power') - 50) / 100 - ((pit('stuff') + pit('movement')) / 2 - 50) / 50)
+  const edge = Math.exp((bat('power') - 50) / 100 - ((pit('stuff') + pit('movement')) / 2 - 50) / 50 - VELO_QUALITY * (pit('velocity') - 50) / 50)
   const weakMult = mult('weak')
   let hardMult = mult('hard')
   if (ctx.batter.batStyles.s2 === 'guess' && ctx.guessTarget) hardMult *= ctx.guessTarget === ctx.pitcher.pitchStyles!.s1 ? 1.25 : 0.92
