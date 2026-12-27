@@ -47,4 +47,4 @@ test('시즌 하나: 불변식 유지, 시즌 끝 정리, 서비스 일수 상�
   }
   expect(w.phase).toBe('season')
   expect(w.year).toBe(year + 1)
-}, 120000)
+}, 300_000)   // 시즌을 돈다: 느린 묶음

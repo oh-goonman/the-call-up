@@ -20,7 +20,7 @@ test('하루 알림에는 리그·구단의 일이 빠지고 내 일만 남는�
   expect(events.filter(e => others.test(e.text)).length).toBeGreaterThanOrEqual(4)
   expect(shown.filter(t => others.test(t))).toEqual([])
   expect(shown).toContain('정규시즌이 끝났습니다')
-}, 120000)
+}, 300_000)   // 시즌을 돈다: 느린 묶음(npm run test:slow)
 
 test('빠르게 넘긴 뒤 알림에는 그동안의 큰 일만 남고 면담 대답과 리그 이적은 빠진다', () => {
   const w = newWorld(1)

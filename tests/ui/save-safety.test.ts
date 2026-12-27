@@ -47,7 +47,8 @@ describe('진행 중 오류', () => {
 })
 
 describe('탭 하나만', () => {
-  it('둘째 탭은 첫 탭이 닫힐 때까지 시작하지 않는다', async () => {
+  // navigator.locks는 브라우저와 Node 24 이상에만 있다(README의 요구 버전). 없는 환경에서는 건너뛴다
+  it.skipIf(!globalThis.navigator?.locks)('둘째 탭은 첫 탭이 닫힐 때까지 시작하지 않는다', async () => {
     let close!: () => void
     const held = new Promise<void>(r => { close = r })
     void navigator.locks.request('baseball-career', () => held)

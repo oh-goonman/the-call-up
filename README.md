@@ -76,7 +76,9 @@ TypeScript, Vite, Vitest를 사용합니다. UI 프레임워크나 실행에 필
 | `npm ci` | 의존성 설치 |
 | `npm run dev` | 개발 서버 |
 | `npm run build` | 타입 검사 후 빌드 (`dist/`) |
-| `npm test` | 전체 테스트 |
+| `npm test` | 빠른 테스트(평소 작업용, 약 3분) |
+| `npm run test:slow` | 시즌을 통째로 도는 느린 테스트(큰 변경을 푸시하기 전에, 동시 실행 3개로 제한) |
+| `npm run test:balance` | 스타일 균형·투구폼 밸런스 테스트(각 15분 이상, 같은 측정은 `npm run lab -- styles`·`armslot`이 빠르다) |
 | `npx vite preview` | 빌드 결과 확인 |
 | `npm run lab -- <실험>` | 밸런스 실험실 (아래) |
 

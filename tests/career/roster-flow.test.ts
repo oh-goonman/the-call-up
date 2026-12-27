@@ -76,7 +76,7 @@ test('시즌 끝 처리: 정규시즌엔 쌓이고 포스트시즌 중에는 mlb
   expect(w.phase).toBe('offseason')
   expect(sum()).toBe(before)
   expect(Object.values(w.status).every(s => s.seasonMlbDays === 0)).toBe(true)
-}, 90000)
+}, 240_000)   // 시즌을 돈다: 느린 묶음
 
 // ---- 부상자 명단(IL)
 
@@ -399,7 +399,7 @@ test('포스트시즌 중에도 다 나은 IL 선수는 복귀한다', async () 
   await stepDay(w, { kind: 'rest' }, ruleDecisions, { fast: true })
   expect(w.status[id].il).toBeNull()
   expect(rosterProblems(w)).toEqual([])
-}, 120000)
+}, 300_000)
 
 test('부상 대체로 올라가면 프런트 통보와 승격 이벤트가 남는다', async () => {
   const w = newWorld(1)
