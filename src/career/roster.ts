@@ -213,6 +213,22 @@ function moveClub(from: string[], to: string[], id: string): void {
   from.splice(from.indexOf(id), 1); to.push(id)
 }
 
+/** 마이너 클럽 한 종류(투수·야수)가 이 수보다 적으면 아래 레벨에서 채운다. 라인업 9명·로테이션과 불펜에 여유 둘 */
+const MINOR_SIDE_MIN = 11
+
+/** 콜업으로 마이너 클럽이 비면 바로 아래 레벨의 같은 종류 최고 선수를 올려 채우고, 그 아래도 같은 식으로 이어 채운다.
+ *  대체 콜업과 9월 확대 명단은 자리를 맞바꾸지 않고 올리기만 해서, 부상자가 많은 시즌에는 AAA가 라인업을 못 짤 만큼 줄어든다 */
+function refill(world: World, teamId: string, club: string[], pitcher: boolean): void {
+  const lv = LEVELS.find(l => world.clubs[clubKey(teamId, l)] === club)
+  const i = lv ? LEVELS.indexOf(lv) : -1
+  if (i <= 0 || lv === 'MLB' || club.filter(id => isPitcher(world, id) === pitcher).length >= MINOR_SIDE_MIN) return
+  const below = world.clubs[clubKey(teamId, LEVELS[i - 1])]
+  const cands = below.filter(id => isPitcher(world, id) === pitcher && id !== world.me.playerId && !world.status[id].rule5)
+  if (!cands.length) return
+  moveClub(below, club, cands.reduce((a, b) => (merit(world, b) > merit(world, a) ? b : a)))
+  refill(world, teamId, below, pitcher)
+}
+
 /** 9월 확장 로스터: 구단마다 마이너 최고 투수·야수를 1명씩 올린다. 올린 id를 world.expanded에 남긴다. */
 export function expandRosters(world: World): string[] {
   const called: string[] = []
@@ -220,6 +236,7 @@ export function expandRosters(world: World): string[] {
     const best = bestMinor(world, t.id, pitcher, undefined, false, true)
     if (!best || (best.id === world.me.playerId && world.me.freeAgent)) continue
     moveClub(best.club, world.clubs[clubKey(t.id, 'MLB')], best.id)
+    refill(world, t.id, best.club, pitcher)
     const out = addToForty(world, t.id, best.id)
     if (out) (world.expandedOut ??= {})[best.id] = out
     if (best.id === world.me.playerId) world.me.level = 'MLB'
@@ -259,6 +276,7 @@ function callUp(world: World, teamId: string, pitcher: boolean): string {
   const best = bestMinor(world, teamId, pitcher, undefined, false, !world.me.freeAgent, true)
   if (!best) throw new Error(`대체 콜업할 선수가 없습니다: ${teamId}`)
   moveClub(best.club, world.clubs[clubKey(teamId, 'MLB')], best.id)
+  refill(world, teamId, best.club, pitcher)
   addToForty(world, teamId, best.id)
   if (best.id === world.me.playerId) world.me.level = 'MLB'
   return best.id
