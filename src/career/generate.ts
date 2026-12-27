@@ -182,9 +182,12 @@ export function extraPlayers(rng: Rng, level: Level, need: { hit: number; pit: n
   return positions.map(position => generatePlayer(rng, { level, position, usedNames }))
 }
 
+const AMATEUR_WEIGHTS = { ...NATIONALITY_WEIGHTS, JPN: 0, KOR: 0, TPE: 0 }
+
 export function generatePlayer(rng: Rng, opts: { level: Level; position: Position; mean?: number; usedNames?: Set<string>; nationality?: Nationality }): Player {
   const isP = opts.position === 'P'
-  const nationality = opts.nationality ?? pickWeighted(rng, NATIONALITY_WEIGHTS)
+  // 일본·한국·대만 선수는 자국 프로를 거쳐 포스팅으로 온다(ai-posting.ts): AA 이하 기본 생성(신인 보충)으로는 만들지 않는다
+  const nationality = opts.nationality ?? pickWeighted(rng, opts.level === 'MLB' || opts.level === 'AAA' ? NATIONALITY_WEIGHTS : AMATEUR_WEIGHTS)
   const rightOnly = ['C', '2B', '3B', 'SS'].includes(opts.position)
   const p = build(rng, {
     mean: opts.mean ?? LEVEL_MEAN[opts.level],

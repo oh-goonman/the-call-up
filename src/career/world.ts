@@ -46,6 +46,7 @@ export type InjuryPart = 'shoulder' | 'elbow' | 'forearm' | 'hand' | 'trunk' | '
 /** part·cause는 부위와 원인(구종 'pitch:slider', 스윙 'swing', 사구 'hbp' 등). 예전 저장에는 없다 */
 export type InjurySpec = { name: string; severity: 'minor' | 'moderate' | 'major'; minDays: number; maxDays: number; part?: InjuryPart; cause?: string }
 export type PlayerStatus = {
+  posted?: number                          // 해외 프로에서 포스팅으로 공시된 해(AI 선수). 그해 1월까지 계약하지 못하면 자국으로 돌아간다
   minorContract?: { entryYear: number; entryAge: number; seasons: number; seasonsLeft: number; bonusK: number; fortyYear?: number; settledYear?: number }
   optionAssignment?: { year: number; count: number; day: number }
   fatigue: number                          // 0~100

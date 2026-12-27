@@ -117,8 +117,9 @@ export function signFreeAgent(world: World, teamId: string, faId: string, contra
   delete sf.faExit
   if (contract && !contract.minor) { if (teamId === world.me.teamId) welcomePlayer(world, faId, 'FA'); else if (exited) thanksPlayer(world, faId, 'FA', teamId) }
   if (contract) { // 마이너 흡수는 소식도 보상도 없다
-    addNews(world, `FA 계약: ${teamDisplayName(teamId, 'MLB')} — ${world.players[faId].name} (${dealText(contract.yearsLeft, contract)})`, 'transfer', false,
-      { tag: 'FA 계약', refs: refsOf(world, [faId]) })
+    const kind = sf.posted === world.year ? '포스팅 계약' : 'FA 계약'   // 올겨울 해외에서 공시된 선수
+    addNews(world, `${kind}: ${teamDisplayName(teamId, 'MLB')} — ${world.players[faId].name} (${dealText(contract.yearsLeft, contract)})`, 'transfer', false,
+      { tag: kind, refs: refsOf(world, [faId]) })
     settleQo(world, faId, teamId, contract.salaryK * contract.yearsLeft)
   }
   return { released: out }

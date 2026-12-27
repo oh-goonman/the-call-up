@@ -1,4 +1,5 @@
 import { addWear, wearSeason } from './wear'
+import { postAiPlayers, returnUnsignedPosted } from './ai-posting'
 import { joinText } from '../util'
 import { reviewCoaches } from './coach-turnover'
 import { holdMeetings } from './meeting'
@@ -480,6 +481,7 @@ function weekContracts(world: World, note: Note, events: CareerEvent[]): void {
 async function weekReorg(world: World, decisions: Decisions, note: Note): Promise<void> {
   releaseAged(world)
   for (const t of TEAMS) rebalanceOrg(world, t.id)
+  postAiPlayers(world)   // 해외 프로 선수의 포스팅 공시: FA 시장이 열리기 전
   for (const c of reviewCoaches(world)) {   // 코치 교체: 내 구단만 알린다(성향은 알리지 않는다)
     if (c.teamId !== world.me.teamId) continue
     thanksCoach(world, c.fired); welcomeCoach(world, c.hired)
@@ -522,6 +524,7 @@ async function weekWinter(world: World, decisions: Decisions, note: Note, events
     if (c) { world.me.pendingPitch = c; world.me.pitchOfferedAt = absDay(world); remember(world, 'coach', '구종 습득·포기를 권함'); note('pitchOffer', pitchOfferLine(c), 'coach') }
   }
   market(world, week)
+  returnUnsignedPosted(world)
   const signed = runIntlSigning(world).filter(x => x.teamId === world.me.teamId).length
   note('news', `국제 계약: ${teamDisplayName(world.me.teamId, 'MLB')}가 신인 ${signed}명과 계약했습니다`); tagTransfer(world, '국제 계약'); notMine(events) // 구단 이름은 모두 모음으로 끝난다
   if (offerExtension(world)) note('offer', '구단이 연장 계약을 제안했습니다')
@@ -544,9 +547,9 @@ export async function leagueWinter(world: World): Promise<void> {
     growWeek(world)
     settleWaivers(world, note, { all: true })
     if (week === 1) { growWorld(world); settleContracts(world) }
-    else if (week === 2) { releaseAged(world); for (const t of TEAMS) rebalanceOrg(world, t.id) }
+    else if (week === 2) { releaseAged(world); for (const t of TEAMS) rebalanceOrg(world, t.id); postAiPlayers(world) }
     else if (week === OFFSEASON.meetings) { protectProspects(world); runMinorFa(world); runRule5(world); market(world, week) }
-    else if (week === OFFSEASON.winter) { market(world, week); runIntlSigning(world) }
+    else if (week === OFFSEASON.winter) { market(world, week); returnUnsignedPosted(world); runIntlSigning(world) }
     else if (week > 2) market(world, week)
     fixNumbers(world)
     await new Promise(r => setTimeout(r)) // 브라우저가 화면을 그릴 틈을 준다
