@@ -103,11 +103,19 @@ export function pickDir(pull: number, lat: number, rng: Rng): Dir {
 }
 
 /** 구역: 방향과 타구 종류로 가중 추첨한다. 컨택이 높은 타자는 갭으로 보내는 비율이 조금 높다. 좌타자는 거울 */
+// 가중치 표마다 구역·값·갭 여부를 배열로 한 번만 풀어 둔다(타구마다 부르는 함수)
+const UNPACKED = new WeakMap<W, { zs: Zone[]; vs: number[]; gap: boolean[] }>()
+function unpack(w: W) {
+  let u = UNPACKED.get(w)
+  if (!u) { const e = Object.entries(w) as [Zone, number][]; UNPACKED.set(w, u = { zs: e.map(x => x[0]), vs: e.map(x => x[1]), gap: e.map(x => isGap(x[0])) }) }
+  return u
+}
 export function pickZone(t: BattedBallType, dir: Dir, left: boolean, contact: number, rng: Rng): Zone {
-  const w = weightsOf(t, dir), gapBoost = 1 + 0.006 * (contact - 50)
-  const entries = (Object.entries(w) as [Zone, number][]).map(([z, v]): [Zone, number] => [z, isGap(z) ? v * gapBoost : v])
-  let x = rng.next() * entries.reduce((a, [, v]) => a + v, 0), pickZ = entries[entries.length - 1][0]
-  for (const [z, v] of entries) if ((x -= v) < 0) { pickZ = z; break }
+  const { zs, vs, gap } = unpack(weightsOf(t, dir)), gapBoost = 1 + 0.006 * (contact - 50), n = zs.length
+  let tot = 0
+  for (let i = 0; i < n; i++) tot += gap[i] ? vs[i] * gapBoost : vs[i]
+  let x = rng.next() * tot, pickZ = zs[n - 1]
+  for (let i = 0; i < n; i++) if ((x -= gap[i] ? vs[i] * gapBoost : vs[i]) < 0) { pickZ = zs[i]; break }
   return t === 'PU' || !left ? pickZ : mirror(pickZ)
 }
 

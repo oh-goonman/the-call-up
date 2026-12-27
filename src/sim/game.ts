@@ -165,6 +165,7 @@ export const canChangePitcher = (o: { mustPull?: boolean; atStart: boolean; batt
 const STAR_BAT = 55
 
 type Side = {
+  defense?: { order: Player[]; positions: Exclude<Position, 'P'>[]; fielders: Partial<Record<FieldPosition, number>>; fielderStats: Partial<Record<FieldPosition, { speed: number; arm: number }>>; defenseFielding: number }   // defenseOf의 메모
   benchPh?: boolean
   pendDef?: string[] // 수비가 안 되는데 대타·대주자로 들어온 선수: 다음 수비 이닝에 수비 되는 선수로 바꾼다
   mustPull?: boolean // 다친 투수: 다음 타자 전에 바꾼다
@@ -981,6 +982,17 @@ class GameSim {
   }
 
   /** 한 타석: 히트앤드런·결과 계산·기록·주자 처리 */
+  /** 수비 위치별 수비력·주력·어깨와 팀 평균. 타순 선수와 위치가 그대로면 지난 타석의 것을 다시 쓴다(물리 계산의 야수 메모도 함께 산다) */
+  defenseOf(f: Side): NonNullable<Side['defense']> {
+    const c = f.defense
+    if (c && c.order.every((p, i) => p === f.order[i]) && c.positions.every((p, i) => p === f.positions[i]) && c.order.length === f.order.length) return c
+    const fielders: Partial<Record<FieldPosition, number>> = {}
+    f.order.forEach((p, i) => { const pos = f.positions[i]; if (pos !== 'DH') fielders[pos as FieldPosition] = effectiveFielding(p, pos) })
+    const defense = Object.values(fielders) as number[], fielderStats: Partial<Record<FieldPosition, { speed: number; arm: number }>> = {}
+    f.order.forEach((p, i) => { const pos = f.positions[i]; if (pos !== 'DH') fielderStats[pos as FieldPosition] = { speed: p.bat.speed, arm: p.bat.arm } })
+    return (f.defense = { order: [...f.order], positions: [...f.positions], fielders, fielderStats, defenseFielding: defense.reduce((a, x) => a + x, 0) / defense.length })
+  }
+
   plateAppearance(batter: Player, idx: number, lateClose: boolean): void {
     const { b, f, bases } = this.h, { input, rng } = this
     // 히트앤드런
@@ -994,12 +1006,9 @@ class GameSim {
     const key = `${f.pitcher.id}|${batter.id}`
     const timesFaced = (this.faced.get(key) ?? 0) + 1
     this.faced.set(key, timesFaced)
-    const fielders: Partial<Record<FieldPosition, number>> = {}
-    f.order.forEach((p, i) => { const pos = f.positions[i]; if (pos !== 'DH') fielders[pos as FieldPosition] = effectiveFielding(p, pos) })
-    const defense = Object.values(fielders) as number[], fielderStats: Partial<Record<FieldPosition, { speed: number; arm: number }>> = {}
-    f.order.forEach((p, i) => { const pos = f.positions[i]; if (pos !== 'DH') fielderStats[pos as FieldPosition] = { speed: p.bat.speed, arm: p.bat.arm } })
+    const { fielders, fielderStats, defenseFielding } = this.defenseOf(f)
     const paCtx = {
-      batter: this.spread(batter), pitcher: f.pitcher, defenseFielding: defense.reduce((a, x) => a + x, 0) / defense.length, fielders, fielderStats,
+      batter: this.spread(batter), pitcher: f.pitcher, defenseFielding, fielders, fielderStats,
       weather: input.weather, clutch, timesFaced, freshP: input.fresh?.[f.pitcher.id], freshB: input.fresh?.[batter.id], guessTarget: this.guess.get(batter.id) ?? null, postseason: input.postseason, env: input.env, park: input.park,
       batterBoost: (input.boost?.id === batter.id ? input.boost.amount : 0) + (clutch ? pressureDelta(input.pressure?.[batter.id]) : 0),
       pitcherBoost: (input.boost?.id === f.pitcher.id ? input.boost.amount : 0) - this.tired(f) - this.worn(f.pitcher) + (clutch ? pressureDelta(input.pressure?.[f.pitcher.id]) : 0),

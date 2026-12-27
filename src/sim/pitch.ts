@@ -126,9 +126,9 @@ export function resolvePaPitches(ctx: PaContext, rng: Rng, log: PitchRec[] | und
  * (파울 확률 자체를 바꾸면 2스트라이크에서 삼진 기회가 늘어 삼진·볼넷이 같이 흔들린다)
  */
 export function resolvePaPitches(ctx: PaContext, rng: Rng, log?: PitchRec[], hooks?: PitchHooks): PitchPa | Stopped {
-  const seen = { foul2: 0 }
-  const res = playPitches(ctx, rng, log, hooks, seen)
-  const mP = styleMods(ctx).mult('pitches')
+  const seen = { foul2: 0 }, ms = styleMods(ctx)
+  const res = playPitches(ctx, ms, rng, log, hooks, seen)
+  const mP = ms.mult('pitches')
   if ('stopped' in res || mP === 1 || res.strikes < 2 || res.bunt) return res
   const want = (mP - 1) * res.pitches / (mP > 1 ? TWO_STRIKE_SHARE.up : TWO_STRIKE_SHARE.down), u = rng.next()
   const change = want > 0 ? Math.floor(want + u) : -Math.min(seen.foul2, Math.floor(-want + u))
@@ -141,8 +141,8 @@ export function resolvePaPitches(ctx: PaContext, rng: Rng, log?: PitchRec[], hoo
   return { ...res, pitches: res.pitches + change }
 }
 
-function playPitches(ctx: PaContext, rng: Rng, log: PitchRec[] | undefined, hooks: PitchHooks | undefined, seen: { foul2: number }): PitchPa | Stopped {
-  const ms = styleMods(ctx), { batterDelta, pitcherDelta } = ms
+function playPitches(ctx: PaContext, ms: ReturnType<typeof styleMods>, rng: Rng, log: PitchRec[] | undefined, hooks: PitchHooks | undefined, seen: { foul2: number }): PitchPa | Stopped {
+  const { batterDelta, pitcherDelta } = ms
   const bat = (k: 'contact' | 'eye') => ctx.batter.bat[k] + batterDelta
   const pit = ctx.pitcher.pitch!
   const pq = 0.45 * (pit.stuff + pitcherDelta) + 0.55 * (pit.velocity + pitcherDelta) // 투수가 공으로 이기는 힘(움직임은 타구 질에 쓴다)
@@ -168,15 +168,19 @@ function playPitches(ctx: PaContext, rng: Rng, log: PitchRec[] | undefined, hook
   const pw = new Map(kinds.map(t => [t, power(t)] as const))
   const baseShift = P.contactShift - u[0] + P.eyeContact * (bat('eye') - 50) / 50 + RATING_BETA * (P.contactBeta * (bat('contact') - 50)) / 50
   const arsenal = ctx.pitcher.pitchStyles?.s5 === 'arsenal' // 팔색조는 구종을 고르게 쓴다(사용 비중의 제곱근)
+  // ⓪ 구종: 계열 비중 × 계열 안의 숙련도(포심 가산). 볼카운트 열(0: 보통, 1: 타자 유리, 2: 2스트라이크)마다 타석 시작에 한 번 계산한다
+  const raw = kinds.map(t => Math.min(1.15, rep[t]! / 70) * (t === 'four' ? P.fourBonus : 1)), fam = { fastball: 0, breaking: 0, offspeed: 0 }, top = { fastball: 0, breaking: 0, offspeed: 0 }
+  kinds.forEach((t, i) => { const f = PITCH_INFO[t].family; fam[f] += raw[i]; top[f] = Math.max(top[f], Math.min(1.15, rep[t]! / 70)) })
+  const useCol = (col: number) => {
+    let tot = 0; const wt = kinds.map((t, i) => { const f = PITCH_INFO[t].family; const w = P.use[f][col] * (f === 'fastball' ? 1 : sameHand ? P.sameHand[f] : P.oppHand[f]) * top[f] * raw[i] / fam[f]; const v = arsenal ? Math.sqrt(w) : w; tot += v; return v })
+    return { wt, tot }
+  }
+  const useByCol = [useCol(0), useCol(1), useCol(2)]
   let b = 0, s = 0, n = 0
   for (;;) {
     if (hooks?.before?.(b, s, n + 1) === 'stop') return { stopped: true, pitches: n }
     n++
-    // ⓪ 구종: 계열 비중 × 계열 안의 숙련도(포심 가산)
-    const col = s === 2 ? 2 : b > s ? 1 : 0
-    const raw = kinds.map(t => Math.min(1.15, rep[t]! / 70) * (t === 'four' ? P.fourBonus : 1)), fam = { fastball: 0, breaking: 0, offspeed: 0 }, top = { fastball: 0, breaking: 0, offspeed: 0 }
-    kinds.forEach((t, i) => { const f = PITCH_INFO[t].family; fam[f] += raw[i]; top[f] = Math.max(top[f], Math.min(1.15, rep[t]! / 70)) })
-    let tot = 0; const wt = kinds.map((t, i) => { const f = PITCH_INFO[t].family; const w = P.use[f][col] * (f === 'fastball' ? 1 : sameHand ? P.sameHand[f] : P.oppHand[f]) * top[f] * raw[i] / fam[f]; const v = arsenal ? Math.sqrt(w) : w; tot += v; return v })
+    const { wt, tot } = useByCol[s === 2 ? 2 : b > s ? 1 : 0]
     let pick = rng.next() * tot, ti = 0
     while (ti < kinds.length - 1 && pick >= wt[ti]) { pick -= wt[ti]; ti++ }
     const type = kinds[ti], ty0 = P.types[type], ty = arm.gb === 1 ? ty0 : { ...ty0, gb: ty0.gb * arm.gb, fb: ty0.fb * arm.fb }

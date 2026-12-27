@@ -28,7 +28,13 @@ export const ARM = {
 } as Record<ArmSlot, { platoon: number; gb: number; fb: number; mph: number; fit: Partial<Record<PitchType, number>> }>
 
 /** id로 정하는 폼(분포대로) */
+const SLOT = new Map<string, ArmSlot>()   // 타석마다 묻는 값이라 id별로 한 번만 해시한다
 export function slotFromId(id: string): ArmSlot {
+  let v = SLOT.get(id)
+  if (v === undefined) SLOT.set(id, v = slotOfHash(id))
+  return v
+}
+function slotOfHash(id: string): ArmSlot {
   let u = hashSeed(0, 'arm', id) % 100
   for (const s of ARM_SLOTS) { if (u < ARM_SHARE[s]) return s; u -= ARM_SHARE[s] }
   return 'three'

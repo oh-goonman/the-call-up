@@ -44,7 +44,8 @@ try {
   await lab.main(name, opts, pool)
 } finally {
   await pool.close()
-  await rm(outDir, { recursive: true, force: true })
+  if (opts.keep) console.log(`묶음 남김: ${outDir}`)   // 프로파일의 줄 번호를 묶음에서 찾을 때
+  else await rm(outDir, { recursive: true, force: true })
 }
 
 /** 상주 워커 묶음. run(tasks)는 작업 순서대로 결과를 돌려준다(도착 순서와 무관하게) */

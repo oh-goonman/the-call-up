@@ -40,11 +40,12 @@ function log5(batterOdds: number, pitcherOdds: number, leagueRate: number): numb
 }
 
 export function draw<T extends string>(rng: Rng, probs: Record<T, number>): T {
-  const entries = Object.entries(probs) as [T, number][]
-  const total = entries.reduce((s, [, v]) => s + v, 0)
+  // 타구마다 부르는 함수라 배열을 만들지 않고 키 순서대로 두 번 훑는다(더하는 순서는 같다)
+  let total = 0, last = '' as T
+  for (const k in probs) { total += probs[k]; last = k }
   let x = rng.next() * total
-  for (const [k, v] of entries) if ((x -= v) < 0) return k
-  return entries[entries.length - 1][0]
+  for (const k in probs) if ((x -= probs[k]) < 0) return k
+  return last
 }
 
 /** 양쪽 스타일의 배수 목록과 능력치 가감을 모은다 */
@@ -166,9 +167,10 @@ export function resolveContact(ctx: PaContext, ms: ReturnType<typeof styleMods>,
   const bat = (k: BatRating) => ctx.batter.bat[k] + batterDelta
   const pit = (k: PitchRating) => ctx.pitcher.pitch![k] + pitcherDelta
   // 2단계: 타구 종류
-  const types: BattedBallType[] = ['GB', 'LD', 'FB', 'PU']
-  const bbType = draw(rng, Object.fromEntries(types.map(t =>
-    [t, (ctx.batter.dist[t] * ctx.pitcher.dist[t]) / LEAGUE.dist[t] * (loc?.typeMult[t] ?? 1)])) as Record<BattedBallType, number>)
+  const bd = ctx.batter.dist, pd = ctx.pitcher.dist, ld = LEAGUE.dist, tm = loc?.typeMult
+  const bbType = draw<BattedBallType>(rng, {
+    GB: (bd.GB * pd.GB) / ld.GB * (tm?.GB ?? 1), LD: (bd.LD * pd.LD) / ld.LD * (tm?.LD ?? 1), FB: (bd.FB * pd.FB) / ld.FB * (tm?.FB ?? 1), PU: (bd.PU * pd.PU) / ld.PU * (tm?.PU ?? 1),
+  })
 
   // 3단계: 타구 질
   // 파워는 강한 타구(안타)보다 홈런 쪽에 크게 건다
