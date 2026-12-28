@@ -393,19 +393,17 @@ test('fastAgenda가 예외로 끝나면 아침 일정을 되돌린다', async ()
   throw new Error('어느 시드도 프런트 판단까지 가지 않았다')
 }, 300_000)
 test('일정 항목이 없는 이벤트로 멈추면 일정이 없다', async () => {
-  // 멈춘 날에 다른 알림이 겹치면 일정이 생기므로(그것은 정상), 겹치지 않고 멈추는 경우를 여러 시드에서 찾는다
-  for (const seed of [8, 9, 10, 11]) {
-    const w = newWorld(seed)
-    for (let i = 0; i < 40 && w.phase === 'season'; i++) {
-      delete w.agenda
-      const r = await fastAgenda(w, 'seasonEnd', D)
-      if (r.stoppedFor !== 'allstar' && r.stoppedFor !== 'phase') continue
-      if (w.agenda === undefined) return
-      break   // 그날 다른 알림이 겹쳤다: 다음 시드
-    }
+  // 올스타·시즌 끝으로 멈춘 날, 일정은 일정 항목이 될 알림(명단 발표·회복 등)이 있을 때만 생긴다. 멈춤 자체는 일정 항목이 아니다
+  const w = newWorld(8)
+  for (let i = 0; i < 40 && w.phase === 'season'; i++) {
+    delete w.agenda
+    const r = await fastAgenda(w, 'seasonEnd', D)
+    if (r.stoppedFor !== 'allstar' && r.stoppedFor !== 'phase') continue
+    expect(w.agenda === undefined).toBe(r.told.length === 0)
+    return
   }
-  throw new Error('알림 없이 올스타·시즌 끝으로 멈춘 경우가 없었다')
-}, 600_000)
+  throw new Error('올스타·시즌 끝으로 멈추지 않았다')
+}, 300_000)
 test('계약 화면에서 역제안한 뒤에는 협상의 지금 조건으로 보여 준다', async () => {
   const w = newWorld(1)
   const talk = openTalk(w, 'extension', w.me.teamId, null)!
