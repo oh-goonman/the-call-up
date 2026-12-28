@@ -41,6 +41,10 @@ const AGE_RANGE: Record<Level, [number, number]> = {
   ROK: [18, 21], A: [19, 23], 'A+': [20, 24], AA: [21, 26], AAA: [22, 29], MLB: [23, 35],
 }
 
+/** 처음 만드는 메이저 선수의 나이 분포(실제 2024·2025 시즌 150타석 또는 20이닝 이상 선수의 비율 %, Lahman). 23~35세에서 고르게 뽑으면 30대 중반이 너무 많아,
+ *  서비스 6년 이상이 몰리고 첫 몇 년에 한꺼번에 빠진다 */
+const MLB_AGE: Record<string, number> = { 22: 1.4, 23: 3.3, 24: 4.9, 25: 8.3, 26: 10.3, 27: 10.3, 28: 10.3, 29: 9.4, 30: 8.5, 31: 7.5, 32: 6.5, 33: 5, 34: 5.2, 35: 3.5, 36: 1.9, 37: 1.5, 38: 0.7 }
+
 export type MyPlayerInput = {
   name: string; position: Position; nationality: Nationality; age: number; heightCm: number; weightKg: number
   bats: 'L' | 'R' | 'S'; throws: 'L' | 'R'; batStyles: BatterStyles; pitchStyles: PitcherStyles | null
@@ -203,7 +207,7 @@ export function generatePlayer(rng: Rng, opts: { level: Level; position: Positio
     position: opts.position,
     nationality,
     name: randomName(rng, nationality, opts.usedNames),
-    age: randInt(rng, ...AGE_RANGE[opts.level]),
+    age: opts.level === 'MLB' ? Number(pickWeighted(rng, MLB_AGE)) : randInt(rng, ...AGE_RANGE[opts.level]),
     body: { heightCm: clamp(normal(rng, isP ? 188 : 185, 6), 165, 210), weightKg: clamp(normal(rng, 88, 9), 65, 130) },
     bats: pickWeighted(rng, { R: 60, L: 32, S: 8 }),
     throws: rightOnly ? 'R' : pickWeighted(rng, { R: isP ? 72 : 75, L: isP ? 28 : 25 }),

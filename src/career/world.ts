@@ -456,8 +456,11 @@ const serviceMean = (age: number): number => age <= 21 ? SERVICE_BY_AGE[21] : ag
  *  (실제 메이저 0~2년 43%·3~5년 27%·6년 이상 30%). 변동은 hashSeed(시드, id)라 rng 흐름을 쓰지 않아 입단 제안의 경쟁 강도도 같은 값을 쓴다 */
 export function initialMlbDays(seed: number, id: string, age: number): number {
   const u = createRng(hashSeed(seed, 'service', id)).next()
-  return Math.min(15 * SERVICE_DAYS_PER_YEAR, Math.max(0, Math.round(serviceMean(age) * (0.4 + 1.2 * u) * SERVICE_DAYS_PER_YEAR)))
+  // 25세 이하의 절반은 갓 올라온 신인(서비스 0일)으로 시작한다: 실제 개막 명단에는 구단마다 신인이 2~3명 있다
+  if (age <= INITIAL_SERVICE.rookieAge && createRng(hashSeed(seed, 'rookie', id)).next() < INITIAL_SERVICE.rookie) return 0
+  return Math.min(15 * SERVICE_DAYS_PER_YEAR, Math.max(0, Math.round(serviceMean(age) * INITIAL_SERVICE.scale * (INITIAL_SERVICE.lo + (INITIAL_SERVICE.hi - INITIAL_SERVICE.lo) * u) * SERVICE_DAYS_PER_YEAR)))
 }
+export const INITIAL_SERVICE = { scale: 1.4, lo: 0.5, hi: 1.5, rookieAge: 25, rookie: 0.5 }
 /** 처음 40인 선수의 잔여 계약 연수. 서비스 연차에 따른다 */
 export function initialYearsLeft(seed: number, id: string, mlbDays: number): number {
   const sy = Math.floor(mlbDays / SERVICE_DAYS_PER_YEAR), u = createRng(hashSeed(seed, 'contract', id)).next()

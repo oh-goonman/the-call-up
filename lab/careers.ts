@@ -18,7 +18,7 @@ type Count = { n: number; mlb: number; minor: number; fa: number; gone: number }
 export type CareersTask = { kind: 'careers'; seed: number; years: number }
 export type CareersResult = {
   byAge: Record<string, Count>; bySvc: Record<string, Count>; accrual: { n: number; years: number; full: number }
-  debut: { n: number; next: number; second: number }; down: Record<string, number>; up: Record<string, number>; used: number[]; gain: Record<string, number[]>; veterans: { n: number; startMlb: number; startMinor: number; later: number }
+  debut: { n: number; next: number; second: number; played1: number; played2: number }; down: Record<string, number>; up: Record<string, number>; used: number[]; gain: Record<string, number[]>; veterans: { n: number; startMlb: number; startMinor: number; later: number }
 }
 
 const AGE = (a: number) => (a <= 26 ? '26세 이하' : a <= 29 ? '27~29세' : a <= 32 ? '30~32세' : '33세 이상')
@@ -71,7 +71,7 @@ export async function careersTask(t: CareersTask): Promise<CareersResult> {
     compare(before, il, svc, false, true)
     snaps.push(snap(w))
   }
-  const r: CareersResult = { byAge: {}, bySvc: {}, accrual: { n: 0, years: 0, full: 0 }, debut: { n: 0, next: 0, second: 0 }, down, up, used, gain, veterans: { n: 0, startMlb: 0, startMinor: 0, later: 0 } }
+  const r: CareersResult = { byAge: {}, bySvc: {}, accrual: { n: 0, years: 0, full: 0 }, debut: { n: 0, next: 0, second: 0, played1: 0, played2: 0 }, down, up, used, gain, veterans: { n: 0, startMlb: 0, startMinor: 0, later: 0 } }
   for (let y = 0; y + 1 < snaps.length; y++) {
     const a = snaps[y], b = snaps[y + 1]
     for (const [id, s] of a) {
@@ -87,6 +87,10 @@ export async function careersTask(t: CareersTask): Promise<CareersResult> {
         r.debut.n++
         if (to.where === 'mlb') r.debut.next++
         if (snaps[y + 2]?.get(id)?.where === 'mlb') r.debut.second++
+        // 실제와 같은 기준: 다음 해·그다음 해에 메이저 서비스를 0.25년(약 43일) 넘게 쌓았나
+        const s2 = snaps[y + 2]?.get(id), s3 = snaps[y + 3]?.get(id)
+        if (s2 && s2.svc - to.svc > 0.25) r.debut.played1++
+        if (s2 && s3 && s3.svc - s2.svc > 0.25) r.debut.played2++
       }
     }
   }
@@ -115,7 +119,7 @@ export async function runCareers(o: Opts, pool: Pool): Promise<void> {
   }
   const sum = <K extends keyof CareersResult>(k: K, f: string) => res.reduce((s, r) => s + (r[k] as Record<string, number>)[f], 0)
   console.log(`\n메이저 선수가 한 해에 쌓는 서비스: 평균 ${(sum('accrual', 'years') / sum('accrual', 'n')).toFixed(2)}년, 거의 한 해 가득(0.95년 이상) ${pct(sum('accrual', 'full'), sum('accrual', 'n'))}`)
-  console.log(`데뷔 ${sum('debut', 'n')}명: 다음 해 개막 메이저 ${pct(sum('debut', 'next'), sum('debut', 'n'))}, 그다음 해 ${pct(sum('debut', 'second'), sum('debut', 'n'))}`)
+  console.log(`데뷔 ${sum('debut', 'n')}명: 다음 해 개막 메이저 ${pct(sum('debut', 'next'), sum('debut', 'n'))}, 그다음 해 ${pct(sum('debut', 'second'), sum('debut', 'n'))} | 다음 해 0.25년 넘게 뜀 ${pct(sum('debut', 'played1'), sum('debut', 'n'))}, 그다음 해 ${pct(sum('debut', 'played2'), sum('debut', 'n'))} (실제 다음 해 100타석 상당 이상 50%, 그다음 해 50%)`)
   const paths = (k: 'down' | 'up', title: string) => {
     const m: Record<string, number> = {}
     for (const r of res) for (const [key, n] of Object.entries(r[k])) m[key] = (m[key] ?? 0) + n
