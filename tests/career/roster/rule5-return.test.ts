@@ -1,3 +1,4 @@
+import { SERVICE_DAYS_PER_YEAR } from '../../../src/career/rules'
 import { stepDay } from '../../../src/career/career'
 import { ruleDecisions } from '../../../src/career/decisions'
 import { signFreeAgent, releaseToPool } from '../../../src/career/freeagents'
@@ -199,8 +200,9 @@ test('GM 점검: 룰5 투수가 최저여도 다음 투수의 교체를 막지 �
   const t = TEAMS[0].id, isP = (x: string) => w.players[x].position === 'P' && x !== w.me.playerId
   const [r, m] = club(w, t, 'MLB').filter(isP), c = club(w, t, 'AAA').find(isP)!
   for (const x of club(w, t, 'MLB')) setRatings(w, x, 80)
-  for (const x of club(w, t, 'AAA')) setRatings(w, x, 20)
+  for (const x of [...club(w, t, 'AAA'), ...club(w, t, 'AA')]) setRatings(w, x, 20)
   setRatings(w, r, 50); setRatings(w, m, 51); setRatings(w, c, 51 + GM_SWAP_MARGIN + 0.5) // 0.5: 가중합의 부동소수 오차
+  w.players[c].age = 30; w.status[c].mlbDays = SERVICE_DAYS_PER_YEAR   // 유망주·데뷔 가산점이 없는 후보로 둔다(이 시험은 마진만 본다)
   w.status[r].rule5 = { from: TEAMS[1].id }
   w.status[m].optionsUsed = 0; w.status[m].mlbDays = 0
   expect(50 + GM_SWAP_MARGIN + RULE5_MARGIN).toBeGreaterThan(51 + GM_SWAP_MARGIN + 0.5)

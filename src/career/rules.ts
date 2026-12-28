@@ -90,6 +90,9 @@ export const AI_DEV = { young: 0.3, youngAge: 24, mid: 0.15, midAge: 26 }
 export const aiDev = (age: number): number => (age <= AI_DEV.youngAge ? AI_DEV.young : age <= AI_DEV.midAge ? AI_DEV.mid : 0)
 /** AI 구단이 승격·대체 콜업·9월 확대 후보를 견줄 때 젊은 유망주에게 주는 가산점: age살보다 한 살 어릴 때마다 perYear */
 export const YOUTH_CALLUP = { age: 27, perYear: 1.0 }
+/** 메이저에서 뛴 적 없는 선수(데뷔 전)에게 승격·대체 콜업·9월 확대 후보 비교에서 더하는 점수, 한 번 점검에 구단이 바꾸는 최대 인원 */
+export const DEBUT_BONUS = 1.5
+export const GM_SWAPS = 3
 export const youthBonus = (age: number): number => Math.max(0, YOUTH_CALLUP.age - age) * YOUTH_CALLUP.perYear
 export const GM_DFA_MARGIN = 6
 export const CLAIM_MARGIN = 2

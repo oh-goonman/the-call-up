@@ -11,7 +11,7 @@ import { TEAMS } from '../data/teams'
 import { replaceable, signFreeAgent } from './freeagents'
 import { marketValue, payrollRoom, payrollShare, salaryOf } from './market'
 import { badlyPlaying, mayRefuse, exchangeMlbAaa, optionsLeft, recallWait, optionLimitReached } from './roster'
-import { FA_ASK_SPREAD, FA_POOL_MAX, FA_RETIRE_AGE, FA_SIGN_MARGIN, GM_DFA_MARGIN, GM_SWAP_MARGIN, MIN_SALARY_K, QO_SIGN_DISCOUNT, RULE5_MARGIN, youthBonus } from './rules'
+import { FA_ASK_SPREAD, FA_POOL_MAX, FA_RETIRE_AGE, FA_SIGN_MARGIN, GM_DFA_MARGIN, GM_SWAP_MARGIN, MIN_SALARY_K, QO_SIGN_DISCOUNT, RULE5_MARGIN, youthBonus, DEBUT_BONUS, GM_SWAPS } from './rules'
 import { returnRule5 } from './rule5'
 import { dfa } from './waivers'
 import { isPitcher, clubKey, worldRng, type World } from './world'
@@ -33,19 +33,21 @@ export function runGmCheck(world: World): { promoted: string[]; demoted: string[
   for (const t of [...TEAMS].sort((a, b) => byId(a.id, b.id))) {
     const { swap, dfa: dfaMargin, protect } = gmMargins(world, t.id)
     const dfaFor = (id: string) => dfaMargin * (1 + protect * Math.min(1, salaryOf(world, id) / 100_000) * 0.5) // 연봉이 높은 선수는 쉽게 못 내린다(스몰마켓형)
-    const mlbClub = world.clubs[clubKey(t.id, 'MLB')], aaaClub = world.clubs[clubKey(t.id, 'AAA')]
-    const up = (id: string) => ov(id) + youthBonus(world.players[id].age)   // 올릴 후보는 젊은 유망주에게 기회를 더 준다
-    const bestAaa = (pred: (id: string) => boolean) => aaaClub.filter(id => free(id) && world.status[id].injury === null && recallWait(world, id) === 0 && pred(id))
+    const mlbClub = world.clubs[clubKey(t.id, 'MLB')], aaaClub = world.clubs[clubKey(t.id, 'AAA')], aaClub = world.clubs[clubKey(t.id, 'AA')]
+    const up = (id: string) => ov(id) + youthBonus(world.players[id].age) + (world.status[id].mlbDays === 0 ? DEBUT_BONUS : 0)   // 올릴 후보는 젊은 유망주와 데뷔 전 선수에게 기회를 더 준다
+    // AAA와 AA(유망주가 한 단계 건너뛰어 올라오기도 한다)에서 가장 나은 후보
+    const bestAaa = (pred: (id: string) => boolean) => [...aaaClub, ...aaClub].filter(id => free(id) && world.status[id].injury === null && recallWait(world, id) === 0 && pred(id))
       .reduce<string | null>((a, b) => (!a || up(b) > up(a) || (up(b) === up(a) && b < a) ? b : a), null)
     const lowP = mlbClub.filter(id => free(id) && isPitcher(world, id) && !world.status[id].rule5).reduce<string | null>((a, b) => (!a || ov(b) < ov(a) || (ov(b) === ov(a) && b < a) ? b : a), null)
     const targets = [...mlbClub.filter(id => free(id) && !isPitcher(world, id)).sort(byId), ...(lowP ? [lowP] : []),
       ...mlbClub.filter(id => free(id) && isPitcher(world, id) && world.status[id].rule5).sort(byId)] // 룰5 투수는 따로 본다: 최저 자리를 차지해 교체를 막지 않게
     let n = 0
     for (const m of targets) {
-      if (n >= 2) break
+      if (n >= GM_SWAPS) break
       const pos = world.players[m].position
       const c = bestAaa(id => (pos === 'P' ? isPitcher(world, id) : world.players[id].position === pos))
       if (!c || up(c) < ov(m) + swap) continue
+      if (aaClub.includes(c) && !liftToAaa(world, t.id, c)) continue
       const st = world.status[m]
       if (st.rule5) {
         if (ov(c) >= ov(m) + swap + RULE5_MARGIN && returnRule5(world, m)) n++
@@ -62,6 +64,17 @@ export function runGmCheck(world: World): { promoted: string[]; demoted: string[
     }
   }
   return out
+}
+
+/** AA 선수를 AAA로 올린다: AAA의 같은 종류(투수·야수) 최약체와 자리를 바꾼다(레벨 인원은 그대로). 바꿀 선수가 없으면 false */
+function liftToAaa(world: World, teamId: string, id: string): boolean {
+  const aaa = world.clubs[clubKey(teamId, 'AAA')], aa = world.clubs[clubKey(teamId, 'AA')], pitcher = isPitcher(world, id)
+  const wait = new Set(world.waivers.map(w => w.id))
+  const cands = aaa.filter(x => x !== world.me.playerId && !wait.has(x) && !world.status[x].rule5 && isPitcher(world, x) === pitcher)
+  if (!cands.length) return false
+  const low = cands.reduce((a, b) => (moveMerit(world, b) < moveMerit(world, a) || (moveMerit(world, b) === moveMerit(world, a) && b < a) ? b : a))
+  aaa[aaa.indexOf(low)] = id; aa[aa.indexOf(id)] = low
+  return true
 }
 
 /**
