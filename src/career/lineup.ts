@@ -262,9 +262,10 @@ export function buildSideFrom(world: World, ids: string[], teamId: string, day: 
     const learning = (p: Player) => p.id === myId && p.position === pos && (p.posSkill?.[pos as FieldPosition] ?? 0) > 0
     // 내 주 포지션 차례가 남았으면 다른 자리에는 먼저 세우지 않는다(옮긴 자리에서 뛰게)
     const saved = (p: Player) => p.id === myId && (reps ? pos !== reps : p.position !== pos && FILL_ORDER.indexOf(p.position as FieldPosition) > FILL_ORDER.indexOf(pos))
-    const able = left.filter(p => (practiceDay && st(p).practice.includes(pos)) || (!saved(p) && (canPlayAt(p, pos) || learning(p))))
+    // 연습 포지션도 내 선수의 자리 아끼기(saved)를 따른다: 아니면 연습 날 내 선수가 다른 자리에 먼저 서고 기회의 자리에 한 번 더 서서 8명 라인업이 된다
+    const able = left.filter(p => !saved(p) && ((practiceDay && st(p).practice.includes(pos)) || canPlayAt(p, pos) || learning(p)))
     const spare = left.filter(x => !(reps && x === mine && pos !== reps)) // 오늘 기회의 자리에 설 내 선수는 비상 배치에도 먼저 쓰지 않는다
-    const p = pos === reps ? mine! : able.length ? maxBy(able, x => value(x) + 0.3 * glove(x, pos)) : maxBy(spare.length ? spare : left, x => x.posSkill?.[pos] ?? 0) // 비상 배치
+    const p = pos === reps && left.includes(mine!) ? mine! : able.length ? maxBy(able, x => value(x) + 0.3 * glove(x, pos)) : maxBy(spare.length ? spare : left, x => x.posSkill?.[pos] ?? 0) // 비상 배치
     taken(p); placed.push({ player: p, position: pos })
   }
   const dh = maxBy(left, value); taken(dh); placed.push({ player: dh, position: 'DH' })

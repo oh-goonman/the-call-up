@@ -1,6 +1,8 @@
 // 밸런스 실험실 진입점. scripts/lab.mjs가 이 파일을 묶어 주 스레드와 워커에서 함께 쓴다.
 import { armTask, runArmSlot, type ArmTask } from './armslot'
 import { runBench } from './bench'
+import { runDays } from './days'
+import { fuzzTask, runFuzz, type FuzzTask } from './fuzz'
 import { batRatingsTask, runBatRatings, type BatRatingsTask } from './bat-ratings'
 import { leagueTask, runLeagueAvg, type LeagueTask } from './league'
 import { nationsTask, runNations, type NationsTask } from './nations'
@@ -11,7 +13,7 @@ import { runSeason, runSeasonRatings, seasonTask, type SeasonTask } from './seas
 import { sec, type Opts, type Pool } from './stats'
 import { runStyles, stylesTask, type StylesTask } from './styles'
 
-type Task = StylesTask | LeagueTask | SeasonTask | ProfileTask | ArmTask | RatingsTask | BatRatingsTask | NationsTask | IntlRostersTask
+type Task = StylesTask | LeagueTask | SeasonTask | ProfileTask | ArmTask | RatingsTask | BatRatingsTask | NationsTask | IntlRostersTask | FuzzTask
 
 export function runTask(t: Task): unknown {
   switch (t.kind) {
@@ -24,6 +26,7 @@ export function runTask(t: Task): unknown {
     case 'batRatings': return batRatingsTask(t)
     case 'nations': return nationsTask(t)
     case 'intlRosters': return intlRostersTask(t)
+    case 'fuzz': return fuzzTask(t)
   }
 }
 
@@ -57,6 +60,8 @@ const EXPERIMENTS: Record<string, { desc: string; run(o: Opts, pool: Pool): Prom
   nations: { desc: '국적 분포(시즌·비시즌을 여러 해 진행하며 메이저 26인 국적 비율). --years 6 --seeds 6', run: runNations },
   'intl-rosters': { desc: '국가대표 명단 출신(메이저·마이너·자국 리그·다른 나라 리그)을 실제 명단과 견준다. --seeds 6', run: runIntlRosters },
   bench: { desc: '엔진 속도(주 스레드, 경기당 ms와 결과 검사합). --games 500 --leagues 4 --reps 3. 프로파일은 node --cpu-prof scripts/lab.mjs bench', run: runBench },
+  fuzz: { desc: '버그 사냥: 내 선수가 무작위로 고르며 여러 해 진행(멈춤·명단 문제·선수 수). --years 10 --seeds 6', run: runFuzz },
+  days: { desc: '커리어 하루 처리 속도와 월드 해시(주 스레드). --days 60 --weeks 0 --seed 1. 프로파일은 node --cpu-prof scripts/lab.mjs days --workers 1 --keep', run: runDays },
   check: { desc: '병렬과 직렬 결과가 같은지 확인. --games 20', run: runCheck },
 }
 
