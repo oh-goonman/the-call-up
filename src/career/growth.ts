@@ -1,3 +1,4 @@
+import { ageLeagues } from './intl/leagues'
 import { preserve } from './archive'
 import { createRng, hashSeed, normal, type Rng } from '../sim/rng'
 import type { Player, Position } from '../sim/types'
@@ -108,5 +109,6 @@ export function growWorld(world: World): { retired: string[] } {
     world.freeAgents.splice(world.freeAgents.indexOf(id), 1)
     preserve(world, id); delete world.players[id]; delete world.status[id]
   }
+  ageLeagues(world)   // 국가대표 후보 리그 선수도 나이를 먹는다
   return { retired }
 }

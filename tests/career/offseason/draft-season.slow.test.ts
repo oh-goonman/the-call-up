@@ -20,7 +20,7 @@ const load = (w: World): World => {
   return r.world
 }
 const added = (before: string[], w: World) => Object.values(w.players).filter(p => !before.includes(p.id))
-const draftNews = (w: World) => w.news.filter(n => n.text.includes('드래프트'))
+const draftNews = (w: World) => w.news.filter(n => n.text.includes('드래프트') && n.kind !== 'club')   // 구단 탭 지명 기사(Welcome ✨ 드래프트)는 따로 센다
 
 test('올스타 전날 드래프트가 열리고 소식이 남으며 그날과 다음 날이 진행된다', async () => {
   const w = beforeDraft(), before = Object.keys(w.players), day = w.dayIndex

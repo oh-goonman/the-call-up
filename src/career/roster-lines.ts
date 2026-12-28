@@ -1,3 +1,4 @@
+import { leagueOf } from './intl/leagues'
 import { LEVELS, TEAMS, teamDisplayName, type Nationality } from '../data/teams'
 import { overall } from './overall'
 import { posKo } from './rules'
@@ -18,7 +19,7 @@ export function rosterLines(world: World, ids: string[]): RosterLine[] {
     const own = me && world.me.freeAgent ? undefined : club.get(id)
     return {
       name: p.name, position: posKo(p.position), age: p.age, ovr: Math.round(overall(p)),
-      team: temps.has(id) ? HOME_LEAGUE[p.nationality] ?? '해외 리그' : own ?? '무소속', status: world.status[id].injury ? '부상' : '', me,
+      team: temps.has(id) ? leagueOf(world, id) ?? HOME_LEAGUE[p.nationality] ?? '해외 리그' : own ?? '무소속', status: world.status[id].injury ? '부상' : '', me,
     }
   })
 }

@@ -332,6 +332,7 @@ export type World = {
   midday?: Midday                          // 더블헤더 1차전을 치르고 멈춘 하루(2차전부터 이어 치른다)
   intl?: IntlState                         // 진행 중인 국제전(phase는 offseason 그대로)
   intlDone?: string                        // 마지막으로 연 대회("연도:종류")
+  leagues?: import('./intl/leagues').LeaguePlayer[]   // 국가대표 후보가 되는 자국·해외 리그 선수(메이저 구단 밖). 첫 대회 때 만든다
   eventWeek?: string                       // 대표팀·AFL에 참가한 비시즌 주("연도:주"). 그 주는 따로 훈련·캠프를 하지 않는다
   intlTired?: true                         // WBC에 참가해 다음 시즌을 피로가 쌓인 채 시작한다
   afl?: AflState; aflDone?: number; aflTired?: boolean // 애리조나 가을 리그

@@ -46,7 +46,10 @@ export function toJson(world: World): string {
     stats: packRows(records.stats),
     openingTeam: world.openingTeam && rows(world.openingTeam),
   } : {}
-  return JSON.stringify({ ...rest, columns, ...records, ...packed, ...(world.lastStats && { lastStats: sparseStats(world.lastStats) }) })
+  // 리그 선수도 열 단위로 묶는다(국가대표 후보, 수백 명)
+  const leagueRows = world.leagues && packRows(world.leagues)
+  const leagues = leagueRows && { leagues: leagueRows, leagueDist: packDist(leagueRows) }
+  return JSON.stringify({ ...rest, columns, ...records, ...packed, ...leagues, ...(world.lastStats && { lastStats: sparseStats(world.lastStats) }) })
 }
 
 // 열 이름은 한 번만 쓴다. 열 순서가 바뀌어도 파일 안의 순서로 읽는다.
@@ -90,6 +93,12 @@ function decodeWorld(text: string): LoadResult {
   const raw: unknown = JSON.parse(text)
   if (!isObj(raw) || typeof raw.version !== 'number') return { ok: false, reason: 'invalid' }
   if (raw.version !== SAVE_VERSION) return { ok: false, reason: 'version' }
+  if (isObj(raw.leagues) && Array.isArray(raw.leagues.layouts)) {
+    const table = raw.leagues as ReturnType<typeof packRows>
+    if (typeof raw.leagueDist === 'string') unpackDist(table, raw.leagueDist)
+    raw.leagues = unpackRows(table)
+  }
+  delete raw.leagueDist
   const packed = isObj(raw.players) && Array.isArray(raw.players.layouts)
   if (packed) {
     const table = raw.players as ReturnType<typeof packRows>

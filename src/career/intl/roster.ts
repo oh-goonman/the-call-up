@@ -5,7 +5,8 @@ import { perfBonus } from '../perf'
 import { HITTER_SLOTS, INTL, PITCHER_COUNT } from '../rules'
 import { createRng, hashSeed } from '../../sim/rng'
 import { freshStatus, worldRng, type World } from '../world'
-import type { Position } from '../../sim/types'
+import type { Player, Position } from '../../sim/types'
+import { ensureLeagues, type LeaguePlayer } from './leagues'
 
 export type Tournament = 'wbc' | 'premier12'
 export const TOURNAMENT_KO: Record<Tournament, string> = { wbc: 'WBC', premier12: '프리미어12' }
@@ -42,9 +43,12 @@ export function clubRefusal(world: World, kind: Tournament): string | null {
   return why && createRng(hashSeed(world.seed, 'clubBlock', world.year, kind)).next() < INTL.clubBlock ? why : null
 }
 
-/** 나라별 대표 로스터. 모자란 자리는 임시 선수를 만들어 채우고 temps에 적는다(대회가 끝나면 지운다). */
+/** 나라별 대표 로스터. 월드 선수(메이저·마이너)와 리그 선수(KBO·NPB…, world.leagues)를 같은 평가로 섞어 자리마다 가장 나은 선수를 뽑는다.
+ *  뽑힌 리그 선수는 대회 동안 world.players에 복사하고, 그래도 모자란 자리는 임시 선수를 만든다. 둘 다 temps에 적어 대회가 끝나면 지운다. */
 export function selectRosters(world: World, kind: Tournament): { rosters: Partial<Record<Nationality, string[]>>; temps: string[] } {
   const banned = new Set(kind === 'premier12' ? TEAMS.flatMap(t => world.forty[t.id]) : [])
+  // 프리미어12: 메이저 구단은 마이너 선수도 일부만 내준다(선수마다 같은 답)
+  if (kind === 'premier12') for (const id of Object.keys(world.players)) if (!banned.has(id) && id !== world.me.playerId && createRng(hashSeed(world.seed, 'p12minor', id)).next() >= INTL.premier12MinorShare) banned.add(id)   // 내 선수의 차출은 clubRefusal이 정한다
   if (world.me.retired) banned.add(world.me.playerId)
   const value = new Map(Object.values(world.players)
     .filter(p => !banned.has(p.id) && !world.status[p.id].injury)
@@ -60,12 +64,20 @@ export function selectRosters(world: World, kind: Tournament): { rosters: Partia
     world.players[id] = { ...p, id }; world.status[id] = freshStatus(); temps.push(id)
     return id
   }
+  const leagues = ensureLeagues(world)
   const rosters: Partial<Record<Nationality, string[]>> = {}
   for (const nation of nationsFor(world.players[world.me.playerId].nationality, kind)) {
-    const left = pool.filter(p => p.nationality === nation)
+    const home = leagues.filter(p => p.nationality === nation)
+    const score = (p: Player) => value.get(p.id) ?? overall(p)   // 리그 선수는 기록이 없어 능력치로만 본다
+    let mine = pool.filter(p => p.nationality === nation)
+    if (nation === 'CUB') mine = mine.slice(0, INTL.cubaOrgMax)   // 망명한 쿠바 선수는 대부분 대표팀에 나오지 못한다: 가장 나은 몇 명만
+    const left = [...mine, ...home].sort((a, b) => score(b) - score(a) || (a.id < b.id ? -1 : 1))
     const take = (position: Position) => {
       const i = left.findIndex(p => p.position === position)
-      return i < 0 ? temp(nation, position) : left.splice(i, 1)[0].id
+      if (i < 0) return temp(nation, position)
+      const p = left.splice(i, 1)[0]
+      if (!world.players[p.id]) { const { league: _league, ...player } = p as LeaguePlayer; world.players[p.id] = player; world.status[p.id] = freshStatus(); temps.push(p.id) }
+      return p.id
     }
     rosters[nation] = [...HITTER_SLOTS.map(take), ...Array.from({ length: PITCHER_COUNT }, () => take('P'))]
   }

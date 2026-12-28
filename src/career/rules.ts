@@ -355,9 +355,37 @@ export const INTL = {
   wbcPitchMax: { pool: 65, quarter: 80, final: 95 },                                 // WBC 한 경기 투구 수 제한. 콜드게임은 조별·8강만
   premier12From: 2027, wbcFrom: 2029, every: 4, premier12Week: 1, wbcWeek: 17,       // world.year 기준. 그 주를 진행하기 직전에 열린다
   popJoin: 3, popDecline: -2, popRunnerUp: 4, popChampion: 8,
-  blockAge: 35, clubBlock: 0.6,                                                      // 이 나이부터(또는 최근 긴 부상) 구단이 이 확률로 WBC 차출을 거부
+  blockAge: 35, clubBlock: 0.6,
+  cubaOrgMax: 6,                                                                     // 쿠바 대표팀에 나오는 메이저 구단 소속 선수 수 상한(망명 선수 대부분은 나오지 못한다)
+  premier12MinorShare: 0.15,                                                         // 프리미어12에 마이너 선수를 내주는 몫(40인은 아예 못 나온다). 선수 id로 정한다                                                      // 이 나이부터(또는 최근 긴 부상) 구단이 이 확률로 WBC 차출을 거부
   wbcFatigue: 30, premierHeal: 120,                                                  // WBC 뒤 시즌 시작 피로, 프리미어12 부상에서 빼는 일수
 }
+/**
+ * 국가대표를 뽑을 때 월드 선수(메이저·마이너)와 함께 겨루는 리그 선수. 나라마다 자국 리그(home)와, 그 나라 선수가 뛰는 다른 나라 리그를 둔다.
+ * mean은 리그 선수 능력치의 중심(레벨 평균 LEVEL_MEAN과 같은 척도: AA 43, AAA 47, 메이저 52), size는 인원이다.
+ * 실제 대표팀 명단(WBC 2026·프리미어12 2024)의 자국 리그 비율에 맞춘다(npm run lab -- intl-rosters). 리그 선수는 월드에 계속 남아 해마다 나이를 먹는다.
+ */
+export const HOME_LEAGUES: Partial<Record<Nationality, { league: string; mean: number; size: number; home?: true }[]>> = {
+  JPN: [{ league: 'NPB', mean: 51, size: 44, home: true }],
+  KOR: [{ league: 'KBO', mean: 47, size: 40, home: true }],
+  TPE: [{ league: 'CPBL', mean: 40, size: 36, home: true }, { league: 'NPB', mean: 45, size: 3 }],
+  MEX: [{ league: '멕시코 리그', mean: 43, size: 34, home: true }],
+  CUB: [{ league: '쿠바 리그', mean: 35, size: 30, home: true }, { league: 'NPB', mean: 46, size: 4 }, { league: '멕시코 리그', mean: 42, size: 8 }],
+  DOM: [{ league: '도미니카 리그', mean: 38, size: 10, home: true }, { league: 'KBO', mean: 47, size: 3 }, { league: 'NPB', mean: 47, size: 3 }, { league: 'CPBL', mean: 43, size: 3 }, { league: '멕시코 리그', mean: 42, size: 6 }],
+  VEN: [{ league: '베네수엘라 리그', mean: 38, size: 12, home: true }, { league: '멕시코 리그', mean: 42, size: 10 }, { league: 'KBO', mean: 47, size: 2 }, { league: 'NPB', mean: 47, size: 2 }, { league: 'CPBL', mean: 43, size: 3 }],
+  PUR: [{ league: '푸에르토리코 리그', mean: 36, size: 12, home: true }, { league: '멕시코 리그', mean: 42, size: 6 }],
+  PAN: [{ league: '파나마 리그', mean: 34, size: 16, home: true }, { league: '멕시코 리그', mean: 41, size: 8 }, { league: 'CPBL', mean: 42, size: 2 }],
+  COL: [{ league: '콜롬비아 리그', mean: 34, size: 16, home: true }, { league: '멕시코 리그', mean: 41, size: 8 }],
+  NCA: [{ league: '니카라과 리그', mean: 35, size: 30, home: true }, { league: '멕시코 리그', mean: 40, size: 3 }],
+  AUS: [{ league: '호주 리그', mean: 36, size: 32, home: true }, { league: 'KBO', mean: 44, size: 2 }, { league: 'NPB', mean: 44, size: 2 }],
+  NED: [{ league: '네덜란드 리그', mean: 33, size: 32, home: true }],
+  ITA: [{ league: '이탈리아 리그', mean: 33, size: 32, home: true }],
+  CZE: [{ league: '체코 리그', mean: 30, size: 32, home: true }],
+  BRA: [{ league: '브라질 리그', mean: 28, size: 22, home: true }, { league: '일본 사회인 리그', mean: 30, size: 10 }],
+  ESP: [{ league: '스페인 리그', mean: 30, size: 32, home: true }],
+  CHN: [{ league: '중국 리그', mean: 32, size: 32, home: true }],
+}
+
 /** 시장 가치(minValueK 이상)에 따라 붙는 에이전트. skill은 가치 추정 정확도, 나머지는 신인 담당 대비 이득. 내려가지 않는다. */
 export const AGENT_TIERS = [
   { title: '신인 담당', minValueK: 0, skill: 0.4, cap: 0, breakMult: 1, faOffers: 0, clauseOff: 0, trustOff: 0 },

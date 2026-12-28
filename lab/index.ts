@@ -4,13 +4,14 @@ import { runBench } from './bench'
 import { batRatingsTask, runBatRatings, type BatRatingsTask } from './bat-ratings'
 import { leagueTask, runLeagueAvg, type LeagueTask } from './league'
 import { nationsTask, runNations, type NationsTask } from './nations'
+import { intlRostersTask, runIntlRosters, type IntlRostersTask } from './intl-rosters'
 import { profileTask, runProfile, type ProfileTask } from './profile'
 import { ratingsTask, runRatings, type RatingsTask } from './ratings'
 import { runSeason, runSeasonRatings, seasonTask, type SeasonTask } from './season'
 import { sec, type Opts, type Pool } from './stats'
 import { runStyles, stylesTask, type StylesTask } from './styles'
 
-type Task = StylesTask | LeagueTask | SeasonTask | ProfileTask | ArmTask | RatingsTask | BatRatingsTask | NationsTask
+type Task = StylesTask | LeagueTask | SeasonTask | ProfileTask | ArmTask | RatingsTask | BatRatingsTask | NationsTask | IntlRostersTask
 
 export function runTask(t: Task): unknown {
   switch (t.kind) {
@@ -22,6 +23,7 @@ export function runTask(t: Task): unknown {
     case 'ratings': return ratingsTask(t)
     case 'batRatings': return batRatingsTask(t)
     case 'nations': return nationsTask(t)
+    case 'intlRosters': return intlRostersTask(t)
   }
 }
 
@@ -53,6 +55,7 @@ const EXPERIMENTS: Record<string, { desc: string; run(o: Opts, pool: Pool): Prom
   'bat-ratings': { desc: '타자 능력치별 득점·실점·득실차(한 팀 야수 전원 +delta, 짝 비교). --only contact,speed --delta 10', run: runBatRatings },
   'season-ratings': { desc: '시즌 단위 투수 능력치 효과(절반 구단 투수 +delta, 기본 시즌과 짝). --only stamina,velocity,control --seeds 12', run: runSeasonRatings },
   nations: { desc: '국적 분포(시즌·비시즌을 여러 해 진행하며 메이저 26인 국적 비율). --years 6 --seeds 6', run: runNations },
+  'intl-rosters': { desc: '국가대표 명단 출신(메이저·마이너·자국 리그·다른 나라 리그)을 실제 명단과 견준다. --seeds 6', run: runIntlRosters },
   bench: { desc: '엔진 속도(주 스레드, 경기당 ms와 결과 검사합). --games 500 --leagues 4 --reps 3. 프로파일은 node --cpu-prof scripts/lab.mjs bench', run: runBench },
   check: { desc: '병렬과 직렬 결과가 같은지 확인. --games 20', run: runCheck },
 }
