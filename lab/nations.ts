@@ -2,6 +2,7 @@ import { stepDay } from '../src/career/career'
 import { ruleDecisions } from '../src/career/decisions'
 import { clubKey, createWorld, type World } from '../src/career/world'
 import { TEAMS } from '../src/data/teams'
+import { cbtTax, payroll } from '../src/career/market'
 import { hitterInput, nextWeek } from '../tests/support/career'
 import { num, sec, table, type Opts, type Pool } from './stats'
 
@@ -9,7 +10,7 @@ import { num, sec, table, type Opts, type Pool } from './stats'
 // 새 선수 유입(드래프트·국제 계약·포스팅·은퇴 보충)이 쌓여 분포가 어디로 흘러가는지 본다.
 
 export type NationsTask = { kind: 'nations'; seed: number; years: number }
-export type NationsResult = { byYear: Record<string, number>[]; ms: number }
+export type NationsResult = { byYear: Record<string, number>[]; deals: { ext: number; fa: number; cbt: number; payroll: number }[]; ms: number }
 
 const mlbNations = (w: World): Record<string, number> => {
   const out: Record<string, number> = {}
@@ -18,19 +19,25 @@ const mlbNations = (w: World): Record<string, number> => {
 }
 
 export async function nationsTask(t: NationsTask): Promise<NationsResult> {
-  const t0 = performance.now(), w = createWorld({ seed: t.seed, me: hitterInput }), byYear = [mlbNations(w)]
+  const t0 = performance.now(), w = createWorld({ seed: t.seed, me: hitterInput }), byYear = [mlbNations(w)], deals: NationsResult['deals'] = []
+  // 해마다 연장 계약·FA 계약 수(새로 붙은 소식의 꼬리표로 센다), 비시즌이 끝난 뒤 사치세 구단 수와 평균 연봉 총액
+  const seen = new WeakSet<object>(), tally = { ext: 0, fa: 0 }
+  const count = () => { for (const n of w.news) if (!seen.has(n)) { seen.add(n); if (n.tag === '연장 계약') tally.ext++; else if (n.tag === 'FA 계약') tally.fa++ } }
+  count(); tally.ext = tally.fa = 0
   try {
     for (let y = 0; y < t.years; y++) {
-      for (let d = 0; w.phase !== 'offseason' && d < 700; d++) await stepDay(w, { kind: 'rest' }, ruleDecisions, { fast: true })
-      for (let i = 0; i < 21 && w.phase === 'offseason'; i++) await nextWeek(w, ruleDecisions)
+      for (let d = 0; w.phase !== 'offseason' && d < 700; d++) { await stepDay(w, { kind: 'rest' }, ruleDecisions, { fast: true }); count() }
+      for (let i = 0; i < 21 && w.phase === 'offseason'; i++) { await nextWeek(w, ruleDecisions); count() }
       byYear.push(mlbNations(w))
+      deals.push({ ...tally, cbt: TEAMS.filter(x => cbtTax(w, x.id) > 0).length, payroll: Math.round(TEAMS.reduce((s, x) => s + payroll(w, x.id), 0) / TEAMS.length) })
+      tally.ext = tally.fa = 0
     }
   } catch (e) {
     // 멈춘 곳과 내 구단 각 레벨의 투수·야수 수를 남긴다
     const shape = Object.entries(w.clubs).filter(([k]) => k.startsWith(`${w.me.teamId}:`)).map(([k, ids]) => `${k} 투수${ids.filter(id => w.players[id].position === 'P').length}·야수${ids.filter(id => w.players[id].position !== 'P').length}`)
     throw new Error(`씨앗 ${t.seed} ${w.year}년 ${w.phase} 날 ${w.dayIndex} 주 ${w.offseasonWeek} 내 레벨 ${w.me.level} | ${shape.join(' / ')} | ${e instanceof Error ? e.message : e}`)
   }
-  return { byYear, ms: performance.now() - t0 }
+  return { byYear, deals, ms: performance.now() - t0 }
 }
 
 export async function runNations(o: Opts, pool: Pool): Promise<void> {
@@ -44,5 +51,7 @@ export async function runNations(o: Opts, pool: Pool): Promise<void> {
   nations.sort((a, b) => share(years, b) - share(years, a))
   const head = ['국적', ...Array.from({ length: years + 1 }, (_, y) => (y === 0 ? '시작' : `${y}년 뒤`))]
   console.log(table([head, ...nations.map(n => [n, ...Array.from({ length: years + 1 }, (_, y) => (100 * share(y, n)).toFixed(1))])]))
+  const avg = (y: number, k: keyof NationsResult['deals'][number]) => (res.reduce((s, r) => s + r.deals[y][k], 0) / res.length)
+  console.log('\n' + table([['해', '연장 계약', 'FA 계약', '사치세 구단', '평균 연봉 총액(만 달러)'], ...Array.from({ length: years }, (_, y) => [`${y + 1}년`, avg(y, 'ext').toFixed(1), avg(y, 'fa').toFixed(1), avg(y, 'cbt').toFixed(1), (avg(y, 'payroll') / 10).toFixed(0)])]))
   console.log(`\n월드 ${seeds}개 × ${years}년 · 월드당 ${sec(res.reduce((s, r) => s + r.ms, 0) / res.length)} · 전체 ${sec(performance.now() - t0)}`)
 }
