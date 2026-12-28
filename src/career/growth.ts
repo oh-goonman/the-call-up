@@ -6,7 +6,7 @@ import { clampRating, generatePlayer, RATING_MAX, RATING_MIN } from './generate'
 import { overall } from './overall'
 import { minorContractOf } from './minor-contract'
 import { removeFromForty } from './roster'
-import { GROWTH_WEEKS, MINOR_AGE_CAP } from './rules'
+import { AGING, aiDev, GROWTH_WEEKS, MINOR_AGE_CAP } from './rules'
 import { clubKey, freshStatus, worldRng, type Rating, type World } from './world'
 import { clamp } from '../util'
 import { farewellPlayer } from './club-news'
@@ -15,19 +15,21 @@ export const TRAIN_EXP_PER_POINT = 200
 /** 훈련으로 느는 폭은 나이가 들수록 준다. 실제 MLB는 20대 후반이 정점이고 30대에 내려온다. */
 const trainScale = (age: number): number => (age <= 24 ? 1 : age <= 27 ? 0.8 : age <= 30 ? 0.55 : 0.3)
 
-/** 한 해의 나이 효과(능력치 점수). 30세 이상은 주력·체력·구속이 1.5배 빨리 줄어든다. */
+/** 한 해의 나이 효과(능력치 점수). 30세 이상은 주력·체력·구속이 1.5배 빨리 줄어든다.
+ *  30대 하락은 나이 든 선수가 메이저 자리를 너무 오래 지키지 않게(해마다 데뷔·서비스 연차 분포가 실제와 같게) 맞췄다 */
 export function ageDrift(age: number, r: Rating): number {
-  const base = age <= 21 ? 2.0 : age <= 24 ? 1.2 : age <= 27 ? 0.4 : age <= 30 ? -0.2 : age <= 33 ? -0.7 : -1.5
+  const base = age <= 21 ? 2.0 : age <= 24 ? 1.2 : age <= 27 ? 0.4 : age <= 30 ? AGING.late20s : age <= 33 ? AGING.early30s : AGING.mid30s
   return age >= 30 && (r === 'speed' || r === 'stamina' || r === 'velocity') ? base * 1.5 : base
 }
 
 /** 훈련 경험치와 나이 효과, 무작위를 쌓고 1점이 찰 때마다 능력치를 바꾼다. share는 이번에 지나간 한 해의 몫. 내 선수도 같은 규칙. */
 export function growPlayer(rng: Rng, world: World, id: string, share = 1): void {
   const p = world.players[id], st = world.status[id], prog = st.prog ??= {}
+  const dev = id === world.me.playerId ? 0 : aiDev(p.age) * share   // AI 선수는 경기 경험으로 큰다(내 선수는 훈련 경험치)
   const apply = <K extends string>(r: Record<K, number>): Record<K, number> =>
     Object.fromEntries((Object.keys(r) as K[]).map(k => {
       const key = k as Rating
-      const total = (prog[key] ?? 0) + (st.exp[key] ?? 0) / TRAIN_EXP_PER_POINT * trainScale(p.age) + ageDrift(p.age, key) * share + normal(rng, 0, Math.sqrt(share))
+      const total = (prog[key] ?? 0) + (st.exp[key] ?? 0) / TRAIN_EXP_PER_POINT * trainScale(p.age) + ageDrift(p.age, key) * share + dev + normal(rng, 0, Math.sqrt(share))
       const step = Math.trunc(total), next = clampRating(r[k] + step)
       // 상·하한에 닿은 방향으로는 더 쌓지 않는다. 세 자리로 줄이는 것은 저장 크기 때문
       const rest = (next >= RATING_MAX && total > step) || (next <= RATING_MIN && total < step) ? 0 : Math.round((total - step) * 1000) / 1000

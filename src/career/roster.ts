@@ -1,6 +1,6 @@
 import { merit, futureBonus, futureMerit } from './perf'
 import { minorContractOf } from './minor-contract'
-import { OPTION_ASSIGNMENTS_MAX, OPTION_RECALL_DAYS } from './rules'
+import { OPTION_ASSIGNMENTS_MAX, OPTION_RECALL_DAYS, youthBonus } from './rules'
 import { LEVELS, TEAMS } from '../data/teams'
 import { ACTIVE_SIZE, OPTION_CONSENT_SERVICE, VETERAN_DFA_PERF, ARB_MIN_SERVICE, IL_LONG_DAYS, IL_MIN_DAYS, OPTION_MINOR_DAYS, OPTION_YEARS, PITCHER_COUNT, ROSTER_FORTY, SERVICE_DAYS_PER_YEAR, SUPER_TWO_SHARE } from './rules'
 import { isPitcher, clubKey, clubOf, type PlayerStatus, type World } from './world'
@@ -203,7 +203,8 @@ export function bestMinor(world: World, teamId: string, pitcher: boolean, positi
       const club = world.clubs[clubKey(teamId, lv)]
       const cands = club.filter(id => isPitcher(world, id) === pitcher && (!pos || world.players[id].position === pos)
         && (id !== world.me.playerId || (includeMe && lv === 'AAA')) && !wait.has(id) && world.status[id].injury === null && (injuryReplacement || recallWait(world, id) === 0))
-      if (cands.length) return { id: cands.reduce((a, b) => (merit(world, b, 'MLB') > merit(world, a, 'MLB') ? b : a)), club }
+      const up = (id: string) => merit(world, id, 'MLB') + youthBonus(world.players[id].age)   // 젊은 유망주에게 기회를 더 준다
+      if (cands.length) return { id: cands.reduce((a, b) => (up(b) > up(a) ? b : a)), club }
     }
   }
   return null

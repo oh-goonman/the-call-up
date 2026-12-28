@@ -83,6 +83,14 @@ export const TRADE_DEADLINE = { month: 7, day: 31 }
 export const GM_INTERVAL_DAYS = 14
 export const GROWTH_WEEKS = 49                // 한 해에 성장이 도는 주 수(정규시즌+포스트시즌+비시즌 20주)
 export const GM_SWAP_MARGIN = 3
+/** 28~30·31~33·34세 이상의 한 해 나이 효과(능력치 점수, 모든 선수) */
+export const AGING = { late20s: -0.5, early30s: -1.2, mid30s: -2.0 }
+/** AI 선수(내 선수 제외)의 한 해 성장 몫(능력치 점수): 내 선수가 훈련으로 크는 만큼 AI는 경기 경험으로 큰다. 이게 없으면 마이너에서 메이저 자리를 이어받을 선수가 크지 않아 리그 실력이 해마다 떨어진다 */
+export const AI_DEV = { young: 0.3, youngAge: 24, mid: 0.15, midAge: 26 }
+export const aiDev = (age: number): number => (age <= AI_DEV.youngAge ? AI_DEV.young : age <= AI_DEV.midAge ? AI_DEV.mid : 0)
+/** AI 구단이 승격·대체 콜업·9월 확대 후보를 견줄 때 젊은 유망주에게 주는 가산점: age살보다 한 살 어릴 때마다 perYear */
+export const YOUTH_CALLUP = { age: 27, perYear: 1.0 }
+export const youthBonus = (age: number): number => Math.max(0, YOUTH_CALLUP.age - age) * YOUTH_CALLUP.perYear
 export const GM_DFA_MARGIN = 6
 export const CLAIM_MARGIN = 2
 export const TRADE_MARGIN = 1.5
