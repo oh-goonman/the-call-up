@@ -1,5 +1,5 @@
 import { dateOfDay } from '../../../src/career/schedule'
-import { expect, test } from 'vitest'
+import { expect, test, vi } from 'vitest'
 import { npcOf } from '../../../src/npc/state'
 import { newWorld, playedLog } from '../../support/career'
 import { clubKey, type World } from '../../../src/career/world'
@@ -14,6 +14,13 @@ import { TEAMS } from '../../../src/data/teams'
 import { ruleDecisions } from '../../../src/career/decisions'
 import { OPTION_MINOR_DAYS, OPTION_YEARS, SERVICE_DAYS_PER_YEAR } from '../../../src/career/rules'
 import { FRONT_MOVE } from '../../../src/career/front-move'
+
+// 시험 하나에서만 무작위 부상을 끈다(부상자 대체 콜업이 9월 확대 명단보다 먼저 내 선수를 올리지 않게)
+const injury = vi.hoisted(() => ({ off: false }))
+vi.mock('../../../src/career/status', async orig => {
+  const real = await orig<typeof import('../../../src/career/status')>()
+  return { ...real, rollInjury: (...a: Parameters<typeof real.rollInjury>) => (injury.off ? null : real.rollInjury(...a)) }
+})
 for (const p of Object.values(FRONT_MOVE)) Object.assign(p, { swap: 1, dfa: 1, games: 1, mlb: 1, idle: 1, promote: 0, patience: 0, protect: 0 }) // 프런트 성향과 무관한 시험
 
 const T = 'NYY'
@@ -421,7 +428,8 @@ test('9월 확장 로스터로 올라가면 마이너 계약이 메이저 계약
   star(w, w.me.playerId)
   w.status[w.me.playerId].contract = { salaryK: 50, yearsLeft: 6, minor: true }
   w.dayIndex = w.schedule.findIndex((_, d) => dateOfDay(d).month === 9)
-  const { events } = await stepDay(w, { kind: 'rest' }, ruleDecisions)
+  injury.off = true
+  const { events } = await stepDay(w, { kind: 'rest' }, ruleDecisions).finally(() => { injury.off = false })
   expect(events.some(e => e.text === '확장 로스터로 콜업됐습니다')).toBe(true)
   expect(w.status[w.me.playerId].contract!.minor).toBeFalsy()
 })
