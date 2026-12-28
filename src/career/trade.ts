@@ -23,7 +23,7 @@ import { requesters, rollRequests, REQ_EASE } from './trade-request'
 import { leaningsOf, rivalScore } from './leanings'
 import { raceOf } from './front-context'
 import { teamStrength } from './offers'
-import { rememberTeam, trackMoves } from './club-news'
+import { rememberTeam, trackMoves, welcomePlayer } from './club-news'
 
 const PARTNERS = 3
 const sameKind = (a: Player, b: Player) => (a.position === 'P') === (b.position === 'P') && (a.position === 'P' || a.position === b.position)
@@ -262,6 +262,7 @@ function moveByTrade(world: World, swapped: string, to: string, sweet?: Sweet): 
   const official = { text: `${teamDisplayName(from, 'MLB')} ↔ ${teamDisplayName(to, 'MLB')}: ${world.players[world.me.playerId].name} ↔ ${world.players[swapped].name}${extra}`, refs: refsOf(world, [swapped]) }
   world.me.pendingConsent = null; world.me.pendingOffer = null
   retarget(world)
+  welcomePlayer(world, world.me.playerId, '트레이드')   // 새 구단의 환영 기사
   return official
 }
 

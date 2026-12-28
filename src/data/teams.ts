@@ -85,6 +85,14 @@ export const INTL_NATIONALITY_WEIGHTS: Partial<Record<Nationality, number>> = {
 /** 새 게임에서 고를 수 있는 국적. 나머지는 NPC 선수에게만 있다 */
 export const CREATABLE_NATIONS: Nationality[] = ['USA', 'CAN', 'PUR', 'DOM', 'VEN', 'JPN', 'KOR', 'CUB', 'TPE', 'MEX']
 
+/** 나라의 ISO 두 글자 코드(소문자). 국기 그림 주소와 국기 이모지에 쓴다 */
+export const FLAG_CODE: Record<Nationality, string> = {
+  USA: 'us', DOM: 'do', VEN: 've', CUB: 'cu', MEX: 'mx', PUR: 'pr', CAN: 'ca', PAN: 'pa', COL: 'co', KOR: 'kr', JPN: 'jp', TPE: 'tw',
+  NED: 'nl', ITA: 'it', ISR: 'il', GBR: 'gb', CZE: 'cz', AUS: 'au', BRA: 'br', NCA: 'ni', ESP: 'es', CHN: 'cn',
+}
+/** 국기 이모지(두 글자 코드를 지역 표시 문자 둘로) */
+export const flagEmoji = (nation: Nationality): string => [...FLAG_CODE[nation].toUpperCase()].map(c => String.fromCodePoint(0x1f1e6 + c.charCodeAt(0) - 65)).join('')
+
 export const NATIONALITY_KO: Record<Nationality, string> = {
   USA: '미국', DOM: '도미니카공화국', VEN: '베네수엘라', CUB: '쿠바', MEX: '멕시코', PUR: '푸에르토리코',
   CAN: '캐나다', PAN: '파나마', COL: '콜롬비아', KOR: '대한민국', JPN: '일본', TPE: '대만',

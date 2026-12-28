@@ -1,3 +1,4 @@
+import { resignPlayer, welcomePlayer } from './club-news'
 import { futureMerit as merit } from './perf'
 import { renewMinorContract } from './minor-contract'
 import { MINOR_LEVEL_SALARY_K } from './rules'
@@ -164,7 +165,7 @@ function weakestHitter(world: World, club: string, skip: Set<string>): string | 
 export function signWith(world: World, teamId: string): void {
   const talk = world.me.talks.find(t => t.kind === 'fa' && t.teamId === teamId)
   if (!talk || (talk.state !== 'open' && talk.state !== 'final') || !isFreeAgent(world)) throw new Error(`계약할 제시가 없습니다: ${teamId}`)
-  const me = world.me, id = me.playerId, minor = !!talk.terms.minor
+  const me = world.me, id = me.playerId, minor = !!talk.terms.minor, from = me.teamId
   // 마이너 계약: 40인에서 빠져 AAA에서 새 팀 AAA 선수와 맞바꾼다
   if (minor) {
     removeFromForty(world, me.teamId, id)
@@ -187,6 +188,7 @@ export function signWith(world: World, teamId: string): void {
   me.talks = me.talks.filter(t => t.kind !== 'fa' || t === talk)
   sign(world, talk, talk.terms, 'FA 계약')
   if (minor) { world.status[id].contract!.minor = true; renewMinorContract(world, id, talk.terms.years) }
+  if (me.teamId !== from) welcomePlayer(world, id, 'FA'); else if (!minor) resignPlayer(world, id)   // 구단 기사
   // 소속팀 없이 만든 아침 일정은 버리고 새 팀 기준으로 다시 만든다
   if (world.phase !== 'offseason' && world.agenda?.stage === 'morning') delete world.agenda
 }

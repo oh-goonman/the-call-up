@@ -66,6 +66,7 @@ export function runRule5(world: World): { id: string; from: string; to: string }
         me.teamId = to; me.level = 'MLB'; me.teamSince = world.year + 1
         me.pendingTrade = me.pendingConsent = me.pendingOffer = null
         retarget(world)
+        welcomePlayer(world, id, '룰5')
       }
       // 내가 얽힌 지명은 호출하는 쪽(noteRule5)이 알린다
       if (id !== me.playerId && from !== me.teamId && to !== me.teamId) addNews(world, `룰5 지명: ${teamDisplayName(from, 'MLB')} → ${teamDisplayName(to,

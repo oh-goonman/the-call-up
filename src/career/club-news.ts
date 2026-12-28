@@ -1,4 +1,4 @@
-import { NATIONALITY_KO, teamDisplayName } from '../data/teams'
+import { flagEmoji, NATIONALITY_KO, teamDisplayName } from '../data/teams'
 import { refsOf, total } from './news'
 import { overall } from './overall'
 import { posKo } from './rules'
@@ -6,7 +6,7 @@ import { addNews, clubKey, type NewsItem, type World } from './world'
 
 /**
  * 내 구단의 환영·작별 기사(소식함 구단 탭). 구단 공식 계정이 쓰는 짧은 선언문이다: 제목 한 줄(영어 라벨과 이모지)과 본문 두 줄.
- * 선수 기사는 내 구단 40인 기준이고(신인 영입·포스팅 영입·대표팀 차출은 40인 밖 선수도 쓴다) 내 선수 본인은 쓰지 않는다. 명단 기사(개막·AFL·포스트시즌)는 내 선수도 명단에 넣는다.
+ * 선수 기사는 내 구단 40인 기준이고(신인 영입·포스팅 영입·대표팀 차출은 40인 밖 선수도 쓴다) 내 선수 본인도 쓴다.
  * 방출·감독 경질·포스트시즌 탈락은 기사로 쓰지 않는다.
  * 문장에는 게임 안에 이미 있는 값(이름, 구단, 경로)만 넣는다.
  */
@@ -38,7 +38,7 @@ export function rememberTeam(world: World, id: string, teamId: string | undefine
 
 export type Route = 'FA' | '트레이드' | '웨이버' | '룰5' | '포스팅'
 
-const mine = (world: World, id: string): boolean => id !== world.me.playerId && !!world.players[id]
+const mine = (world: World, id: string): boolean => !!world.players[id]   // 내 선수 본인도 쓴다
 const teamOfPlayer = (world: World, id: string): string | undefined => {
   for (const [k, ids] of Object.entries(world.clubs)) if (ids.includes(id)) return k.slice(0, k.indexOf(':'))
   return undefined
@@ -75,7 +75,7 @@ export function resignPlayer(world: World, id: string): void {
   post(world, `Re-sign ✨ ${name}`, [`${name} 선수가 ${t}${wa(t)}의 동행을 이어갑니다!${terms}`, '우리의 이야기는 계속됩니다.'], [id])
 }
 
-/** 내 구단의 그해 드래프트 지명 전원(전체 순번 순). 내 선수는 뺀다 */
+/** 내 구단의 그해 드래프트 지명 전원(전체 순번 순). */
 export function welcomeDraft(world: World, picks: { id: string; pick: number }[]): void {
   const list = picks.filter(p => mine(world, p.id)).sort((a, b) => a.pick - b.pick)
   if (!list.length) return
@@ -113,7 +113,7 @@ export function awardPlayer(world: World, id: string, award: string, extra: Part
 export function nationalPlayer(world: World, id: string, tournament: string): void {
   if (!mine(world, id)) return
   const p = world.players[id]
-  post(world, `Run for your Nation 🌎 ${p.name}`, [`${p.name} 선수가 ${tournament} ${NATIONALITY_KO[p.nationality]} 대표팀에 발탁되었습니다!`, '더 큰 무대에서의 활약을 응원해주세요!'], [id])
+  post(world, `Run for your Nation 🌎 ${p.name}`, [`${p.name} 선수가 ${tournament} ${NATIONALITY_KO[p.nationality]} ${flagEmoji(p.nationality)} 대표팀에 발탁되었습니다!`, '더 큰 무대에서의 활약을 응원해주세요!'], [id])
 }
 
 /** 개막 26인 */
@@ -163,13 +163,16 @@ export function thanksCoach(world: World, name: string): void {
 
 /**
  * 선수들이 팀을 옮기는 동작(fn)을 감싸, 내 구단으로 들어오면 환영, 40인에서 나가면 감사 기사를 쓴다.
- * 내 선수 본인이 걸린 이동으로 내 구단이 바뀌면 쓰지 않는다.
+ * 내 선수 본인이 옮겨 내 구단이 바뀌면 새 구단의 환영 기사만 쓴다.
  */
 export function trackMoves<T>(world: World, ids: (string | null | undefined)[], route: Route, fn: () => T): T {
   const me = world.me.teamId
   const before = ids.filter((x): x is string => !!x).map(id => ({ id, team: teamOfPlayer(world, id), was40: world.forty[me].includes(id) }))
   const out = fn()
-  if (world.me.teamId !== me) return out
+  if (world.me.teamId !== me) {
+    if (ids.includes(world.me.playerId)) welcomePlayer(world, world.me.playerId, route)
+    return out
+  }
   for (const b of before) {
     const now = teamOfPlayer(world, b.id)
     if (b.team === me && now && now !== me && b.was40) thanksPlayer(world, b.id, route, now)
