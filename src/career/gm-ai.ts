@@ -46,7 +46,8 @@ export function runGmCheck(world: World): { promoted: string[]; demoted: string[
       if (n >= GM_SWAPS) break
       const pos = world.players[m].position
       const c = bestAaa(id => (pos === 'P' ? isPitcher(world, id) : world.players[id].position === pos))
-      if (!c || up(c) < ov(m) + swap) continue
+      // 메이저에 있는 젊은 선수도 같은 나이 가산점을 받는다: 한쪽에만 주면 새로 올라온 유망주가 금세 다른 유망주에게 밀려 정착하지 못한다
+      if (!c || up(c) < ov(m) + youthBonus(world.players[m].age) + swap) continue
       if (aaClub.includes(c) && !liftToAaa(world, t.id, c)) continue
       const st = world.status[m]
       if (st.rule5) {

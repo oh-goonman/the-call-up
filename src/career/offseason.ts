@@ -38,7 +38,7 @@ import { buildSideFrom, rotationOf } from './lineup'
 import { myPenRole } from './pen'
 import { moveOf } from './front-move'
 import { CORE_SLOTS, EXTRA_SLOTS, HITTER_SLOTS, INFIELD, OUTFIELD, MIN_SALARY_K, MOVE_MIN_GAMES, IDLE_DEMOTE, PEN, PITCHER_COUNT, PROMOTE_MIN_GAMES, MLB_PROMOTE_MARGIN, AFL, INTL,
-  OFFSEASON, TRADE_OPEN_WEEK, TRADES_PER_CHECK, UNPLAYED_TRADE_P, SAME_YEAR_TRADE_P, TALK } from './rules'
+  OFFSEASON, TRADE_OPEN_WEEK, TRADES_PER_CHECK, UNPLAYED_TRADE_P, SAME_YEAR_TRADE_P, TALK, youthBonus } from './rules'
 import { ruleNews, ruleOf } from './env'
 import { buildSchedule } from './schedule'
 import { campRoster, finishCampWeek, majorRival, openCamp } from './spring'
@@ -569,7 +569,8 @@ function openingDay(world: World, note: Note, events: CareerEvent[]): void {
     const pool = [...new Set([...club('MLB'), ...world.forty[t.id], ...(t.id === mine ? camp : club('AAA'))])]
       .filter(x => world.players[x] && world.status[x].il === null && LEVELS.some(l => club(l).includes(x)))
     const all = LEVELS.flatMap(club)
-    const value = new Map(all.map(x => [x, t.id === mine ? campValue(world, x) : merit(world, x, 'MLB') + rng.next() * 8 - 4]))
+    // AI 구단도 젊은 선수에게 나이 가산점을 준다(시즌 중 승격과 같게): 봄 경쟁에서 쉽게 밀려나지 않고 자리를 잡는다
+    const value = new Map(all.map(x => [x, t.id === mine ? campValue(world, x) : merit(world, x, 'MLB') + youthBonus(world.players[x].age) + rng.next() * 8 - 4]))
     const frozen = (x: string) => x === id && !!away
     const picked = pickActive(world, pool.filter(x => !frozen(x) || club('MLB').includes(x)), x => value.get(x)!,
       x => frozen(x) || !!world.status[x].rule5 || !!world.status[x].contract?.noDemotion || (mayRefuse(world.status[x]) && !badlyPlaying(world, x)))
