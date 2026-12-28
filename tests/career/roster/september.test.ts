@@ -1,4 +1,4 @@
-import { expect, test } from 'vitest'
+import { expect, test, vi } from 'vitest'
 import { stepDay } from '../../../src/career/career'
 import { ruleDecisions } from '../../../src/career/decisions'
 import { SEPTEMBER } from '../../../src/career/rules'
@@ -6,6 +6,9 @@ import { expandRosters, rosterProblems, shrinkRosters } from '../../../src/caree
 import { clubKey, type World } from '../../../src/career/world'
 import { LEVELS, TEAMS } from '../../../src/data/teams'
 import { newWorld } from '../../support/career'
+
+// 무작위 부상을 끈다: 그날 메이저 선수가 다치면 부상자 대체 콜업이 9월 확대 명단보다 먼저 내 선수를 올려 확대 명단을 볼 수 없다(부상은 시험마다 직접 지정한다)
+vi.mock('../../../src/career/status', async orig => ({ ...(await orig<typeof import('../../../src/career/status')>()), rollInjury: () => null }))
 
 const active = (w: World, t: string) => w.clubs[clubKey(t, 'MLB')].filter(id => w.status[id].il === null)
 /** 내 선수를 AAA의 최고 야수로 만든다(자리는 맞바꿔 26명을 지킨다) */

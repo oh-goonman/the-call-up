@@ -448,10 +448,15 @@ export function buildLeague(input: { seed: number; me: MyPlayerInput }) {
   return { rng, players, status, clubs, standings, level, randomTeam, me }
 }
 
-/** 처음 만든 메이저 선수의 서비스 일수(나이로 추정). 변동은 hashSeed(시드, id)라 rng 흐름을 쓰지 않아 입단 제안의 경쟁 강도도 같은 값을 쓴다 */
+/** 나이별 메이저 경력 연차의 평균(실제 2024·2025 시즌에 150타석 또는 20이닝 이상 뛴 선수의 이전 메이저 시즌 수, Lahman 데이터베이스). 37세 넘으면 한 해에 0.9년씩 */
+const SERVICE_BY_AGE: Record<number, number> = { 21: 0.2, 22: 0.45, 23: 0.6, 24: 0.85, 25: 1.2, 26: 1.6, 27: 2.1, 28: 2.85, 29: 3.4, 30: 4.65, 31: 5.6, 32: 6.15, 33: 7.4, 34: 7.7, 35: 8.75, 36: 10, 37: 10.15 }
+const serviceMean = (age: number): number => age <= 21 ? SERVICE_BY_AGE[21] : age >= 37 ? SERVICE_BY_AGE[37] + 0.9 * (age - 37) : SERVICE_BY_AGE[age]
+
+/** 처음 만든 메이저 선수의 서비스 일수. 나이별 실제 평균의 0.4~1.6배로 퍼뜨려 같은 나이에도 일찍 자리 잡은 선수와 늦게 올라온 선수가 섞인다
+ *  (실제 메이저 0~2년 43%·3~5년 27%·6년 이상 30%). 변동은 hashSeed(시드, id)라 rng 흐름을 쓰지 않아 입단 제안의 경쟁 강도도 같은 값을 쓴다 */
 export function initialMlbDays(seed: number, id: string, age: number): number {
   const u = createRng(hashSeed(seed, 'service', id)).next()
-  return Math.min(15 * SERVICE_DAYS_PER_YEAR, Math.max(0, Math.round((age - 23 + u - 0.5) * SERVICE_DAYS_PER_YEAR)))
+  return Math.min(15 * SERVICE_DAYS_PER_YEAR, Math.max(0, Math.round(serviceMean(age) * (0.4 + 1.2 * u) * SERVICE_DAYS_PER_YEAR)))
 }
 /** 처음 40인 선수의 잔여 계약 연수. 서비스 연차에 따른다 */
 export function initialYearsLeft(seed: number, id: string, mlbDays: number): number {
