@@ -107,11 +107,11 @@ export const AI_CONTRACT_MAX_YEARS = 7
 export const ARB_MIN_SERVICE = 3
 export const SUPER_TWO_SHARE = 0.22 // 서비스 2년차 중 상위 비율은 한 해 일찍 연봉 조정
 export const FA_SERVICE_YEARS = 6
-export const ARB_FACTOR = [0.4, 0.6, 0.8]
+export const ARB_FACTOR = [0.25, 0.4, 0.6]   // 조정 1·2·3년차 연봉 = 시장 가치 × 이 값(조정 선수 1인당 평균 약 500만 달러)
 export const ARB_MAX_K = 32_000      // 실제 조정 최고액(2026 스쿠발 3,200만 달러)
 export const MARKET_CAP_K = 60_000   // 실제 연평균 최고액 수준(2026 터커 6,000만 달러)
 export const MARKET_BASE_OVERALL = 48
-export const MARKET_K = 415   // 능력치 70은 약 5,100만. 선발 자리 가치(STARTER_VALUE)를 더해도 리그 전체 시장 가치 합이 그대로이게 맞췄다
+export const MARKET_K = 380   // 능력치 70은 약 4,650만. 여러 해 진행해도 구단 연봉 총액이 예산 안팎에 머물고 사치세 구단이 6~9곳이게 맞췄다(npm run lab -- nations)
 export const MARKET_EXP = 1.55
 export const UTILITY_BONUS = 2
 export const AGE_DECLINE_START = 32
