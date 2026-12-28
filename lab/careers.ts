@@ -18,7 +18,7 @@ type Count = { n: number; mlb: number; minor: number; fa: number; gone: number }
 export type CareersTask = { kind: 'careers'; seed: number; years: number }
 export type CareersResult = {
   byAge: Record<string, Count>; bySvc: Record<string, Count>; accrual: { n: number; years: number; full: number }
-  debut: { n: number; next: number; second: number }; down: Record<string, number>; up: Record<string, number>; veterans: { n: number; startMlb: number; startMinor: number; later: number }
+  debut: { n: number; next: number; second: number }; down: Record<string, number>; up: Record<string, number>; used: number[]; gain: Record<string, number[]>; veterans: { n: number; startMlb: number; startMinor: number; later: number }
 }
 
 const AGE = (a: number) => (a <= 26 ? '26세 이하' : a <= 29 ? '27~29세' : a <= 32 ? '30~32세' : '33세 이상')
@@ -52,18 +52,26 @@ export async function careersTask(t: CareersTask): Promise<CareersResult> {
     }
   }
   const svcNow = () => new Map(Object.keys(w.status).map(id => [id, w.status[id].mlbDays]))
+  const used: number[] = []   // 해마다 구단이 메이저에서 쓴 선수 수(정규시즌 중 한 번이라도 메이저 명단)
+  // 한 해에 쌓은 서비스(0 초과)의 분포: 개막 메이저였던 선수(opening)와 아니었던 선수(callup) [0.25년 이하, 0.25~0.75, 0.75 넘음]
+  const gain: Record<string, number[]> = { opening: [0, 0, 0], callup: [0, 0, 0] }
   for (let y = 0; y < t.years; y++) {
+    const seen = new Map(TEAMS.map(x => [x.id, new Set(w.clubs[clubKey(x.id, 'MLB')])])), openMlb = new Set(TEAMS.flatMap(x => w.clubs[clubKey(x.id, 'MLB')])), svc0 = svcNow()
     for (let d = 0; w.phase !== 'offseason' && d < 700; d++) {
+      if (w.phase === 'season') for (const x of TEAMS) for (const id of w.clubs[clubKey(x.id, 'MLB')]) seen.get(x.id)!.add(id)
       const before = mlbOf(), il = ilOf(), svc = svcNow(), exp = !!w.expanded, season = w.phase === 'season'
       await stepDay(w, { kind: 'rest' }, ruleDecisions, { fast: true })
       if (season) compare(before, il, svc, exp, false)
     }
+    used.push([...seen.values()].reduce((s, x) => s + x.size, 0) / TEAMS.length)
+    for (const [id, d0] of svc0) { const now = w.status[id]?.mlbDays; if (now === undefined || now <= d0) continue
+      const g = (now - d0) / SERVICE_DAYS_PER_YEAR, b = gain[openMlb.has(id) ? 'opening' : 'callup']; b[g <= 0.25 ? 0 : g <= 0.75 ? 1 : 2]++ }
     const before = mlbOf(), il = ilOf(), svc = svcNow()
     for (let i = 0; i < 21 && w.phase === 'offseason'; i++) await nextWeek(w, ruleDecisions)
     compare(before, il, svc, false, true)
     snaps.push(snap(w))
   }
-  const r: CareersResult = { byAge: {}, bySvc: {}, accrual: { n: 0, years: 0, full: 0 }, debut: { n: 0, next: 0, second: 0 }, down, up, veterans: { n: 0, startMlb: 0, startMinor: 0, later: 0 } }
+  const r: CareersResult = { byAge: {}, bySvc: {}, accrual: { n: 0, years: 0, full: 0 }, debut: { n: 0, next: 0, second: 0 }, down, up, used, gain, veterans: { n: 0, startMlb: 0, startMinor: 0, later: 0 } }
   for (let y = 0; y + 1 < snaps.length; y++) {
     const a = snaps[y], b = snaps[y + 1]
     for (const [id, s] of a) {
@@ -114,6 +122,9 @@ export async function runCareers(o: Opts, pool: Pool): Promise<void> {
     const tot = Object.values(m).reduce((a, b) => a + b, 0)
     console.log(`${title} ${(tot / TEAMS.length / seeds / years).toFixed(1)}명/구단·해: ` + Object.entries(m).sort((a, b) => b[1] - a[1]).map(([key, n]) => `${key} ${pct(n, tot)}`).join(', '))
   }
+  console.log(`구단이 한 시즌에 메이저에서 쓴 선수(해마다): ${Array.from({ length: years }, (_, y) => (res.reduce((s, r) => s + r.used[y], 0) / res.length).toFixed(1)).join(' / ')} (실제 약 55명)`)
+  for (const k of ['opening', 'callup'] as const) { const b = [0, 1, 2].map(i => res.reduce((s, r) => s + r.gain[k][i], 0)), n = b[0] + b[1] + b[2]
+    console.log(`한 해 서비스를 쌓은 선수 중 ${k === 'opening' ? '개막 메이저였던' : '개막 메이저가 아니었던'} 선수 ${(n / TEAMS.length / seeds / years).toFixed(1)}명/구단·해: 0.25년 이하 ${pct(b[0], n)}, 0.25~0.75년 ${pct(b[1], n)}, 0.75년 넘음 ${pct(b[2], n)}`) }
   paths('down', '서비스 3년 미만 선수가 시즌 중·비시즌에 메이저를 떠난 경로')
   paths('up', '데뷔 경로')
   const v = sum('veterans', 'n')
