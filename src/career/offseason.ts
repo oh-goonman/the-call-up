@@ -62,7 +62,7 @@ import { myPlayer, addNews, stamp, type CareerEnd, clubKey, freshStatus, worldRn
 import { trackTenure } from './leanings'
 import { denyRequests } from './trade-request'
 import { seasonLean } from './lean-season'
-import { thanksCoach, welcomeCoach } from './club-news'
+import { openingRoster, thanksCoach, welcomeCoach, welcomeIntl } from './club-news'
 
 
 /** 내 선수를 같은 구단의 다른 레벨로 옮긴다. 목표 레벨에서 같은 종류 중 overall이 가장 낮은 선수와 자리를 맞바꾼다. */
@@ -525,7 +525,8 @@ async function weekWinter(world: World, decisions: Decisions, note: Note, events
   }
   market(world, week)
   returnUnsignedPosted(world)
-  const signed = runIntlSigning(world).filter(x => x.teamId === world.me.teamId).length
+  const intl = runIntlSigning(world).filter(x => x.teamId === world.me.teamId), signed = intl.length
+  welcomeIntl(world, intl.map(x => x.id))
   note('news', `국제 계약: ${teamDisplayName(world.me.teamId, 'MLB')}가 신인 ${signed}명과 계약했습니다`); tagTransfer(world, '국제 계약'); notMine(events) // 구단 이름은 모두 모음으로 끝난다
   if (offerExtension(world)) note('offer', '구단이 연장 계약을 제안했습니다')
   if (isFreeAgent(world)) {
@@ -577,6 +578,7 @@ function openingDay(world: World, note: Note, events: CareerEvent[]): void {
   const org = world.me.teamId // 웨이버로 팀이 바뀔 수 있다
   if (org !== mine) { rebalanceOrg(world, mine, { mlb: world.clubs[clubKey(mine, 'MLB')].filter(x => world.status[x].il === null) }); return }
   const mlb = world.clubs[clubKey(org, 'MLB')].filter(x => world.status[x].il === null)
+  openingRoster(world, mlb)
   if (away || mlb.includes(id)) rebalanceOrg(world, org, { mlb, myLevel: world.me.level })
   else {
     // 먼저 평가대로 앉혀 보고, 내 선수는 지금에서 한 단계까지만 옮긴다

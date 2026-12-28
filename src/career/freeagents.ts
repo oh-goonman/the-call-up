@@ -115,9 +115,11 @@ export function signFreeAgent(world: World, teamId: string, faId: string, contra
   // 내 구단과의 계약이 끝나 FA로 나갔던 선수가 다른 구단과 계약하면 감사, 내 구단으로 돌아오면 환영
   const exited = sf.faExit && sf.faFrom === world.me.teamId
   delete sf.faExit
-  if (contract && !contract.minor) { if (teamId === world.me.teamId) welcomePlayer(world, faId, 'FA'); else if (exited) thanksPlayer(world, faId, 'FA', teamId) }
+  const posted = sf.posted === world.year
+  if (contract && posted && teamId === world.me.teamId) welcomePlayer(world, faId, '포스팅')   // 포스팅 영입은 마이너 계약이어도 쓴다
+  else if (contract && !contract.minor) { if (teamId === world.me.teamId) welcomePlayer(world, faId, 'FA'); else if (exited) thanksPlayer(world, faId, 'FA', teamId) }
   if (contract) { // 마이너 흡수는 소식도 보상도 없다
-    const kind = sf.posted === world.year ? '포스팅 계약' : 'FA 계약'   // 올겨울 해외에서 공시된 선수
+    const kind = posted ? '포스팅 계약' : 'FA 계약'   // 올겨울 해외에서 공시된 선수
     addNews(world, `${kind}: ${teamDisplayName(teamId, 'MLB')} — ${world.players[faId].name} (${dealText(contract.yearsLeft, contract)})`, 'transfer', false,
       { tag: kind, refs: refsOf(world, [faId]) })
     settleQo(world, faId, teamId, contract.salaryK * contract.yearsLeft)

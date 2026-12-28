@@ -1,3 +1,4 @@
+import { postseasonRoster } from './club-news'
 import { teamDisplayName } from '../data/teams'
 import { canPlayAt } from '../sim/game'
 import type { Position } from '../sim/types'
@@ -52,6 +53,7 @@ export function setPostRosters(world: World): CareerEvent[] {
     if (out.includes(me.playerId)) me.level = 'AAA'
     if (me.role && me.role.teamId === team) me.role.level = me.level
     if (team !== me.teamId) continue
+    postseasonRoster(world, roster, ROUND_KO[round])
     const name = (id: string) => world.players[id].name
     const change = [joined.length ? `합류: ${joined.map(name).join(', ')}` : '', out.length ? `제외: ${out.map(name).join(', ')}` : ''].filter(Boolean).join(' · ')
     events.push({ kind: 'news', from: 'front', title: `${ROUND_KO[round]} 명단 발표`, roster: rosterLines(world, roster),

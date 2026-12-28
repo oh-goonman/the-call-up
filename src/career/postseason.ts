@@ -6,6 +6,7 @@ import { leagueField, mlbRecord } from './standings'
 import { addNews, type World } from './world'
 import { leanEventTeam } from './leanings'
 import { crownChampion } from './lean-season'
+import { seriesWon } from './club-news'
 
 export type Round = 'WC' | 'DS' | 'CS' | 'WS'
 type League = 'AL' | 'NL'
@@ -17,6 +18,7 @@ export type Series = {
 export type PostseasonState = { seeds: Record<League, string[]>; round: Round | 'done'; series: Series[]; champion: string | null; eliminated: string[] }
 
 const NEED: Record<Round, number> = { WC: 2, DS: 3, CS: 4, WS: 4 }
+const NEXT: Record<Round, Round | null> = { WC: 'DS', DS: 'CS', CS: 'WS', WS: null }
 export const ROUND_KO = { WC: '와일드카드', DS: '디비전시리즈', CS: '챔피언십시리즈', WS: '월드시리즈', done: '종료' } as const
 const HOME_PATTERN: Record<number, string> = { 1: 'H', 3: 'HHH', 5: 'HHLLH', 7: 'HHLLLHH' } // H = 높은 시드 홈
 
@@ -102,6 +104,7 @@ export function playPostseasonDay(world: World, o: { call?: ManagerCall; mySide?
     if (s.wins.high === s.need || s.wins.low === s.need) {
       s.winner = highWon ? s.high : s.low
       st.eliminated.push(highWon ? s.low! : s.high)
+      if (s.winner === world.me.teamId) seriesWon(world, highWon ? s.low! : s.high, NEXT[s.round] ? ROUND_KO[NEXT[s.round]!] : null)
     } else if (seriesGame(s).home !== g.home) s.rest = 1 // 다음 경기 구장으로 이동
   }
   endOfDay(world, played)

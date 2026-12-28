@@ -139,7 +139,8 @@ export function moveNews(world: World, kind: CareerEvent['kind'], text: string):
   return `${world.players[playerId].name}, ${level === 'MLB' ? '메이저리그' : LEVEL_NAME_KO[level]}로 ${kind === 'promotion' ? '승격' : '강등'}${why}`
 }
 
-const total = (k: number): string => { const m = Math.round(k / 10); return m >= 10000 ? `${+(m / 10000).toFixed(1)}억 달러` : `${m}만 달러` }
+/** 금액(천 달러) → '150만 달러', '1.2억 달러' */
+export const total = (k: number): string => { const m = Math.round(k / 10); return m >= 10000 ? `${+(m / 10000).toFixed(1)}억 달러` : `${m}만 달러` }
 const CLAUSE_KO: [(c: Clauses) => unknown, (c: Clauses) => string][] = [
   [c => c.optOutAfter || (c as Contract).optOutAt !== undefined, () => '옵트아웃'],
   [c => c.noTrade, () => '트레이드 거부권'],

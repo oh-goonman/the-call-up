@@ -8,6 +8,7 @@ import { freshStatus, worldRng, type World } from '../world'
 import type { Position } from '../../sim/types'
 
 export type Tournament = 'wbc' | 'premier12'
+export const TOURNAMENT_KO: Record<Tournament, string> = { wbc: 'WBC', premier12: '프리미어12' }
 
 /** 지금 비시즌 주에 열려야 하는 대회. 이미 만든 대회는 다시 열지 않는다 */
 export function dueTournament(world: World): Tournament | null {

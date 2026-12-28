@@ -8,6 +8,7 @@ import { mySpot, type MyGameReport } from './day'
 import { eligiblePositions, isUtility } from './generate'
 import { buildSideFrom } from './lineup'
 import { fromRole, ownerMap, playerLabel, postByClub, refsOf, type Entry } from './news'
+import { allStarPlayer, awardPlayer } from './club-news'
 import { addPopularity } from './style'
 import { overall } from './overall'
 import { INFIELD, posKo } from './rules'
@@ -108,6 +109,7 @@ export function announceAllStars(world: World): void {
     text: `${lg} ${starGroup(world.players[id].position)}: ${playerLabel(world, id)}`,
   })))
   postByClub(world, '올스타전 선정 명단', entries)
+  for (const id of [...s.AL, ...s.NL]) if (owner.get(id) === world.me.teamId) allStarPlayer(world, id)
   if (s.AL.concat(s.NL).includes(world.me.playerId)) addNews(world, joinText('올스타에 선정됐습니다.', allStarReason(world)), undefined, true, { ...fromRole(world, 'manager'), bio: '올스타 선정' })
 }
 
@@ -232,6 +234,7 @@ export function announceAwards(world: World, week: number): void {
       for (const r of results!) for (const { id, pos, line } of winners(world, owner, r, cat)) {
         lines.push(`${r.league}${pos ? ` ${pos}` : ''}: ${line}`); ids.push(id)
         if (cat === 'mvp' || cat === 'cyYoung' || cat === 'roy' || cat === 'reliever') leanEvent(world, id, 'title')   // 개인 주요 타이틀
+        if (owner.get(id) === world.me.teamId) awardPlayer(world, id, `${r.league} ${AWARD_KO[cat]}${pos ? `(${pos})` : ''}`, { weekday })
         if (id === me) addNews(world, `${world.year}년 ${r.league} ${AWARD_KO[cat]}${pos ? `(${pos})` : ''}을(를) 수상했습니다`, 'mine', true,
           { weekday, ...fromRole(world, 'front'), bio: `${r.league} ${AWARD_KO[cat]}${pos ? `(${pos})` : ''} 수상`, ceremony: true })
       }

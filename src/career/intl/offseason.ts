@@ -3,10 +3,10 @@ import type { CareerEvent } from '../events'
 import { INTL } from '../rules'
 import { addPopularity } from '../style'
 import { addNews, type World } from '../world'
-import type { Tournament } from './roster'
 import { endTournament, intlResult, intlSideIds, myNation, playIntlDay } from './tournament'
 
-export const TOURNAMENT_KO: Record<Tournament, string> = { wbc: 'WBC', premier12: '프리미어12' }
+export { TOURNAMENT_KO } from './roster'
+import { TOURNAMENT_KO } from './roster'
 
 const OUT_KO = { semi: '4강', quarter: '8강', group: '조별 리그' } as const
 

@@ -10,6 +10,7 @@ import { minorPerformance } from './perf'
 import { AFL, GAME_SKILL_CAP, GAME_SKILL_GAIN, INTL, RULE5_YEARS_OLD, SERVICE_DAYS_PER_YEAR } from './rules'
 import { addPopularity } from './style'
 import { gainPosSkill } from './training'
+import { aflRoster } from './club-news'
 import { addNews, clubKey, emptyStat, offForty, worldRng, type StatLine, type World } from './world'
 import { playTournamentDay } from './tournament-day'
 
@@ -78,6 +79,7 @@ export function createAfl(world: World, picks = selectAfl(world)): AflState {
   const rosters = orgs.map(o => o.flatMap(t => picks[t]))
   for (const id of rosters.flat()) Object.assign(world.status[id], { fatigue: 0, availableFromDay: -99, lastStartDay: -99, lastPitchDay: -99 })
   world.aflDone = world.year
+  aflRoster(world, picks[world.me.teamId] ?? [])
   return (world.afl = { year: world.year, day: 0, stage: 'invite', orgs, rosters, mine: rosters.findIndex(r => r.includes(world.me.playerId)), games: schedule(), champion: null, stat: emptyStat() })
 }
 

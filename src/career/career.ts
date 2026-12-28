@@ -7,6 +7,7 @@ import type { Player, Position } from '../sim/types'
 import type { Weather } from '../sim/weather'
 import { defaultChoice, offerMinorOptout } from './choices'
 import { announceAllStars, announceAwards, computeAwards, playAllStarGame } from './awards'
+import { welcomeDraft } from './club-news'
 import { adjustTrust, remember } from '../npc/state'
 import { lines, type Decisions } from './decisions'
 import { finishMinorPost, playFirst, playSecond, trainingHurt, type Midday, type DayReport, type MyGameReport } from './day'
@@ -213,6 +214,7 @@ export function seasonDayStart(world: World, note: Note, events: CareerEvent[]):
     const told = (label: string, p: (typeof picks)[number] | undefined) => { if (p) { note('news', `${label}: ${teamDisplayName(p.teamId, 'MLB')}, ${world.players[p.id].name} 지명`); notMine(events) } }
     told('드래프트 전체 1순위', picks[0])
     told(`드래프트 ${teamDisplayName(me.teamId, 'MLB')} 1라운드`, picks.find(p => p.teamId === me.teamId))
+    welcomeDraft(world, picks.filter(p => p.teamId === me.teamId))
   }
   if (kind === 'allstar') { allStar = playAllStarGame(world).mine; halfTime = true }
   return { halfTime, allStar }

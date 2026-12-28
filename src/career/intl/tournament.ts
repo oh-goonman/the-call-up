@@ -1,3 +1,5 @@
+import { nationalPlayer } from '../club-news'
+import { ownerMap } from '../news'
 import type { Nationality } from '../../data/teams'
 import { finalPark, hostsOf, poolPark, type EventPark, type Host } from '../../data/event-parks'
 import { type MyGameReport } from '../day'
@@ -6,7 +8,7 @@ import { onRecovery } from '../medical'
 import { INTL } from '../rules'
 import { BIG_GAME_BOOST, mentalOf } from '../style'
 import { emptyStat, worldRng, type StatLine, type World } from '../world'
-import { nationsFor, selectRosters, type Tournament } from './roster'
+import { nationsFor, selectRosters, TOURNAMENT_KO, type Tournament } from './roster'
 import { playTournamentDay } from '../tournament-day'
 
 export type IntlGame = { home: Nationality; away: Nationality; runs?: [home: number, away: number] }
@@ -65,6 +67,8 @@ export function createTournament(world: World, kind: Tournament): IntlState {
   // 시즌 끝의 피로·등판 간격이 대회를 막지 않게
   for (const id of Object.values(rosters).flat()) Object.assign(world.status[id], { fatigue: 0, availableFromDay: -99, lastStartDay: -99, lastPitchDay: -99 })
   world.intlDone = `${world.year}:${kind}`
+  const owner = ownerMap(world)
+  for (const id of Object.values(rosters).flat()) if (owner.get(id) === world.me.teamId) nationalPlayer(world, id, TOURNAMENT_KO[kind])
   return (world.intl = { kind, year: world.year, day: 0, stage: 'invite', nations, groups, rosters, temps, games, champion: null, runnerUp: null, stat: emptyStat(), hosts: hostsOf(world.seed, kind, world.year) })
 }
 

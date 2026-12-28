@@ -59,7 +59,7 @@
 ## 소식함과 인기
 
 - 소식을 쌓는다(소식함은 이적시장·MLB, 약력은 기록 화면). 최대 1500개.
-- 구단 탭에는 월간 회의록과 함께 구단 공식 계정의 환영·작별 기사가 올라온다([club-news.ts](../../src/career/club-news.ts)): 선수 Welcome 🤝 / Welcome Back ↪️(내 구단에 있던 선수가 돌아옴) / Thank You,(트레이드·웨이버·FA 이탈) / Farewell 💐(은퇴) / Re-sign ✨(FA 자격·QO 수락·구단 핵심 선수 재계약), 감독 선임(Welcome 🤝), 코치 선임·퇴임(Welcome 🤝 / Thank You,). 내 구단 40인 선수만 쓰고 내 선수 본인은 쓰지 않는다. 방출·감독 경질·감독 퇴임은 기사가 없다. 지나간 구단은 선수 상태 `past`(최대 4개)에 기억한다.
+- 구단 탭에는 월간 회의록과 함께 구단 공식 계정의 기사가 올라온다([club-news.ts](../../src/career/club-news.ts)): 선수 영입 Welcome ✨(FA·트레이드·웨이버·룰5·포스팅, 포스팅은 마이너 계약도) / 드래프트 지명 전원·국제 계약 전원 Welcome ✨(한 글씩) / Welcome Back ↪️(내 구단에 있던 선수가 돌아옴) / Thank You,(트레이드·웨이버·FA 이탈) / Farewell 💐(은퇴) / Re-sign ✨(FA 자격·QO 수락·구단 핵심 선수 재계약, 연수·총액) / All-Star ⭐ / Award Winner 🏆(상마다, 시상식 날) / Run for your Nation 🌎(대표팀 발탁, 구단 산하 전체) / Opening Day Roster 📋 / AFL Roster 🌵 / Postseason Roster 📋(라운드마다) / Next Round 🔥(시리즈 승리) / World Series Champions 🏆, 감독 선임(Welcome 🤝), 코치 선임·퇴임(Welcome 🤝 / Thank You,). 선수 한 명 기사는 내 선수 본인을 쓰지 않고, 명단 기사에는 넣는다. 방출·감독 경질·감독 퇴임·포스트시즌 탈락은 기사가 없다. 지나간 구단은 선수 상태 `past`(최대 4개)에 기억한다.
 - 콜업·강등은 기사 형식으로 남긴다.
 - 기록 달성, 수상, 큰 계약이 소식이 된다.
 - 인기(`me.popularity` 0~100, 시작 20, [popularity.ts](../../src/career/popularity.ts))는 활약·부진 기사(규칙 ±3, AI 미디어 −5~5), 인터뷰(활약 뒤 자신 +3·감독 −2, 부진 뒤 책임 +1·감독 +2, 곧 보여 드림 +2·감독 −3, 논란 솔직 +3·감독·코치 −3), AFL 올스타·우승 +3, 올스타 MVP +3으로 오르내린다.
