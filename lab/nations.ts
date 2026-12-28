@@ -12,7 +12,7 @@ import { num, sec, table, type Opts, type Pool } from './stats'
 // 새 선수 유입(드래프트·국제 계약·포스팅·은퇴 보충)이 쌓여 분포가 어디로 흘러가는지 본다.
 
 export type NationsTask = { kind: 'nations'; seed: number; years: number }
-export type NationsResult = { byYear: Record<string, number>[]; deals: { ext: number; fa: number; cbt: number; payroll: number; budget: number; value: number; ovr: number; arb: number; arbN: number; svc: number[]; svcMlb: number[]; debuts: number; mlbAge: number; levelOvr: number[] }[]; ms: number }
+export type NationsResult = { byYear: Record<string, number>[]; deals: { ext: number; fa: number; cbt: number; payroll: number; budget: number; value: number; ovr: number; arb: number; arbN: number; svc: number[]; svcMlb: number[]; debuts: number; debutAge: number; mlbAge: number; levelOvr: number[] }[]; ms: number }
 
 /** 서비스 연차 분포(0년 / 1~2년 / 3~5년 / 6년 이상, 구단당 인원) */
 const bucket = (w: World, ids: string[]): number[] => {
@@ -44,7 +44,8 @@ export async function nationsTask(t: NationsTask): Promise<NationsResult> {
       deals.push({ ...tally, cbt: TEAMS.filter(x => cbtTax(w, x.id) > 0).length, payroll: per(t => payroll(w, t)), budget: per(t => effectiveBudget(w, t)),
         value: per(t => w.forty[t].reduce((s, id) => s + marketValue(w, id), 0)), ovr: mlb.reduce((s, id) => s + overall(w.players[id]), 0) / mlb.length,
         arb: per(t => w.forty[t].filter(id => { const v = serviceYears(w.status[id]); return v >= 3 && v < 6 }).reduce((s, id) => s + salaryOf(w, id), 0)),
-        debuts: (() => { const now = Object.keys(w.status).filter(id => w.status[id].mlbDays > 0); const n = now.filter(id => !played.has(id)).length; played = new Set(now); return n / TEAMS.length })(),
+        ...(() => { const now = Object.keys(w.status).filter(id => w.status[id].mlbDays > 0), fresh = now.filter(id => !played.has(id) && w.players[id]); played = new Set(now)
+          return { debuts: fresh.length / TEAMS.length, debutAge: fresh.reduce((s, id) => s + w.players[id].age, 0) / Math.max(1, fresh.length) } })(),
         mlbAge: mlb.reduce((s, id) => s + w.players[id].age, 0) / mlb.length,
         levelOvr: LEVELS.map(l => { const ids = TEAMS.flatMap(x => w.clubs[clubKey(x.id, l)]); return ids.reduce((s, id) => s + overall(w.players[id]), 0) / ids.length }),
         svc: bucket(w, TEAMS.flatMap(x => w.forty[x.id])), svcMlb: bucket(w, TEAMS.flatMap(x => w.clubs[clubKey(x.id, 'MLB')])),
@@ -54,7 +55,7 @@ export async function nationsTask(t: NationsTask): Promise<NationsResult> {
   } catch (e) {
     // 멈춘 곳과 내 구단 각 레벨의 투수·야수 수를 남긴다
     const shape = Object.entries(w.clubs).filter(([k]) => k.startsWith(`${w.me.teamId}:`)).map(([k, ids]) => `${k} 투수${ids.filter(id => w.players[id].position === 'P').length}·야수${ids.filter(id => w.players[id].position !== 'P').length}`)
-    throw new Error(`씨앗 ${t.seed} ${w.year}년 ${w.phase} 날 ${w.dayIndex} 주 ${w.offseasonWeek} 내 레벨 ${w.me.level} | ${shape.join(' / ')} | ${e instanceof Error ? e.message : e}`)
+    throw new Error(`씨앗 ${t.seed} ${w.year}년 ${w.phase} 날 ${w.dayIndex} 주 ${w.offseasonWeek} 내 레벨 ${w.me.level} | ${shape.join(' / ')} | ${e instanceof Error ? (e.stack ?? e.message).split('\n').slice(0, 6).join(' / ') : e}`)
   }
   return { byYear, deals, ms: performance.now() - t0 }
 }
@@ -75,6 +76,6 @@ export async function runNations(o: Opts, pool: Pool): Promise<void> {
   const sv = (y: number, k: 'svc' | 'svcMlb') => [0, 1, 2, 3].map(i => (res.reduce((s, r) => s + r.deals[y][k][i], 0) / res.length).toFixed(1)).join(' / ')
   console.log('\n' + table([['해', '40인 서비스 0 / 1~2 / 3~5 / 6+', '메이저 26인 0 / 1~2 / 3~5 / 6+'], ...Array.from({ length: years }, (_, y) => [`${y + 1}년`, sv(y, 'svc'), sv(y, 'svcMlb')])]))
   const one = (y: number, f: (d: NationsResult['deals'][number]) => number) => res.reduce((s, r) => s + f(r.deals[y]), 0) / res.length
-  console.log('\n' + table([['해', '데뷔(구단당)', '메이저 평균 나이', '평균 종합 ROK / A / A+ / AA / AAA / MLB'], ...Array.from({ length: years }, (_, y) => [`${y + 1}년`, one(y, d => d.debuts).toFixed(1), one(y, d => d.mlbAge).toFixed(1), LEVELS.map((_, i) => one(y, d => d.levelOvr[i]).toFixed(1)).join(' / ')])]))
+  console.log('\n' + table([['해', '데뷔(구단당)', '데뷔 나이', '메이저 평균 나이', '평균 종합 ROK / A / A+ / AA / AAA / MLB'], ...Array.from({ length: years }, (_, y) => [`${y + 1}년`, one(y, d => d.debuts).toFixed(1), one(y, d => d.debutAge).toFixed(1), one(y, d => d.mlbAge).toFixed(1), LEVELS.map((_, i) => one(y, d => d.levelOvr[i]).toFixed(1)).join(' / ')])]))
   console.log(`\n월드 ${seeds}개 × ${years}년 · 월드당 ${sec(res.reduce((s, r) => s + r.ms, 0) / res.length)} · 전체 ${sec(performance.now() - t0)}`)
 }

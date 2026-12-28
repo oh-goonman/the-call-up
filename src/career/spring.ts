@@ -94,7 +94,10 @@ function campSide(world: World, ids: string[], teamId: string, apps: Record<stri
   const startingPitcher = rotation[0] ?? pitchers[0]
   const bullpen = pitchers.filter(p => p !== startingPitcher && !rotation.includes(p)).sort(fewest(pitcherValue))
   const left = able.map(id => world.players[id]).filter(p => p.position !== 'P').sort(fewest(hitterValue))
+  // 건강한 야수가 9명보다 적으면 다친 야수, 그래도 모자라면 불펜 투수로 채운다(정규 경기 라인업처럼). 없으면 빈자리로 경기가 멈췄다
+  const spare = [...ids.filter(id => !able.includes(id)).map(id => world.players[id]).filter(p => p.position !== 'P'), ...bullpen.slice()]
   const lineup: LineupSpot[] = (['C', 'SS', 'CF', '2B', '3B', 'RF', 'LF', '1B', 'DH'] as const).map(position => {
+    if (!left.length) { const p = spare.shift()!; bullpen.splice(bullpen.indexOf(p), bullpen.includes(p) ? 1 : 0); return { player: p, position } }
     const at = position === 'DH' ? 0 : left.findIndex(p => canPlayAt(p, position))
     return { player: left.splice(Math.max(0, at), 1)[0], position }
   })
