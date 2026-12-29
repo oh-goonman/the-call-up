@@ -8,13 +8,13 @@ import { teamBudget } from './market'
 import { overall } from './overall'
 import { INTL_BONUS_MAX_K, INTL_BONUS_MIN_K, MARKET_BASE_OVERALL, MARKET_CAP_K, MARKET_EXP, MARKET_K, MIN_SALARY_K, postingYears, TEAM_BUDGET_MID_K } from './rules'
 import type { MyPlayerInput } from './generate'
-import { buildLeague, clubKey, type ClubKey, type Entry, type World } from './world'
+import { buildLeague, clubKey, isPro, type ClubKey, type Entry, type World } from './world'
 import { clamp } from '../util'
 
 /** rank: 메이저 전력 순위(1이 가장 강함). bat·arm: 메이저 야수·투수의 평균 종합. rival: 넘어야 할 선수의 종합(야수는 같은 포지션 최고, 투수는 선발 다섯째). 없으면 null */
 export type Offer = { teamId: string; bonusK: number; rank: number; bat: number; arm: number; rival: number | null; level?: 'MLB' | 'AAA'; salaryK?: number; years?: number; competition?: Competition }
 // competition은 생성 화면의 제안(entryOffers)에만 붙인다
-// level·salaryK·years는 포스팅 제안에만 있다(salaryK·years는 메이저 계약)
+// level·salaryK·years는 포스팅·해외 리그 출신 제안에만 있다(salaryK·years는 메이저 계약)
 type Players = Record<string, Player>
 type Clubs = Record<ClubKey, string[]>
 
@@ -33,7 +33,7 @@ export function offersFor(seed: number, me: Player, entry: Entry, level: Level, 
   const bats = new Map(TEAMS.map(t => [t.id, teamStrength(players, clubs, t.id, false)]))
   const arms = new Map(TEAMS.map(t => [t.id, teamStrength(players, clubs, t.id, true)]))
   const average = [...strength.values()].reduce((a, b) => a + b, 0) / TEAMS.length
-  const posting = entry.kind === 'posting', at = posting ? 'MLB' : level // 포스팅은 메이저 자리를 보고 제안한다
+  const posting = isPro(entry), at = posting ? 'MLB' : level // 포스팅·해외 리그 출신은 메이저 자리를 보고 제안한다
   const quality = clamp((overall(me) - LEVEL_MEAN[at]) / 15, -1, 1)
   const teams = TEAMS.map(t => {
     const mates = clubs[clubKey(t.id, at)].map(id => players[id])
@@ -62,7 +62,7 @@ export function offersFor(seed: number, me: Player, entry: Entry, level: Level, 
 /** 생성 화면에서 보여 줄 제안. 같은 시드·선수면 createWorld가 같은 것을 만든다 */
 export function entryOffers(input: { seed: number; me: MyPlayerInput }): Offer[] {
   const { players, clubs, me, level } = buildLeague(input)
-  const offers = offersFor(input.seed, me, entryFor(me, level, input.me.route), level, players, clubs)
+  const offers = offersFor(input.seed, me, entryFor(me, level, input.me.route, input.me.league), level, players, clubs)
   const at = new Map<Level, (teamId: string) => Competition>()   // 포스팅은 제안마다 레벨(메이저·트리플A)이 다르다
   return offers.map(o => { const l = o.level ?? level; if (!at.has(l)) at.set(l, competitionFor(input.seed, me, l, players, clubs)); return { ...o, competition: at.get(l)!(o.teamId) } })
 }

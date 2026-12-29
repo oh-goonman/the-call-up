@@ -18,7 +18,8 @@ import type { FieldPosition, Position } from '../../sim/types'
 import { clearArchives, freeSlot, useSlot } from '../../save'
 import type { Ctx } from '../app'
 import { h, table } from '../dom'
-import { TEAM_ACCENT, TEAM_COLOR } from '../emblem'
+import { leagueEmblem, TEAM_ACCENT, TEAM_COLOR } from '../emblem'
+import { leagueById, OVERSEAS_LEAGUES, OVERSEAS_NATIONS, type LeagueId } from '../../data/leagues'
 import { introNav, navStep } from '../shell'
 import { dropdown } from '../dropdown'
 import { ARM_DESC, ARM_KO, ARM_SLOTS, type ArmSlot } from '../../sim/arm-slot'
@@ -100,7 +101,8 @@ export function renderCreate(ctx: Ctx): HTMLElement[] {
   const player = () => createMyPlayer(myRng(d.seed), { ...i, name: i.name.trim() || '이름' }, level)
   const entryLines = () => {
     const p = player()
-    if (i.route) return [h('p', {}, '시작 레벨: 구단 제안에 따라 메이저리그 또는 트리플A'), h('p', {}, '예상 입단: 포스팅 · 마지막 단계에서 구단 제안 중 선택')]
+    if (i.route) return [...(i.route === 'overseas' && i.league ? [h('p', {}, '출신 리그: ', leagueEmblem(i.league), `${leagueById(i.league)!.short} (${leagueById(i.league)!.country})`)] : []),
+      h('p', {}, '시작 레벨: 구단 제안에 따라 메이저리그 또는 트리플A'), h('p', {}, `예상 입단: ${i.route === 'overseas' ? '해외 리그 출신 자유계약' : '포스팅'} · 마지막 단계에서 구단 제안 중 선택`)]
     const e = entryFor(p, level)
     const how = e.kind === 'draft' ? `${formatEntry(e)} · 7월 드래프트 뒤에 합류` : `${e.kind === 'intl' ? '국제 계약' : '마이너 계약'} · ${MINOR_FA_SEASONS}시즌 · 마지막 단계에서 구단 제안 중 선택`
     return [h('p', {}, `시작 레벨: ${LEVEL_NAME_KO[level as 'ROK'] ?? '메이저리그'}`), h('p', {}, `예상 입단: ${how}`)]
@@ -131,9 +133,15 @@ export function renderCreate(ctx: Ctx): HTMLElement[] {
     if (d.step === 0) return [
       field('이름', h('input', { type: 'text', maxLength: 30, 'aria-label': '이름', value: i.name, placeholder: '이름을 입력하세요',
         oninput: (e: Event) => { const el = e.target as HTMLInputElement; i.name = el.value; el.removeAttribute('aria-invalid') } })),
-      select('국적', CREATABLE_NATIONS.map(n => [n, NATIONALITY_KO[n]]), i.nationality, v => set({ nationality: v as Nationality, ...(!POSTING_MEAN[v as Nationality] && { route: undefined }) })),
+      select('국적', CREATABLE_NATIONS.map(n => [n, NATIONALITY_KO[n]]), i.nationality, v => set({ nationality: v as Nationality,
+        ...((i.route === 'posting' ? !POSTING_MEAN[v as Nationality] : i.route === 'overseas' && !OVERSEAS_NATIONS.includes(v as Nationality)) && { route: undefined, league: undefined }) })),
       POSTING_MEAN[i.nationality] ? select('진출 경로', [['', '아마추어 직행'], ['posting', '포스팅']], i.route ?? '',
         v => set(v ? { route: 'posting', age: Math.max(i.age, POSTING_MIN_AGE) } : { route: undefined })) : null,
+      // 포스팅이 없는 나라: 해외 리그를 거쳐 자유계약으로 올 수 있다
+      OVERSEAS_NATIONS.includes(i.nationality) ? select('진출 경로', [['', i.age >= POSTING_MIN_AGE ? '무소속 자유계약' : '아마추어 직행'], ['overseas', '해외 리그 출신 자유계약']], i.route ?? '',
+        v => set(v ? { route: 'overseas', league: i.league ?? OVERSEAS_LEAGUES[0], age: Math.max(i.age, POSTING_MIN_AGE) } : { route: undefined, league: undefined })) : null,
+      i.route === 'overseas' ? select('출신 리그', OVERSEAS_LEAGUES.map(id => [id, `${leagueById(id)!.short} (${leagueById(id)!.country})`]), i.league ?? OVERSEAS_LEAGUES[0],
+        v => set({ league: v as LeagueId })) : null,
       num('age', '나이', i.route ? POSTING_MIN_AGE : 16, 40), num('heightCm', '키(cm)', 150, 220), num('weightKg', '몸무게(kg)', 45, 170),
     ]
     if (d.step === 1) return [h('div', { className: `create-split${isP ? ' three' : ''}` }, h('div', {}, ...[
@@ -154,7 +162,7 @@ export function renderCreate(ctx: Ctx): HTMLElement[] {
     }
     return [
       h('h3', {}, '내 선수'),
-      h('p', {}, `${i.name.trim()} · ${NATIONALITY_KO[i.nationality]} · ${i.route ? '포스팅 · ' : ''}${i.age}세 · ${positionKo} · ${GOAL_NAME[i.aim!]} 지망`),
+      h('p', {}, `${i.name.trim()} · ${NATIONALITY_KO[i.nationality]} · ${i.route === 'posting' ? '포스팅 · ' : i.route === 'overseas' ? `${leagueById(i.league!)!.short} 출신 · ` : ''}${i.age}세 · ${positionKo} · ${GOAL_NAME[i.aim!]} 지망`),
       ...entryLines(),
       ...offerCards(),
     ]

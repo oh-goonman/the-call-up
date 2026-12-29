@@ -1,4 +1,5 @@
 import type { Level, Nationality } from '../data/teams'
+import { leagueById, type LeagueId } from '../data/leagues'
 import type { Position } from '../sim/types'
 
 export const SEASON_START = { month: 3, day: 27 }
@@ -421,6 +422,8 @@ export const FORM = {
 /** 포스팅: 자국 프로를 거친 국적별 평균 능력치(게임용 값). 여기 없는 국적은 고를 수 없다 */
 export const POSTING_MEAN: Partial<Record<Nationality, number>> = { JPN: 52, KOR: 49, TPE: 46, MEX: 46 }
 export const POSTING_MIN_AGE = 25
+/** 해외 리그 출신 자유계약의 시작 평균: 외국인 선수는 그 리그 상위권이라 리그 평균보다 높게 둔다 */
+export const IMPORT_BONUS = 3
 export const POSTING_BONUS_K: [number, number] = [100, 1_000]   // 마이너 계약금(천 달러)
 export const postingYears = (age: number): number => (age <= 28 ? 3 : age <= 31 ? 2 : 1)
 
@@ -433,3 +436,9 @@ export const EARLY_CAMP = {
   healDays: 7,                                    // 재활 캠프 한 주에 더 주는 부상 일수
   risk: { prospect: { mult: 1.15, days: 21 }, rehab: { mult: 0.8, days: 30 } }, // 다음 시즌 초의 부상 위험
 } as const
+
+/** 해외 리그 출신 자유계약의 시작 평균(그 리그의 대표팀 리그 평균 + IMPORT_BONUS) */
+export function overseasMean(id: LeagueId): number {
+  const l = leagueById(id)!, spec = HOME_LEAGUES[l.nation]?.find(x => x.league === l.home)
+  return spec!.mean + IMPORT_BONUS
+}

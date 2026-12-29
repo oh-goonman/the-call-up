@@ -31,12 +31,14 @@ test('드래프트 입단은 올스타전 뒤 7월에 합류하고, 그 전의 �
 test.each([
   ['intl', hitterInput],
   ['posting', { ...hitterInput, age: 26, route: 'posting' as const }],
+  ['overseas', { ...hitterInput, nationality: 'USA' as const, age: 30, route: 'overseas' as const, league: 'kbo' as const }],
 ] as const)('%s 입단은 1월 비시즌에 시작해 캠프를 거쳐 개막한다', async (kind, me) => {
   const w = await createCareer({ seed: 1, me })
   expect(w.me.entry.kind).toBe(kind)
   expect([w.year, w.phase, w.offseasonWeek]).toEqual([2026, 'offseason', OFFSEASON.winter + 1])
   expect(weekDate(w.offseasonWeek)).toBe('1월 4주')
   expect(w.news).toHaveLength(1); expect(w.news[0]).toMatchObject({ year: 2026, week: w.offseasonWeek })
+  if (kind === 'overseas') expect(w.news[0].text).toContain('KBO 출신 자유계약')
   // 입단 전의 겨울은 이미 지났다: FA 시장이 차 있고, 그동안 내 선수는 늙지도 바뀌지도 않는다
   expect(w.freeAgents.length).toBeGreaterThan(10)
   const myId = w.me.playerId, mine = w.clubs[clubKey(w.me.teamId, w.me.level)]

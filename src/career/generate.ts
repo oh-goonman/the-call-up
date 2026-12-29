@@ -12,7 +12,8 @@ import { buildRepertoire, DEFAULT_PITCHES, randomRepertoire, repertoireProblem, 
 import { clamp } from '../util'
 import { slotFromId, type ArmSlot } from '../sim/arm-slot'
 import { keysOf } from '../util'
-import { POSTING_MEAN, POSTING_MIN_AGE } from './rules'
+import { overseasMean, POSTING_MEAN, POSTING_MIN_AGE } from './rules'
+import { OVERSEAS_LEAGUES, OVERSEAS_NATIONS, type LeagueId } from '../data/leagues'
 
 export const LEVEL_MEAN: Record<Level, number> = { ROK: 30, A: 35, 'A+': 39, AA: 43, AAA: 47, MLB: 52 }
 // 능력치 하나의 전체 편차는 약 7로 두고, 그중 TALENT_SD만큼은 그 선수의 모든 능력치에 같이 얹히는 재능이다(종합 능력치의 폭이 넓어진다)
@@ -53,7 +54,8 @@ export type MyPlayerInput = {
   armSlot?: ArmSlot       // 투수의 투구폼(없으면 스리쿼터)
   careerStyle?: CareerStyle
   aim?: Goal // 새 게임에서 고른 육성 지망
-  route?: 'posting' // 자국 프로를 거쳐 진출. 없으면 아마추어
+  route?: 'posting' | 'overseas' // 자국 프로를 거쳐 포스팅, 또는 해외 리그를 거쳐 자유계약(포스팅이 없는 나라). 없으면 아마추어
+  league?: LeagueId // 해외 리그 출신의 출신 리그
 }
 
 /** 스카우팅 20-80 척도: 50이 메이저 평균, 80이 최상급 */
@@ -265,7 +267,12 @@ export function createMyPlayer(rng: Rng, input: MyPlayerInput, level: Level): Pl
   if (!Number.isFinite(input.weightKg) || input.weightKg < 45 || input.weightKg > 170) throw new Error('몸무게는 45~170kg여야 합니다')
   if (input.position === 'P' && !input.pitchStyles) throw new Error('투수는 투구 스타일 3축이 필요합니다')
   let mean = LEVEL_MEAN[level]
-  if (input.route) {
+  if (input.route === 'overseas') {
+    if (!OVERSEAS_NATIONS.includes(input.nationality)) throw new Error('이 국적은 해외 리그 출신을 고를 수 없습니다')
+    if (!input.league || !OVERSEAS_LEAGUES.includes(input.league)) throw new Error('출신 리그를 고르세요')
+    if (input.age < POSTING_MIN_AGE) throw new Error(`해외 리그 출신은 ${POSTING_MIN_AGE}세부터입니다`)
+    mean = overseasMean(input.league)
+  } else if (input.route) {
     const pro = POSTING_MEAN[input.nationality]
     if (pro === undefined) throw new Error('이 국적은 포스팅을 고를 수 없습니다')
     if (input.age < POSTING_MIN_AGE) throw new Error(`포스팅은 ${POSTING_MIN_AGE}세부터입니다`)

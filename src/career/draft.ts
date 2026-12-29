@@ -2,6 +2,7 @@ import { preserve } from './archive'
 import { merit } from './perf'
 import { minorContractOf } from './minor-contract'
 import { INTL_NATIONALITY_WEIGHTS, NATIONALITY_WEIGHTS, TEAMS, type Level, type Nationality } from '../data/teams'
+import type { LeagueId } from '../data/leagues'
 import type { Player } from '../sim/types'
 import { createRng, hashSeed, pickWeighted, randInt, type Rng } from '../sim/rng'
 import { generatePlayer, LEVEL_MEAN } from './generate'
@@ -21,13 +22,14 @@ export function slotBonusK(pick: number): number {
 
 const DOMESTIC: readonly Nationality[] = ['USA', 'CAN', 'PUR'] // 드래프트 대상
 
-export function entryFor(player: Player, level: Level, route?: 'posting'): Entry {
+export function entryFor(player: Player, level: Level, route?: 'posting' | 'overseas', league?: LeagueId): Entry {
   const s = (overall(player) - LEVEL_MEAN[level]) / DRAFT_SCORE_SD
   const q = Math.min(1, Math.max(0, 0.5 - 0.4 * s)) // 0이 최고
   const within = ([lo, hi]: [number, number]) => player.age >= lo && player.age <= hi
   if (route) {
     const [low, high] = POSTING_BONUS_K, best = Math.min(1, Math.max(0, 0.5 + 0.4 * (overall(player) - LEVEL_MEAN.AAA) / DRAFT_SCORE_SD))
-    return { kind: 'posting', round: 0, pick: 0, bonusK: Math.round(low + (high - low) * best) }
+    const bonusK = Math.round(low + (high - low) * best)
+    return route === 'overseas' ? { kind: 'overseas', round: 0, pick: 0, bonusK, league } : { kind: 'posting', round: 0, pick: 0, bonusK }
   }
   if (DOMESTIC.includes(player.nationality) && within(DRAFT_AGE)) {
     const pick = 1 + Math.round(q * (DRAFT_ROUNDS * TEAMS.length - 1))

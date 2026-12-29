@@ -8,6 +8,7 @@ import type { Goal } from './goal'
 import type { AflRecord, AflState } from './afl'
 import { createRng, hashSeed, pick, rngFromState, type Rng } from '../sim/rng'
 import { LEVELS, TEAMS, teamDisplayName, type Level, teamById } from '../data/teams'
+import { leagueById, type LeagueId } from '../data/leagues'
 import type { BatRating, FieldPosition, PitchRating, Player } from '../sim/types'
 import { emptyField, type BattingLine, type FieldLine, type PitchingLine } from '../sim/game'
 import type { PenRole } from '../sim/plan'
@@ -148,7 +149,9 @@ export type Talk = {
   deadlineDay?: number                                                      // 시즌 중 FA의 답변 기한(absDay)
   delegated?: true                                                          // 에이전트에게 맡긴 협상
 }
-export type Entry = { kind: 'draft' | 'intl' | 'free' | 'posting'; round: number; pick: number; bonusK: number }   // draft가 아니면 round·pick 0
+export type Entry = { kind: 'draft' | 'intl' | 'free' | 'posting' | 'overseas'; round: number; pick: number; bonusK: number; league?: LeagueId }   // draft가 아니면 round·pick 0, league는 해외 리그 출신의 출신 리그
+/** 프로 리그를 거쳐 온 입단(포스팅·해외 리그 출신 자유계약): 메이저 자리를 보고 제안받고, 마이너 계약이면 40인 밖에서 시작한다 */
+export const isPro = (e: Entry): boolean => e.kind === 'posting' || e.kind === 'overseas'
 export type GameEntry = {
   sat?: true; declined?: true; moved?: true; forced?: true // 내 선택으로 쉰 날(declined: 권유 거절로 뺀 날이라 화면에는 벤치로 보인다), 출전 조정(타순·보직)이 걸린 경기, 선발 보장이 걸린 채 선발로 뛴 타자
   out?: true                              // 부상·IL 결장. 일정 화면에 점수만 남기고 기용 판단에서는 뺀다
@@ -473,10 +476,10 @@ export function initialYearsLeft(seed: number, id: string, mlbDays: number): num
  */
 export function createWorld(input: { seed: number; me: MyPlayerInput; teamId?: string; late?: boolean }): World {
   const { rng, players, status, clubs, standings, level: base, randomTeam, me } = buildLeague(input)
-  const entry = entryFor(me, base, input.me.route)
+  const entry = entryFor(me, base, input.me.route, input.me.league)
   const offers = entry.kind === 'draft' ? [] : offersFor(input.seed, me, entry, base, players, clubs)
   // 포스팅은 계약 없이는 시작할 수 없다: 구단을 안 골랐으면 첫 제안
-  const offer = input.teamId ? offers.find(o => o.teamId === input.teamId) : entry.kind === 'posting' ? offers[0] : undefined
+  const offer = input.teamId ? offers.find(o => o.teamId === input.teamId) : isPro(entry) ? offers[0] : undefined
   if (input.teamId && entry.kind !== 'draft' && !offer) throw new Error('제안하지 않은 구단입니다')
   if (offer) entry.bonusK = offer.bonusK
   const level = offer?.level ?? base
@@ -501,7 +504,7 @@ export function createWorld(input: { seed: number; me: MyPlayerInput; teamId?: s
   for (const t of TEAMS) {
     const mlb = clubs[clubKey(t.id, 'MLB')]
     // 포스팅으로 온 마이너 계약자는 40인 밖에서 시작한다
-    const pool = [...clubs[clubKey(t.id, 'AAA')], ...clubs[clubKey(t.id, 'AA')]].filter(id => !(entry.kind === 'posting' && id === me.id)).sort((a, b) => overall(players[b]) - overall(players[a]))
+    const pool = [...clubs[clubKey(t.id, 'AAA')], ...clubs[clubKey(t.id, 'AA')]].filter(id => !(isPro(entry) && id === me.id)).sort((a, b) => overall(players[b]) - overall(players[a]))
     const chosen = new Set([...pool.filter(isPit).slice(0, 4), ...pool.filter(id => !isPit(id)).slice(0, 4)])
     for (const id of pool) if (mlb.length + chosen.size < ROSTER_FORTY) chosen.add(id)
     forty[t.id] = [...mlb, ...pool.filter(id => chosen.has(id))]
@@ -553,13 +556,17 @@ export function createWorld(input: { seed: number; me: MyPlayerInput; teamId?: s
   return world
 }
 
+/** 해외 리그 출신의 출신 리그 약자 */
+export const leagueShort = (e: Entry): string => leagueById(e.league ?? '')?.short ?? '해외 리그'
+
 /** 입단 소식 */
 export function announceEntry(world: World): void {
   const { entry } = world.me, club = teamDisplayName(world.me.teamId, world.me.level)
   addNews(world, entry.kind === 'draft' ? `${club}에 전체 ${entry.pick}순위(${entry.round}라운드)로 지명되어 입단했습니다`
     : entry.kind === 'intl' ? `${club} 구단과 국제 계약을 맺고 입단했습니다`
     : entry.kind === 'posting' ? `${club}에 포스팅으로 입단했습니다`
-    : `${club}에 입단했습니다`, undefined, true, { bio: entry.kind === 'posting' ? `포스팅으로 ${club} 입단` : `${club} 입단${entry.kind === 'draft' ? ` (${entry.round}라운드 전체 ${entry.pick}순위)` : entry.kind === 'intl' ? ' (국제 계약)' : ''}` })
+    : entry.kind === 'overseas' ? `${leagueShort(entry)} 출신 자유계약으로 ${club}에 입단했습니다`
+    : `${club}에 입단했습니다`, undefined, true, { bio: entry.kind === 'posting' ? `포스팅으로 ${club} 입단` : entry.kind === 'overseas' ? `${leagueShort(entry)} 출신 자유계약으로 ${club} 입단` : `${club} 입단${entry.kind === 'draft' ? ` (${entry.round}라운드 전체 ${entry.pick}순위)` : entry.kind === 'intl' ? ' (국제 계약)' : ''}` })
 }
 
 export function myRatings(world: World): Partial<Record<Rating, number>> {

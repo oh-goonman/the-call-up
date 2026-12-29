@@ -14,7 +14,7 @@ import { levelPerfBonus, merit, evalBonus, futureBonus, perfBonus, statAt } from
 import { activeRole, type Plan, type Role, type RoleState, type Why } from './role'
 import { BACKUP_GAP, MID_REVIEW, POSITION_KO } from './rules'
 import { weakestRatings } from './training'
-import { clubKey, type World } from './world'
+import { clubKey, isPro, leagueShort, type World } from './world'
 import { managerName } from './staff'
 
 type Reason = 'debut' | 'season' | 'moved' | 'promoted' | 'demoted' | 'waiver' | 'injury' | 'slump' | 'review' | 'manager'
@@ -66,7 +66,7 @@ function judgeDebut(world: World): Verdict {
     if (good) return v('ready', 'play')
     return p.age <= 22 ? v('prospect', 'develop') : v('specialist', 'convert')
   }
-  if (entry.kind === 'posting') return good ? v('ready', 'play') : v('specialist', 'play') // 프로에서 온 선수는 자리를 바꾸게 하지 않는다
+  if (isPro(entry)) return good ? v('ready', 'play') : v('specialist', 'play') // 프로에서 온 선수는 자리를 바꾸게 하지 않는다
   return good ? v('ready', 'play') : p.age < 30 ? v('specialist', 'convert') : v('specialist', 'play')
 }
 
@@ -223,7 +223,7 @@ export function queueMeeting(world: World, reason: Reason, hello = greeting(worl
   })
   chat.line = due?.line ?? hello
   // 프로에서 온 선수에게는 '지망'·'키운다'고 하지 않는다
-  const pro = me.entry.kind === 'posting'
+  const pro = isPro(me.entry)
   if (aim) chat.line += aim.why ? ` ${pro ? '원하는 자리는 알고 있습니다' : '지망은 잘 들었습니다'}. ${aim.why}. 당분간 ${GOAL_NAME[aim.goal]}로 ${pro ? '기용하겠습니다' : '키우겠습니다'}.`
     : ` ${pro ? '원하는 대로' : '지망대로'} ${GOAL_NAME[aim.goal]}로 ${pro ? '기용하겠습니다' : '키워 보겠습니다'}.`
   return [chat]
@@ -238,6 +238,7 @@ function welcome(world: World): string {
   const why = me.entry.kind === 'draft' ? `${me.entry.round}라운드 전체 ${me.entry.pick}순위, 오래 지켜본 끝에 뽑았습니다.`
     : me.entry.kind === 'intl' ? `계약금 ${bonus}를 걸 만한 선수라고 판단했습니다. 먼 길 와 줘서 고맙습니다.`
     : me.entry.kind === 'posting' ? '자국 리그에서 보여 준 모습을 오래 지켜봤습니다. 여기서도 기대합니다.'
+    : me.entry.kind === 'overseas' ? `${leagueShort(me.entry)}에서 보여 준 모습을 오래 지켜봤습니다. 여기서도 기대합니다.`
     : '지금 우리에게 필요한 선수라고 보고 기회를 드리기로 했습니다.'
   return [
     `단장 ${npcOf(world, 'front').name}: "${team}에 온 걸 환영합니다. ${why} 잘 부탁합니다."`,
@@ -255,7 +256,8 @@ function queueCeremony(world: World): Chat[] {
     return chat
   }
   return [
-    ask('debut.hello', '입단 기자회견 (1/3)', world.me.entry.kind === 'posting' ? '미국 무대에 첫발을 내디뎠습니다. 소감이 어떻습니까?' : '프로에 첫발을 내디뎠습니다. 소감이 어떻습니까?'),
+    ask('debut.hello', '입단 기자회견 (1/3)', world.me.entry.kind === 'posting' ? '미국 무대에 첫발을 내디뎠습니다. 소감이 어떻습니까?'
+      : world.me.entry.kind === 'overseas' ? `${leagueShort(world.me.entry)}를 거쳐 메이저리그 구단에 왔습니다. 소감이 어떻습니까?` : '프로에 첫발을 내디뎠습니다. 소감이 어떻습니까?'),
     ask('debut.strength', '입단 기자회견 (2/3)', '본인의 가장 큰 강점은 뭐라고 생각합니까?'),
     ask('debut.goal', '입단 기자회견 (3/3)', '올해 목표를 말씀해 주시겠습니까?'),
   ]

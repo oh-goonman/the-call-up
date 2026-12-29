@@ -30,7 +30,7 @@ import { dateOfDay } from '../career/schedule'
 import type { LlmSettings } from '../llm/settings'
 import { npcOf, ROLE_KO, type NpcRole } from '../npc/state'
 import { cbtTax, effectiveBudget, marketValue, payroll, payrollRoom, salaryOf } from '../career/market'
-import { clubKey, myRatings, type Clauses, type Entry, type Incentive, type MyAction, type NewsItem, type PlayerStatus, type Rating, type Talk, type Terms, type World } from '../career/world'
+import { clubKey, leagueShort, myRatings, type Clauses, type Entry, type Incentive, type MyAction, type NewsItem, type PlayerStatus, type Rating, type Talk, type Terms, type World } from '../career/world'
 import { winPct } from '../career/standings'
 import { keysOf } from '../util'
 
@@ -333,6 +333,7 @@ export function recallLine(world: World, id: string): string {
 export function formatEntry(e: Entry): string {
   if (e.kind === 'free') return `마이너 계약 입단 · ${MINOR_FA_SEASONS}시즌`
   if (e.kind === 'posting') return e.bonusK ? `포스팅 · 계약금 ${formatSalary(e.bonusK)}` : '포스팅 · 메이저 계약'
+  if (e.kind === 'overseas') return `${leagueShort(e)} 출신 자유계약 · ${e.bonusK ? `계약금 ${formatSalary(e.bonusK)}` : '메이저 계약'}`
   const bonus = `계약금 ${formatSalary(e.bonusK)}`
   return `${e.kind === 'draft' ? `드래프트 ${e.round}라운드(전체 ${e.pick}순위)` : '국제 계약'} · ${bonus} · ${MINOR_FA_SEASONS}시즌`
 }

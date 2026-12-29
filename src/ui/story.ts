@@ -2,7 +2,7 @@
 import { metricSheet, DEFAULT_BASE } from '../career/metrics'
 import { posKo } from '../career/rules'
 import { TOURNAMENT_KO } from '../career/intl/offseason'
-import { sumSeasons, statOf, type SeasonLine, type StatLine, type World } from '../career/world'
+import { leagueShort, sumSeasons, statOf, type SeasonLine, type StatLine, type World } from '../career/world'
 import { LEAGUES } from '../data/leagues'
 import { LEVELS, NATIONALITY_KO, teamById } from '../data/teams'
 import { formatEntry, formatSalary, newsWhen } from './format'
@@ -113,7 +113,7 @@ export function careerCard(w: World): Card {
   const cells = (ls: SeasonLine[], list: [string, string][]) => { const s = sumSeasons(ls); return list.map(([, k]) => (ls.length ? statValue(s, f.isP, k) : '-')) }
   const shown = [...f.clubs].sort((a, b) => sumSeasons(b.lines).g - sumSeasons(a.lines).g).slice(0, 5).sort((a, b) => a.from - b.from)
 
-  const road: [number, string][] = [[f.first, w.me.entry.kind === 'draft' ? `${w.me.entry.round}라운드 ${w.me.entry.pick}순위 입단` : '입단']]
+  const road: [number, string][] = [[f.first, w.me.entry.kind === 'draft' ? `${w.me.entry.round}라운드 ${w.me.entry.pick}순위 입단` : w.me.entry.kind === 'overseas' ? `${leagueShort(w.me.entry)} 출신 자유계약 입단` : '입단']]
   if (f.mlb.length) road.push([Math.min(...f.mlb.map(l => l.year)), 'MLB 데뷔'])
   const allStar = bioYears(w, '올스타 선정')
   if (allStar.length) road.push([Math.min(...allStar), '첫 올스타'])
