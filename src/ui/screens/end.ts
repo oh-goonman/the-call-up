@@ -1,7 +1,8 @@
 import type { World } from '../../career/world'
 import type { Ctx } from '../app'
 import { h, table } from '../dom'
-import { TEAM_COLOR } from '../emblem'
+import { leagueEmblem, TEAM_COLOR } from '../emblem'
+import { leagueById } from '../../data/leagues'
 import { careerCard, endNotice, PATHS, pathName, scenes, type Card } from '../story'
 
 const SCENE_MS = 3500
@@ -46,23 +47,23 @@ function choose(ctx: Ctx): HTMLElement {
   let picked = ''
   const ok = h('button', { className: 'main', disabled: true, onclick: () => { step = 'card'; void ctx.run(async () => { w.me.path = picked }) } }, '이 길로 정하기') as HTMLButtonElement
   const options: HTMLElement[] = []
-  const option = (id: string, name: string, note: string) => {
+  const option = (id: string, name: string, note: string, mark?: HTMLElement) => {
     const b = h('button', { className: 'opt', 'aria-pressed': 'false', onclick: () => {
       picked = id; ok.disabled = false
       for (const o of options) o.setAttribute('aria-pressed', String(o === b))
-    } }, h('b', {}, name), h('span', {}, note))
+    } }, mark ?? null, h('b', {}, name), h('span', {}, note))
     options.push(b)
     return b
   }
   const [[retire, plain], [abroad, leagues]] = PATHS
   return h('main', { className: 'end page' }, h('h1', {}, '이제 어떻게 할까요?'),
     h('h3', {}, retire), ...plain.map(p => option(...p)),
-    h('h3', {}, abroad), h('div', { className: 'leagues' }, ...leagues.map(p => option(...p))),
+    h('h3', {}, abroad), h('div', { className: 'leagues' }, ...leagues.map(p => option(...p, leagueEmblem(p[0])))),
     h('div', { className: 'foot' }, ok))
 }
 
 function sheet(ctx: Ctx, leave: () => void): HTMLElement {
-  const w = ctx.world!, c = careerCard(w), path = pathName(w.me.path ?? '')
+  const w = ctx.world!, c = careerCard(w), path = pathName(w.me.path ?? ''), league = leagueById(w.me.path ?? '')
   const clubs = table(c.clubs.head, c.clubs.rows.map(r => r.cells))
   clubs.querySelectorAll('tbody tr').forEach((tr, i) => {
     const bar = h('i', { className: 'bar' }); bar.style.background = TEAM_COLOR[c.clubs.rows[i].teamId]
@@ -70,7 +71,7 @@ function sheet(ctx: Ctx, leave: () => void): HTMLElement {
   })
   const list = (rows: (string | number)[][]) => h('table', {}, h('tbody', {}, ...rows.map(r => h('tr', {}, ...r.map(x => h('td', {}, String(x)))))))
   return h('main', { className: 'end page sheet' },
-    h('div', { className: 'head' }, h('h1', {}, c.name, h('small', {}, ` ${c.sub}`)), h('b', {}, path)),
+    h('div', { className: 'head' }, h('h1', {}, c.name, h('small', {}, ` ${c.sub}`)), h('b', {}, league ? leagueEmblem(league.id) : null, path)),
     h('p', {}, c.span),
     h('h3', {}, c.totalTitle), c.total ? table(c.total.head, [c.total.row]) : h('p', {}, '출전 기록이 없습니다.'),
     c.clubs.rows.length ? h('h3', {}, '입었던 유니폼') : null, c.clubs.rows.length ? clubs : null,
@@ -79,12 +80,12 @@ function sheet(ctx: Ctx, leave: () => void): HTMLElement {
       h('div', {}, h('h3', {}, '수상 · 대표팀'), c.honors.length ? list(c.honors.map(x => [x])) : h('p', {}, '없습니다.')),
       h('div', {}, h('h3', {}, '걸어온 길'), list(c.road))),
     h('p', {}, `선수 생활로 번 돈 ${c.money}`),
-    h('div', { className: 'foot' }, h('button', { onclick: () => saveImage(c, path, TEAM_COLOR[w.me.teamId]) }, '이미지로 저장'),
+    h('div', { className: 'foot' }, h('button', { onclick: () => saveImage(c, path, TEAM_COLOR[w.me.teamId], league && { mark: document.querySelector<HTMLElement>('.sheet .head :is(img.league, .emblem.league)'), color: league.color, short: league.short }) }, '이미지로 저장'),
       h('button', { className: 'main', onclick: leave }, '처음으로')))
 }
 
 /** 커리어 한 장을 캔버스에 다시 그려 PNG로 내려받는다(화면 캡처 라이브러리를 쓰지 않는다) */
-function saveImage(c: Card, path: string, color: string): void {
+function saveImage(c: Card, path: string, color: string, league?: { mark: HTMLElement | null; color: string; short: string } | null): void {
   const W = 800, PAD = 32, font = (px: number, weight = 400) => `${weight} ${px}px "Pretendard Variable", Pretendard, "Malgun Gothic", sans-serif`
   const draws: ((g: CanvasRenderingContext2D) => void)[] = []
   let y = PAD
@@ -102,6 +103,16 @@ function saveImage(c: Card, path: string, color: string): void {
 
   rule(0, color, 8)
   y += 20; text(c.name, PAD, y, 26, 700); text(path, W - PAD, y, 18, 700, color, 'right')
+  // 해외 리그 진로면 진로 글자 왼쪽에 리그 엠블럼: 화면에 뜬 로고를 그대로 그리고, 로고가 없으면 리그 색 약자 배지
+  if (league) { const at = y; draws.push(g => {
+    g.font = font(18, 700)
+    const right = W - PAD - g.measureText(path).width - 8, size = 28, img = league.mark instanceof HTMLImageElement && league.mark.complete && league.mark.naturalWidth ? league.mark : null
+    if (img) { const w = Math.min(size * 2, size * img.naturalWidth / img.naturalHeight); g.drawImage(img, right - w, at - 21, w, size) }
+    else {
+      g.fillStyle = league.color; g.beginPath(); g.arc(right - size / 2, at - 7, size / 2, 0, Math.PI * 2); g.fill()
+      g.font = font(9, 700); g.fillStyle = '#fff'; g.textAlign = 'center'; g.fillText(league.short, right - size / 2, at - 4, size - 4)
+    }
+  }) }
   y += 22; text(`${c.sub} · ${c.span}`, PAD, y, 13, 400, '#5b6472')
   title(c.totalTitle)
   if (c.total) { const wide = (W - PAD * 2) / c.total.head.length; row(c.total.head, wide, '#5b6472'); row(c.total.row, wide, '#1b1f24', 700) }
