@@ -1,3 +1,4 @@
+import { ensureOrder } from '../../../src/career/batting-order'
 import { slotDown, slotKey } from '../../../src/career/chat'
 import { headOf } from '../../../src/career/checks'
 import { decide, judge } from '../../../src/career/debut'
@@ -76,4 +77,23 @@ test('부진한 타자가 2번에서 5번으로 가면 분석형 감독은 내�
   expect(talk('classic').facts).not.toContain('✕ 최근') // 올렸다는 말 아래에 나쁜 근거만 붙지 않는다
   expect(talk('analytic').ctx!.key).toBe('slot.back')
   expect(talk('analytic').facts).toContain('✕ 최근 10경기 타율')
+})
+
+test('최근 성적이 나쁜 2번 타자는 힘이 좋아도 중심 타선에 새로 오르지 않는다', () => {
+  const slotAfter = (hits: number) => {
+    const w = newWorld(1), id = w.me.playerId, club = clubKey(w.me.teamId, w.me.level)
+    managerOf(w, w.me.teamId).style = { ...managerOf(w, w.me.teamId).style, order: 'classic' }
+    for (const k of Object.keys(w.players[id].bat) as (keyof typeof w.players[string]['bat'])[]) w.players[id].bat[k] = 95
+    w.me.log = Array.from({ length: 30 }, (_, i) => ({ y: w.year, d: i, club, played: true, started: true, slot: 2, role: null, pitch: null,
+      bat: { pa: 4, ab: 4, h: hits, d: 0, t: 0, hr: 0, k: 1, bb: 0, hbp: 0, sf: 0, sh: 0, r: 0, rbi: 0, sb: 0, cs: 0 } }) as unknown as GameEntry)
+    w.dayIndex = 0
+    ensureOrder(w)
+    const ids = w.order![club].ids.filter(x => x !== id)
+    w.order![club].ids = [ids[0], id, ...ids.slice(1, 8)]
+    w.dayIndex = 7
+    ensureOrder(w)
+    return w.order![club].ids.indexOf(id) + 1
+  }
+  expect([3, 4, 5]).toContain(slotAfter(2))
+  expect([3, 4, 5]).not.toContain(slotAfter(0))
 })

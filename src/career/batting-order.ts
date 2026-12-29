@@ -2,7 +2,7 @@ import type { Level } from '../data/teams'
 import { canPlayAt, effectiveFielding } from '../sim/game'
 import type { FieldPosition, Player } from '../sim/types'
 import { hitterValue } from './overall'
-import { evalBonus as perfBonus } from './perf'
+import { evalBonus as perfBonus, recentBonus } from './perf'
 import { absDay, persona } from './form'
 import { createRng, hashSeed } from '../sim/rng'
 import { LINEUP_FORM_WEIGHT } from './rules'
@@ -18,6 +18,7 @@ const ORDER_DAYS = 7
 export const GUT = 3                // 감독마다 선수에게 갖는 호불호의 크기(점수)
 const SLUMP_MIN = 2.5, SLUMP_SPAN = 2 // 타격감이 이만큼 나빠야(−5~5) 감독이 주중에 타순을 바꾼다: 인내심이 낮을수록 빨리 바꾼다
 const SLOTS = 9
+const COLD_RECENT = -1              // 최근 성적 점수(−4~4)가 이 이하면 새로 중심 타선(3~5번)에 올리지 않는다
 
 /** 그 칸에서 이 타자의 점수 */
 export function slotScore(era: Era, slot: number, p: Player): number {
@@ -86,6 +87,10 @@ const stickBonus = (world: World, teamId: string, prev: string[] | undefined) =>
   return (p: Player, slot: number) => (prev?.[slot - 1] === p.id ? 1 + 4 * firm : 0)
 }
 
+/** 최근 성적이 나쁜 선수가 새로 중심 타선에 오르지 못하게 하는 감점. prev(직전 타순)에서 이미 3~5번이던 선수와 직전 타순이 없을 때는 두지 않는다 */
+const noClimb = (world: World, prev: string[] | undefined) => (p: Player, slot: number) =>
+  prev && slot >= 3 && slot <= 5 && ![2, 3, 4].includes(prev.indexOf(p.id)) && recentBonus(world, p.id) <= COLD_RECENT ? -100 : 0
+
 /** 그 클럽의 주전 9명(몸 상태 좋은 타자 중 포지션별 최고 + 지명). 쉬는 날·연습은 보지 않는 근사치다 */
 function regulars(world: World, ids: string[], level: Level): Player[] {
   const hit = ids.map(id => world.players[id]).filter(p => p.position !== 'P' && world.status[p.id].injury === null && world.status[p.id].il === null)
@@ -110,9 +115,9 @@ function refreshOrder(world: World): void {
     const players = regulars(world, world.clubs[key], level)
     if (players.length < SLOTS) { delete ord[key]; continue }
     const era = managerOf(world, teamId).style.order
-    const extra = stickBonus(world, teamId, ord[key]?.ids)
+    const extra = stickBonus(world, teamId, ord[key]?.ids), cold = noClimb(world, ord[key]?.ids)
     const form = (p: Player) => LINEUP_FORM_WEIGHT * perfBonus(world, p.id, level)
-    ord[key] = { year: world.year, day: world.dayIndex, ids: assignOrder(era, players, (p, s) => form(p) + extra(p, s) + gut(world, teamId, p.id)).map(p => p.id) }
+    ord[key] = { year: world.year, day: world.dayIndex, ids: assignOrder(era, players, (p, s) => form(p) + extra(p, s) + cold(p, s) + gut(world, teamId, p.id)).map(p => p.id) }
   }
 }
 
@@ -149,8 +154,9 @@ export function orderToday<T extends { player: Player }>(world: World, teamId: s
   const fixed: (Player | undefined)[] = []
   stored?.forEach((id, i) => { const s = spots.find(x => x.player.id === id); if (s && i < SLOTS) fixed[i] = s.player })
   const slumping = fixed.some((p, i) => p && i < 5 && slump(p)) // 상위 타선에 깊은 부진이 있으면 그 칸만 비우지 않고 다시 짠다(저장된 칸은 가산점으로 지킨다)
+  const cold = noClimb(world, stored)
   const stick = stickBonus(world, teamId, stored), keep = post ? 2 : 1 // 큰 경기에는 지난주 칸을 더 지킨다
-  const adj = (p: Player, slot: number) => form(p) + gut(world, teamId, p.id)
+  const adj = (p: Player, slot: number) => form(p) + gut(world, teamId, p.id) + cold(p, slot)
     + (slump(p) ? (slot <= 5 ? -100 : 0) + 4 * (world.status[p.id].form ?? 0) : 0)
     + (slumping ? keep * stick(p, slot) : 0)
     + (skid && SHAKE_SLOTS.includes(slot - 1) ? (world.status[p.id].form ?? 0) : 0) // 연패 중에는 타격감 좋은 선수를 먼저 올린다
