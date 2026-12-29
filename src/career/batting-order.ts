@@ -189,6 +189,7 @@ export function patchOrder(world: World): void {
     const open = entry.ids.map((_, i) => i).filter(i => !out(entry.ids[i]) && !(batRole(i) === 'core' && cold(myId)))
     if (!open.length) continue
     const slot = open.reduce((a, b) => (count(b) >= count(a) ? b : a))
+    if (!count(slot)) continue // 선 적 없는 칸은 빼앗지 않는다
     entry.ids = entry.ids.map((id, i) => (i === slot ? myId : id))
   }
 }
