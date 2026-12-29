@@ -90,7 +90,7 @@ test('MLB 포스트시즌의 내 경기는 그날 결과와 최근 경기에 남
     ps.seeds[lg] = ps.seeds[lg].map(id => (id === first.high ? team : id === team ? first.high : id))
     first.high = team
   }
-  const log = JSON.stringify(w.me.log ?? [])
+  const log = JSON.stringify(w.me.log ?? []), scouted = w.me.scout?.rows.length ?? 0
   let report = null
   for (let i = 0; i < 5 && (!report || report.myGame!.postponed); i++) report = (await stepDay(w, { kind: 'rest' }, ruleDecisions, { fast: true })).report
   const g = report!.myGame!
@@ -99,6 +99,7 @@ test('MLB 포스트시즌의 내 경기는 그날 결과와 최근 경기에 남
   expect(postRows(w)[0]).toMatchObject({ day: report!.dayIndex, opponent: { teamId: g.home === team ? g.away : g.home, level: 'MLB' } })
   expect(JSON.stringify(w.me.log ?? [])).toBe(log)
   expect(seasonLine(w)[0][1]).toBe(w.me.postSplits?.[0]?.stat.g ?? 0)
+  expect(w.me.scout?.rows.length ?? 0).toBe(scouted) // 분석 기록에는 넣지 않는다
   expect(inMyPostseason(w)).toBe(true)
   w.postseason!.seeds = { AL: [], NL: [] } // 진출하지 못한 팀은 정규시즌 성적을 그대로 본다
   expect(inMyPostseason(w)).toBe(false)

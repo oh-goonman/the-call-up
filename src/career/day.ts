@@ -208,7 +208,8 @@ export function playScheduledGame(world: World, g: ScheduledGame, day: number, o
     stopAfter: o.stopAfter, resume: g.resume, boost: boostOf(world, g, o.postseason), hurt: inGameHurt(world, day, rng.getState()),
     pitchLogFor: world.me.playerId }, rng)
   gameWatch.fn?.(result, home, away, g)
-  recordPitches(world, result.pitchLog); recordPa(world, result.paLog, g.level); recordScout(world, result, { home: g.home, away: g.away, level: g.level, weather })
+  recordPitches(world, result.pitchLog); recordPa(world, result.paLog, g.level)
+  if (!o.postseason) recordScout(world, result, { home: g.home, away: g.away, level: g.level, weather }) // 분석 화면은 정규시즌 성적과 맞춘다
 
   const starters = new Set([...home.lineup, ...away.lineup].map(s => s.player.id).concat(home.startingPitcher.id, away.startingPitcher.id))
   // 오프너는 선발 자리에서 던졌어도 구원으로 쉰다(선발 등판 간격을 두지 않는다)
