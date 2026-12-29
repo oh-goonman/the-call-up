@@ -1,14 +1,17 @@
-import { earnedRuns, type BattingLine, type PitchingLine } from '../sim/game'
+import { earnedRuns, type BattingLine, type FieldLine, type PitchingLine } from '../sim/game'
 import { levelStats } from './level-stats'
 import { LEVELS, type Level } from '../data/teams'
 import { type StatLine, type World } from './world'
 import { clamp, rate3 } from '../util'
 
 /** 성적에서 계산하는 지표와 평가 점수(−4~4). 레벨 평균과 견준다. */
-export type Baseline = { woba: number; era: number; fipc: number; err?: number }   // err: 수비 기회당 실책(예전 저장에는 없다)
-export const DEFAULT_BASE = { woba: 0.318, era: 4.3, fipc: 3.15, err: 0.03 }
+export type Baseline = { woba: number; era: number; fipc: number; err?: number; oae?: number }   // err: 수비 기회당 실책, oae: 수비 기회당 기대 대비 아웃(둘 다 예전 저장에는 없다)
+export const DEFAULT_BASE = { woba: 0.318, era: 4.3, fipc: 3.15, err: 0.03, oae: 0 }
 /** 이만큼 쌓이기 전에는 기본값과 섞는다(타석, 아웃) */
 const FULL_PA = 20000, FULL_OUTS = 15000, FULL_CHANCES = 10000
+/** 타석당 wOBA 차이를 점수로 옮기는 값(운 보정 analytics.ts도 쓴다). 선수별 기록에 안 잡히는 송구·주루 가치까지 덮어
+ *  overall +1당 점수 폭이 투수와 같게 맞춘 값(npm run lab -- ovr) */
+export const HIT_CONV = 68
 
 const n = (x: number | undefined): number => x ?? 0
 const div = (a: number, b: number): number => (b ? a / b : 0)
@@ -22,13 +25,27 @@ export const fip = (p: PitchingLine, base: Baseline): number => fipCore(p) + bas
 export const era = (p: PitchingLine): number => div(earnedRuns(p) * 27, p.outs)
 export const isStarter = (s: StatLine): boolean => s.gs * 2 >= s.g && s.gs > 0
 
-/** 타격(wOBA)이 중심이고 주루·득점권·수비(field는 수비 기회)를 조금 더한다 */
-export function hitterScore(b: BattingLine, base: Baseline, field = 0): number {
-  const bat = (woba(b) - base.woba) * 48
+/** 수비 아웃 하나가 막는 실점(안타와 아웃의 차이) */
+const OUT_RUNS = 0.8
+/** 기대 아웃 대비 실제로 잡은 아웃과 수비 기회(실책 포함, 포지션 합) */
+export const fieldTotals = (fld: Record<string, FieldLine>): { oae: number; opp: number } =>
+  Object.values(fld).reduce((a, l) => ({ oae: a.oae + l.out - l.xo, opp: a.opp + l.opp }), { oae: 0, opp: 0 })
+
+/** 수비 점수: 기대 아웃은 능력치 50 야수 기준이라 레벨 평균(oae)을 빼고, 막은 실점을 타격과 같은 척도(타석당)로 옮긴다. 기회 100까지 줄인다.
+ *  수비 능력치 +10이 600타석에 아웃 약 4개라 ±1.5(약 13아웃)까지 둔다 */
+export function gloveScore(b: BattingLine, base: Baseline, fld: Record<string, FieldLine>): number {
+  const { oae, opp } = fieldTotals(fld)
+  return clamp(div((oae - (base.oae ?? 0) * opp) * OUT_RUNS * 1.2, b.pa) * HIT_CONV, -1.5, 1.5) * Math.min(1, opp / 100)
+}
+
+/** 타격(wOBA)이 중심이고 주루·득점권·수비를 더한다. 수비 기록이 없는 예전 저장은 실책률(field는 수비 기회)로 본다 */
+export function hitterScore(b: BattingLine, base: Baseline, field = 0, fld?: Record<string, FieldLine>): number {
+  const bat = (woba(b) - base.woba) * HIT_CONV
   const run = clamp(div(0.2 * n(b.sb) - 0.4 * n(b.cs), b.pa) * 60, -0.5, 0.5)
   const rab = n(b.rab)
   const clutch = rab ? clamp((n(b.rh) / rab - div(b.h, b.ab)) * 4, -0.4, 0.4) * Math.min(1, rab / 100) : 0
-  const glove = field ? clamp(((base.err ?? DEFAULT_BASE.err) - n(b.e) / field) * 15, -0.4, 0.4) * Math.min(1, field / 100) : 0
+  const glove = fld ? gloveScore(b, base, fld)
+    : field ? clamp(((base.err ?? DEFAULT_BASE.err) - n(b.e) / field) * 15, -0.4, 0.4) * Math.min(1, field / 100) : 0
   return clamp(bat + run + clutch + glove, -4, 4)
 }
 
@@ -48,7 +65,7 @@ export function pitchingGrade(base: Baseline, byField: number, byEra: number, ou
   return clamp(0.7 * byFip + 0.3 * byRuns + stranded, -4, 4)
 }
 
-export const statScore = (s: StatLine, pitcher: boolean, base: Baseline): number => (pitcher ? pitcherScore(s, base) : hitterScore(s.bat, base, s.field))
+export const statScore = (s: StatLine, pitcher: boolean, base: Baseline): number => (pitcher ? pitcherScore(s, base) : hitterScore(s.bat, base, s.field, s.fld))
 
 /** 지금 시즌 기록으로 잡은 레벨별 평균. 표본이 적을수록 기본값에 가깝다 */
 export function levelBaselines(world: World): Record<Level, Baseline> {
@@ -58,19 +75,20 @@ export function levelBaselines(world: World): Record<Level, Baseline> {
   if (!world.played) for (const [key, ids] of Object.entries(world.clubs)) for (const id of ids) seats[id] = key.split(':')[1] as Level
   for (const id in world.stats) for (const r of levelStats(world, id, seats[id])) rows.get(r.level)!.push(r.stat)
   for (const level of LEVELS) {
-    let num = 0, den = 0, outs = 0, runs = 0, core = 0, errors = 0, chances = 0
+    let num = 0, den = 0, outs = 0, runs = 0, core = 0, errors = 0, chances = 0, oae = 0, opp = 0
     for (const s of rows.get(level)!) {
       const b = s.bat, p = s.pitch
       num += 0.69 * b.bb + 0.72 * b.hbp + 0.89 * singles(b) + 1.27 * b.d + 1.62 * b.t + 2.1 * b.hr
       den += obpDen(b)
       errors += n(b.e); chances += s.field
+      if (s.fld) { const t = fieldTotals(s.fld); oae += t.oae; opp += t.opp }
       outs += p.outs; runs += earnedRuns(p); core += 13 * p.hr + 3 * (p.bb + p.hbp) - 2 * p.k
     }
     const wb = Math.min(1, den / FULL_PA), wp = Math.min(1, outs / FULL_OUTS)
     const mix = (value: number, fallback: number, w: number) => (w ? value * w + fallback * (1 - w) : fallback)
     const lgEra = div(runs * 27, outs)
     out[level] = { woba: mix(div(num, den), DEFAULT_BASE.woba, wb), era: mix(lgEra, DEFAULT_BASE.era, wp), fipc: mix(lgEra - div(core, outs / 3), DEFAULT_BASE.fipc, wp),
-      err: mix(div(errors, chances), DEFAULT_BASE.err, Math.min(1, chances / FULL_CHANCES)) }
+      err: mix(div(errors, chances), DEFAULT_BASE.err, Math.min(1, chances / FULL_CHANCES)), oae: mix(div(oae, opp), DEFAULT_BASE.oae, Math.min(1, opp / FULL_CHANCES)) }
   }
   return out
 }

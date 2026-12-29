@@ -1,5 +1,6 @@
 import { WOBA_MILLI } from '../sim/woba'
 import { clamp } from '../util'
+import { HIT_CONV } from './metrics'
 import { frontOf, managerOf, marketOf, type Era, type FrontStyle } from './staff'
 import type { StatLine, World } from './world'
 
@@ -32,8 +33,8 @@ export const analyticsWeight = (world: World, teamId: string, domain: 'order' | 
   Math.min(1, USAGE_W[usageOf(world, teamId)] * acceptOf(world, teamId, domain))
 
 const MIN_BIP = 40
-/** 타자 타석당 wOBA 차이를 점수로 옮기는 값(hitterScore의 48)과 투수 타자당 값 */
-const HIT_CONV = 48, PITCH_CONV = 70
+/** 투수 타자당 wOBA 차이를 점수로 옮기는 값(타자는 hitterScore의 HIT_CONV) */
+const PITCH_CONV = 70
 
 /**
  * 운을 가린 점수 보정(−1~1). 맞은 타구로 본 기대 wOBA와 실제 wOBA의 차이를 점수로 옮기고, 구단의 활용 비중만큼 반영한다.
