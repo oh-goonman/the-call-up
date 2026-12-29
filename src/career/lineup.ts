@@ -14,7 +14,7 @@ import { activeRole, type Role } from './role'
 import { hitterValue, pitcherValue } from './overall'
 import { ensurePen } from './pen'
 import { managerOf, type Era } from './staff'
-import { orderToday, storedOrder } from './batting-order'
+import { noClimb, orderToday, storedOrder } from './batting-order'
 import { PEN, BACKUP_GAP, DECLINED_BENCH_EVERY, GAME_SKILL_CAP, REPS_EVERY, ROTATION_SIZE, TRUST_BONUS_MAX, LINEUP_FORM_WEIGHT, REST, REST_PLAN } from './rules'
 import { clubKey, type ClubKey, type PenRole, type UsageMod, type World } from './world'
 import { isObj } from '../util'
@@ -422,6 +422,9 @@ export function applyManagerCall(world: World, side: TeamGameSide, day: number, 
   const next = { ...side, lineup, bench, startingPitcher, plan: withPenRole(base, myId, use.penRole, roster.availableRelieverIds) }
   const reordered = reorderLineup(next, call.order)
   if (!reordered) return next
+  // 감독(LLM)의 타순이 부진한 선수를 중심 타선에 새로 올리면 그 타순만 버린다. 규칙이 이미 3~5번에 세운 선수는 그대로 둔다
+  const cold = noClimb(world, storedOrder(world, clubIds(world, side, ids))), core = new Set(side.lineup.slice(2, 5).map(s => s.player.id))
+  if (reordered.lineup.some((s, i) => !core.has(s.player.id) && cold(s.player, i + 1) < 0)) return next
   const mySlot = side.lineup.findIndex(s => s.player.id === myId) // 타순 조정 중이면 감독도 내 자리는 못 바꾼다
   return use.delta && mySlot >= 0 ? { ...reordered, lineup: moveTo(reordered.lineup, myId, mySlot) } : reordered
 }

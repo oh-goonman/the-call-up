@@ -88,7 +88,7 @@ const stickBonus = (world: World, teamId: string, prev: string[] | undefined) =>
 }
 
 /** 최근 성적이 나쁜 선수가 새로 중심 타선에 오르지 못하게 하는 감점. prev(직전 타순)에서 이미 3~5번이던 선수와 직전 타순이 없을 때는 두지 않는다 */
-const noClimb = (world: World, prev: string[] | undefined) => (p: Player, slot: number) =>
+export const noClimb = (world: World, prev: string[] | undefined) => (p: Player, slot: number) =>
   prev && slot >= 3 && slot <= 5 && ![2, 3, 4].includes(prev.indexOf(p.id)) && recentBonus(world, p.id) <= COLD_RECENT ? -100 : 0
 
 /** 그 클럽의 주전 9명(몸 상태 좋은 타자 중 포지션별 최고 + 지명). 쉬는 날·연습은 보지 않는 근사치다 */

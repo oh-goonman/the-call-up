@@ -1,9 +1,11 @@
-import { ensureOrder } from '../../../src/career/batting-order'
+import { ensureOrder, orderToday } from '../../../src/career/batting-order'
 import { slotDown, slotKey } from '../../../src/career/chat'
 import { headOf } from '../../../src/career/checks'
 import { decide, judge } from '../../../src/career/debut'
 import { frontReason } from '../../../src/career/front-reason'
 import { LEVEL_MEAN } from '../../../src/career/generate'
+import { persona } from '../../../src/career/form'
+import { applyManagerCall, buildSide } from '../../../src/career/lineup'
 import { managerOf } from '../../../src/career/staff'
 import { morningUsageTalk } from '../../../src/career/talks'
 import { clubKey, type GameEntry } from '../../../src/career/world'
@@ -96,4 +98,44 @@ test('최근 성적이 나쁜 2번 타자는 힘이 좋아도 중심 타선에 �
   }
   expect([3, 4, 5]).toContain(slotAfter(2))
   expect([3, 4, 5]).not.toContain(slotAfter(0))
+})
+
+/** 인내심이 낮은 전통형 감독의 메이저 팀에서, 힘이 가장 좋은 내 선수가 지난주 2번이었던 상황 */
+function coldTwoHole(hits: number) {
+  const w = newWorld(1), id = w.me.playerId
+  const team = Object.keys(w.clubs).filter(k => k.endsWith(':MLB')).map(k => k.split(':')[0]).find(t => persona(w, 'manager', t).patience < 0.4)!
+  const club = clubKey(team, 'MLB')
+  w.clubs[clubKey(w.me.teamId, w.me.level)] = w.clubs[clubKey(w.me.teamId, w.me.level)].filter(x => x !== id)
+  w.me.teamId = team; w.me.level = 'MLB'
+  w.clubs[club].push(id)
+  managerOf(w, team).style = { ...managerOf(w, team).style, order: 'classic' }
+  for (const k of Object.keys(w.players[id].bat) as (keyof typeof w.players[string]['bat'])[]) w.players[id].bat[k] = 95
+  w.me.log = Array.from({ length: 30 }, (_, i) => ({ y: w.year, d: i, club, played: true, started: true, slot: 2, role: null, pitch: null,
+    bat: { pa: 4, ab: 4, h: hits, d: 0, t: 0, hr: 0, k: 1, bb: 0, hbp: 0, sf: 0, sh: 0, r: 0, rbi: 0, sb: 0, cs: 0 } }) as unknown as GameEntry)
+  const others = w.clubs[club].filter(x => x !== id && w.players[x].position !== 'P').slice(0, 8)
+  return { w, id, team, club, stored: [others[0], id, ...others.slice(1)] }
+}
+
+test('연패 재편에서도 최근 성적이 나쁜 2번 타자는 4번으로 가지 않는다', () => {
+  const slotAfter = (hits: number) => {
+    const { w, id, team, club, stored } = coldTwoHole(hits)
+    ;(w.standings[club] ??= { w: 0, l: 5 } as never).last = 'LLLLL'
+    return orderToday(w, team, stored.map(x => ({ player: w.players[x] })), stored, () => 0).findIndex(s => s.player.id === id) + 1
+  }
+  expect(slotAfter(2)).toBe(4)
+  expect([3, 4, 5]).not.toContain(slotAfter(0))
+})
+
+test('LLM 감독의 타순도 최근 성적이 나쁜 타자를 중심 타선에 새로 올리지 못한다', () => {
+  const slotAfter = (hits: number) => {
+    const { w, id, team, club, stored } = coldTwoHole(hits)
+    w.order = { [club]: { year: w.year, day: w.dayIndex, ids: stored } }
+    const side = buildSide(w, team, 'MLB', w.dayIndex)
+    const order = side.lineup.map(s => s.player.id).filter(x => x !== id)
+    order.splice(3, 0, id)
+    const next = applyManagerCall(w, side, w.dayIndex, { swaps: [], order, starterId: null, plan: null })
+    return next.lineup.findIndex(s => s.player.id === id) + 1
+  }
+  expect(slotAfter(2)).toBe(4)
+  expect(slotAfter(0)).not.toBe(4)
 })
