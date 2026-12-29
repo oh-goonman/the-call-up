@@ -133,7 +133,8 @@ export function usageOn(world: World, ids: string[], teamId: string, day: number
   const d = absDay(world, day), sit = !!u?.sit?.includes(d)
   return {
     sit, start: !sit && d <= (u?.start ?? 0), pen: d <= (u?.pen ?? 0),
-    delta: u?.order && d <= u.order.until ? u.order.delta : 0,
+    delta: u?.order && d <= u.order.until ? u.order.delta ?? 0 : 0,
+    to: u?.order && d <= u.order.until ? u.order.to : undefined,
     penRole: u?.bullpen && d <= u.bullpen.until ? u.bullpen.role : undefined,
     b2b: d === u?.b2b,
   }
@@ -275,7 +276,7 @@ export function buildSideFrom(world: World, ids: string[], teamId: string, day: 
   }
 
   const batting = orderToday(world, teamId, placed, storedOrder(world, ids), p => LINEUP_FORM_WEIGHT * perfBonus(world, p.id, level)) // 감독 성향의 타순: 저장된 주간 타순에 오늘 나오는 선수를 세운다
-  const lineup = moveTo(batting, myId, batting.findIndex(s => s.player.id === myId) + use.delta)
+  const lineup = moveTo(batting, myId, use.to ? use.to - 1 : batting.findIndex(s => s.player.id === myId) + use.delta)
   const used = new Set(lineup.map(s => s.player.id))
   const bench = healthy.filter(p => !used.has(p.id) && !tired.has(p)) // 쉬는 선수는 대타로도 내지 않는다
 
@@ -426,7 +427,7 @@ export function applyManagerCall(world: World, side: TeamGameSide, day: number, 
   const at = new Map(next.lineup.map((s, i) => [s.player.id, batRole(i)]))
   if (reordered.lineup.some((s, i) => at.get(s.player.id) !== batRole(i))) return next
   const mySlot = side.lineup.findIndex(s => s.player.id === myId) // 타순 조정 중이면 감독도 내 자리는 못 바꾼다
-  return use.delta && mySlot >= 0 ? { ...reordered, lineup: moveTo(reordered.lineup, myId, mySlot) } : reordered
+  return (use.delta || use.to) && mySlot >= 0 ? { ...reordered, lineup: moveTo(reordered.lineup, myId, mySlot) } : reordered
 }
 
 /** 더블헤더 2차전 라인업을 아침에 미리 짠다. 1차전(first)을 치른 것으로 잠깐 셈해 두고 짠 뒤 되돌린다 */

@@ -33,7 +33,7 @@ export function recordGame(world: World, report: DayReport): void {
     const club = clubKey(world.me.teamId, g.level)
     // 조정은 뒤에 지워지므로 그 경기에 걸렸는지를 기록에 남긴다
     const use = usageOn(world, world.clubs[club], world.me.teamId, report.dayIndex)
-    const moved = world.players[world.me.playerId].position === 'P' ? use.pen || use.start : use.delta !== 0
+    const moved = world.players[world.me.playerId].position === 'P' ? use.pen || use.start : use.delta !== 0 || use.to !== undefined
     const declined = !use.sit && !g.started && sitsToday(world, world.me.teamId, report.dayIndex)
     const sat = use.sit || declined
     const forced = use.start && g.started && world.players[world.me.playerId].position !== 'P'

@@ -112,6 +112,7 @@ export function penTalk(world: World): Pending | null {
 export function batTalk(world: World): Pending | null {
   const me = world.me, key = clubKey(me.teamId, me.level)
   if (world.phase !== 'season' || world.players[me.playerId].position === 'P') return null
+  if (me.chats?.some(c => c.topic === 'usage.slot')) return null // 답하지 않은 통보가 있으면 다음에 알린다
   const slot = heldSlot(world.order?.[key], me.playerId) + 1
   if (!slot) return null
   const was = me.batTold?.club === key ? me.batTold.slot : undefined
@@ -131,7 +132,7 @@ export function morningUsageTalk(world: World, side: TeamGameSide, day: number):
   const slot = side.lineup.findIndex(s => s.player.id === me.playerId)
   const started = isP ? side.startingPitcher.id === me.playerId : slot >= 0
   const use = usageOn(world, world.clubs[clubKey(me.teamId, me.level)], me.teamId, day)
-  const sat = use.sit || sitsToday(world, me.teamId, day), moved = isP ? use.pen || use.start : use.delta !== 0
+  const sat = use.sit || sitsToday(world, me.teamId, day), moved = isP ? use.pen || use.start : use.delta !== 0 || use.to !== undefined
   const entry: GameEntry = { y: world.year, d: day, club: clubKey(me.teamId, me.level), played: started, started, slot: started && !isP ? slot + 1 : null,
     role: isP && started ? 'SP' : null, bat: null, pitch: null, ...(sat && { sat: true }), ...(moved && { moved: true }) }
   const p = usageTalk(world, [entry], day, true)

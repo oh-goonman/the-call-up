@@ -37,7 +37,9 @@ export function shownJob(world: World): string | undefined {
   const key = clubKey(me.teamId, me.level), pending = chats.find(c => c.topic === 'usage.slot' && c.club === key)
   const held = heldSlot(world.order?.[key], me.playerId) + 1
   if (pending?.ctx.oldSlot) return orderRole(Number(pending.ctx.oldSlot))
-  if (held) return orderRole(Math.max(1, Math.min(9, held + usageOn(world, world.clubs[key], me.teamId, world.dayIndex).delta)))
+  const use = usageOn(world, world.clubs[key], me.teamId, world.dayIndex)
+  if (use.to) return orderRole(use.to)
+  if (held) return orderRole(Math.max(1, Math.min(9, held + use.delta)))
   const count = new Map<number, number>()
   for (const e of starts) count.set(e.slot!, (count.get(e.slot!) ?? 0) + 1)
   const top = Math.max(...count.values())

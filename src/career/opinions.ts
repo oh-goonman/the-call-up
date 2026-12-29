@@ -11,6 +11,9 @@ import { levelPerfBonus, merit } from './perf'
 import { penFit, PEN_RANK } from './pen'
 import { stintLog } from './form'
 import { streakOf } from './streak'
+import { myBatRole } from './batting-order'
+import { batTarget } from './bat-role'
+import { managerOf } from './staff'
 import { optionLimitReached, optionsLeft } from './roster'
 import { clubKey, isPitcher, type PenRole, type World } from './world'
 
@@ -95,7 +98,8 @@ function analystSlot(world: World, dir: Direction): View {
   const cur = usualSlot(world)
   if (cur === null) return { stance: 0, text: '아직 선발로 선 기록이 적어 판단하기 어렵습니다' }
   if (dir === 'less') return { stance: 0, text: '타순을 내리는 건 성향보다 부담의 문제라 따로 의견은 없습니다' }
-  const target = cur >= 6 ? 'middle' : cur >= 3 ? 'top' : null
+  const to = batTarget(myBatRole(world), 'up', managerOf(world, world.me.teamId).style.order)
+  const target = to === null ? null : to >= 3 ? 'middle' : 'top'
   if (!target) return { stance: -0.3, text: '이미 앞 타순이라 더 올라갈 자리가 마땅치 않습니다' }
   const bats = mates(world).filter(id => !isPitcher(world, id)).map(id => world.players[id].bat), me = world.players[world.me.playerId].bat
   const onBase = (b: typeof me) => (b.eye + b.contact) / 2, avg = (f: (b: typeof me) => number) => bats.reduce((a, b) => a + f(b), 0) / Math.max(1, bats.length)

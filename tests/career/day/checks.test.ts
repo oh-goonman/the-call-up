@@ -1,11 +1,12 @@
-import { ensureOrder, heldSlot, orderToday, patchOrder } from '../../../src/career/batting-order'
-import { batMove } from '../../../src/career/bat-role'
+import { ensureOrder, heldSlot, myBatRole, orderToday, patchOrder } from '../../../src/career/batting-order'
+import { batMove, batTarget } from '../../../src/career/bat-role'
 import { headOf } from '../../../src/career/checks'
 import { decide, judge } from '../../../src/career/debut'
 import { frontReason } from '../../../src/career/front-reason'
 import { LEVEL_MEAN } from '../../../src/career/generate'
-import { persona } from '../../../src/career/form'
-import { applyManagerCall, buildSide } from '../../../src/career/lineup'
+import { absDay, persona } from '../../../src/career/form'
+import { shownJob } from '../../../src/career/job'
+import { addUsage, applyManagerCall, buildSide } from '../../../src/career/lineup'
 import { managerOf } from '../../../src/career/staff'
 import { batTalk } from '../../../src/career/talks'
 import { PEN } from '../../../src/career/rules'
@@ -153,4 +154,37 @@ test('LLM 감독의 타순은 보직 안에서만 바꿀 수 있다', () => {
   expect(call(swap(2, 3))).toEqual(swap(2, 3))
   expect(call(swap(1, 3))).toEqual(ids)
   expect(call(swap(4, 6))).toEqual(ids)
+})
+
+test('타순 내리기 요청은 2번 타자를 하위 타선으로 보내고 화면도 따라간다', () => {
+  const { w, id, team, club, stored } = coldTwoHole(2)
+  w.order = { [club]: { year: w.year, day: w.dayIndex, ids: stored } }
+  w.me.role = { teamId: team, level: 'MLB', role: 'core', plan: 'play' } as never
+  addUsage(w, { order: { to: batTarget(myBatRole(w), 'down', 'classic')!, until: absDay(w) + 10 } })
+  expect(shownJob(w)).toBe('하위 타선')
+  expect(buildSide(w, team, 'MLB', w.dayIndex).lineup.findIndex(s => s.player.id === id) + 1).toBeGreaterThanOrEqual(6)
+})
+
+test('부진한 내 선수가 다친 4번 타자를 대신해도 그 보직을 받지 않는다', () => {
+  const { w, id, club, stored } = coldTwoHole(0)
+  const others = stored.filter(x => x !== id), spare = w.clubs[club].find(x => !stored.includes(x) && x !== id && w.players[x].position !== 'P')!
+  const ids = [...others, spare]
+  w.order = { [club]: { year: w.year, day: 0, ids } }
+  w.status[ids[3]].il = { kind: 10, daysLeft: 20 } as never
+  w.me.log = w.me.log!.map(e => ({ ...e, slot: 4 }))
+  patchOrder(w)
+  expect(w.order[club].ids[3]).toBe(ids[3])
+  expect([2, 3, 4]).not.toContain(w.order[club].ids.indexOf(id))
+})
+
+test('부상 중 재편을 넘긴 선수는 나으면 원래 칸으로 돌아온다', () => {
+  const { w, id, club, stored } = coldTwoHole(2)
+  w.order = { [club]: { year: w.year, day: 0, ids: stored } }
+  w.status[id].injury = { name: '염좌', daysLeft: 20 } as never
+  w.dayIndex = PEN.days
+  ensureOrder(w)
+  w.status[id].injury = null
+  patchOrder(w)
+  expect(w.order![club].ids.indexOf(id)).toBe(1)
+  expect(new Set(w.order![club].ids).size).toBe(9)
 })

@@ -46,7 +46,7 @@ const opts = (...list: [id: string, label: string, auto?: true][]) => (): ChatOp
 const until = (w: World, days = TALK.effectDays) => absDay(w) + days
 const nextGame = (w: World) => absDay(w, nextGameDay(w))
 const tire = (w: World, d: number) => { myStatus(w).fatigue = Math.min(100, Math.max(0, myStatus(w).fatigue + d)) }
-const move = (w: World, delta: number) => addUsage(w, { order: { delta, until: until(w) } })
+const move = (w: World, to: number) => addUsage(w, { order: { to, until: until(w) } })
 const boost = (w: World, rating: Rating | 'all', days?: number) => addBoost(w, { rating, mult: TALK.trainingMult, until: until(w, days) })
 /** 타자는 타순을 내리고 투수는 불펜으로 */
 const demote = (w: World) => isPitcher(w, w.me.playerId) ? addUsage(w, { pen: until(w) }) : move(w, N.order)
@@ -117,7 +117,7 @@ export const TOPICS: Record<TopicId, Topic> = {
     apply(w, { ctx }, id) {
       if (id === 'accept') adjustTrust(w, 'manager', N.accept)
       else if (!trustHigh(w, 'manager')) adjustTrust(w, 'manager', N.refused)
-      else if (!isPitcher(w, w.me.playerId)) move(w, Number(ctx.oldSlot) - Number(ctx.newSlot))
+      else if (!isPitcher(w, w.me.playerId)) move(w, Number(ctx.oldSlot))
       else addUsage(w, ctx.oldRole === 'SP' ? { start: until(w) } : { pen: until(w) })
     },
   },

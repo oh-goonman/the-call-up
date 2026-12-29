@@ -91,6 +91,12 @@ export const heldSlot = (entry: { ids: string[]; away?: Record<string, number> }
   return i >= 0 ? i : entry?.away?.[id] ?? -1
 }
 
+/** 내 타자의 지금 보직. 보직이 없으면 하위 타선으로 본다 */
+export const myBatRole = (world: World): BatRole => {
+  const i = heldSlot(world.order?.[clubKey(world.me.teamId, world.me.level)], world.me.playerId)
+  return i < 0 ? 'lower' : batRole(i)
+}
+
 /** 지금 보직을 이어 맡으면 주는 가산점: 고집이 센 감독일수록 크다 */
 const stickBonus = (world: World, teamId: string, prev: { ids: string[]; away?: Record<string, number> } | undefined) => {
   const firm = persona(world, 'manager', teamId).firm
@@ -154,16 +160,36 @@ function refreshOrder(world: World): void {
 export function patchOrder(world: World): void {
   if (world.phase !== 'season' || !world.order) return
   const myKey = clubKey(world.me.teamId, world.me.level), myId = world.me.playerId
+  const out = (id: string) => world.status[id].injury !== null || world.status[id].il !== null
+  const cold = (id: string) => recentBonus(world, id) <= COLD_RECENT
   for (const [key, entry] of Object.entries(world.order) as [ClubKey, NonNullable<World['order']>[ClubKey]][]) {
     const club = new Set(world.clubs[key])
     if (entry.ids.some(id => !club.has(id))) {
       const spare = regulars(world, world.clubs[key], key.split(':')[1] as Level).map(p => p.id).filter(id => !entry.ids.includes(id))
-      entry.ids = entry.ids.map(id => (club.has(id) ? id : spare.shift() ?? id))
+      entry.ids = entry.ids.map((id, i) => {
+        if (club.has(id)) return id
+        const found = batRole(i) === 'core' ? spare.findIndex(x => !cold(x)) : 0
+        return spare.splice(Math.max(0, found), 1)[0] ?? id
+      })
     }
-    if (key !== myKey || !club.has(myId) || heldSlot(entry, myId) >= 0 || !regularStarter(world)) continue
-    const slots = myStarts(world).flatMap(e => (e.started && e.slot ? [e.slot - 1] : []))
-    const count = (i: number) => slots.filter(x => x === i).length
-    entry.ids = entry.ids.map((id, i) => (i === slots.reduce((a, b) => (count(b) >= count(a) ? b : a)) ? myId : id))
+    // 부상에서 나은 선수는 원래 칸으로 돌아온다. 그 칸의 선수는 같은 자리 대체 선수(없으면 맨 뒤)가 빠진 칸으로 간다
+    for (const [id, slot] of Object.entries(entry.away ?? {})) {
+      if (!club.has(id)) { delete entry.away![id]; continue }
+      if (out(id)) continue
+      delete entry.away![id]
+      if (entry.ids.includes(id)) continue
+      const same = entry.ids.flatMap((x, i) => (world.players[x].position === world.players[id].position ? [i] : []))
+      const drop = same.length ? Math.max(...same) : entry.ids.length - 1
+      entry.ids[drop] = entry.ids[slot]; entry.ids[slot] = id
+    }
+    if (key !== myKey || !club.has(myId) || out(myId) || heldSlot(entry, myId) >= 0 || !regularStarter(world)) continue
+    // 다친 선수의 칸은 비워 두고, 부진하면 중심 타선은 받지 않는다
+    const starts = myStarts(world).flatMap(e => (e.started && e.slot ? [e.slot - 1] : []))
+    const count = (i: number) => starts.filter(x => x === i).length
+    const open = entry.ids.map((_, i) => i).filter(i => !out(entry.ids[i]) && !(batRole(i) === 'core' && cold(myId)))
+    if (!open.length) continue
+    const slot = open.reduce((a, b) => (count(b) >= count(a) ? b : a))
+    entry.ids = entry.ids.map((id, i) => (i === slot ? myId : id))
   }
 }
 
@@ -218,5 +244,15 @@ export function orderToday<T extends { player: Player }>(world: World, teamId: s
   const base = fixed.map((p, i) => (p && !returning(p) && !(skid && SHAKE_SLOTS.includes(i)) ? p : undefined))
   const back = spots.map(x => x.player).filter(returning), rest = spots.map(x => x.player).filter(p => !returning(p))
   const order = [...assignOrder(era, rest, adj, base), ...back] // 복귀 직후 선수는 나머지를 앞으로 당기고 맨 뒤(하위 타선)에 세운다
+  // 빈칸이 중심 타선 하나뿐이라 부진한 선수가 앉았으면 그날만 하위 타선 선수와 바꾼다
+  for (let i = 2; i <= 4; i++) {
+    const p = order[i]
+    if (!p || !cold(p, i + 1)) continue
+    const able = [5, 6, 7, 8].filter(j => order[j] && !slump(order[j]) && !returning(order[j]) && !cold(order[j], i + 1))
+    if (!able.length) continue
+    const value = (j: number) => slotScore(era, i + 1, order[j]) + adj(order[j], i + 1)
+    const j = able.reduce((a, b) => (value(b) > value(a) ? b : a))
+    order[i] = order[j]; order[j] = p
+  }
   return order.map(p => spots.find(s => s.player === p)!)
 }

@@ -164,7 +164,7 @@ export type GameEntry = {
 export type UsageMod = {                          // 날짜는 모두 absDay
   sit?: number[]                                   // 이 날들은 선발 제외
   start?: number                                   // 이 날까지 선발 보장
-  order?: { delta: number; until: number }         // 타순 delta칸 이동(양수=뒤로)
+  order?: { to?: number; delta?: number; until: number } // 옮겨 설 타순(to, 1~9). delta(양수=뒤로)는 옛 저장
   pen?: number                                     // 이 날까지 불펜(로테이션 제외)
   bullpen?: { role: PenRole; until: number }       // 이 날까지 불펜 보직
   b2b?: number                                     // 이 날 하루만 연투에 대비한다(감독이 연투로 내보내기 쉽고 피로 누적이 덜하다)

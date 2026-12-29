@@ -21,6 +21,9 @@ import { policyShift } from './policy-effect'
 import { opinionsFor, opposedBy, opinionText, type AskKind, type Direction } from './opinions'
 import type { Duty } from './authority'
 import { streakOf } from './streak'
+import { myBatRole } from './batting-order'
+import { batTarget } from './bat-role'
+import { managerOf } from './staff'
 
 export type RequestId = 'mgr.start' | 'mgr.role' | 'mgr.slot' | 'mgr.rotation' | 'mgr.b2b' | 'mgr.rest' | 'coach.focus' | 'front.trade' | 'front.extend' | 'med.rush' | 'med.delay' | 'med.program'
 type FocusKind = Exclude<MyAction['kind'], 'rest'>
@@ -117,7 +120,8 @@ const DEFS: Record<RequestId, Def> = {
       if (w.me.usage?.order && w.me.usage.order.until >= absDay(w)) return '이미 타순을 바꾸기로 했습니다'
       return null
     },
-    options: () => [{ arg: 'up', label: '타순을 올려 주세요' }, { arg: 'down', label: '타순을 내려 주세요' }],
+    options: w => ([{ arg: 'up', label: '타순을 올려 주세요' }, { arg: 'down', label: '타순을 내려 주세요' }] as const)
+      .filter(o => batTarget(myBatRole(w), o.arg, managerOf(w, w.me.teamId).style.order) !== null),
     decide(w, arg) {
       const t = T(w, 'manager'), perf = levelPerfBonus(w, w.me.playerId)
       if (arg === 'down') return { p: 0.85, yes: 'down', no: 'down' } // 부담을 덜겠다는 요청은 대체로 받아 준다
@@ -125,8 +129,9 @@ const DEFS: Record<RequestId, Def> = {
       return { p: t < 20 ? 0 : clamp(0.1 + (t - 50) / 150 + perf * 0.15 - Math.min(better, 8) * 0.03, 0.03, 0.85), yes: perf >= 1 ? 'form' : 'trust', no: t < 35 ? 'lowTrust' : perf <= -1 ? 'slump' : better >= 3 ? 'depth' : 'wait' }
     },
     apply(w, arg) {
-      const delta = (arg === 'down' ? 1 : -1) * N.order
-      addUsage(w, { order: { delta, until: absDay(w) + TALK.effectDays } })
+      const to = batTarget(myBatRole(w), arg === 'down' ? 'down' : 'up', managerOf(w, w.me.teamId).style.order)
+      if (to === null) return null
+      addUsage(w, { order: { to, until: absDay(w) + TALK.effectDays } })
       return `${TALK.effectDays}일 동안 타순이 ${arg === 'down' ? '내려갑니다' : '올라갑니다'}`
     },
   },

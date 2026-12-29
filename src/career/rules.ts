@@ -265,7 +265,6 @@ export const TALK = {
   trustLine: { base: 50, firm: 20 },
   fire: { base: 0.4, span: 0.5, avgDiff: 0.1, eraDiff: 3, shortPitchSev: 0.5, usageSev: 0.5 },
   benched: { of: 5, starts: 4, streak: 3 },
-  slotMove: 3,
   contact: { games: 15, pa: 50, kRate: 0.32 },
   power: { games: 20, ab: 60 },
   pitchTech: { starts: 3, outs: 27, bb9: 5, hr9: 2 },
