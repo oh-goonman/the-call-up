@@ -1,6 +1,6 @@
 import { ensureOrder, heldSlot, myBatRole, orderToday, patchOrder } from '../../../src/career/batting-order'
 import { batMove, batTarget } from '../../../src/career/bat-role'
-import { headOf } from '../../../src/career/checks'
+import { headOf, withoutLine } from '../../../src/career/checks'
 import { decide, judge } from '../../../src/career/debut'
 import { frontReason } from '../../../src/career/front-reason'
 import { LEVEL_MEAN } from '../../../src/career/generate'
@@ -188,4 +188,8 @@ test('부상 중 재편을 넘긴 선수는 나으면 원래 칸으로 돌아온
   patchOrder(w)
   expect(w.order![club].ids.indexOf(id)).toBe(1)
   expect(new Set(w.order![club].ids).size).toBe(9)
+})
+
+test('통보에서 대사를 빼도 체크리스트의 줄바꿈은 남는다', () => {
+  expect(withoutLine('AA로 승격했습니다. 수고했네.\n✓ 성적이 좋음\n✕ 나이가 많음', '수고했네.')).toBe('AA로 승격했습니다.\n✓ 성적이 좋음\n✕ 나이가 많음')
 })

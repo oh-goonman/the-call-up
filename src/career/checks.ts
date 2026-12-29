@@ -12,3 +12,6 @@ export const withChecks = (...parts: string[]): string => parts.filter(Boolean).
 export const markOf = (line: string): Mark | null => (/^[✓✕·] /.test(line) ? (line[0] as Mark) : null)
 /** 근거를 뺀 본문(커리어 기록처럼 결정만 남기는 곳) */
 export const headOf = (text: string): string => text.split('\n').filter(line => !markOf(line)).join(' ')
+
+/** 본문에서 대사를 빼고 공백을 정리한다. 줄바꿈은 체크리스트의 항목 구분이라 남긴다 */
+export const withoutLine = (text: string, line: string): string => text.replace(line, '').replace(/[^\S\n]+/g, ' ').replace(/ ?\n[ \n]*/g, '\n').trim()

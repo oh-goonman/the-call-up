@@ -59,7 +59,7 @@ import { milestones } from './milestones'
 import { addNews, clubKey, myRatings, statOf, type ClubKey, type MyAction, type Phase, type World, newsDay } from './world'
 import { clamp } from '../util'
 import { checkDue } from './front-reason'
-import { withChecks } from './checks'
+import { withoutLine, withChecks } from './checks'
 import { allStarReason } from './notice-reason'
 
 export * from './events'
@@ -282,7 +282,7 @@ async function frontCheck(world: World, decisions: Decisions, free: boolean, not
       note(kind, text, from, veto, official)
       if (from !== 'front' || (kind !== 'promotion' && kind !== 'demotion' && kind !== 'dfa')) return
       // 옮긴 뒤에 불려서 대화의 club은 새 클럽이다. 대사는 따로 보여 주니 facts에서 뺀다
-      const chat = queueChat(world, 'front.notice', text.replace(r.line, '').replace(/\s+/g, ' ').trim())
+      const chat = queueChat(world, 'front.notice', withoutLine(text, r.line))
       // 룰5 복귀처럼 그 대사가 붙지 않은 소식은 비워 둔다(화면이 채운다)
       if (text.includes(r.line)) chat.line = r.line
       events.at(-1)!.chat = chat.id
