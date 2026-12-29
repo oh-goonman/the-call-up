@@ -1,3 +1,4 @@
+import { leagueById } from '../data/leagues'
 import { FLAG_CODE, type Nationality } from '../data/teams'
 import { h } from './dom'
 
@@ -74,3 +75,14 @@ export function emblem(teamId: string): HTMLElement {
 }
 
 export const withEmblem = (teamId: string, text: string): HTMLElement => h('span', {}, emblem(teamId), text)
+
+/** 메이저 밖 리그의 엠블럼. 로고는 저장소에 넣지 않고 이 컴퓨터의 public/leagues/<id>.svg 또는 .png를 쓴다. 둘 다 없으면 리그 색 약자 배지 */
+export function leagueEmblem(id: string): HTMLElement {
+  const l = leagueById(id)
+  const badge = () => h('span', { className: 'emblem league', style: `background: ${l?.color ?? '#333'}`, 'aria-hidden': 'true' }, l?.short ?? id.toUpperCase())
+  const img = h('img', { className: 'logo league', src: `leagues/${id}.svg`, alt: '', onerror: () => {
+    if (img.getAttribute('src')!.endsWith('.svg')) img.setAttribute('src', `leagues/${id}.png`)
+    else img.replaceWith(badge())
+  } })
+  return img
+}

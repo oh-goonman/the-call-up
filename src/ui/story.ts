@@ -3,6 +3,7 @@ import { metricSheet, DEFAULT_BASE } from '../career/metrics'
 import { posKo } from '../career/rules'
 import { TOURNAMENT_KO } from '../career/intl/offseason'
 import { sumSeasons, statOf, type SeasonLine, type StatLine, type World } from '../career/world'
+import { LEAGUES } from '../data/leagues'
 import { LEVELS, NATIONALITY_KO, teamById } from '../data/teams'
 import { formatEntry, formatSalary, newsWhen } from './format'
 import { statValue } from './records'
@@ -12,7 +13,7 @@ const END_REASON = { own: '스스로 미국 생활을 마치기로 했습니다.
 /** 끝난 뒤에 고르는 길. [제목, [저장 값, 이름, 한 줄]] */
 export const PATHS: [string, [string, string, string][]][] = [
   ['은퇴', [['coach', '지도자 전향', '배운 것을 이제 가르칩니다.'], ['front', '프런트 전향', '유니폼을 벗고 구단을 만드는 일을 시작합니다.'], ['second', '제2의 커리어', '야구 밖에서 다음 인생을 시작합니다.']]],
-  ['타국 리그 도전', ([['kbo', '한국', 'KBO'], ['npb', '일본', 'NPB'], ['cpbl', '대만', 'CPBL'], ['lmb', '멕시코', 'LMB'], ['lidom', '도미니카공화국', 'LIDOM'], ['lvbp', '베네수엘라', 'LVBP'], ['lbprc', '푸에르토리코', 'LBPRC'], ['snb', '쿠바', 'SNB'], ['cbl', '캐나다', 'CBL']] as [string, string, string][])],
+  ['타국 리그 도전', LEAGUES.map((l): [string, string, string] => [l.id, l.country, l.short])],
 ]
 const ABROAD = PATHS[1][1]
 export const pathName = (id: string): string => {
