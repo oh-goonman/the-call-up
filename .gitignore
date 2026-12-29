@@ -1,3 +1,5 @@
 node_modules
 dist
 .superpowers/
+# 해외 리그 로고(상표 그림): 이 컴퓨터에만 둔다. 없으면 리그 색 약자 배지로 보인다
+public/leagues/
