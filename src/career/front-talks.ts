@@ -1,4 +1,5 @@
 import { joinText } from '../util'
+import { withChecks } from './checks'
 import { reviewReason } from './notice-reason'
 import { isCool } from './chat'
 import { absDay, benchStreak, roll } from './form'
@@ -41,7 +42,7 @@ export function reviewTalk(world: World, when: 'mid' | 'end'): Pending | null {
   const { long, spread } = trend(world, me.playerId)
   const flow = when !== 'end' || spread === undefined ? '' : score > long ? '최근 여러 시즌보다 올해 성적이 좋습니다.' : score < long ? '최근 여러 시즌보다 올해 성적이 낮습니다.' : '최근 여러 시즌과 비슷한 성적입니다.'
   const verdict = score >= 1 ? '기대 이상' : score <= -1 ? '기대 이하' : '기대 수준'
-  return { topic: 'front.review', facts: joinText(`시즌 ${when === 'mid' ? '중간' : '종료'} 평가: ${verdict}.`, reviewReason(world, when, score), flow),
+  return { topic: 'front.review', facts: withChecks(joinText(`시즌 ${when === 'mid' ? '중간' : '종료'} 평가: ${verdict}.`, flow), reviewReason(world, when, score)),
     ctx: { good: score >= 1 ? 1 : 0, ...(Math.abs(score) < 1 && { even: 1 }) }, p: 1 }
 }
 

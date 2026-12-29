@@ -1,4 +1,5 @@
-import { joinText, mean } from '../util'
+import { mean } from '../util'
+import { withChecks } from './checks'
 import { allStarReason } from './notice-reason'
 import { TEAMS, teamDisplayName } from '../data/teams'
 import { earnedRuns, simulateGame, type BattingLine, type PitchingLine } from '../sim/game'
@@ -110,7 +111,7 @@ export function announceAllStars(world: World): void {
   })))
   postByClub(world, '올스타전 선정 명단', entries)
   for (const id of [...s.AL, ...s.NL]) if (owner.get(id) === world.me.teamId) allStarPlayer(world, id)
-  if (s.AL.concat(s.NL).includes(world.me.playerId)) addNews(world, joinText('올스타에 선정됐습니다.', allStarReason(world)), undefined, true, { ...fromRole(world, 'manager'), bio: '올스타 선정' })
+  if (s.AL.concat(s.NL).includes(world.me.playerId)) addNews(world, withChecks('올스타에 선정됐습니다.', allStarReason(world)), undefined, true, { ...fromRole(world, 'manager'), bio: '올스타 선정' })
 }
 
 /** 발표한 올스타(없으면 지금 뽑아)로 한 경기를 한다. 스탯·순위는 건드리지 않는다. mine은 내 선수가 뽑혀 뛸 수 있었을 때의 결과 */

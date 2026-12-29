@@ -1,3 +1,4 @@
+import { checkedBody } from '../checks'
 import { TEAMS, teamDisplayName } from '../../data/teams'
 import { localize } from '../../units'
 import type { NewsGroup, NewsItem, World } from '../../career/world'
@@ -30,7 +31,7 @@ function article(w: World, store: Ctx['store'], n: NewsItem): HTMLElement {
     h('div', {},
       h('div', { className: 'by' }, h('b', {}, a.name), h('span', {}, `${a.handle} · ${newsWhen(n)}`)),
       n.title ? h('h2', {}, n.title) : null,
-      n.title ? h('p', {}, ...withNames(w, store, n.text, n.refs)) : h('p', {}, ...(tag ? [tag, ' '] : []), ...withNames(w, store, bodyOf(n), n.refs)),
+      n.title ? h('p', {}, ...withNames(w, store, n.text, n.refs)) : h('div', { className: 'body' }, ...(tag ? [tag, ' '] : []), ...checkedBody(bodyOf(n), line => withNames(w, store, line, n.refs))),
       n.lines ? list(n.lines) : null,
       first ? h('div', {}, h('h4', {}, first.head), list(first.lines)) : null,
       // 회의록처럼 모두 읽어야 하는 글은 접지 않는다

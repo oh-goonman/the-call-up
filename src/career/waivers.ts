@@ -7,6 +7,7 @@ import { createRng, hashSeed } from '../sim/rng'
 import { hasVeto, isTradeWindow, teamMode } from './trade'
 import { addToForty, bestMinor, exchangeMlbAaa, isActiveMlb, mayRefuse, removeFromForty, serviceYears, swapPlayers } from './roster'
 import { addNews, clubKey, clubOf, type Waiver, type World } from './world'
+import { check, withChecks } from './checks'
 import { refsOf, type Note } from './news'
 import { byId } from '../util'
 import { mlbPct } from './standings'
@@ -97,7 +98,7 @@ export function settleWaivers(world: World, note: Note, o: { all?: boolean } = {
   const taken = wv.claimed.find(c => c.id === world.me.playerId)
   if (taken) note('trade', '웨이버 청구로 다른 구단으로 옮겼습니다', 'front', undefined, { text: `웨이버 영입: ${club(from)} → ${club(taken.to)} — ${name}` })
   if (!wv.outrighted.includes(world.me.playerId)) return
-  note('demotion', '아웃라이트로 40인 명단에서 제외됐습니다', 'front')
+  note('demotion', withChecks('아웃라이트로 40인 명단에서 제외됐습니다', check('✕', 'DFA 기간에 데려간 구단이 없음')), 'front')
   if (!world.me.retired && (again || serviceYears(st) >= OUTRIGHT_REFUSE_SERVICE)) {
     world.me.choice = { kind: 'outright' }
     note('consent', '아웃라이트를 거부하고 FA가 될 수 있습니다. 거부하면 남은 계약이 사라지고, 답하지 않으면 마이너에 남습니다')

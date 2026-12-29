@@ -33,6 +33,7 @@ import { ACTION_KO, AXIS5_KO, AXIS_KO, choiceView, contractItems, dayRows, dayAc
   intlHeader, ratingLabel, nationalTeam, needsOpenDay, routineKinds, serviceLabel, contractLine, dayNotices, roleChips } from '../format'
 import { shownRole } from '../../career/role'
 import { shownJob } from '../../career/job'
+import { checkedBody } from '../checks'
 import { chipRow } from '../chips'
 import { asksFor } from '../../career/requests'
 import { openAsk } from '../ask-dialog'
@@ -186,7 +187,7 @@ function itemPanel(ctx: Ctx, a: Agenda, item: AgendaItem): HTMLElement {
   return h('section', { className: 'offer' },
     h('h4', {}, item.from ? `${npcOf(w, item.from).name} ${ROLE_KO[item.from]}` : item.title),
     choice ? h('p', {}, h('strong', {}, choice.title)) : null,
-    chat?.ctx.me ? versus(chat) : h('p', { className: 'agenda-text' }, localize(choice ? choice.text : liveText(w, item))),
+    chat?.ctx.me ? versus(chat) : h('div', { className: 'agenda-text' }, ...checkedBody(localize(choice ? choice.text : liveText(w, item)))),
     // 그날 경기 결과와 내 성적은 경기 일정에서만 보여 준다
     item.kind === 'game' ? lastResult(a.report, a.intl === undefined ? undefined : intlHeader(w, a.intl)?.split(' · ')[0], a.items.filter(i => i.kind === 'game').indexOf(item),
       [w.me.teamId, `intl-${w.players[w.me.playerId].nationality}`, ...(w.afl ? [aflTeamId(w.afl.mine)] : [])]) : null,
@@ -389,7 +390,7 @@ export function renderDay(ctx: Ctx): HTMLElement {
   ]
   const notices = [
     ctx.ui.stopNote ? h('p', { className: 'note' }, ctx.ui.stopNote) : null,
-    ...dayNotices(ctx.ui.lastEvents).map(e => h('p', { className: `event ${e.kind}` }, localize(e.text))),
+    ...dayNotices(ctx.ui.lastEvents).map(e => h('div', { className: `event ${e.kind}` }, ...checkedBody(localize(e.text)))),
   ].flatMap(x => x ?? [])
   // FA의 답변 기한 안내. 상자가 밀리지 않게 아래에 둔다
   const reminder = isFreeAgent(w) ? h('p', { className: 'note' }, `${mustSign ? 'FA 상태입니다. 오늘 제안에 답해야 합니다.' : pendingFa ? 'FA 상태입니다. 답변 기한이 남아 있습니다.' : 'FA 상태입니다.'} 일정 목록에서 결정하세요.`) : null

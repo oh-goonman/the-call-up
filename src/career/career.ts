@@ -56,8 +56,9 @@ import { addPopularity, mentalOf } from './style'
 import { applyAction, autoRest, pruneEffects, validateAction } from './training'
 import { milestones } from './milestones'
 import { addNews, clubKey, myRatings, statOf, type ClubKey, type MyAction, type Phase, type World, newsDay } from './world'
-import { clamp, joinText } from '../util'
+import { clamp } from '../util'
 import { checkDue } from './front-reason'
+import { withChecks } from './checks'
 import { allStarReason } from './notice-reason'
 
 export * from './events'
@@ -208,7 +209,7 @@ export function seasonDayStart(world: World, note: Note, events: CareerEvent[]):
   const kind = world.schedule[world.dayIndex]?.kind
   if (world.schedule[world.dayIndex + 1]?.kind === 'allstar') {
     announceAllStars(world)
-    if ([...world.allStars!.AL, ...world.allStars!.NL].includes(me.playerId)) events.push({ kind: 'allstar', text: joinText('올스타에 선정됐습니다.', allStarReason(world)) })
+    if ([...world.allStars!.AL, ...world.allStars!.NL].includes(me.playerId)) events.push({ kind: 'allstar', text: withChecks('올스타에 선정됐습니다.', allStarReason(world)) })
     // 지명 id는 저장하지 않는다. 국제 계약이 하위 라운드 신인을 지울 수 있다
     const picks = runAmateurDraft(world)
     const told = (label: string, p: (typeof picks)[number] | undefined) => { if (p) { note('news', `${label}: ${teamDisplayName(p.teamId, 'MLB')}, ${world.players[p.id].name} 지명`); notMine(events) } }
@@ -290,7 +291,7 @@ async function frontCheck(world: World, decisions: Decisions, free: boolean, not
     const candidates = p.position === 'P' || me.pendingOffer || recent ? [] : positionCandidates(world, p.id)
     if (candidates.length) {
       const a = await decisions.positionAdvice({ player: p, candidates })
-      if (a.pick) { me.pendingOffer = a.pick; me.posOfferedAt = absDay(world); remember(world, 'manager', '포지션 변경·확대를 권함'); note('positionOffer', [a.line || '감독이 포지션 변경을 권합니다', positionReason(world, a.pick)].join(' '), 'manager') }
+      if (a.pick) { me.pendingOffer = a.pick; me.posOfferedAt = absDay(world); remember(world, 'manager', '포지션 변경·확대를 권함'); note('positionOffer', withChecks(a.line || '감독이 포지션 변경을 권합니다', positionReason(world, a.pick)), 'manager') }
     }
     // 코치의 구종 제안(투수): 간격을 두고, 다른 제안이 걸려 있지 않을 때
     const lastPitch = me.pitchOfferedAt

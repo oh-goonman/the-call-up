@@ -4,6 +4,7 @@ import { joinText } from '../util'
 import { reviewCoaches } from './coach-turnover'
 import { holdMeetings } from './meeting'
 import { checkDue, frontReason, daysToCheck, type Fact, type FrontMove, type Side } from './front-reason'
+import { check, withChecks } from './checks'
 import { policyFact } from './policy-effect'
 import { fixNumbers } from './numbers'
 import type { Position } from '../sim/types'
@@ -168,16 +169,16 @@ function frontFacts(world: World, move: FrontMove): Fact[] {
   if (recent) out.push({ key: 'recent', text: recent.text, side: tone(recent.tone) })
   if (season) out.push({ key: 'season', text: season.text, side: tone(season.tone) })
   if (idle(world)) out.push({ key: 'bench', text: '최근 경기 대부분에 출전하지 못했습니다.', side: 'down' })
-  if (move === 'promote' && i < LEVELS.length - 1) { const spot = hasSpot(world, LEVELS[i + 1]); out.push({ key: 'spot', text: spot ? '윗 레벨에 뛸 자리가 있습니다.' : '윗 레벨에는 지금 뛸 자리가 없습니다.', side: spot ? 'up' : 'stay' }) }   // 자리 확인은 라인업을 짜 보는 일이라 승격일 때만 한다(다른 통보는 월드를 건드리지 않는다)
+  if (move === 'promote' && i < LEVELS.length - 1) { const spot = hasSpot(world, LEVELS[i + 1]); out.push({ key: 'spot', text: spot ? '윗 레벨에 뛸 자리가 있습니다.' : '윗 레벨에는 지금 뛸 자리가 없습니다.', side: spot ? 'up' : 'stay', ...(!spot && { mark: '✕' }) }) }   // 자리 확인은 라인업을 짜 보는 일이라 승격일 때만 한다(다른 통보는 월드를 건드리지 않는다)
   const wait = me.level === 'AAA' ? recallWait(world, me.playerId) : 0
   if (wait > 0) out.push({ key: 'recall', text: `재호출은 ${wait}일 뒤부터 가능합니다.`, side: 'stay' })
   const kind = world.players[me.playerId].position === 'P' ? 'pitcher' : 'hitter', here = clubLog(world).filter(e => e.played).length, need = minGames(world, MOVE_MIN_GAMES[kind])
   out.push({ key: 'games', text: `이 레벨에서 ${here}경기를 뛰었습니다.`, side: here >= need ? 'both' : 'stay' })
-  if (me.level !== 'ROK' && optionsLeft(st) > 0) out.push({ key: 'option', text: `옵션이 ${optionsLeft(st)}회 남아 있습니다.`, side: 'down' })
+  if (me.level !== 'ROK' && optionsLeft(st) > 0) out.push({ key: 'option', text: `옵션이 ${optionsLeft(st)}회 남아 있습니다.`, side: 'down', mark: '·' })
   const pol = policyFact(world)
   if (pol) out.push({ key: 'policy', ...pol })
   const { w, l } = world.standings[clubKey(me.teamId, 'MLB')]
-  if (w + l >= 30) out.push({ key: 'team', text: `팀은 ${w}승 ${l}패입니다.`, side: w / (w + l) < 0.5 ? 'down' : 'stay' })
+  if (w + l >= 30) out.push({ key: 'team', text: `팀은 ${w}승 ${l}패입니다.`, side: w / (w + l) < 0.5 ? 'down' : 'stay', mark: '·' })
   return out
 }
 export const reasonOf = (world: World, move: FrontMove): string => frontReason(frontFacts(world, move), move, world.phase === 'season' && checkDue(world.dayIndex, world.me.recheck) ? daysToCheck(world.dayIndex) : undefined)   // 점검일에 나온 통보만 다음 점검을 말한다
@@ -209,20 +210,20 @@ export function applyFront(world: World, move: 'promote' | 'demote' | 'hold' | '
   const i = LEVELS.indexOf(world.me.level)
   const reason = move === 'hold' ? '' : reasonOf(world, move)   // 옮기기 전의 사실로 쓴다(옮긴 뒤에는 새 클럽 기준이 된다)
   const shown = () => teamDisplayName(world.me.teamId, world.me.level)
-  if (move === 'promote' && i < LEVELS.length - 1) { if (!moveMe(world, LEVELS[i + 1])) return; noteFront(world, 'promote'); note('promotion', `${shown()}로 승격했습니다. ${joinText(reason, line)}`, 'front') }
+  if (move === 'promote' && i < LEVELS.length - 1) { if (!moveMe(world, LEVELS[i + 1])) return; noteFront(world, 'promote'); note('promotion', withChecks(joinText(`${shown()}로 승격했습니다.`, line), reason), 'front') }
   else if (move === 'demote' && i > 0) {
     const c = canSendDown(world, world.me.playerId)
-    if (c.ok) { if (!moveMe(world, LEVELS[i - 1])) return; noteFront(world, 'demote'); note('demotion', `${shown()}로 내려갑니다. ${joinText(reason, line)}`, 'front') }
+    if (c.ok) { if (!moveMe(world, LEVELS[i - 1])) return; noteFront(world, 'demote'); note('demotion', withChecks(joinText(`${shown()}로 내려갑니다.`, line), reason), 'front') }
     else if (c.reason === 'rule5') {
       const from = world.status[world.me.playerId].rule5!.from
       if (returnRule5(world, world.me.playerId)) note('demotion', world.me.teamId === from ? `룰5 의무를 채우지 못해 ${teamDisplayName(from, 'MLB')}로 돌아갑니다`
         : `룰5 웨이버에서 ${teamDisplayName(world.me.teamId, 'MLB')}가 데려갔습니다`, 'front')
     }
-    else if (c.reason === 'option') { dfa(world, world.me.teamId, world.me.playerId); note('dfa', `옵션이 남지 않아 40인에서 제외(DFA)됐습니다. ${line}`, 'front', undefined, { text: `DFA: ${teamDisplayName(world.me.teamId, 'MLB')} — ${world.players[world.me.playerId].name}` }) }
-    else if (!world.me.pendingConsent) { world.me.pendingConsent = { to: LEVELS[i - 1], reason: c.reason, ...(reason && { why: reason }) }; note('consent', joinText('프런트가 마이너행을 요청합니다. 동의가 필요합니다.', reason), 'front') }
+    else if (c.reason === 'option') { dfa(world, world.me.teamId, world.me.playerId); note('dfa', withChecks(joinText('40인에서 제외(DFA)됐습니다.', line), check('✕', '남은 옵션 없음'), reason), 'front', undefined, { text: `DFA: ${teamDisplayName(world.me.teamId, 'MLB')} — ${world.players[world.me.playerId].name}` }) }
+    else if (!world.me.pendingConsent) { world.me.pendingConsent = { to: LEVELS[i - 1], reason: c.reason, ...(reason && { why: reason }) }; note('consent', withChecks('프런트가 마이너행을 요청합니다. 동의가 필요합니다.', reason), 'front') }
   } else if (move === 'trade' && !world.me.pendingTrade) {
     const t = tradeMe(world)
-    if (t?.pending) { const why = reason; const pending = world.me.pendingTrade as World['me']['pendingTrade']; if (why && pending) pending.why = why; note('consent', joinText(`${teamDisplayName(t.to, world.me.level)} 트레이드를 추진합니다. 거부권이 있어 동의가 필요합니다.`, why), 'front', true) }
+    if (t?.pending) { const why = reason; const pending = world.me.pendingTrade as World['me']['pendingTrade']; if (why && pending) pending.why = why; note('consent', withChecks(`${teamDisplayName(t.to, world.me.level)} 트레이드를 추진합니다. 거부권이 있어 동의가 필요합니다.`, why), 'front', true) }
     else if (t) note('trade', `${teamDisplayName(t.to, world.me.level)}로 트레이드됐습니다. ${joinText(reason, line)}`, 'front', undefined, t.official)
     else note('news', '받겠다는 팀이 없습니다')
   }
@@ -239,7 +240,7 @@ export function respondConsent(world: World, accept: boolean): void {
     const me = world.me
     if (c.reason === 'service' && me.level === 'MLB' && !world.status[me.playerId].il && badlyPlaying(world, me.playerId)) {
       dfa(world, me.teamId, me.playerId)
-      addNews(world, '성적 부진으로 40인에서 제외(DFA)됐습니다', 'mine', true, { ...fromRole(world, 'front'), bio: 'DFA' })
+      addNews(world, withChecks('40인에서 제외(DFA)됐습니다', check('✕', '성적 부진'), check('✕', '마이너행 요청 거절')), 'mine', true, { ...fromRole(world, 'front'), bio: 'DFA' })
     }
     return
   }
@@ -518,7 +519,7 @@ async function weekWinter(world: World, decisions: Decisions, note: Note, events
   const candidates = p.position === 'P' || world.me.pendingOffer ? [] : positionCandidates(world, p.id)
   if (candidates.length) {
     const r = await decisions.positionAdvice({ player: p, candidates })
-    if (r.pick) { world.me.pendingOffer = r.pick; remember(world, 'manager', '포지션 변경·확대를 권함'); note('positionOffer', [r.line || '감독이 포지션 변경을 권합니다', positionReason(world, r.pick)].join(' ')) }
+    if (r.pick) { world.me.pendingOffer = r.pick; remember(world, 'manager', '포지션 변경·확대를 권함'); note('positionOffer', withChecks(r.line || '감독이 포지션 변경을 권합니다', positionReason(world, r.pick))) }
   }
   if (p.position === 'P' && !world.me.pendingPitch) { // 비시즌에는 간격 없이 한 번 권한다
     const c = pitchCandidate(world)

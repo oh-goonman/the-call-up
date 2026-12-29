@@ -10,14 +10,11 @@ import { clubKey, type World } from './world'
  */
 const toneSide = (t: number): Side => (t > 0 ? 'up' : t < 0 ? 'down' : 'both')
 
-/** 올스타 선정 통보의 근거: 올 시즌 기록, 출전 기준, 팬 인기 */
+/** 올스타 선정 통보의 근거: 올 시즌 기록 */
 export function allStarReason(world: World): string {
-  const me = world.me, isP = world.players[me.playerId].position === 'P'
   const facts: Fact[] = []
   const season = seasonFacts(world)
   if (season) facts.push({ key: 'season', text: season.text, side: 'up' })
-  facts.push({ key: 'games', text: isP ? '투수는 8선발이나 20경기를 넘겨야 뽑힙니다.' : '타자는 150타석을 넘겨야 뽑힙니다.', side: 'both' })
-  facts.push({ key: 'policy', text: '팬 인기도 선정에 반영됩니다.', side: 'both' })
   return frontReason(facts, 'promote')
 }
 
@@ -28,7 +25,7 @@ export function reviewReason(world: World, when: 'mid' | 'end', score: number): 
   if (recent) facts.push({ key: 'recent', text: recent.text, side: toneSide(recent.tone) })
   if (season) facts.push({ key: 'season', text: season.text, side: toneSide(season.tone) })
   const { w, l } = world.standings[clubKey(world.me.teamId, 'MLB')]
-  if (w + l >= 30) facts.push({ key: 'team', text: `팀은 ${w}승 ${l}패입니다.`, side: 'both' })
+  if (w + l >= 30) facts.push({ key: 'team', text: `팀은 ${w}승 ${l}패입니다.`, side: 'both', mark: '·' })
   return frontReason(facts, score <= -1 ? 'demote' : 'promote')
 }
 

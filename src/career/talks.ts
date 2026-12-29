@@ -1,4 +1,5 @@
-import { rate3, joinText } from '../util'
+import { rate3 } from '../util'
+import { withChecks } from './checks'
 import { npcOf } from '../npc/state'
 import { autoAnswer, chatGone, isCool, queueChat, TOPICS, type Chat, type TopicId } from './chat'
 import { RATING_KO } from './decisions'
@@ -30,7 +31,7 @@ function usageTalk(world: World, today: GameEntry[], day: number, pre = false): 
     const last = before.filter(e => e.role).at(-1)
     const oldRole = last?.role, newRole = today.flatMap(e => e.role ?? []).at(-1)
     if (moved || last?.moved || !oldRole || !newRole || oldRole === newRole) return null
-    return { topic: 'usage.slot', facts: joinText(`보직이 ${ROLE[oldRole]}에서 ${ROLE[newRole]}으로 바뀌었습니다.`, usageReason(world, today.at(-1)!, newRole === 'RP' ? 'down' : 'up')), ctx: { oldRole, newRole }, sev }
+    return { topic: 'usage.slot', facts: withChecks(`보직이 ${ROLE[oldRole]}에서 ${ROLE[newRole]}으로 바뀌었습니다.`, usageReason(world, today.at(-1)!, newRole === 'RP' ? 'down' : 'up')), ctx: { oldRole, newRole }, sev }
   }
   if (!today.some(e => e.started)) {
     if (today.some(e => e.sat)) return null
@@ -38,12 +39,12 @@ function usageTalk(world: World, today: GameEntry[], day: number, pre = false): 
     const recent = startedRecently(world, of, day), run = benchStreak(world) + (pre ? today.length : 0)
     const facts = recent >= starts ? `최근 ${of}경기 중 ${recent}경기 선발이었는데 오늘은 선발에서 빠졌습니다.`
       : run >= streak && run - today.length < streak ? `${run}경기 연속 선발에서 빠졌습니다.` : null
-    return facts ? { topic: 'usage.bench', facts: joinText(facts, usageReason(world, today.at(-1)!, 'down')), sev } : null
+    return facts ? { topic: 'usage.bench', facts: withChecks(facts, usageReason(world, today.at(-1)!, 'down')), sev } : null
   }
   const last = before.filter(e => e.started).at(-1)
   const oldSlot = last?.slot, newSlot = today.flatMap(e => (e.started ? e.slot ?? [] : [])).at(-1)
   if (moved || last?.moved || oldSlot == null || newSlot === undefined || Math.abs(newSlot - oldSlot) < TALK.slotMove) return null
-  return { topic: 'usage.slot', facts: joinText(`타순이 ${oldSlot}번에서 ${newSlot}번으로 바뀌었습니다.`, usageReason(world, today.at(-1)!, newSlot > oldSlot ? 'down' : 'up')), ctx: { oldSlot, newSlot }, sev }
+  return { topic: 'usage.slot', facts: withChecks(`타순이 ${oldSlot}번에서 ${newSlot}번으로 바뀌었습니다.`, usageReason(world, today.at(-1)!, newSlot > oldSlot ? 'down' : 'up')), ctx: { oldSlot, newSlot }, sev }
 }
 
 /** 부상·IL이 아니고 오늘 경기 기록이 있다 */

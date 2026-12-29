@@ -1,7 +1,7 @@
-import { joinText } from '../util'
 import { intlHosts } from './intl/tournament'
 import { HOST_KO } from '../data/event-parks'
 import { rehabPlan } from './rehab-program'
+import { withChecks } from './checks'
 import { campReason } from './notice-reason'
 import { eventWeek } from './world'
 import { teamDisplayName } from '../data/teams'
@@ -142,9 +142,9 @@ export const liveText = (world: World, item: AgendaItem): string => {
 function pendingText(world: World, kind: 'position' | 'pitchOffer' | 'consent' | 'trade' | 'choice'): string {
   const me = world.me
   if (kind === 'pitchOffer') return pitchOfferLine(world.me.pendingPitch!)
-  if (kind === 'position') return `감독이 ${POSITION_KO[me.pendingOffer!.position]} ${me.pendingOffer!.kind === 'change' ? '포지션 변경' : '연습'}을 권합니다. ${positionReason(world, me.pendingOffer!)}`
-  if (kind === 'consent') return `프런트가 마이너행(${teamDisplayName(me.teamId, me.pendingConsent!.to)})을 요청합니다. 동의가 필요합니다${me.pendingConsent!.reason === 'service' ? '. 서비스 5년 이상이라 거부할 수 있지만, 성적이 아주 나쁘면 40인에서 제외(DFA)될 수 있습니다' : ''}${me.pendingConsent!.why ? `. ${me.pendingConsent!.why}` : ''}`
-  if (kind === 'trade') return `${teamDisplayName(me.pendingTrade!.to, me.level)} 트레이드(상대: ${world.players[me.pendingTrade!.swapped]?.name ?? '-'})를 추진합니다. 거부권이 있어 동의가 필요합니다${me.pendingTrade!.why ? `. ${me.pendingTrade!.why}` : ''}`
+  if (kind === 'position') return `감독이 ${POSITION_KO[me.pendingOffer!.position]} ${me.pendingOffer!.kind === 'change' ? '포지션 변경' : '연습'}을 권합니다.\n${positionReason(world, me.pendingOffer!)}`
+  if (kind === 'consent') return `프런트가 마이너행(${teamDisplayName(me.teamId, me.pendingConsent!.to)})을 요청합니다. 동의가 필요합니다${me.pendingConsent!.reason === 'service' ? '. 서비스 5년 이상이라 거부할 수 있지만, 성적이 아주 나쁘면 40인에서 제외(DFA)될 수 있습니다' : ''}${me.pendingConsent!.why ? `\n${me.pendingConsent!.why}` : ''}`
+  if (kind === 'trade') return `${teamDisplayName(me.pendingTrade!.to, me.level)} 트레이드(상대: ${world.players[me.pendingTrade!.swapped]?.name ?? '-'})를 추진합니다. 거부권이 있어 동의가 필요합니다${me.pendingTrade!.why ? `\n${me.pendingTrade!.why}` : ''}`
   return CHOICE_TEXT[me.choice!.kind]
 }
 
@@ -246,7 +246,7 @@ function campNotice(world: World): string {
   const camp = campOf(world)
   const text = `메이저리그 스프링캠프 명단이 발표됐습니다. ${camp === 'MLB' ? '메이저 캠프에 합류합니다.'
     : camp ? `명단에 들지 못해 ${camp} 캠프로 합류합니다.` : '부상으로 캠프 경기에는 나가지 않습니다.'}`
-  return joinText(text, campReason(world))
+  return withChecks(text, campReason(world))
 }
 
 /** 비시즌 한 주의 일정. 답할 것을 먼저 두고, 마지막 '이번 주' 항목에서 주를 넘긴다. */
