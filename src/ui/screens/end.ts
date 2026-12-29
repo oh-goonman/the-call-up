@@ -80,12 +80,12 @@ function sheet(ctx: Ctx, leave: () => void): HTMLElement {
       h('div', {}, h('h3', {}, '수상 · 대표팀'), c.honors.length ? list(c.honors.map(x => [x])) : h('p', {}, '없습니다.')),
       h('div', {}, h('h3', {}, '걸어온 길'), list(c.road))),
     h('p', {}, `선수 생활로 번 돈 ${c.money}`),
-    h('div', { className: 'foot' }, h('button', { onclick: () => saveImage(c, path, TEAM_COLOR[w.me.teamId], league && { mark: document.querySelector<HTMLElement>('.sheet .head :is(img.league, .emblem.league)'), color: league.color, short: league.short }) }, '이미지로 저장'),
+    h('div', { className: 'foot' }, h('button', { onclick: () => saveImage(c, path, TEAM_COLOR[w.me.teamId], league && { color: league.color, short: league.short }) }, '이미지로 저장'),
       h('button', { className: 'main', onclick: leave }, '처음으로')))
 }
 
 /** 커리어 한 장을 캔버스에 다시 그려 PNG로 내려받는다(화면 캡처 라이브러리를 쓰지 않는다) */
-function saveImage(c: Card, path: string, color: string, league?: { mark: HTMLElement | null; color: string; short: string } | null): void {
+function saveImage(c: Card, path: string, color: string, league?: { color: string; short: string } | null): void {
   const W = 800, PAD = 32, font = (px: number, weight = 400) => `${weight} ${px}px "Pretendard Variable", Pretendard, "Malgun Gothic", sans-serif`
   const draws: ((g: CanvasRenderingContext2D) => void)[] = []
   let y = PAD
@@ -103,15 +103,12 @@ function saveImage(c: Card, path: string, color: string, league?: { mark: HTMLEl
 
   rule(0, color, 8)
   y += 20; text(c.name, PAD, y, 26, 700); text(path, W - PAD, y, 18, 700, color, 'right')
-  // 해외 리그 진로면 진로 글자 왼쪽에 리그 엠블럼: 화면에 뜬 로고를 그대로 그리고, 로고가 없으면 리그 색 약자 배지
+  // 해외 리그 진로면 진로 글자 왼쪽에 리그 색 약자 배지
   if (league) { const at = y; draws.push(g => {
     g.font = font(18, 700)
-    const right = W - PAD - g.measureText(path).width - 8, size = 28, img = league.mark instanceof HTMLImageElement && league.mark.complete && league.mark.naturalWidth ? league.mark : null
-    if (img) { const w = Math.min(size * 2, size * img.naturalWidth / img.naturalHeight); g.drawImage(img, right - w, at - 21, w, size) }
-    else {
-      g.fillStyle = league.color; g.beginPath(); g.arc(right - size / 2, at - 7, size / 2, 0, Math.PI * 2); g.fill()
-      g.font = font(9, 700); g.fillStyle = '#fff'; g.textAlign = 'center'; g.fillText(league.short, right - size / 2, at - 4, size - 4)
-    }
+    const right = W - PAD - g.measureText(path).width - 8, size = 28
+    g.fillStyle = league.color; g.beginPath(); g.arc(right - size / 2, at - 7, size / 2, 0, Math.PI * 2); g.fill()
+    g.font = font(9, 700); g.fillStyle = '#fff'; g.textAlign = 'center'; g.fillText(league.short, right - size / 2, at - 4, size - 4)
   }) }
   y += 22; text(`${c.sub} · ${c.span}`, PAD, y, 13, 400, '#5b6472')
   title(c.totalTitle)
