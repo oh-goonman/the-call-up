@@ -193,6 +193,7 @@ function itemPanel(ctx: Ctx, a: Agenda, item: AgendaItem): HTMLElement {
       [w.me.teamId, `intl-${w.players[w.me.playerId].nationality}`, ...(w.afl ? [aflTeamId(w.afl.mine)] : [])]) : null,
     chat ? h('p', {}, `“${chatLine(chat)}”`) : null,
     chat?.topic === 'meet.team' ? chipRow(roleChips(chat.ctx)) : null,
+    chat?.ctx.checks ? h('div', {}, ...checkedBody(localize(String(chat.ctx.checks)))) : null,
     item.roster ? rosterTable(item.roster) : null,
     item.groups ? awardGroups(item.groups) : null,
     item.kind === 'training' && !current && a.action ? h('p', { className: 'note' }, `선택: ${ACTION_KO[a.action.kind]}`) : null,

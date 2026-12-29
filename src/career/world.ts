@@ -239,7 +239,7 @@ export type MyState = {
   penTold?: { club: ClubKey; role: PenRole } // 감독이 마지막으로 알린 내 불펜 보직(바뀔 때만 알린다)
   setback?: 'injury' | 'waiver'             // 다음 면담에서 먼저 보는 일
   drift?: { club: string; trend: number; trendDay: number; standing: number; standingDay: number } // 흐름·자리가 언제부터 지금 같았는지
-  due?: { role: Role; plan: Plan; why: Why; line: string }   // 다음 아침에 할 재평가 면담
+  due?: { role: Role; plan: Plan; why: Why; line: string; checks?: string }   // 다음 아침에 할 재평가 면담
   goal?: Goal                               // 육성 목표. 면담에서 받는다
   review?: true                             // 방침이 없는 예전 저장: 다음 아침에 면담한다
   number?: number                           // (예전 저장) 착용식에서 정한 등번호. status.number로 옮긴다

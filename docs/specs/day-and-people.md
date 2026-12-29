@@ -68,9 +68,11 @@
 
 ## 통보의 근거 문단
 
+근거는 문자열에 줄 단위로 붙는 체크리스트다([checks.ts](../../src/career/checks.ts)): `✓ `(나에게 유리)·`✕ `(불리)·`· `(중립)로 시작하는 줄을 UI(`ui/checks.ts`)가 목록으로 그리고, 표식 없는 줄은 문장으로 둔다. 커리어 기록은 근거 줄을 뺀다(`headOf`). 감독 면담의 근거는 `debut.ts`의 `meetingChecks`(최대 3개, `ctx.checks`)이고 시즌 중 재평가는 `me.due.checks`다.
+
 프런트의 승격·강등·마이너행 요청·트레이드 통보에는 근거 문단이 붙는다([front-reason.ts](../../src/career/front-reason.ts), 사실 수집은 `offseason.ts`의 `frontFacts`).
 - 입력은 (실제 결정, 확인되는 사실)뿐이다. 규칙 결정과 LLM 결정이 같은지 다른지는 입력이 아니므로 같은 사실이면 문장이 같다.
-- 사실: 최근 기록, 올 시즌 기록, 출전 부족, 윗 레벨 자리, 재호출 대기, 이 레벨 경기 수, 옵션, 구단 방침(`policyFact`), 팀 성적. 결정 방향에 맞는 것부터 둘, 반대 방향 하나를 "다만"으로, 점검까지 남은 일수.
+- 사실: 최근 기록, 올 시즌 기록, 출전 부족, 윗 레벨 자리, 재호출 대기, 이 레벨 경기 수, 옵션, 구단 방침(`policyFact`), 팀 성적. 결정 방향에 맞는 것부터 둘, 반대 방향 하나, 점검까지 남은 일수(표식 없는 문장).
 - 원인 접속어와 조건 약속은 쓰지 않고, 내부 점수·금액은 말하지 않는다. 마이너행·트레이드 동의 요청은 `pendingConsent.why`·`pendingTrade.why`에 저장해 일정에도 보인다.
 - 감독 통보(선발 제외, 타순·보직 변경)도 같은 틀이다([manager-reason.ts](../../src/career/manager-reason.ts)). 사실은 최근 타율·평균자책점, 상대 선발의 손(`GameEntry.vs`), 피로. 경기 전 아침 면담에는 상대 선발을 모르므로 그 사실이 빠진다. 포지션 권유는 `positions.ts`의 `positionReason`(사유 3종 + 그 자리 숙련도).
 - 올스타 선정, 시즌 평가(`front.review`), 캠프 명단 발표도 같은 틀이다([notice-reason.ts](../../src/career/notice-reason.ts)). 프런트 통보의 근거는 **옮기기 전**의 사실로 쓴다(`applyFront`가 이동 전에 만든다).

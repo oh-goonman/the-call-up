@@ -1,8 +1,9 @@
-import { LEVELS, teamDisplayName } from '../data/teams'
+import { LEVELS, LEVEL_NAME_KO, teamDisplayName } from '../data/teams'
 import { NAMES } from '../data/names'
 import { npcOf } from '../npc/state'
 import { createRng, hashSeed, pick } from '../sim/rng'
 import { queueChat, type Chat } from './chat'
+import { check, withChecks } from './checks'
 import { lines, RATING_KO } from './decisions'
 import { absDay } from './form'
 import { LEVEL_MEAN } from './generate'
@@ -96,6 +97,51 @@ export function judge(world: World, reason: Reason): Verdict {
   return young ? v('prospect', 'develop') : p.age < 30 ? v('specialist', 'convert') : v('specialist', 'play')
 }
 
+/** 면담의 판정 근거(많아야 셋). judge와 같은 조건을 본다. 방침을 바꾸기 전에 부른다(경쟁자가 지금 목표를 따른다) */
+export function meetingChecks(world: World, reason: Reason): string {
+  if (reason === 'review' && world.me.due) return world.me.due.checks ?? ''
+  const { me } = world, p = world.players[me.playerId], st = world.status[me.playerId]
+  // 겪은 일로 정해진 판정은 그 일이 근거다
+  if (reason === 'injury') return withChecks(check('✕', '부상에서 복귀'), p.age >= OLD ? check('✕', `${OLD}세 이상이라 역할을 한 단계 낮춤`) : check('·', '부상 전 역할을 이어 감'))
+  if (reason === 'waiver') return check('✕', st.outrighted && me.role?.teamId === me.teamId ? '40인 명단에서 아웃라이트' : '웨이버를 거쳐 합류')
+  if (reason === 'demoted' && poorStint(world)) return check('✕', '지난 레벨에서 성적 부진')
+  if (reason === 'slump') return check('✕', '최근 성적 부진')
+  if (reason !== 'debut' && st.rule5) return check('·', '룰5 지명 선수')
+
+  const debut = reason === 'debut', young = p.age <= YOUNG, { entry } = me
+  const score = debut ? 0 : reason === 'review' ? evalBonus(world) : futureBonus(world, p.id)
+  const strength = overall(p) - LEVEL_MEAN[me.level] + PERF_POINTS * score, good = strength >= 0 || beatsRivals(world)
+  const level = me.level === 'MLB' ? '메이저' : LEVEL_NAME_KO[me.level], mine = debut ? '종합' : '성적을 반영한 실력'
+  const first = strength >= GREAT && !debut ? check('✓', `${mine}이 ${level} 평균을 크게 웃돎`)
+    : check(strength >= 0 ? '✓' : '✕', `${mine}이 ${level} 평균${strength >= 0 ? ' 이상' : '보다 낮음'}`)
+
+  const rivals = rivalsOf(world), avg = (f: (x: (typeof rivals)[number]) => number) => rivals.reduce((a, x) => a + f(x), 0) / rivals.length
+  const name = p.position === 'P' ? `${me.goal === 'reliever' ? '불펜' : '선발'} 경쟁자 평균` : rivals[0]?.name
+  const above = rivals.length > 0 && merit(world, p.id) >= avg(x => merit(world, x.id))
+  const versus = rivals.length ? check(above ? '✓' : '✕', `성적 등을 더한 평가가 ${name}${above ? ' 이상' : '보다 낮음'}`) : check('·', '같은 자리에 경쟁자가 없음')
+  // 화면의 종합 순서와 평가 순서가 엇갈리면 그 사실을 함께 말한다
+  const higher = rivals.length > 0 && Math.round(overall(p)) > Math.round(avg(overall))
+  const contrast = !above && higher ? check('✓', `종합은 ${name}보다 높음`) : ''
+
+  const age = debut
+    ? entry.kind === 'draft' && p.age <= 20 ? check('·', '20세 이하 신인은 즉시전력감으로 보지 않음')
+      : entry.kind === 'intl' && p.age <= 18 ? check('·', entry.bonusK >= BIG_BONUS_K ? '큰 계약금을 받은 18세 이하 신인' : '18세 이하 신인은 즉시전력감으로 보지 않음')
+      : !good && entry.kind === 'draft' && entry.round <= TOP_ROUND ? check('✓', '상위 라운드 지명')
+      : !good && entry.kind === 'intl' && p.age <= 22 ? check('·', '22세 이하라 유망주로 봄') : ''
+    : !good && young ? check('·', `${YOUNG}세 이하라 유망주로 봄`)
+      : reason === 'promoted' && me.level !== 'MLB' && score >= DOMINANT ? check('✓', '올 시즌 성적이 뛰어남') : ''
+  return withChecks(...[first, versus, age || contrast].filter(Boolean).slice(0, 3))
+}
+
+/** 시즌 중 재평가의 근거: 면담을 잡은 까닭 */
+function midChecks(world: World, why: Why): string {
+  const score = sampled(world) ? evalBonus(world) : 0
+  return why === 'hot' ? check('✓', '한 달 넘게 좋은 성적') : why === 'cold' ? check('✕', '한 달 넘게 성적 부진')
+    : why === 'calm' ? check('·', '성적 흐름이 평소로 돌아옴') : why === 'open' ? check('✓', '더 나은 경쟁자가 없어짐')
+    : why === 'crowded' ? check('✕', '더 나은 경쟁자가 생김')
+    : score >= MID_REVIEW.proof ? check('✓', '전반기 성적이 좋음') : score <= -MID_REVIEW.proof ? check('✕', '전반기 성적이 부진') : check('·', '전반기 성적은 평소 수준')
+}
+
 /** 성적 흐름: 호조 1, 부진 −1, 그 사이 0 */
 function trendOf(world: World): number {
   const score = evalBonus(world)
@@ -149,7 +195,7 @@ export function midReview(world: World, half: boolean): void {
   role.trend = trend; role.standing = standing
   const next = judgeMid(world, why, role)
   if (next.role === role.role && next.plan === role.plan) return
-  me.due = { ...next, why, line: lines.review(why) }
+  me.due = { ...next, why, line: lines.review(why), checks: midChecks(world, why) }
 }
 
 /** 면담을 다시 할 까닭. 없으면 null */
@@ -178,6 +224,7 @@ export function queueMeeting(world: World, reason: Reason, hello = greeting(worl
   const { me } = world, p = world.players[me.playerId], isP = p.position === 'P'
   const due = reason === 'review' ? me.due : undefined, old = me.role
   const verdict: Verdict = due ? { role: due.role, plan: due.plan } : judge(world, reason)
+  const checks = meetingChecks(world, reason) // 방침·목표를 바꾸기 전에 본다
   const mid = (old?.year === world.year ? old.mid ?? 0 : 0) + Number(!!due)
   me.role = { ...verdict, teamId: me.teamId, level: me.level, year: world.year, day: absDay(world), trend: trendOf(world), standing: standingOf(world), ...(mid && { mid }) }
   delete me.setback; delete me.review; delete me.due
@@ -202,7 +249,7 @@ export function queueMeeting(world: World, reason: Reason, hello = greeting(worl
   }
   me.role.plan = verdict.plan
   const gap = first ? toolGap(world) : null
-  const why = gap && next === gap.goal ? ` (${gap.why})` : ''
+  const why = gap && next === gap.goal ? check('✕', gap.why) : ''
 
   const score = (x: typeof p) => `${x.name}(종합 ${Math.round(overall(x))})`, mine = `나(종합 ${Math.round(overall(p))})`
   const rival = isP ? undefined : mates(world)[0]
@@ -214,7 +261,8 @@ export function queueMeeting(world: World, reason: Reason, hello = greeting(worl
     : rival ? `${spot} 경쟁자 ${score(rival)}, ${mine}` : `${spot} 자리에는 경쟁자가 없습니다`
   const order = weakestRatings(p), weak = order[0], strong = order.at(-1)!
   const chat = queueChat(world, 'meet.team', `${versus}\n강점은 ${RATING_KO[strong]}, 약점은 ${RATING_KO[weak]}`, {
-    ...verdict, weak, goal: next ?? me.goal!, ...(keep && { keep: 1 }), ...(next && { change: `육성 목표: ${GOAL_NAME[me.goal!]} → ${GOAL_NAME[next]}${why}` }),
+    ...verdict, weak, goal: next ?? me.goal!, ...(keep && { keep: 1 }), ...(next && { change: `육성 목표: ${GOAL_NAME[me.goal!]} → ${GOAL_NAME[next]}` }),
+    checks: withChecks(checks, why),
     // 입단일은 확인만. 올라가는 제안(선발 전환)은 거절해도 벌점이 없다
     ...(reason === 'debut' && { confirm: 1 }), ...(stretch && { up: 1 }),
     // 화면의 좌우 상자
