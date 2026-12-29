@@ -13,5 +13,9 @@ export const markOf = (line: string): Mark | null => (/^[✓✕·] /.test(line) 
 /** 근거를 뺀 본문(커리어 기록처럼 결정만 남기는 곳) */
 export const headOf = (text: string): string => text.split('\n').filter(line => !markOf(line)).join(' ')
 
+/** 줄바꿈 없이 저장된 옛 통보를 다시 나눈다. 문장 중간의 ✓·✕는 그런 저장에만 있다 */
+export const splitChecks = (text: string): string =>
+  /\S [✓✕] /.test(text) ? text.replace(/ (?=[✓✕·] |다음 점검은 )/g, '\n') : text
+
 /** 본문에서 대사를 빼고 공백을 정리한다. 줄바꿈은 체크리스트의 항목 구분이라 남긴다 */
 export const withoutLine = (text: string, line: string): string => text.replace(line, '').replace(/[^\S\n]+/g, ' ').replace(/ ?\n[ \n]*/g, '\n').trim()

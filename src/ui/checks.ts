@@ -1,4 +1,4 @@
-import { markOf, type Mark } from '../career/checks'
+import { markOf, splitChecks, type Mark } from '../career/checks'
 import { h } from './dom'
 
 const TONE: Record<Mark, string> = { '✓': 'up', '✕': 'down', '·': 'even' }
@@ -7,7 +7,7 @@ const TONE: Record<Mark, string> = { '✓': 'up', '✕': 'down', '·': 'even' }
 export function checkedBody(text: string, inline: (line: string) => (Node | string)[] = line => [line]): (Node | string)[] {
   const out: (Node | string)[] = []
   let list: HTMLElement | null = null
-  for (const line of text.split('\n')) {
+  for (const line of splitChecks(text).split('\n')) {
     const mark = markOf(line)
     if (mark) {
       if (!list) out.push(list = h('ul', { className: 'checks' }))

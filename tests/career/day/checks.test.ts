@@ -1,6 +1,6 @@
 import { ensureOrder, heldSlot, myBatRole, orderToday, patchOrder } from '../../../src/career/batting-order'
 import { batMove, batTarget } from '../../../src/career/bat-role'
-import { headOf, withoutLine } from '../../../src/career/checks'
+import { headOf, splitChecks, withoutLine } from '../../../src/career/checks'
 import { decide, judge } from '../../../src/career/debut'
 import { frontReason } from '../../../src/career/front-reason'
 import { LEVEL_MEAN } from '../../../src/career/generate'
@@ -192,4 +192,10 @@ test('부상 중 재편을 넘긴 선수는 나으면 원래 칸으로 돌아온
 
 test('통보에서 대사를 빼도 체크리스트의 줄바꿈은 남는다', () => {
   expect(withoutLine('AA로 승격했습니다. 수고했네.\n✓ 성적이 좋음\n✕ 나이가 많음', '수고했네.')).toBe('AA로 승격했습니다.\n✓ 성적이 좋음\n✕ 나이가 많음')
+})
+
+test('한 줄로 저장된 옛 통보는 화면에서 다시 나눈다', () => {
+  expect(splitChecks('승격했습니다. · 타율 .263 ✓ 타율 .306 · 옵션 3회 남음 다음 점검은 14일 뒤입니다.'))
+    .toBe('승격했습니다.\n· 타율 .263\n✓ 타율 .306\n· 옵션 3회 남음\n다음 점검은 14일 뒤입니다.')
+  expect(splitChecks('타구 · 염좌: 약 3일')).toBe('타구 · 염좌: 약 3일')
 })
