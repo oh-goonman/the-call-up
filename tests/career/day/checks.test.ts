@@ -3,7 +3,7 @@ import { judge, meetingChecks } from '../../../src/career/debut'
 import { frontReason } from '../../../src/career/front-reason'
 import { LEVEL_MEAN } from '../../../src/career/generate'
 import { clubKey } from '../../../src/career/world'
-import { newWorld } from '../../support/career'
+import { newWorld, pitcherInput } from '../../support/career'
 
 test('근거 표식은 결정 방향이 아니라 나에게 유리한지를 따른다', () => {
   const out = frontReason([{ key: 'season', text: '타율이 낮습니다.', side: 'down' }, { key: 'spot', text: '자리가 있습니다.', side: 'up' }], 'demote')
@@ -35,4 +35,11 @@ test('성적으로 승격한 어린 선수는 나이가 아니라 성적이 근�
   ;(w.prev ??= {})[me.id] = 3
   expect(judge(w, 'promoted')).toEqual({ role: 'ready', plan: 'play' })
   expect(meetingChecks(w, 'promoted')).toContain('✓ 성적이 뛰어남')
+})
+
+test('불펜을 지망한 투수의 첫 면담은 불펜 투수진과 견준다', () => {
+  const w = newWorld(2, pitcherInput)
+  delete w.me.goal
+  w.me.aim = 'reliever'
+  expect(meetingChecks(w, 'debut')).toContain('불펜 경쟁자 평균')
 })

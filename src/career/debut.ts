@@ -32,8 +32,11 @@ const mates = (world: World) => world.clubs[clubKey(world.me.teamId, world.me.le
   .filter(id => id !== world.me.playerId && world.status[id].il === null).map(id => world.players[id])
   .filter(x => x.position === world.players[world.me.playerId].position).sort((a, b) => merit(world, b.id) - merit(world, a.id))
 
+/** 판정에 쓰는 목표. 첫 면담은 목표를 정하기 전이라, 투수는 곧 정해질 보직(지망이 있으면 그 판단)을 미리 본다 */
+const goalOf = (world: World): Goal | undefined => world.me.goal
+  ?? (world.players[world.me.playerId].position !== 'P' ? undefined : world.me.aim ? judgeAim(world, world.me.aim).goal : chooseGoal(world))
 /** 면담에서 견주는 경쟁자: 야수는 같은 포지션 1위, 선발로 키우는 투수는 선발진, 불펜으로 키우는 투수는 선발진 밖의 상위 다섯 */
-function rivalsOf(world: World, goal = world.me.goal) {
+function rivalsOf(world: World, goal = goalOf(world)) {
   const { me } = world, p = world.players[me.playerId], isP = p.position === 'P'
   const pen = isP && goal === 'reliever'
   const rotation = isP ? rotationOf(world, world.clubs[clubKey(me.teamId, me.level)], p.id) : []
@@ -116,7 +119,7 @@ export function meetingChecks(world: World, reason: Reason): string {
     : check(strength >= 0 ? '✓' : '✕', `${mine}이 ${level} 평균${strength >= 0 ? ' 이상' : '보다 낮음'}`)
 
   const rivals = rivalsOf(world), avg = (f: (x: (typeof rivals)[number]) => number) => rivals.reduce((a, x) => a + f(x), 0) / rivals.length
-  const name = p.position === 'P' ? `${me.goal === 'reliever' ? '불펜' : '선발'} 경쟁자 평균` : rivals[0]?.name
+  const name = p.position === 'P' ? `${goalOf(world) === 'reliever' ? '불펜' : '선발'} 경쟁자 평균` : rivals[0]?.name
   const above = rivals.length > 0 && merit(world, p.id) >= avg(x => merit(world, x.id))
   const versus = rivals.length ? check(above ? '✓' : '✕', `성적 등을 더한 평가가 ${name}${above ? ' 이상' : '보다 낮음'}`) : check('·', '같은 자리에 경쟁자가 없음')
   // 화면의 종합 순서와 평가 순서가 엇갈리면 그 사실을 함께 말한다
