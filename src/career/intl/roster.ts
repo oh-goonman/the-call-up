@@ -36,10 +36,10 @@ export function clubRefusal(world: World, kind: Tournament): string | null {
     const value = (id: string) => overall(world.players[id]) + perfBonus(world, id)
     const rivals = picked.filter(id => world.players[id].position === p.position)
     return world.forty[me.teamId].includes(p.id) && !world.status[p.id].injury && rivals.some(id => value(p.id) > value(id))
-      ? '40인 명단 선수는 프리미어12에 보내지 않습니다' : null
+      ? '40인 명단 선수는 프리미어12에 보내지 않음' : null
   }
   if (!picked.includes(p.id)) return null
-  const why = me.longInjury !== undefined && me.longInjury >= world.year - 1 ? '지난 긴 부상 때문에' : p.age >= INTL.blockAge ? `${p.age}세라는 나이 때문에` : null
+  const why = me.longInjury !== undefined && me.longInjury >= world.year - 1 ? '지난 긴 부상' : p.age >= INTL.blockAge ? `${p.age}세의 나이` : null
   return why && createRng(hashSeed(world.seed, 'clubBlock', world.year, kind)).next() < INTL.clubBlock ? why : null
 }
 

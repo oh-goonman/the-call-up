@@ -23,11 +23,11 @@ function usageFacts(world: World, entry: GameEntry): Fact[] {
       const avg = w.h / w.ab
       out.push({ key: 'form', text: `최근 ${w.n}경기 타율 ${rate3(avg)}(${w.ab}타수 ${w.h}안타)입니다.`, side: avg < 0.22 ? 'down' : avg >= 0.28 ? 'up' : 'both' })
     }
-    if (entry.vs) out.push({ key: 'vs', text: `상대 선발은 ${entry.vs === 'L' ? '좌완' : '우완'}입니다.`, side: p.bats === 'S' ? 'both' : p.bats === entry.vs ? 'down' : 'up' })
+    if (entry.vs) out.push({ key: 'vs', text: `상대 선발 ${entry.vs === 'L' ? '좌완' : '우완'}`, side: p.bats === 'S' ? 'both' : p.bats === entry.vs ? 'down' : 'up' })
   }
   const fat = Math.round(st.fatigue)
-  if (fat >= 55) out.push({ key: 'fatigue', text: `피로가 ${fat}까지 쌓여 있습니다.`, side: 'down' })
-  else if (fat <= 25) out.push({ key: 'fatigue', text: `피로는 ${fat}로 낮은 편입니다.`, side: 'up' })
+  if (fat >= 55) out.push({ key: 'fatigue', text: `피로 ${fat}`, side: 'down' })
+  else if (fat <= 25) out.push({ key: 'fatigue', text: `피로 ${fat}`, side: 'up' })
   return out
 }
 

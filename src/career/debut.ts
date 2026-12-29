@@ -102,7 +102,7 @@ export function meetingChecks(world: World, reason: Reason): string {
   if (reason === 'review' && world.me.due) return world.me.due.checks ?? ''
   const { me } = world, p = world.players[me.playerId], st = world.status[me.playerId]
   // 겪은 일로 정해진 판정은 그 일이 근거다
-  if (reason === 'injury') return withChecks(check('✕', '부상에서 복귀'), p.age >= OLD ? check('✕', `${OLD}세 이상이라 역할을 한 단계 낮춤`) : check('·', '부상 전 역할을 이어 감'))
+  if (reason === 'injury') return withChecks(check('✕', '부상에서 복귀'), p.age >= OLD && me.role?.role !== 'specialist' ? check('✕', `${OLD}세 이상이라 역할을 한 단계 낮춤`) : check('·', '부상 전 역할을 이어 감'))
   if (reason === 'waiver') return check('✕', st.outrighted && me.role?.teamId === me.teamId ? '40인 명단에서 아웃라이트' : '웨이버를 거쳐 합류')
   if (reason === 'demoted' && poorStint(world)) return check('✕', '지난 레벨에서 성적 부진')
   if (reason === 'slump') return check('✕', '최근 성적 부진')
@@ -128,8 +128,9 @@ export function meetingChecks(world: World, reason: Reason): string {
       : entry.kind === 'intl' && p.age <= 18 ? check('·', entry.bonusK >= BIG_BONUS_K ? '큰 계약금을 받은 18세 이하 신인' : '18세 이하 신인은 즉시전력감으로 보지 않음')
       : !good && entry.kind === 'draft' && entry.round <= TOP_ROUND ? check('✓', '상위 라운드 지명')
       : !good && entry.kind === 'intl' && p.age <= 22 ? check('·', '22세 이하라 유망주로 봄') : ''
-    : !good && young ? check('·', `${YOUNG}세 이하라 유망주로 봄`)
-      : reason === 'promoted' && me.level !== 'MLB' && score >= DOMINANT ? check('✓', '올 시즌 성적이 뛰어남') : ''
+    // judge처럼 성적에 따른 승격이 나이 판정보다 앞선다
+    : reason === 'promoted' && me.level !== 'MLB' && score >= DOMINANT && p.age < VETERAN && strength < GREAT ? check('✓', '성적이 뛰어남')
+      : !good && young ? check('·', `${YOUNG}세 이하라 유망주로 봄`) : ''
   return withChecks(...[first, versus, age || contrast].filter(Boolean).slice(0, 3))
 }
 

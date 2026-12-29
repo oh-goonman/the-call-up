@@ -1,3 +1,4 @@
+import { check, withChecks } from './checks'
 import { createRng, hashSeed } from '../sim/rng'
 import { PITCH_INFO, PITCH_TYPES, REPERTOIRE_SIZE, repertoireOf, repertoireProblem, type PitchFamily, type PitchType, type Repertoire } from '../sim/repertoire'
 import { capPraise } from './perf'
@@ -44,16 +45,16 @@ export function pitchCandidate(world: World): PitchOffer | null {
       if (repertoireProblem(have.filter(x => x !== t), s5) !== null) continue
       const stat = world.me.pitchStat?.[t], line = stat && pitchLine(stat), reasons: string[] = []
       let score = 0
-      if (rep[t]! <= 30) { score += 1; reasons.push(`숙련도가 ${Math.floor(rep[t]!)}에 머물러 있습니다`) }
+      if (rep[t]! <= 30) { score += 1; reasons.push(`숙련도 ${Math.floor(rep[t]!)}에 머묾`) }
       if (line && all.avg !== null && line.avg !== null && stat.ab >= 40 && line.avg >= all.avg + 0.05) {
         score += 1 + (line.avg - all.avg - 0.05) * 10
-        reasons.push(`피안타율이 ${line.avg.toFixed(3).slice(1)}로 전체(${all.avg.toFixed(3).slice(1)})보다 높습니다`)
+        reasons.push(`피안타율 ${line.avg.toFixed(3).slice(1)}, 전체(${all.avg.toFixed(3).slice(1)})보다 높음`)
       }
       if (line && all.whiff !== null && line.whiff !== null && stat.sw >= 60 && line.whiff <= all.whiff * 0.6) {
         score += 1
-        reasons.push(`헛스윙을 거의 끌어내지 못합니다(${Math.round(line.whiff * 100)}%, 전체 ${Math.round(all.whiff * 100)}%)`)
+        reasons.push(`헛스윙 유도가 거의 없음(${Math.round(line.whiff * 100)}%, 전체 ${Math.round(all.whiff * 100)}%)`)
       }
-      if (recentHurt(t) >= 2) { score += 1.5; reasons.push(`이 구종을 던지다 다친 일이 최근 ${recentHurt(t)}번 있습니다`) }
+      if (recentHurt(t) >= 2) { score += 1.5; reasons.push(`이 구종을 던지다 최근 ${recentHurt(t)}번 부상`) }
       if (reasons.length && (!worst || score > worst.score)) worst = { t, score, why: `${nameOf(t)}: ${reasons.join(', ')}` }
     }
     if (worst) return { kind: 'drop', pitch: worst.t, why: worst.why }
@@ -66,7 +67,7 @@ export function pitchCandidate(world: World): PitchOffer | null {
     const pool = PITCH_TYPES.filter(t => rep[t] === undefined)
       .map(t => ({ t, v: fit(p as never, t) })).sort((a, b) => (b.v + (PITCH_INFO[b.t].family === like ? LIKE_BONUS : 0)) - (a.v + (PITCH_INFO[a.t].family === like ? LIKE_BONUS : 0)) || PITCH_TYPES.indexOf(a.t) - PITCH_TYPES.indexOf(b.t))
     const best = pool.find(x => x.v >= LEVEL_MEAN[world.me.level] + 3)
-    if (best) return { kind: 'learn', pitch: best.t, why: `${nameOf(best.t)}: 지금 능력치라면 이 구종이 잘 맞습니다(위력 ${Math.round(best.v)})` }
+    if (best) return { kind: 'learn', pitch: best.t, why: `${nameOf(best.t)}: 지금 능력치에 잘 맞는 구종(위력 ${Math.round(best.v)})` }
   }
   return null
 }
@@ -96,7 +97,7 @@ export function respondPitch(world: World, accept: boolean): void {
 
 /** 제안 문장(코치) */
 export const pitchOfferLine = (o: PitchOffer): string =>
-  o.kind === 'learn' ? `코치가 ${nameOf(o.pitch)}을(를) 익혀 보자고 합니다 — ${o.why}` : `코치가 ${nameOf(o.pitch)}을(를) 접자고 합니다 — ${o.why}`
+  o.kind === 'learn' ? withChecks(`코치가 ${nameOf(o.pitch)}을(를) 익혀 보자고 합니다`, check('✓', o.why)) : withChecks(`코치가 ${nameOf(o.pitch)}을(를) 접자고 합니다`, check('✕', o.why))
 
 /** 매일 쌓이는 연습: 익히는 구종은 숙련도가 충분해지면 목록에서 뺀다 */
 export function pruneLearning(world: World): void {

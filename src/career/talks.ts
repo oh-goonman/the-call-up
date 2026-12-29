@@ -1,5 +1,5 @@
 import { rate3 } from '../util'
-import { withChecks } from './checks'
+import { check, withChecks } from './checks'
 import { npcOf } from '../npc/state'
 import { autoAnswer, chatGone, isCool, queueChat, TOPICS, type Chat, type TopicId } from './chat'
 import { RATING_KO } from './decisions'
@@ -98,10 +98,10 @@ export function penTalk(world: World): Pending | null {
   if (role === was) return null
   me.penTold = { club: key, role }
   const perf = perfBonus(world, me.playerId)
-  const why = perf >= 1 ? '요즘 성적이 좋아서' : perf <= -1 ? '요즘 성적이 아쉬워서' : '불펜 구성과 구위를 보고'
-  if (!was) return { topic: 'usage.pen', facts: `${PEN_NAME[role]} 보직을 맡게 됐습니다. (${why})`, ctx: { newRole: role, move: 'new' }, p: 1 }
+  const why = perf >= 1 ? check('✓', '최근 성적이 좋음') : perf <= -1 ? check('✕', '최근 성적이 부진') : check('·', '불펜 구성과 구위를 반영')
+  if (!was) return { topic: 'usage.pen', facts: withChecks(`${PEN_NAME[role]} 보직을 맡게 됐습니다.`, why), ctx: { newRole: role, move: 'new' }, p: 1 }
   const move = PEN_RANK[role] < PEN_RANK[was] ? 'up' : PEN_RANK[role] > PEN_RANK[was] ? 'down' : 'side'
-  return { topic: 'usage.pen', facts: `보직이 ${PEN_NAME[was]}에서 ${roTo(role)} 바뀌었습니다. (${why})`, ctx: { oldRole: was, newRole: role, move }, p: 1 }
+  return { topic: 'usage.pen', facts: withChecks(`보직이 ${PEN_NAME[was]}에서 ${roTo(role)} 바뀌었습니다.`, why), ctx: { oldRole: was, newRole: role, move }, p: 1 }
 }
 
 /** 경기 전 아침: 감독이 짠 라인업으로 오늘 내 기용(선발 제외·타순 변경·선발 등판)을 짐작해 면담을 만든다. 경기 뒤 판정과 같은 규칙이다 */

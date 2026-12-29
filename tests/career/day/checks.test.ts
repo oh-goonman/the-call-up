@@ -1,5 +1,5 @@
 import { headOf } from '../../../src/career/checks'
-import { meetingChecks } from '../../../src/career/debut'
+import { judge, meetingChecks } from '../../../src/career/debut'
 import { frontReason } from '../../../src/career/front-reason'
 import { LEVEL_MEAN } from '../../../src/career/generate'
 import { clubKey } from '../../../src/career/world'
@@ -25,4 +25,14 @@ test('첫 면담: 종합은 높아도 성적을 더한 평가가 낮으면 둘 �
   delete w.stats[rival.id]; delete w.history?.[rival.id]
   ;(w.prev ??= {})[rival.id] = 4
   expect(meetingChecks(w, 'debut').split('\n').map(line => line[0])).toEqual(['✕', '✕', '✓'])
+})
+
+test('성적으로 승격한 어린 선수는 나이가 아니라 성적이 근거다', () => {
+  const w = newWorld(1), me = w.players[w.me.playerId]
+  me.age = 21
+  for (const k of Object.keys(me.bat) as (keyof typeof me.bat)[]) me.bat[k] = 20
+  delete w.history?.[me.id]
+  ;(w.prev ??= {})[me.id] = 3
+  expect(judge(w, 'promoted')).toEqual({ role: 'ready', plan: 'play' })
+  expect(meetingChecks(w, 'promoted')).toContain('✓ 성적이 뛰어남')
 })

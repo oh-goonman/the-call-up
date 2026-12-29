@@ -168,17 +168,17 @@ function frontFacts(world: World, move: FrontMove): Fact[] {
   const recent = recentFacts(world), season = seasonFacts(world)
   if (recent) out.push({ key: 'recent', text: recent.text, side: tone(recent.tone) })
   if (season) out.push({ key: 'season', text: season.text, side: tone(season.tone) })
-  if (idle(world)) out.push({ key: 'bench', text: '최근 경기 대부분에 출전하지 못했습니다.', side: 'down' })
-  if (move === 'promote' && i < LEVELS.length - 1) { const spot = hasSpot(world, LEVELS[i + 1]); out.push({ key: 'spot', text: spot ? '윗 레벨에 뛸 자리가 있습니다.' : '윗 레벨에는 지금 뛸 자리가 없습니다.', side: spot ? 'up' : 'stay', ...(!spot && { mark: '✕' }) }) }   // 자리 확인은 라인업을 짜 보는 일이라 승격일 때만 한다(다른 통보는 월드를 건드리지 않는다)
+  if (idle(world)) out.push({ key: 'bench', text: '최근 경기 대부분 결장', side: 'down' })
+  if (move === 'promote' && i < LEVELS.length - 1) { const spot = hasSpot(world, LEVELS[i + 1]); out.push({ key: 'spot', text: spot ? '윗 레벨에 뛸 자리 있음' : '윗 레벨에 뛸 자리 없음', side: spot ? 'up' : 'stay', ...(!spot && { mark: '✕' }) }) }   // 자리 확인은 라인업을 짜 보는 일이라 승격일 때만 한다(다른 통보는 월드를 건드리지 않는다)
   const wait = me.level === 'AAA' ? recallWait(world, me.playerId) : 0
-  if (wait > 0) out.push({ key: 'recall', text: `재호출은 ${wait}일 뒤부터 가능합니다.`, side: 'stay' })
+  if (wait > 0) out.push({ key: 'recall', text: `재호출까지 ${wait}일`, side: 'stay' })
   const kind = world.players[me.playerId].position === 'P' ? 'pitcher' : 'hitter', here = clubLog(world).filter(e => e.played).length, need = minGames(world, MOVE_MIN_GAMES[kind])
-  out.push({ key: 'games', text: `이 레벨에서 ${here}경기를 뛰었습니다.`, side: here >= need ? 'both' : 'stay' })
-  if (me.level !== 'ROK' && optionsLeft(st) > 0) out.push({ key: 'option', text: `옵션이 ${optionsLeft(st)}회 남아 있습니다.`, side: 'down', mark: '·' })
+  out.push({ key: 'games', text: `이 레벨에서 ${here}경기 출전`, side: here >= need ? 'both' : 'stay' })
+  if (me.level !== 'ROK' && optionsLeft(st) > 0) out.push({ key: 'option', text: `옵션 ${optionsLeft(st)}회 남음`, side: 'down', mark: '·' })
   const pol = policyFact(world)
   if (pol) out.push({ key: 'policy', ...pol })
   const { w, l } = world.standings[clubKey(me.teamId, 'MLB')]
-  if (w + l >= 30) out.push({ key: 'team', text: `팀은 ${w}승 ${l}패입니다.`, side: w / (w + l) < 0.5 ? 'down' : 'stay', mark: '·' })
+  if (w + l >= 30) out.push({ key: 'team', text: `팀 성적 ${w}승 ${l}패`, side: w / (w + l) < 0.5 ? 'down' : 'stay', mark: '·' })
   return out
 }
 export const reasonOf = (world: World, move: FrontMove): string => frontReason(frontFacts(world, move), move, world.phase === 'season' && checkDue(world.dayIndex, world.me.recheck) ? daysToCheck(world.dayIndex) : undefined)   // 점검일에 나온 통보만 다음 점검을 말한다
@@ -216,7 +216,7 @@ export function applyFront(world: World, move: 'promote' | 'demote' | 'hold' | '
     if (c.ok) { if (!moveMe(world, LEVELS[i - 1])) return; noteFront(world, 'demote'); note('demotion', withChecks(joinText(`${shown()}로 내려갑니다.`, line), reason), 'front') }
     else if (c.reason === 'rule5') {
       const from = world.status[world.me.playerId].rule5!.from
-      if (returnRule5(world, world.me.playerId)) note('demotion', world.me.teamId === from ? `룰5 의무를 채우지 못해 ${teamDisplayName(from, 'MLB')}로 돌아갑니다`
+      if (returnRule5(world, world.me.playerId)) note('demotion', world.me.teamId === from ? withChecks(`룰5 규정에 따라 ${teamDisplayName(from, 'MLB')}로 돌아갑니다`, check('✕', '메이저 잔류 의무를 채우지 못함'))
         : `룰5 웨이버에서 ${teamDisplayName(world.me.teamId, 'MLB')}가 데려갔습니다`, 'front')
     }
     else if (c.reason === 'option') { dfa(world, world.me.teamId, world.me.playerId); note('dfa', withChecks(joinText('40인에서 제외(DFA)됐습니다.', line), check('✕', '남은 옵션 없음'), reason), 'front', undefined, { text: `DFA: ${teamDisplayName(world.me.teamId, 'MLB')} — ${world.players[world.me.playerId].name}` }) }
@@ -437,7 +437,7 @@ function internationalNotice(world: World, note: Note, events: CareerEvent[]): b
     if (why) {
       const ids = intlSideIds(world), at = ids.indexOf(world.me.playerId)
       if (at >= 0) ids.splice(at, 1)
-      note('news', `구단이 ${TOURNAMENT_KO[due]} 대표팀 차출을 거부했습니다: ${why}`, 'front')
+      note('news', withChecks(`구단이 ${TOURNAMENT_KO[due]} 대표팀 차출을 거부했습니다`, check('✕', why)), 'front')
     }
     if (intlSideIds(world).includes(world.me.playerId)) { events.push({ kind: 'news', text: '대표팀에 발탁됐습니다' }); return true }
     // 뽑히지 않았어도 명단은 보여 준다(대회를 끝내면 임시 선수가 지워지니 먼저 적는다)

@@ -351,8 +351,8 @@ export function seasonFacts(world: World): { text: string; tone: -1 | 0 | 1 } | 
   const score = seasonScore(world, id, world.me.level), stat = statAt(world, id, world.me.level)
   if (!sheet.G || !stat || sample(isP, stat) < minSample(isP)) {
     if (!sheet.previous) return null
-    const here = stat?.g ? '지금 레벨에서 ' + stat.g + '경기에 나왔습니다. ' : ''
-    return { text: here + '직전 레벨은 ' + sheet.previous + '입니다.', tone: 0 }
+    const here = stat?.g ? '지금 레벨 ' + stat.g + '경기, ' : ''
+    return { text: here + '직전 레벨 ' + sheet.previous, tone: 0 }
   }
   const tone = score >= 0.7 ? 1 : score <= -0.7 ? -1 : 0
   return { text: isP ? `올 시즌 ${sheet.G}경기 평균자책점 ${sheet.ERA}입니다.` : `올 시즌 ${sheet.G}경기 타율 ${String(sheet.AVG).replace(/^0\./, '.')}, OPS ${String(sheet.OPS).replace(/^0\./, '.')}입니다.`, tone }

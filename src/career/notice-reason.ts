@@ -25,7 +25,7 @@ export function reviewReason(world: World, when: 'mid' | 'end', score: number): 
   if (recent) facts.push({ key: 'recent', text: recent.text, side: toneSide(recent.tone) })
   if (season) facts.push({ key: 'season', text: season.text, side: toneSide(season.tone) })
   const { w, l } = world.standings[clubKey(world.me.teamId, 'MLB')]
-  if (w + l >= 30) facts.push({ key: 'team', text: `팀은 ${w}승 ${l}패입니다.`, side: 'both', mark: '·' })
+  if (w + l >= 30) facts.push({ key: 'team', text: `팀 성적 ${w}승 ${l}패`, side: 'both', mark: '·' })
   return frontReason(facts, score <= -1 ? 'demote' : 'promote')
 }
 
@@ -36,12 +36,12 @@ export function campReason(world: World): string {
   const me = world.me, isP = world.players[me.playerId].position === 'P'
   const facts: Fact[] = []
   const inForty = world.forty[me.teamId].includes(me.playerId)
-  facts.push({ key: 'option', text: inForty ? '40인 명단에 들어 있습니다.' : '40인 명단에는 들지 않았습니다.', side: inForty ? 'up' : 'down' })
+  facts.push({ key: 'option', text: inForty ? '40인 명단 포함' : '40인 명단 제외', side: inForty ? 'up' : 'down' })
   const rows = world.recentYears?.find(a => a.year === world.year - 1)?.lines[me.playerId]
   const last = lineSummary(rows?.find(r => r.level === me.level)?.stat ?? rows?.at(-1)?.stat ?? world.lastStats?.[me.playerId], isP)
-  if (last) facts.push({ key: 'season', text: `지난 시즌 ${last.text}입니다.`, side: toneSide(last.tone) })
+  if (last) facts.push({ key: 'season', text: `지난 시즌 ${last.text}`, side: toneSide(last.tone) })
   const rival = isP ? null : majorRival(world)
-  if (rival) facts.push({ key: 'spot', text: `같은 자리의 메이저 선수는 ${rival.name}입니다.`, side: 'stay' })
-  if (!inForty) facts.push({ key: 'games', text: `메이저 캠프 초청선수는 ${OFFSEASON.invitees}명입니다.`, side: 'both' })
+  if (rival) facts.push({ key: 'spot', text: `같은 자리의 메이저 선수 ${rival.name}`, side: 'stay' })
+  if (!inForty) facts.push({ key: 'games', text: `메이저 캠프 초청선수 ${OFFSEASON.invitees}명`, side: 'both' })
   return frontReason(facts, camp === 'MLB' ? 'promote' : 'demote')
 }
