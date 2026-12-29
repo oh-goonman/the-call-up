@@ -326,7 +326,10 @@ export const TOPICS: Record<TopicId, Topic> = {
   },
   'front.notice': {
     role: 'front', title: '통보', light: false, cool: null,
-    options: opts(['ready', '각오를 다지겠습니다. 결정을 받아들이고 실력으로 다시 보여 드리겠습니다.', true], ['complain', '납득하기 어렵습니다. 왜 이런 결정이 나왔는지 설명해 주십시오.']),
+    // 승격 통보에는 따로 답한다. 옛 저장의 통보도 같게 통보 문장으로 가른다
+    options: (_, chat) => chat.facts.includes('승격')
+      ? opts(['ready', '감사합니다. 올라온 만큼 실력으로 보여 드리겠습니다.', true], ['late', '조금 더 일찍 불러 주셨어도 좋았을 겁니다.'])()
+      : opts(['ready', '각오를 다지겠습니다. 결정을 받아들이고 실력으로 다시 보여 드리겠습니다.', true], ['complain', '납득하기 어렵습니다. 왜 이런 결정이 나왔는지 설명해 주십시오.'])(),
     apply(w, _, id) {
       adjustTrust(w, 'front', id === 'ready' ? N.accept : N.refused)
       if (id === 'complain') complainNotice(w)

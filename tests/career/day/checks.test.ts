@@ -1,4 +1,5 @@
 import { ensureOrder, heldSlot, myBatRole, orderToday, patchOrder } from '../../../src/career/batting-order'
+import { queueChat, TOPICS } from '../../../src/career/chat'
 import { batMove, batTarget } from '../../../src/career/bat-role'
 import { headOf, splitChecks, withoutLine } from '../../../src/career/checks'
 import { decide, judge } from '../../../src/career/debut'
@@ -198,4 +199,11 @@ test('한 줄로 저장된 옛 통보는 화면에서 다시 나눈다', () => {
   expect(splitChecks('승격했습니다. · 타율 .263 ✓ 타율 .306 · 옵션 3회 남음 다음 점검은 14일 뒤입니다.'))
     .toBe('승격했습니다.\n· 타율 .263\n✓ 타율 .306\n· 옵션 3회 남음\n다음 점검은 14일 뒤입니다.')
   expect(splitChecks('타구 · 염좌: 약 3일')).toBe('타구 · 염좌: 약 3일')
+})
+
+test('승격 통보와 강등 통보는 답변이 다르다', () => {
+  const w = newWorld(1)
+  const ids = (facts: string) => TOPICS['front.notice'].options(w, queueChat(w, 'front.notice', facts)).map(o => o.id)
+  expect(ids('AA로 승격했습니다.')).toEqual(['ready', 'late'])
+  expect(ids('A+로 내려갑니다.')).toEqual(['ready', 'complain'])
 })
