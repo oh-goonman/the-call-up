@@ -1,5 +1,5 @@
-import { ensureOrder, orderToday } from '../../../src/career/batting-order'
-import { slotDown, slotKey } from '../../../src/career/chat'
+import { ensureOrder, heldSlot, orderToday, patchOrder } from '../../../src/career/batting-order'
+import { batMove } from '../../../src/career/bat-role'
 import { headOf } from '../../../src/career/checks'
 import { decide, judge } from '../../../src/career/debut'
 import { frontReason } from '../../../src/career/front-reason'
@@ -7,9 +7,9 @@ import { LEVEL_MEAN } from '../../../src/career/generate'
 import { persona } from '../../../src/career/form'
 import { applyManagerCall, buildSide } from '../../../src/career/lineup'
 import { managerOf } from '../../../src/career/staff'
-import { morningUsageTalk } from '../../../src/career/talks'
+import { batTalk } from '../../../src/career/talks'
+import { PEN } from '../../../src/career/rules'
 import { clubKey, type GameEntry } from '../../../src/career/world'
-import type { TeamGameSide } from '../../../src/sim/game'
 import { newWorld, pitcherInput } from '../../support/career'
 
 test('근거 표식은 결정 방향이 아니라 나에게 유리한지를 따른다', () => {
@@ -51,11 +51,11 @@ test('불펜을 지망한 투수의 첫 면담은 불펜 투수진과 견준다'
   expect(decide(w, 'debut')[1]).toContain('불펜 경쟁자 평균')
 })
 
-test('타순 이동의 방향은 감독이 하는 말을 따른다', () => {
-  expect(slotDown(slotKey(2, 5, 'classic'))).toBe(false)
-  expect(slotDown(slotKey(2, 5, 'analytic'))).toBe(true)
-  expect(slotDown(slotKey(6, 3, 'analytic'))).toBe(false)
-  expect(slotDown(slotKey(3, 7, 'specialist'))).toBe(true)
+test('보직 변경의 방향은 감독 성향의 보직 무게를 따른다', () => {
+  expect(batMove('table', 'core', 'classic')).toEqual({ line: 'slot.core', down: false })
+  expect(batMove('core', 'table', 'classic')).toEqual({ line: 'slot.back', down: true })
+  expect(batMove('table', 'core', 'analytic')).toEqual({ line: 'slot.back', down: true })
+  expect(batMove('core', 'lower', 'specialist')).toEqual({ line: 'slot.down', down: true })
 })
 
 test('타순 근거는 결정 방향의 사실이 없으면 붙이지 않는다', () => {
@@ -64,24 +64,42 @@ test('타순 근거는 결정 방향의 사실이 없으면 붙이지 않는다'
   expect(frontReason(bad, 'demote', undefined, true)).toBe('✕ 타율이 낮습니다')
 })
 
-test('부진한 타자가 2번에서 5번으로 가면 분석형 감독은 내렸다고, 전통형 감독은 중심을 맡긴다고 말한다', () => {
-  const w = newWorld(1), id = w.me.playerId, club = clubKey(w.me.teamId, w.me.level)
-  w.me.log = Array.from({ length: 10 }, (_, i) => ({ y: w.year, d: i, club, played: true, started: true, slot: 2, role: null, pitch: null,
-    bat: { pa: 4, ab: 4, h: 0, d: 0, t: 0, hr: 0, k: 1 } }) as unknown as GameEntry)
-  const other = w.clubs[club].find(x => x !== id)!
-  w.status[id].fatigue = 40 // 낮은 피로는 좋은 근거로 잡힌다
-  const side = { lineup: [other, other, other, other, id].map(x => ({ player: w.players[x] })) } as unknown as TeamGameSide
-  const talk = (order: 'classic' | 'analytic') => {
-    managerOf(w, w.me.teamId).style = { ...managerOf(w, w.me.teamId).style, order }
-    return morningUsageTalk(w, side, 10)!
-  }
-  expect(talk('classic').ctx!.key).toBe('slot.core')
-  expect(talk('classic').facts).not.toContain('✕ 최근') // 올렸다는 말 아래에 나쁜 근거만 붙지 않는다
-  expect(talk('analytic').ctx!.key).toBe('slot.back')
-  expect(talk('analytic').facts).toContain('✕ 최근 10경기 타율')
+test('타자 보직은 바뀔 때 한 번만 알리고, 알리기 전에는 이전 보직을 보인다', () => {
+  const { w, id, team, club, stored } = coldTwoHole(2)
+  w.order = { [club]: { year: w.year, day: w.dayIndex, ids: stored } }
+  managerOf(w, team).style = { ...managerOf(w, team).style, order: 'classic' }
+  expect(batTalk(w)).toBeNull() // 처음 받는 보직은 화면에만 보인다
+  w.order[club].ids = [stored[1], stored[0], ...stored.slice(2)]
+  expect(batTalk(w)!.facts).toContain('타자 보직이 테이블세터에서 리드오프로 바뀌었습니다.')
+  expect(batTalk(w)).toBeNull()
+  expect(w.me.batTold).toEqual({ club, slot: 1 })
+  expect(w.order[club].ids[0]).toBe(id)
 })
 
-test('최근 성적이 나쁜 2번 타자는 힘이 좋아도 중심 타선에 새로 오르지 않는다', () => {
+test('타자 보직은 PEN.days 전에는 그대로고, 부상 중 재편을 넘겨도 남는다', () => {
+  const { w, id, club, stored } = coldTwoHole(2)
+  w.order = { [club]: { year: w.year, day: 0, ids: stored } }
+  w.dayIndex = PEN.days - 1
+  ensureOrder(w)
+  expect(w.order![club].ids).toEqual(stored)
+  w.status[id].injury = { name: '염좌', daysLeft: 20 } as never
+  w.dayIndex = PEN.days
+  ensureOrder(w)
+  expect(w.order![club].ids).not.toContain(id)
+  expect(heldSlot(w.order![club], id)).toBe(1)
+})
+
+test('클럽을 떠난 선수의 칸만 새 선수가 채운다', () => {
+  const { w, club, stored } = coldTwoHole(2)
+  w.order = { [club]: { year: w.year, day: 0, ids: stored } }
+  w.clubs[club] = w.clubs[club].filter(x => x !== stored[3])
+  patchOrder(w)
+  const ids = w.order[club].ids
+  expect(ids[3]).not.toBe(stored[3])
+  expect(ids.filter((_, i) => i !== 3)).toEqual(stored.filter((_, i) => i !== 3))
+})
+
+test('최근 성적이 나쁜 하위 타선 타자는 힘이 좋아도 중심 타선 보직을 새로 받지 않는다', () => {
   const slotAfter = (hits: number) => {
     const w = newWorld(1), id = w.me.playerId, club = clubKey(w.me.teamId, w.me.level)
     managerOf(w, w.me.teamId).style = { ...managerOf(w, w.me.teamId).style, order: 'classic' }
@@ -91,8 +109,8 @@ test('최근 성적이 나쁜 2번 타자는 힘이 좋아도 중심 타선에 �
     w.dayIndex = 0
     ensureOrder(w)
     const ids = w.order![club].ids.filter(x => x !== id)
-    w.order![club].ids = [ids[0], id, ...ids.slice(1, 8)]
-    w.dayIndex = 7
+    w.order![club].ids = [...ids.slice(0, 6), id, ...ids.slice(6, 8)]
+    w.dayIndex = PEN.days
     ensureOrder(w)
     return w.order![club].ids.indexOf(id) + 1
   }
@@ -120,22 +138,19 @@ test('연패 재편에서도 최근 성적이 나쁜 2번 타자는 4번으로 �
   const slotAfter = (hits: number) => {
     const { w, id, team, club, stored } = coldTwoHole(hits)
     ;(w.standings[club] ??= { w: 0, l: 5 } as never).last = 'LLLLL'
-    return orderToday(w, team, stored.map(x => ({ player: w.players[x] })), stored, () => 0).findIndex(s => s.player.id === id) + 1
+    return orderToday(w, team, stored.map(x => ({ player: w.players[x] })), { ids: stored }, () => 0).findIndex(s => s.player.id === id) + 1
   }
   expect(slotAfter(2)).toBe(4)
   expect([3, 4, 5]).not.toContain(slotAfter(0))
 })
 
-test('LLM 감독의 타순도 최근 성적이 나쁜 타자를 중심 타선에 새로 올리지 못한다', () => {
-  const slotAfter = (hits: number) => {
-    const { w, id, team, club, stored } = coldTwoHole(hits)
-    w.order = { [club]: { year: w.year, day: w.dayIndex, ids: stored } }
-    const side = buildSide(w, team, 'MLB', w.dayIndex)
-    const order = side.lineup.map(s => s.player.id).filter(x => x !== id)
-    order.splice(3, 0, id)
-    const next = applyManagerCall(w, side, w.dayIndex, { swaps: [], order, starterId: null, plan: null })
-    return next.lineup.findIndex(s => s.player.id === id) + 1
-  }
-  expect(slotAfter(2)).toBe(4)
-  expect(slotAfter(0)).not.toBe(4)
+test('LLM 감독의 타순은 보직 안에서만 바꿀 수 있다', () => {
+  const { w, team, club, stored } = coldTwoHole(2)
+  w.order = { [club]: { year: w.year, day: w.dayIndex, ids: stored } }
+  const side = buildSide(w, team, 'MLB', w.dayIndex), ids = side.lineup.map(s => s.player.id)
+  const call = (order: string[]) => applyManagerCall(w, side, w.dayIndex, { swaps: [], order, starterId: null, plan: null }).lineup.map(s => s.player.id)
+  const swap = (i: number, j: number) => ids.map((x, k) => (k === i ? ids[j] : k === j ? ids[i] : x))
+  expect(call(swap(2, 3))).toEqual(swap(2, 3))
+  expect(call(swap(1, 3))).toEqual(ids)
+  expect(call(swap(4, 6))).toEqual(ids)
 })

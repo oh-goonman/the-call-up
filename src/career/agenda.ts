@@ -11,7 +11,8 @@ import type { NpcRole } from '../npc/state'
 import { answerChat, chatGone, isCool, queueChat, type Chat, type TopicId } from './chat'
 import { ensurePen, patchPen } from './pen'
 import { bodyTalks } from './medical'
-import { morningUsageTalk, openTalks, penTalk, type Pending } from './talks'
+import { morningUsageTalk, openTalks, penTalk, batTalk, type Pending } from './talks'
+import { patchOrder } from './batting-order'
 import { askLineup, bodyCheck, dayBrief, fastForward, stepDay, type FastMode } from './career'
 import { noteInto } from './news'
 import { respondChoice } from './choices'
@@ -309,9 +310,8 @@ async function planDay(world: World, a: Agenda, decisions: Decisions): Promise<v
   }
   addNumber(world, items)
   // 불펜 보직은 그날 경기부터 적용되니 경기 전에 감독이 알린다. 알렸으면 저녁에는 다시 알리지 않는다
-  ensurePen(world); patchPen(world)
-  const penChat = penTalk(world)
-  if (penChat) { const c = queueChat(world, penChat.topic, penChat.facts, penChat.ctx); add(items, 'chat', c.facts, { from: c.role, title: c.title, ref: c.id }) }
+  ensurePen(world); patchPen(world); patchOrder(world)
+  for (const told of [penTalk(world), batTalk(world)]) if (told) { const c = queueChat(world, told.topic, told.facts, told.ctx); add(items, 'chat', c.facts, { from: c.role, title: c.title, ref: c.id }) }
   const { games, injury } = dayBrief(world)
   const playing = injury ? [] : games.filter(g => !g.weather?.rain) // 더블헤더면 둘
   // 부상 중에도 감독을 불러야 plain stepDay와 같은 라인업이 된다. 미팅·경기 항목만 뺀다

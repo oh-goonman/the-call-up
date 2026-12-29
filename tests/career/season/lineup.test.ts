@@ -63,7 +63,7 @@ const setup = () => { const w = newWorld(1); return { w, side: buildSide(w, 'LAD
 
 test('계획: 검증을 통과하면 그대로, 아니면 기본 계획', () => {
   const { w, side } = setup()
-  const order = side.lineup.map(s => s.player.id).reverse()
+  const ids = side.lineup.map(s => s.player.id), order = [...ids.slice(0, 2), ...ids.slice(2, 5).reverse(), ...ids.slice(5).reverse()] // 타자 보직 안에서 바꾼 타순
   expect(applyManagerCall(w, side, 0, call({ plan: { ...side.plan, stealAggression: 90 } })).plan.stealAggression).toBe(90)
   const bad = applyManagerCall(w, side, 0, call({ plan: { ...side.plan, starterPitchLimit: 200 }, order }))
   expect(bad.plan.starterPitchLimit).toBe(side.plan.starterPitchLimit)

@@ -237,6 +237,7 @@ export type MyState = {
   role?: RoleState                          // 감독이 정한 기용 방침·육성 계획
   ilNotice?: true                           // 부상자 명단에 오른 것을 다음 아침 일정에서 알릴 차례
   penTold?: { club: ClubKey; role: PenRole } // 감독이 마지막으로 알린 내 불펜 보직(바뀔 때만 알린다)
+  batTold?: { club: ClubKey; slot: number }  // 감독이 마지막으로 알린 내 타자 보직의 타순(1~9)
   setback?: 'injury' | 'waiver'             // 다음 면담에서 먼저 보는 일
   drift?: { club: string; trend: number; trendDay: number; standing: number; standingDay: number } // 흐름·자리가 언제부터 지금 같았는지
   due?: { role: Role; plan: Plan; why: Why; line: string; checks?: string }   // 다음 아침에 할 재평가 면담
@@ -302,7 +303,7 @@ export type World = {
   lg?: Partial<Record<Level, Baseline>>    // 올 시즌 레벨별 평균(하루가 끝날 때 갱신)
   lgPast?: Record<number, Partial<Record<Level, Baseline>>>
   prev?: Record<string, number>            // 지난 시즌 성적 점수
-  order?: Record<ClubKey, { year: number; day: number; ids: string[] }>   // 클럽별 이번 주 타순(1~9번 선수 id)
+  order?: Record<ClubKey, { year: number; day: number; ids: string[]; away?: Record<string, number> }>   // 클럽별 타자 보직: 1~9번 선수 id(칸이 곧 보직), 부상으로 빠진 선수의 칸(away)
   pen?: Record<ClubKey, PenState>          // 클럽별 불펜 보직(예전 저장에는 없고 시즌 첫날에 채운다)
   policy?: Record<string, Policy>          // 구단별 월간 회의 방침(30일 유효)
   fronts?: Record<string, Front>             // 구단별 프런트 성향(처음 부를 때 만든다)

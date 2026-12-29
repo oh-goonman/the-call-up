@@ -1,13 +1,16 @@
 import { rate3 } from '../util'
 import { check, withChecks } from './checks'
 import { npcOf } from '../npc/state'
-import { autoAnswer, chatGone, isCool, queueChat, slotDown, slotKey, TOPICS, type Chat, type TopicId } from './chat'
+import { autoAnswer, chatGone, isCool, queueChat, TOPICS, type Chat, type TopicId } from './chat'
 import { RATING_KO } from './decisions'
 import type { DayReport } from './day'
 import type { CareerEvent } from './events'
 import { absDay, baselineAvg, benchStreak, clubLog, fireP, hitWindow, inningsText, persona, roll, startedRecently, startsWindow, stintLog } from './form'
 import { usageReason } from './manager-reason'
 import { managerOf } from './staff'
+import { batRole, heldSlot } from './batting-order'
+import { batMove } from './bat-role'
+import { orderRole } from './job'
 import { PEN_NAME, PEN_RANK, roTo } from './pen'
 import { recentBonus as perfBonus } from './perf'
 import { POSITION_KO, TALK } from './rules'
@@ -42,11 +45,7 @@ function usageTalk(world: World, today: GameEntry[], day: number, pre = false): 
       : run >= streak && run - today.length < streak ? `${run}경기 연속 선발에서 빠졌습니다.` : null
     return facts ? { topic: 'usage.bench', facts: withChecks(facts, usageReason(world, today.at(-1)!, 'down')), sev } : null
   }
-  const last = before.filter(e => e.started).at(-1)
-  const oldSlot = last?.slot, newSlot = today.flatMap(e => (e.started ? e.slot ?? [] : [])).at(-1)
-  if (moved || last?.moved || oldSlot == null || newSlot === undefined || Math.abs(newSlot - oldSlot) < TALK.slotMove) return null
-  const key = slotKey(oldSlot, newSlot, managerOf(world, world.me.teamId).style.order)
-  return { topic: 'usage.slot', facts: withChecks(`타순이 ${oldSlot}번에서 ${newSlot}번으로 바뀌었습니다.`, usageReason(world, today.at(-1)!, slotDown(key) ? 'down' : 'up', true)), ctx: { oldSlot, newSlot, key }, sev }
+  return null // 타자의 타순·보직 변경은 batTalk가 알린다
 }
 
 /** 부상·IL이 아니고 오늘 경기 기록이 있다 */
@@ -104,6 +103,24 @@ export function penTalk(world: World): Pending | null {
   if (!was) return { topic: 'usage.pen', facts: withChecks(`${PEN_NAME[role]} 보직을 맡게 됐습니다.`, why), ctx: { newRole: role, move: 'new' }, p: 1 }
   const move = PEN_RANK[role] < PEN_RANK[was] ? 'up' : PEN_RANK[role] > PEN_RANK[was] ? 'down' : 'side'
   return { topic: 'usage.pen', facts: withChecks(`보직이 ${PEN_NAME[was]}에서 ${roTo(role)} 바뀌었습니다.`, why), ctx: { oldRole: was, newRole: role, move }, p: 1 }
+}
+
+/**
+ * 감독이 타자 보직을 알린다. 마지막으로 알린 보직과 달라졌을 때만 한 번. 지금 팀에서 처음 받는 보직은 화면에만 보인다.
+ * ctx의 타순은 '전 자리가 낫다'는 답(move)과 대사(key)에 쓴다
+ */
+export function batTalk(world: World): Pending | null {
+  const me = world.me, key = clubKey(me.teamId, me.level)
+  if (world.phase !== 'season' || world.players[me.playerId].position === 'P') return null
+  const slot = heldSlot(world.order?.[key], me.playerId) + 1
+  if (!slot) return null
+  const was = me.batTold?.club === key ? me.batTold.slot : undefined
+  if (was !== undefined && batRole(was - 1) === batRole(slot - 1)) return null
+  me.batTold = { club: key, slot }
+  if (was === undefined) return null
+  const { line, down } = batMove(batRole(was - 1), batRole(slot - 1), managerOf(world, me.teamId).style.order)
+  const why = usageReason(world, {} as GameEntry, down ? 'down' : 'up', true)
+  return { topic: 'usage.slot', facts: withChecks(`타자 보직이 ${orderRole(was)}에서 ${orderRole(slot)}${slot >= 6 ? '으로' : '로'} 바뀌었습니다.`, why), ctx: { oldSlot: was, newSlot: slot, key: line }, p: 1 }
 }
 
 /** 경기 전 아침: 감독이 짠 라인업으로 오늘 내 기용(선발 제외·타순 변경·선발 등판)을 짐작해 면담을 만든다. 경기 뒤 판정과 같은 규칙이다 */

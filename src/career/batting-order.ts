@@ -5,19 +5,23 @@ import { hitterValue } from './overall'
 import { evalBonus as perfBonus, recentBonus } from './perf'
 import { absDay, persona } from './form'
 import { createRng, hashSeed } from '../sim/rng'
-import { LINEUP_FORM_WEIGHT } from './rules'
+import { LINEUP_FORM_WEIGHT, PEN } from './rules'
 import { managerOf, type Era } from './staff'
 import { clubKey, firstValue, type ClubKey, type World } from './world'
+import { stintLog } from './form'
 
 /**
  * 감독 성향(타순 결정)에 따른 타순. 칸마다 그 성향이 보는 능력으로 점수를 매겨, 중요한 칸부터 점수가 가장 높은 남은 선수를 앉힌다.
  * 점수는 모두 능력치 눈금(0~100 안팎)이다. 종합 타격 능력(hitterValue)은 돈이 아니라 타격·수비 능력치의 가중합이다.
- * 매주 모든 클럽의 타순을 다시 정해 world.order에 저장하고, 그날 나오는 선수는 저장된 순서대로 세운다.
+ * 타순 칸이 곧 타자 보직이다(리드오프·테이블세터·클린업트리오·하위 타선). 불펜 보직처럼 PEN.days마다 모든 클럽의 보직을 다시 정해 world.order에 저장하고,
+ * 그날 나오는 선수는 자기 칸에 선다. 깊은 부진·부상 복귀·연패에 따른 조정은 그날 타순만 바꾸고 보직은 그대로다.
  */
-const ORDER_DAYS = 7
 export const GUT = 3                // 감독마다 선수에게 갖는 호불호의 크기(점수)
 const SLUMP_MIN = 2.5, SLUMP_SPAN = 2 // 타격감이 이만큼 나빠야(−5~5) 감독이 주중에 타순을 바꾼다: 인내심이 낮을수록 빨리 바꾼다
 const SLOTS = 9
+export type BatRole = 'leadoff' | 'table' | 'core' | 'lower'
+/** 타순 칸(0~8)의 보직 */
+export const batRole = (i: number): BatRole => i === 0 ? 'leadoff' : i === 1 ? 'table' : i <= 4 ? 'core' : 'lower'
 const COLD_RECENT = -1              // 최근 성적 점수(−4~4)가 이 이하면 새로 중심 타선(3~5번)에 올리지 않는다
 
 /** 그 칸에서 이 타자의 점수 */
@@ -62,7 +66,7 @@ export function slotScore(era: Era, slot: number, p: Player): number {
 const FILL: Record<Era, number[]> = {
   classic: [4, 3, 1, 5, 2, 6, 9, 7, 8],
   specialist: [4, 3, 1, 2, 5, 6, 9, 7, 8],
-  analytic: [2, 4, 1, 5, 6, 3, 9, 7, 8],
+  analytic: [2, 4, 1, 5, 3, 6, 9, 7, 8], // 상위 보직(1~5번)을 6번보다 먼저 채워, 6번 경쟁에서 밀린 선수가 중심 타선을 받지 않게 한다
 }
 
 /** 선수 9명을 칸별 점수로 1~9번에 앉힌다. fixed에 이미 정해진 칸이 있으면 그대로 두고 나머지만 채운다. 돌려주는 배열의 0번이 1번 타자 */
@@ -81,15 +85,21 @@ export function assignOrder(era: Era, players: Player[], extra: (p: Player, slot
 export const gut = (world: World, teamId: string, id: string): number =>
   (createRng(hashSeed(world.seed, 'gut', teamId, managerOf(world, teamId).n, id)).next() * 2 - 1) * GUT
 
-/** 지난주 같은 칸을 맡았으면 주는 가산점: 고집이 센 감독일수록 크다 */
-const stickBonus = (world: World, teamId: string, prev: string[] | undefined) => {
-  const firm = persona(world, 'manager', teamId).firm
-  return (p: Player, slot: number) => (prev?.[slot - 1] === p.id ? 1 + 4 * firm : 0)
+/** 그 선수의 지금 보직 칸(0~8). 부상으로 빠진 동안의 것은 away에 남는다. 없으면 -1 */
+export const heldSlot = (entry: { ids: string[]; away?: Record<string, number> } | undefined, id: string): number => {
+  const i = entry?.ids.indexOf(id) ?? -1
+  return i >= 0 ? i : entry?.away?.[id] ?? -1
 }
 
-/** 최근 성적이 나쁜 선수가 새로 중심 타선에 오르지 못하게 하는 감점. prev(직전 타순)에서 이미 3~5번이던 선수와 직전 타순이 없을 때는 두지 않는다 */
-export const noClimb = (world: World, prev: string[] | undefined) => (p: Player, slot: number) =>
-  prev && slot >= 3 && slot <= 5 && ![2, 3, 4].includes(prev.indexOf(p.id)) && recentBonus(world, p.id) <= COLD_RECENT ? -100 : 0
+/** 지금 보직을 이어 맡으면 주는 가산점: 고집이 센 감독일수록 크다 */
+const stickBonus = (world: World, teamId: string, prev: { ids: string[]; away?: Record<string, number> } | undefined) => {
+  const firm = persona(world, 'manager', teamId).firm
+  return (p: Player, slot: number) => { const held = heldSlot(prev, p.id); return held >= 0 && batRole(held) === batRole(slot - 1) ? 1 + 4 * firm : 0 }
+}
+
+/** 최근 성적이 나쁜 선수가 새로 중심 타선에 오르지 못하게 하는 감점. 이미 중심 타선 보직인 선수와 직전 보직이 없을 때는 두지 않는다 */
+const noClimb = (world: World, prev: { ids: string[]; away?: Record<string, number> } | undefined) => (p: Player, slot: number) =>
+  prev && slot >= 3 && slot <= 5 && ![2, 3, 4].includes(heldSlot(prev, p.id)) && recentBonus(world, p.id) <= COLD_RECENT ? -100 : 0
 
 /** 그 클럽의 주전 9명(몸 상태 좋은 타자 중 포지션별 최고 + 지명). 쉬는 날·연습은 보지 않는 근사치다 */
 function regulars(world: World, ids: string[], level: Level): Player[] {
@@ -104,33 +114,69 @@ function regulars(world: World, ids: string[], level: Level): Player[] {
     out.push(best); left.splice(left.indexOf(best), 1)
   }
   if (left.length) out.push(left.reduce((a, b) => (form(b) > form(a) ? b : a)))
+  // 감독의 신뢰 등으로 실제로는 자주 선발인 내 선수는 보직을 받는다
+  const me = hit.find(p => p.id === world.me.playerId)
+  if (me && ids === world.clubs[clubKey(world.me.teamId, world.me.level)] && !out.includes(me) && regularStarter(world)) {
+    const same = out.filter(p => p.position === me.position), pool = same.length ? same : out
+    out[out.indexOf(pool.reduce((a, b) => (form(b) < form(a) ? b : a)))] = me
+  }
   return out
 }
 
-/** 모든 클럽의 타순을 다시 정한다(주 1회) */
+/** 내 타자가 최근 10경기 중 절반 이상 선발이었나(5경기부터) */
+const myStarts = (world: World) => stintLog(world).filter(e => !e.sat).slice(-10)
+const regularStarter = (world: World): boolean => {
+  const recent = myStarts(world)
+  return recent.length >= 5 && recent.filter(e => e.started && e.slot).length * 2 >= recent.length
+}
+
+/** 모든 클럽의 타자 보직을 다시 정한다(PEN.days마다, 시즌 첫날). 부상으로 빠진 선수의 보직은 away에 기억한다 */
 function refreshOrder(world: World): void {
   const ord = (world.order ??= {})
   for (const key of Object.keys(world.clubs) as ClubKey[]) {
     const [teamId] = key.split(':'), level = key.split(':')[1] as Level
     const players = regulars(world, world.clubs[key], level)
     if (players.length < SLOTS) { delete ord[key]; continue }
-    const era = managerOf(world, teamId).style.order
-    const extra = stickBonus(world, teamId, ord[key]?.ids), cold = noClimb(world, ord[key]?.ids)
+    const era = managerOf(world, teamId).style.order, prev = ord[key], club = new Set(world.clubs[key])
+    const extra = stickBonus(world, teamId, prev), cold = noClimb(world, prev)
+    const away: Record<string, number> = {}
+    for (const id of [...Object.keys(prev?.away ?? {}), ...(prev?.ids ?? [])])
+      if (club.has(id) && (world.status[id].injury !== null || world.status[id].il !== null)) away[id] = heldSlot(prev, id)
     const form = (p: Player) => LINEUP_FORM_WEIGHT * perfBonus(world, p.id, level)
-    ord[key] = { year: world.year, day: world.dayIndex, ids: assignOrder(era, players, (p, s) => form(p) + extra(p, s) + cold(p, s) + gut(world, teamId, p.id)).map(p => p.id) }
+    ord[key] = { year: world.year, day: world.dayIndex, ids: assignOrder(era, players, (p, s) => form(p) + extra(p, s) + cold(p, s) + gut(world, teamId, p.id)).map(p => p.id), ...(Object.keys(away).length && { away }) }
   }
 }
 
-/** 시즌 중 그 주의 타순이 정해져 있게 한다(불펜 보직과 같은 때) */
+/**
+ * 주중 보충: 클럽을 떠난 선수의 칸만 채우고 남은 선수의 보직은 그대로 둔다. 새로 와서 자주 선발인 내 선수는 가장 자주 선 칸의 보직을 받는다.
+ * 부상·휴식은 그날 타순에서 대신 세울 뿐 보직을 바꾸지 않는다. 하루 시작·아침 일정·하루 끝에서만 부른다(patchPen과 같은 때).
+ */
+export function patchOrder(world: World): void {
+  if (world.phase !== 'season' || !world.order) return
+  const myKey = clubKey(world.me.teamId, world.me.level), myId = world.me.playerId
+  for (const [key, entry] of Object.entries(world.order) as [ClubKey, NonNullable<World['order']>[ClubKey]][]) {
+    const club = new Set(world.clubs[key])
+    if (entry.ids.some(id => !club.has(id))) {
+      const spare = regulars(world, world.clubs[key], key.split(':')[1] as Level).map(p => p.id).filter(id => !entry.ids.includes(id))
+      entry.ids = entry.ids.map(id => (club.has(id) ? id : spare.shift() ?? id))
+    }
+    if (key !== myKey || !club.has(myId) || heldSlot(entry, myId) >= 0 || !regularStarter(world)) continue
+    const slots = myStarts(world).flatMap(e => (e.started && e.slot ? [e.slot - 1] : []))
+    const count = (i: number) => slots.filter(x => x === i).length
+    entry.ids = entry.ids.map((id, i) => (i === slots.reduce((a, b) => (count(b) >= count(a) ? b : a)) ? myId : id))
+  }
+}
+
+/** 시즌 중 타자 보직이 정해져 있게 한다(불펜 보직과 같은 때) */
 export function ensureOrder(world: World): void {
   if (world.phase !== 'season') return
   const first = firstValue(world.order)
-  if (!first || first.year !== world.year || (world.dayIndex % ORDER_DAYS === 0 && first.day !== world.dayIndex)) refreshOrder(world)
+  if (!first || first.year !== world.year || (world.dayIndex % PEN.days === 0 && first.day !== world.dayIndex)) refreshOrder(world)
 }
 
 /** 이 명단(ids)의 저장된 타순. 없으면 undefined */
-export function storedOrder(world: World, ids: string[]): string[] | undefined {
-  for (const key of Object.keys(world.order ?? {}) as ClubKey[]) if (world.clubs[key] === ids) return world.order![key].ids
+export function storedOrder(world: World, ids: string[]): NonNullable<World['order']>[ClubKey] | undefined {
+  for (const key of Object.keys(world.order ?? {}) as ClubKey[]) if (world.clubs[key] === ids) return world.order![key]
   return undefined
 }
 
@@ -144,7 +190,7 @@ const SHAKE_SLOTS = [0, 1, 3]        // 연패 중 인내심 낮은 감독이 �
 /** 최근 5경기 전패이거나 10경기 3승 이하 */
 const losing = (last: string): boolean => /L{5}$/.test(last) || (last.length >= 10 && (last.match(/W/g)?.length ?? 0) <= 3)
 
-export function orderToday<T extends { player: Player }>(world: World, teamId: string, spots: T[], stored: string[] | undefined, form: (p: Player) => number): T[] {
+export function orderToday<T extends { player: Player }>(world: World, teamId: string, spots: T[], entry: { ids: string[]; away?: Record<string, number> } | undefined, form: (p: Player) => number): T[] {
   const era = managerOf(world, teamId).style.order, post = world.phase === 'postseason', pers = persona(world, 'manager', teamId)
   const limit = SLUMP_MIN + SLUMP_SPAN * pers.patience + (post ? 1 : 0) // 큰 경기에는 웬만한 부진은 참는다
   const slump = (p: Player) => (world.status[p.id].form ?? 0) <= -limit // 인내심을 넘는 부진: 주중이라도 그 칸에서 내린다
@@ -152,15 +198,24 @@ export function orderToday<T extends { player: Player }>(world: World, teamId: s
   const mlb = world.clubs[clubKey(teamId, 'MLB')] ?? []
   const skid = !post && pers.patience < 0.4 && !!spots[0] && mlb.includes(spots[0].player.id) && losing(world.standings[clubKey(teamId, 'MLB')]?.last ?? '')
   const fixed: (Player | undefined)[] = []
-  stored?.forEach((id, i) => { const s = spots.find(x => x.player.id === id); if (s && i < SLOTS) fixed[i] = s.player })
-  const slumping = fixed.some((p, i) => p && i < 5 && slump(p)) // 상위 타선에 깊은 부진이 있으면 그 칸만 비우지 않고 다시 짠다(저장된 칸은 가산점으로 지킨다)
-  const cold = noClimb(world, stored)
-  const stick = stickBonus(world, teamId, stored), keep = post ? 2 : 1 // 큰 경기에는 지난주 칸을 더 지킨다
-  const adj = (p: Player, slot: number) => form(p) + gut(world, teamId, p.id) + cold(p, slot)
+  entry?.ids.forEach((id, i) => { const s = spots.find(x => x.player.id === id); if (s && i < SLOTS) fixed[i] = s.player })
+  // 부상에서 돌아온 선수처럼 칸에 없지만 보직이 남은 선수는 그 칸이 비어 있으면 앉는다
+  for (const x of spots) { const i = entry?.away?.[x.player.id]; if (i !== undefined && !fixed[i] && !fixed.includes(x.player)) fixed[i] = x.player }
+  const cold = noClimb(world, entry), stick = stickBonus(world, teamId, entry)
+  const adj = (p: Player, slot: number) => form(p) + gut(world, teamId, p.id) + cold(p, slot) + stick(p, slot) * (post ? 2 : 1) // 큰 경기에는 보직을 더 지킨다
     + (slump(p) ? (slot <= 5 ? -100 : 0) + 4 * (world.status[p.id].form ?? 0) : 0)
-    + (slumping ? keep * stick(p, slot) : 0)
     + (skid && SHAKE_SLOTS.includes(slot - 1) ? (world.status[p.id].form ?? 0) : 0) // 연패 중에는 타격감 좋은 선수를 먼저 올린다
-  const base = slumping ? [] : fixed.map((p, i) => (p && !returning(p) && !(skid && SHAKE_SLOTS.includes(i)) ? p : undefined))
+  // 인내심을 넘게 부진한 상위 타선은 그날만 하위 타선의 가장 어울리는 선수와 자리를 바꾼다. 나머지는 제 칸을 지킨다
+  for (let i = 0; i < 5; i++) {
+    const p = fixed[i]
+    if (!p || !slump(p)) continue
+    const able = [5, 6, 7, 8].filter(j => fixed[j] && !slump(fixed[j]!) && !returning(fixed[j]!) && cold(fixed[j]!, i + 1) === 0)
+    const value = (j: number) => slotScore(era, i + 1, fixed[j]!) + adj(fixed[j]!, i + 1)
+    if (!able.length) { fixed[i] = undefined; continue }
+    const j = able.reduce((a, b) => (value(b) > value(a) ? b : a))
+    fixed[i] = fixed[j]; fixed[j] = p
+  }
+  const base = fixed.map((p, i) => (p && !returning(p) && !(skid && SHAKE_SLOTS.includes(i)) ? p : undefined))
   const back = spots.map(x => x.player).filter(returning), rest = spots.map(x => x.player).filter(p => !returning(p))
   const order = [...assignOrder(era, rest, adj, base), ...back] // 복귀 직후 선수는 나머지를 앞으로 당기고 맨 뒤(하위 타선)에 세운다
   return order.map(p => spots.find(s => s.player === p)!)

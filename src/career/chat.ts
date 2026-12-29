@@ -11,7 +11,6 @@ import type { Goal } from './goal'
 import { setGoal } from './positions'
 import { addRisk, hurt, rushReturn } from './medical'
 import { capPraise } from './perf'
-import type { Era } from './staff'
 import { openTalk } from './negotiation'
 import { addPopularity } from './style'
 import { serviceYears } from './roster'
@@ -413,11 +412,8 @@ export const isCool = (world: World, topic: TopicId, day: number, days = TOPICS[
 }
 
 /** 타순은 번호 크기가 아니라 옮겨 간 자리의 역할로 나눈다: 1·2번, 중심 3~5번, 그 밖 */
-// 데이터 야구 감독에게 2번은 최고 타자 자리라, 1·2번에서 3번·5번으로 가는 것은 뒤로 밀린 것이다
-export const slotKey = (from: number, to: number, era?: Era) => era === 'analytic' && from <= 2 && (to === 3 || to === 5) ? 'slot.back'
-  : to <= 2 ? 'slot.table' : to <= 5 ? 'slot.core' : to > from ? 'slot.down' : 'slot.up'
-/** 그 대사가 뒤로 밀렸다고 말하는가: 대사와 근거 체크리스트의 방향을 맞춘다 */
-export const slotDown = (key: string): boolean => key === 'slot.down' || key === 'slot.back'
+// ctx.key가 없는 옛 저장의 타순 면담용
+const slotKey = (from: number, to: number) => to <= 2 ? 'slot.table' : to <= 5 ? 'slot.core' : to > from ? 'slot.down' : 'slot.up'
 
 /** 같은 주제라도 상황이 다르면 다른 틀을 쓴다 */
 function lineKey({ topic, ctx }: Chat): string {
