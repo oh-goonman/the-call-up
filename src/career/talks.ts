@@ -1,12 +1,13 @@
 import { rate3 } from '../util'
 import { check, withChecks } from './checks'
 import { npcOf } from '../npc/state'
-import { autoAnswer, chatGone, isCool, queueChat, TOPICS, type Chat, type TopicId } from './chat'
+import { autoAnswer, chatGone, isCool, queueChat, slotDown, slotKey, TOPICS, type Chat, type TopicId } from './chat'
 import { RATING_KO } from './decisions'
 import type { DayReport } from './day'
 import type { CareerEvent } from './events'
 import { absDay, baselineAvg, benchStreak, clubLog, fireP, hitWindow, inningsText, persona, roll, startedRecently, startsWindow, stintLog } from './form'
 import { usageReason } from './manager-reason'
+import { managerOf } from './staff'
 import { PEN_NAME, PEN_RANK, roTo } from './pen'
 import { recentBonus as perfBonus } from './perf'
 import { POSITION_KO, TALK } from './rules'
@@ -44,7 +45,8 @@ function usageTalk(world: World, today: GameEntry[], day: number, pre = false): 
   const last = before.filter(e => e.started).at(-1)
   const oldSlot = last?.slot, newSlot = today.flatMap(e => (e.started ? e.slot ?? [] : [])).at(-1)
   if (moved || last?.moved || oldSlot == null || newSlot === undefined || Math.abs(newSlot - oldSlot) < TALK.slotMove) return null
-  return { topic: 'usage.slot', facts: withChecks(`타순이 ${oldSlot}번에서 ${newSlot}번으로 바뀌었습니다.`, usageReason(world, today.at(-1)!, newSlot > oldSlot ? 'down' : 'up')), ctx: { oldSlot, newSlot }, sev }
+  const key = slotKey(oldSlot, newSlot, managerOf(world, world.me.teamId).style.order)
+  return { topic: 'usage.slot', facts: withChecks(`타순이 ${oldSlot}번에서 ${newSlot}번으로 바뀌었습니다.`, usageReason(world, today.at(-1)!, slotDown(key) ? 'down' : 'up', true)), ctx: { oldSlot, newSlot, key }, sev }
 }
 
 /** 부상·IL이 아니고 오늘 경기 기록이 있다 */

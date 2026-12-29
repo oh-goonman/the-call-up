@@ -1,3 +1,4 @@
+import { slotDown, slotKey } from '../../../src/career/chat'
 import { headOf } from '../../../src/career/checks'
 import { decide, judge } from '../../../src/career/debut'
 import { frontReason } from '../../../src/career/front-reason'
@@ -42,4 +43,17 @@ test('불펜을 지망한 투수의 첫 면담은 불펜 투수진과 견준다'
   delete w.me.goal
   w.me.aim = 'reliever'
   expect(decide(w, 'debut')[1]).toContain('불펜 경쟁자 평균')
+})
+
+test('타순 이동의 방향은 감독이 하는 말을 따른다', () => {
+  expect(slotDown(slotKey(2, 5, 'classic'))).toBe(false)
+  expect(slotDown(slotKey(2, 5, 'analytic'))).toBe(true)
+  expect(slotDown(slotKey(6, 3, 'analytic'))).toBe(false)
+  expect(slotDown(slotKey(3, 7, 'specialist'))).toBe(true)
+})
+
+test('타순 근거는 결정 방향의 사실이 없으면 붙이지 않는다', () => {
+  const bad = [{ key: 'form', text: '타율이 낮습니다.', side: 'down' as const }]
+  expect(frontReason(bad, 'promote', undefined, true)).toBe('')
+  expect(frontReason(bad, 'demote', undefined, true)).toBe('✕ 타율이 낮습니다')
 })

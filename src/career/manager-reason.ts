@@ -31,8 +31,8 @@ function usageFacts(world: World, entry: GameEntry): Fact[] {
   return out
 }
 
-/** 기용 변경의 근거 문단. 사실이 없으면 빈 문자열 */
-export function usageReason(world: World, entry: GameEntry, dir: UsageMove): string {
+/** 기용 변경의 근거 문단. 사실이 없으면 빈 문자열. backed면 결정 방향의 사실이 없을 때도 빈 문자열(반대 방향 사실만 붙지 않게) */
+export function usageReason(world: World, entry: GameEntry, dir: UsageMove, backed = false): string {
   const move: FrontMove = dir === 'down' ? 'demote' : 'promote'
-  return frontReason(usageFacts(world, entry), move)
+  return frontReason(usageFacts(world, entry), move, undefined, backed)
 }

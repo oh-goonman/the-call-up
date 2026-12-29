@@ -21,13 +21,13 @@ const opposes = (move: FrontMove): Side[] => (move === 'promote' ? ['stay', 'dow
 const markFor = (f: Fact): Mark => f.mark ?? (f.side === 'up' ? '✓' : f.side === 'down' ? '✕' : '·')
 
 /** 근거 목록(결정 방향의 사실 둘, 반대 방향 하나). 사실이 하나도 없으면 빈 문자열. nextCheck는 다음 점검까지 남은 일수(시즌 중 점검에서만) */
-export function frontReason(facts: Fact[], move: FrontMove, nextCheck?: number): string {
+export function frontReason(facts: Fact[], move: FrontMove, nextCheck?: number, backed = false): string {
   const rank = (f: Fact) => ORDER.indexOf(f.key)
   const sorted = [...facts].sort((a, b) => rank(a) - rank(b))
   const pro = sorted.filter(f => supports(move).includes(f.side)).slice(0, 2)
   const con = sorted.find(f => opposes(move).includes(f.side) && !pro.includes(f))
   const out = [...pro, ...(con ? [con] : [])].map(f => check(markFor(f), f.text))
-  if (!out.length) return ''
+  if (!out.length || (backed && !pro.length)) return ''
   if (nextCheck !== undefined) out.push(`다음 점검은 ${nextCheck}일 뒤입니다.`)
   return withChecks(...out)
 }
