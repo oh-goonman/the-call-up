@@ -1,5 +1,9 @@
 import { postseasonTeams, playPostseasonDay, seedPostseason, type Round } from '../../../src/career/postseason'
 import { clubKey, type World } from '../../../src/career/world'
+import { stepDay } from '../../../src/career/career'
+import { ruleDecisions } from '../../../src/career/decisions'
+import { seasonLine } from '../../../src/ui/records'
+import { inMyPostseason, postRows } from '../../../src/ui/schedule'
 import { hashSeed } from '../../../src/sim/rng'
 import { TEAMS } from '../../../src/data/teams'
 import { newWorld } from '../../support/career'
@@ -72,4 +76,30 @@ test('끝난 뒤에 다시 부르면 아무것도 하지 않는다', () => {
   while (!playPostseasonDay(w).finished) { /* 진행 */ }
   const day = w.dayIndex
   expect(playPostseasonDay(w).finished).toBe(true); expect(w.dayIndex).toBe(day)
+})
+
+test('MLB 포스트시즌의 내 경기는 그날 결과와 최근 경기에 남고, 정규시즌 기록과 기용 판단에는 섞이지 않는다', async () => {
+  const w = seasoned(), me = w.me.playerId, team = w.me.teamId
+  for (const ids of Object.values(w.clubs)) { const i = ids.indexOf(me); if (i >= 0) ids.splice(i, 1) }
+  w.clubs[clubKey(team, 'MLB')].push(me); w.me.level = 'MLB'
+  w.dayIndex = w.schedule.length; w.phase = 'postseason'; w.postseason = seedPostseason(w)
+  // 첫날부터 뛰도록 와일드카드 한 자리에 내 팀을 넣는다(상위 시드는 첫 라운드를 쉰다)
+  const ps = w.postseason, lg = TEAMS.find(t => t.id === team)!.league
+  if (!ps.seeds[lg].slice(2).includes(team)) {
+    const first = ps.series.find(x => x.round === 'WC' && x.league === lg)!
+    ps.seeds[lg] = ps.seeds[lg].map(id => (id === first.high ? team : id === team ? first.high : id))
+    first.high = team
+  }
+  const log = JSON.stringify(w.me.log ?? [])
+  let report = null
+  for (let i = 0; i < 5 && (!report || report.myGame!.postponed); i++) report = (await stepDay(w, { kind: 'rest' }, ruleDecisions, { fast: true })).report
+  const g = report!.myGame!
+  expect(g.post).toBe(true); expect([g.home, g.away]).toContain(team)
+  expect(w.me.postLog).toHaveLength(1)
+  expect(postRows(w)[0]).toMatchObject({ day: report!.dayIndex, opponent: { teamId: g.home === team ? g.away : g.home, level: 'MLB' } })
+  expect(JSON.stringify(w.me.log ?? [])).toBe(log)
+  expect(seasonLine(w)[0][1]).toBe(w.me.postSplits?.[0]?.stat.g ?? 0)
+  expect(inMyPostseason(w)).toBe(true)
+  w.postseason!.seeds = { AL: [], NL: [] } // 진출하지 못한 팀은 정규시즌 성적을 그대로 본다
+  expect(inMyPostseason(w)).toBe(false)
 })

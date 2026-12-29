@@ -2,6 +2,7 @@ import { pastRainouts } from '../career/day'
 import { dateOfDay, weatherFor, type ScheduledGame } from '../career/schedule'
 import { POSITION_KO } from '../career/rules'
 import { teamById, type Level } from '../data/teams'
+import { inMinorPost } from '../career/minor-post'
 import type { GameEntry, World } from '../career/world'
 import { formatBatLine, formatPitchLine } from './format'
 
@@ -57,4 +58,19 @@ export function scheduleRows(world: World, month: number): ScheduleRow[] {
       record: log.map(e => e.bat && e.played ? formatBatLine(e.bat) : e.pitch ? formatPitchLine(e.pitch) : '').filter(Boolean).join(' / '),
     }]
   })
+}
+
+/** 올해 포스트시즌 내 팀 경기(오래된 것부터). 일정표에는 없는 경기다 */
+export function postRows(world: World): { day: number; opponent: { teamId: string; level: Level }; result: string; record: string; appearance: string }[] {
+  return (world.me.postLog ?? []).filter(e => e.y === world.year).map(e => ({
+    day: e.d, opponent: { teamId: e.opp, level: e.club.split(':')[1] as Level }, result: e.score ? result(e.score) : '',
+    record: e.bat && e.played ? formatBatLine(e.bat) : e.pitch ? formatPitchLine(e.pitch) : '', appearance: appearance(e),
+  }))
+}
+
+/** 내 팀이 지금 치르는(치른) 포스트시즌에 있고 내가 그 레벨인가 */
+export function inMyPostseason(world: World): boolean {
+  const ps = world.postseason, team = world.me.teamId
+  if (world.phase === 'postseason') return world.me.level === 'MLB' && !!ps && [...ps.seeds.AL, ...ps.seeds.NL].includes(team)
+  return world.phase === 'season' && inMinorPost(world)
 }

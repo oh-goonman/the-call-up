@@ -2,6 +2,7 @@ import { levelStats } from '../career/perf'
 import { LEVEL_NAME_KO, LEVELS, NATIONALITY_KO, TEAMS, type Level } from '../data/teams'
 import { AFL_TEAMS } from '../career/afl'
 import { TOURNAMENT_KO } from '../career/intl/offseason'
+import { inMyPostseason } from './schedule'
 import { earnedRuns } from '../sim/game'
 import type { IntlResult } from '../career/intl/tournament'
 import { DEFAULT_BASE, metricSheet, per, rate } from '../career/metrics'
@@ -48,7 +49,9 @@ const POSITION_RUNS: Record<string, number> = { C: 12.5, SS: 7.5, '2B': 2.5, '3B
 export function seasonLine(world: World): [string, string | number][] {
   const id = world.me.playerId, isPitcher = world.players[id].position === 'P'
   const levels = levelStats(world, id) // 나눈 기록이 없는 예전 저장은 전체 성적
-  const s = (levels.length ? levels.find(x => x.level === world.me.level)?.stat : world.stats[id]) ?? emptyStat(), cols = isPitcher ? PITCHER : HITTER
+  // 포스트시즌을 치르는 동안에는 그 성적을 보여 준다(아직 안 나섰으면 0)
+  const post = inMyPostseason(world) ? world.me.postSplits?.find(x => x.year === world.year && x.teamId === world.me.teamId && x.level === world.me.level)?.stat ?? emptyStat() : null
+  const s = post ?? (levels.length ? levels.find(x => x.level === world.me.level)?.stat : world.stats[id]) ?? emptyStat(), cols = isPitcher ? PITCHER : HITTER
   const keys = isPitcher ? [['G', '경기'], ['W', '승'], ['L', '패'], ['SV', '세이브'], ['IP', '이닝'], ['SO', '탈삼진'], ['ERA', '평균자책'], ['WHIP', 'WHIP']]
     : [['G', '경기'], ['AB', '타수'], ['H', '안타'], ['HR', '홈런'], ['RBI', '타점'], ['SB', '도루'], ['AVG', '타율'], ['OBP', '출루율'], ['OPS', 'OPS']]
   return keys.map(([key, label]) => [label, cols.find(c => c[0] === key)![1](s)])

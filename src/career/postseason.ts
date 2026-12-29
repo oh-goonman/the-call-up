@@ -1,5 +1,5 @@
 import { teamDisplayName } from '../data/teams'
-import { endOfDay, playScheduledGame } from './day'
+import { endOfDay, isMine, myReport, playScheduledGame, rainReport, type DayReport, type MyGameReport } from './day'
 import type { ManagerCall, SideSnapshot } from './lineup'
 import { weatherFor } from './schedule'
 import { leagueField, mlbRecord } from './standings'
@@ -83,19 +83,27 @@ function postRound(world: World, st: PostseasonState, round: Round): void {
 }
 
 /** 포스트시즌 하루: 진행 중인 시리즈마다 한 경기(비 오면 그 시리즈는 쉼). 월드시리즈가 끝나면 finished. */
-export function playPostseasonDay(world: World, o: { call?: ManagerCall; mySide?: SideSnapshot } = {}): { finished: boolean } {
+export function playPostseasonDay(world: World, o: { call?: ManagerCall; mySide?: SideSnapshot } = {}): { finished: boolean; report?: DayReport } {
   const st = world.postseason
   if (!st) throw new Error('포스트시즌이 시작되지 않았습니다')
   if (st.round === 'done') return { finished: true }
   const day = world.dayIndex
   const played = new Set<string>()
+  let games = 0, postponed = 0, myGame: MyGameReport | null = null
   for (const s of st.series.filter(x => x.round === st.round && x.winner === null)) {
     if (s.rest) { s.rest--; continue }
     const g = { level: 'MLB' as const, ...seriesGame(s) }
     const homeIsHigh = g.home === s.high
-    if (weatherFor(world.seed, world.year, day, g, false, world.calendar).rain) continue
+    const weather = weatherFor(world.seed, world.year, day, g, false, world.calendar)
+    if (weather.rain) {
+      postponed++
+      if (isMine(world, g)) myGame = rainReport(g, weather)
+      continue
+    }
     const out = playScheduledGame(world, g, day, { makeup: false, postseason: true, call: o.call, mySide: o.mySide }) // 내 팀 쪽에만 적용된다
     if (!out) throw new Error(`포스트시즌 경기를 할 수 없습니다: ${g.home} vs ${g.away}`)
+    games++
+    if (isMine(world, g)) myGame = myReport(world, g, out, 9, true)
     for (const id of [...Object.keys(out.result.batting), ...Object.keys(out.result.pitching)]) played.add(id)
     const homeWon = out.result.homeRuns > out.result.awayRuns
     const highWon = homeWon === homeIsHigh
@@ -112,5 +120,6 @@ export function playPostseasonDay(world: World, o: { call?: ManagerCall; mySide?
   const round = st.round
   advance(world, st)
   if ((st.round as Round | 'done') !== round && round !== 'WS') postRound(world, st, round) // 월드시리즈는 우승 글이 따로 있다
-  return { finished: (st.round as Round | 'done') === 'done' } // advance()가 st.round를 바꿨다
+  const report: DayReport | undefined = myGame ? { dayIndex: day, games, postponed, myGame, myInjury: null, myRecovered: false, display: true } : undefined
+  return { finished: (st.round as Round | 'done') === 'done', report } // advance()가 st.round를 바꿨다
 }

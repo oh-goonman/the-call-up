@@ -40,7 +40,7 @@ import { clamp } from '../util'
 export type MyGameReport = {
   allStar?: 'home' | 'away' // 올스타전: 내 리그 쪽. home·away는 'NL'·'AL'
   rehab?: true           // 재활 경기: 시즌 기록에 넣지 않는다
-  post?: true            // 마이너 포스트시즌 경기: 정규시즌 기록에 넣지 않는다
+  post?: true            // 포스트시즌 경기: 정규시즌 기록에 넣지 않는다
   level: Level; home: string; away: string; homeRuns: number; awayRuns: number; innings: number
   weather: Weather; postponed: boolean; played: boolean   // played: 내 선수가 출전
   scheduled?: number; halted?: GameResult['halted']       // 정규 이닝, 비로 멈췄는지
@@ -49,7 +49,8 @@ export type MyGameReport = {
 } & MySpot
 /** 내 선수의 선발 여부, 타순(1~9), 투수 보직, 경기 전 부상·IL 여부 */
 type MySpot = { started: boolean; slot: number | null; pos?: FieldPosition | 'DH'; role: 'SP' | 'RP' | null; unavailable: boolean; vs?: 'L' | 'R' }   // vs: 상대 선발 투수의 손
-export type DayReport = { dayIndex: number; games: number; postponed: number; myGame: MyGameReport | null; myGame2?: MyGameReport; myInjury: InjurySpec | null; myRecovered: boolean }
+export type DayReport = { dayIndex: number; games: number; postponed: number; myGame: MyGameReport | null; myGame2?: MyGameReport; myInjury: InjurySpec | null; myRecovered: boolean
+  display?: true }   // MLB 포스트시즌: 결과를 보여 주기만 한다(미디어·신뢰·휴식 판정에 쓰지 않는다)
 
 const sidePlayers = (s: TeamGameSide) => [...s.lineup.map(x => x.player), ...s.bench, s.startingPitcher, ...s.bullpen]
 export const appeared = (r: GameResult) => new Set([...Object.keys(r.batting), ...Object.keys(r.pitching)])
@@ -242,8 +243,33 @@ export function playScheduledGame(world: World, g: ScheduledGame, day: number, o
   const mine = mySpot(world, g.home === world.me.teamId ? home : away, result, unavailable, g.home === world.me.teamId ? away : home)
   // 선발로 선 자리는 뛰면서 익는다. 이어하기 경기는 이미 센 것이라 뺀다
   if (mine.pos && mine.pos !== 'DH' && !g.resume && (world.players[world.me.playerId].posSkill?.[mine.pos] ?? GAME_SKILL_CAP) < GAME_SKILL_CAP) gainPosSkill(world, mine.pos, GAME_SKILL_GAIN)
+  if (o.postseason && isMine(world, g) && result.halted !== 'suspended') recordPost(world, g, day, result, mine)
   return { result, weather, mine }
 }
+
+function recordPost(world: World, g: ScheduledGame, day: number, r: GameResult, mine: MySpot): void {
+  const { playerId: id, teamId } = world.me, home = g.home === teamId, played = appeared(r).has(id)
+  world.me.postLog = [...(world.me.postLog ?? []).filter(e => e.y === world.year), {
+    y: world.year, d: day, club: clubKey(teamId, g.level), opp: home ? g.away : g.home, home, ...(mine.unavailable && !played && { out: true as const }),
+    score: home ? [r.homeRuns, r.awayRuns] : [r.awayRuns, r.homeRuns], played, started: mine.started, slot: mine.slot, role: mine.role,
+    ...(mine.pos && { pos: mine.pos }), ...(mine.vs && { vs: mine.vs }), bat: r.batting[id] ?? null, pitch: r.pitching[id] ?? null,
+  }]
+}
+
+/** 치른 내 경기의 하루 기록 */
+export function myReport(world: World, g: ScheduledGame, out: NonNullable<ReturnType<typeof playScheduledGame>>, scheduled: number, post: boolean): MyGameReport {
+  const id = world.me.playerId, r = out.result
+  return {
+    level: g.level, home: g.home, away: g.away, homeRuns: r.homeRuns, awayRuns: r.awayRuns, innings: r.innings, weather: out.weather,
+    postponed: false, played: id in r.batting || id in r.pitching,
+    bat: r.batting[id] ?? null, pitch: r.pitching[id] ?? null, ...out.mine,
+    scheduled, ...(world.status[id].rehab && { rehab: true as const }), ...(r.halted && { halted: r.halted }), ...(post && { post: true as const }),
+  }
+}
+
+/** 비로 밀린 내 경기 */
+export const rainReport = (g: ScheduledGame, weather: Weather): MyGameReport => ({ level: g.level, home: g.home, away: g.away, homeRuns: 0, awayRuns: 0, innings: 0, weather, postponed: true, played: false, bat: null, pitch: null,
+  started: false, slot: null, role: null, unavailable: false })
 
 /** 시즌이 끝날 때까지 남은 마이너 시리즈(비로 밀린 경우)를 마저 치른다. 비는 따지지 않는다 */
 export function finishMinorPost(world: World): void {
@@ -341,7 +367,7 @@ type DayRun = { day: number; o: PlayOpts; report: DayReport; played: Set<string>
 export type Midday = { day: number; next: number; extra: Record<string, string>; played: string[]; hurt: boolean; wasHurt?: boolean; report: DayReport }
 
 const pairOf = (g: ScheduledGame) => `${g.level}:${[g.home, g.away].sort().join()}`
-const isMine = (world: World, g: ScheduledGame) => !world.me.freeAgent && g.level === world.me.level && (g.home === world.me.teamId || g.away === world.me.teamId)
+export const isMine = (world: World, g: ScheduledGame) => !world.me.freeAgent && g.level === world.me.level && (g.home === world.me.teamId || g.away === world.me.teamId)
 
 function stepsOf(world: World, day: number, makeups: ScheduledGame[]): Step[] {
   const today = (world.schedule[day]?.games ?? []).map(g => ({ g, makeup: false, weather: weatherFor(world.seed, world.year, day, g, false, world.calendar) }))
@@ -355,7 +381,7 @@ function twiceOf(steps: Step[]): Record<string, number> {
 }
 
 function playOne(world: World, run: DayRun, g: ScheduledGame, makeup: boolean, series?: MinorSeries): void {
-  const { day, o, report, played, twice } = run, me = world.me
+  const { day, o, report, played, twice } = run
   const innings = g.level !== 'MLB' && twice[pairOf(g)] > 1 ? MINOR_DOUBLEHEADER_INNINGS : undefined
   // 경기 중 비는 처음 치르는 날에만. 이어서 치를 날이 있어야 멈춘다
   const stop = world.calendar && !makeup && !series ? stopInning(world.seed, world.year, day, g) : null
@@ -373,13 +399,7 @@ function playOne(world: World, run: DayRun, g: ScheduledGame, makeup: boolean, s
       innings: innings ?? 9, appeared: [...appeared(r)] } })
   }
   if (isMine(world, g)) {
-    const r = out.result
-    const game: MyGameReport = {
-      level: g.level, home: g.home, away: g.away, homeRuns: r.homeRuns, awayRuns: r.awayRuns, innings: r.innings, weather: out.weather,
-      postponed: false, played: me.playerId in r.batting || me.playerId in r.pitching,
-      bat: r.batting[me.playerId] ?? null, pitch: r.pitching[me.playerId] ?? null, ...out.mine,
-      scheduled: g.resume?.innings ?? innings ?? 9, ...(world.status[me.playerId].rehab && { rehab: true as const }), ...(r.halted && { halted: r.halted }), ...(series && { post: true as const }),
-    }
+    const game = myReport(world, g, out, g.resume?.innings ?? innings ?? 9, !!series)
     if (!report.myGame) report.myGame = game
     else report.myGame2 = game // 순연 경기가 겹친 날
   }
@@ -392,9 +412,7 @@ function runSteps(world: World, run: DayRun, steps: Step[], from: number, until:
     report.postponed++
     const to = makeupDayFor(world, run.day, g)
     if (to !== null) (world.makeups[to] ??= []).push({ ...g, from: run.day })
-    if (isMine(world, g) && !report.myGame)
-      report.myGame = { level: g.level, home: g.home, away: g.away, homeRuns: 0, awayRuns: 0, innings: 0, weather: weather!, postponed: true, played: false, bat: null, pitch: null,
-        started: false, slot: null, role: null, unavailable: false }
+    if (isMine(world, g) && !report.myGame) report.myGame = rainReport(g, weather!)
   }
 }
 

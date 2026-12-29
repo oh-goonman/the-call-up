@@ -161,6 +161,8 @@ export type GameEntry = {
   score?: [number, number]                 // 내 팀, 상대 점수(예전 기록·일시정지 경기에는 없음)
   bat: BattingLine | null; pitch: PitchingLine | null
 }
+/** 포스트시즌 내 팀 경기 한 건. 일정표 밖이라 상대와 홈 여부를 함께 적는다 */
+export type PostGame = GameEntry & { opp: string; home: boolean }
 export type UsageMod = {                          // 날짜는 모두 absDay
   sit?: number[]                                   // 이 날들은 선발 제외
   start?: number                                   // 이 날까지 선발 보장
@@ -259,6 +261,7 @@ export type MyState = {
   seenTalks?: string[]                     // 일정에서 확인한 협상 `연도:팀:종류:라운드`
   seenChoice?: string                      // 일정에서 나중에로 미룬 계약 선택 `연도:종류`
   log?: GameEntry[]                        // 올해 정규시즌 내 팀 경기(최대 TALK.logLimit). 부상·IL 결장은 out
+  postLog?: PostGame[]                     // 올해 포스트시즌(마이너 포함) 내 팀 경기. 화면에만 쓰고 기용 판단은 log만 본다
   usage?: UsageMod & { club: ClubKey }     // 출전 조정. club이 지금 클럽과 다르면 쓰지 않는다
   boosts?: Boost[]                         // 훈련 효과
   health?: {                               // until은 absDay

@@ -41,7 +41,7 @@ import { openDialog } from '../modal'
 import { formLevel } from '../format'
 import { pressLevel } from '../../career/pressure'
 import { seasonLine } from '../records'
-import { currentMonth, scheduleMonths, scheduleRows } from '../schedule'
+import { currentMonth, postRows, scheduleMonths, scheduleRows } from '../schedule'
 import { keysOf } from '../../util'
 import { MAX_NUMBER, numberOwners, RETIRED_NUMBERS } from '../../career/numbers'
 import { FIELD_POSITIONS as FIELD } from '../../career/generate'
@@ -230,12 +230,16 @@ function openPerson(ctx: Ctx, n: ReturnType<typeof formatNpcRows>[number]): void
     asksFor(ctx.world!, n.key).length ? h('button', { type: 'button', disabled: ctx.ui.busy, onclick: () => { box.close(); openAsk(ctx, n.key) } }, '요청') : null)
 }
 
-/** 최근에 치른 경기 셋. 이번 달과 지난 달의 일정에서 고른다 */
+/** 최근에 치른 경기 셋. 이번 달과 지난 달의 일정과 올해 포스트시즌에서 고른다 */
 function recentGames(w: World): HTMLElement {
   const month = currentMonth(w), months = scheduleMonths(w)
-  const rows = months.filter(m => m <= month).slice(-2).flatMap(m => scheduleRows(w, m)).filter(r => r.past && (r.result || r.record)).slice(-3).reverse()
+  const season = months.filter(m => m <= month).slice(-2).flatMap(m => scheduleRows(w, m)).filter(r => r.past && (r.result || r.record))
+    .map(r => ({ day: r.day, date: r.date, opponents: r.opponents, result: r.result, record: r.record || r.appearance }))
+  const post = postRows(w).map(r => ({ day: r.day, date: formatDate(r.day), opponents: [r.opponent], result: r.result, record: r.record || r.appearance }))
+  // 마이너 포스트시즌 뒤에 정규시즌을 더 뛸 수 있어 날짜순으로 섞는다
+  const rows = [...season, ...post].sort((a, b) => a.day - b.day).slice(-3).reverse()
   if (!rows.length) return h('p', { className: 'note' }, '치른 경기가 없습니다.')
-  return table(['날짜', '상대', '결과', '내 기록'], rows.map(r => [r.date, r.opponents.map(o => teamDisplayName(o.teamId, o.level)).filter((t, i, a) => a.indexOf(t) === i).join(', ') || '-', r.result || '-', r.record || r.appearance]))
+  return table(['날짜', '상대', '결과', '내 기록'], rows.map(r => [r.date, r.opponents.map(o => teamDisplayName(o.teamId, o.level)).filter((t, i, a) => a.indexOf(t) === i).join(', ') || '-', r.result || '-', r.record]))
 }
 
 function trainingPicker(ctx: Ctx, a: Agenda): HTMLElement {

@@ -250,7 +250,7 @@ function playToday(world: World, free: boolean, plan: { call?: ManagerCall; mySi
     }
   } else {
     const ps = world.postseason!, team = me.teamId, round = ps.round, out = round !== 'done' && ps.eliminated.includes(team), champion = ps.champion
-    playPostseasonDay(world, { call, mySide })
+    report = playPostseasonDay(world, { call, mySide }).report ?? null
     if (world.postseason!.round !== round && world.postseason!.round !== 'done') announce(setPostRosters(world)) // 다음 라운드 26인
     if (me.level === 'MLB' && !free && round !== 'done') {
       if (!out && ps.eliminated.includes(team)) postNews(`팀이 ${ROUND_KO[round]}에서 탈락했습니다`)
@@ -446,7 +446,8 @@ export function restEase(world: World, report: DayReport | null): void {
 
 /** 경기를 다 치른 뒤의 하루: 몸 상태, 명단 이동, 미디어·프런트, 면담 */
 async function dayAfter(world: World, decisions: Decisions, o: StepOpts, c: DayCtx): Promise<StepResult> {
-  const { report, events, note, postNews, free, hadInjury, startClub, rosterBefore, halfTime, allStar } = c
+  const { events, note, postNews, free, hadInjury, startClub, rosterBefore, halfTime, allStar } = c
+  const report = c.report?.display ? null : c.report
   const me = world.me, status = () => world.status[me.playerId]
   await bodyCheck(world, decisions, hadInjury, note, events)
   if (!free) logEffort(world, report)
@@ -502,7 +503,7 @@ async function dayAfter(world: World, decisions: Decisions, o: StepOpts, c: DayC
   // 기록·면담·인터뷰가 지나간 뒤에 넣는다: 올스타전은 보여 주기만 한다
   if (report && allStar) report.myGame = allStar
   delete world.today
-  return { report, events }
+  return { report: c.report, events }
 }
 
 /** 한 번에 최대 400일. 매일의 행동은 routine(경기 있는 날 gameDay, 없는 날 offDay, 부상 중이면 휴식). */
