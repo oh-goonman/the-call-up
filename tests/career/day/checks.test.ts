@@ -1,5 +1,5 @@
 import { headOf } from '../../../src/career/checks'
-import { judge, meetingChecks } from '../../../src/career/debut'
+import { decide, judge } from '../../../src/career/debut'
 import { frontReason } from '../../../src/career/front-reason'
 import { LEVEL_MEAN } from '../../../src/career/generate'
 import { clubKey } from '../../../src/career/world'
@@ -24,7 +24,7 @@ test('첫 면담: 종합은 높아도 성적을 더한 평가가 낮으면 둘 �
   rate(rival, mean - 4)
   delete w.stats[rival.id]; delete w.history?.[rival.id]
   ;(w.prev ??= {})[rival.id] = 4
-  expect(meetingChecks(w, 'debut').split('\n').map(line => line[0])).toEqual(['✕', '✕', '✓'])
+  expect(decide(w, 'debut')[1].split('\n').map(line => line[0])).toEqual(['✕', '✕', '✓'])
 })
 
 test('성적으로 승격한 어린 선수는 나이가 아니라 성적이 근거다', () => {
@@ -34,12 +34,12 @@ test('성적으로 승격한 어린 선수는 나이가 아니라 성적이 근�
   delete w.history?.[me.id]
   ;(w.prev ??= {})[me.id] = 3
   expect(judge(w, 'promoted')).toEqual({ role: 'ready', plan: 'play' })
-  expect(meetingChecks(w, 'promoted')).toContain('✓ 성적이 뛰어남')
+  expect(decide(w, 'promoted')[1]).toContain('✓ 성적이 뛰어남')
 })
 
 test('불펜을 지망한 투수의 첫 면담은 불펜 투수진과 견준다', () => {
   const w = newWorld(2, pitcherInput)
   delete w.me.goal
   w.me.aim = 'reliever'
-  expect(meetingChecks(w, 'debut')).toContain('불펜 경쟁자 평균')
+  expect(decide(w, 'debut')[1]).toContain('불펜 경쟁자 평균')
 })

@@ -57,65 +57,14 @@ function poorStint(world: World): boolean {
   return enough && perfBonus(world, me.playerId, from) <= -MID_REVIEW.proof
 }
 
-/** 첫 입단은 보여 준 것이 없으니 입단 방식·나이·능력치로만 본다. 전력 핵심은 없다 */
-function judgeDebut(world: World): Verdict {
-  const { entry, playerId, level } = world.me, p = world.players[playerId], good = overall(p) >= LEVEL_MEAN[level] || beatsRivals(world)   // 그 뒤 면담과 같은 기준
-  if (entry.kind === 'draft') {
-    const top = entry.round <= TOP_ROUND
-    if (p.age <= 20) return top ? v('prospect', 'develop') : good ? v('prospect', 'play') : v('specialist', 'develop')
-    return good ? v('ready', 'play') : top ? v('prospect', 'develop') : v('specialist', 'convert')
-  }
-  if (entry.kind === 'intl') {
-    if (p.age <= 18) return entry.bonusK >= BIG_BONUS_K ? v('prospect', 'develop') : good ? v('prospect', 'play') : v('specialist', 'develop')
-    if (good) return v('ready', 'play')
-    return p.age <= 22 ? v('prospect', 'develop') : v('specialist', 'convert')
-  }
-  if (isPro(entry)) return good ? v('ready', 'play') : v('specialist', 'play') // 프로에서 온 선수는 자리를 바꾸게 하지 않는다
-  return good ? v('ready', 'play') : p.age < 30 ? v('specialist', 'convert') : v('specialist', 'play')
-}
+/** 면담 판정과 그 근거(많아야 셋). 근거는 판정이 갈린 그 자리에서 함께 정한다 */
+type Judged = [Verdict, string]
 
-/** 겪은 일이 먼저, 그다음 노쇠·자리, 마지막이 나이와 실력(성적 포함) */
-export function judge(world: World, reason: Reason): Verdict {
-  if (reason === 'debut') return judgeDebut(world)
-  const { me } = world, p = world.players[me.playerId], st = world.status[me.playerId], prev = me.role?.role
-  const score = reason === 'review' || reason === 'slump' ? evalBonus(world) : futureBonus(world, p.id), strength = overall(p) - LEVEL_MEAN[me.level] + PERF_POINTS * score
-  const rival = mates(world)[0], good = strength >= 0 || beatsRivals(world), young = p.age <= YOUNG
-  const great = strength >= GREAT && (!rival || merit(world, p.id) >= merit(world, rival.id))
-  const blocked = p.position !== 'P' && !!rival && merit(world, rival.id) - merit(world, p.id) > BACKUP_GAP
-
-  if (reason === 'injury') { const was = prev ?? (good ? 'ready' : young ? 'prospect' : 'specialist'); return v(p.age >= OLD ? (was === 'core' ? 'ready' : 'specialist') : was, 'rebuild') }   // 노장은 한 단계 내린다
-  if (reason === 'waiver') return v(st.outrighted && me.role?.teamId === me.teamId ? 'specialist' : good ? 'ready' : young ? 'prospect' : 'specialist', 'rebuild')
-  // 성적 때문에 내려왔을 때만 재정비다. 그 밖의 강등(확장 엔트리 종료·자리 정리)은 새 레벨에서 평소대로 본다
-  if (reason === 'demoted' && poorStint(world)) return v(prev === 'core' ? 'ready' : prev === 'ready' ? (young ? 'prospect' : 'specialist') : prev ?? 'specialist', 'rebuild')
-  if (reason === 'slump') {
-    if (prev === 'specialist') return v('specialist', 'convert')
-    return v(prev === 'core' ? 'ready' : prev === 'prospect' || young ? 'prospect' : 'specialist', 'rebuild')
-  }
-  if (st.rule5) return v('specialist', 'play')
-  if (p.age >= VETERAN) return great ? v('core', 'play') : good ? v('ready', 'play') : v('specialist', 'convert')   // 못 미치면 불펜·유틸리티로 수명을 늘린다
-  if (great) return v('core', 'play')
-  if (reason === 'promoted' && me.level === 'MLB' && st.mlbDays < 10 && !good) return v(young ? 'prospect' : 'specialist', 'play')
-  if (reason === 'promoted' && me.level !== 'MLB' && score >= DOMINANT) return v('ready', 'play')
-  if (good) return blocked ? v('ready', 'convert') : v('ready', 'play')
-  return young ? v('prospect', 'develop') : p.age < 30 ? v('specialist', 'convert') : v('specialist', 'play')
-}
-
-/** 면담의 판정 근거(많아야 셋). judge와 같은 조건을 본다. 방침을 바꾸기 전에 부른다(경쟁자가 지금 목표를 따른다) */
-export function meetingChecks(world: World, reason: Reason): string {
-  if (reason === 'review' && world.me.due) return world.me.due.checks ?? ''
-  const { me } = world, p = world.players[me.playerId], st = world.status[me.playerId]
-  // 겪은 일로 정해진 판정은 그 일이 근거다
-  if (reason === 'injury') return withChecks(check('✕', '부상에서 복귀'), p.age >= OLD && me.role?.role !== 'specialist' ? check('✕', `${OLD}세 이상이라 역할을 한 단계 낮춤`) : check('·', '부상 전 역할을 이어 감'))
-  if (reason === 'waiver') return check('✕', st.outrighted && me.role?.teamId === me.teamId ? '40인 명단에서 아웃라이트' : '웨이버를 거쳐 합류')
-  if (reason === 'demoted' && poorStint(world)) return check('✕', '지난 레벨에서 성적 부진')
-  if (reason === 'slump') return check('✕', '최근 성적 부진')
-  if (reason !== 'debut' && st.rule5) return check('·', '룰5 지명 선수')
-
-  const debut = reason === 'debut', young = p.age <= YOUNG, { entry } = me
-  const score = debut ? 0 : reason === 'review' ? evalBonus(world) : futureBonus(world, p.id)
-  const strength = overall(p) - LEVEL_MEAN[me.level] + PERF_POINTS * score, good = strength >= 0 || beatsRivals(world)
-  const level = me.level === 'MLB' ? '메이저' : LEVEL_NAME_KO[me.level], mine = debut ? '종합' : '성적을 반영한 실력'
-  const first = strength >= GREAT && !debut ? check('✓', `${mine}이 ${level} 평균을 크게 웃돎`)
+/** 실력 판정의 근거: 레벨 평균, 경쟁자 평가, 그리고 결과를 가른 조건(note). note가 없으면 종합과 평가의 엇갈림을 알린다 */
+function compared(world: World, strength: number, score: number | null, note = ''): string {
+  const { me } = world, p = world.players[me.playerId]
+  const level = me.level === 'MLB' ? '메이저' : LEVEL_NAME_KO[me.level], mine = score === null ? '종합' : '성적을 반영한 실력'
+  const first = score !== null && strength >= GREAT ? check('✓', `${mine}이 ${level} 평균을 크게 웃돎`)
     : check(strength >= 0 ? '✓' : '✕', `${mine}이 ${level} 평균${strength >= 0 ? ' 이상' : '보다 낮음'}`)
 
   const rivals = rivalsOf(world), avg = (f: (x: (typeof rivals)[number]) => number) => rivals.reduce((a, x) => a + f(x), 0) / rivals.length
@@ -124,18 +73,70 @@ export function meetingChecks(world: World, reason: Reason): string {
   const versus = rivals.length ? check(above ? '✓' : '✕', `성적 등을 더한 평가가 ${name}${above ? ' 이상' : '보다 낮음'}`) : check('·', '같은 자리에 경쟁자가 없음')
   // 화면의 종합 순서와 평가 순서가 엇갈리면 그 사실을 함께 말한다
   const higher = rivals.length > 0 && Math.round(overall(p)) > Math.round(avg(overall))
-  const contrast = !above && higher ? check('✓', `종합은 ${name}보다 높음`) : ''
-
-  const age = debut
-    ? entry.kind === 'draft' && p.age <= 20 ? check('·', '20세 이하 신인은 즉시전력감으로 보지 않음')
-      : entry.kind === 'intl' && p.age <= 18 ? check('·', entry.bonusK >= BIG_BONUS_K ? '큰 계약금을 받은 18세 이하 신인' : '18세 이하 신인은 즉시전력감으로 보지 않음')
-      : !good && entry.kind === 'draft' && entry.round <= TOP_ROUND ? check('✓', '상위 라운드 지명')
-      : !good && entry.kind === 'intl' && p.age <= 22 ? check('·', '22세 이하라 유망주로 봄') : ''
-    // judge처럼 성적에 따른 승격이 나이 판정보다 앞선다
-    : reason === 'promoted' && me.level !== 'MLB' && score >= DOMINANT && p.age < VETERAN && strength < GREAT ? check('✓', '성적이 뛰어남')
-      : !good && young ? check('·', `${YOUNG}세 이하라 유망주로 봄`) : ''
-  return withChecks(...[first, versus, age || contrast].filter(Boolean).slice(0, 3))
+  return withChecks(first, versus, note || (!above && higher ? check('✓', `종합은 ${name}보다 높음`) : ''))
 }
+
+/** 첫 입단은 보여 준 것이 없으니 입단 방식·나이·능력치로만 본다. 전력 핵심은 없다 */
+function judgeDebut(world: World): Judged {
+  const { entry, playerId, level } = world.me, p = world.players[playerId], good = overall(p) >= LEVEL_MEAN[level] || beatsRivals(world)   // 그 뒤 면담과 같은 기준
+  const out = (role: Role, plan: Plan, note = ''): Judged => [v(role, plan), compared(world, overall(p) - LEVEL_MEAN[level], null, note)]
+  if (entry.kind === 'draft') {
+    const top = entry.round <= TOP_ROUND
+    if (p.age <= 20) {
+      const note = check('·', '20세 이하 신인은 즉시전력감으로 보지 않음')
+      return top ? out('prospect', 'develop', note) : good ? out('prospect', 'play', note) : out('specialist', 'develop', note)
+    }
+    if (good) return out('ready', 'play')
+    return top ? out('prospect', 'develop', check('✓', '상위 라운드 지명')) : out('specialist', 'convert')
+  }
+  if (entry.kind === 'intl') {
+    if (p.age <= 18) {
+      if (entry.bonusK >= BIG_BONUS_K) return out('prospect', 'develop', check('·', '큰 계약금을 받은 18세 이하 신인'))
+      const note = check('·', '18세 이하 신인은 즉시전력감으로 보지 않음')
+      return good ? out('prospect', 'play', note) : out('specialist', 'develop', note)
+    }
+    if (good) return out('ready', 'play')
+    return p.age <= 22 ? out('prospect', 'develop', check('·', '22세 이하라 유망주로 봄')) : out('specialist', 'convert')
+  }
+  if (isPro(entry)) return good ? out('ready', 'play') : out('specialist', 'play') // 프로에서 온 선수는 자리를 바꾸게 하지 않는다
+  return good ? out('ready', 'play') : p.age < 30 ? out('specialist', 'convert') : out('specialist', 'play')
+}
+
+/** 겪은 일이 먼저, 그다음 노쇠·자리, 마지막이 나이와 실력(성적 포함). 겪은 일로 정해진 판정은 그 일이 근거다 */
+export function decide(world: World, reason: Reason): Judged {
+  if (reason === 'debut') return judgeDebut(world)
+  const { me } = world, p = world.players[me.playerId], st = world.status[me.playerId], prev = me.role?.role
+  const score = reason === 'review' || reason === 'slump' ? evalBonus(world) : futureBonus(world, p.id), strength = overall(p) - LEVEL_MEAN[me.level] + PERF_POINTS * score
+  const rival = mates(world)[0], good = strength >= 0 || beatsRivals(world), young = p.age <= YOUNG
+  const great = strength >= GREAT && (!rival || merit(world, p.id) >= merit(world, rival.id))
+  const blocked = p.position !== 'P' && !!rival && merit(world, rival.id) - merit(world, p.id) > BACKUP_GAP
+  const out = (role: Role, plan: Plan, note = ''): Judged => [v(role, plan), compared(world, strength, score, note)]
+  const asProspect = () => (young ? check('·', `${YOUNG}세 이하라 유망주로 봄`) : '')
+
+  if (reason === 'injury') {   // 노장은 한 단계 내린다
+    const was = prev ?? (good ? 'ready' : young ? 'prospect' : 'specialist'), role = p.age >= OLD ? (was === 'core' ? 'ready' : 'specialist') : was
+    return [v(role, 'rebuild'), withChecks(check('✕', '부상에서 복귀'), p.age >= OLD && was !== 'specialist' ? check('✕', `${OLD}세 이상이라 역할을 한 단계 낮춤`) : check('·', '부상 전 역할을 이어 감'))]
+  }
+  if (reason === 'waiver') {
+    const outrighted = !!st.outrighted && me.role?.teamId === me.teamId
+    return [v(outrighted ? 'specialist' : good ? 'ready' : young ? 'prospect' : 'specialist', 'rebuild'), check('✕', outrighted ? '40인 명단에서 아웃라이트' : '웨이버를 거쳐 합류')]
+  }
+  // 성적 때문에 내려왔을 때만 재정비다. 그 밖의 강등(확장 엔트리 종료·자리 정리)은 새 레벨에서 평소대로 본다
+  if (reason === 'demoted' && poorStint(world)) return [v(prev === 'core' ? 'ready' : prev === 'ready' ? (young ? 'prospect' : 'specialist') : prev ?? 'specialist', 'rebuild'), check('✕', '지난 레벨에서 성적 부진')]
+  if (reason === 'slump') {
+    const why = check('✕', '최근 성적 부진')
+    if (prev === 'specialist') return [v('specialist', 'convert'), why]
+    return [v(prev === 'core' ? 'ready' : prev === 'prospect' || young ? 'prospect' : 'specialist', 'rebuild'), why]
+  }
+  if (st.rule5) return [v('specialist', 'play'), check('·', '룰5 지명 선수')]
+  if (p.age >= VETERAN) return great ? out('core', 'play') : good ? out('ready', 'play') : out('specialist', 'convert')   // 못 미치면 불펜·유틸리티로 수명을 늘린다
+  if (great) return out('core', 'play')
+  if (reason === 'promoted' && me.level === 'MLB' && st.mlbDays < 10 && !good) return out(young ? 'prospect' : 'specialist', 'play', asProspect())
+  if (reason === 'promoted' && me.level !== 'MLB' && score >= DOMINANT) return out('ready', 'play', check('✓', '성적이 뛰어남'))
+  if (good) return blocked ? out('ready', 'convert') : out('ready', 'play')
+  return young ? out('prospect', 'develop', asProspect()) : p.age < 30 ? out('specialist', 'convert') : out('specialist', 'play')
+}
+export const judge = (world: World, reason: Reason): Verdict => decide(world, reason)[0]
 
 /** 시즌 중 재평가의 근거: 면담을 잡은 까닭 */
 function midChecks(world: World, why: Why): string {
@@ -227,8 +228,8 @@ function greeting(world: World): string {
 export function queueMeeting(world: World, reason: Reason, hello = greeting(world)): Chat[] {
   const { me } = world, p = world.players[me.playerId], isP = p.position === 'P'
   const due = reason === 'review' ? me.due : undefined, old = me.role
-  const verdict: Verdict = due ? { role: due.role, plan: due.plan } : judge(world, reason)
-  const checks = meetingChecks(world, reason) // 방침·목표를 바꾸기 전에 본다
+  // 방침·목표를 바꾸기 전에 본다
+  const [verdict, checks]: Judged = due ? [v(due.role, due.plan), due.checks ?? ''] : decide(world, reason)
   const mid = (old?.year === world.year ? old.mid ?? 0 : 0) + Number(!!due)
   me.role = { ...verdict, teamId: me.teamId, level: me.level, year: world.year, day: absDay(world), trend: trendOf(world), standing: standingOf(world), ...(mid && { mid }) }
   delete me.setback; delete me.review; delete me.due

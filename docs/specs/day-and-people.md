@@ -68,7 +68,7 @@
 
 ## 통보의 근거 문단
 
-근거는 문자열에 줄 단위로 붙는 체크리스트다([checks.ts](../../src/career/checks.ts)): `✓ `(나에게 유리)·`✕ `(불리)·`· `(중립)로 시작하는 줄을 UI(`ui/checks.ts`)가 목록으로 그리고, 표식 없는 줄은 문장으로 둔다. 커리어 기록은 근거 줄을 뺀다(`headOf`). 감독 면담의 근거는 `debut.ts`의 `meetingChecks`(최대 3개, `ctx.checks`)이고 시즌 중 재평가는 `me.due.checks`다.
+근거는 문자열에 줄 단위로 붙는 체크리스트다([checks.ts](../../src/career/checks.ts)): `✓ `(나에게 유리)·`✕ `(불리)·`· `(중립)로 시작하는 줄을 UI(`ui/checks.ts`)가 목록으로 그리고, 표식 없는 줄은 문장으로 둔다. 커리어 기록은 근거 줄을 뺀다(`headOf`). 감독 면담의 근거는 `debut.ts`의 `decide`가 판정과 함께 돌려주고(최대 3개, `ctx.checks`)이고 시즌 중 재평가는 `me.due.checks`다.
 
 프런트의 승격·강등·마이너행 요청·트레이드 통보에는 근거 문단이 붙는다([front-reason.ts](../../src/career/front-reason.ts), 사실 수집은 `offseason.ts`의 `frontFacts`).
 - 입력은 (실제 결정, 확인되는 사실)뿐이다. 규칙 결정과 LLM 결정이 같은지 다른지는 입력이 아니므로 같은 사실이면 문장이 같다.
