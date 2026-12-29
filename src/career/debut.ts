@@ -55,7 +55,7 @@ function poorStint(world: World): boolean {
 
 /** 첫 입단은 보여 준 것이 없으니 입단 방식·나이·능력치로만 본다. 전력 핵심은 없다 */
 function judgeDebut(world: World): Verdict {
-  const { entry, playerId, level } = world.me, p = world.players[playerId], good = overall(p) >= LEVEL_MEAN[level]
+  const { entry, playerId, level } = world.me, p = world.players[playerId], good = overall(p) >= LEVEL_MEAN[level] || beatsRivals(world)   // 그 뒤 면담과 같은 기준
   if (entry.kind === 'draft') {
     const top = entry.round <= TOP_ROUND
     if (p.age <= 20) return top ? v('prospect', 'develop') : good ? v('prospect', 'play') : v('specialist', 'develop')
@@ -79,7 +79,7 @@ export function judge(world: World, reason: Reason): Verdict {
   const great = strength >= GREAT && (!rival || merit(world, p.id) >= merit(world, rival.id))
   const blocked = p.position !== 'P' && !!rival && merit(world, rival.id) - merit(world, p.id) > BACKUP_GAP
 
-  if (reason === 'injury') return v(p.age >= OLD ? 'specialist' : prev ?? (good ? 'ready' : young ? 'prospect' : 'specialist'), 'rebuild')
+  if (reason === 'injury') { const was = prev ?? (good ? 'ready' : young ? 'prospect' : 'specialist'); return v(p.age >= OLD ? (was === 'core' ? 'ready' : 'specialist') : was, 'rebuild') }   // 노장은 한 단계 내린다
   if (reason === 'waiver') return v(st.outrighted && me.role?.teamId === me.teamId ? 'specialist' : good ? 'ready' : young ? 'prospect' : 'specialist', 'rebuild')
   // 성적 때문에 내려왔을 때만 재정비다. 그 밖의 강등(확장 엔트리 종료·자리 정리)은 새 레벨에서 평소대로 본다
   if (reason === 'demoted' && poorStint(world)) return v(prev === 'core' ? 'ready' : prev === 'ready' ? (young ? 'prospect' : 'specialist') : prev ?? 'specialist', 'rebuild')
@@ -88,9 +88,9 @@ export function judge(world: World, reason: Reason): Verdict {
     return v(prev === 'core' ? 'ready' : prev === 'prospect' || young ? 'prospect' : 'specialist', 'rebuild')
   }
   if (st.rule5) return v('specialist', 'play')
-  if (p.age >= VETERAN) return great ? v('core', 'play') : good ? v('ready', 'convert') : v('specialist', 'play')
+  if (p.age >= VETERAN) return great ? v('core', 'play') : good ? v('ready', 'play') : v('specialist', 'convert')   // 못 미치면 불펜·유틸리티로 수명을 늘린다
   if (great) return v('core', 'play')
-  if (reason === 'promoted' && me.level === 'MLB' && st.mlbDays < 10) return v(young ? 'prospect' : 'specialist', 'play')
+  if (reason === 'promoted' && me.level === 'MLB' && st.mlbDays < 10 && !good) return v(young ? 'prospect' : 'specialist', 'play')
   if (reason === 'promoted' && me.level !== 'MLB' && score >= DOMINANT) return v('ready', 'play')
   if (good) return blocked ? v('ready', 'convert') : v('ready', 'play')
   return young ? v('prospect', 'develop') : p.age < 30 ? v('specialist', 'convert') : v('specialist', 'play')
