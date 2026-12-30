@@ -1,6 +1,7 @@
 import { TEAMS } from '../data/teams'
 import { createRng, hashSeed, type Rng } from '../sim/rng'
-import { npcOf } from '../npc/state'
+import { levelAt, npcOf } from '../npc/state'
+import type { Level } from '../data/teams'
 import { TEAM_BUDGET_K } from './rules'
 import type { World } from './world'
 
@@ -73,14 +74,22 @@ export function frontOf(world: World, teamId: string): Front {
   return (fronts[teamId] ??= { style: generateFrontStyle(world.seed, teamId), since: world.year })
 }
 
-/** 그 구단의 감독. 처음 부르면 첫 감독을 만든다 */
-export function managerOf(world: World, teamId: string): Manager {
+/** 마이너 감독의 성향: 분야마다 절반은 구단 메이저 감독을 따르고 나머지는 레벨마다 시드로 정한다 */
+function farmStyle(seed: number, teamId: string, level: Level, major: ManagerStyle): ManagerStyle {
+  const rng = createRng(hashSeed(seed, 'farm', teamId, level)), style = {} as ManagerStyle
+  for (const d of DOMAINS) style[d] = rng.next() < 0.5 ? major[d] : pickWeighted(rng, ERAS, [1, 1, 1])
+  return style
+}
+
+/** 그 구단의 그 레벨 감독(기본: 내 구단이면 내 레벨, 아니면 메이저). 메이저 감독은 처음 부르면 만들어 저장하고, 마이너 감독의 성향은 저장하지 않는다 */
+export function managerOf(world: World, teamId: string, level: Level = levelAt(world, teamId)): Manager {
   const managers = (world.managers ??= {})
-  return (managers[teamId] ??= { style: generateManagerStyle(world.seed, teamId, 1), since: world.year, n: 1 })
+  const major = (managers[teamId] ??= { style: generateManagerStyle(world.seed, teamId, 1), since: world.year, n: 1 })
+  return level === 'MLB' ? major : { ...major, style: farmStyle(world.seed, teamId, level, major.style) }
 }
 
 /** 감독 이름은 그 구단의 감독 NPC 이름을 그대로 쓴다 */
-export const managerName = (world: World, teamId: string): string => npcOf(world, 'manager', teamId).name
+export const managerName = (world: World, teamId: string, level?: Level): string => npcOf(world, 'manager', teamId, level).name
 
 /**
  * 성향별 값 표를 구단 수로 가중한 리그 평균에 맞춘다(리그 전체 합계가 성향 때문에 달라지지 않게).

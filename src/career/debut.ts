@@ -14,12 +14,11 @@ import { setGoal } from './positions'
 import { rotationOf } from './lineup'
 import { overall } from './overall'
 import { mgrLevel as levelPerfBonus, mgrMerit as merit, mgrEval as evalBonus, mgrFuture as futureBonus, mgrPerf as perfBonus, statAt } from './perf'
-import { expectedShare, shareRole } from './level-goals'
+import { actualShare, expectedShare, shareRole } from './level-goals'
 import { activeRole, type Plan, type Role, type RoleState, type Why } from './role'
 import { BACKUP_GAP, MID_REVIEW, POSITION_KO } from './rules'
 import { weakestRatings } from './training'
 import { clubKey, isPro, leagueShort, type World } from './world'
-import { managerName } from './staff'
 
 type Reason = 'debut' | 'season' | 'moved' | 'promoted' | 'demoted' | 'waiver' | 'injury' | 'slump' | 'review' | 'manager'
 type Verdict = { role: Role; plan: Plan }
@@ -166,7 +165,8 @@ export function decide(world: World, reason: Reason): Judged {
 export const judge = (world: World, reason: Reason): Verdict => decide(world, reason)[0]
 
 /** 시즌 중 재평가의 근거: 면담을 잡은 까닭 */
-function midChecks(world: World, why: Why): string {
+function midChecks(world: World, why: Why, up = false): string {
+  if (why === 'usage') return up ? check('✓', '선발로 나가는 일이 늘어남') : check('✕', '선발로 나가는 일이 줄어듦')
   const score = sampled(world) ? evalBonus(world) : 0
   return why === 'hot' ? check('✓', '한 달 넘게 좋은 성적') : why === 'cold' ? check('✕', '한 달 넘게 성적 부진')
     : why === 'calm' ? check('·', '성적 흐름이 평소로 돌아옴') : why === 'open' ? check('✓', '더 나은 경쟁자가 없어짐')
@@ -196,6 +196,7 @@ function judgeMid(world: World, why: Why, prev: RoleState): Verdict {
   const cold = trendOf(world) < 0
   const judged = judge(world, why === 'cold' ? 'slump' : 'review'), { role } = judged
   let { plan } = judged
+  if (why === 'usage') return { role, plan: prev.plan }
   const up = sampled(world) && evalBonus(world) >= MID_REVIEW.proof
   if (why === 'open' && role !== 'core') plan = 'play'
   else if (plan === 'play' && prev.plan !== 'play' && !up) plan = prev.plan === 'rebuild' ? 'develop' : prev.plan
@@ -215,19 +216,25 @@ export function midReview(world: World, half: boolean): void {
   me.drift = { club, trend, trendDay: old?.trend === trend ? old.trendDay : today, standing, standingDay: old?.standing === standing ? old.standingDay : today }
   // 방침만 있는 예전 저장은 지금을 기준으로 삼는다
   role.day ??= today; role.trend ??= trend; role.standing ??= standing
-  const why: Why | null = half ? 'half'
+  const share = shareRole(world)
+  const usage = actualShare(world) !== null && share !== role.role
+  let why: Why | null = half ? 'half'
     : trend !== role.trend && today - me.drift.trendDay >= MID_REVIEW.formDays ? (trend > 0 ? 'hot' : trend < 0 ? 'cold' : 'calm')
     : standing !== role.standing && today - me.drift.standingDay >= MID_REVIEW.standingDays ? (standing ? 'crowded' : 'open')
+    : usage ? 'usage'
     : null
-  if (!why || today - role.day < MID_REVIEW.holdDays || (role.mid ?? 0) >= MID_REVIEW.max) return
-  // 자리 사정은 표본 없이도 알 수 있지만, 성적으로 하는 평가는 뛴 만큼 쌓여야 한다
-  if (why !== 'open' && why !== 'crowded' && !sampled(world)) return
+  // 자리 사정은 표본 없이도 알 수 있지만, 성적으로 하는 평가는 뛴 만큼 쌓여야 한다. 모자라면 기용 변화만 본다
+  if (why && why !== 'open' && why !== 'crowded' && why !== 'usage' && !sampled(world)) why = usage ? 'usage' : null
+  // 횟수를 다 써도 백업을 벗어나거나 백업이 되는 기용 변화는 다시 알린다(주전끼리의 오르내림은 되풀이하지 않는다)
+  if ((role.mid ?? 0) >= MID_REVIEW.max) why = usage && (role.role === 'specialist' || share === 'specialist') ? 'usage' : null
+  if (!why || today - role.day < MID_REVIEW.holdDays) return
   role.trend = trend; role.standing = standing
   const next = judgeMid(world, why, role)
   if (next.role === role.role && next.plan === role.plan) return
   // 흐름의 근거와 역할 변화의 방향이 갈릴 수 있으니 몫 이유를 덧붙인다
-  const moved = next.role === role.role ? '' : shareNote(world, RANK[next.role] > RANK[role.role])
-  me.due = { ...next, why, line: lines.review(why), checks: withChecks(midChecks(world, why), moved) }
+  const up = RANK[next.role] > RANK[role.role]
+  const moved = next.role === role.role || why === 'usage' ? '' : shareNote(world, up)
+  me.due = { ...next, why, line: lines.review(why), checks: withChecks(midChecks(world, why, up), moved) }
 }
 
 /** 면담을 다시 할 까닭. 없으면 null */
@@ -370,12 +377,13 @@ export function welcomeOf(world: World): Welcome | null {
   if (me.metTeam === undefined) return null
   // 만난 적 없는 새 감독: 값이 없으면 새 게임 때의 첫 감독을 만난 것으로 본다(옛 저장은 면담이 뜨지 않는다)
   const now = world.managers?.[me.teamId]?.n ?? 1, known = me.metManager?.team === me.teamId ? me.metManager.n : me.metManager ? now : 1
-  const fresh = me.metTeam === me.teamId && now > known && !world.status[me.playerId].injury
+  const fresh = me.level === 'MLB' && me.metTeam === me.teamId && now > known && !world.status[me.playerId].injury
   const moved = me.metTeam !== me.teamId
   const reason: Reason | null = moved ? (me.setback === 'waiver' ? 'waiver' : 'moved') : reviewReason(world) ?? (fresh ? 'manager' : null)
   if (!reason) return null
   me.metTeam = me.teamId; me.metManager = { team: me.teamId, n: now }
-  const intro = fresh ? `새로 부임한 ${managerName(world, me.teamId)}입니다.` : ''
+  // 레벨을 옮겨 처음 만나는 감독은 이름을 밝힌다
+  const boss = npcOf(world, 'manager'), intro = fresh ? `새로 부임한 ${boss.name}입니다.` : (reason === 'promoted' || reason === 'demoted') && !boss.memory.length ? `${boss.name}입니다.` : ''
   const hello = reason === 'manager' ? `${intro} 앞으로 잘 부탁합니다. 잠깐 얘기 좀 합시다.`
     : reason === 'moved' || reason === 'waiver' ? greeting(world)
     : `${intro} 잠깐 얘기 좀 합시다.`.trim()

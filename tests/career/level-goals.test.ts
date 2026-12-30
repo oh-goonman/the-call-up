@@ -2,9 +2,11 @@ import { stepDay } from '../../src/career/career'
 import { ruleDecisions } from '../../src/career/decisions'
 import { playFactors } from '../../src/career/growth'
 import { aimToday, expectedShare, shareRole, styleStrength } from '../../src/career/level-goals'
+import { midReview } from '../../src/career/debut'
+import { absDay } from '../../src/career/form'
 import { managerOf } from '../../src/career/staff'
-import { LEVEL_GOALS } from '../../src/career/rules'
-import { clubKey } from '../../src/career/world'
+import { LEVEL_GOALS, MID_REVIEW } from '../../src/career/rules'
+import { clubKey, type World } from '../../src/career/world'
 import { newWorld } from '../support/career'
 
 test('자리의 목적은 시즌 전체에서 레벨의 비중대로 나뉜다', () => {
@@ -69,4 +71,33 @@ test.each(['A', 'AAA'] as const)('%s의 젊은 내 선수는 경쟁에서 밀리
   }
   expect(starts.length).toBeGreaterThanOrEqual(6)
   expect(starts.join(',')).not.toContain('false,false,false')
+})
+
+test('지금 팀에서 뛴 기록이 쌓이면 역할은 실제 선발 비율을 따른다', () => {
+  const w = newWorld(1), me = w.players[w.me.playerId]
+  me.age = 30
+  for (const k of Object.keys(me.bat) as (keyof typeof me.bat)[]) me.bat[k] = 20
+  expect(shareRole(w)).toBe('specialist')
+  const log = (started: boolean) => Array.from({ length: 12 }, (_, i) => ({ y: w.year, d: i, club: clubKey(w.me.teamId, w.me.level), played: started, started, slot: null, role: null, bat: null, pitch: null }))
+  w.me.log = log(true)
+  expect(shareRole(w)).toBe('core')
+  w.me.log = log(false)
+  expect(shareRole(w)).toBe('specialist')
+})
+
+test('시즌 면담 횟수를 다 써도 백업이 되거나 벗어나는 기용 변화는 다시 부르고, 주전끼리의 변화는 부르지 않는다', () => {
+  const w = newWorld(1), me = w.players[w.me.playerId]
+  me.age = 30
+  for (const k of Object.keys(me.bat) as (keyof typeof me.bat)[]) me.bat[k] = 20
+  w.me.log = Array.from({ length: 12 }, (_, i) => ({ y: w.year, d: i, club: clubKey(w.me.teamId, w.me.level), played: true, started: true, slot: null, role: null, bat: null, pitch: null }))
+  w.me.metTeam = w.me.teamId
+  const meet = (role: 'specialist' | 'ready') => {
+    delete w.me.due
+    delete w.me.drift
+    w.me.role = { role, plan: 'play', teamId: w.me.teamId, year: w.year, level: w.me.level, day: absDay(w) - MID_REVIEW.holdDays, mid: MID_REVIEW.max }
+    midReview(w, false)
+    return w.me.due as World['me']['due']
+  }
+  expect(meet('specialist')?.why).toBe('usage')
+  expect(meet('ready')).toBeUndefined()
 })

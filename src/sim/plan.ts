@@ -19,6 +19,11 @@ export type GamePlan = {
   era?: 'classic' | 'specialist' | 'analytic'   // 감독의 투수 기용 성향: 선발을 끌고 가는 정도가 다르다
   benchEra?: 'classic' | 'specialist' | 'analytic'   // 감독의 벤치 활용 성향. 있으면 대타·대주자·대수비를 성향 기준으로 정한다
   openerId?: string                 // 오늘 선발 자리에서 한 이닝만 던지는 투수
+  // ---- 육성 방침(아래 넷은 정규시즌 클럽 경기에서만 붙는다) ----
+  noBunt?: string[]                 // 번트를 시키지 않는 타자
+  hold?: string[]                   // 대타·대주자·대수비로 바꾸지 않는 타자
+  runnerSteal?: Record<string, number>   // 주자별 도루 적극성(없으면 stealAggression)
+  devCap?: { id: string; pitches: number }   // 키우는 선발의 투구 수 상한
   pinch: {
     fromInning: number
     maxRunDiff: number

@@ -3,6 +3,7 @@ import { createRng, hashSeed } from '../sim/rng'
 import type { Player } from '../sim/types'
 import { ageDrift } from './growth'
 import { inMinorPost } from './minor-post'
+import { stintLog } from './form'
 import { rotationOf } from './lineup'
 import { hitterValue, overall } from './overall'
 import { mgrMerit } from './perf'
@@ -103,11 +104,20 @@ function pitcherRole(world: World): Role {
   return developing(p) && me.level !== 'MLB' ? 'prospect' : 'specialist'
 }
 
-/** 예상 몫에 맞는 팀 안의 역할 */
+const ACTUAL = { min: 10, of: 30 }   // 실제 선발 비율을 믿는 최소 경기 수와 보는 최근 경기 수
+
+/** 지금 팀에서 최근에 실제로 선발로 나간 비율. 스스로 쉰 경기와 결장은 빼고, 아직 몇 경기 안 됐거나 투수면 null */
+export function actualShare(world: World): number | null {
+  if (world.players[world.me.playerId].position === 'P') return null
+  const log = stintLog(world).filter(e => !e.sat).slice(-ACTUAL.of)
+  return log.length < ACTUAL.min ? null : log.filter(e => e.started).length / log.length
+}
+
+/** 팀 안의 역할: 실제 선발 비율을 따르고, 기록이 없으면 예상 몫으로 본다 */
 export function shareRole(world: World): Role {
   if (world.players[world.me.playerId].position === 'P') return pitcherRole(world)
-  const s = expectedShare(world)
-  if (s.best && s.total >= 0.8 - 1e-9) return 'core'
+  const s = expectedShare(world), actual = actualShare(world), total = actual ?? s.total
+  if ((actual !== null || s.best) && total >= 0.8 - 1e-9) return 'core'
   if (developing(world.players[world.me.playerId]) && s.dev > 0 && s.dev >= s.team && s.dev >= s.prep) return 'prospect'
-  return s.total >= 0.4 - 1e-9 ? 'ready' : 'specialist'
+  return total >= 0.4 - 1e-9 ? 'ready' : 'specialist'
 }

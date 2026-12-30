@@ -34,13 +34,13 @@ function myGuard(world: World, side: TeamGameSide, day: number): { out: boolean;
 }
 
 export function adjustForStarter(world: World, side: TeamGameSide, oppStarter: Player, o: { me?: number } = {}): TeamGameSide {
-  const m = managerOf(world, side.teamId).style
+  const level = levelOf(world, side.lineup[0].player.id), m = managerOf(world, side.teamId, level).style
   const guard = o.me !== undefined ? myGuard(world, side, o.me) : { out: false, in: false }
   const myId = world.me.playerId, skipOut = guard.out ? '' : myId, skipIn = guard.in ? '' : myId
   const bench = m.bench, ord = m.order
   if (bench === 'classic' && ord === 'classic') return side
   // 낮은 레벨일수록 감독 성향(상성 조정)이 덜 드러난다
-  const level = levelOf(world, side.lineup[0].player.id), strength = styleStrength(world, level)
+  const strength = styleStrength(world, level)
   if (strength < 1 && createRng(hashSeed(world.seed, 'style', side.teamId, level, world.year, world.dayIndex)).next() >= strength) return side
   let lineup = [...side.lineup], benchPl = [...side.bench]
   if (bench !== 'classic') {

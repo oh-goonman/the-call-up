@@ -99,7 +99,7 @@ const hirePick = (world: World, teamId: string, list: Candidate[], rng: Rng): Ca
 
 /** 감독을 갈아 끼운다: 옛 감독은 풀로, 새 감독은 신뢰 50으로 시작한다. 새 감독의 이름을 돌려준다 */
 export function replaceManager(world: World, teamId: string): { fired: string; hired: string } {
-  const old = managerOf(world, teamId), fired = npcOf(world, 'manager', teamId).name
+  const old = managerOf(world, teamId, 'MLB'), fired = npcOf(world, 'manager', teamId, 'MLB').name
   const pool = (world.managerPool ??= [])
   pool.push({ name: fired, style: old.style, year: world.year, from: teamId })
   const list = candidates(world, teamId, old.style, old.n)
@@ -119,7 +119,7 @@ export function reviewManagers(world: World, when: 'month' | 'end', note: Note, 
   const expect = expectedPcts(world), done: string[] = []
   const po = when === 'end' && world.postseason ? new Set(postseasonTeams(world.postseason)) : new Set<string>()
   for (const t of TEAMS) {
-    const m = managerOf(world, t.id), fr = frontOf(world, t.id), rv = FRONT_REVIEW[fr.style]
+    const m = managerOf(world, t.id, 'MLB'), fr = frontOf(world, t.id), rv = FRONT_REVIEW[fr.style]
     const g = gamesOf(world, t.id)
     if (g - (m.since === world.year ? m.from ?? 0 : 0) < (when === 'month' ? PROTECT_GAMES : PROTECT_END)) continue
     const score = reviewScore(world, t.id, expect[t.id]) + (po.has(t.id) ? PLAYOFF_BONUS : 0)

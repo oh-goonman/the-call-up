@@ -613,8 +613,9 @@ class GameSim {
       const hitters = b.bench.filter(p => canPlayAt(p, pos) || (mayNoGlove && covered(p) && (pos !== 'C' || b.bench.some(x => x !== p && canPlayAt(x, 'C')))))
       const at = (p: Player) => pinchScore(this.eraOf(b), p, pitcher)
       const best = hitters.reduce<Player | undefined>((a, p) => (!a || at(p) > at(a) ? p : a), undefined)
-      let ph = best && at(best) - at(cur) >= need ? best : undefined
-      if (!ph && k.rotate && inn >= 8 && !b.benchPh && idx >= 5 && avgBat(cur) <= Math.min(...b.order.slice(5).map(avgBat))) {
+      const held = b.plan.hold?.includes(cur.id)
+      let ph = !held && best && at(best) - at(cur) >= need ? best : undefined
+      if (!ph && !held && k.rotate && inn >= 8 && !b.benchPh && idx >= 5 && avgBat(cur) <= Math.min(...b.order.slice(5).map(avgBat))) {
         const near = hitters.filter(p => canPlayAt(p, pos) && avgBat(p) >= avgBat(cur) - PINCH_MARGIN)
         if (near.length) { ph = pick(this.rng, near); b.benchPh = true }
       }
@@ -624,7 +625,7 @@ class GameSim {
       }
       for (const bi of [1, 2]) {
         const runner = bases[bi]
-        if (!runner) continue
+        if (!runner || b.plan.hold?.includes(runner.id)) continue
         const pr = b.bench.filter(p => p.bat.speed >= runner.bat.speed + k.runner).sort((x, y) => y.bat.speed - x.bat.speed)[0]
         if (!pr) continue
         const slot = b.order.indexOf(runner)
@@ -638,6 +639,7 @@ class GameSim {
     // 리드 중 대수비: 계획의 교체표
     if (inn >= k.defFrom && lead > 0 && lead <= 3) {
       for (const sub of f.plan.pinch.defenseSubs) {
+        if (f.plan.hold?.includes(sub.outId)) continue
         const slot = f.order.findIndex(p => p.id === sub.outId), inP = f.bench.find(p => p.id === sub.inId)
         if (slot >= 0 && inP && canPlayAt(inP, f.positions[slot])) { f.order[slot] = inP; f.bench = f.bench.filter(p => p !== inP); this.bl(inP) }
       }
@@ -653,9 +655,10 @@ class GameSim {
     if (pinchOk) {
       const cur = b.order[idx]
       const hitters = b.plan.pinch.hitterIds.map(id => b.bench.find(p => p.id === id)).filter((p): p is Player => !!p && canPlayAt(p, b.positions[idx]))
-      let ph = hitters.find(p => avgBat(p) >= avgBat(cur) + 8)
+      const held = b.plan.hold?.includes(cur.id)
+      let ph = held ? undefined : hitters.find(p => avgBat(p) >= avgBat(cur) + 8)
       // 벤치에도 타석이 돌아가게, 6~9번 가운데 가장 약한 타자 때는 비슷한 선수 중 하나를 돌아가며 낸다
-      if (!ph && !b.benchPh && idx >= 5 && avgBat(cur) <= Math.min(...b.order.slice(5).map(avgBat))) {
+      if (!ph && !held && !b.benchPh && idx >= 5 && avgBat(cur) <= Math.min(...b.order.slice(5).map(avgBat))) {
         const near = hitters.filter(p => avgBat(p) >= avgBat(cur) - PINCH_MARGIN)
         if (near.length) { ph = pick(this.rng, near); b.benchPh = true }
       }
@@ -663,7 +666,7 @@ class GameSim {
       // 대주자
       for (const bi of [1, 2]) {
         const runner = bases[bi]
-        if (!runner) continue
+        if (!runner || b.plan.hold?.includes(runner.id)) continue
         const pr = b.plan.pinch.runnerIds.map(id => b.bench.find(p => p.id === id)).find(p => p && p.bat.speed >= runner.bat.speed + 15)
         if (!pr) continue
         this.takeBase(bi, pr)
@@ -676,6 +679,7 @@ class GameSim {
     // 대수비
     if (inning + early >= f.plan.pinch.fromInning && lead > 0 && lead <= f.plan.pinch.maxRunDiff) {
       for (const sub of f.plan.pinch.defenseSubs) {
+        if (f.plan.hold?.includes(sub.outId)) continue
         const slot = f.order.findIndex(p => p.id === sub.outId)
         const inP = f.bench.find(p => p.id === sub.inId)
         if (slot >= 0 && inP && canPlayAt(inP, f.positions[slot])) { f.order[slot] = inP; f.bench = f.bench.filter(p => p !== inP); this.bl(inP) }
@@ -692,7 +696,7 @@ class GameSim {
     const eager = 2 ** ((runner.bat.speed - (input.running?.speed ?? STEAL.speed)) / STEAL.double) * s2Mod(runner, 'steal') * (BATTER_STYLES.s5[runner.batStyles.s5 ?? 'balanced'].pa?.steal ?? 1)
     const sb = input.env?.sb ?? 1
     const bt = this.battery(), battery = stealEager(from as 0 | 1, runner.bat.speed, bt.catcher, bt.velocity)   // 느린 배터리일수록 더 달린다
-    const attempt = Math.min(STEAL.max, (STEAL.base + (b.plan.stealAggression / 100) * STEAL.aggr) * eager * sb * STEAL.scale * battery)
+    const attempt = Math.min(STEAL.max, (STEAL.base + ((b.plan.runnerSteal?.[runner.id] ?? b.plan.stealAggression) / 100) * STEAL.aggr) * eager * sb * STEAL.scale * battery)
     return { from, runner, p: attempt * (from ? STEAL.third : 1) }
   }
   doSteal(from: number, runner: Player): void {
@@ -743,7 +747,7 @@ class GameSim {
   wantsBunt(batter: Player, lateClose: boolean): boolean {
     const { b, bases } = this.h
     const buntPolicyOn = b.plan.buntPolicy === 'aggressive' || (b.plan.buntPolicy === 'lateClose' && lateClose)
-    return buntPolicyOn && this.h.outs < 2 && !!bases[0] && !bases[2] && (b.plan.buntBatterIds.includes(batter.id) || avgBat(batter) < BUNT_BELOW)
+    return buntPolicyOn && !b.plan.noBunt?.includes(batter.id) && this.h.outs < 2 && !!bases[0] && !bases[2] && (b.plan.buntBatterIds.includes(batter.id) || avgBat(batter) < BUNT_BELOW)
   }
   /** 투구 단위 엔진: 공이 닿은 칸에서 일어나는 폭투·포일. 끝내기면 'stop' */
   pitchWild(cell: number): 'stop' | void {

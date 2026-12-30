@@ -1,3 +1,5 @@
+import { levelAt } from '../npc/state'
+import type { Level } from '../data/teams'
 import { clamp01 } from '../util'
 import { earnedRuns } from '../sim/game'
 import { npcOf, type NpcRole } from '../npc/state'
@@ -17,7 +19,11 @@ export function roll(world: World, key: string, day: number): number {
 }
 
 export function persona(world: World, role: NpcRole, teamId = world.me.teamId): { patience: number; firm: number } {
-  const rng = rngOf(world.seed, 'persona', teamId, role)
+  const at = role === 'manager' ? levelAt(world, teamId) : 'MLB'
+  return personaAt(world, role, teamId, at)
+}
+export function personaAt(world: World, role: NpcRole, teamId: string, level: Level): { patience: number; firm: number } {
+  const rng = rngOf(world.seed, 'persona', teamId, role, ...(level === 'MLB' ? [] : [level]))
   return { patience: rng.next(), firm: rng.next() }
 }
 

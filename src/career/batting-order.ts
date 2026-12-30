@@ -3,11 +3,12 @@ import { canPlayAt, effectiveFielding } from '../sim/game'
 import type { FieldPosition, Player } from '../sim/types'
 import { hitterValue } from './overall'
 import { mgrEval as perfBonus, recentBonus, levelOf } from './perf'
-import { absDay, persona } from './form'
+import { absDay, personaAt } from './form'
 import { createRng, hashSeed } from '../sim/rng'
 import { LINEUP_FORM_WEIGHT, PEN } from './rules'
 import { managerOf, type Era } from './staff'
 import { styleStrength } from './level-goals'
+import { levelAt } from '../npc/state'
 import { clubKey, firstValue, type ClubKey, type World } from './world'
 import { stintLog } from './form'
 
@@ -83,8 +84,8 @@ export function assignOrder(era: Era, players: Player[], extra: (p: Player, slot
 }
 
 /** 감독 개인의 호불호: 이 감독이 이 선수에게 갖는 변덕(−GUT~GUT). 감독과 선수가 같으면 늘 같다 */
-export const gut = (world: World, teamId: string, id: string): number =>
-  (createRng(hashSeed(world.seed, 'gut', teamId, managerOf(world, teamId).n, id)).next() * 2 - 1) * GUT
+export const gut = (world: World, teamId: string, id: string, level: Level = levelAt(world, teamId)): number =>
+  (createRng(hashSeed(world.seed, 'gut', teamId, managerOf(world, teamId, level).n, id, ...(level === 'MLB' ? [] : [level]))).next() * 2 - 1) * GUT
 
 /** 그 선수의 지금 보직 칸(0~8). 부상으로 빠진 동안의 것은 away에 남는다. 없으면 -1 */
 export const heldSlot = (entry: { ids: string[]; away?: Record<string, number> } | undefined, id: string): number => {
@@ -99,8 +100,8 @@ export const myBatRole = (world: World): BatRole => {
 }
 
 /** 지금 보직을 이어 맡으면 주는 가산점: 고집이 센 감독일수록 크다 */
-const stickBonus = (world: World, teamId: string, prev: { ids: string[]; away?: Record<string, number> } | undefined) => {
-  const firm = persona(world, 'manager', teamId).firm
+const stickBonus = (world: World, teamId: string, level: Level, prev: { ids: string[]; away?: Record<string, number> } | undefined) => {
+  const firm = personaAt(world, 'manager', teamId, level).firm
   return (p: Player, slot: number) => { const held = heldSlot(prev, p.id); return held >= 0 && batRole(held) === batRole(slot - 1) ? 1 + 4 * firm : 0 }
 }
 
@@ -147,7 +148,7 @@ function refreshOrder(world: World): void {
 function orderEra(world: World, teamId: string, level: Level): Era {
   const strength = styleStrength(world, level)
   if (strength < 1 && createRng(hashSeed(world.seed, 'orderStyle', teamId, level, world.year, Math.floor(world.dayIndex / 7))).next() >= strength) return 'classic'
-  return managerOf(world, teamId).style.order
+  return managerOf(world, teamId, level).style.order
 }
 
 function orderClub(world: World, key: ClubKey): void {
@@ -156,12 +157,12 @@ function orderClub(world: World, key: ClubKey): void {
   const players = regulars(world, world.clubs[key], level)
   if (players.length < SLOTS) { delete ord[key]; return }
   const era = orderEra(world, teamId, level), prev = ord[key], club = new Set(world.clubs[key])
-  const extra = stickBonus(world, teamId, prev), cold = noClimb(world, prev)
+  const extra = stickBonus(world, teamId, level, prev), cold = noClimb(world, prev)
   const away: Record<string, number> = {}
   for (const id of [...Object.keys(prev?.away ?? {}), ...(prev?.ids ?? [])])
     if (club.has(id) && (world.status[id].injury !== null || world.status[id].il !== null)) away[id] = heldSlot(prev, id)
   const form = (p: Player) => LINEUP_FORM_WEIGHT * perfBonus(world, p.id, level)
-  ord[key] = { year: world.year, day: world.dayIndex, ids: assignOrder(era, players, (p, s) => form(p) + extra(p, s) + cold(p, s) + gut(world, teamId, p.id)).map(p => p.id), ...(Object.keys(away).length && { away }) }
+  ord[key] = { year: world.year, day: world.dayIndex, ids: assignOrder(era, players, (p, s) => form(p) + extra(p, s) + cold(p, s) + gut(world, teamId, p.id, level)).map(p => p.id), ...(Object.keys(away).length && { away }) }
 }
 
 /**
@@ -250,7 +251,8 @@ export function orderToday<T extends { player: Player }>(world: World, teamId: s
     if (out.id === myId) cause.code = 'own'
     else if (into?.id === myId) Object.assign(cause, { code: 'cover', who: out.id })
   }
-  const era = spots[0] ? orderEra(world, teamId, levelOf(world, spots[0].player.id)) : managerOf(world, teamId).style.order, post = world.phase === 'postseason', pers = persona(world, 'manager', teamId)
+  const level = spots[0] ? levelOf(world, spots[0].player.id) : levelAt(world, teamId)
+  const era = orderEra(world, teamId, level), post = world.phase === 'postseason', pers = personaAt(world, 'manager', teamId, level)
   const limit = SLUMP_MIN + SLUMP_SPAN * pers.patience + (post ? 1 : 0) // 큰 경기에는 웬만한 부진은 참는다
   const slump = (p: Player) => (world.status[p.id].form ?? 0) <= -limit // 인내심을 넘는 부진: 주중이라도 그 칸에서 내린다
   const returning = (p: Player) => { const r = world.status[p.id].returnDay; return r !== undefined && absDay(world) - r <= RETURN_DAYS }
@@ -260,8 +262,8 @@ export function orderToday<T extends { player: Player }>(world: World, teamId: s
   entry?.ids.forEach((id, i) => { const s = spots.find(x => x.player.id === id); if (s && i < SLOTS) fixed[i] = s.player })
   // 부상에서 돌아온 선수처럼 칸에 없지만 보직이 남은 선수는 그 칸이 비어 있으면 앉는다
   for (const x of spots) { const i = entry?.away?.[x.player.id]; if (i !== undefined && !fixed[i] && !fixed.includes(x.player)) fixed[i] = x.player }
-  const cold = noClimb(world, entry), stick = stickBonus(world, teamId, entry)
-  const adj = (p: Player, slot: number) => form(p) + gut(world, teamId, p.id) + cold(p, slot) + stick(p, slot) * (post ? 2 : 1) // 큰 경기에는 보직을 더 지킨다
+  const cold = noClimb(world, entry), stick = stickBonus(world, teamId, level, entry)
+  const adj = (p: Player, slot: number) => form(p) + gut(world, teamId, p.id, level) + cold(p, slot) + stick(p, slot) * (post ? 2 : 1) // 큰 경기에는 보직을 더 지킨다
     + (slump(p) ? (slot <= 5 ? -100 : 0) + 4 * (world.status[p.id].form ?? 0) : 0)
     + (skid && SHAKE_SLOTS.includes(slot - 1) ? (world.status[p.id].form ?? 0) : 0) // 연패 중에는 타격감 좋은 선수를 먼저 올린다
   // 인내심을 넘게 부진한 상위 타선은 그날만 하위 타선의 가장 어울리는 선수와 자리를 바꾼다. 나머지는 제 칸을 지킨다

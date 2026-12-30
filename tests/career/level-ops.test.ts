@@ -1,0 +1,47 @@
+import { buildSide } from '../../src/career/lineup'
+import { managerName, managerOf } from '../../src/career/staff'
+import { DEV_OPS } from '../../src/career/rules'
+import { npcOf } from '../../src/npc/state'
+import { newWorld } from '../support/career'
+
+test('키우는 선발은 낮은 레벨에서 투구 수가 짧고, 포스트시즌에는 육성 방침이 붙지 않는다', () => {
+  const w = newWorld(1), team = w.me.teamId
+  const side = buildSide(w, team, 'ROK', 0)
+  expect(side.plan.devCap?.id).toBe(side.startingPitcher.id)
+  expect(side.plan.starterPitchLimit).toBeLessThan(DEV_OPS.neutralPitches)
+  expect(side.plan.noBunt!.length).toBeGreaterThan(0)
+  w.phase = 'postseason'
+  const post = buildSide(w, team, 'ROK', 0)
+  expect(post.plan.devCap).toBeUndefined()
+  expect(post.plan.noBunt).toBeUndefined()
+})
+
+test('레벨마다 감독이 다르고, 처음 만나는 감독에게는 신뢰가 절반 전해지며 돌아가면 그대로다', () => {
+  const w = newWorld(1)
+  w.me.level = 'AA'
+  const aa = npcOf(w, 'manager')
+  aa.trust = 80
+  w.me.level = 'AAA'
+  const aaa = npcOf(w, 'manager')
+  expect(aaa.name).not.toBe(aa.name)
+  expect(aaa.trust).toBe(65)
+  aaa.trust = 20
+  w.me.level = 'AA'
+  expect(npcOf(w, 'manager')).toBe(aa)
+  expect(aa.trust).toBe(80)
+  expect(npcOf(w, 'manager', w.me.teamId, 'MLB').name).not.toBe(managerName(w, w.me.teamId))
+})
+
+test('마이너 감독의 성향은 저장하지 않고 늘 같게 정해진다', () => {
+  const w = newWorld(1), team = w.me.teamId
+  expect(managerOf(w, team, 'AA').style).toEqual(managerOf(w, team, 'AA').style)
+  expect(Object.keys(w.managers!)).toEqual([team])
+})
+
+test('감독이 한 명이던 저장에서 마이너에 있으면 그 관계가 지금 레벨의 감독에게 남는다', () => {
+  const w = newWorld(1), team = w.me.teamId
+  w.me.level = 'AA'
+  w.npcs[`${team}:manager`] = { name: '옛 감독', trust: 72, memory: ['면담: 확인'] }
+  expect(npcOf(w, 'manager')).toEqual({ name: '옛 감독', trust: 72, memory: ['면담: 확인'] })
+  expect(npcOf(w, 'manager', team, 'MLB')).toMatchObject({ trust: 50, memory: [] })
+})

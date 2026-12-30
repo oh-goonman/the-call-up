@@ -112,6 +112,7 @@ export const lines = {
     half: '전반기를 돌아보고 앞으로의 계획을 다시 잡아 봤습니다.', hot: '한 달 넘게 좋은 모습이라 생각을 바꿨습니다.',
     cold: '한 달 넘게 힘든 흐름이라 방향을 다시 잡아야겠습니다.', calm: '흐름이 돌아왔으니 계획을 다시 잡아 봅시다.',
     open: '자리 사정이 달라졌습니다. 기회를 잡아 보세요.', crowded: '자리 경쟁이 치열해졌습니다. 이렇게 가겠습니다.',
+    usage: '요즘 나가는 걸 보고 역할을 다시 정했습니다.',
   })[why],
   negotiate: (action: 'accept' | 'counter', t: { salaryK: number; years: number }) =>
     action === 'accept' ? '좋습니다. 그 조건으로 합시다.' : `저희는 ${t.years}년, 연 ${Math.round(t.salaryK / 10)}만 달러를 제안합니다.`,

@@ -17,13 +17,15 @@ import { ensurePen } from './pen'
 import { managerOf, type Era } from './staff'
 import { batRole, heldSlot, orderToday, storedOrder, type SlotCause } from './batting-order'
 import { slotReason } from './slot-reason'
-import { PEN, DECLINED_BENCH_EVERY, GAME_SKILL_CAP, LEVEL_GOALS, MY_TURN, ROTATION_SIZE, TRUST_BONUS_MAX, LINEUP_FORM_WEIGHT, REST, REST_PLAN } from './rules'
+import { DEV_OPS, PEN, DECLINED_BENCH_EVERY, GAME_SKILL_CAP, LEVEL_GOALS, MY_TURN, ROTATION_SIZE, TRUST_BONUS_MAX, LINEUP_FORM_WEIGHT, REST, REST_PLAN } from './rules'
 import { clubKey, type ClubKey, type PenRole, type UsageMod, type World } from './world'
 import { isObj } from '../util'
+import { managerKey } from '../npc/state'
 
 export const REST_FATIGUE = 90
 const FILL_ORDER: FieldPosition[] = ['C', 'SS', 'CF', '2B', '3B', 'RF', 'LF', '1B']
 const BULLPEN_MAX = 9
+const DEV_PEN_MIN = 6   // 연투를 아끼고도 남아야 하는 불펜 투수 수
 /** 리드 중인 후반에 수비가 약한 주전을 바꿀 교체표: 같은 자리를 볼 수 있는 벤치 선수가 수비 능력치로 gap 이상 앞설 때. 한 경기 최대 2명 */
 function defenseTable(lineup: LineupSpot[], bench: Player[], gap: number): { outId: string; inId: string }[] {
   const used = new Set<string>(), out: { outId: string; inId: string; d: number }[] = []
@@ -142,7 +144,7 @@ export const preparedForB2b = (world: World, day: number): boolean => {
 }
 
 /** 오프너를 쓰는 감독 성향의 구단인가(시드로 정해진다) */
-export const openerInclined = (world: World, team: string): boolean => managerOf(world, team).style.pitching === 'analytic' && createRng(hashSeed(world.seed, 'opener', team)).next() < PEN.openerP * 3 // 현대 감독만 오프너를 쓴다(리그 전체 비율은 그대로)
+export const openerInclined = (world: World, team: string, level: Level): boolean => managerOf(world, team, level).style.pitching === 'analytic' && createRng(hashSeed(world.seed, 'opener', team)).next() < PEN.openerP * 3 // 현대 감독만 오프너를 쓴다(리그 전체 비율은 그대로)
 
 /** 이 명단(클럽)의 주간 불펜 보직. 아직 정해지지 않았거나 다른 명단이면 undefined */
 function penRolesOf(world: World, ids: string[]): Record<string, PenRole> | undefined {
@@ -238,7 +240,7 @@ export function buildSideFrom(world: World, ids: string[], teamId: string, day: 
   const level = hit.length ? levelOf(world, hit[0].id) : undefined // 한 편은 같은 레벨이라 한 번만 찾는다
   const bonus = new Map(hit.map(p => [p.id, LINEUP_FORM_WEIGHT * perfBonus(world, p.id, level)
     + (st(p).rehab ? REHAB_START_BONUS : 0) // 재활 경기는 뛰려고 내려온 것이라 먼저 세운다
-    + (p.id !== myId ? 0 : teamId === world.me.teamId ? ((world.npcs[`${teamId}:manager`]?.trust ?? 50) - 50) / 50 * TRUST_BONUS_MAX : 0)])) // npcOf는 없는 감독을 만들어 버려 읽기만 한다
+    + (p.id !== myId ? 0 : teamId === world.me.teamId ? ((world.npcs[managerKey(teamId, world.me.level)]?.trust ?? 50) - 50) / 50 * TRUST_BONUS_MAX : 0)])) // npcOf는 없는 감독을 만들어 버려 읽기만 한다
   const value = (p: Player) => hitterValue(p) + bonus.get(p.id)!
   // 감독은 다 익힌 내 주 포지션을 숙련도로 깎아 보지 않는다(AI 선수는 100에서 시작한다)
   const glove = (p: Player, pos: FieldPosition) =>
@@ -251,6 +253,7 @@ export function buildSideFrom(world: World, ids: string[], teamId: string, day: 
   const left = [...pool]
   const taken = (p: Player) => left.splice(left.indexOf(p), 1)
   const placed: { player: Player; position: LineupSpot['position']; keep?: true }[] = []
+  const devSpots: Player[] = [] // 육성 몫으로 선발에 선 젊은 선수
   // 정규시즌의 클럽 경기면 자리마다 오늘의 목적(팀 성적·육성·상위 준비)을 정해 그에 맞는 선수를 세운다
   const club = clubOf(world, ids), games = club ? (world.standings[club as ClubKey]?.w ?? 0) + (world.standings[club as ClubKey]?.l ?? 0) : 0
   const rehab = (p: Player) => (st(p).rehab ? REHAB_START_BONUS : 0)
@@ -270,6 +273,7 @@ export function buildSideFrom(world: World, ids: string[], teamId: string, day: 
       : aim === 'prep' && able.length ? maxBy(able, x => readiness(world, teamId, x.id) + 0.3 * glove(x, pos) + rehab(x)) : undefined
     const top = able.length ? maxBy(able, now) : undefined
     const p = pos === reps && left.includes(mine!) ? mine! : aimed ?? top ?? maxBy(spare.length ? spare : left, x => x.posSkill?.[pos] ?? 0) // 비상 배치
+    if (aim === 'dev' && developing(p)) devSpots.push(p)
     taken(p); placed.push({ player: p, position: pos, ...(((aimed && aimed !== top) || (pos === reps && p === mine)) && { keep: true }) })   // 내 차례로 세운 자리도 상성 조정·감독 교체에서 빼지 않는다
   }
   const dh = maxBy(left, value); taken(dh); placed.push({ player: dh, position: 'DH' })
@@ -305,21 +309,73 @@ export function buildSideFrom(world: World, ids: string[], teamId: string, day: 
   const roles = penRolesOf(world, ids)
   const openerMan = roles && !forced && rotStarter.id !== myId
     ? fit.find(p => roles[p.id] === 'opener' && !rotation.includes(p) && p.id !== out && st(p).availableFromDay <= day && penStreak(st(p), day) < 2) : undefined
-  const useOpener = openerMan && (ready.length === 0 || (openerInclined(world, teamId) && createRng(hashSeed(world.seed, 'openerday', teamId, day)).next() < PEN.openerDayP))
+  const useOpener = openerMan && (ready.length === 0 || (openerInclined(world, teamId, level ?? 'MLB') && createRng(hashSeed(world.seed, 'openerday', teamId, day)).next() < PEN.openerDayP))
   const starter = useOpener ? openerMan : rotStarter
   const record = standingOf(world, ids), played = record ? record.w + record.l : 0
   const overworked = (p: Player) => played > 0 && (world.stats[p.id]?.g ?? 0) >= played * 0.47 + 3
-  const relief = sortBy(fit.filter(p => !rotation.includes(p) && p !== starter && st(p).availableFromDay <= day && penStreak(st(p), day) < 3 && !overworked(p)),
-    pitcherValue) // 4일 연속과 시즌 80경기 넘는 페이스는 안 낸다
+  const goals = goalsFor(world, club)
+  const rested = fit.filter(p => !rotation.includes(p) && p !== starter && st(p).availableFromDay <= day && penStreak(st(p), day) < 3 && !overworked(p)) // 4일 연속과 시즌 80경기 넘는 페이스는 안 낸다
+  // 마이너의 젊은 불펜은 사흘 연속 던지지 않는다(남는 투수가 넉넉할 때)
+  const spared = goals && level !== 'MLB' ? rested.filter(p => !developing(p) || penStreak(st(p), day) < DEV_OPS.penStreak) : rested
+  const relief = sortBy(spared.length >= DEV_PEN_MIN ? spared : rested, pitcherValue)
   const bullpen = relief.slice(0, BULLPEN_MAX)
   const myPen = relief.find(p => p.id === myId)
   if (myPen && !bullpen.includes(myPen)) bullpen[BULLPEN_MAX - 1] = myPen // 건강한 내 선수는 불펜 정원에서 밀리지 않는다
 
   const plan0 = defaultPlan({ lineupIds: lineup.map(s => s.player.id), benchIds: bench.map(p => p.id), availableRelieverIds: bullpen.map(p => p.id) }, players)
-  const era = managerOf(world, teamId).style.pitching, benchEra = managerOf(world, teamId).style.bench
-  const plan = { ...(roles ? withRoles(plan0, roles, bullpen.map(p => p.id), useOpener ? starter.id : undefined) : plan0), starterPitchLimit: STARTER_LIMIT[era], era, benchEra }
+  const { style } = managerOf(world, teamId, level ?? 'MLB'), era = style.pitching, benchEra = style.bench
+  const made: GamePlan = { ...(roles ? withRoles(plan0, roles, bullpen.map(p => p.id), useOpener ? starter.id : undefined) : plan0), starterPitchLimit: STARTER_LIMIT[era], era, benchEra }
+  const plan = goals ? devPlan(world, made, { goals, key: club!, games, team: teamId, level: level!, lineup, dev: devSpots.filter(p => used.has(p.id)), starter, bullpen }) : made
   plan.pinch = { ...plan.pinch, defenseSubs: plan.pinch.defenseSubs.length ? plan.pinch.defenseSubs : defenseTable(lineup, bench, BENCH[benchEra].defGap) }
   return { teamId, lineup, bench, startingPitcher: starter, bullpen, plan: withPenRole(plan, myId, use.penRole, bullpen.map(p => p.id)) }
+}
+
+/** 그 클럽 경기에 적용하는 레벨 방침. 정규시즌의 클럽 경기가 아니면 null */
+function goalsFor(world: World, club: string | undefined) {
+  return club && world.phase === 'season' && !inMinorPost(world) ? LEVEL_GOALS[club.split(':')[1] as Level] : null
+}
+
+type DevContext = {
+  goals: { team: number; dev: number; prep: number }; key: string; games: number; team: string; level: Level
+  lineup: LineupSpot[]; dev: Player[]; starter: Player; bullpen: Player[]
+}
+/** 감독의 경기 계획에 레벨 방침을 섞는다. 숫자(투구 수, 도루)는 비중대로 평균을 내고, 할지 말지(번트, 교체)는 육성 몫으로 나온 선수를 지킨다 */
+function devPlan(world: World, plan: GamePlan, c: DevContext): GamePlan {
+  const held = c.dev.map(p => p.id)
+  const out: GamePlan = { ...plan, noBunt: held, hold: held }
+  const strength = c.goals.team + c.goals.prep, own = strength * plan.starterPitchLimit + (1 - strength) * DEV_OPS.neutralPitches
+  if (c.level !== 'MLB') out.starterPitchLimit = Math.round(own)
+  if (developing(c.starter)) {
+    const upper = STARTER_LIMIT[managerOf(world, c.team, 'MLB').style.pitching]
+    const pitches = Math.round(c.goals.team * plan.starterPitchLimit + c.goals.dev * DEV_OPS.pitches + c.goals.prep * upper)
+    out.starterPitchLimit = pitches; out.devCap = { id: c.starter.id, pitches }
+    if (c.goals.dev >= 0.5) out.starterRunLimit = plan.starterRunLimit + 1 // 맞아도 조금 더 맡긴다
+  }
+  const fast = c.lineup.map(s => s.player).filter(p => developing(p) && p.bat.speed >= DEV_OPS.speed)
+  const steal = Math.round(plan.stealAggression + c.goals.dev * Math.max(0, DEV_OPS.steal - plan.stealAggression))
+  if (fast.length) out.runnerSteal = Object.fromEntries(fast.map(p => [p.id, steal]))
+  // 마이너의 마무리: 육성 날에는 키우는 투수가, 상위 준비 날에는 올라갈 투수가 맡아 본다
+  if (c.level !== 'MLB') {
+    const aim = aimToday(world, c.key, c.level, 'closer', c.games)
+    const pool = aim === 'dev' ? c.bullpen.filter(developing) : aim === 'prep' ? c.bullpen : []
+    if (pool.length) {
+      const next = maxBy(pool, p => (aim === 'dev' ? outlook(p) : readiness(world, c.team, p.id))).id, was = out.closerId
+      if (next !== was) {
+        const without = (ids: string[]) => ids.filter(id => id !== next)
+        out.closerId = next
+        out.setupIds = (was ? [was, ...without(out.setupIds).filter(id => id !== was)] : without(out.setupIds)).slice(0, 2)
+        out.longReliefIds = without(out.longReliefIds).filter(id => !out.setupIds.includes(id))
+        if (out.roles) out.roles = { ...out.roles, [next]: 'closer', ...(was && { [was]: 'setup' }) }
+      }
+    }
+  }
+  return out
+}
+/** 감독(LLM)의 계획에도 그대로 지키는 육성 방침 */
+function withDevRules(plan: GamePlan, from: GamePlan, starterId: string): GamePlan {
+  const { noBunt, hold, runnerSteal, devCap } = from
+  return { ...plan, ...(noBunt && { noBunt }), ...(hold && { hold }), ...(runnerSteal && { runnerSteal }),
+    ...(devCap && { devCap }), ...(devCap?.id === starterId && { starterPitchLimit: Math.min(plan.starterPitchLimit, devCap.pitches) }) }
 }
 
 /** order가 라인업 선수 id의 순열이면 그 순서로 타순만 바꾼 새 side를, 아니면 null을 돌려준다. */
@@ -428,7 +484,7 @@ export function applyManagerCall(world: World, side: TeamGameSide, day: number, 
   const base: GamePlan = called ? { ...called, ...(kept && { roles: rolesFromPlan(called, kept, roster.availableRelieverIds) }), ...(side.plan.openerId && { openerId: side.plan.openerId }), ...(side.plan.era && { era: side.plan.era }), ...(side.plan.benchEra && { benchEra: side.plan.benchEra }) }
     : kept ? { ...(d => side.plan.benchEra ? { ...d, pinch: { ...d.pinch, defenseSubs: side.plan.pinch.defenseSubs.filter(x => roster.lineupIds.includes(x.outId) && roster.benchIds.includes(x.inId)) } } : d)(defaultPlan(roster, players)), roles: kept, closerId: side.plan.closerId, setupIds: side.plan.setupIds, longReliefIds: side.plan.longReliefIds, ...(side.plan.openerId && { openerId: side.plan.openerId }), ...(side.plan.era && { era: side.plan.era, starterPitchLimit: side.plan.starterPitchLimit, ...(side.plan.benchEra && { benchEra: side.plan.benchEra }) }) }
     : defaultPlan(roster, players)
-  const next = { ...side, lineup, bench, startingPitcher, plan: withPenRole(base, myId, use.penRole, roster.availableRelieverIds) }
+  const next = { ...side, lineup, bench, startingPitcher, plan: withPenRole(withDevRules(base, side.plan, startingPitcher.id), myId, use.penRole, roster.availableRelieverIds) }
   const reordered = reorderLineup(next, call.order)
   if (!reordered) return next
   // 감독(LLM)의 타순이 타자 보직(리드오프·테이블세터·3~5번·6~9번)을 넘나들면 그 타순만 버린다. 보직 안에서 바꾸는 것은 받는다
@@ -476,7 +532,7 @@ export function keepLineup(world: World, now: TeamGameSide, s: SideSnapshot): Te
   const bench = pool.filter(p => !taken.has(p.id)), bullpen = now.bullpen.filter(p => p.id !== startingPitcher.id)
   const roster = { lineupIds: lineup.map(x => x.player.id), benchIds: bench.map(p => p.id), availableRelieverIds: bullpen.map(p => p.id) }
   const players = new Map([...lineup.map(x => x.player), ...bench, ...bullpen].map(p => [p.id, p]))
-  return { ...now, lineup, bench, startingPitcher, bullpen, plan: validatePlan(trimPlan(s.plan, roster), roster) ?? defaultPlan(roster, players) }
+  return { ...now, lineup, bench, startingPitcher, bullpen, plan: validatePlan(trimPlan(s.plan, roster), roster) ?? withDevRules(defaultPlan(roster, players), s.plan, startingPitcher.id) }
 }
 
 export function buildSide(world: World, teamId: string, level: Level, day: number): TeamGameSide {

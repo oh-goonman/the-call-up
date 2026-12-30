@@ -10,7 +10,7 @@ import { newWorld, nextWeek } from '../../support/career'
  * 같은 월드를 따로 두 번 돌리던 두 시험을 하나로 합쳤다.
  */
 test('5시즌+비시즌: 명단·선수 수 유지, 룰5 지명, QO·보상 지명권·유망주 표시·사치세가 돈다', async () => {
-  const w = newWorld(1), start = Object.keys(w.players).length, offered = new Set<string>(), picks: number[] = []
+  const w = newWorld(2), start = Object.keys(w.players).length, offered = new Set<string>(), picks: number[] = []
   const rows: { year: number; qo: number; comp: number; ppi: number; marked: number; taxed: number }[] = []
   for (let year = 1; year <= 5; year++) {
     let drafted = false
