@@ -3,7 +3,7 @@ export { levelStats }
 import { adjustTrust, npcOf } from '../npc/state'
 import { clamp } from '../util'
 import { luckPoints } from './analytics'
-import { frontLens, lensHitter, lensPitcher, managerLens, LENS_LUCK, type Lens } from './lens'
+import { expectedEra, frontLens, lensBatting, lensHitter, lensPitcher, lensValues, managerLens, LENS_LUCK, type Lens } from './lens'
 import { policyMerit } from './policy-effect'
 import { overall } from './overall'
 import { earnedRuns, type GameResult } from '../sim/game'
@@ -114,9 +114,9 @@ export function statAt(w: World, id: string, level = levelOf(w, id)): StatLine |
 }
 
 /** 해당 레벨의 시즌 점수. 시상처럼 다른 레벨을 섞지 않는 용도다. */
-export function seasonScore(w: World, id: string, level = levelOf(w, id), lens?: Lens): number {
+export function seasonScore(w: World, id: string, level = levelOf(w, id)): number {
   const p = w.players[id].position === 'P', s = statAt(w, id, level)
-  return s && sample(p, s) >= minSample(p) ? scored(w, id, s, p, baseOf(w, level), lens) : 0
+  return s && sample(p, s) >= minSample(p) ? scored(w, id, s, p, baseOf(w, level)) : 0
 }
 
 function current(w: World, id: string, to: Level, minors = false, lens?: Lens): Sample {
@@ -371,22 +371,39 @@ export function recentFacts(world: World): { text: string; tone: -1 | 0 | 1 } | 
   return { text: `최근 ${b.pa}타석 타율 ${(b.ab ? b.h / b.ab : 0).toFixed(3).replace(/^0/, '')}(${b.ab}타수 ${b.h}안타)입니다.`, tone }
 }
 
+/** 보는 눈의 지표로 적은 기록과 그 숫자들의 좋고 나쁨 */
+function lensLine(s: StatLine, isP: boolean, base: Baseline, lens: Lens): { text: string; tone: -1 | 0 | 1 } {
+  const v = lensValues(s), p = s.pitch, b = s.bat, dot = (x: number) => x.toFixed(3).replace(/^0/, ''), starter = startedMostly(s)
+  const score = isP ? lensPitcher(lens, s, base, fip(p, base), base.era, starter) : lensBatting(lens, s, base, woba(b))
+  const tone = score >= 0.7 ? 1 : score <= -0.7 ? -1 : 0
+  const text = isP
+    ? lens === 'classic' ? `평균자책점 ${v.era.toFixed(2)}, ${starter ? `${p.w}승, 삼진 ${p.k}개` : `삼진 ${p.k}개, ${p.sv}세이브 ${p.hld}홀드`}`
+      : lens === 'specialist' ? `평균자책점 ${v.era.toFixed(2)}, WHIP ${v.whip.toFixed(2)}, 삼진/볼넷 ${v.kbb.toFixed(2)}`
+      : `FIP ${fip(p, base).toFixed(2)}, xERA ${expectedEra(s).toFixed(2)}, K-BB% ${(v.kbbp * 100).toFixed(1)}%`
+    : lens === 'classic' ? `타율 ${dot(v.avg)}, 홈런 ${b.hr}, 타점 ${b.rbi}`
+      : lens === 'specialist' ? `OPS ${dot(v.ops)}, 출루율 ${dot(v.obp)}, 장타율 ${dot(v.slg)}`
+      : `wRC+ ${Math.round(Math.max(0, ((woba(b) - base.woba) / 1.25 + 0.115) / 0.115 * 100))}, wOBA ${dot(woba(b))}`
+  return { text, tone }
+}
+
 /** 올 시즌 이 레벨의 기록을 한 줄로 */
 export function seasonFacts(world: World, lens?: Lens): { text: string; tone: -1 | 0 | 1 } | null {
   const id = world.me.playerId, isP = world.players[id].position === 'P', sheet = statSheet(world, id)
-  const score = seasonScore(world, id, world.me.level, lens), stat = statAt(world, id, world.me.level)
+  const score = seasonScore(world, id, world.me.level), stat = statAt(world, id, world.me.level)
   if (!sheet.G || !stat || sample(isP, stat) < minSample(isP)) {
     if (!sheet.previous) return null
     const here = stat?.g ? '지금 레벨 ' + stat.g + '경기, ' : ''
     return { text: here + '직전 레벨 ' + sheet.previous, tone: 0 }
   }
   const tone = score >= 0.7 ? 1 : score <= -0.7 ? -1 : 0
+  if (lens) { const line = lensLine(stat, isP, baseOf(world, world.me.level), lens); return { text: `올 시즌 ${sheet.G}경기 ${line.text}입니다.`, tone: line.tone } }
   return { text: isP ? `올 시즌 ${sheet.G}경기 평균자책점 ${sheet.ERA}입니다.` : `올 시즌 ${sheet.G}경기 타율 ${String(sheet.AVG).replace(/^0\./, '.')}, OPS ${String(sheet.OPS).replace(/^0\./, '.')}입니다.`, tone }
 }
 
 /** 한 시즌 기록을 한 줄로(통보 근거용): 타자 "68경기 타율 .251, OPS .671", 투수 "16경기 평균자책점 2.45". 기록이 없으면 null */
-export function lineSummary(s: StatLine | undefined, isP: boolean): { text: string; tone: -1 | 0 | 1 } | null {
+export function lineSummary(s: StatLine | undefined, isP: boolean, lens?: Lens, base: Baseline = DEFAULT_BASE): { text: string; tone: -1 | 0 | 1 } | null {
   if (!s?.g || sample(isP, s) < minSample(isP)) return null
+  if (lens) { const line = lensLine(s, isP, base, lens); return { text: `${s.g}경기 ${line.text}`, tone: line.tone } }
   const score = statScore(s, isP, DEFAULT_BASE), tone = score >= 0.7 ? 1 : score <= -0.7 ? -1 : 0
   if (isP) return { text: `${s.g}경기 평균자책점 ${era(s.pitch).toFixed(2)}`, tone }
   const b = s.bat, avg = b.ab ? b.h / b.ab : 0, ops = b.ab ? (b.h + b.bb + b.hbp) / (b.ab + b.bb + b.hbp + b.sf) + totalBases(b) / b.ab : 0

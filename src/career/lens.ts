@@ -74,6 +74,19 @@ function part(mix: Mix, v: ReturnType<typeof lensValues>, lg: Lg, confidence: (k
   return mix.reduce((sum, [k, w]) => sum + w * confidence(k) * clamp((v[k] - (lg.m?.[k] ?? LENS_DEFAULT[k])) / SD[k], -2.5, 2.5) * (LOWER.has(k) ? -1 : 1), 0)
 }
 
+/** 맞은 타구의 질로 고친 평균자책점(xERA) */
+export function expectedEra(s: StatLine): number {
+  const p = s.pitch, gap = p.bf ? (n(p.xw) - n(p.ww)) / WOBA_MILLI / p.bf : 0 // 양수면 실제보다 더 맞았어야 했다
+  return Math.max(0, lensValues(s).era + gap * 30)
+}
+
+/** 타격 지표만으로 매긴 점수. 타격 성적을 읽어 주는 문장의 좋고 나쁨은 그 숫자들로만 정한다 */
+export function lensBatting(lens: Lens, s: StatLine, lg: Lg, woba: number): number {
+  if (!s.bat.pa) return 0
+  const bat = lens === 'analytic' ? clamp((woba - lg.woba) / 0.04, -2.5, 2.5) : part(BAT[lens], lensValues(s), lg, () => 1)
+  return clamp(bat * HIT_SD_POINTS[lens], -4, 4)
+}
+
 /** 타자 점수(−4~4). woba는 metrics.ts의 식으로 계산해 넘긴다 */
 export function lensHitter(lens: Lens, s: StatLine, lg: Lg, position: Position, woba: number): number {
   const b = s.bat
@@ -103,8 +116,7 @@ export function lensPitcher(lens: Lens, s: StatLine, lg: Lg, fip: number, lgFip:
     total = starter ? 0.5 * era + 0.3 * k + 0.2 * wins : 0.7 * era + 0.3 * k
   } else if (lens === 'specialist') total = 0.4 * era + 0.35 * one('whip') + 0.25 * one('kbb')
   else {
-    const gap = p.bf ? (n(p.xw) - n(p.ww)) / WOBA_MILLI / p.bf : 0 // 양수면 실제보다 더 맞았어야 했다
-    const xera = -z(v.era + gap * 30, lg.m?.era ?? LENS_DEFAULT.era, SD.era)
+    const xera = -z(expectedEra(s), lg.m?.era ?? LENS_DEFAULT.era, SD.era)
     total = 0.4 * -z(fip, lgFip, 0.9) + 0.35 * xera + 0.25 * one('kbbp')
   }
   const ir = n(p.ir)
