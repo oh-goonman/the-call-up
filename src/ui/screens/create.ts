@@ -93,7 +93,7 @@ export function renderCreate(ctx: Ctx): HTMLElement[] {
   const cur = (isP ? i.pitchStyles! : i.batStyles) as Record<'s1' | 's2' | 's3' | 's5', string>
   const axisField = (axis: 's1' | 's2' | 's3' | 's5', label: string) => field(label,
     dropdown(label, choices(styleTable[axis]).map(k => ({ value: k, label: styleTable[axis][k].nameKo, desc: styleTable[axis][k].descKo })), cur[axis], v => {
-      if (axis === 's5') { i.posPoints = i.pitchPoints = i.bonusOn = undefined } // 배분은 구성·스타일이 바뀌면 기본값부터
+      if (axis === 's5') { i.posPoints = i.pitchPoints = undefined } // 배분은 구성·스타일이 바뀌면 기본값부터
       if (isP) { i.pitchStyles = { ...i.pitchStyles!, [axis]: v } as never; if (axis === 's5') i.pitches = undefined } // 구종 구성은 5축이 바뀌면 처음부터(아무것도 고르지 않은 상태)
       else i.batStyles = { ...i.batStyles, [axis]: v } as never
       ctx.refresh()
@@ -112,10 +112,10 @@ export function renderCreate(ctx: Ctx): HTMLElement[] {
   }
   const pitchPicker = () => {
     return [h('h3', {}, '구종'), h('p', {}, `${REPERTOIRE_SIZE[s5][0]}~${REPERTOIRE_SIZE[s5][1]}개 · 패스트볼 계열 하나 이상${MAIN_FAMILY[s5] ? ` · 주무기(${FAMILY_KO[MAIN_FAMILY[s5]!]})` : ''}`),
-      pitchWheel({ picked: picked(), s5, throws: i.throws, prof: pitchValues(), onToggle: t => set({ pitches: picked().includes(t) ? picked().filter(x => x !== t) : [...picked(), t], pitchPoints: undefined, bonusOn: undefined }) }),
+      pitchWheel({ picked: picked(), s5, throws: i.throws, prof: pitchValues(), onToggle: t => set({ pitches: picked().includes(t) ? picked().filter(x => x !== t) : [...picked(), t], pitchPoints: undefined }) }),
       ...(pitchError(i) ? [] : [allocationPanel({ title: '숙련도 배분', plan: pitchPlan(picked(), s5, i.pitchPoints, filled(i).bonusOn),
-        rows: picked().map(t => ({ key: t, label: PITCH_INFO[t].nameKo, value: pitchValues()![t]! })),
-        onPoints: v => set({ pitchPoints: v }), onBonus: k => set({ bonusOn: k }), onReset: () => set({ pitchPoints: undefined, bonusOn: undefined }) })])]
+        rows: picked().map(t => ({ key: t, label: PITCH_INFO[t].nameKo, value: pitchValues()![t]!, ...(t in pitchPlan(picked(), s5).fixed && { note: '고정' }) })),
+        onPoints: v => set({ pitchPoints: v }), onReset: () => set({ pitchPoints: undefined }) })])]
   }
   // 포지션은 야구장 그림에서 모두 고른다: 처음 고른 자리가 주 포지션, 나머지는 추가 포지션(숙련도를 나눈다)
   const chosen = () => (d.posChosen ? myPositions(i.position, i.extraPositions) : [])
@@ -130,11 +130,14 @@ export function renderCreate(ctx: Ctx): HTMLElement[] {
     const plan = posPlan(chosen(), i.batStyles.s5, i.posPoints, filled(i).bonusOn)
     if (!plan.keys.length) return null
     return allocationPanel({ title: '숙련도 배분', plan, main: i.position === 'DH' ? undefined : i.position as FieldPosition,
-      rows: plan.keys.map(k => ({ key: k, label: posKo(k), value: posSkillOf(i.position, plan, k), ...(k !== i.position && farFrom(i.position, k) && { note: '먼 자리: 한 등급 아래' }) })),
-      onPoints: v => set({ posPoints: v }), onBonus: k => set({ bonusOn: k }), onReset: () => set({ posPoints: undefined, bonusOn: undefined }) })
+      rows: plan.keys.map(k => {
+        const far = k !== i.position && farFrom(i.position, k)
+        return { key: k, label: posKo(k), value: posSkillOf(i.position, plan, k), far, note: k === i.position ? '주 포지션' : far ? '먼 자리 · 한 등급 아래' : '추가 포지션' }
+      }),
+      onPoints: v => set({ posPoints: v }), onReset: () => set({ posPoints: undefined }) })
   }
   const positionPicker = () => fieldPicker({ selected: chosen(), skills: posValues() ?? undefined, onChange: next => {
-    i.posPoints = i.bonusOn = undefined
+    i.posPoints = undefined
     const [main, ...rest] = next
     d.posChosen = !!main
     if (!main) return set({ extraPositions: [] })

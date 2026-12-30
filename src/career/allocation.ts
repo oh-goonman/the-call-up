@@ -84,11 +84,11 @@ export function pitchProf(plan: ReturnType<typeof pitchPlan>, pitches: PitchType
   return Object.fromEntries(pitches.map(t => [t, plan.fixed[t] ?? gradeValue(raised(plan, t))]))
 }
 
-/** ＋/－를 누를 수 있는가. main(주 포지션)을 주면 다른 자리는 주 포지션을 넘지 못하고, 추가 포인트까지 상한인 자리는 더 올리지 못한다 */
-export function canStep<K extends string>(plan: Plan<K>, k: K, d: 1 | -1, main?: K): boolean {
-  if (d < 0) return plan.points[k] > plan.min && (k !== main || plan.keys.every(o => o === k || plan.points[o] < plan.points[k]))
+/** 그 자리를 value 포인트로 바꿀 수 있는가. main(주 포지션)을 주면 다른 자리는 주 포지션을 넘지 못하고, 추가 포인트까지 상한을 넘지 못한다 */
+export function canSet<K extends string>(plan: Plan<K>, k: K, value: number, main?: K): boolean {
+  if (value < plan.points[k]) return value >= plan.min && (k !== main || plan.keys.every(o => o === k || plan.points[o] <= value))
   const left = plan.budget - sum(plan.keys.map(x => plan.points[x]))
-  return left > 0 && plan.points[k] + (plan.bonusOn === k ? 1 : 0) < plan.max && (main === undefined || k === main || plan.points[k] < plan.points[main])
+  return value - plan.points[k] <= left && value + (plan.bonusOn === k ? 1 : 0) <= plan.max && (main === undefined || k === main || value <= plan.points[main])
 }
 
 /** 추가 포인트가 실제로 올릴 수 있는 첫 자리(화면의 기본값) */

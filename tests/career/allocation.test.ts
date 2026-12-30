@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { canStep, pitchPlan, pitchProblem, pitchProf, posPlan, posProblem, posSkillOf } from '../../src/career/allocation'
+import { canSet, pitchPlan, pitchProblem, pitchProf, posPlan, posProblem, posSkillOf } from '../../src/career/allocation'
 import { mySkillFor } from '../../src/career/generate'
 
 test('포지션 기본 배분: 예산 5·8·12, 다른 묶음은 한 등급 아래', () => {
@@ -15,9 +15,9 @@ test('포지션 배분 규칙: 남거나 넘치면 안 되고 주 포지션이 �
   expect(at({ SS: 4, '2B': 3 })).not.toBeNull()
 })
 
-test('＋/－: 주 포지션을 넘지 못하고, 추가 포인트까지 상한이면 더 못 올린다', () => {
+test('칸 누르기: 주 포지션을 넘지 못하고, 추가 포인트까지 상한이면 더 못 올린다', () => {
   const plan = posPlan(['SS', '2B', 'LF'], 'balanced', { SS: 4, '2B': 3, LF: 4 }, 'SS')
-  expect([canStep(plan, 'LF', 1, 'SS'), canStep(plan, '2B', 1, 'SS'), canStep(plan, 'SS', -1, 'SS'), canStep(plan, 'SS', 1, 'SS')]).toEqual([false, true, false, false])
+  expect([canSet(plan, 'LF', 5, 'SS'), canSet(plan, '2B', 4, 'SS'), canSet(plan, 'SS', 3, 'SS'), canSet(plan, 'SS', 5, 'SS')]).toEqual([false, true, false, false])
 })
 
 test('스타일 추가 포인트는 붙인 자리 하나만 올린다', () => {
