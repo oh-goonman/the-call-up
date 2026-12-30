@@ -236,6 +236,6 @@ test('보직과 다른 타순에 서면 이유를 적고, 아침 사본에도 �
   addUsage(w, { order: { to: 2, until: absDay(w) + 3 } })
   const side = buildSide(w, w.me.teamId, w.me.level, w.dayIndex)
   const spot = side.lineup.find(s => s.player.id === me)!
-  expect(spot.why).toBe('보직은 하위 타선이지만 오늘은 2번입니다.\n✓ 요청한 타순을 반영')
+  expect(spot.why).toBe('보직은 하위 타선이지만 오늘은 다른 타순입니다.\n✓ 요청한 타순을 반영')
   expect(restoreSide(w, snapshotSide(side))!.lineup.find(s => s.player.id === me)!.why).toBe(spot.why)
 })

@@ -17,5 +17,6 @@ export function slotReason(world: World, teamId: string, held: number, slot: num
     : code === 'vacant' ? [down ? '·' : '✓', `${name} 선수가 빠진 자리를 채움`]
     : code === 'request' ? [down ? '·' : '✓', '요청한 타순을 반영']
     : ['·', '오늘 나오는 선수에 맞춰 타순을 조정']
-  return `보직은 ${orderRole(held + 1)}이지만 오늘은 ${slot + 1}번입니다.\n${check(mark, text)}`
+  // 뒤에 AI 감독·상대 선발 조정이 같은 보직 안에서 순서를 바꿀 수 있어 타순 번호는 적지 않는다
+  return `보직은 ${orderRole(held + 1)}이지만 오늘은 다른 타순입니다.\n${check(mark, text)}`
 }
