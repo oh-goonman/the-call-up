@@ -121,9 +121,13 @@
       .create-split > div > h3:first-child { margin-top: 0 }
       .create-split > div:first-child { min-width: 320px }
       /* 포지션 · 스타일 · 구종을 한 줄에 나란히 */
-      @media (min-width: 900px) { .create-split { display: grid; grid-template-columns: max-content 360px; gap: 32px; align-items: start } }
-      @media (min-width: 1180px) { .create-split.three { grid-template-columns: max-content minmax(0, 360px) minmax(0, 340px) } }
-      @media (min-width: 900px) and (max-width: 1179px) { .create-split.three > div:last-child { grid-column: 1 / -1 } }
+      @media (min-width: 900px) {
+        .create-split { display: grid; grid-template-columns: max-content 360px; grid-template-rows: auto 1fr; gap: 8px 32px; align-items: start }
+        /* 버튼 줄은 왼쪽 열 바로 아래. 옆 열이 길어져도 남는 높이는 아랫줄이 받는다 */
+        .create-split > div:first-child { grid-area: 1 / 1 } .create-split > .create-side { grid-row: 1 / span 2 } .create-split > .row { grid-area: 2 / 1 }
+      }
+      @media (min-width: 1180px) { .create-split.cols3 { grid-template-columns: max-content minmax(0, 360px) minmax(0, 340px) } }
+      @media (min-width: 900px) and (max-width: 1179px) { .create-split.cols3 > .create-prof { grid-area: 3 / 1 / auto / -1; margin-top: 24px } }
       main.intro h3:first-child { margin-top: 0 }
       main.intro section.slot h3 { margin-top: 20px }
       main.intro table td:first-child { width: 160px }

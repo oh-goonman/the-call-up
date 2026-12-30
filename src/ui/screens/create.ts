@@ -190,7 +190,7 @@ export function renderCreate(ctx: Ctx): HTMLElement[] {
         v => set({ league: v as LeagueId })) : null,
       num('age', '나이', i.route ? POSTING_MIN_AGE : 16, 40), num('heightCm', '키(cm)', 150, 220), num('weightKg', '몸무게(kg)', 45, 170),
     ]
-    if (d.step === 1) return [h('div', { className: 'create-split three' }, h('div', {}, ...[
+    if (d.step === 1) return [h('div', { className: 'create-split cols3' }, h('div', {}, ...[
       h('h3', {}, '포지션'),
       positionPicker(),
       select('타석', [['R', '우타'], ['L', '좌타'], ['S', '양타']], i.bats, v => set({ bats: v as 'L' | 'R' | 'S' })),
@@ -199,7 +199,7 @@ export function renderCreate(ctx: Ctx): HTMLElement[] {
       d.posChosen && aimsFor(i.position).length > 1 ? select('육성 지망', aimsFor(i.position).map(g => [g, GOAL_NAME[g]]), i.aim!, v => set({ aim: v as Goal })) : null,
     ]), h('div', { className: 'create-side' }, h('h3', {}, isP ? '투구 스타일' : '타격 스타일'), ...styles),
     // 맨 오른쪽 열은 숙련도: 투수는 구종, 타자는 포지션
-    h('div', { className: 'create-side' }, ...(isP ? pitchPicker() : [positionPanel()])))]
+    h('div', { className: 'create-side create-prof' }, ...(isP ? pitchPicker() : [positionPanel()])), buttons())]
     if (d.step === 2) {
       const p = player()
       return [...entryLines(),
@@ -239,14 +239,19 @@ export function renderCreate(ctx: Ctx): HTMLElement[] {
     if (made) { draft = null; ctx.go('day') } // 처리 중에는 go가 무시된다
   }
 
-  return [introNav(...STEPS.map((label, n) => navStep(`${n + 1}. ${label}`, n === d.step))), ...(guideOpen ? [createGuideBox(d.step, () => { guideOpen = false; ctx.refresh() })] : []),
-    h('main', { className: `intro create${d.step === 1 ? ' wide' : ''}` },
-    d.step === 0 ? h('h3', {}, '기본 정보') : d.step === 2 ? h('h3', {}, '능력치') : null,
-    ...body(),
-    h('div', { className: 'row' },
+  // 2단계에서는 버튼 줄도 격자 안에 둔다: 숙련도 열이 길어져도 왼쪽 열 바로 아래에 있게(index.html)
+  function buttons() {
+    return h('div', { className: 'row' },
       d.step > 0 ? h('button', { onclick: () => go(d.step - 1) }, '이전') : null,
       d.step < STEPS.length - 1 ? h('button', { className: 'primary', onclick: next }, '다음')
         : h('button', { className: 'primary', onclick: start }, '이 선수로 시작'),
       h('button', { onclick: () => { draft = null; ctx.go('start') } }, '취소'),
-      guideOpen ? null : h('button', { onclick: () => { guideOpen = true; ctx.refresh() } }, '안내')))]
+      guideOpen ? null : h('button', { onclick: () => { guideOpen = true; ctx.refresh() } }, '안내'))
+  }
+
+  return [introNav(...STEPS.map((label, n) => navStep(`${n + 1}. ${label}`, n === d.step))), ...(guideOpen ? [createGuideBox(d.step, () => { guideOpen = false; ctx.refresh() })] : []),
+    h('main', { className: `intro create${d.step === 1 ? ' wide' : ''}` },
+    d.step === 0 ? h('h3', {}, '기본 정보') : d.step === 2 ? h('h3', {}, '능력치') : null,
+    ...body(),
+    d.step === 1 ? null : buttons())]
 }
