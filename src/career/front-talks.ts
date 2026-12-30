@@ -3,7 +3,7 @@ import { withChecks } from './checks'
 import { reviewReason } from './notice-reason'
 import { isCool } from './chat'
 import { absDay, benchStreak, roll } from './form'
-import { levelPerfBonus, trend } from './perf'
+import { frontLevel, frontView, trend } from './perf'
 import { applyFront } from './offseason'
 import { serviceYears } from './roster'
 import { TALK } from './rules'
@@ -38,8 +38,8 @@ export function reviewTalk(world: World, when: 'mid' | 'end'): Pending | null {
   // last는 absDay라 올해 것인지는 올해 0일과 견준다
   if (when === 'mid' && (world.dayIndex < TALK.review.day || (last !== undefined && last >= absDay(world, 0)))) return null
   // 중간 평가는 프런트 한마디(opinion.ts)와 같은 기준, 종료 평가는 시즌 전체만 본다
-  const score = levelPerfBonus(world, me.playerId)
-  const { long, spread } = trend(world, me.playerId)
+  const score = frontLevel(world, me.playerId)
+  const { long, spread } = trend(world, me.playerId, undefined, frontView(world, me.playerId))
   const flow = when !== 'end' || spread === undefined ? '' : score > long ? '최근 여러 시즌보다 올해 성적이 좋습니다.' : score < long ? '최근 여러 시즌보다 올해 성적이 낮습니다.' : '최근 여러 시즌과 비슷한 성적입니다.'
   const verdict = score >= 1 ? '기대 이상' : score <= -1 ? '기대 이하' : '기대 수준'
   return { topic: 'front.review', facts: withChecks(joinText(`시즌 ${when === 'mid' ? '중간' : '종료'} 평가: ${verdict}.`, flow), reviewReason(world, when, score)),

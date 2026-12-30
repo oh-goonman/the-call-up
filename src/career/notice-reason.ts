@@ -1,5 +1,5 @@
 import { frontReason, type Fact, type Side } from './front-reason'
-import { lineSummary, recentFacts, seasonFacts } from './perf'
+import { frontView, lineSummary, recentFacts, seasonFacts } from './perf'
 import { OFFSEASON } from './rules'
 import { campOf, majorRival } from './spring'
 import { clubKey, type World } from './world'
@@ -21,7 +21,7 @@ export function allStarReason(world: World): string {
 /** 시즌 평가의 근거(중간은 최근 기록도): 평가 결과가 기대 이상이면 좋은 쪽 사실을, 이하이면 나쁜 쪽 사실을 먼저 말한다 */
 export function reviewReason(world: World, when: 'mid' | 'end', score: number): string {
   const facts: Fact[] = []
-  const recent = when === 'mid' ? recentFacts(world) : null, season = seasonFacts(world)
+  const recent = when === 'mid' ? recentFacts(world) : null, season = seasonFacts(world, frontView(world, world.me.playerId))
   if (recent) facts.push({ key: 'recent', text: recent.text, side: toneSide(recent.tone) })
   if (season) facts.push({ key: 'season', text: season.text, side: toneSide(season.tone) })
   const { w, l } = world.standings[clubKey(world.me.teamId, 'MLB')]

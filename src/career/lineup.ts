@@ -9,7 +9,7 @@ import { defaultPlan, validatePlan, type GamePlan, type PlanRoster } from '../si
 import { ELIGIBLE_SKILL, type FieldPosition, type Player, type Position } from '../sim/types'
 import { GOAL_POS } from './goal'
 import { absDay, clubLog } from './form'
-import { levelOf, evalBonus as perfBonus, merit } from './perf'
+import { levelOf, mgrEval as perfBonus, mgrMerit as merit } from './perf'
 import { activeRole, type Role } from './role'
 import { hitterValue, pitcherValue } from './overall'
 import { ensurePen } from './pen'

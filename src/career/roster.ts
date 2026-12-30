@@ -1,4 +1,4 @@
-import { merit, futureBonus, futureMerit } from './perf'
+import { merit, futureBonus, futureMerit, frontView } from './perf'
 import { minorContractOf } from './minor-contract'
 import { OPTION_ASSIGNMENTS_MAX, OPTION_RECALL_DAYS, youthBonus, DEBUT_BONUS } from './rules'
 import { LEVELS, TEAMS } from '../data/teams'
@@ -73,7 +73,7 @@ export function addToForty(world: World, teamId: string, id: string): string | n
 /** 서비스 연차가 차 마이너행을 거부할 수 있는 선수 */
 export const mayRefuse = (st: PlayerStatus): boolean => serviceYears(st) >= OPTION_CONSENT_SERVICE
 /** 거부하는 선수를 구단이 DFA할 만큼 성적이 나쁜가 */
-export const badlyPlaying = (world: World, id: string): boolean => futureBonus(world, id) <= VETERAN_DFA_PERF
+export const badlyPlaying = (world: World, id: string): boolean => futureBonus(world, id, undefined, frontView(world, id)) <= VETERAN_DFA_PERF
 
 type DemoteCheck = { ok: true } | { ok: false; reason: 'option' | 'clause' | 'rule5' | 'service' }
 

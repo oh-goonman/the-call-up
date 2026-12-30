@@ -40,11 +40,11 @@ const PITCH_CONV = 70
  * 운을 가린 점수 보정(−1~1). 맞은 타구로 본 기대 wOBA와 실제 wOBA의 차이를 점수로 옮기고, 구단의 활용 비중만큼 반영한다.
  * 운이 나빴으면(기대보다 실제가 낮으면) 양수, 운이 좋았으면 음수.
  */
-export function luckPoints(world: World, stat: StatLine, isP: boolean, teamId: string | undefined): number {
-  if (!teamId) return 0
+export function luckPoints(world: World, stat: StatLine, isP: boolean, teamId: string | undefined, trustIn?: number): number {
+  if (!teamId && trustIn === undefined) return 0
   const l = isP ? stat.pitch : stat.bat, n = l.xn ?? 0, base = isP ? stat.pitch.bf : stat.bat.pa
   if (!n || !base) return 0
   const gap = ((isP ? (l.ww ?? 0) - (l.xw ?? 0) : (l.xw ?? 0) - (l.ww ?? 0))) / WOBA_MILLI / base   // 양수 = 운이 나빴다
-  const w = analyticsWeight(world, teamId, isP ? 'pitching' : 'order') * (n / (n + MIN_BIP))
+  const w = (trustIn ?? analyticsWeight(world, teamId!, isP ? 'pitching' : 'order')) * (n / (n + MIN_BIP)) // trustIn: 보는 눈이 정해졌으면 그 성향이 운 보정을 믿는 정도
   return clamp(w * (isP ? PITCH_CONV : HIT_CONV) * gap, -1, 1)
 }

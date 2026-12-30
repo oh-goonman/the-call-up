@@ -6,6 +6,7 @@ import { contextOf, raceOf } from './front-context'
 import { dealEvents, LOYALTY_BONUS, leanEvent, leaningsOf, payScore, rivalScore } from './leanings'
 import { teamStrength } from './offers'
 import { futureMerit as merit, merit as moveMerit } from './perf'
+import { frontLens } from './lens'
 import { createRng, hashSeed } from '../sim/rng'
 import { TEAMS } from '../data/teams'
 import { replaceable, signFreeAgent } from './freeagents'
@@ -101,7 +102,8 @@ export function runFreeAgency(world: World, o: { final?: boolean } = {}): { sign
       const sg = signOf(world, t)
       if ((count[t] ?? 0) >= sg.perWeek) continue
       const w = replaceable(world, t, world.players[f].position, 'MLB')
-      if (!w || ov(f) + sg.age * (30 - world.players[f].age) / 10 < ov(w) + FA_SIGN_MARGIN + sg.margin + contextOf(world, t).margin + boostMargin(world, t, world.players[f].position)) continue
+      const view = frontLens(world, t)
+      if (!w || merit(world, f, 'MLB', view) + sg.age * (30 - world.players[f].age) / 10 < merit(world, w, 'MLB', view) + FA_SIGN_MARGIN + sg.margin + contextOf(world, t).margin + boostMargin(world, t, world.players[f].position)) continue
       const u = createRng(hashSeed(world.seed, 'ask', f, t, world.year)).next() * 2 - 1
       const qoFrom = world.status[f].qoFrom
       const ask = Math.max(MIN_SALARY_K, Math.round(mv.get(f)! * (1 + FA_ASK_SPREAD * u) * (qoFrom && qoFrom !== t ? QO_SIGN_DISCOUNT : 1)))
@@ -109,7 +111,7 @@ export function runFreeAgency(world: World, o: { final?: boolean } = {}): { sign
       if (payrollRoom(world, t) + payrollShare(world, t, w) < ask) continue   // 내보낼 선수가 총액에서 실제로 빠지는 몫만 더한다(일부를 상대 구단이 내는 연봉은 전액이 아니다)
       const years = 1 + Math.floor(createRng(hashSeed(world.seed, 'years', f, t, world.year)).next() * 5)
       const score = payScore(lean.pay, ask / mv.get(f)!, years) + (t === from ? LOYALTY_BONUS[lean.loyalty] : 0)
-        + rivalScore(lean.rival, strength01.get(t)!, raceOf(world, t) === 'contend', ov(f) - ov(w))
+        + rivalScore(lean.rival, strength01.get(t)!, raceOf(world, t) === 'contend', merit(world, f, 'MLB', view) - merit(world, w, 'MLB', view))
       if (!best || score > best.score) best = { t, ask, years, score }
     }
     if (best) {
@@ -129,7 +131,9 @@ export function runFreeAgency(world: World, o: { final?: boolean } = {}): { sign
   for (const f of best) {
     for (let k = 0; k < teamIds.length; k++) {
       const t = teamIds[(cur + k) % teamIds.length], w = replaceable(world, t, world.players[f].position)
-      if (!w || ov(f) <= ov(w)) continue
+      if (!w) continue
+      const view = frontLens(world, t)
+      if (merit(world, f, 'MLB', view) <= merit(world, w, 'MLB', view)) continue
       signFreeAgent(world, t, f, null); out.absorbed.push(f); cur = (cur + k + 1) % teamIds.length
       break
     }

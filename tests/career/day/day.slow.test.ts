@@ -94,7 +94,9 @@ test('더블헤더: playFirst는 내 2차전 앞에서 멈추고, 저장했다 �
     expect(rest.myGame2).toEqual(whole.myGame2)
     // 저장 왕복은 상태 표기를 다듬으므로 한 번에 치른 쪽도 왕복해 견준다
     const same = fromJson(toJson(a)); if (!same.ok) throw new Error('load')
-    const pick = (w: World) => JSON.stringify([w.stats, w.standings, w.status, w.clubs, w.makeups, w.rngState, w.me])
+    // 키 순서는 보지 않는다: 저장 뒤에 처음 생기는 항목(등번호 안내·내 기록)은 만들어진 차례만 다르다
+    const sorted = (_: string, v: unknown) => v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([x], [y]) => (x < y ? -1 : 1))) : v
+    const pick = (w: World) => JSON.stringify([w.stats, w.standings, w.status, w.clubs, w.makeups, w.rngState]) + JSON.stringify(w.me, sorted)
     expect(pick(c)).toBe(pick(same.world))
   }
 })

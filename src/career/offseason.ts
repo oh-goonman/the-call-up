@@ -12,7 +12,7 @@ import { createRng, hashSeed } from '../sim/rng'
 import { agentPerks, promoteAgent } from './agents'
 import { popularityProtect, popularityTradeShield } from './popularity'
 import { defaultChoice, offerMinorOptout } from './choices'
-import { capPraise, levelPerfBonus, moveBonus, merit, recentFacts, seasonFacts } from './perf'
+import { capPraise, frontLevel, frontView, moveBonus, merit, recentFacts, seasonFacts } from './perf'
 import { LEVELS, NATIONALITY_KO, teamDisplayName, TEAMS, type Level, type Nationality } from '../data/teams'
 import type { Player } from '../sim/types'
 import { noteFront, adjustTrust, remember } from '../npc/state'
@@ -145,7 +145,7 @@ export function idle(world: World): boolean {
 /** 구단이 먼저 내보낼 까닭: 부진, 벤치, 5할이 안 되는 팀의 계약 마지막 해 */
 function tradeReason(world: World): boolean {
   const { w, l } = world.standings[clubKey(world.me.teamId, 'MLB')]
-  return levelPerfBonus(world, world.me.playerId) <= -1 || idle(world)
+  return frontLevel(world, world.me.playerId) <= -1 || idle(world)
     || (w + l >= TALK.trade.games && w / (w + l) < 0.5 && world.status[world.me.playerId].contract?.yearsLeft === 1)
 }
 
@@ -165,7 +165,7 @@ export function frontTradeAllowed(world: World): boolean {
 function frontFacts(world: World, move: FrontMove): Fact[] {
   const me = world.me, st = world.status[me.playerId], i = LEVELS.indexOf(me.level), out: Fact[] = []
   const tone = (t: number): Side => (t > 0 ? 'up' : t < 0 ? 'down' : 'both')   // 평범한 기록은 어느 쪽 결정에도 그대로 말한다
-  const recent = recentFacts(world), season = seasonFacts(world)
+  const recent = recentFacts(world), season = seasonFacts(world, frontView(world, me.playerId))
   if (recent) out.push({ key: 'recent', text: recent.text, side: tone(recent.tone) })
   if (season) out.push({ key: 'season', text: season.text, side: tone(season.tone) })
   if (idle(world)) out.push({ key: 'bench', text: '최근 경기 대부분 결장', side: 'down' })

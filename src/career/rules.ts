@@ -232,7 +232,7 @@ export const IDLE_DEMOTE = { hitter: { games: 10, most: 1 }, pitcher: { games: 1
 /** 시즌 중 내 선수 평가에 섞는 최근 성적: 비중과, 최근으로 보는 타석(타자)·아웃(투수) */
 export const EVAL_RECENT = { weight: 0.25, pa: 40, outs: 30 }
 /** 선발 선택에서는 성적 보정(±4)을 이 비율만 반영한다. 크게 두면 잠깐의 부진으로 주전이 밀려난다 */
-export const LINEUP_FORM_WEIGHT = 0.5
+export const LINEUP_FORM_WEIGHT = 1
 export const MOVE_MIN_GAMES = { hitter: 20, pitcher: 5 }   // 지금 레벨에서 이만큼 뛰어야 승격·강등한다
 export const UNPLAYED_TRADE_P = 0.1          // 그만큼 뛰기 전에 구단이 트레이드를 골랐을 때 실제로 하는 확률
 export const SAME_YEAR_TRADE_P = 0.05        // 팀에 온 해에 그렇게 할 확률

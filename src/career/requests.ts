@@ -8,7 +8,7 @@ import { addUsage, nextGameDay, rotationOf } from './lineup'
 import { addRisk, delayReturn, hurt, rushReturn } from './medical'
 import { findTalk, openTalk } from './negotiation'
 import { fromRole } from './news'
-import { levelPerfBonus, merit } from './perf'
+import { frontLevel, mgrLevel as levelPerfBonus, mgrMerit as merit } from './perf'
 import { marketValue, payrollRoom, salaryOf } from './market'
 import { serviceYears } from './roster'
 import { ARB_MIN_SERVICE, ASK, TALK } from './rules'
@@ -257,7 +257,7 @@ const DEFS: Record<RequestId, Def> = {
       return null
     },
     decide(w) {
-      const t = T(w, 'front'), perf = levelPerfBonus(w, w.me.playerId)
+      const t = T(w, 'front'), perf = frontLevel(w, w.me.playerId)
       // 연장은 몸값이 오르는 계약이라 그만큼의 예산 여유를 본다. 나이가 많으면 덜 내민다
       const short = payrollRoom(w, w.me.teamId) < Math.max(0, marketValue(w, w.me.playerId) - salaryOf(w, w.me.playerId))
       const over = Math.max(0, me(w).age - 32)

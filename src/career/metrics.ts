@@ -1,11 +1,12 @@
 import { earnedRuns, type BattingLine, type FieldLine, type PitchingLine } from '../sim/game'
 import { levelStats } from './level-stats'
 import { LEVELS, type Level } from '../data/teams'
-import { type StatLine, type World } from './world'
+import { addBatting, addFld, addPitching, emptyStat, type StatLine, type World } from './world'
+import { LENS_DEFAULT, lensValues, type LensKey } from './lens'
 import { clamp, rate3 } from '../util'
 
 /** 성적에서 계산하는 지표와 평가 점수(−4~4). 레벨 평균과 견준다. */
-export type Baseline = { woba: number; era: number; fipc: number; err?: number; oae?: number }   // err: 수비 기회당 실책, oae: 수비 기회당 기대 대비 아웃(둘 다 예전 저장에는 없다)
+export type Baseline = { woba: number; era: number; fipc: number; err?: number; oae?: number; m?: Partial<Record<LensKey, number>> }   // err: 수비 기회당 실책, oae: 수비 기회당 기대 대비 아웃(둘 다 예전 저장에는 없다)
 export const DEFAULT_BASE = { woba: 0.318, era: 4.3, fipc: 3.15, err: 0.03, oae: 0 }
 /** 이만큼 쌓이기 전에는 기본값과 섞는다(타석, 아웃) */
 const FULL_PA = 20000, FULL_OUTS = 15000, FULL_CHANCES = 10000
@@ -76,7 +77,10 @@ export function levelBaselines(world: World): Record<Level, Baseline> {
   for (const id in world.stats) for (const r of levelStats(world, id, seats[id])) rows.get(r.level)!.push(r.stat)
   for (const level of LEVELS) {
     let num = 0, den = 0, outs = 0, runs = 0, core = 0, errors = 0, chances = 0, oae = 0, opp = 0
+    const all = emptyStat()
     for (const s of rows.get(level)!) {
+      all.g += s.pitch.outs ? 0 : s.g; all.gs += s.gs; all.field += s.field; addBatting(all.bat, s.bat); addPitching(all.pitch, s.pitch)
+      if (s.fld) addFld(all, s.fld)
       const b = s.bat, p = s.pitch
       num += 0.69 * b.bb + 0.72 * b.hbp + 0.89 * singles(b) + 1.27 * b.d + 1.62 * b.t + 2.1 * b.hr
       den += obpDen(b)
@@ -87,7 +91,9 @@ export function levelBaselines(world: World): Record<Level, Baseline> {
     const wb = Math.min(1, den / FULL_PA), wp = Math.min(1, outs / FULL_OUTS)
     const mix = (value: number, fallback: number, w: number) => (w ? value * w + fallback * (1 - w) : fallback)
     const lgEra = div(runs * 27, outs)
-    out[level] = { woba: mix(div(num, den), DEFAULT_BASE.woba, wb), era: mix(lgEra, DEFAULT_BASE.era, wp), fipc: mix(lgEra - div(core, outs / 3), DEFAULT_BASE.fipc, wp),
+    const lgv = lensValues(all), full = Math.min(1, den / FULL_PA, outs / FULL_OUTS)
+    const m = Object.fromEntries((Object.keys(LENS_DEFAULT) as LensKey[]).map(k => [k, mix(lgv[k], LENS_DEFAULT[k], full)]))
+    out[level] = { m, woba: mix(div(num, den), DEFAULT_BASE.woba, wb), era: mix(lgEra, DEFAULT_BASE.era, wp), fipc: mix(lgEra - div(core, outs / 3), DEFAULT_BASE.fipc, wp),
       err: mix(div(errors, chances), DEFAULT_BASE.err, Math.min(1, chances / FULL_CHANCES)), oae: mix(div(oae, opp), DEFAULT_BASE.oae, Math.min(1, opp / FULL_CHANCES)) }
   }
   return out

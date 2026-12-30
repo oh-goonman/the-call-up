@@ -1,4 +1,5 @@
-import { futureMerit as merit } from './perf'
+import { futureMerit } from './perf'
+import { frontLens } from './lens'
 import { teamDisplayName } from '../data/teams'
 import { retarget } from './my-contract'
 import { CLAIM_MARGIN, DFA_DAYS, DFA_TRADE_CHANCE, OUTRIGHT_REFUSE_SERVICE } from './rules'
@@ -36,6 +37,7 @@ export function claimants(world: World, w: Waiver, teams = Object.keys(world.for
       return id !== world.me.playerId && !wait.has(id) && world.status[id].il === null && !world.status[id].rule5 && (p.position === 'P' ? q.position === 'P' : q.position === p.position)
     })
     if (!cands.length) continue
+    const view = frontLens(world, t), merit = (w: World, id: string) => futureMerit(w, id, undefined, view) // 청구를 판단하는 구단의 눈
     const low = cands.reduce((a, b) => (merit(world, b) < merit(world, a) || (merit(world, b) === merit(world, a) && b < a) ? b : a))
     if (merit(world, w.id) >= merit(world, low) + CLAIM_MARGIN) return { claimant: t, swapOut: low }
   }

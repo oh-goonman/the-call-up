@@ -2,7 +2,7 @@ import type { Level } from '../data/teams'
 import { canPlayAt, effectiveFielding } from '../sim/game'
 import type { FieldPosition, Player } from '../sim/types'
 import { hitterValue } from './overall'
-import { evalBonus as perfBonus, recentBonus } from './perf'
+import { mgrEval as perfBonus, recentBonus } from './perf'
 import { absDay, persona } from './form'
 import { createRng, hashSeed } from '../sim/rng'
 import { LINEUP_FORM_WEIGHT, PEN } from './rules'
@@ -16,7 +16,7 @@ import { stintLog } from './form'
  * 타순 칸이 곧 타자 보직이다(리드오프·테이블세터·클린업트리오·하위 타선). 불펜 보직처럼 PEN.days마다 모든 클럽의 보직을 다시 정해 world.order에 저장하고,
  * 그날 나오는 선수는 자기 칸에 선다. 깊은 부진·부상 복귀·연패에 따른 조정은 그날 타순만 바꾸고 보직은 그대로다.
  */
-export const GUT = 3                // 감독마다 선수에게 갖는 호불호의 크기(점수)
+export const GUT = 2                // 감독마다 선수에게 갖는 호불호의 크기(점수)
 const SLUMP_MIN = 2.5, SLUMP_SPAN = 2 // 타격감이 이만큼 나빠야(−5~5) 감독이 주중에 타순을 바꾼다: 인내심이 낮을수록 빨리 바꾼다
 const SLOTS = 9
 export type BatRole = 'leadoff' | 'table' | 'core' | 'lower'

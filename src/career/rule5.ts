@@ -1,4 +1,5 @@
 import { futureMerit as merit } from './perf'
+import { frontLens } from './lens'
 import { minorContractOf } from './minor-contract'
 import { aflBonus } from './afl'
 import { LEVELS, TEAMS, teamDisplayName } from '../data/teams'
@@ -41,12 +42,12 @@ export function protectProspects(world: World): void {
 export function runRule5(world: World): { id: string; from: string; to: string }[] {
   const picks: { id: string; from: string; to: string }[] = []
   const me = world.me, wait = new Set(world.waivers.map(w => w.id))
-  const ov = (id: string) => merit(world, id, 'MLB')
   // 내 선택(마이너 FA 등)을 기다리는 동안에는 나를 지명하지 않는다
   const pool = candidates(world, Object.values(world.clubs).flat()).filter(id => !(id === me.playerId && me.choice))
   for (const to of world.draftOrder) {
+    const view = frontLens(world, to), ov = (id: string) => merit(world, id, 'MLB', view) // 지명하는 구단의 눈
     const mlb = world.clubs[clubKey(to, 'MLB')], aaa = world.clubs[clubKey(to, 'AAA')]
-    for (const id of pool) {
+    for (const id of [...pool].sort((a, b) => ov(b) - ov(a) || (a < b ? -1 : 1))) {
       const from = clubOf(world, id).split(':')[0]
       if (from === to) continue
       const pos = world.players[id].position
@@ -84,12 +85,12 @@ export function runRule5(world: World): { id: string; from: string; to: string }
 function claimRule5(world: World, id: string): boolean {
   const from = world.status[id].rule5!.from, to = clubOf(world, id).split(':')[0], me = world.me
   const pos = world.players[id].position, wait = new Set(world.waivers.map(w => w.id))
-  const ov = (x: string) => merit(world, x, 'MLB')
   const mlb = world.clubs[clubKey(to, 'MLB')], aaa = world.clubs[clubKey(to, 'AAA')]
   const up = bestMinor(world, to, pos === 'P', pos, true)
   if (!mlb.includes(id) || !up) return false
   const teams = TEAMS.map(t => t.id).filter(t => t !== from && t !== to).sort((a, b) => mlbPct(world, a) - mlbPct(world, b) || byId(a, b))
   for (const t of teams) {
+    const view = frontLens(world, t), ov = (x: string) => merit(world, x, 'MLB', view)
     const lowest = (club: string[], ok: (x: string) => boolean) => club.filter(x => world.players[x].position === pos && x !== me.playerId && world.status[x].il === null && ok(x))
       .sort((a, b) => ov(a) - ov(b) || byId(a, b))[0]
     const theirs = world.clubs[clubKey(t, 'MLB')], farm = world.clubs[clubKey(t, 'AAA')]

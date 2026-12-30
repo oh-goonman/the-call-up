@@ -1,4 +1,5 @@
 import { futureMerit as merit } from './perf'
+import { frontLens } from './lens'
 import { createRng, hashSeed } from '../sim/rng'
 import { teamDisplayName } from '../data/teams'
 import { adjustTrust, npcOf } from '../npc/state'
@@ -24,7 +25,8 @@ export function teamCap(world: World, teamId: string, kind: Talk['kind']): Terms
   if (kind === 'arbitration') return { salaryK: Math.max(MIN_SALARY_K, Math.round(arbFair(world) * ARB_CAP_RATIO)), years: 1 }
   const id = world.me.playerId, me = world.players[id]
   const w = replaceable(world, teamId, me.position, 'MLB')
-  const gap = w === null ? null : merit(world, id) - merit(world, w)
+  const view = frontLens(world, teamId) // 협상하는 구단의 눈
+  const gap = w === null ? null : merit(world, id, undefined, view) - merit(world, w, undefined, view)
   if (kind === 'fa' && (gap === null || gap < -FA_SIGN_MARGIN)) return null
   const need = gap !== null && gap >= FA_SIGN_MARGIN ? NEG_NEED_BONUS : 0
   const trust = npcOf(world, 'front', teamId).trust

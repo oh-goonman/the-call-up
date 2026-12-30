@@ -1,7 +1,7 @@
 import { ensureOrder } from './batting-order'
 import type { PitchRating, Player } from '../sim/types'
 import { openerInclined, rotationOf } from './lineup'
-import { perfBonus, statAt } from './perf'
+import { mgrPerf as perfBonus, statAt } from './perf'
 import { earnedRuns } from '../sim/game'
 import { PEN, ROTATION_SIZE } from './rules'
 import { absDay } from './form'

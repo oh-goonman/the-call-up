@@ -13,7 +13,7 @@ import { canStretch, chooseGoal, GOAL_NAME, judgeAim, nextGoal, specialty, toolG
 import { setGoal } from './positions'
 import { rotationOf } from './lineup'
 import { overall } from './overall'
-import { levelPerfBonus, merit, evalBonus, futureBonus, perfBonus, statAt } from './perf'
+import { mgrLevel as levelPerfBonus, mgrMerit as merit, mgrEval as evalBonus, mgrFuture as futureBonus, mgrPerf as perfBonus, statAt } from './perf'
 import { activeRole, type Plan, type Role, type RoleState, type Why } from './role'
 import { BACKUP_GAP, MID_REVIEW, POSITION_KO } from './rules'
 import { weakestRatings } from './training'

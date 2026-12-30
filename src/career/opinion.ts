@@ -1,7 +1,7 @@
 import { coachFlavor } from './coach-voice'
 import { npcOf, type NpcRole } from '../npc/state'
 import { absDay, benchStreak, clubLog } from './form'
-import { evalBonus } from './perf'
+import { evalBonus, frontView } from './perf'
 import { RATING_KO } from './decisions'
 import { POSITION_KO, TALK } from './rules'
 import { optionsLeft } from './roster'
@@ -91,7 +91,7 @@ function outlook(world: World): string {
   if (me.talks.some(t => t.state === 'open' || t.state === 'final')) return '지금 협상 중이니 말을 아끼겠습니다.'
   if (st.contract && !st.contract.minor && st.contract.yearsLeft === 1) return '계약 마지막 해입니다. 올해를 지켜보고 판단하겠습니다.'
   if (world.forty[me.teamId].includes(me.playerId) && optionsLeft(st) <= 1) return '옵션이 얼마 남지 않아 곧 자리를 정해야 합니다.'
-  const score = evalBonus(world)
+  const score = evalBonus(world, world.me.playerId, undefined, frontView(world, world.me.playerId))
   if (score >= 2) return me.level === 'MLB' ? '성적은 몸값 이상을 해 주고 있습니다.' : '성적만 보면 위 레벨에서도 통할 수 있다고 봅니다.'
   if (score >= 1) return '올 시즌 성적은 기대 이상입니다.'
   if (score <= -2) return '지금 성적이 이어지면 자리를 장담하기 어렵습니다.'
