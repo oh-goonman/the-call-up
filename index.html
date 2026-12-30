@@ -531,6 +531,9 @@
       .field-pick .spot.low small { color: var(--red-ink) }
       .field-pick .spot[aria-disabled="true"] { opacity: .45; cursor: not-allowed }
       .field-head { text-align: center; min-height: 1.6em } .field-head b { font-size: 15px }
+      .alloc-row { display: flex; align-items: center; gap: 8px; margin: 4px 0 } .alloc-row span { min-width: 5em } .alloc-row b { min-width: 3em; text-align: center }
+      .alloc-row button { min-height: 0; padding: 2px 10px; margin: 0 } .alloc-row button[aria-pressed="true"] { border-color: var(--team); background: var(--blue-50) }
+      .grade { display: inline-flex; align-items: center; gap: 6px } .grade progress { width: 40px; height: 6px }
       .field-pick .spot.dh { border-style: dashed }
       .field-pick .spot:focus-visible { outline: 3px solid var(--blue-500); outline-offset: 2px }
       .wheel-picked { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; margin-top: 8px }

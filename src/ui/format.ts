@@ -5,6 +5,7 @@ import { keyStats } from './records'
 import { shownNumber } from '../career/numbers'
 import { minorContractOf } from '../career/minor-contract'
 import { trainableFamilies, trainablePositions } from '../career/training'
+import { gradeName } from '../sim/grade'
 import { FAMILY_KO, PITCH_INFO, repertoireOf, type PitchFamily, type PitchType } from '../sim/repertoire'
 import { PLAN_NAME, ROLE_NAME, type Plan, type Role } from '../career/role'
 import { GOAL_NAME, type Goal } from '../career/goal'
@@ -97,13 +98,13 @@ export const pitchFamilyOptions = (p: Player): [string, string][] => {
   const r = repertoireOf(p)
   return trainableFamilies(p).map((f): [string, string] => {
     const v = (Object.keys(r) as PitchType[]).filter(t => PITCH_INFO[t].family === f).map(t => r[t]!)
-    return [f, `${FAMILY_KO[f]} (숙련 ${Math.floor(v.reduce((a, b) => a + b, 0) / v.length)})`]
+    return [f, `${FAMILY_KO[f]} (${gradeName(v.reduce((a, b) => a + b, 0) / v.length)})`]
   })
 }
 
 /** 수비 훈련 포지션 선택지. 투수처럼 수비 숙련도가 없으면 빈 목록. */
 export const fieldingOptions = (p: Player, practice: FieldPosition[]): [string, string][] =>
-  p.posSkill ? trainablePositions(p, practice).map((x): [string, string] => [x, `${POSITION_KO[x]} (숙련 ${Math.floor(p.posSkill![x])})`]) : []
+  p.posSkill ? trainablePositions(p, practice).map((x): [string, string] => [x, `${POSITION_KO[x]} (${gradeName(p.posSkill![x])})`]) : []
 
 export const ratingLabel = (r: Rating): string => RATING_KO[r]
 

@@ -1,3 +1,4 @@
+import { gradeName } from '../sim/grade'
 import { rate3 } from '../util'
 import { check, withChecks } from './checks'
 import { npcOf } from '../npc/state'
@@ -201,8 +202,8 @@ function positionTalk(world: World): Pending | null {
     const skill = posSkill[pos]
     // 끝난 뒤 대답하면 mark도 70 이상이 되어 다시 걸리지 않는다
     const moved = practice.includes(pos) ? skill - mark >= TALK.positionGain : skill >= ELIGIBLE_SKILL && mark < ELIGIBLE_SKILL
-    const from = Math.floor(mark), to = Math.floor(skill) // 화면에는 수비 훈련 목록처럼 정수로
-    if (moved) return { topic: 'coach.position', facts: `${POSITION_KO[pos]} 숙련도가 ${from}에서 ${to}${[0, 3, 6].includes(to % 10) ? '으로' : '로'} 올랐습니다.`, ctx: { pos },
+    const from = gradeName(mark), to = gradeName(skill) // 화면에는 등급으로
+    if (moved) return { topic: 'coach.position', facts: from === to ? `${POSITION_KO[pos]} 숙련도가 ${to} 등급 안에서 올랐습니다.` : `${POSITION_KO[pos]} 숙련도가 ${from}에서 ${to}으로 올랐습니다.`, ctx: { pos },
       sev: (skill - mark - TALK.positionGain) / TALK.positionGain }
   }
   return null

@@ -9,7 +9,10 @@ import { entryOffers, type Offer } from '../../career/offers'
 import { competitionLine } from '../competition-line'
 import { radarChart } from '../radar'
 import { MENTAL_STYLES } from '../../career/style'
-import { createMyPlayer, FIELD_POSITIONS, type MyPlayerInput } from '../../career/generate'
+import { createMyPlayer, FIELD_POSITIONS, myPositions, type MyPlayerInput } from '../../career/generate'
+import { defaultBonus, farFrom, pitchPlan, pitchProblem, pitchProf, posPlan, posProblem, posSkillOf } from '../../career/allocation'
+import { gradeName } from '../../sim/grade'
+import { allocationPanel } from '../allocation-panel'
 import { fieldPicker } from '../field-picker'
 import { MINOR_FA_SEASONS, POSITION_KO, POSTING_MEAN, POSTING_MIN_AGE, posKo } from '../../career/rules'
 import { myRng, startLevel, type CareerStyle } from '../../career/world'
@@ -36,6 +39,21 @@ export function pitchError(input: MyPlayerInput): string | null {
   if (input.position !== 'P') return null
   const s5 = (input.pitchStyles?.s5 ?? 'fastball') as keyof typeof DEFAULT_PITCHES
   return repertoireProblem(input.pitches ?? [], s5)
+}
+
+/** 배분판에서 손대지 않은 스타일 추가 포인트를 기본 자리에 붙인 입력 */
+export function filled(input: MyPlayerInput): MyPlayerInput {
+  if (input.bonusOn) return input
+  const bonusOn = input.position === 'P'
+    ? defaultBonus(pitchPlan(input.pitches ?? [], input.pitchStyles?.s5 ?? 'fastball', input.pitchPoints))
+    : defaultBonus(posPlan(myPositions(input.position, input.extraPositions), input.batStyles.s5, input.posPoints))
+  return { ...input, bonusOn }
+}
+/** 배분이 덜 됐거나 규칙에 어긋나면 이유 */
+export function allocationError(input: MyPlayerInput): string | null {
+  if (input.position === 'P') return pitchProblem(pitchPlan(input.pitches ?? [], input.pitchStyles?.s5 ?? 'fastball', input.pitchPoints))
+  const positions = myPositions(input.position, input.extraPositions)
+  return posProblem(positions, posPlan(positions, input.batStyles.s5, input.posPoints))
 }
 
 /** 첫 단계에서 다음으로 넘어가지 못하는 이유. 규칙은 createMyPlayer의 것을 그대로 쓴다. */
@@ -75,6 +93,7 @@ export function renderCreate(ctx: Ctx): HTMLElement[] {
   const cur = (isP ? i.pitchStyles! : i.batStyles) as Record<'s1' | 's2' | 's3' | 's5', string>
   const axisField = (axis: 's1' | 's2' | 's3' | 's5', label: string) => field(label,
     dropdown(label, choices(styleTable[axis]).map(k => ({ value: k, label: styleTable[axis][k].nameKo, desc: styleTable[axis][k].descKo })), cur[axis], v => {
+      if (axis === 's5') { i.posPoints = i.pitchPoints = i.bonusOn = undefined } // 배분은 구성·스타일이 바뀌면 기본값부터
       if (isP) { i.pitchStyles = { ...i.pitchStyles!, [axis]: v } as never; if (axis === 's5') i.pitches = undefined } // 구종 구성은 5축이 바뀌면 처음부터(아무것도 고르지 않은 상태)
       else i.batStyles = { ...i.batStyles, [axis]: v } as never
       ctx.refresh()
@@ -86,19 +105,43 @@ export function renderCreate(ctx: Ctx): HTMLElement[] {
 
   const s5 = (i.pitchStyles?.s5 ?? 'fastball') as keyof typeof DEFAULT_PITCHES
   const picked = (): PitchType[] => i.pitches ?? []   // 처음에는 아무것도 고르지 않은 상태
+  /** 지금 배분대로의 구종 숙련도. 구성이 규칙에 맞기 전에는 없다 */
+  const pitchValues = () => {
+    if (pitchError(i)) return null
+    return pitchProf(pitchPlan(picked(), s5, i.pitchPoints, filled(i).bonusOn), picked())
+  }
   const pitchPicker = () => {
     return [h('h3', {}, '구종'), h('p', {}, `${REPERTOIRE_SIZE[s5][0]}~${REPERTOIRE_SIZE[s5][1]}개 · 패스트볼 계열 하나 이상${MAIN_FAMILY[s5] ? ` · 주무기(${FAMILY_KO[MAIN_FAMILY[s5]!]})` : ''}`),
-      pitchWheel({ picked: picked(), s5, throws: i.throws, onToggle: t => set({ pitches: picked().includes(t) ? picked().filter(x => x !== t) : [...picked(), t] }) })]
+      pitchWheel({ picked: picked(), s5, throws: i.throws, prof: pitchValues(), onToggle: t => set({ pitches: picked().includes(t) ? picked().filter(x => x !== t) : [...picked(), t], pitchPoints: undefined, bonusOn: undefined }) }),
+      ...(pitchError(i) ? [] : [allocationPanel({ title: '숙련도 배분', plan: pitchPlan(picked(), s5, i.pitchPoints, filled(i).bonusOn),
+        rows: picked().map(t => ({ key: t, label: PITCH_INFO[t].nameKo, value: pitchValues()![t]! })),
+        onPoints: v => set({ pitchPoints: v }), onBonus: k => set({ bonusOn: k }), onReset: () => set({ pitchPoints: undefined, bonusOn: undefined }) })])]
   }
   // 포지션은 야구장 그림에서 모두 고른다: 처음 고른 자리가 주 포지션, 나머지는 추가 포지션(숙련도를 나눈다)
-  const positionPicker = () => fieldPicker({ selected: d.posChosen ? [i.position, ...(i.extraPositions ?? []).filter(x => x !== i.position)] : [], onChange: next => {
+  const chosen = () => (d.posChosen ? myPositions(i.position, i.extraPositions) : [])
+  // 배분이 덜 끝난 동안에도 화면은 지금 값을 보인다(규칙 검사는 다음으로 넘어갈 때)
+  const posValues = () => {
+    if (!d.posChosen || i.position === 'P') return null
+    const plan = posPlan(chosen(), i.batStyles.s5, i.posPoints, filled(i).bonusOn)
+    return Object.fromEntries(plan.keys.map(k => [k, posSkillOf(i.position, plan, k)])) as Partial<Record<FieldPosition, number>>
+  }
+  const positionPanel = () => {
+    if (!d.posChosen || i.position === 'P') return null
+    const plan = posPlan(chosen(), i.batStyles.s5, i.posPoints, filled(i).bonusOn)
+    if (!plan.keys.length) return null
+    return allocationPanel({ title: '숙련도 배분', plan, main: i.position === 'DH' ? undefined : i.position as FieldPosition,
+      rows: plan.keys.map(k => ({ key: k, label: posKo(k), value: posSkillOf(i.position, plan, k), ...(k !== i.position && farFrom(i.position, k) && { note: '먼 자리: 한 등급 아래' }) })),
+      onPoints: v => set({ posPoints: v }), onBonus: k => set({ bonusOn: k }), onReset: () => set({ posPoints: undefined, bonusOn: undefined }) })
+  }
+  const positionPicker = () => fieldPicker({ selected: chosen(), skills: posValues() ?? undefined, onChange: next => {
+    i.posPoints = i.bonusOn = undefined
     const [main, ...rest] = next
     d.posChosen = !!main
     if (!main) return set({ extraPositions: [] })
     set({ position: main, extraPositions: rest as FieldPosition[], ...(main !== i.position && { aim: aimsFor(main)[0] }) })
   } })
   const level = startLevel(i.age)
-  const player = () => createMyPlayer(myRng(d.seed), { ...i, name: i.name.trim() || '이름' }, level)
+  const player = () => createMyPlayer(myRng(d.seed), { ...filled(i), name: i.name.trim() || '이름' }, level)
   const entryLines = () => {
     const p = player()
     if (i.route) return [...(i.route === 'overseas' && i.league ? [h('p', {}, '출신 리그: ', leagueEmblem(i.league), `${leagueById(i.league)!.short} (${leagueById(i.league)!.country})`)] : []),
@@ -110,7 +153,7 @@ export function renderCreate(ctx: Ctx): HTMLElement[] {
   // 리그를 만들어 봐야 알 수 있어 입력이 바뀔 때만 다시 계산한다
   const offers = (): Offer[] => {
     const key = JSON.stringify(i)
-    if (d.offers?.key !== key) d.offers = { key, list: entryOffers({ seed: d.seed, me: { ...i, name: i.name.trim() } }) }
+    if (d.offers?.key !== key) d.offers = { key, list: entryOffers({ seed: d.seed, me: { ...filled(i), name: i.name.trim() } }) }
     return d.offers.list
   }
   const offerCards = () => {
@@ -147,6 +190,7 @@ export function renderCreate(ctx: Ctx): HTMLElement[] {
     if (d.step === 1) return [h('div', { className: `create-split${isP ? ' three' : ''}` }, h('div', {}, ...[
       h('h3', {}, '포지션'),
       positionPicker(),
+      positionPanel(),
       select('타석', [['R', '우타'], ['L', '좌타'], ['S', '양타']], i.bats, v => set({ bats: v as 'L' | 'R' | 'S' })),
       select('투구', [['R', '우투'], ['L', '좌투']], i.throws, v => set({ throws: v as 'L' | 'R' })),
       isP ? field('투구폼', dropdown('투구폼', ARM_SLOTS.map(s => ({ value: s, label: ARM_KO[s], desc: ARM_DESC[s] })), i.armSlot ?? 'three', v => set({ armSlot: v as ArmSlot }))) : null,
@@ -157,8 +201,8 @@ export function renderCreate(ctx: Ctx): HTMLElement[] {
       const p = player()
       return [...entryLines(),
         radarChart({ title: '시작 능력치', axes: (isP ? Object.entries(p.pitch!) : Object.entries(p.bat)).map(([k, v]) => ({ label: ratingLabel(k as never), value: v })) }),
-        ...(isP ? [h('p', {}, `투구폼: ${ARM_KO[p.armSlot ?? 'three']}`), h('h3', {}, '구종'), table(['구종', '숙련도'], Object.entries(repertoireOf(p)).map(([t, v]) => [PITCH_INFO[t as PitchType].nameKo, v]))]
-          : [h('h3', {}, '포지션 숙련도'), table(['포지션', '숙련도'], FIELD_POSITIONS.filter(x => (p.posSkill?.[x] ?? 0) > 0).map(x => [posKo(x), p.posSkill![x]]))])]
+        ...(isP ? [h('p', {}, `투구폼: ${ARM_KO[p.armSlot ?? 'three']}`), h('h3', {}, '구종'), table(['구종', '숙련도'], Object.entries(repertoireOf(p)).map(([t, v]) => [PITCH_INFO[t as PitchType].nameKo, gradeName(v)]))]
+          : [h('h3', {}, '포지션 숙련도'), table(['포지션', '숙련도'], FIELD_POSITIONS.filter(x => (p.posSkill?.[x] ?? 0) > 0).map(x => [posKo(x), gradeName(p.posSkill![x])]))])]
     }
     return [
       h('h3', {}, '내 선수'),
@@ -170,7 +214,7 @@ export function renderCreate(ctx: Ctx): HTMLElement[] {
 
   const go = (step: number) => { d.step = step; ctx.say('') }
   const next = () => {
-    const why = d.step === 0 ? basicsError(i) : d.step === 1 ? (d.posChosen ? pitchError(i) : '포지션을 고르세요') : null
+    const why = d.step === 0 ? basicsError(i) : d.step === 1 ? (d.posChosen ? pitchError(i) ?? allocationError(i) : '포지션을 고르세요') : null
     if (why) {
       // 빈 이름은 그 칸에만 알린다. 나머지 오류는 아래 문구로 보인다
       ctx.say(i.name.trim() ? why : '')
@@ -186,7 +230,7 @@ export function renderCreate(ctx: Ctx): HTMLElement[] {
     await ctx.run(async () => {
       const list = offers()
       if (list.length && !list.some(o => o.teamId === d.teamId)) throw new Error('입단할 구단을 고르세요')
-      const w = await createCareer({ seed: d.seed, me: { ...i, name: i.name.trim() }, teamId: list.length ? d.teamId : undefined })
+      const w = await createCareer({ seed: d.seed, me: { ...filled(i), name: i.name.trim() }, teamId: list.length ? d.teamId : undefined })
       w.me.debut = true; w.me.tour = true; const slot = freeSlot(ctx.store); await clearArchives(ctx.store, slot); useSlot(ctx.store, slot); ctx.setWorld(w); made = true
     })
     if (made) { draft = null; ctx.go('day') } // 처리 중에는 go가 무시된다

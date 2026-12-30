@@ -1,3 +1,4 @@
+import { gradeName } from '../sim/grade'
 import { check, withChecks } from './checks'
 import { createRng, hashSeed } from '../sim/rng'
 import { PITCH_INFO, PITCH_TYPES, REPERTOIRE_SIZE, repertoireOf, repertoireProblem, type PitchFamily, type PitchType, type Repertoire } from '../sim/repertoire'
@@ -45,7 +46,7 @@ export function pitchCandidate(world: World): PitchOffer | null {
       if (repertoireProblem(have.filter(x => x !== t), s5) !== null) continue
       const stat = world.me.pitchStat?.[t], line = stat && pitchLine(stat), reasons: string[] = []
       let score = 0
-      if (rep[t]! <= 30) { score += 1; reasons.push(`숙련도 ${Math.floor(rep[t]!)}에 머묾`) }
+      if (rep[t]! <= 30) { score += 1; reasons.push(`숙련도가 ${gradeName(rep[t]!)}에 머묾`) }
       if (line && all.avg !== null && line.avg !== null && stat.ab >= 40 && line.avg >= all.avg + 0.05) {
         score += 1 + (line.avg - all.avg - 0.05) * 10
         reasons.push(`피안타율 ${line.avg.toFixed(3).slice(1)}, 전체(${all.avg.toFixed(3).slice(1)})보다 높음`)

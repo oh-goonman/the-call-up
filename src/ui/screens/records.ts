@@ -1,3 +1,5 @@
+import { POSITION_KO } from '../../career/rules'
+import type { FieldPosition } from '../../sim/types'
 import { headOf } from '../../career/checks'
 import { ARM_DESC, ARM_KO, armSlotOf } from '../../sim/arm-slot'
 import { radarChart } from '../radar'
@@ -15,6 +17,7 @@ import type { Ctx } from '../app'
 import { h, table } from '../dom'
 import { pressLevel } from '../../career/pressure'
 import { emptyPitchStat, pitchLine } from '../../career/pitch-stat'
+import { gradeName, gradeProgress } from '../../sim/grade'
 import { FAMILY_KO, PITCH_INFO, repertoireOf, type PitchType } from '../../sim/repertoire'
 
 // 화면을 다시 그려도 고른 탭이 남는다
@@ -63,13 +66,18 @@ function ratingRadar(w: World): HTMLElement {
   return radarChart({ title: '내 능력치', overlays, axes: rows.map(([label, now, vsLast, , next]) => ({ label, value: now, sub: [vsLast === '-' ? '' : `지난 ${vsLast}`, next === '-' ? '' : next].filter(Boolean).join(' · ') || undefined })) })
 }
 
+/** 숙련도 등급과 다음 등급까지의 진행 */
+const gradeCell = (v: number) => h('span', { className: 'grade' }, gradeName(v), h('progress', { max: 1, value: gradeProgress(v), 'aria-label': '다음 등급까지' }))
+
 function ratingsPane({ world }: Ctx): HTMLElement[] {
   const w = world!, form = formLevel(w)
+  const spots = Object.entries(w.players[w.me.playerId].posSkill ?? {}).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1])
   return [
     h('h3', {}, '능력치'), ratingRadar(w),
+    ...(spots.length ? [h('h3', {}, '포지션 숙련도'), table(['포지션', '숙련도'], spots.map(([k, v]) => [POSITION_KO[k as FieldPosition], gradeCell(v)]))] : []),
     ...(w.players[w.me.playerId].position === 'P' ? [h('h3', {}, '구종'), h('p', {}, `투구폼: ${ARM_KO[armSlotOf(w.players[w.me.playerId])]} — ${ARM_DESC[armSlotOf(w.players[w.me.playerId])]}`), table(['구종', '계열', '숙련도', '투구', '피안타율', '헛스윙률', '구종가치', '100구당'], Object.entries(repertoireOf(w.players[w.me.playerId])).sort((a, b) => b[1] - a[1]).map(([t, v]) => {
       const l = pitchLine(w.me.pitchStat?.[t as PitchType] ?? emptyPitchStat())
-      return [PITCH_INFO[t as PitchType].nameKo + ((w.me.learning ?? []).includes(t as PitchType) ? ' (익히는 중)' : ''), FAMILY_KO[PITCH_INFO[t as PitchType].family], Math.floor(v), l.n, l.avg === null ? '-' : l.avg.toFixed(3).slice(1), l.whiff === null ? '-' : `${Math.round(l.whiff * 100)}%`,
+      return [PITCH_INFO[t as PitchType].nameKo + ((w.me.learning ?? []).includes(t as PitchType) ? ' (익히는 중)' : ''), FAMILY_KO[PITCH_INFO[t as PitchType].family], gradeCell(v), l.n, l.avg === null ? '-' : l.avg.toFixed(3).slice(1), l.whiff === null ? '-' : `${Math.round(l.whiff * 100)}%`,
         l.rv === null || !l.n ? '-' : signed(l.rv, 1), l.rv100 === null ? '-' : signed(l.rv100, 2)]
     })), h('p', { className: 'note' }, '구종가치: 그 구종으로 막아 낸 점수(볼카운트와 타석 결과의 득점 가치 합, +가 좋음). 100구당은 던진 공 100개마다의 값입니다.')] : []),
     h('h3', {}, '선수 특징'), table(['항목', '내용'], [

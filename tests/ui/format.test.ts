@@ -231,8 +231,8 @@ test('dayAction: 수비 훈련에만 포지션이 붙는다', () => {
 })
 test('fieldingOptions: 주 포지션과 확정된 포지션만, 투수는 없음', () => {
   const w = newWorld(1), me = w.players[w.me.playerId]
-  expect(fieldingOptions(me, [])).toEqual([['SS', '유격수 (숙련 80)']])
-  expect(fieldingOptions(me, ['2B'])).toContainEqual(['2B', '2루수 (숙련 0)'])
+  expect(fieldingOptions(me, [])).toEqual([['SS', '유격수 (능숙)']])
+  expect(fieldingOptions(me, ['2B'])).toContainEqual(['2B', '2루수 (미숙)'])
   expect(fieldingOptions({ ...me, posSkill: null }, [])).toEqual([])
 })
 

@@ -1,4 +1,6 @@
-import { extraSkill, FIELD_POSITIONS, MY_EXTRA_MAX, MY_POS_SPLIT } from '../career/generate'
+import { posPlan, posSkillOf } from '../career/allocation'
+import { FIELD_POSITIONS, MY_EXTRA_MAX } from '../career/generate'
+import { gradeName } from '../sim/grade'
 import { posKo } from '../career/rules'
 import { ELIGIBLE_SKILL, type FieldPosition, type Position } from '../sim/types'
 import { svg } from './charts'
@@ -31,8 +33,8 @@ export function togglePosition(sel: Position[], p: Position): Position[] {
   return rest.length ? (rest.length < MAX_POSITIONS ? [...rest, p] : rest) : [p]
 }
 
-export function fieldPicker(o: { selected: Position[]; onChange: (next: Position[]) => void }): HTMLElement {
-  const sel = o.selected, main = sel[0] as Position | undefined, extras = sel.slice(1) as FieldPosition[], n = sel.length as 0 | 1 | 2 | 3
+export function fieldPicker(o: { selected: Position[]; skills?: Partial<Record<FieldPosition, number>>; onChange: (next: Position[]) => void }): HTMLElement {
+  const sel = o.selected, main = sel[0] as Position | undefined, n = sel.length as 0 | 1 | 2 | 3
   const at = (dx: number, dy: number) => `${HOME.x + dx},${HOME.y + dy}`
   const first = at(BASE * 0.707, -BASE * 0.707), second = at(0, -BASE * 1.414), third = at(-BASE * 0.707, -BASE * 0.707)
   const ground = svg('svg', { width: W, height: H, viewBox: `0 0 ${W} ${H}`, 'aria-hidden': 'true', class: 'field-art' },
@@ -45,20 +47,19 @@ export function fieldPicker(o: { selected: Position[]; onChange: (next: Position
   /** 그 자리의 숙련도(고른 자리) 또는 넣었을 때의 숙련도. 아무것도 고르지 않았거나 투수를 고른 동안, 투수·지명타자 자리는 없다 */
   const skillOf = (p: Position): number | null => {
     if (!main || p === 'P' || p === 'DH' || pitcher) return null
-    if (p === main) return MY_POS_SPLIT[n as 1 | 2 | 3][0]
-    if (extras.includes(p as FieldPosition)) return extraSkill(main, p as FieldPosition, n as 2 | 3)
-    return n < MAX_POSITIONS ? extraSkill(main, p as FieldPosition, (n + 1) as 2 | 3) : null
+    if (sel.includes(p)) return o.skills?.[p as FieldPosition] ?? null
+    return n < MAX_POSITIONS ? posSkillOf(main, posPlan([...sel, p], 'balanced'), p as FieldPosition) : null
   }
   const spots = ORDER.map(p => {
     const isMain = p === main, on = sel.includes(p), skill = skillOf(p)
     const blocked = !on && !pitcher && p !== 'P' && p !== 'DH' && sel.length >= MAX_POSITIONS
     const role = isMain ? '주 포지션' : on ? '추가 포지션' : ''
-    const label = `${posKo(p)}${role ? ` · ${role}` : ''}${skill !== null && on ? ` · 숙련도 ${skill}` : ''}${blocked ? ` (포지션은 최대 ${MAX_POSITIONS}개)` : !on && skill !== null ? ` · 넣으면 숙련도 ${skill}` : ''}${on ? ' (누르면 뺍니다)' : ''}`
+    const label = `${posKo(p)}${role ? ` · ${role}` : ''}${skill !== null && on ? ` · 숙련도 ${gradeName(skill)}` : ''}${blocked ? ` (포지션은 최대 ${MAX_POSITIONS}개)` : !on && skill !== null ? ` · 넣으면 숙련도 ${gradeName(skill)}` : ''}${on ? ' (누르면 뺍니다)' : ''}`
     return h('button', {
       type: 'button', className: `spot${p === 'DH' ? ' dh' : ''}${isMain ? ' main' : on ? ' on' : ''}${skill !== null && skill < ELIGIBLE_SKILL ? ' low' : ''}`,
       'aria-pressed': String(on), 'aria-disabled': blocked ? 'true' : undefined, 'aria-label': label, title: label,
       style: `left:${SPOT[p].x - SPOT_W / 2}px;top:${SPOT[p].y - SPOT_H / 2}px;width:${SPOT_W}px;height:${SPOT_H}px`, onclick: () => { if (!blocked) o.onChange(togglePosition(sel, p)) },
-    }, h('b', {}, SHORT[p]), isMain && sel.length > 1 ? h('small', {}, `주 ${skill ?? ''}`.trim()) : skill !== null && (on || !blocked) ? h('small', {}, String(skill)) : null)
+    }, h('b', {}, SHORT[p]), isMain && sel.length > 1 ? h('small', {}, skill === null ? '주' : `주 ${gradeName(skill)}`) : skill !== null && (on || !blocked) ? h('small', {}, gradeName(skill)) : null)
   })
   return h('div', { className: 'field-box' },
     h('div', { className: 'field-head' }, sel.length ? h('b', {}, sel.map(posKo).join(' · ')) : h('span', {}, '포지션을 고르세요')),

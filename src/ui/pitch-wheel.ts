@@ -1,3 +1,4 @@
+import { gradeName } from '../sim/grade'
 import type { PitcherStyles } from '../sim/types'
 import { buildRepertoire, FAMILY_KO, MAIN_FAMILY, PITCH_INFO, PITCH_TYPES, REPERTOIRE_SIZE, type PitchType } from '../sim/repertoire'
 import { svg } from './charts'
@@ -39,9 +40,9 @@ const W = 300, H = 206, CX = 150, CY = 92, RING = 64, HIT = 26, HUB = 22, BAR = 
  * 구종 휠. 가운데 원(허브)은 장식이고, 구종마다 허브에서 떨어진 짧은 막대가 있다.
  * 고른 구종의 막대는 팀 색이고 가는 선으로 허브와 이어진다. picked는 지금 고른 구종이고, 눌렀을 때 바뀔 구성은 onToggle로 알린다(막힌 구종은 부르지 않는다).
  */
-export function pitchWheel(o: { picked: PitchType[]; s5: S5; throws: Hand; onToggle: (t: PitchType) => void }): HTMLElement {
+export function pitchWheel(o: { picked: PitchType[]; s5: S5; throws: Hand; prof?: Partial<Record<PitchType, number>> | null; onToggle: (t: PitchType) => void }): HTMLElement {
   const { picked, s5 } = o, pos = wheelLayout(o.throws), main = MAIN_FAMILY[s5]
-  const prof = previewProf(picked, s5)
+  const prof = o.prof ?? previewProf(picked, s5)
   const [lo, hi] = REPERTOIRE_SIZE[s5]
   const summary = [h('b', {}, `구종 ${picked.length}개`), h('small', {}, `${lo}~${hi}개${main ? ` · 주무기 ${FAMILY_KO[main]}` : ''}`)]
   const head = h('div', { className: 'wheel-head', 'aria-live': 'polite' }, ...summary)
@@ -69,8 +70,8 @@ export function pitchWheel(o: { picked: PitchType[]; s5: S5; throws: Hand; onTog
     const g = geo(t), on = picked.includes(t), why = toggleBlock(picked, t, s5), p = prof?.[t]
     const enter = () => { show(t, why, on); hot(t, true) }, leave = () => { reset(); hot(t, false) }
     const btn = h('button', {
-      type: 'button', className: `hit${on && !!main && PITCH_INFO[t].family === main && p === 80 ? ' main' : ''}`, 'aria-pressed': String(on), 'aria-disabled': why ? 'true' : undefined,
-      'aria-label': `${PITCH_INFO[t].nameKo}${p !== undefined ? ` 숙련도 ${p}` : ''}${why ? ` (${why})` : ''}`, title: PITCH_INFO[t].nameKo,
+      type: 'button', className: `hit${on && !!main && PITCH_INFO[t].family === main && p !== undefined && p >= 80 ? ' main' : ''}`, 'aria-pressed': String(on), 'aria-disabled': why ? 'true' : undefined,
+      'aria-label': `${PITCH_INFO[t].nameKo}${p !== undefined ? ` 숙련도 ${gradeName(p)}` : ''}${why ? ` (${why})` : ''}`, title: PITCH_INFO[t].nameKo,
       style: `left:${g.mid.x - HIT / 2}px;top:${g.mid.y - HIT / 2}px`,
       onclick: () => { if (!why) o.onToggle(t) }, onmouseenter: enter, onmouseleave: leave, onfocus: enter, onblur: leave,
     })
@@ -79,6 +80,6 @@ export function pitchWheel(o: { picked: PitchType[]; s5: S5; throws: Hand; onTog
     const tag = h('span', { className: `tag ${side}${on ? ' on' : ''}${why && !on ? ' off' : ''}`, style: `left:${g.out.x + g.ux * 7}px;top:${g.out.y + g.uy * 7}px`, 'aria-hidden': 'true' }, SHORT[t])
     return [tag, btn]
   })
-  const chosen = picked.length ? h('div', { className: 'wheel-picked' }, ...picked.map(t => h('span', {}, `${SHORT[t]}${prof?.[t] !== undefined ? ` ${prof[t]}` : ''}`))) : null
+  const chosen = picked.length ? h('div', { className: 'wheel-picked' }, ...picked.map(t => h('span', {}, `${SHORT[t]}${prof?.[t] !== undefined ? ` ${gradeName(prof[t]!)}` : ''}`))) : null
   return h('div', { className: 'wheel-box' }, head, h('div', { className: 'wheel', style: `width:${W}px;height:${H}px` }, lines, hub, ...controls), chosen)
 }

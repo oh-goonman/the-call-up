@@ -8,8 +8,9 @@ import type {
   BatRating, BattedBallDist, BatterStyles, FieldPosition, PitchRating, PitcherStyles, Player, Position,
 } from '../sim/types'
 import { ELIGIBLE_SKILL } from '../sim/types'
-import { buildRepertoire, DEFAULT_PITCHES, randomRepertoire, repertoireProblem, type PitchType } from '../sim/repertoire'
+import { DEFAULT_PITCHES, randomRepertoire, repertoireProblem, type PitchType } from '../sim/repertoire'
 import { clamp } from '../util'
+import { pitchPlan, pitchProblem, pitchProf, posPlan, posProblem, posSkillOf } from './allocation'
 import { slotFromId, type ArmSlot } from '../sim/arm-slot'
 import { keysOf } from '../util'
 import { overseasMean, POSTING_MEAN, POSTING_MIN_AGE } from './rules'
@@ -51,6 +52,9 @@ export type MyPlayerInput = {
   bats: 'L' | 'R' | 'S'; throws: 'L' | 'R'; batStyles: BatterStyles; pitchStyles: PitcherStyles | null
   pitches?: PitchType[]   // 투수의 구종(없으면 5축 기본 구성)
   extraPositions?: FieldPosition[]   // 야수의 추가 포지션(최대 MY_EXTRA_MAX). 고를수록 숙련도를 나눈다
+  posPoints?: Partial<Record<FieldPosition, number>>   // 포지션 등급 포인트 배분(없으면 기본 배분)
+  pitchPoints?: Partial<Record<PitchType, number>>     // 구종 등급 포인트 배분(주무기·포심 제외)
+  bonusOn?: string        // 스타일 추가 1포인트를 준 자리·구종
   armSlot?: ArmSlot       // 투수의 투구폼(없으면 스리쿼터)
   careerStyle?: CareerStyle
   aim?: Goal // 새 게임에서 고른 육성 지망
@@ -239,24 +243,15 @@ export function generatePlayer(rng: Rng, opts: { level: Level; position: Positio
 }
 
 /** 내 선수는 고른 포지션만 익힌 채 시작한다. 지명타자는 수비 위치가 없다. */
-const MY_POS_SKILL = 80
-/** 추가 포지션을 고를 수 있는 수와, 고른 포지션 수(주 포지션 포함 1~3)별 숙련도 [주 포지션, 추가 포지션]. 추가 포지션도 출전 기준(70) 이상이다 */
 export const MY_EXTRA_MAX = 2
-export const MY_POS_SPLIT: Record<1 | 2 | 3, [number, number]> = { 1: [MY_POS_SKILL, 0], 2: [77, 72], 3: [75, 70] }
-/** 주 포지션과 다른 묶음(포수·내야·외야)의 추가 포지션 숙련도: 출전 기준(70) 아래라 훈련으로 올려야 나설 수 있다 */
-export const MY_POS_FAR: Record<2 | 3, number> = { 2: 66, 3: 64 }
-/** 수비 위치의 묶음: 포수, 내야, 외야 */
-export const posGroup = (p: FieldPosition): 'C' | 'IF' | 'OF' => (p === 'C' ? 'C' : (INFIELD as readonly string[]).includes(p) ? 'IF' : 'OF')
-/** 추가 포지션 하나의 숙련도(주 포지션 포함 고른 수 n). 지명타자는 수비 묶음이 없어 모두 같은 묶음으로 본다 */
-export function extraSkill(position: Position, extra: FieldPosition, n: 2 | 3): number {
-  return position === 'DH' || position === 'P' || posGroup(position) === posGroup(extra) ? MY_POS_SPLIT[n][1] : MY_POS_FAR[n]
-}
-/** 내 선수의 포지션 숙련도: 주 포지션과 추가 포지션에 나눠 준다(구종을 여럿 고르면 숙련도를 나누는 것과 같다). 같은 묶음은 더, 다른 묶음은 덜 받는다. 지명타자는 수비 숙련도가 없다 */
-export function mySkillFor(position: Position, extras: FieldPosition[] = []): Record<FieldPosition, number> | null {
+/** 고른 포지션(주 포지션이 처음) */
+export const myPositions = (position: Position, extras: FieldPosition[] = []): Position[] => [position, ...[...new Set(extras)].filter(p => p !== position).slice(0, MY_EXTRA_MAX)]
+/** 내 선수의 포지션 숙련도: 등급 포인트를 주 포지션과 추가 포지션에 나눠 준다(allocation.ts). 고르지 않은 자리는 0 */
+export function mySkillFor(position: Position, extras: FieldPosition[] = [], s5?: BatterStyles['s5'], points?: Partial<Record<FieldPosition, number>>, bonusOn?: string): Record<FieldPosition, number> | null {
   if (position === 'P') return null
-  const more = [...new Set(extras)].filter(p => p !== position).slice(0, MY_EXTRA_MAX), n = (more.length + 1) as 1 | 2 | 3
-  const main = MY_POS_SPLIT[n][0]
-  return Object.fromEntries(FIELD_POSITIONS.map(p => [p, p === position ? main : more.includes(p) ? extraSkill(position, p, n as 2 | 3) : 0])) as Record<FieldPosition, number>
+  const positions = myPositions(position, extras), plan = posPlan(positions, s5, points, bonusOn)
+  if (points) { const bad = posProblem(positions, plan); if (bad) throw new Error(bad) }
+  return Object.fromEntries(FIELD_POSITIONS.map(p => [p, plan.keys.includes(p) ? posSkillOf(position, plan, p) : 0])) as Record<FieldPosition, number>
 }
 
 export function createMyPlayer(rng: Rng, input: MyPlayerInput, level: Level): Player {
@@ -283,9 +278,11 @@ export function createMyPlayer(rng: Rng, input: MyPlayerInput, level: Level): Pl
     body: { heightCm: input.heightCm, weightKg: input.weightKg }, bats: input.bats, throws: input.throws,
     batStyles: input.batStyles, pitchStyles: input.position === 'P' ? input.pitchStyles : null,
   })
-  if (input.position !== 'P') return { ...me, posSkill: mySkillFor(input.position, input.extraPositions) }
+  if (input.position !== 'P') return { ...me, posSkill: mySkillFor(input.position, input.extraPositions, input.batStyles.s5, input.posPoints, input.bonusOn) }
   const s5 = input.pitchStyles!.s5 ?? 'fastball', pitches = input.pitches ?? DEFAULT_PITCHES[s5]
   const bad = repertoireProblem(pitches, s5)
   if (bad) throw new Error(bad)
-  return { ...me, posSkill: null, repertoire: buildRepertoire(pitches, s5), armSlot: input.armSlot ?? 'three' }
+  const plan = pitchPlan(pitches, s5, input.pitchPoints, input.bonusOn), wrong = input.pitchPoints ? pitchProblem(plan) : null
+  if (wrong) throw new Error(wrong)
+  return { ...me, posSkill: null, repertoire: pitchProf(plan, pitches), armSlot: input.armSlot ?? 'three' }
 }

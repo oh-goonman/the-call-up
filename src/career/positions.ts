@@ -1,3 +1,4 @@
+import { gradeName } from '../sim/grade'
 import { check, withChecks } from './checks'
 import { fromRole } from './news'
 import { ELIGIBLE_SKILL, type FieldPosition, type Player } from '../sim/types'
@@ -73,7 +74,7 @@ export function acceptCandidate(world: World, playerId: string, c: PositionCandi
     if (!st.practice.includes(c.position)) st.practice.push(c.position)
     world.me.posSwitch = c.position
     world.me.pendingOffer = null
-    addNews(world, `${POSITION_KO[c.position]} 전환을 준비합니다. 숙련도가 ${ELIGIBLE_SKILL}이 되면 옮깁니다`, 'mine', true, { ...fromRole(world, 'manager'), bio: '' })
+    addNews(world, `${POSITION_KO[c.position]} 전환을 준비합니다. 숙련도가 숙련 등급이 되면 옮깁니다`, 'mine', true, { ...fromRole(world, 'manager'), bio: '' })
     return
   }
   if (c.kind === 'change') {
@@ -188,6 +189,6 @@ export function positionReason(world: World, c: PositionCandidate): string {
     : c.reason === 'misfit' ? check('✕', p.position === 'SS' ? `송구 능력치 ${p.bat.arm}` : p.position === 'C' ? `수비 능력치 ${p.bat.fielding}` : `주력 능력치 ${p.bat.speed}`)
     : check('✓', `이 팀에 ${to}를 맡을 수 있는 선수가 ${mates.filter(q => (q.posSkill?.[c.position] ?? 0) >= ELIGIBLE_SKILL).length}명뿐`)
   const able = skill >= ELIGIBLE_SKILL
-  const prep = c.kind === 'change' && !able ? check('·', `받아들이면 숙련도 ${ELIGIBLE_SKILL}까지 지금 자리에서 뛰며 연습한 뒤 옮김`) : ''
-  return withChecks(why, check(able ? '✓' : '✕', `${to} 숙련도 ${skill}${able ? '' : ', 아직 경기에서 맡을 수준은 아님'}`), prep)
+  const prep = c.kind === 'change' && !able ? check('·', `받아들이면 숙련 등급까지 지금 자리에서 뛰며 연습한 뒤 옮김`) : ''
+  return withChecks(why, check(able ? '✓' : '✕', `${to} 숙련도 ${gradeName(skill)}${able ? '' : ', 아직 경기에서 맡을 수준은 아님'}`), prep)
 }
