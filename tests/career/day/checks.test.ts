@@ -2,7 +2,7 @@ import { ensureOrder, heldSlot, myBatRole, orderToday, patchOrder } from '../../
 import { queueChat, TOPICS } from '../../../src/career/chat'
 import { batMove, batTarget } from '../../../src/career/bat-role'
 import { headOf, splitChecks, withoutLine } from '../../../src/career/checks'
-import { decide, judge } from '../../../src/career/debut'
+import { decide, judge, queueMeeting } from '../../../src/career/debut'
 import { frontReason } from '../../../src/career/front-reason'
 import { LEVEL_MEAN } from '../../../src/career/generate'
 import { absDay, persona } from '../../../src/career/form'
@@ -206,4 +206,22 @@ test('승격 통보와 강등 통보는 답변이 다르다', () => {
   const ids = (facts: string) => TOPICS['front.notice'].options(w, queueChat(w, 'front.notice', facts)).map(o => o.id)
   expect(ids('AA로 승격했습니다.')).toEqual(['ready', 'late'])
   expect(ids('A+로 내려갑니다.')).toEqual(['ready', 'complain'])
+})
+
+test('타자는 감독 면담에서 보직을 듣고, 경기 기록이 쌓이기 전에도 칩에 보인다', () => {
+  const w = newWorld(1)
+  const [chat] = queueMeeting(w, 'season')
+  const told = w.me.batTold!
+  expect(chat.ctx.job).toBeTruthy()
+  expect(told.club).toBe(clubKey(w.me.teamId, w.me.level))
+  expect(chat.line).toMatch(told.slot ? '맡기겠습니다' : '벤치에서 출발')
+  w.me.chats = []
+  expect(shownJob(w)).toBe(chat.ctx.job)
+  // 벤치라고 들은 뒤 처음 받는 보직도 통보한다
+  w.me.batTold = { club: told.club, slot: 0 }
+  ensureOrder(w)
+  w.order![told.club]!.ids[6] = w.me.playerId
+  const p = batTalk(w)!
+  expect(p.facts).toBe('타자 보직을 하위 타선으로 맡게 됐습니다.')
+  expect(TOPICS[p.topic].options(w, { ...queueChat(w, p.topic, p.facts, p.ctx) }).map(o => o.id)).toEqual(['accept'])
 })

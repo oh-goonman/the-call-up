@@ -138,19 +138,33 @@ const regularStarter = (world: World): boolean => {
 
 /** 모든 클럽의 타자 보직을 다시 정한다(PEN.days마다, 시즌 첫날). 부상으로 빠진 선수의 보직은 away에 기억한다 */
 function refreshOrder(world: World): void {
+  for (const key of Object.keys(world.clubs) as ClubKey[]) orderClub(world, key)
+}
+
+/** 한 클럽의 타자 보직을 다시 정한다 */
+function orderClub(world: World, key: ClubKey): void {
   const ord = (world.order ??= {})
-  for (const key of Object.keys(world.clubs) as ClubKey[]) {
-    const [teamId] = key.split(':'), level = key.split(':')[1] as Level
-    const players = regulars(world, world.clubs[key], level)
-    if (players.length < SLOTS) { delete ord[key]; continue }
-    const era = managerOf(world, teamId).style.order, prev = ord[key], club = new Set(world.clubs[key])
-    const extra = stickBonus(world, teamId, prev), cold = noClimb(world, prev)
-    const away: Record<string, number> = {}
-    for (const id of [...Object.keys(prev?.away ?? {}), ...(prev?.ids ?? [])])
-      if (club.has(id) && (world.status[id].injury !== null || world.status[id].il !== null)) away[id] = heldSlot(prev, id)
-    const form = (p: Player) => LINEUP_FORM_WEIGHT * perfBonus(world, p.id, level)
-    ord[key] = { year: world.year, day: world.dayIndex, ids: assignOrder(era, players, (p, s) => form(p) + extra(p, s) + cold(p, s) + gut(world, teamId, p.id)).map(p => p.id), ...(Object.keys(away).length && { away }) }
-  }
+  const [teamId] = key.split(':'), level = key.split(':')[1] as Level
+  const players = regulars(world, world.clubs[key], level)
+  if (players.length < SLOTS) { delete ord[key]; return }
+  const era = managerOf(world, teamId).style.order, prev = ord[key], club = new Set(world.clubs[key])
+  const extra = stickBonus(world, teamId, prev), cold = noClimb(world, prev)
+  const away: Record<string, number> = {}
+  for (const id of [...Object.keys(prev?.away ?? {}), ...(prev?.ids ?? [])])
+    if (club.has(id) && (world.status[id].injury !== null || world.status[id].il !== null)) away[id] = heldSlot(prev, id)
+  const form = (p: Player) => LINEUP_FORM_WEIGHT * perfBonus(world, p.id, level)
+  ord[key] = { year: world.year, day: world.dayIndex, ids: assignOrder(era, players, (p, s) => form(p) + extra(p, s) + cold(p, s) + gut(world, teamId, p.id)).map(p => p.id), ...(Object.keys(away).length && { away }) }
+}
+
+/**
+ * 감독 면담에서 내 타자의 보직을 정한다. 돌려주는 값은 타순(1~9), 주전이 아니면 0.
+ * 새로 온 클럽처럼 아직 보직이 없고 주전 9명에 들면 그 클럽의 타순을 다시 짠다.
+ */
+export function settleMyOrder(world: World): number {
+  ensureOrder(world)
+  const key = clubKey(world.me.teamId, world.me.level), id = world.me.playerId
+  if (heldSlot(world.order?.[key], id) < 0 && regulars(world, world.clubs[key], world.me.level).some(p => p.id === id)) orderClub(world, key)
+  return heldSlot(world.order?.[key], id) + 1
 }
 
 /**

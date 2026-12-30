@@ -113,7 +113,10 @@ export const TOPICS: Record<TopicId, Topic> = {
   },
   'usage.slot': {
     role: 'manager', title: '기용', light: false, cool: TALK.cool.usage,
-    options: opts(['accept', '맡겨 주세요. 어느 자리에서든 제 몫을 해내겠습니다.', true], ['old', '전 자리가 저한테 더 맞는 것 같습니다. 다시 생각해 주시면 좋겠습니다.']),
+    // 벤치에서 처음 보직을 받은 통보는 돌아갈 전 자리가 없다
+    options: (_, chat) => chat.ctx.oldSlot || chat.ctx.oldRole
+      ? opts(['accept', '맡겨 주세요. 어느 자리에서든 제 몫을 해내겠습니다.', true], ['old', '전 자리가 저한테 더 맞는 것 같습니다. 다시 생각해 주시면 좋겠습니다.'])()
+      : opts(['accept', '맡겨 주세요. 어느 자리에서든 제 몫을 해내겠습니다.', true])(),
     apply(w, { ctx }, id) {
       if (id === 'accept') adjustTrust(w, 'manager', N.accept)
       else if (!trustHigh(w, 'manager')) adjustTrust(w, 'manager', N.refused)

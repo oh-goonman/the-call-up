@@ -31,15 +31,18 @@ export function shownJob(world: World): string | undefined {
     return role ? PEN_NAME[role] : '불펜투수(미정)' // 보직이 아직 없거나, 배정은 받았지만 감독이 알리기 전이다
   }
   const recent = stintLog(world).filter(e => !e.sat).slice(-10), starts = recent.filter(e => e.started && e.slot)
-  if (!recent.length) return undefined
-  if (starts.length / recent.length < 0.2) return '벤치 요원'
+  const key = clubKey(me.teamId, me.level), told = me.batTold?.club === key ? me.batTold.slot : undefined
+  // 경기 기록이 쌓이기 전에는 면담에서 들은 보직을 보인다
+  if (!recent.length && told === undefined) return undefined
+  if (recent.length ? starts.length / recent.length < 0.2 : told === 0) return '벤치 요원'
   // 감독이 정한 보직. 바뀐 보직을 통보받기 전에는 이전 것을 보이고, 요청으로 타순을 옮긴 동안은 옮긴 자리를 보인다
-  const key = clubKey(me.teamId, me.level), pending = chats.find(c => c.topic === 'usage.slot' && c.club === key)
+  const pending = chats.find(c => c.topic === 'usage.slot' && c.club === key)
   const held = heldSlot(world.order?.[key], me.playerId) + 1
   if (pending?.ctx.oldSlot) return orderRole(Number(pending.ctx.oldSlot))
   const use = usageOn(world, world.clubs[key], me.teamId, world.dayIndex)
   if (use.to) return orderRole(use.to)
   if (held) return orderRole(Math.max(1, Math.min(9, held + use.delta)))
+  if (!starts.length) return told ? orderRole(told) : undefined
   const count = new Map<number, number>()
   for (const e of starts) count.set(e.slot!, (count.get(e.slot!) ?? 0) + 1)
   const top = Math.max(...count.values())

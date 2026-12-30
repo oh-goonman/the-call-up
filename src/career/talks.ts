@@ -116,9 +116,11 @@ export function batTalk(world: World): Pending | null {
   const slot = heldSlot(world.order?.[key], me.playerId) + 1
   if (!slot) return null
   const was = me.batTold?.club === key ? me.batTold.slot : undefined
-  if (was !== undefined && batRole(was - 1) === batRole(slot - 1)) return null
+  if (was && batRole(was - 1) === batRole(slot - 1)) return null
   me.batTold = { club: key, slot }
   if (was === undefined) return null
+  // 면담에서 벤치라고 들은 뒤 처음 받는 보직
+  if (!was) return { topic: 'usage.slot', facts: `타자 보직을 ${orderRole(slot)}${slot >= 6 ? '으로' : '로'} 맡게 됐습니다.`, ctx: { newSlot: slot, key: 'slot.join' }, p: 1 }
   const { line, down } = batMove(batRole(was - 1), batRole(slot - 1), managerOf(world, me.teamId).style.order)
   const why = usageReason(world, {} as GameEntry, down ? 'down' : 'up', true)
   return { topic: 'usage.slot', facts: withChecks(`타자 보직이 ${orderRole(was)}에서 ${orderRole(slot)}${slot >= 6 ? '으로' : '로'} 바뀌었습니다.`, why), ctx: { oldSlot: was, newSlot: slot, key: line }, p: 1 }

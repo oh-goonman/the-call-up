@@ -1,4 +1,6 @@
 import { LEVELS, LEVEL_NAME_KO, teamDisplayName } from '../data/teams'
+import { settleMyOrder } from './batting-order'
+import { orderRole } from './job'
 import { NAMES } from '../data/names'
 import { npcOf } from '../npc/state'
 import { createRng, hashSeed, pick } from '../sim/rng'
@@ -275,11 +277,21 @@ export function queueMeeting(world: World, reason: Reason, hello = greeting(worl
     me: `${p.name} · 종합 ${Math.round(overall(p))}`,
   })
   chat.line = due?.line ?? hello
+  const job = isP || world.phase !== 'season' || world.status[me.playerId].injury ? null : tellOrder(world, chat)
   // 프로에서 온 선수에게는 '지망'·'키운다'고 하지 않는다
   const pro = isPro(me.entry)
   if (aim) chat.line += aim.why ? ` ${pro ? '원하는 자리는 알고 있습니다' : '지망은 잘 들었습니다'}. ${aim.why}. 당분간 ${GOAL_NAME[aim.goal]}로 ${pro ? '기용하겠습니다' : '키우겠습니다'}.`
     : ` ${pro ? '원하는 대로' : '지망대로'} ${GOAL_NAME[aim.goal]}로 ${pro ? '기용하겠습니다' : '키워 보겠습니다'}.`
+  if (job) chat.line += ` ${job}`
   return [chat]
+}
+
+/** 타자에게는 면담에서 보직을 정해 알린다. 보직 칩을 면담에 싣고, 덧붙일 말을 돌려준다 */
+function tellOrder(world: World, chat: Chat): string {
+  const { me } = world, slot = settleMyOrder(world), role = slot ? orderRole(slot) : '벤치 요원'
+  me.batTold = { club: clubKey(me.teamId, me.level), slot }
+  chat.ctx.job = role
+  return slot ? `타순은 ${role}${slot >= 6 ? '을' : '를'} 맡기겠습니다.` : '당분간은 벤치에서 출발합니다. 자리가 나면 타순을 알려 주겠습니다.'
 }
 
 /** 구단 수뇌부의 한마디: 영입 배경과 당부 */
