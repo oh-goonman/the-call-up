@@ -190,16 +190,16 @@ export function renderCreate(ctx: Ctx): HTMLElement[] {
         v => set({ league: v as LeagueId })) : null,
       num('age', '나이', i.route ? POSTING_MIN_AGE : 16, 40), num('heightCm', '키(cm)', 150, 220), num('weightKg', '몸무게(kg)', 45, 170),
     ]
-    if (d.step === 1) return [h('div', { className: `create-split${isP ? ' three' : ''}` }, h('div', {}, ...[
+    if (d.step === 1) return [h('div', { className: 'create-split three' }, h('div', {}, ...[
       h('h3', {}, '포지션'),
       positionPicker(),
-      positionPanel(),
       select('타석', [['R', '우타'], ['L', '좌타'], ['S', '양타']], i.bats, v => set({ bats: v as 'L' | 'R' | 'S' })),
       select('투구', [['R', '우투'], ['L', '좌투']], i.throws, v => set({ throws: v as 'L' | 'R' })),
       isP ? field('투구폼', dropdown('투구폼', ARM_SLOTS.map(s => ({ value: s, label: ARM_KO[s], desc: ARM_DESC[s] })), i.armSlot ?? 'three', v => set({ armSlot: v as ArmSlot }))) : null,
       d.posChosen && aimsFor(i.position).length > 1 ? select('육성 지망', aimsFor(i.position).map(g => [g, GOAL_NAME[g]]), i.aim!, v => set({ aim: v as Goal })) : null,
     ]), h('div', { className: 'create-side' }, h('h3', {}, isP ? '투구 스타일' : '타격 스타일'), ...styles),
-    ...(isP ? [h('div', { className: 'create-side' }, ...pitchPicker())] : []))]
+    // 맨 오른쪽 열은 숙련도: 투수는 구종, 타자는 포지션
+    h('div', { className: 'create-side' }, ...(isP ? pitchPicker() : [positionPanel()])))]
     if (d.step === 2) {
       const p = player()
       return [...entryLines(),
