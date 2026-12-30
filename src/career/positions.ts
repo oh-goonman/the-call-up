@@ -1,4 +1,5 @@
 import { gradeName } from '../sim/grade'
+import { posGroup } from './allocation'
 import { check, withChecks } from './checks'
 import { fromRole } from './news'
 import { ELIGIBLE_SKILL, type FieldPosition, type Player } from '../sim/types'
@@ -117,20 +118,32 @@ function expand(p: Player, practice: FieldPosition[], to: FieldPosition): void {
 }
 
 const GOAL_PRACTICE = 2 // 한꺼번에 익히는 새 자리 수
-/** 목표 자리 중 아직 못 뛰는 곳을 익힌 정도가 높은 순으로 연습에 올린다 */
-export function fillPractice(world: World): void {
+/** 익힌 정도·빠진 묶음·거리가 모두 같을 때의 순서: 센터라인부터 */
+const SPINE: FieldPosition[] = ['SS', '2B', 'CF', '3B', 'LF', 'RF', '1B', 'C']
+/**
+ * 목표 자리 중 아직 못 뛰는 곳을 연습에 올린다. 익힌 정도가 높은 곳이 먼저고, 새 자리는 아직 한 곳도 없는 묶음(포수·내야·외야),
+ * 그다음 주 포지션에서 가까운 순이다. knownOnly면 이미 해 본 자리만 올린다
+ */
+export function fillPractice(world: World, knownOnly = false): void {
   const goal = world.me.goal, p = world.players[world.me.playerId], st = world.status[p.id]
   if (!goal || !p.posSkill) return
-  const want = GOAL_POS[goal].filter(x => x !== p.position && p.posSkill![x] < ELIGIBLE_SKILL && !st.practice.includes(x))
-    .sort((a, b) => p.posSkill![b] - p.posSkill![a])
-  const busy = st.practice.filter(x => GOAL_POS[goal].includes(x)).length
-  for (const x of want.slice(0, Math.max(0, GOAL_PRACTICE - busy))) expand(p, st.practice, x)
+  const skill = p.posSkill, near: Partial<Record<FieldPosition, number>> = p.position === 'DH' || p.position === 'P' ? {} : ADJACENT_SKILL[p.position]
+  const want = GOAL_POS[goal].filter(x => x !== p.position && skill[x] < ELIGIBLE_SKILL && !st.practice.includes(x) && (!knownOnly || skill[x] > 0))
+  const held = new Set(FIELD.filter(x => x === p.position || st.practice.includes(x) || skill[x] > 0).map(posGroup))
+  const lacks = (x: FieldPosition) => Number(!held.has(posGroup(x)))
+  let left = GOAL_PRACTICE - st.practice.filter(x => GOAL_POS[goal].includes(x)).length
+  for (; left > 0 && want.length; left--) {
+    want.sort((a, b) => skill[b] - skill[a] || lacks(b) - lacks(a) || (near[b] ?? 0) - (near[a] ?? 0) || SPINE.indexOf(a) - SPINE.indexOf(b))
+    const x = want.shift()!
+    held.add(posGroup(x))
+    expand(p, st.practice, x)
+  }
 }
 
 /** 목표를 정하거나 바꾼다. 이미 연습하는 자리가 있으면 그 자리까지 담아 넓힌다 */
-export function setGoal(world: World, goal: Goal): void {
+export function setGoal(world: World, goal: Goal, knownOnly = false): void {
   world.me.goal = widenGoal(goal, world.status[world.me.playerId].practice)
-  fillPractice(world)
+  fillPractice(world, knownOnly)
 }
 
 /** 비시즌에 내가 직접 요청한다. 감독 권유와 달리 후보 목록과 무관하다. */

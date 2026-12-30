@@ -9,7 +9,7 @@ import { check, withChecks } from './checks'
 import { lines, RATING_KO } from './decisions'
 import { absDay } from './form'
 import { LEVEL_MEAN } from './generate'
-import { canStretch, chooseGoal, GOAL_NAME, judgeAim, nextGoal, specialty, toolGap, widenGoal, type Goal } from './goal'
+import { aimAsChosen, canStretch, chooseGoal, GOAL_NAME, judgeAim, nextGoal, specialty, toolGap, widenGoal, type Goal } from './goal'
 import { setGoal } from './positions'
 import { rotationOf } from './lineup'
 import { overall } from './overall'
@@ -241,7 +241,8 @@ export function queueMeeting(world: World, reason: Reason, hello = greeting(worl
   const first = !me.goal, ahead = mates(world)[0]
   const aim = first && me.aim ? judgeAim(world, me.aim, ahead && merit(world, ahead.id) - merit(world, p.id) > BACKUP_GAP ? ahead.name : undefined) : null
   const target = first ? aim?.goal ?? chooseGoal(world) : null
-  if (first) setGoal(world, aim?.goal ?? specialty(world))
+  // 고른 포지션이 이미 지망 그대로이고 감독이 받아들이면, 새 자리를 덧붙이지 않고 고른 자리만 연습한다
+  if (first) setGoal(world, aim?.goal ?? specialty(world), !!aim && aim.goal === me.aim && aimAsChosen(world, aim.goal))
   const keep = !!due && old?.plan === verdict.plan // 같은 계획의 효과는 다시 걸지 않는다
   const stretch = !first && (reason === 'season' || reason === 'promoted') && canStretch(world, levelPerfBonus(world, p.id))
   let next: Goal | null = null

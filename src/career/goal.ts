@@ -1,5 +1,5 @@
 import type { FieldPosition, Position } from '../sim/types'
-import { LEVEL_MEAN } from './generate'
+import { FIELD_POSITIONS, LEVEL_MEAN } from './generate'
 import { overall } from './overall'
 import type { World } from './world'
 import { keysOf } from '../util'
@@ -31,6 +31,13 @@ export function widenGoal(goal: Goal, extra: FieldPosition[]): Goal {
 const VETERAN = 30, YOUNG = 23, YOUNG_LEAD = 5 // 어린 투수는 체력이 조금 모자라도 선발로 키워 본다
 const GAP = 5 // 수비 도구가 레벨 평균보다 이만큼 모자라면 지금 자리만으로는 어렵다고 본다
 const STRETCH_AGE = 27
+
+/** 새 게임에서 고른 포지션이 지망 그대로인가: 고른 자리를 모두 담는 가장 좁은 목표가 지망이다. 코너 외야수는 양쪽을 뜻해 한쪽만 골라도 반대쪽을 붙인다 */
+export function aimAsChosen(world: World, aim: Goal): boolean {
+  const p = world.players[world.me.playerId]
+  const extras = FIELD_POSITIONS.filter(x => x !== p.position && (p.posSkill?.[x] ?? 0) > 0)
+  return aim !== 'cornerOF' && widenGoal(specialty(world), extras) === aim
+}
 
 /** 지금 뛰는 자리의 전문. 진로 재설계는 여기서 넓힌다. 투수는 선발에서 시작한다 */
 export function specialty(world: World): Goal {
