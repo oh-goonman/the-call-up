@@ -8,7 +8,7 @@ import { addToForty, bestMinor, canSendDown, removeFromForty } from './roster'
 import { byId } from '../util'
 import { mlbPct } from './standings'
 import { prospectOf } from './front-prospect'
-import { CLAIM_MARGIN, RULE5_YEARS_OLD, RULE5_YEARS_YOUNG, RULE5_YOUNG_AGE } from './rules'
+import { CLAIM_MARGIN, RULE5_MINOR_PICKS, RULE5_RESERVE, RULE5_YEARS_OLD, RULE5_YEARS_YOUNG, RULE5_YOUNG_AGE } from './rules'
 import { addNews, clubKey, clubOf, offForty, type World } from './world'
 import { refsOf } from './news'
 import { welcomePlayer } from './club-news'
@@ -22,9 +22,9 @@ export function rule5Eligible(world: World, id: string): boolean {
 /** 자격자(IL·웨이버 대기·FA나 은퇴한 내 선수 제외), 평가(merit) 내림차순(동률 id). */
 function candidates(world: World, ids: string[]): string[] {
   const wait = new Set(world.waivers.map(w => w.id)), me = world.me
-  const ov = (id: string) => merit(world, id, 'MLB')
-  return ids.filter(id => !wait.has(id) && world.status[id].il === null && !(id === me.playerId && (me.freeAgent || me.retired)) && rule5Eligible(world, id))
-    .sort((a, b) => ov(b) - ov(a) || (a < b ? -1 : 1))
+  const found = ids.filter(id => !wait.has(id) && world.status[id].il === null && !(id === me.playerId && (me.freeAgent || me.retired)) && rule5Eligible(world, id))
+  const ov = new Map(found.map(id => [id, merit(world, id, 'MLB')]))
+  return found.sort((a, b) => ov.get(b)! - ov.get(a)! || byId(a, b))
 }
 
 /** 구단마다 40인의 MLB 밖 최저 선수(내 선수 제외)보다 나은 자격자를 40인에 넣는다. */
@@ -74,6 +74,59 @@ export function runRule5(world: World): { id: string; from: string; to: string }
         'MLB')} — ${world.players[id].name}`, 'transfer', false, { tag: '룰5 지명', refs: refsOf(world, [id]) })
       for (const x of [id, q, m]) { const i = pool.indexOf(x); if (i >= 0) pool.splice(i, 1) } // 밀려 옮긴 선수는 이번에 다시 뽑지 않는다
       picks.push({ id, from, to })
+      if (to === me.teamId && id !== me.playerId) welcomePlayer(world, id, '룰5')
+      break
+    }
+  }
+  return picks
+}
+
+/**
+ * 마이너 단계: 구단마다 40인 밖 자격자 중 평가 상위 RULE5_RESERVE명을 보호하고, 나머지를 지명 순서대로 두 바퀴 뽑는다.
+ * 지명 구단의 룰5 자격자 중 같은 포지션 최저 선수(40인 밖)보다 나을 때만 뽑고, 두 선수가 자리를 맞바꾼다. 40인과 돌려보낼 의무는 없다.
+ * 내 선수만 지명 구단의 AAA로 간다(AAA의 같은 포지션 최저 선수가 그 최저 선수의 자리로 내려간다). 다른 구단 마이너는 개막 때 다시 나누지 않아 AI 선수는 AAA에 앉히지 않는다.
+ * rank는 원소속 자격자 안의 평가 순위다.
+ */
+export function runMinorRule5(world: World): { id: string; from: string; to: string; rank: number }[] {
+  const me = world.me, wait = new Set(world.waivers.map(w => w.id))
+  const value = (id: string) => merit(world, id, 'MLB') + (id === me.playerId ? aflBonus(world) : 0)
+  const rank = new Map<string, number>(), origin = new Map<string, string>()
+  for (const t of TEAMS) {
+    candidates(world, LEVELS.flatMap(lv => world.clubs[clubKey(t.id, lv)])).map(id => ({ id, v: value(id) }))
+      .sort((a, b) => b.v - a.v || byId(a.id, b.id)).forEach(({ id }, i) => {
+        if (i >= RULE5_RESERVE && !(id === me.playerId && me.choice)) { rank.set(id, i + 1); origin.set(id, t.id) }
+      })
+  }
+  const picks: { id: string; from: string; to: string; rank: number }[] = [], lost = new Map<string, number>(), moved = new Set<string>()
+  const views = new Map(world.draftOrder.map(to => {
+    const view = frontLens(world, to)
+    return [to, new Map([...origin.keys()].map(id => [id, merit(world, id, 'MLB', view)]))]
+  }))
+  for (let round = 0; round < RULE5_MINOR_PICKS; round++) for (const to of world.draftOrder) {
+    const seen = views.get(to)!, view = frontLens(world, to), aaa = world.clubs[clubKey(to, 'AAA')]
+    const free = (x: string) => x !== me.playerId && !moved.has(x) && !wait.has(x) && world.status[x].il === null
+    const ranked = (ids: string[]) => ids.filter(free).map(x => ({ x, v: merit(world, x, 'MLB', view), pos: world.players[x].position })).sort((a, b) => a.v - b.v || byId(a.x, b.x))
+    const spare = ranked(LEVELS.flatMap(lv => world.clubs[clubKey(to, lv)]).filter(x => rule5Eligible(world, x)))
+    const pool = [...origin].filter(([id, from]) => from !== to && !moved.has(id) && (lost.get(from) ?? 0) < RULE5_MINOR_PICKS)
+      .sort(([a], [b]) => seen.get(b)! - seen.get(a)! || byId(a, b))
+    for (const [id, from] of pool) {
+      const q = spare.find(s => s.pos === world.players[id].position)
+      if (!q || seen.get(id)! <= q.v) continue
+      const old = world.clubs[clubOf(world, id)], slot = world.clubs[clubOf(world, q.x)]
+      const down = id !== me.playerId || slot === aaa ? q.x : ranked(aaa).find(s => s.pos === q.pos)?.x
+      if (!down) continue
+      const at = old.indexOf(id), i = slot.indexOf(q.x)
+      old[at] = q.x
+      if (down === q.x) slot[i] = id
+      else { aaa[aaa.indexOf(down)] = id; slot[i] = down }
+      moved.add(id); moved.add(q.x); moved.add(down); lost.set(from, (lost.get(from) ?? 0) + 1)
+      if (id === me.playerId) {
+        me.teamId = to; me.level = 'AAA'; me.teamSince = world.year + 1
+        me.pendingTrade = me.pendingConsent = me.pendingOffer = null
+        retarget(world)
+        welcomePlayer(world, id, '룰5')
+      } else if (from !== me.teamId && to !== me.teamId) addNews(world, `룰5 지명(마이너 단계): ${teamDisplayName(from, 'MLB')} → ${teamDisplayName(to, 'MLB')} — ${world.players[id].name}`, 'transfer', false, { tag: '룰5 지명', refs: refsOf(world, [id]) })
+      picks.push({ id, from, to, rank: rank.get(id)! })
       if (to === me.teamId && id !== me.playerId) welcomePlayer(world, id, '룰5')
       break
     }

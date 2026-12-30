@@ -38,7 +38,7 @@ import { rollScout } from './scout'
 import { buildSideFrom, rotationOf } from './lineup'
 import { myPenRole } from './pen'
 import { moveOf } from './front-move'
-import { CORE_SLOTS, EXTRA_SLOTS, HITTER_SLOTS, INFIELD, OUTFIELD, MIN_SALARY_K, MOVE_MIN_GAMES, IDLE_DEMOTE, PEN, PITCHER_COUNT, PROMOTE_MIN_GAMES, MLB_PROMOTE_MARGIN, AFL, INTL,
+import { RULE5_RESERVE, CORE_SLOTS, EXTRA_SLOTS, HITTER_SLOTS, INFIELD, OUTFIELD, MIN_SALARY_K, MOVE_MIN_GAMES, IDLE_DEMOTE, PEN, PITCHER_COUNT, PROMOTE_MIN_GAMES, MLB_PROMOTE_MARGIN, AFL, INTL,
   OFFSEASON, TRADE_OPEN_WEEK, TRADES_PER_CHECK, UNPLAYED_TRADE_P, SAME_YEAR_TRADE_P, TALK, youthBonus } from './rules'
 import { ruleNews, ruleOf } from './env'
 import { buildSchedule } from './schedule'
@@ -52,7 +52,7 @@ import { settleContracts } from './contracts'
 import { closeTalks, faOffers, isFreeAgent, offerExtension, openFreeAgency, signWith, withdrawOffers } from './my-contract'
 import { minorFaEligible, runMinorFa } from './minorfa'
 import { minorContractOf } from './minor-contract'
-import { protectProspects, returnRule5, runRule5 } from './rule5'
+import { protectProspects, returnRule5, runMinorRule5, runRule5 } from './rule5'
 import { dfa, settleWaivers } from './waivers'
 import { addToForty, badlyPlaying, canSendDown, mayRefuse, optionsLeft, syncForty, recallWait, recordOption, optionLimitReached } from './roster'
 import { announceAwards } from './awards'
@@ -412,6 +412,15 @@ function noteRule5(world: World, note: Note, events: CareerEvent[]): void {
     else if (to === mine) { note('news', `룰5 지명 영입: ${name}`); tagTransfer(world, '룰5 지명'); notMine(events) }
     else if (from === mine) { note('news', `룰5 지명 이탈: ${name} (${teamDisplayName(to, 'MLB')})`); tagTransfer(world, '룰5 지명'); notMine(events) }
   }
+  // 마이너 단계: 메이저 단계 뒤에 남은 자격자 중 보호 밖 선수를 뽑는다. 내가 메이저 단계에서 옮겼으면 새 구단 기준으로 알린다
+  const now = world.me.teamId
+  for (const { id, from, to, rank } of runMinorRule5(world)) {
+    const name = world.players[id].name
+    if (id === world.me.playerId) note('trade', withChecks(`룰5 지명(마이너 단계): ${teamDisplayName(to, 'AAA')}로 옮깁니다`, check('✕', `조직 내 룰5 자격자 중 평가 ${rank}위로 보호 ${RULE5_RESERVE}명 밖`)), undefined, undefined,
+      { text: `룰5 지명(마이너 단계): ${teamDisplayName(from, 'MLB')} → ${teamDisplayName(to, 'MLB')} — ${name}` })
+    else if (to === now) { note('news', `룰5 지명 영입(마이너 단계): ${name}`); tagTransfer(world, '룰5 지명'); notMine(events) }
+    else if (from === now) { note('news', `룰5 지명 이탈(마이너 단계): ${name} (${teamDisplayName(to, 'MLB')})`); tagTransfer(world, '룰5 지명'); notMine(events) }
+  }
 }
 
 
@@ -551,7 +560,7 @@ export async function leagueWinter(world: World): Promise<void> {
     settleWaivers(world, note, { all: true })
     if (week === 1) { growWorld(world); settleContracts(world) }
     else if (week === 2) { releaseAged(world); for (const t of TEAMS) rebalanceOrg(world, t.id); postAiPlayers(world) }
-    else if (week === OFFSEASON.meetings) { protectProspects(world); runMinorFa(world); runRule5(world); market(world, week) }
+    else if (week === OFFSEASON.meetings) { protectProspects(world); runMinorFa(world); runRule5(world); runMinorRule5(world); market(world, week) }
     else if (week === OFFSEASON.winter) { market(world, week); returnUnsignedPosted(world); runIntlSigning(world) }
     else if (week > 2) market(world, week)
     fixNumbers(world)

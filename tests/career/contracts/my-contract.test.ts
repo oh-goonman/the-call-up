@@ -50,10 +50,13 @@ describe('연봉 조정', () => {
     expect(e.map(x => x.kind)).toContain('offer')
     expect(STOP_KINDS).toContain('offer')
     while (w.offseasonWeek < 14) await nextWeek(w, ruleDecisions)
-    const fair = arbFair(w)
+    const old = { ...contract(w)! }
     await nextWeek(w, ruleDecisions)
     expect(w.offseasonWeek).toBe(15)
-    expect(contract(w)).toEqual({ salaryK: fair, yearsLeft: 1 })
+    // 확정하는 주의 훈련으로 능력치가 바뀔 수 있어, 확정 뒤 월드에 옛 계약을 되돌려 놓고 기준액을 잰다
+    const back = JSON.parse(JSON.stringify(w)) as typeof w
+    back.status[back.me.playerId].contract = old
+    expect(contract(w)).toEqual({ salaryK: arbFair(back), yearsLeft: 1 })
     expect(w.me.talks.every(x => x.state === 'agreed')).toBe(true)
     await nextWeek(w, ruleDecisions)
     expect(w.me.talks.some(x => x.kind === 'extension')).toBe(false)
