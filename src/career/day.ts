@@ -48,7 +48,7 @@ export type MyGameReport = {
   bat: BattingLine | null; pitch: PitchingLine | null
 } & MySpot
 /** 내 선수의 선발 여부, 타순(1~9), 투수 보직, 경기 전 부상·IL 여부 */
-type MySpot = { started: boolean; slot: number | null; pos?: FieldPosition | 'DH'; role: 'SP' | 'RP' | null; unavailable: boolean; vs?: 'L' | 'R' }   // vs: 상대 선발 투수의 손
+type MySpot = { started: boolean; slot: number | null; why?: string; pos?: FieldPosition | 'DH'; role: 'SP' | 'RP' | null; unavailable: boolean; vs?: 'L' | 'R' }   // vs: 상대 선발 투수의 손
 export type DayReport = { dayIndex: number; games: number; postponed: number; myGame: MyGameReport | null; myGame2?: MyGameReport; myInjury: InjurySpec | null; myRecovered: boolean
   display?: true }   // MLB 포스트시즌: 결과를 보여 주기만 한다(미디어·신뢰·휴식 판정에 쓰지 않는다)
 
@@ -158,7 +158,7 @@ export function mySpot(world: World, side: TeamGameSide, result: GameResult, una
   const id = world.me.playerId
   const i = side.lineup.findIndex(s => s.player.id === id), sp = side.startingPitcher.id === id
   return {
-    started: i >= 0 || sp, slot: i >= 0 ? i + 1 : null, ...(i >= 0 && { pos: side.lineup[i].position }), unavailable, ...(foe && i >= 0 && { vs: foe.startingPitcher.throws }),
+    started: i >= 0 || sp, slot: i >= 0 ? i + 1 : null, ...(i >= 0 && { pos: side.lineup[i].position }), ...(side.lineup[i]?.why && { why: side.lineup[i].why }), unavailable, ...(foe && i >= 0 && { vs: foe.startingPitcher.throws }),
     role: world.players[id].position !== 'P' ? null : sp ? 'SP' : id in result.pitching ? 'RP' : null,
   }
 }

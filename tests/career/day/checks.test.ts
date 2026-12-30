@@ -7,7 +7,7 @@ import { frontReason } from '../../../src/career/front-reason'
 import { LEVEL_MEAN } from '../../../src/career/generate'
 import { absDay, persona } from '../../../src/career/form'
 import { shownJob } from '../../../src/career/job'
-import { addUsage, applyManagerCall, buildSide } from '../../../src/career/lineup'
+import { addUsage, applyManagerCall, buildSide, restoreSide, snapshotSide } from '../../../src/career/lineup'
 import { managerOf } from '../../../src/career/staff'
 import { batTalk } from '../../../src/career/talks'
 import { PEN } from '../../../src/career/rules'
@@ -224,4 +224,18 @@ test('타자는 감독 면담에서 보직을 듣고, 경기 기록이 쌓이기
   const p = batTalk(w)!
   expect(p.facts).toBe('타자 보직을 하위 타선으로 맡게 됐습니다.')
   expect(TOPICS[p.topic].options(w, { ...queueChat(w, p.topic, p.facts, p.ctx) }).map(o => o.id)).toEqual(['accept'])
+})
+
+test('보직과 다른 타순에 서면 이유를 적고, 아침 사본에도 남는다', () => {
+  const w = newWorld(1), me = w.me.playerId, key = clubKey(w.me.teamId, w.me.level)
+  ensureOrder(w)
+  const ids = w.order![key]!.ids
+  if (!ids.includes(me)) ids[6] = me
+  const at = ids.indexOf(me)
+  ;[ids[at], ids[6]] = [ids[6], ids[at]] // 내 보직은 하위 타선(7번)
+  addUsage(w, { order: { to: 2, until: absDay(w) + 3 } })
+  const side = buildSide(w, w.me.teamId, w.me.level, w.dayIndex)
+  const spot = side.lineup.find(s => s.player.id === me)!
+  expect(spot.why).toBe('보직은 하위 타선이지만 오늘은 2번입니다.\n✓ 요청한 타순을 반영')
+  expect(restoreSide(w, snapshotSide(side))!.lineup.find(s => s.player.id === me)!.why).toBe(spot.why)
 })

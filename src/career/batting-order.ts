@@ -231,7 +231,17 @@ const SHAKE_SLOTS = [0, 1, 3]        // 연패 중 인내심 낮은 감독이 �
 /** 최근 5경기 전패이거나 10경기 3승 이하 */
 const losing = (last: string): boolean => /L{5}$/.test(last) || (last.length >= 10 && (last.match(/W/g)?.length ?? 0) <= 3)
 
-export function orderToday<T extends { player: Player }>(world: World, teamId: string, spots: T[], entry: { ids: string[]; away?: Record<string, number> } | undefined, form: (p: Player) => number): T[] {
+export type SlotCause = { code: 'return' | 'own' | 'cover' | 'skid' | 'vacant' | 'request' | 'other'; who?: string }
+
+/** cause를 넘기면 내 타자가 옮겨진 까닭을 옮기는 자리에서 적는다. 화면 설명에만 쓴다 */
+export function orderToday<T extends { player: Player }>(world: World, teamId: string, spots: T[], entry: { ids: string[]; away?: Record<string, number> } | undefined, form: (p: Player) => number, cause?: SlotCause): T[] {
+  const myId = world.me.playerId
+  /** out은 내려가고 in은 그 자리에 올라간다 */
+  const note = (out: Player, into?: Player) => {
+    if (!cause) return
+    if (out.id === myId) cause.code = 'own'
+    else if (into?.id === myId) Object.assign(cause, { code: 'cover', who: out.id })
+  }
   const era = managerOf(world, teamId).style.order, post = world.phase === 'postseason', pers = persona(world, 'manager', teamId)
   const limit = SLUMP_MIN + SLUMP_SPAN * pers.patience + (post ? 1 : 0) // 큰 경기에는 웬만한 부진은 참는다
   const slump = (p: Player) => (world.status[p.id].form ?? 0) <= -limit // 인내심을 넘는 부진: 주중이라도 그 칸에서 내린다
@@ -252,8 +262,9 @@ export function orderToday<T extends { player: Player }>(world: World, teamId: s
     if (!p || !slump(p)) continue
     const able = [5, 6, 7, 8].filter(j => fixed[j] && !slump(fixed[j]!) && !returning(fixed[j]!) && cold(fixed[j]!, i + 1) === 0)
     const value = (j: number) => slotScore(era, i + 1, fixed[j]!) + adj(fixed[j]!, i + 1)
-    if (!able.length) { fixed[i] = undefined; continue }
+    if (!able.length) { note(p); fixed[i] = undefined; continue }
     const j = able.reduce((a, b) => (value(b) > value(a) ? b : a))
+    note(p, fixed[j])
     fixed[i] = fixed[j]; fixed[j] = p
   }
   const base = fixed.map((p, i) => (p && !returning(p) && !(skid && SHAKE_SLOTS.includes(i)) ? p : undefined))
@@ -267,7 +278,15 @@ export function orderToday<T extends { player: Player }>(world: World, teamId: s
     if (!able.length) continue
     const value = (j: number) => slotScore(era, i + 1, order[j]) + adj(order[j], i + 1)
     const j = able.reduce((a, b) => (value(b) > value(a) ? b : a))
+    note(p, order[j])
     order[i] = order[j]; order[j] = p
+  }
+  const at = order.findIndex(p => p.id === myId)
+  if (cause && at >= 0) {
+    const owner = entry?.ids[at]
+    if (back.some(p => p.id === myId)) cause.code = 'return'
+    else if (cause.code === 'other' && skid && (SHAKE_SLOTS.includes(at) || SHAKE_SLOTS.includes(heldSlot(entry, myId)))) cause.code = 'skid'
+    else if (cause.code === 'other' && owner && owner !== myId && !spots.some(s => s.player.id === owner)) Object.assign(cause, { code: 'vacant', who: owner })
   }
   return order.map(p => spots.find(s => s.player === p)!)
 }

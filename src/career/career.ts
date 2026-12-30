@@ -167,7 +167,7 @@ export async function askLineup(world: World, decisions: Decisions): Promise<{ c
   const final = applyManagerCall(world, side, day, r, ids)
   const spot = (x: TeamGameSide): string | null => {
     const i = x.lineup.findIndex(s => s.player.id === me.playerId)
-    return i >= 0 ? `${i + 1}번 ${POSITION_KO[x.lineup[i].position]}로 나갑니다.` : x.startingPitcher.id === me.playerId ? '선발로 나갑니다.' : null
+    return i >= 0 ? `${i + 1}번 ${POSITION_KO[x.lineup[i].position]}로 나갑니다.${x.lineup[i].why ? `\n${x.lineup[i].why}` : ''}` : x.startingPitcher.id === me.playerId ? '선발로 나갑니다.' : null
   }
   // 더블헤더면 2차전 라인업도 지금 정해 함께 알린다
   const two = !event && todaysGames(world).filter(x => !weatherFor(world.seed, world.year, world.dayIndex, x.g, x.makeup, world.calendar).rain).length > 1

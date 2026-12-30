@@ -14,7 +14,8 @@ import { activeRole, type Role } from './role'
 import { hitterValue, pitcherValue } from './overall'
 import { ensurePen } from './pen'
 import { managerOf, type Era } from './staff'
-import { batRole, orderToday, storedOrder } from './batting-order'
+import { batRole, heldSlot, orderToday, storedOrder, type SlotCause } from './batting-order'
+import { slotReason } from './slot-reason'
 import { PEN, BACKUP_GAP, DECLINED_BENCH_EVERY, GAME_SKILL_CAP, REPS_EVERY, ROTATION_SIZE, TRUST_BONUS_MAX, LINEUP_FORM_WEIGHT, REST, REST_PLAN } from './rules'
 import { clubKey, type ClubKey, type PenRole, type UsageMod, type World } from './world'
 import { isObj } from '../util'
@@ -275,8 +276,14 @@ export function buildSideFrom(world: World, ids: string[], teamId: string, day: 
     out.player = must
   }
 
-  const batting = orderToday(world, teamId, placed, storedOrder(world, ids), p => LINEUP_FORM_WEIGHT * perfBonus(world, p.id, level)) // 감독 성향의 타순: 저장된 주간 타순에 오늘 나오는 선수를 세운다
-  const lineup = moveTo(batting, myId, use.to ? use.to - 1 : batting.findIndex(s => s.player.id === myId) + use.delta)
+  const stored = storedOrder(world, ids), cause: SlotCause = { code: 'other' }
+  const batting = orderToday(world, teamId, placed, stored, p => LINEUP_FORM_WEIGHT * perfBonus(world, p.id, level), cause) // 감독 성향의 타순: 저장된 주간 타순에 오늘 나오는 선수를 세운다
+  const from = batting.findIndex(s => s.player.id === myId)
+  const moved = moveTo(batting, myId, use.to ? use.to - 1 : from + use.delta)
+  const to = moved.findIndex(s => s.player.id === myId)
+  if (to !== from) cause.code = 'request'
+  const why = to >= 0 ? slotReason(world, teamId, heldSlot(stored, myId), to, cause) : undefined
+  const lineup = why ? moved.map((s, i) => (i === to ? { ...s, why } : s)) : moved
   const used = new Set(lineup.map(s => s.player.id))
   const bench = healthy.filter(p => !used.has(p.id) && !tired.has(p)) // 쉬는 선수는 대타로도 내지 않는다
 
@@ -324,12 +331,12 @@ export function reorderLineup(side: TeamGameSide, order: unknown): TeamGameSide 
 
 /** 아침에 발표한 라인업의 사본(JSON으로 저장할 수 있는 값만) */
 export type SideSnapshot = {
-  teamId: string; lineup: { id: string; position: LineupSpot['position'] }[]
+  teamId: string; lineup: { id: string; position: LineupSpot['position']; why?: string }[]
   benchIds: string[]; starterId: string; bullpenIds: string[]; plan: GamePlan
 }
 
 export const snapshotSide = (side: TeamGameSide): SideSnapshot => ({
-  teamId: side.teamId, lineup: side.lineup.map(s => ({ id: s.player.id, position: s.position })),
+  teamId: side.teamId, lineup: side.lineup.map(s => ({ id: s.player.id, position: s.position, ...(s.why && { why: s.why }) })),
   benchIds: side.bench.map(p => p.id), starterId: side.startingPitcher.id, bullpenIds: side.bullpen.map(p => p.id), plan: structuredClone(side.plan),
 })
 
@@ -340,7 +347,7 @@ export function restoreSide(world: World, s: SideSnapshot, ids?: string[]): Team
   if (!club || !all.every(id => club.includes(id))) return null
   const get = (id: string) => world.players[id]
   return {
-    teamId: s.teamId, lineup: s.lineup.map(x => ({ player: get(x.id), position: x.position })),
+    teamId: s.teamId, lineup: s.lineup.map(x => ({ player: get(x.id), position: x.position, ...(x.why && { why: x.why }) })),
     bench: s.benchIds.map(get), startingPitcher: get(s.starterId), bullpen: s.bullpenIds.map(get), plan: s.plan,
   }
 }
@@ -408,7 +415,7 @@ export function applyManagerCall(world: World, side: TeamGameSide, day: number, 
     && !((use.start || guaranteed(world, clubIds(world, side, ids), day) || repsSpot(world, clubIds(world, side, ids), side.teamId) !== null) && swaps.some(s => s.outId === myId))
     && swaps.every(s => benchIds.includes(s.inId) && spot(s.outId) !== undefined && canPlayAt(sub(s.inId), spot(s.outId)!.position))
   if (ok) {
-    lineup = lineup.map(x => { const s = swaps.find(w => w.outId === x.player.id); return s ? { ...x, player: sub(s.inId) } : x })
+    lineup = lineup.map(x => { const s = swaps.find(w => w.outId === x.player.id); return s ? { player: sub(s.inId), position: x.position } : x }) // 이유는 앞 선수의 것이라 넘기지 않는다
     bench = [...bench.filter(p => !swaps.some(s => s.inId === p.id)), ...swaps.map(s => spot(s.outId)!.player)]
   }
   if (call.starterId && starterIds.includes(call.starterId)) startingPitcher = world.players[call.starterId]
@@ -458,11 +465,11 @@ export function keepLineup(world: World, now: TeamGameSide, s: SideSnapshot): Te
   const pool = [...now.lineup.map(x => x.player), ...now.bench]
   const taken = new Set(s.lineup.map(x => x.id).filter(ok))
   const lineup: LineupSpot[] = []
-  for (const { id, position } of s.lineup) {
+  for (const { id, position, why } of s.lineup) {
     const free = pool.filter(p => !taken.has(p.id) && ok(p.id))
     const player = ok(id) ? world.players[id] : free.find(p => canPlayAt(p, position)) ?? free[0]
     if (!player) return now
-    taken.add(player.id); lineup.push({ player, position })
+    taken.add(player.id); lineup.push({ player, position, ...(why && player.id === id && { why }) })
   }
   const startingPitcher = ok(s.starterId) ? world.players[s.starterId] : now.startingPitcher
   const bench = pool.filter(p => !taken.has(p.id)), bullpen = now.bullpen.filter(p => p.id !== startingPitcher.id)

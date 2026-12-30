@@ -30,7 +30,7 @@ const WILD = { base: 0.024, double: 25, pb: 0.13 }
 /** 투구 단위 엔진: 공이 바닥에 박히는 칸(격자 밖, 버리는 공, 존 바로 바깥)에서 주자가 있을 때 폭투·포일이 나올 확률, 견제, 보크 */
 const PITCH_EVENTS = { wpOff: 0.068, wpWaste: 0.023, wpRing: 0.0055, pickoff: 0.0015, balk: 0.0004, paPitches: 3.4 }
 
-export type LineupSpot = { player: Player; position: Exclude<Position, 'P'> }
+export type LineupSpot = { player: Player; position: Exclude<Position, 'P'>; why?: string }   // why: 내 선수가 보직과 다른 타순에 선 이유(화면용)
 export type TeamGameSide = {
   teamId: string; lineup: LineupSpot[]; bench: Player[]; startingPitcher: Player; bullpen: Player[]; plan: GamePlan
 }
