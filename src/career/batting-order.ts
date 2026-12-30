@@ -2,11 +2,12 @@ import type { Level } from '../data/teams'
 import { canPlayAt, effectiveFielding } from '../sim/game'
 import type { FieldPosition, Player } from '../sim/types'
 import { hitterValue } from './overall'
-import { mgrEval as perfBonus, recentBonus } from './perf'
+import { mgrEval as perfBonus, recentBonus, levelOf } from './perf'
 import { absDay, persona } from './form'
 import { createRng, hashSeed } from '../sim/rng'
 import { LINEUP_FORM_WEIGHT, PEN } from './rules'
 import { managerOf, type Era } from './staff'
+import { styleStrength } from './level-goals'
 import { clubKey, firstValue, type ClubKey, type World } from './world'
 import { stintLog } from './form'
 
@@ -142,12 +143,19 @@ function refreshOrder(world: World): void {
 }
 
 /** 한 클럽의 타자 보직을 다시 정한다 */
+/** 그 클럽이 이번 주에 쓰는 타순 방식. 낮은 레벨일수록 감독 성향 대신 구단 공통(기본) 타순을 쓰는 주가 많다 */
+function orderEra(world: World, teamId: string, level: Level): Era {
+  const strength = styleStrength(world, level)
+  if (strength < 1 && createRng(hashSeed(world.seed, 'orderStyle', teamId, level, world.year, Math.floor(world.dayIndex / 7))).next() >= strength) return 'classic'
+  return managerOf(world, teamId).style.order
+}
+
 function orderClub(world: World, key: ClubKey): void {
   const ord = (world.order ??= {})
   const [teamId] = key.split(':'), level = key.split(':')[1] as Level
   const players = regulars(world, world.clubs[key], level)
   if (players.length < SLOTS) { delete ord[key]; return }
-  const era = managerOf(world, teamId).style.order, prev = ord[key], club = new Set(world.clubs[key])
+  const era = orderEra(world, teamId, level), prev = ord[key], club = new Set(world.clubs[key])
   const extra = stickBonus(world, teamId, prev), cold = noClimb(world, prev)
   const away: Record<string, number> = {}
   for (const id of [...Object.keys(prev?.away ?? {}), ...(prev?.ids ?? [])])
@@ -242,7 +250,7 @@ export function orderToday<T extends { player: Player }>(world: World, teamId: s
     if (out.id === myId) cause.code = 'own'
     else if (into?.id === myId) Object.assign(cause, { code: 'cover', who: out.id })
   }
-  const era = managerOf(world, teamId).style.order, post = world.phase === 'postseason', pers = persona(world, 'manager', teamId)
+  const era = spots[0] ? orderEra(world, teamId, levelOf(world, spots[0].player.id)) : managerOf(world, teamId).style.order, post = world.phase === 'postseason', pers = persona(world, 'manager', teamId)
   const limit = SLUMP_MIN + SLUMP_SPAN * pers.patience + (post ? 1 : 0) // 큰 경기에는 웬만한 부진은 참는다
   const slump = (p: Player) => (world.status[p.id].form ?? 0) <= -limit // 인내심을 넘는 부진: 주중이라도 그 칸에서 내린다
   const returning = (p: Player) => { const r = world.status[p.id].returnDay; return r !== undefined && absDay(world) - r <= RETURN_DAYS }

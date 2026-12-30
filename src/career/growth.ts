@@ -6,8 +6,8 @@ import { clampRating, generatePlayer, RATING_MAX, RATING_MIN } from './generate'
 import { overall } from './overall'
 import { minorContractOf } from './minor-contract'
 import { removeFromForty } from './roster'
-import { AGING, aiDev, GROWTH_WEEKS, MINOR_AGE_CAP } from './rules'
-import { clubKey, freshStatus, worldRng, type Rating, type World } from './world'
+import { AGING, aiDev, DEV_PLAY, GROWTH_WEEKS, MINOR_AGE_CAP } from './rules'
+import { clubKey, freshStatus, worldRng, type ClubKey, type Rating, type World } from './world'
 import { clamp } from '../util'
 import { farewellPlayer } from './club-news'
 
@@ -22,10 +22,13 @@ export function ageDrift(age: number, r: Rating): number {
   return age >= 30 && (r === 'speed' || r === 'stamina' || r === 'velocity') ? base * 1.5 : base
 }
 
+/** AI 선수의 한 해 성장분: 나이 효과 가운데 오르는 몫과 경기 경험. 출전량 배율이 여기에 걸린다 */
+export const aiGrowth = (age: number): number => Math.max(0, ageDrift(age, 'contact')) + aiDev(age)
+
 /** 훈련 경험치와 나이 효과, 무작위를 쌓고 1점이 찰 때마다 능력치를 바꾼다. share는 이번에 지나간 한 해의 몫. 내 선수도 같은 규칙. */
-export function growPlayer(rng: Rng, world: World, id: string, share = 1): void {
+export function growPlayer(rng: Rng, world: World, id: string, share = 1, play = 1): void {
   const p = world.players[id], st = world.status[id], prog = st.prog ??= {}
-  const dev = id === world.me.playerId ? 0 : aiDev(p.age) * share   // AI 선수는 경기 경험으로 큰다(내 선수는 훈련 경험치)
+  const dev = id === world.me.playerId ? 0 : (aiDev(p.age) + aiGrowth(p.age) * (play - 1)) * share   // AI 선수는 경기 경험으로 크고 많이 뛸수록 성장분이 더 크다(내 선수는 훈련 경험치)
   const apply = <K extends string>(r: Record<K, number>): Record<K, number> =>
     Object.fromEntries((Object.keys(r) as K[]).map(k => {
       const key = k as Rating
@@ -41,10 +44,43 @@ export function growPlayer(rng: Rng, world: World, id: string, share = 1): void 
   st.exp = {}
 }
 
+/**
+ * AI 유망주의 출전량 배율. 레벨·보직(야수·선발·불펜)·나이대가 같은 선수끼리 견줘 평균이 1이라 리그 전체의 성장량은 그대로다.
+ * 야수는 팀 경기 대비 선발, 투수는 팀 경기 대비 던진 아웃. 다친 선수와 정규시즌 밖은 1
+ */
+export function playFactors(world: World): Map<string, number> {
+  const out = new Map<string, number>()
+  if (world.phase !== 'season') return out
+  const groups = new Map<string, [string, number][]>()
+  for (const [key, ids] of Object.entries(world.clubs)) {
+    const s = world.standings[key as ClubKey], games = s ? s.w + s.l : 0
+    if (games < DEV_PLAY.games) continue
+    for (const id of ids) {
+      const p = world.players[id], st = world.status[id], dev = aiGrowth(p.age)
+      if (id === world.me.playerId || !dev || st.injury || st.il !== null) continue
+      const line = world.stats[id], pitcher = p.position === 'P'
+      const kind = !pitcher ? 'H' : line && line.gs * 2 > line.g ? 'SP' : 'RP'
+      const group = `${key.split(':')[1]}|${kind}|${dev}`
+      let list = groups.get(group)
+      if (!list) groups.set(group, list = [])
+      list.push([id, line ? (pitcher ? line.pitch.outs : line.gs) / games : 0])
+    }
+  }
+  for (const list of groups.values()) {
+    const mean = list.reduce((a, [, r]) => a + r, 0) / list.length
+    if (!mean) continue
+    const raw = list.map(([id, r]) => [id, DEV_PLAY.base + DEV_PLAY.per * Math.min(DEV_PLAY.cap, r / mean)] as const)
+    const scale = raw.reduce((a, [, f]) => a + f, 0) / raw.length
+    for (const [id, f] of raw) out.set(id, f / scale)
+  }
+  return out
+}
+
 /** 한 주치 성장. 월드 RNG를 쓰지 않아 다른 결과의 순서를 흔들지 않는다. */
 export function growWeek(world: World): void {
   const rng = createRng(hashSeed(world.seed, 'growth', world.year, world.phase, world.dayIndex, world.offseasonWeek))
-  for (const id of Object.keys(world.players)) growPlayer(rng, world, id, 1 / GROWTH_WEEKS)
+  const play = playFactors(world)
+  for (const id of Object.keys(world.players)) growPlayer(rng, world, id, 1 / GROWTH_WEEKS, play.get(id))
 }
 
 export const forceRetire = (p: Player): boolean => p.age >= 42 || (p.age >= 34 && overall(p) < 28)

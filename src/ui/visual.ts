@@ -36,9 +36,9 @@ export function guideVisual(kind: GuideVisual): HTMLElement {
     case 'fatigue': return vis(
       meter(0, 100, [{ from: 0, to: 50, cls: 'z-ok' }, { from: 50, to: 80, cls: 'z-warn' }, { from: 80, to: 100, cls: 'z-bad' }],
         [{ at: 60, label: '60 능력 하락' }, { at: REST.from, label: `${REST.from} 감독이 쉬게 함`, up: true }, { at: 80, label: '80 메디컬 면담' }, { at: 90, label: '90 반드시 휴식', up: true }]),
-      h('p', { className: 'note' }, `포수는 ${REST.catcher}, 전력 핵심인 내 선수는 ${REST.core}부터 쉽니다.`))
+      h('p', { className: 'note' }, `포수는 ${REST.catcher}부터 쉽니다.`))
     case 'roles': return vis(
-      cards([['전력 핵심', '선발 보장'], ['즉시전력감', '선발 경쟁에 가산점'], ['유망주', '성적과 무관한 선발 기회'], ['백업 요원', '벤치에서 시작']]),
+      cards([['전력 핵심', '우선해서 기용'], ['즉시전력감', '선발로 자주 기용'], ['유망주', '키우려고 주는 선발 기회'], ['백업 요원', '벤치에서 기회를 봄']]),
       chain([['실전 투입'], ['장기 육성'], ['진로 재설계'], ['재정비']]))
     case 'form': return vis(
       meter(-5, 5, [{ from: -5, to: -2, cls: 'z-bad' }, { from: -2, to: 2, cls: 'z-gray' }, { from: 2, to: 5, cls: 'z-ok' }],

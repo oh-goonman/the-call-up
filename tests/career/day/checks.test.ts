@@ -42,7 +42,7 @@ test('성적으로 승격한 어린 선수는 나이가 아니라 성적이 근�
   for (const k of Object.keys(me.bat) as (keyof typeof me.bat)[]) me.bat[k] = 20
   delete w.history?.[me.id]
   ;(w.prev ??= {})[me.id] = 3
-  expect(judge(w, 'promoted')).toEqual({ role: 'ready', plan: 'play' })
+  expect(judge(w, 'promoted').plan).toBe('play')
   expect(decide(w, 'promoted')[1]).toContain('✓ 성적이 뛰어남')
 })
 

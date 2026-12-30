@@ -1,3 +1,4 @@
+import { expectedShare } from './level-goals'
 import { addWear, wearSeason } from './wear'
 import { postAiPlayers, returnUnsignedPosted } from './ai-posting'
 import { joinText } from '../util'
@@ -189,7 +190,7 @@ export function applyFront(world: World, move: 'promote' | 'demote' | 'hold' | '
   if (world.status[world.me.playerId].il || world.waivers.some(w => w.id === world.me.playerId)) return
   // 거의 못 뛰는 선수는 자리만 차지하므로 내려보낸다. 옵션이 없거나 룰5라 잃게 되는 경우는 두고 본다
   let benched = false
-  if (move !== 'trade' && world.phase === 'season' && world.me.level !== 'ROK' && !world.expanded?.includes(world.me.playerId) && idle(world)) {
+  if (move !== 'trade' && world.phase === 'season' && world.me.level !== 'ROK' && !world.expanded?.includes(world.me.playerId) && idle(world) && !expectedShare(world).best) {   // 팀 운영 방침 때문에 덜 뛰는 것은 내려보낼 까닭이 아니다
     const c = canSendDown(world, world.me.playerId)
     if (c.ok || (c.reason !== 'rule5' && c.reason !== 'option')) { benched = true; move = 'demote'; line = '출전 기회를 주려고 내려보냅니다.' }
   }

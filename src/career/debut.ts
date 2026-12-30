@@ -14,6 +14,7 @@ import { setGoal } from './positions'
 import { rotationOf } from './lineup'
 import { overall } from './overall'
 import { mgrLevel as levelPerfBonus, mgrMerit as merit, mgrEval as evalBonus, mgrFuture as futureBonus, mgrPerf as perfBonus, statAt } from './perf'
+import { expectedShare, shareRole } from './level-goals'
 import { activeRole, type Plan, type Role, type RoleState, type Why } from './role'
 import { BACKUP_GAP, MID_REVIEW, POSITION_KO } from './rules'
 import { weakestRatings } from './training'
@@ -105,7 +106,7 @@ function judgeDebut(world: World): Judged {
 }
 
 /** 겪은 일이 먼저, 그다음 노쇠·자리, 마지막이 나이와 실력(성적 포함). 겪은 일로 정해진 판정은 그 일이 근거다 */
-export function decide(world: World, reason: Reason): Judged {
+function planFor(world: World, reason: Reason): Judged {
   if (reason === 'debut') return judgeDebut(world)
   const { me } = world, p = world.players[me.playerId], st = world.status[me.playerId], prev = me.role?.role
   const score = reason === 'review' || reason === 'slump' ? evalBonus(world) : futureBonus(world, p.id), strength = overall(p) - LEVEL_MEAN[me.level] + PERF_POINTS * score
@@ -117,7 +118,7 @@ export function decide(world: World, reason: Reason): Judged {
 
   if (reason === 'injury') {   // 노장은 한 단계 내린다
     const was = prev ?? (good ? 'ready' : young ? 'prospect' : 'specialist'), role = p.age >= OLD ? (was === 'core' ? 'ready' : 'specialist') : was
-    return [v(role, 'rebuild'), withChecks(check('✕', '부상에서 복귀'), p.age >= OLD && was !== 'specialist' ? check('✕', `${OLD}세 이상이라 역할을 한 단계 낮춤`) : check('·', '부상 전 역할을 이어 감'))]
+    return [v(role, 'rebuild'), check('✕', '부상에서 복귀')]
   }
   if (reason === 'waiver') {
     const outrighted = !!st.outrighted && me.role?.teamId === me.teamId
@@ -137,6 +138,30 @@ export function decide(world: World, reason: Reason): Judged {
   if (reason === 'promoted' && me.level !== 'MLB' && score >= DOMINANT) return out('ready', 'play', check('✓', '성적이 뛰어남'))
   if (good) return blocked ? out('ready', 'convert') : out('ready', 'play')
   return young ? out('prospect', 'develop', asProspect()) : p.age < 30 ? out('specialist', 'convert') : out('specialist', 'play')
+}
+const RANK: Record<Role, number> = { specialist: 0, prospect: 1, ready: 2, core: 3 }
+const shareNote = (world: World, up: boolean): string => up ? check('✓', '이 레벨에서 선발로 자주 쓸 자리가 있음')
+  : expectedShare(world).best ? check('·', '이 레벨은 선수를 키우는 데 무게를 둠')
+    : check('✕', '같은 자리에 선발로 먼저 쓸 선수가 있음')
+
+/**
+ * 계획은 겪은 일과 실력으로 정하고, 역할은 실제 기용 비율에서 정한다(level-goals의 예상 몫).
+ * 첫 입단에는 전력 핵심이 없고, 어린 신인은 유망주로 시작한다. 정해진 역할과 어긋나는 근거는 뺀다.
+ */
+export function decide(world: World, reason: Reason): Judged {
+  const [verdict, checks] = planFor(world, reason)
+  let role = shareRole(world)
+  if (reason === 'debut') {
+    const { entry, playerId } = world.me, age = world.players[playerId].age
+    const raw = (entry.kind === 'draft' && age <= 20) || (entry.kind === 'intl' && age <= 18)
+    if (raw && (role === 'core' || role === 'ready')) role = 'prospect'
+    else if (role === 'core') role = 'ready'
+  }
+  const kept = checks.split('\n').filter(x => role === 'prospect' || (!x.includes('유망주로 봄') && !x.includes('즉시전력감으로 보지 않음')))
+  // 실력 판정과 실제 기용 몫이 갈리면 그 까닭을 근거에 남긴다(근거는 많아야 셋)
+  const note = role === verdict.role || reason === 'debut' ? '' : shareNote(world, RANK[role] > RANK[verdict.role])
+  // 셋째 근거(성적 등)가 있으면 경쟁자 비교 줄 대신 남긴다
+  return [{ ...verdict, role }, note ? withChecks(kept[0] ?? '', kept[2] ?? kept[1] ?? '', note) : kept.join('\n')]
 }
 export const judge = (world: World, reason: Reason): Verdict => decide(world, reason)[0]
 
@@ -160,7 +185,6 @@ function standingOf(world: World): number {
   return Number(better >= (p.position === 'P' ? 5 : 1))
 }
 
-const RANK: Record<Role, number> = { specialist: 0, prospect: 1, ready: 2, core: 3 }
 /** 올 시즌 성적을 평가할 만큼 뛰었는지 */
 function sampled(world: World): boolean {
   const s = statAt(world, world.me.playerId, world.me.level)
@@ -170,10 +194,9 @@ function sampled(world: World): boolean {
 /** 시즌 중 평가. 진로를 바꾸는 얘기는 비시즌·이적 면담에서만 꺼낸다 */
 function judgeMid(world: World, why: Why, prev: RoleState): Verdict {
   const cold = trendOf(world) < 0
-  let { role, plan } = judge(world, why === 'cold' ? 'slump' : 'review')
-  // 시즌 중에는 성적이 받쳐 줄 때만 올리고 내린다(능력치만으로는 바꾸지 않는다)
-  const score = sampled(world) ? evalBonus(world) : 0, up = score >= MID_REVIEW.proof
-  if (RANK[role] > RANK[prev.role] ? !up : RANK[role] < RANK[prev.role] && score > -MID_REVIEW.proof) role = prev.role
+  const judged = judge(world, why === 'cold' ? 'slump' : 'review'), { role } = judged
+  let { plan } = judged
+  const up = sampled(world) && evalBonus(world) >= MID_REVIEW.proof
   if (why === 'open' && role !== 'core') plan = 'play'
   else if (plan === 'play' && prev.plan !== 'play' && !up) plan = prev.plan === 'rebuild' ? 'develop' : prev.plan
   if (plan === 'convert') plan = cold ? 'rebuild' : prev.plan
@@ -202,7 +225,9 @@ export function midReview(world: World, half: boolean): void {
   role.trend = trend; role.standing = standing
   const next = judgeMid(world, why, role)
   if (next.role === role.role && next.plan === role.plan) return
-  me.due = { ...next, why, line: lines.review(why), checks: midChecks(world, why) }
+  // 흐름의 근거와 역할 변화의 방향이 갈릴 수 있으니 몫 이유를 덧붙인다
+  const moved = next.role === role.role ? '' : shareNote(world, RANK[next.role] > RANK[role.role])
+  me.due = { ...next, why, line: lines.review(why), checks: withChecks(midChecks(world, why), moved) }
 }
 
 /** 면담을 다시 할 까닭. 없으면 null */

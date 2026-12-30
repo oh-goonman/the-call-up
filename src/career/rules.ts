@@ -19,7 +19,7 @@ export const ACTIVE_SIZE = 26
 export const TRAVEL_MIN_HOURS = 2 // MLB 경기장이 이만큼 이상 시차가 나는 곳으로 바뀌면
 export const TRAVEL_FATIGUE = 5
 /** 감독은 from부터 확률적으로 야수를 쉬게 한다(lineup의 REST_FATIGUE면 반드시). core는 전력 핵심인 내 선수 */
-export const REST = { from: 60, catcher: 45, core: 75 }
+export const REST = { from: 60, catcher: 45 }
 /** 정기 휴식: N경기에 한 번 쉰다. N은 선수마다 범위 안에서 정해진다. 나이 든 선수는 더 자주, 내 핵심 선수는 덜 쉰다 */
 export const REST_PLAN = { period: [20, 40], catcher: [8, 16], oldAge: 33, older: 0.8, core: 1.3 }
 export const AUTO_REST_FATIGUE = 70 // 빠르게 넘길 때 그날 쌓일 피로(훈련 + 경기 예상)를 더해 이 값에 닿으면 훈련 대신 쉰다
@@ -62,8 +62,15 @@ export const PITCH_OFFER_GAP = 30 // 시즌 중 코치의 구종 제안 간격(�
 export const CONVERT_SKILL = 40      // 포지션을 바꿨을 때의 시작 숙련도
 export const ABANDONED_SKILL = 60    // 포지션을 바꿔 버린 자리는 이 값까지 낮아진다(훈련·선발에서 빠짐)
 export const EXPAND_START_CAP = 60   // 확대는 가까운 자리라도 이 값부터 익힌다
-/** 감독이 보장하는 선발: 이 경기 수마다 한 번. primary·practice는 덜 익은 자리, backup은 주전과 근소한 차이일 때 */
-export const REPS_EVERY = { primary: 2, practice: 5, backup: 3 }
+/** 레벨별 팀 운영 방침: 선발 몫을 팀 성적·선수 육성·상위 레벨 준비에 나누는 비중(합 1). 포스트시즌은 팀 성적만 본다 */
+export const LEVEL_GOALS: Record<Level, { team: number; dev: number; prep: number }> = {
+  MLB: { team: 0.85, dev: 0.15, prep: 0 }, AAA: { team: 0.2, dev: 0.25, prep: 0.55 }, AA: { team: 0.15, dev: 0.5, prep: 0.35 },
+  'A+': { team: 0.1, dev: 0.65, prep: 0.25 }, A: { team: 0.05, dev: 0.8, prep: 0.15 }, ROK: { team: 0.05, dev: 0.9, prep: 0.05 },
+}
+export const DEV_AGE = 25             // 육성 몫을 받는 나이 상한
+export const FORTY_PREP_BONUS = 3     // 상위 준비 평가에서 40인 명단 선수에게 더하는 점수
+/** 내 선수의 덜 익은 주 포지션·연습 자리에 최소한 돌아가는 선발 몫, 그리고 선발 없이 지나는 경기 수의 상한(건강하면 벤치에만 두지 않는다) */
+export const MY_TURN = { learning: 0.4, practice: 0.2, idleGames: 4, youngIdleGames: 2 }   // youngIdleGames: 마이너의 DEV_AGE 이하(3경기에 1번)
 export const BACKUP_GAP = 3          // 화면의 오버롤 차이가 이 안이면 backup 보장
 export const GAME_SKILL_GAIN = 0.5   // 선발 한 경기에 오르는 숙련도(화면에는 정수만 보인다)
 export const TRAIN_SKILL_GAIN = 1.0  // 수비 훈련 한 번에 오르는 숙련도(숙련도가 낮을 때. 높을수록 trainTaper만큼 줄어든다)
@@ -88,6 +95,8 @@ export const GM_SWAP_MARGIN = 3
 export const AGING = { late20s: -0.5, early30s: -1.2, mid30s: -2.0 }
 /** AI 선수(내 선수 제외)의 한 해 성장 몫(능력치 점수): 내 선수가 훈련으로 크는 만큼 AI는 경기 경험으로 큰다. 이게 없으면 마이너에서 메이저 자리를 이어받을 선수가 크지 않아 리그 실력이 해마다 떨어진다 */
 export const AI_DEV = { young: 0.3, youngAge: 24, mid: 0.15, midAge: 26 }
+/** AI 선수의 성장분(나이로 오르는 몫 + 경기 경험)에 곱하는 출전량 배율: base + per × (내 출전량 ÷ 같은 무리 평균, 많아야 cap). 무리 평균이 1이 되게 다시 나눈다. 팀이 games경기를 치르기 전에는 1 */
+export const DEV_PLAY = { base: 0.6, per: 0.4, cap: 2, games: 20 }
 export const aiDev = (age: number): number => (age <= AI_DEV.youngAge ? AI_DEV.young : age <= AI_DEV.midAge ? AI_DEV.mid : 0)
 /** AI 구단이 승격·대체 콜업·9월 확대 후보를 견줄 때 젊은 유망주에게 주는 가산점: age살보다 한 살 어릴 때마다 perYear */
 export const YOUTH_CALLUP = { age: 27, perYear: 1.0 }
