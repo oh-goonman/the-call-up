@@ -74,8 +74,7 @@ function lastResult(r: DayReport | null | undefined, date: string | undefined, n
   return h('div', { className: 'event result' },
     h('p', { className: 'note' }, outcome, `${date}${gameNote(g)}${g.venue ? ` · ${g.venue}` : ''}`),
     side(g.away, g.awayRuns), side(g.home, g.homeRuns),
-    h('p', {}, line),
-    g.why ? h('div', {}, ...checkedBody(localize(g.why))) : null)
+    h('p', {}, line))
 }
 
 
