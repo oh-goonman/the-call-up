@@ -1,5 +1,5 @@
 import { merit, futureBonus, futureMerit, frontView } from './perf'
-import { minorContractOf } from './minor-contract'
+import { minorContractOf, renewMinorContract } from './minor-contract'
 import { OPTION_ASSIGNMENTS_MAX, OPTION_RECALL_DAYS, youthBonus, DEBUT_BONUS } from './rules'
 import { LEVELS, TEAMS } from '../data/teams'
 import { ACTIVE_SIZE, OPTION_CONSENT_SERVICE, VETERAN_DFA_PERF, ARB_MIN_SERVICE, IL_LONG_DAYS, IL_MIN_DAYS, OPTION_MINOR_DAYS, OPTION_YEARS, PITCHER_COUNT, ROSTER_FORTY, SERVICE_DAYS_PER_YEAR, SUPER_TWO_SHARE } from './rules'
@@ -228,6 +228,37 @@ function refill(world: World, teamId: string, club: string[], pitcher: boolean):
   if (!cands.length) return
   moveClub(below, club, cands.reduce((a, b) => (merit(world, b) > merit(world, a) ? b : a)))
   refill(world, teamId, below, pitcher)
+}
+
+/** 마이너 클럽의 건강한 투수는 이만큼은 있어야 한다(선발 5 + 불펜 6) */
+export const MINOR_HEALTHY_PITCHERS = 11
+/** 위로 올려 보낼 때 아래 클럽에 남기는 건강한 투수. 루키 팀의 목표도 이 수다 */
+const SOURCE_KEEP = 8
+
+/** 시즌 중 매일: 부상·콜업으로 건강한 투수가 모자란 마이너 클럽을 위에서부터 채운다.
+ *  바로 아래 레벨의 투수(건강한 투수가 SOURCE_KEEP보다 많을 때)와 자유계약 투수를 함께 놓고, 그 레벨에서의 평가에 어린 나이 가산점을 더해 가장 나은 선수를 고른다.
+ *  자유계약 투수는 마이너 계약으로 받는다. 둘 다 없으면 그대로 둔다(경기에서 휴식이 덜 끝난 투수를 쓴다) */
+export function fillMinorStaffs(world: World): void {
+  const myId = world.me.playerId, wait = new Set(world.waivers.map(w => w.id))
+  const fit = (id: string) => isPitcher(world, id) && !world.status[id].injury && world.status[id].il === null && !world.status[id].rehab
+  const free = (id: string) => fit(id) && id !== myId && !wait.has(id) && !world.status[id].rule5
+  const minors = LEVELS.slice(0, -1)
+  for (const t of TEAMS) for (let i = minors.length - 1; i >= 0; i--) {
+    const level = minors[i], club = world.clubs[clubKey(t.id, level)]
+    const value = (id: string) => merit(world, id, level) + youthBonus(world.players[id].age)
+    let need = (i > 0 ? MINOR_HEALTHY_PITCHERS : SOURCE_KEEP) - club.filter(fit).length
+    for (; need > 0; need--) {
+      const below = i > 0 ? world.clubs[clubKey(t.id, minors[i - 1])] : []
+      const cands = [...(below.filter(fit).length > SOURCE_KEEP ? below.filter(free) : []), ...world.freeAgents.filter(free)]
+      if (!cands.length) break
+      const best = cands.reduce((a, b) => (value(b) > value(a) ? b : a))
+      if (below.includes(best)) { moveClub(below, club, best); continue }
+      moveClub(world.freeAgents, club, best)
+      const st = world.status[best]
+      st.contract = null; st.outrighted = false; st.faTo = t.id; delete st.faExit
+      renewMinorContract(world, best, 1)
+    }
+  }
 }
 
 /** 9월 확장 로스터: 구단마다 마이너 최고 투수·야수를 1명씩 올린다. 올린 id를 world.expanded에 남긴다. */

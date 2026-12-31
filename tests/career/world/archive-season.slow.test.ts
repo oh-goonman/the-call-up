@@ -61,5 +61,5 @@ test('정규시즌 전원 레벨별 합계와 보관소 왕복·크기', async (
   if (!loaded?.ok) throw Error()
   expect(loaded.world.history).toEqual(w.history)
   expect(loaded.world.recentYears![0].lg).toEqual(base)
-  expect(main.length).toBeLessThanOrEqual(2_200_000)   // 압축 본 저장 예산(IndexedDB라 브라우저 한도와는 별개). 부상이 실제 수준이라 메이저에서 뛰는 선수가 많다
+  expect(main.length).toBeLessThanOrEqual(2_400_000)   // 압축 본 저장 예산(IndexedDB라 브라우저 한도와는 별개). 부상이 실제 수준이라 메이저에서 뛰는 선수가 많다
 }, 300_000)

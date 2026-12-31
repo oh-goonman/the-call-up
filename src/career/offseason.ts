@@ -55,7 +55,7 @@ import { minorFaEligible, runMinorFa } from './minorfa'
 import { minorContractOf } from './minor-contract'
 import { protectProspects, returnRule5, runMinorRule5, runRule5 } from './rule5'
 import { dfa, settleWaivers } from './waivers'
-import { addToForty, badlyPlaying, canSendDown, mayRefuse, optionsLeft, syncForty, recallWait, recordOption, optionLimitReached } from './roster'
+import { addToForty, badlyPlaying, canSendDown, mayRefuse, optionsLeft, syncForty, recallWait, recordOption, optionLimitReached, removeFromForty } from './roster'
 import { announceAwards } from './awards'
 import { bodyCheck } from './career'
 import { markOpening } from './qo'
@@ -65,7 +65,7 @@ import { trackTenure } from './leanings'
 import { denyRequests } from './trade-request'
 import { seasonLean } from './lean-season'
 import { aiExtensions } from './extensions'
-import { openingRoster, thanksCoach, welcomeCoach, welcomeIntl } from './club-news'
+import { openingRoster, rememberTeam, thanksCoach, welcomeCoach, welcomeIntl } from './club-news'
 
 
 /** 내 선수를 같은 구단의 다른 레벨로 옮긴다. 목표 레벨에서 같은 종류 중 overall이 가장 낮은 선수와 자리를 맞바꾼다. */
@@ -323,6 +323,19 @@ export function rebalanceOrg(world: World, teamId: string, fixed?: { mlb: string
     return list
   }
   const need = levels.reduce((n, l) => n + slotsP(l), 0)
+  // 시즌 중 마이너 보충으로 영입한 만큼 넘치는 투수는 평가가 낮은 쪽부터 자유계약 풀로 돌려보낸다
+  const keep = new Set(fixed?.mlb)
+  for (let i = pit.length - 1; i >= 0 && pit.length > need; i--) {
+    const { id } = pit[i], st = world.status[id]
+    if (keep.has(id) || st.rule5 || st.il !== null) continue
+    pit.splice(i, 1)
+    for (const l of levels) { const c = world.clubs[clubKey(teamId, l)], at = c.indexOf(id); if (at >= 0) c.splice(at, 1) }
+    removeFromForty(world, teamId, id)
+    world.waivers = world.waivers.filter(w => w.id !== id)
+    st.contract = null; st.faFrom = teamId; delete st.faTo
+    rememberTeam(world, id, teamId)
+    world.freeAgents.push(id)
+  }
   if (pit.length !== need || hit.length !== levels.reduce((n, l) => n + slotsH(l).length, 0)) throw new Error(`구단 선수 구성이 맞지 않습니다: ${teamId}`)
 
   const next: Record<string, string[]> = {}

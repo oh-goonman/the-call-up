@@ -26,6 +26,7 @@ export const REST_FATIGUE = 90
 const FILL_ORDER: FieldPosition[] = ['C', 'SS', 'CF', '2B', '3B', 'RF', 'LF', '1B']
 const BULLPEN_MAX = 9
 const DEV_PEN_MIN = 6   // 연투를 아끼고도 남아야 하는 불펜 투수 수
+const PEN_FLOOR = 6     // 경기에 적어도 이만큼은 불펜에 둔다
 /** 리드 중인 후반에 수비가 약한 주전을 바꿀 교체표: 같은 자리를 볼 수 있는 벤치 선수가 수비 능력치로 gap 이상 앞설 때. 한 경기 최대 2명 */
 function defenseTable(lineup: LineupSpot[], bench: Player[], gap: number): { outId: string; inId: string }[] {
   const used = new Set<string>(), out: { outId: string; inId: string; d: number }[] = []
@@ -328,6 +329,12 @@ export function buildSideFrom(world: World, ids: string[], teamId: string, day: 
   const spared = goals && level !== 'MLB' ? rested.filter(p => !developing(p) || penStreak(st(p), day) < DEV_OPS.penStreak) : rested
   const relief = sortBy(spared.length >= DEV_PEN_MIN ? spared : rested, pitcherValue)
   const bullpen = relief.slice(0, BULLPEN_MAX)
+  // 쉰 투수가 너무 적으면 한 명이 끝까지 던지게 된다: 휴식이 덜 끝난 불펜, 그다음 선발 순으로 빨리 나을 선수부터 더한다
+  if (bullpen.length < PEN_FLOOR) {
+    const spare = fit.filter(p => p !== starter && p.id !== out && !bullpen.includes(p))
+      .sort((a, b) => Number(a.id === myId) - Number(b.id === myId) || Number(rotation.includes(a)) - Number(rotation.includes(b)) || st(a).availableFromDay - st(b).availableFromDay || a.id.localeCompare(b.id))
+    bullpen.push(...spare.slice(0, PEN_FLOOR - bullpen.length))
+  }
   const myPen = relief.find(p => p.id === myId)
   if (myPen && !bullpen.includes(myPen)) bullpen[BULLPEN_MAX - 1] = myPen // 건강한 내 선수는 불펜 정원에서 밀리지 않는다
 

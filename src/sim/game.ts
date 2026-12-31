@@ -38,6 +38,7 @@ export type GameInput = {
   home: TeamGameSide; away: TeamGameSide; weather: Weather; postseason: boolean; condition?: Record<string, number>; streak?: Record<string, number>; pressure?: Record<string, number>   // pressure: 부담감(−5~5). 승부처에서만 능력치에 반영
   fresh?: Record<string, number>   // 메이저 새 얼굴 정도(0~1, familiarity.ts). 없으면 0
   consec?: Record<string, number>            // 투수가 오늘 전까지 이어 던진 일수. 없으면 0
+  unrested?: Record<string, true>            // 휴식이 덜 끝난 투수: 다른 투수를 다 쓴 뒤에만 낸다
   idle?: Record<string, number>              // 구원 투수가 마지막 등판 뒤 쉰 날 수(감각 유지 등판). 없으면 따지지 않는다
   starterScale?: number                      // 선발의 투구 수 상한 배수. 없으면 1(메이저)
   running?: { speed: number }   // 그 리그의 보통 능력치(도루·체력·어깨의 기준). 없으면 메이저
@@ -347,23 +348,24 @@ class GameSim {
     const spent = (f.isStarter && f.plan.openerId === f.pitcher.id && done.outs >= 3) || (!f.isStarter && role(f.pitcher) === 'oneout' && done.bf >= 1)
     // 원포인트는 두 경우에만 낸다(3타자 규칙을 지키는 자리): 접전 후반 2아웃 득점권에서 강타자 한 명을 잡고 이닝을 끝낼 때,
     // 이닝 시작에 곧 나올 세 타자가 강타자 구간일 때
+    const ready = (p: Player) => !usedPitchers.has(p.id) && !input.unrested?.[p.id]
     const bats = this.h.b.order, at = this.batIdx.get(this.h.b) ?? 0
     const side = (p: Player, x: Player) => (p.throws === 'L' ? x.bats === 'L' : x.bats === 'R') // 투수와 같은 쪽 타석(스위치는 반대쪽으로 친다)
     const star = (p: Player, x: Player) => avgBat(x) >= STAR_BAT && side(p, x)
     const close = roles && role(f.pitcher) !== 'oneout' && inning >= reg - 2
     const scoring = !!(this.h.bases[1] || this.h.bases[2])
     const oneout = close && !f.isStarter && Math.abs(lead) <= 1
-      ? f.bullpen.find(p => role(p) === 'oneout' && !usedPitchers.has(p.id) && this.consec(p) < 2
+      ? f.bullpen.find(p => role(p) === 'oneout' && ready(p) && this.consec(p) < 2
         && ((this.h.outs === 2 && scoring && star(p, bats[at])) || (atStart && [0, 1, 2].filter(k => star(p, bats[(at + k) % 9])).length >= 2))) : undefined
     // 세이브 상황의 마지막 이닝은 깨끗한 이닝 시작(아웃 없고 주자 없음)에 마무리를 올린다
     const closer = roles && this.h.outs === 0 && runners === 0 && inning >= reg && lead > 0 && lead <= 3 && role(f.pitcher) !== 'closer' && (!f.isStarter || f.pitcherPitches >= CLOSER_STARTER_PITCHES)
-      ? f.bullpen.find(p => role(p) === 'closer' && !usedPitchers.has(p.id) && this.consec(p) < 3) : undefined
+      ? f.bullpen.find(p => role(p) === 'closer' && ready(p) && this.consec(p) < 3) : undefined
     // 3타자 규칙: 3명을 상대했거나 이닝이 막 시작될 때(앞 이닝을 끝냈을 때)만 바꾼다. 부상은 예외다.
     // 이닝 시작에 막 올라온 투수(마무리 투입)는 앞 이닝을 끝낸 투수가 아니다: 아직 아무도 상대하지 않았으면 바꾸지 않는다
     const canChange = canChangePitcher({ mustPull: f.mustPull, atStart: atStart && (done.bf > 0 || done.outs > 0), batters: done.bf })
     // 감각 유지: 오래 쉰 구원 투수(지금 던지는 투수 말고, 연투 중이 아닌)
     const idleOf = (p: Player) => input.idle?.[p.id] ?? 0
-    const rusty = (min: number) => input.idle ? f.bullpen.filter(p => p !== f.pitcher && !usedPitchers.has(p.id) && !this.consec(p) && idleOf(p) >= min).sort((a, b) => idleOf(b) - idleOf(a))[0] : undefined
+    const rusty = (min: number) => input.idle ? f.bullpen.filter(p => p !== f.pitcher && ready(p) && (!roles || role(p)) && !this.consec(p) && idleOf(p) >= min).sort((a, b) => idleOf(b) - idleOf(a))[0] : undefined
     const saveNow = inning >= reg && lead > 0 && lead <= 3
     const keepSharp = roles && atStart && !f.isStarter && inning >= reg - 2 && !saveNow ? rusty(IDLE.force) : undefined
     // 보직의 기준 길이를 채운 구원 투수는 이닝이 바뀔 때 내린다
@@ -371,7 +373,7 @@ class GameSim {
     const stint = r0 !== undefined && atStart && done.outs >= ROLE_OUTS[r0]
     const needsChange = f.mustPull || (canChange && (spent || stint || !!keepSharp || !!oneout || !!closer || f.pitcherPitches >= this.pitchLimit(f) || (f.isStarter && f.pitcherRuns >= f.plan.starterRunLimit)))
     if (!needsChange) return
-    const avail = (id: string | null) => (id ? f.bullpen.find(p => p.id === id && !usedPitchers.has(p.id)) : undefined)
+    const avail = (id: string | null) => (id ? f.bullpen.find(p => p.id === id && ready(p)) : undefined)
     /** 3일째인 투수는 3점 차 이내의 필승조·마무리만 낸다. 필승조는 이틀째인 투수보다 쉰 투수가 먼저다 */
     const choose = (ids: string[], late = false) => {
       const c = ids.map(avail).filter((p): p is Player => !!p && (this.consec(p) < 2 || (late && Math.abs(lead) <= 3)))
@@ -380,7 +382,7 @@ class GameSim {
     /** 보직 순서대로 투수를 찾는다. 같은 보직에서는 쉰 투수가 먼저다 */
     const byRole = (order: PenRole[], late = false): Player | undefined => {
       for (const r of order) {
-        const c = f.bullpen.filter(p => role(p) === r && !usedPitchers.has(p.id) && (this.consec(p) < 2 || (late && Math.abs(lead) <= 3)))
+        const c = f.bullpen.filter(p => role(p) === r && ready(p) && (this.consec(p) < 2 || (late && Math.abs(lead) <= 3)))
         if (c.length) return late ? c.find(p => !this.consec(p)) ?? c[0] : c[0]
       }
       return undefined
@@ -558,7 +560,7 @@ class GameSim {
     // 세이브 상황 9회 이후: 지치지 않았어도 마무리 투입
     const lead0 = f.runs - b.runs
     const closer = !input.exhibition && inning >= reg && lead0 >= 1 && lead0 <= 3 && f.plan.closerId
-      ? f.bullpen.find(p => p.id === f.plan.closerId && !this.usedPitchers.has(p.id)) : undefined
+      ? f.bullpen.find(p => p.id === f.plan.closerId && !this.usedPitchers.has(p.id) && !input.unrested?.[p.id]) : undefined
     if (closer) this.bringIn(f, closer, lead0, inning > reg ? 1 : 0)
 
     // 올스타: 6회에 벤치가 모두 주전과 바뀐다. 같은 포지션, 그 자리를 볼 수 있는 곳, 아무 자리 순

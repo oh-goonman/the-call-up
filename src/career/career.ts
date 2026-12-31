@@ -23,7 +23,7 @@ import { applyFront, frontTradeAllowed, protectedMove, retireUnsigned, signMajor
 import { settleSeasonMoney } from './money'
 import { awardPpi } from './ppi'
 import { callSpotStarters, returnSpotStarters } from './spot-start'
-import { clearIL, expandRosters, processIL, settleSeason, shrinkRosters } from './roster'
+import { clearIL, expandRosters, fillMinorStaffs, processIL, settleSeason, shrinkRosters } from './roster'
 import { fromRole, noteInto, postIl, postMoves, postSeasonResult, snapMlb, type Note } from './news'
 import { runGmCheck } from './gm-ai'
 import { growWeek } from './growth'
@@ -458,6 +458,7 @@ async function dayAfter(world: World, decisions: Decisions, o: StepOpts, c: DayC
   restEase(world, report)
   const il = processIL(world) // 포스트시즌에도 다 나은 선수가 복귀하도록 비시즌 전까지 매일
   postIl(world, il)
+  if (world.phase === 'season') fillMinorStaffs(world)
   if (il.placed.includes(me.playerId)) {
     const stay = status().il!, record = me.injuries?.at(-1)
     if (record?.open) record.il = stay.long ? 60 : stay.minDays
