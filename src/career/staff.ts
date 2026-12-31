@@ -117,7 +117,7 @@ export function styleWeights(): Record<FrontStyle, number> {
 }
 
 /**
- * 코치 성향(구단마다 한 명). 사용자에게 직접 보이지 않는 내부 값이고, 한마디와 요청 의견 문구에서 드러난다.
+ * 코치 성향(레벨마다 한 명). 사용자에게 직접 보이지 않는 내부 값이고, 한마디와 요청 의견 문구에서 드러난다.
  * 지도 방식은 감독의 Era를 그대로 쓴다(타격·투구 따로). 훈련 강도는 훈련 경험치와 훈련 중 부상을, 육성 철학은 어느 연령대의 훈련 경험치에 보너스를 줄지를 정한다.
  * 효과는 모두 보너스뿐이고 다른 쪽을 깎지 않는다(C-2에서 적용). 구단 시드로 정해져서 같은 시드면 항상 같다.
  */
@@ -142,8 +142,16 @@ export function generateCoachStyle(seed: number, teamId: string, n: number, fron
   return { hitting, pitching, intensity, focus }
 }
 
-/** 그 구단의 코치. 처음 부르면 첫 코치를 만들어 world.coaches에 넣는다 */
-export function coachOf(world: World, teamId: string): Coach {
+/** 마이너 코치의 성향: 항목마다 절반은 구단 메이저 코치를 따르고 나머지는 레벨마다 시드로 정한다 */
+function farmCoachStyle(seed: number, teamId: string, level: Level, major: CoachStyle): CoachStyle {
+  const rng = createRng(hashSeed(seed, 'farmcoach', teamId, level))
+  const own = <T>(items: readonly T[], followed: T): T => (rng.next() < 0.5 ? followed : pickWeighted(rng, items, items.map(() => 1)))
+  return { hitting: own(ERAS, major.hitting), pitching: own(ERAS, major.pitching), intensity: own(INTENSITIES, major.intensity), focus: own(FOCUSES, major.focus) }
+}
+
+/** 그 구단의 그 레벨 코치(기본: 내 구단이면 내 레벨, 아니면 메이저). 메이저 코치는 처음 부르면 만들어 world.coaches에 넣고, 마이너 코치의 성향은 저장하지 않는다 */
+export function coachOf(world: World, teamId: string, level: Level = levelAt(world, teamId)): Coach {
   const coaches = (world.coaches ??= {})
-  return (coaches[teamId] ??= { style: generateCoachStyle(world.seed, teamId, 1, frontOf(world, teamId).style), since: world.year, n: 1 })
+  const major = (coaches[teamId] ??= { style: generateCoachStyle(world.seed, teamId, 1, frontOf(world, teamId).style), since: world.year, n: 1 })
+  return level === 'MLB' ? major : { ...major, style: farmCoachStyle(world.seed, teamId, level, major.style) }
 }

@@ -1,5 +1,6 @@
 import { buildSide } from '../../src/career/lineup'
-import { managerName, managerOf } from '../../src/career/staff'
+import { replaceCoach } from '../../src/career/coach-turnover'
+import { coachOf, managerName, managerOf } from '../../src/career/staff'
 import { DEV_OPS } from '../../src/career/rules'
 import { npcOf } from '../../src/npc/state'
 import { newWorld } from '../support/career'
@@ -44,4 +45,21 @@ test('감독이 한 명이던 저장에서 마이너에 있으면 그 관계가 
   w.npcs[`${team}:manager`] = { name: '옛 감독', trust: 72, memory: ['면담: 확인'] }
   expect(npcOf(w, 'manager')).toEqual({ name: '옛 감독', trust: 72, memory: ['면담: 확인'] })
   expect(npcOf(w, 'manager', team, 'MLB')).toMatchObject({ trust: 50, memory: [] })
+})
+
+test('코치도 레벨마다 다르고 신뢰가 절반 전해지며, 메이저 코치가 바뀌어도 마이너의 내 코치는 그대로다', () => {
+  const w = newWorld(1), team = w.me.teamId
+  w.me.level = 'AA'
+  const aa = npcOf(w, 'coach')
+  aa.trust = 80
+  w.me.level = 'AAA'
+  const aaa = npcOf(w, 'coach')
+  expect(aaa.name).not.toBe(aa.name)
+  expect(aaa.trust).toBe(65)
+  replaceCoach(w, team)
+  expect(npcOf(w, 'coach')).toBe(aaa)
+  w.me.level = 'AA'
+  expect(npcOf(w, 'coach')).toBe(aa)
+  expect(coachOf(w, team).style).toEqual(coachOf(w, team, 'AA').style)
+  expect(coachOf(w, team, 'MLB')).toBe(w.coaches![team])
 })

@@ -495,7 +495,7 @@ async function weekReorg(world: World, decisions: Decisions, note: Note): Promis
   for (const t of TEAMS) rebalanceOrg(world, t.id)
   postAiPlayers(world)   // 해외 프로 선수의 포스팅 공시: FA 시장이 열리기 전
   for (const c of reviewCoaches(world)) {   // 코치 교체: 내 구단만 알린다(성향은 알리지 않는다)
-    if (c.teamId !== world.me.teamId) continue
+    if (c.teamId !== world.me.teamId || world.me.level !== 'MLB') continue   // 마이너에 있으면 내 코치는 그대로다
     thanksCoach(world, c.fired); welcomeCoach(world, c.hired)
     world.me.pendingPitch = null; delete world.me.pitchOfferedAt   // 옛 코치의 제안은 거둔다
     note('news', `코치가 바뀌었습니다: ${c.fired} → ${c.hired}`, 'coach')

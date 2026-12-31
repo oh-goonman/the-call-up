@@ -6,7 +6,7 @@ import { coachOf, frontOf, generateCoachStyle, normalizeStyles, pickWeighted, ty
 import type { World } from './world'
 
 /**
- * 코치 교체(구단마다 코치 한 명). 비시즌 2주차 조직 재편에서 구단마다 한 번 따진다.
+ * 메이저 코치 교체(마이너 코치는 바뀌지 않는다). 비시즌 2주차 조직 재편에서 구단마다 한 번 따진다.
  * 교체될 확률 = 감독이 바뀐 구단 40% + 승률 .45 미만이 2시즌 이상 이어진 구단 25% + 자연 이직 4%를 서로 따로 맞은 것으로 합친 값에 프런트 성향 배수.
  * 옛 코치는 풀로 가고, 새 코치는 풀 2명과 새로 만든 3명 가운데 프런트 성향에 맞게 뽑는다.
  */
@@ -45,7 +45,7 @@ function hire(list: Candidate[], front: FrontStyle, rng: Rng): Candidate {
 
 /** 코치를 갈아 끼운다: 옛 코치는 풀로, 새 코치는 신뢰 50으로 시작한다. 옛·새 코치 이름을 돌려준다 */
 export function replaceCoach(world: World, teamId: string): { fired: string; hired: string } {
-  const old = coachOf(world, teamId), fired = npcOf(world, 'coach', teamId).name, front = frontOf(world, teamId).style
+  const old = coachOf(world, teamId, 'MLB'), fired = npcOf(world, 'coach', teamId, 'MLB').name, front = frontOf(world, teamId).style
   const pool = (world.coachPool ??= [])
   pool.push({ name: fired, style: old.style, year: world.year, from: teamId })
   const chosen = hire(candidates(world, teamId, old.style, old.n, front), front, createRng(hashSeed(world.seed, 'coachhire', teamId, world.year, old.n)))

@@ -118,7 +118,7 @@ function teamStates(world: World, winter = false): Record<string, TeamState> {
       runRank: rankOf(rs, id, true), raRank: rankOf(ra, id, false), batZ: bat[id], armZ: arm[id], weakPos: gaps[0] ?? null,
       coreAge: m.coreAge, young: m.young, farm: m.farm,
       fatigue: mlb.reduce((a, p) => a + world.status[p].fatigue, 0) / Math.max(1, mlb.length), hurt: mlb.filter(p => world.status[p].injury || world.status[p].il).length / Math.max(1, mlb.length),
-      payRatio: m.payRatio, room: payrollRoom(world, id), style: frontOf(world, id).style, games: now.w + now.l, coach: coachOf(world, id).style,
+      payRatio: m.payRatio, room: payrollRoom(world, id), style: frontOf(world, id).style, games: now.w + now.l, coach: coachOf(world, id, 'MLB').style,   // 회의에는 메이저 감독·코치가 들어간다
     }
   }
   return out
