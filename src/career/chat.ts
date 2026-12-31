@@ -94,7 +94,8 @@ export const TOPICS: Record<TopicId, Topic> = {
       if (id === 'stay') { // 제 자리를 지키는 대신 눈 밖에 난다
         adjustTrust(w, 'manager', N.refused)
         if (w.me.role) w.me.role.plan = 'play'
-        addUsage(w, { sit: Array.from({ length: Math.ceil(MID_REVIEW.stayDays / D.sitEvery) }, (_, i) => until(w, i * D.sitEvery)) })
+        const days = Array.from({ length: Math.ceil(MID_REVIEW.stayDays / D.sitEvery) }, (_, i) => until(w, i * D.sitEvery))
+        addUsage(w, { sit: days, benched: days })
         return
       }
       adjustTrust(w, 'manager', N.accept)

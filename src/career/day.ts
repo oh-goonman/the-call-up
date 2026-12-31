@@ -15,7 +15,7 @@ import { gainPosSkill } from './training'
 import type { FieldPosition } from '../sim/types'
 import type { Weather } from '../sim/weather'
 import { createRng, hashSeed, type Rng } from '../sim/rng'
-import { applyManagerCall, buildSide, keepLineup, preparedForB2b, restoreSide, type ManagerCall, type SideSnapshot } from './lineup'
+import { applyManagerCall, buildSide, keepLineup, preparedForB2b, restReason, restoreSide, type ManagerCall, type SideSnapshot } from './lineup'
 import { injuryRisk } from './medical'
 import { PITCHER_STYLES } from '../sim/styles'
 import { injuryMult } from '../sim/repertoire'
@@ -49,7 +49,7 @@ export type MyGameReport = {
   bat: BattingLine | null; pitch: PitchingLine | null
 } & MySpot
 /** 내 선수의 선발 여부, 타순(1~9), 투수 보직, 경기 전 부상·IL 여부 */
-type MySpot = { started: boolean; slot: number | null; why?: string; pos?: FieldPosition | 'DH'; role: 'SP' | 'RP' | null; unavailable: boolean; vs?: 'L' | 'R'; best?: true }   // vs: 상대 선발 투수의 손, best: 이긴 경기의 팀 내 수훈 선수
+type MySpot = { started: boolean; slot: number | null; why?: string; pos?: FieldPosition | 'DH'; role: 'SP' | 'RP' | null; unavailable: boolean; vs?: 'L' | 'R'; best?: true; rest?: true }   // vs: 상대 선발 투수의 손, best: 이긴 경기의 팀 내 수훈 선수
 export type DayReport = { dayIndex: number; games: number; postponed: number; myGame: MyGameReport | null; myGame2?: MyGameReport; myInjury: InjurySpec | null; myRecovered: boolean
   display?: true }   // MLB 포스트시즌: 결과를 보여 주기만 한다(미디어·신뢰·휴식 판정에 쓰지 않는다)
 
@@ -205,6 +205,9 @@ export function playScheduledGame(world: World, g: ScheduledGame, day: number, o
   const home = prepared(g.home) ? home0 : adjustForStarter(world, home0, away0.startingPitcher), away = prepared(g.away) ? away0 : adjustForStarter(world, away0, home0.startingPitcher)
   const myStatus = world.status[world.me.playerId] // 경기 전에 본다: 경기 중에 다칠 수 있다
   const unavailable = myStatus.injury !== null || myStatus.il !== null
+  // 체력 안배·정기 휴식으로 빠지는 날인지도 경기 전에 본다(경기 뒤에는 피로와 기록이 달라진다)
+  const me = world.players[world.me.playerId]
+  const resting = isMine(world, g) && me.position !== 'P' && restReason(world, world.clubs[clubKey(world.me.teamId, g.level)], me, day) !== null
   const condition: Record<string, number> = {}, streak: Record<string, number> = {}, pressure: Record<string, number> = {}, consec: Record<string, number> = {}, fresh: Record<string, number> = {}, idle: Record<string, number> = {}
   for (const p of [...sidePlayers(home), ...sidePlayers(away)]) {
     const st = world.status[p.id]
@@ -257,7 +260,8 @@ export function playScheduledGame(world: World, g: ScheduledGame, day: number, o
   if (result.great.includes(world.me.playerId)) addNews(world, '호수비를 펼쳤습니다')
   const atHome = g.home === world.me.teamId
   const won = result.halted !== 'suspended' && (atHome ? result.homeRuns > result.awayRuns : result.awayRuns > result.homeRuns)
-  const mine = mySpot(world, atHome ? home : away, result, unavailable, won, atHome ? away : home)
+  const spot = mySpot(world, atHome ? home : away, result, unavailable, won, atHome ? away : home)
+  const mine = resting && !spot.started && !unavailable ? { ...spot, rest: true as const } : spot
   // 선발로 선 자리는 뛰면서 익는다. 이어하기 경기는 이미 센 것이라 뺀다
   if (mine.pos && mine.pos !== 'DH' && !g.resume && (world.players[world.me.playerId].posSkill?.[mine.pos] ?? GAME_SKILL_CAP) < GAME_SKILL_CAP) gainPosSkill(world, mine.pos, GAME_SKILL_GAIN)
   if (o.postseason && isMine(world, g) && result.halted !== 'suspended') recordPost(world, g, day, result, mine)

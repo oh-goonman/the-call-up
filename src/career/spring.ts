@@ -116,7 +116,7 @@ function squads(world: World, level: Level): [string[], string[]] {
   return [pool.filter((_, i) => i % 2 === 0), pool.filter((_, i) => i % 2 === 1)]
 }
 
-function record(isP: boolean, s: StatLine): string {
+export function record(isP: boolean, s: StatLine): string {
   const { outs, r } = s.pitch
   return isP ? `${Math.floor(outs / 3)}${outs % 3 ? ` ${outs % 3}/3` : ''}이닝 ${r}실점` : `${s.bat.ab}타수 ${s.bat.h}안타 ${s.bat.hr}홈런`
 }

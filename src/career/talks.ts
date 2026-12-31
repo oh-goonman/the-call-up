@@ -100,7 +100,11 @@ export function penTalk(world: World): Pending | null {
   if (role === was) return null
   me.penTold = { club: key, role }
   const perf = perfBonus(world, me.playerId)
-  const why = perf >= 1 ? check('✓', '최근 성적이 좋음') : perf <= -1 ? check('✕', '최근 성적이 부진') : check('·', '불펜 구성과 구위를 반영')
+  // 올라간 통보에는 ✓, 내려간 통보에는 ✕가 반드시 하나 있다. 첫 배정은 중간계투 이상이면 올라간 것으로 본다
+  const up = was ? PEN_RANK[role] <= PEN_RANK[was] : PEN_RANK[role] <= PEN_RANK.middle
+  const good = perf >= 1 ? check('✓', '성적이 좋음') : up ? check('✓', '불펜 내 평가에서 앞섬') : ''
+  const bad = perf <= -1 ? check('✕', '성적이 부진') : up ? '' : check('✕', '불펜 내 평가에서 밀림')
+  const why = good + bad
   if (!was) return { topic: 'usage.pen', facts: withChecks(`${PEN_NAME[role]} 보직을 맡게 됐습니다.`, why), ctx: { newRole: role, move: 'new' }, p: 1 }
   const move = PEN_RANK[role] < PEN_RANK[was] ? 'up' : PEN_RANK[role] > PEN_RANK[was] ? 'down' : 'side'
   return { topic: 'usage.pen', facts: withChecks(`보직이 ${PEN_NAME[was]}에서 ${roTo(role)} 바뀌었습니다.`, why), ctx: { oldRole: was, newRole: role, move }, p: 1 }

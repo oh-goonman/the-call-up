@@ -505,9 +505,10 @@ export function nextAgentLine(tier: 0 | 1 | 2): string {
 
 /** 자신감 다섯 단계와 칩 색. 폭과 남은 기간은 보여 주지 않는다. */
 export function formLevel(world: World): { label: string; tone: 'best' | 'good' | 'normal' | 'bad' | 'worst' } {
-  const d = streakOf(world.status[world.me.playerId])
+  const st = world.status[world.me.playerId], d = streakOf(st)
+  if (st.deep) return { label: '깊은 부진', tone: 'worst' }
   return d >= 4 ? { label: '최상', tone: 'best' } : d > 0 ? { label: '좋음', tone: 'good' } : d === 0 ? { label: '보통', tone: 'normal' }
-    : d > -4 ? { label: '부진', tone: 'bad' } : { label: '깊은 부진', tone: 'worst' }
+    : { label: '부진', tone: 'bad' }
 }
 
 type Chip = { title: string; label: string; tone: string }

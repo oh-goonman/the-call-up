@@ -47,6 +47,8 @@ const released = (world: World, id: string) => id === world.me.playerId && world
 /** 내 클럽 명단으로 짤 때의 내 방침. 다른 명단(대표팀·승격 비교)에는 없다 */
 const myRole = (world: World, ids: string[]) => (ids === world.clubs[clubKey(world.me.teamId, world.me.level)] ? activeRole(world) : null)
 const REHAB_START_BONUS = 100
+/** 대체 선발을 고르는 순서(작을수록 먼저). 없는 보직은 2 */
+const SPOT_RANK: Partial<Record<PenRole, number>> = { swing: 0, long: 1, setup: 3, closer: 4 }
 
 /** 선발 5명은 체력 순이다. 마이너에서는 육성 몫만큼 젊은 투수의 성장 여지를 더해 본다 */
 export function rotationOf(world: World, ids: string[], skip?: string): Player[] {
@@ -57,7 +59,10 @@ export function rotationOf(world: World, ids: string[], skip?: string): Player[]
   const goal = role ? world.me.goal : undefined
   const club = clubOf(world, ids), dev = club && world.phase === 'season' ? LEVEL_GOALS[club.split(':')[1] as Level].dev : 0
   const room = (p: Player) => (developing(p) ? Math.max(0, outlook(p) - overall(p)) : 0)
-  const top = sortBy(able.filter(p => !(p.id === myId && goal === 'reliever')), p => p.pitch!.stamina + dev * room(p)).slice(0, ROTATION_SIZE)
+  // 빈 자리는 셋업맨·클로저가 아닌 투수로 채운다(그 밖의 투수가 모자랄 때만 올린다)
+  const held = (p: Player) => { const r = world.pen?.[club as ClubKey]?.roles[p.id]; return r === 'closer' || r === 'setup' }
+  const ordered = sortBy(able.filter(p => !(p.id === myId && goal === 'reliever')), p => p.pitch!.stamina + dev * room(p))
+  const top = [...ordered.filter(p => !held(p)), ...ordered.filter(held)].slice(0, ROTATION_SIZE)
   const mine = goal === 'starter' && world.me.level !== 'MLB' ? able.find(p => p.id === myId) : undefined
   if (mine && !top.includes(mine)) top[top.length - 1] = mine
   return top
@@ -129,7 +134,7 @@ export function usageOn(world: World, ids: string[], teamId: string, day: number
   const u = me.usage?.club === clubKey(me.teamId, me.level) && teamId === me.teamId && ids.includes(me.playerId) ? me.usage : undefined
   const d = absDay(world, day), sit = !!u?.sit?.includes(d)
   return {
-    sit, start: !sit && d <= (u?.start ?? 0), pen: d <= (u?.pen ?? 0),
+    sit, refused: sit && !!u?.benched?.includes(d), start: !sit && d <= (u?.start ?? 0), pen: d <= (u?.pen ?? 0),
     delta: u?.order && d <= u.order.until ? u.order.delta ?? 0 : 0,
     to: u?.order && d <= u.order.until ? u.order.to : undefined,
     penRole: u?.bullpen && d <= u.bullpen.until ? u.bullpen.role : undefined,
@@ -216,7 +221,8 @@ export function addUsage(world: World, mod: Partial<UsageMod>): void {
   if (mod.pen !== undefined) delete old?.start // 선발 보장과 불펜은 나중 대답이 이긴다
   if (mod.start !== undefined) delete old?.pen
   const sit = [...new Set([...(old?.sit ?? []), ...(mod.sit ?? [])])]
-  world.me.usage = { ...old, ...mod, ...(sit.length && { sit }), club }
+  const benched = [...new Set([...(old?.benched ?? []), ...(mod.benched ?? [])])]
+  world.me.usage = { ...old, ...mod, ...(sit.length && { sit }), ...(benched.length && { benched }), club }
 }
 
 export function buildSideFrom(world: World, ids: string[], teamId: string, day: number): TeamGameSide {
@@ -301,12 +307,14 @@ export function buildSideFrom(world: World, ids: string[], teamId: string, day: 
   const forced = use.start ? fit.find(p => p.id === myId && st(p).availableFromDay <= day) : undefined
   const ready = rotation.filter(p => p.id !== out && st(p).availableFromDay <= day)
   const others = fit.filter(p => p.id !== out), spare = others.length ? others : fit
+  const roles = penRolesOf(world, ids)
+  // 쉰 선발이 없는 날: 쉰 투수 중 스윙맨, 롱릴리프, 나머지 순이고 셋업맨·클로저는 마지막이다
+  const spot = (p: Player) => (st(p).availableFromDay <= day ? 0 : 10) + (SPOT_RANK[roles?.[p.id] ?? 'middle'] ?? 2)
   const rotStarter = forced ? forced
     : ready.length ? ready.reduce((a, b) => (st(b).lastStartDay < st(a).lastStartDay ? b : a))
-    : spare.length ? spare.reduce((a, b) => (st(b).availableFromDay < st(a).availableFromDay ? b : a))
+    : spare.length ? spare.reduce((a, b) => (spot(b) - spot(a) || st(b).availableFromDay - st(a).availableFromDay || a.pitch!.stamina - b.pitch!.stamina) < 0 ? b : a)
     : pit.reduce((a, b) => (st(b).injury!.daysLeft < st(a).injury!.daysLeft ? b : a))
   // 오프너: 쉰 선발이 없거나 오프너 성향의 구단이 그렇게 정한 날은 오프너가 한 이닝을 던지고 롱릴리프·스윙맨이 이어 받는다
-  const roles = penRolesOf(world, ids)
   const openerMan = roles && !forced && rotStarter.id !== myId
     ? fit.find(p => roles[p.id] === 'opener' && !rotation.includes(p) && p.id !== out && st(p).availableFromDay <= day && penStreak(st(p), day) < 2) : undefined
   const useOpener = openerMan && (ready.length === 0 || (openerInclined(world, teamId, level ?? 'MLB') && createRng(hashSeed(world.seed, 'openerday', teamId, day)).next() < PEN.openerDayP))

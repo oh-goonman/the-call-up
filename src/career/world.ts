@@ -67,6 +67,7 @@ export type PlayerStatus = {
   adaptDays: number                        // 스타일 변경 적응 남은 일수
   press?: number   // 부담감(−5~5, 0은 지운다). 승부처에서만 능력치에서 깎인다. 메이저 구단 선수와 내 선수만 계산한다
   form?: number   // 자신감(−5~5, 0은 지운다). 타격감·투구감을 이어받은 값이고 능력치에 그대로 더해진다
+  deep?: true     // 깊은 부진(벗어나는 선을 넘을 때까지 남는다)
   mend?: { year: number; until: number; power: number } // 부진 진단 대화의 효과(내 선수): until(dayIndex)까지 부진이 식는 지수에 power를 더한다
   calm?: { year: number; until: number; amount: number } // 부담을 덜어 준 효과(내 선수): until까지 목표 부담감에서 amount를 빼고 빨리 내려간다
   restDay?: number // 휴식 훈련을 고른 날(dayIndex). 그날 경기에 빠졌으면 하루를 마칠 때 부진이 풀린다
@@ -154,6 +155,7 @@ export type Entry = { kind: 'draft' | 'intl' | 'free' | 'posting' | 'overseas'; 
 export const isPro = (e: Entry): boolean => e.kind === 'posting' || e.kind === 'overseas'
 export type GameEntry = {
   sat?: true; declined?: true; moved?: true; forced?: true // 내 선택으로 쉰 날(declined: 권유 거절로 뺀 날이라 화면에는 벤치로 보인다), 출전 조정(타순·보직)이 걸린 경기, 선발 보장이 걸린 채 선발로 뛴 타자
+  rest?: true                             // 감독이 체력 안배·정기 휴식으로 선발에서 뺀 날(화면 표시에만 쓴다)
   out?: true                              // 부상·IL 결장. 일정 화면에 점수만 남기고 기용 판단에서는 뺀다
   y: number; d: number; club: ClubKey; played: boolean; started: boolean; slot: number | null; role: 'SP' | 'RP' | null
   pos?: FieldPosition | 'DH'               // 선발 타자의 수비 위치(예전 기록에는 없음)
@@ -165,6 +167,7 @@ export type GameEntry = {
 export type PostGame = GameEntry & { opp: string; home: boolean }
 export type UsageMod = {                          // 날짜는 모두 absDay
   sit?: number[]                                   // 이 날들은 선발 제외
+  benched?: number[]                               // sit 가운데 권유를 거절해 빠지는 날(기록에는 휴식이 아니라 벤치)
   start?: number                                   // 이 날까지 선발 보장
   order?: { to?: number; delta?: number; until: number } // 옮겨 설 타순(to, 1~9). delta(양수=뒤로)는 옛 저장
   pen?: number                                     // 이 날까지 불펜(로테이션 제외)

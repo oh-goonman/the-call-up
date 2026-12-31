@@ -340,7 +340,7 @@ function endPostseason(world: World, note: Note, events: CareerEvent[]): void {
   clearIL(world)
   for (const s of Object.values(world.status)) delete s.rule5 // IL 해제 뒤: 룰5 의무는 시즌까지
   for (const s of Object.values(world.status)) delete s.rehab
-  for (const s of Object.values(world.status)) delete s.form // 타격감·투구감은 시즌 안에서만
+  for (const s of Object.values(world.status)) { delete s.form; delete s.deep } // 타격감·투구감은 시즌 안에서만
   world.cbtPenalty = TEAMS.filter(t => cbtPayroll(world, t.id) > CBT_THRESHOLD_K + CBT_HARD_OVER_K).map(t => t.id)
   const tax = cbtTax(world, me.teamId)
   if (tax > 0) { note('news', `사치세: ${Math.round(tax / 10)}만 달러`); notMine(events) }

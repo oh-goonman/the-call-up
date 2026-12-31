@@ -198,7 +198,7 @@ export function applyFront(world: World, move: 'promote' | 'demote' | 'hold' | '
   if (!benched && (move === 'promote' || move === 'demote')) {
     const kind = world.players[world.me.playerId].position === 'P' ? 'pitcher' : 'hitter'
     const here = clubLog(world).filter(e => e.played).length
-    if (move === 'demote' && here < minGames(world, MOVE_MIN_GAMES[kind])) return
+    if (move === 'demote' && stintLog(world).filter(e => e.played).length < minGames(world, MOVE_MIN_GAMES[kind])) return // 이번에 올라온 뒤의 경기만 센다
     if (move === 'promote') {
       // 같은 레벨에서 지난 해에 뛴 경험도 센다
       const career = (world.me.splits ?? []).filter(s => s.level === world.me.level).reduce((n, s) => n + s.stat.g, 0)

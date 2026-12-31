@@ -29,7 +29,7 @@ import { faOffers, isFreeAgent, mustDecide } from './my-contract'
 import { advanceWeek, respondConsent, respondPosition } from './offseason'
 import { pitchOfferLine, respondPitch } from './pitch-offer'
 import { OFFSEASON, POSITION_KO, EARLY_CAMP } from './rules'
-import { campDays, campGameNo, campOf, campRoster, playCampDay } from './spring'
+import { campDays, campGameNo, campOf, campRoster, playCampDay, record } from './spring'
 import { fixNumbers, keepMyNumber, setMyNumber } from './numbers'
 import { respondTrade } from './trade'
 import { applyAction, validateAction } from './training'
@@ -72,10 +72,13 @@ function weekText(world: World): string {
   const camp = campOf(world)
   const name = camp === 'MLB' ? '메이저' : camp
   const text = !camp ? '스프링캠프 기간이지만 시범경기에 나가지 않습니다' : `${name} 캠프에서 시범경기를 치릅니다`
+  return (week === OFFSEASON.weeks - 1 ? `${WEEK_TEXT[week]}. ` : '') + text + springLine(world)
+}
+
+/** 주간 카드에 붙는 시범경기 누적. 경기를 치를 때마다 카드의 이 줄을 새로 쓴다 */
+function springLine(world: World): string {
   const s = world.me.spring
-  const line = !s ? '' : world.players[world.me.playerId].position === 'P' ? `\n지금까지 ${s.g}경기 ${Math.floor(s.pitch.outs / 3)}이닝 ${s.pitch.r}실점`
-    : `\n지금까지 ${s.g}경기 ${s.bat.ab}타수 ${s.bat.h}안타 ${s.bat.hr}홈런`
-  return (week === OFFSEASON.weeks - 1 ? `${WEEK_TEXT[week]}. ` : '') + text + line
+  return !s ? '' : `\n지금까지 ${s.g}경기 ${record(world.players[world.me.playerId].position === 'P', s)}`
 }
 
 /** 비시즌에 매주 하는 훈련. 고르지 않았으면 타자는 타격, 투수는 투구 */
@@ -468,6 +471,8 @@ export async function runDay(world: World, decisions: Decisions, wholeWeek = fal
     const days = campDays(world)
     const myStatus = world.status[world.me.playerId], hurtBefore = !!myStatus.injury
     while ((world.me.campDay ?? 0) < days) { played.push(playCampDay(world)); if (!wholeWeek) break }
+    const card = a.items.find(i => i.kind === 'week')
+    if (card && played.length) card.text = card.text.replace(/\n지금까지[^\n]*$/, '') + springLine(world)
     const hurtEvents: CareerEvent[] = []
     await bodyCheck(world, decisions, hurtBefore, noteInto(world, hurtEvents), hurtEvents)
     if (!hurtBefore && myStatus.injury?.camp) myStatus.injury.fresh = true // 방금 알린 부상은 이번 주에 낫지 않고 다음 캠프 주부터 낫는다

@@ -61,6 +61,8 @@ export function pruneEffects(world: World): void {
   if (!u) return
   u.sit = u.sit?.filter(d => d >= today)
   if (!u.sit?.length) delete u.sit
+  u.benched = u.benched?.filter(d => d >= today)
+  if (!u.benched?.length) delete u.benched
   if (u.start !== undefined && u.start < today) delete u.start
   if (u.pen !== undefined && u.pen < today) delete u.pen
   if (u.order && u.order.until < today) delete u.order
