@@ -20,7 +20,7 @@ export const mapSide = (s: TeamGameSide, f: (p: Player) => Player): TeamGameSide
 
 export const BAT_S1 = ['power', 'contact', 'eye', 'gap', 'slugEye', 'allround'] as const
 export const BAT_S5 = ['runner', 'defender', 'cannon'] as const
-export const PIT_S1 = ['power', 'command', 'funky', 'groundball', 'flyball', 'eater', 'doctorK'] as const
+export const PIT_S1 = ['power', 'command', 'funky', 'groundball', 'flyball', 'eater', 'balanced', 'doctorK'] as const
 
 /** 변형 이름: 'base'는 그대로, 'bat:power'·'run:runner'·'pit:command'처럼 축과 스타일 */
 export const VARIANTS = ['base', ...BAT_S1.map(s => `bat:${s}`), ...BAT_S5.map(s => `run:${s}`), ...PIT_S1.map(s => `pit:${s}`)]

@@ -17,7 +17,7 @@ export type BatterStyles = {
   s5?: 'runner' | 'defender' | 'cannon' | 'balanced' | 'gamble' | 'steady' | 'smart'   // 운동 능력(뒤의 셋은 예전 저장). 없으면 balanced(4축 멘탈은 내 선수의 careerStyle)
 }
 export type PitcherStyles = {
-  s1: 'power' | 'command' | 'funky' | 'groundball' | 'flyball' | 'eater' | 'doctorK'
+  s1: 'power' | 'command' | 'funky' | 'groundball' | 'flyball' | 'eater' | 'balanced' | 'doctorK'
   s2: 'aggressive' | 'cat' | 'contact' | 'maxEffort' | 'tempo'
   s3: 'strikeout' | 'doublePlay' | 'mind' | 'calculated'
   s5?: 'fastball' | 'breaking' | 'offspeed' | 'arsenal'   // 구종 구성(주무기 계열, 팔색조). 없으면 보정 없음
