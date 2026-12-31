@@ -47,11 +47,14 @@ export function winterTerms(world: World): WinterTerms {
   return { role, pitches: Math.round(base.pitches * k), gap: base.gap, outs: Math.round(base.outs * k / 3) * 3, ...(reduced && { reduced }) }
 }
 
-export function termsText(t: WinterTerms): string {
-  if ('role' in t) return `${t.role === 'SP' ? `선발로 ${t.gap}일 간격 등판` : '불펜으로만 등판하고 연투 없음'}, 한 경기 ${t.pitches}구, 리그 전체 ${t.outs / 3}이닝까지${t.reduced ? '(나이·부상 이력으로 줄임)' : ''}`
+/** 조건을 항목으로. 초청 통보에서는 중립 체크리스트가 된다 */
+export function termsItems(t: WinterTerms): string[] {
+  if ('role' in t) return [t.role === 'SP' ? `선발로 ${t.gap}일 간격 등판` : '불펜으로만 등판, 연투 없음', `한 경기 ${t.pitches}구`, `리그 전체 ${t.outs / 3}이닝까지`,
+    ...(t.reduced ? ['나이·부상 이력으로 투구 수와 이닝을 줄임'] : [])]
   const spot = t.pos === 'DH' ? '부상 이력 때문에 주로 지명타자' : t.why === 'practice' ? `연습 중인 ${POSITION_KO[t.pos]} 위주` : `주 포지션 ${POSITION_KO[t.pos]}`
-  return `${spot}로 출전, 여섯 경기에 한 번은 휴식`
+  return [`${spot}로 출전`, '여섯 경기에 한 번은 휴식']
 }
+export const termsText = (t: WinterTerms): string => termsItems(t).join(', ')
 
 /** 팀마다의 선수. 자리별로 고르게 나누고, 그 리그의 나라 선수를 먼저 뽑는다. 월드 난수를 쓰지 않는다 */
 export function selectWinter(world: World, league: WinterLeague): { rosters: string[][]; mine: number } {
