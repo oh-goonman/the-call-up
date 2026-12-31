@@ -7,7 +7,7 @@ import { earnedRuns } from '../sim/game'
 import { PEN, ROTATION_SIZE } from './rules'
 import { absDay } from './form'
 import { managerOf } from './staff'
-import { clubKey, firstValue, isPitcher, type ClubKey, type PenRole, type World } from './world'
+import { clubKey, firstValue, isPitcher, type ClubKey, type PenRole, type PenWhy, type World } from './world'
 
 /** 보직별로 능력치를 보는 비중(합 1). 원포인트·오프너는 체력을 거의 보지 않고, 스윙맨·롱릴리프는 체력이 중심이다 */
 const FIT: Record<PenRole, Partial<Record<PitchRating, number>>> = {
@@ -79,9 +79,10 @@ const LADDER: PenRole[] = ['chase', 'middle', 'setup', 'closer']
 
 /**
  * 보직을 새로 정한 뒤 부상 복귀를 반영한다. 다쳐서 빠진 보직 투수는 원래 보직을 기억해 두고(away),
- * 돌아오면 추격조부터 PEN.rampApps번 등판할 때마다 한 단계씩 올려 원래 보직에 닿으면 멈춘다(ramp). 클로저 자리에 올라가면 대신 맡던 투수와 맞바꾼다.
+ * 돌아오면 추격조부터 PEN.rampApps번 등판할 때마다 한 단계씩 올려 원래 보직에 닿으면 멈춘다(ramp). 정원이 찬 자리에 올라가면 대신 맡던 투수와 맞바꾼다.
+ * reasons는 이번에 보직이 바뀐 까닭이고, 보직이 그대로인 선수는 지난 까닭을 잇는다.
  */
-function withReturns(world: World, key: ClubKey, old: PenState | undefined, next: PenState): PenState {
+function withReturns(world: World, key: ClubKey, old: PenState | undefined, next: PenState, reasons: Record<string, PenWhy> = {}): PenState {
   const ids = new Set(world.clubs[key] ?? []), away = { ...old?.away }, ramp = { ...old?.ramp }
   for (const [id, role] of Object.entries(old?.roles ?? {})) {
     const st = world.status[id]
@@ -104,17 +105,47 @@ function withReturns(world: World, key: ClubKey, old: PenState | undefined, next
       Object.assign(r, { seen: last }, now)
     }
     const top = LADDER.indexOf(r.goal), rung = LADDER[Math.min(top, Math.floor(r.apps / PEN.rampApps))]
-    const was = roles[id]
+    const was = roles[id], before = old?.roles[id]
     if (was !== rung) {
       // 자리를 맞바꾼다: 그 단계를 맡던 투수가 내가 비운 보직을 받는다. 비운 자리가 클로저인데 맞바꿀 투수가 없으면 셋업맨이 올라간다
-      const holder = Object.keys(roles).find(x => x !== id && roles[x] === rung) ?? (was === 'closer' ? Object.keys(roles).find(x => x !== id && roles[x] === 'setup') : undefined)
-      if (holder && (rung === 'closer' || was === 'closer' || was === 'setup')) roles[holder] = was
+      const at = Object.keys(roles).filter(x => x !== id && roles[x] === rung)
+      const holder = at.length ? worstAt(world, at, rung) : was === 'closer' ? Object.keys(roles).find(x => x !== id && roles[x] === 'setup') : undefined
+      const full = rung === 'closer' || (rung === 'setup' && at.length >= 2)
+      if (holder && (full || was === 'closer' || was === 'setup')) { roles[holder] = was; reasons[holder] = 'returned' }
       roles[id] = rung
     }
+    if (before !== rung) reasons[id] = before === undefined ? 'rehabStart' : rung === r.goal ? 'rehabDone' : PEN_RANK[rung] < PEN_RANK[before] ? 'rehabUp' : 'rehabDown'
     if (rung === r.goal) delete ramp[id]
   }
-  const { away: _a, ramp: _r, ...rest } = next // 비었으면 옛 기록이 남지 않게 뺀다
-  return { ...rest, roles, ...(Object.keys(away).length && { away }), ...(Object.keys(ramp).length && { ramp }) }
+  const why: Record<string, PenWhy> = {}
+  for (const [id, role] of Object.entries(roles)) {
+    const reason = old?.roles[id] === role ? old.why?.[id] : reasons[id]
+    if (reason) why[id] = reason
+  }
+  const { away: _a, ramp: _r, why: _w, ...rest } = next // 비었으면 옛 기록이 남지 않게 뺀다
+  return { ...rest, roles, ...(Object.keys(away).length && { away }), ...(Object.keys(ramp).length && { ramp }), ...(Object.keys(why).length && { why }) }
+}
+
+const value = (world: World, id: string, role: PenRole) => fit(world.players[id], role) + perf(world, world.players[id], role)
+const worstAt = (world: World, ids: string[], role: PenRole) => ids.reduce((a, b) => (value(world, b, role) < value(world, a, role) ? b : a))
+
+/**
+ * 시즌 중 보직 맞바꿈: 맡던 투수가 부진하고, 아래 보직의 투수가 좋으면서 그 자리에 더 어울릴 때만 바꾼다.
+ * done(빈 자리를 채우며 옮겼거나 부상에서 돌아오는 중인 투수)은 빼고, 한 번에 한 투수는 한 번만 옮긴다.
+ */
+function swapPen(world: World, roles: Record<string, PenRole>, done: Set<string>): Record<string, PenWhy> {
+  const why: Record<string, PenWhy> = {}, score = (id: string) => perf(world, world.players[id], roles[id])
+  for (const h of Object.keys(roles).sort((a, b) => PEN_RANK[roles[a]] - PEN_RANK[roles[b]])) {
+    if (done.has(h) || score(h) > -PEN.swap) continue
+    const role = roles[h]
+    const up = Object.keys(roles).filter(c => c !== h && !done.has(c) && PEN_RANK[roles[c]] > PEN_RANK[role] && score(c) >= PEN.swap && value(world, c, role) > value(world, h, role))
+    if (!up.length) continue
+    const c = up.reduce((a, b) => (value(world, b, role) > value(world, a, role) ? b : a))
+    roles[h] = roles[c]; roles[c] = role
+    why[c] = 'won'; why[h] = 'lost'
+    done.add(c); done.add(h)
+  }
+  return why
 }
 
 /** 지금 레벨의 시즌 누적 아웃·자책점(복귀 등판 하나의 결과를 차이로 가린다) */
@@ -125,8 +156,14 @@ export function refreshPen(world: World): void {
   const pen = (world.pen ??= {})
   for (const key of Object.keys(world.clubs) as ClubKey[]) {
     const old = pen[key], prev = old?.roles
-    const fresh = { year: world.year, day: world.dayIndex, roles: assignPen(world, key, prev), prev: prev ?? {} }
-    pen[key] = old?.year === world.year ? withReturns(world, key, old, fresh) : fresh // 새 시즌은 부상 복귀 기록을 잇지 않는다
+    // 시즌 중에는 지난 보직을 지키고 빈 자리를 채운 뒤 맞바꿀 자리만 본다. 새 시즌은 처음부터 다시 정하고 부상 복귀 기록도 잇지 않는다
+    const season = old?.year === world.year
+    const roles = assignPen(world, key, prev, season ? PEN.keep : PEN.sticky)
+    const fresh = { year: world.year, day: world.dayIndex, roles, prev: prev ?? {} }
+    if (!season) { pen[key] = fresh; continue }
+    const done = new Set([...Object.keys(old.ramp ?? {}), ...Object.keys(old.away ?? {}), ...Object.keys(roles).filter(id => old.roles[id] && old.roles[id] !== roles[id])])
+    const reasons = swapPen(world, roles, done)
+    pen[key] = withReturns(world, key, old, fresh, reasons)
   }
 }
 

@@ -182,8 +182,10 @@ export type UsageMod = {                          // 날짜는 모두 absDay
 export type TradeSweet = { kind: 'retain'; pct: number } | { kind: 'cash'; amountK: number }
 export type { PenRole }
 /** 클럽의 불펜 보직(매주 갱신). prev는 지난 배정으로, 바뀐 선수를 알아낼 때 쓴다 */
+export type PenWhy = 'won' | 'lost' | 'returned' | 'rehabStart' | 'rehabUp' | 'rehabDone' | 'rehabDown'
 type PenState = { year: number; day: number; roles: Record<string, PenRole>; prev: Record<string, PenRole>
   away?: Record<string, PenRole>   // 다쳐서 빠진 투수의 원래 보직
+  why?: Record<string, PenWhy>     // 지금 보직이 된 까닭(통보의 근거). 없으면 빈 자리를 채우며 옮겨진 것
   ramp?: Record<string, { goal: PenRole; apps: number; seen?: number; outs?: number; er?: number }> // 부상에서 돌아와 낮은 보직부터 원래 보직(goal)으로 올라가는 중. apps는 좋은 복귀 등판의 진행, seen은 마지막으로 센 등판일, outs·er은 그때의 시즌 누적(다음 등판의 결과를 가린다)
 }
 export type Boost = { rating: Rating | 'all'; mult: number; until: number; uses?: number }

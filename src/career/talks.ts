@@ -13,12 +13,12 @@ import { batRole, heldSlot } from './batting-order'
 import { batMove } from './bat-role'
 import { orderRole } from './job'
 import { PEN_NAME, PEN_RANK, roTo } from './pen'
-import { recentBonus as perfBonus } from './perf'
+import { mgrPerf } from './perf'
 import { POSITION_KO, TALK } from './rules'
 import { weakestRatings } from './training'
 import { usageOn, sitsToday } from './lineup'
 import type { TeamGameSide } from '../sim/game'
-import { clubKey, type GameEntry, type Rating, type World } from './world'
+import { clubKey, type GameEntry, type PenRole, type PenWhy, type Rating, type World } from './world'
 import { ELIGIBLE_SKILL, type FieldPosition } from '../sim/types'
 
 /** p는 정해진 확률, 없으면 넘은 정도(sev)로 구한다 */
@@ -100,15 +100,32 @@ export function penTalk(world: World): Pending | null {
   const was = me.penTold?.club === key ? me.penTold.role : undefined
   if (role === was) return null
   me.penTold = { club: key, role }
-  const perf = perfBonus(world, me.playerId)
-  // 올라간 통보에는 ✓, 내려간 통보에는 ✕가 반드시 하나 있다. 첫 배정은 중간계투 이상이면 올라간 것으로 본다
+  // 근거는 보직을 정할 때 남긴 까닭을 그대로 쓴다
+  const reason = world.pen?.[key]?.why?.[me.playerId], goal = world.pen?.[key]?.ramp?.[me.playerId]?.goal
   const up = was ? PEN_RANK[role] <= PEN_RANK[was] : PEN_RANK[role] <= PEN_RANK.middle
-  const good = perf >= 1 ? check('✓', '성적이 좋음') : up ? check('✓', '불펜 내 평가에서 앞섬') : ''
-  const bad = perf <= -1 ? check('✕', '성적이 부진') : up ? '' : check('✕', '불펜 내 평가에서 밀림')
-  const why = good + bad
-  if (!was) return { topic: 'usage.pen', facts: withChecks(`${PEN_NAME[role]} 보직을 맡게 됐습니다.`, why), ctx: { newRole: role, move: 'new' }, p: 1 }
+  const why = penWhy(world, reason, goal, was !== undefined, up)
+  const rehab: Record<string, string> = reason?.startsWith('rehab') ? { key: `pen.rehab.${reason.slice(5).toLowerCase()}` } : {}
+  if (!was) return { topic: 'usage.pen', facts: withChecks(`${PEN_NAME[role]} 보직을 맡게 됐습니다.`, why), ctx: { newRole: role, move: 'new', ...rehab }, p: 1 }
   const move = PEN_RANK[role] < PEN_RANK[was] ? 'up' : PEN_RANK[role] > PEN_RANK[was] ? 'down' : 'side'
-  return { topic: 'usage.pen', facts: withChecks(`보직이 ${PEN_NAME[was]}에서 ${roTo(role)} 바뀌었습니다.`, why), ctx: { oldRole: was, newRole: role, move }, p: 1 }
+  return { topic: 'usage.pen', facts: withChecks(`보직이 ${PEN_NAME[was]}에서 ${roTo(role)} 바뀌었습니다.`, why), ctx: { oldRole: was, newRole: role, move, ...rehab }, p: 1 }
+}
+
+/** 보직 통보의 근거. 올라간 통보에는 ✓, 내려간 통보에는 ✕가 있고, 부상 복귀 첫 통보만 설명(·)이다 */
+function penWhy(world: World, reason: PenWhy | undefined, goal: PenRole | undefined, changed: boolean, up: boolean): string {
+  const path = goal ? check('·', `경기력 회복 추이에 따라 원래 보직(${PEN_NAME[goal]})까지 단계적으로 올라감`) : ''
+  switch (reason) {
+    case 'won': return withChecks(check('✓', '올 시즌 성적이 좋음'), check('✓', '맡던 투수가 부진함'))
+    case 'lost': return withChecks(check('✕', '올 시즌 성적이 부진함'), check('✕', '올라온 투수의 성적이 좋음'))
+    case 'returned': return check('✕', '부상에서 돌아온 투수가 원래 자리를 되찾음')
+    case 'rehabStart': return withChecks(check('·', '부상 복귀 뒤라 낮은 보직부터 시작'), path)
+    case 'rehabUp': return withChecks(check('✓', '복귀 등판을 잘 마침'), path)
+    case 'rehabDone': return check('✓', '복귀 등판을 마치고 원래 보직 회복')
+    case 'rehabDown': return withChecks(check('✕', '복귀 등판 결과가 좋지 않음'), path)
+  }
+  if (changed) return up ? check('✓', '불펜 구성이 바뀌어 더 중요한 자리를 채움') : check('✕', '불펜 구성이 바뀌며 자리가 조정됨')
+  // 처음 받는 보직
+  const perf = mgrPerf(world, world.me.playerId)
+  return perf >= 1 ? check('✓', '성적이 좋음') : perf <= -1 ? check('✕', '성적이 부진') : up ? check('✓', '불펜 내 평가에서 앞섬') : check('✕', '불펜 내 평가에서 밀림')
 }
 
 /**
