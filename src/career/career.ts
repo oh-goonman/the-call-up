@@ -23,6 +23,7 @@ import { applyFront, frontTradeAllowed, protectedMove, retireUnsigned, signMajor
 import { settleSeasonMoney } from './money'
 import { awardPpi } from './ppi'
 import { callSpotStarters, returnSpotStarters } from './spot-start'
+import { keepFrontBand } from './opinion'
 import { clearIL, expandRosters, fillMinorStaffs, processIL, settleSeason, shrinkRosters } from './roster'
 import { fromRole, noteInto, postIl, postMoves, postSeasonResult, snapMlb, type Note } from './news'
 import { runGmCheck } from './gm-ai'
@@ -497,6 +498,7 @@ async function dayAfter(world: World, decisions: Decisions, o: StepOpts, c: DayC
   patchPen(world); patchOrder(world) // 오늘 바뀐 명단의 불펜·타자 보직을 바로 채운다(새로 온 투수가 다음 주까지 보직 없이 있지 않게)
 
   if (world.phase === 'season' && !free) midReview(world, halfTime)
+  if (world.phase === 'season') keepFrontBand(world)
 
   if (world.phase === 'season' && seedMinorPost(world)) postNews(`팀이 ${LEVEL_NAME_KO[me.level as Exclude<Level, 'MLB'>]} 포스트시즌에 진출했습니다`)
 

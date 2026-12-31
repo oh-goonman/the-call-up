@@ -1,7 +1,7 @@
 import { coachFlavor } from './coach-voice'
 import { npcOf, type NpcRole } from '../npc/state'
 import { absDay, benchStreak, clubLog } from './form'
-import { evalBonus, frontView } from './perf'
+import { frontLevel } from './perf'
 import { RATING_KO } from './decisions'
 import { POSITION_KO, TALK } from './rules'
 import { optionsLeft } from './roster'
@@ -83,6 +83,24 @@ function training(world: World): string {
   return `다음 과제는 ${RATING_KO[weak]}입니다.`
 }
 
+/** 구간을 바꾸려면 경계를 이만큼 더 넘어야 한다(경계에서 경기마다 말이 뒤집히지 않게) */
+export const FRONT_MARGIN = 0.3
+const bandOf = (score: number): number => score >= 2 ? 2 : score >= 1 ? 1 : score <= -2 ? -2 : score <= -1 ? -1 : 0
+export const nextBand = (now: number, score: number): number => {
+  const up = bandOf(score - FRONT_MARGIN), down = bandOf(score + FRONT_MARGIN)
+  return up > now ? up : down < now ? down : now
+}
+const bandKey = (world: World): string => `${world.year}:${world.me.teamId}:${world.me.level}`
+/** 프런트 한마디의 구간. 시즌 중간 평가와 같이 시즌 성적만 본다 */
+const frontBand = (world: World): number => {
+  const score = frontLevel(world, world.me.playerId), held = world.me.frontBand
+  return held?.key === bandKey(world) ? nextBand(held.band, score) : bandOf(score)
+}
+/** 하루를 마칠 때 구간을 남긴다(화면은 읽기만 한다) */
+export function keepFrontBand(world: World): void {
+  world.me.frontBand = { key: bandKey(world), band: frontBand(world) }
+}
+
 /** 프런트: FA, 이적 요청, 협상, 계약, 옵션, 올 시즌 성적(−4~4, 표본이 작으면 0), 인기 순. 한마디에는 근거 기록을 붙이지 않는다 */
 function outlook(world: World): string {
   const { me } = world, st = world.status[me.playerId]
@@ -91,11 +109,11 @@ function outlook(world: World): string {
   if (me.talks.some(t => t.state === 'open' || t.state === 'final')) return '지금 협상 중이니 말을 아끼겠습니다.'
   if (st.contract && !st.contract.minor && st.contract.yearsLeft === 1) return '계약 마지막 해입니다. 올해를 지켜보고 판단하겠습니다.'
   if (world.forty[me.teamId].includes(me.playerId) && optionsLeft(st) <= 1) return '옵션이 얼마 남지 않아 곧 자리를 정해야 합니다.'
-  const score = evalBonus(world, world.me.playerId, undefined, frontView(world, world.me.playerId))
-  if (score >= 2) return me.level === 'MLB' ? '성적은 몸값 이상을 해 주고 있습니다.' : '성적만 보면 위 레벨에서도 통할 수 있다고 봅니다.'
-  if (score >= 1) return '올 시즌 성적은 기대 이상입니다.'
-  if (score <= -2) return '지금 성적이 이어지면 자리를 장담하기 어렵습니다.'
-  if (score <= -1) return '성적이 기대에는 조금 못 미칩니다.'
+  const band = frontBand(world)
+  if (band === 2) return me.level === 'MLB' ? '성적은 몸값 이상을 해 주고 있습니다.' : '성적만 보면 위 레벨에서도 통할 수 있다고 봅니다.'
+  if (band === 1) return '올 시즌 성적은 기대 이상입니다.'
+  if (band === -2) return '지금 성적이 이어지면 자리를 장담하기 어렵습니다.'
+  if (band === -1) return '성적이 기대에는 조금 못 미칩니다.'
   if (me.popularity >= POPULAR) return '팬들의 관심이 큰 선수라 구단도 신경 쓰고 있습니다.'
   return '성적은 지금 레벨에서 더 지켜보려 합니다.'
 }

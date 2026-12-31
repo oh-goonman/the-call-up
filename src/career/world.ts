@@ -252,6 +252,7 @@ export type MyState = {
   penTold?: { club: ClubKey; role: PenRole } // 감독이 마지막으로 알린 내 불펜 보직(바뀔 때만 알린다)
   batTold?: { club: ClubKey; slot: number }  // 감독이 마지막으로 알린 내 타자 보직의 타순(1~9)
   setback?: 'injury' | 'waiver'             // 다음 면담에서 먼저 보는 일
+  frontBand?: { key: string; band: number } // 프런트 한마디의 성적 구간(−2~2). key(연도·구단·레벨)가 다르면 버린다
   drift?: { club: string; trend: number; trendDay: number; standing: number; standingDay: number } // 흐름·자리가 언제부터 지금 같았는지
   due?: { role: Role; plan: Plan; why: Why; line: string; checks?: string }   // 다음 아침에 할 재평가 면담
   goal?: Goal                               // 육성 목표. 면담에서 받는다
