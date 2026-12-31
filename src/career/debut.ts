@@ -3,7 +3,9 @@ import { settleMyOrder } from './batting-order'
 import { orderRole } from './job'
 import { NAMES } from '../data/names'
 import { npcOf } from '../npc/state'
-import { createRng, hashSeed, pick } from '../sim/rng'
+import { createRng, hashSeed, pick } from '../sim/rng'
+import { BATTER_STYLES, PITCHER_STYLES } from '../sim/styles'
+import type { Player } from '../sim/types'
 import { queueChat, type Chat } from './chat'
 import { check, withChecks } from './checks'
 import { lines, RATING_KO } from './decisions'
@@ -327,11 +329,33 @@ function tellOrder(world: World, chat: Chat): string {
   return slot ? `타순은 ${role}${slot >= 6 ? '을' : '를'} 맡기겠습니다.` : '당분간은 벤치에서 출발합니다. 자리가 나면 타순을 알려 주겠습니다.'
 }
 
+/** 스카우트 책임자의 첫인상. 플레이스타일 1축을 말한다 */
+const SCOUT_BAT: Partial<Record<Player['batStyles']['s1'], string>> = {
+  power: '담장을 넘기는 그 스윙에 눈이 갔습니다.', contact: '어떤 공이든 맞혀 내는 게 인상적이었습니다.',
+  eye: '나쁜 공에 손이 안 나가는 걸 오래 봤습니다.', gap: '외야 사이를 가르는 타구가 좋았습니다.',
+  slugEye: '골라 낼 줄도, 크게 칠 줄도 알더군요.', allround: '어디 하나 빠지는 데가 없어 보였습니다.',
+}
+const SCOUT_PIT: Record<NonNullable<Player['pitchStyles']>['s1'], string> = {
+  power: '타자를 힘으로 누르는 모습에 눈이 갔습니다.', command: '원하는 곳에 꽂아 넣는 게 인상적이었습니다.',
+  funky: '타자들이 타이밍을 못 잡더군요.', groundball: '낮게 던져 땅볼을 끌어내는 게 좋았습니다.',
+  flyball: '높은 공으로 타자를 띄워 잡는 게 좋았습니다.', eater: '긴 이닝을 끄떡없이 버티는 걸 봤습니다.',
+  doctorK: '방망이를 헛돌리는 공이 눈에 띄었습니다.', balanced: '어떤 상황에서도 자기 공을 던지더군요.',
+}
+
+/** 첫인상에 가장 강한 능력을 덧붙인다. 스타일이 이미 말한 능력이면 '도' 대신 그 능력을 짚는다 */
+export function scoutLine(p: Player): string {
+  const style = p.pitchStyles ? PITCHER_STYLES.s1[p.pitchStyles.s1] : BATTER_STYLES.s1[p.batStyles.s1]
+  const first = p.pitchStyles ? SCOUT_PIT[p.pitchStyles.s1] : SCOUT_BAT[p.batStyles.s1]
+  const top = weakestRatings(p).at(-1)!, name = RATING_KO[top]
+  const again = (style.ratings?.[top] ?? 0) > 0
+  return `${first ? `${first} ` : ''}${again ? `그 ${name}, 진짜더군요.` : `${name}도 좋더군요.`}`
+}
+
 /** 구단 수뇌부의 한마디: 영입 배경과 당부 */
 function welcome(world: World): string {
   const { me } = world, p = world.players[me.playerId], rng = createRng(hashSeed(world.seed, 'staff', me.teamId))
   const name = () => `${pick(rng, NAMES.USA.first)} ${pick(rng, NAMES.USA.last)}`
-  const team = teamDisplayName(me.teamId, 'MLB'), strong = RATING_KO[weakestRatings(p).at(-1)!]
+  const team = teamDisplayName(me.teamId, 'MLB')
   const bonus = `${Math.round(me.entry.bonusK / 10)}만 달러`
   const why = me.entry.kind === 'draft' ? `${me.entry.round}라운드 전체 ${me.entry.pick}순위, 오래 지켜본 끝에 뽑았습니다.`
     : me.entry.kind === 'intl' ? `계약금 ${bonus}를 걸 만한 선수라고 판단했습니다. 먼 길 와 줘서 고맙습니다.`
@@ -340,7 +364,7 @@ function welcome(world: World): string {
     : '지금 우리에게 필요한 선수라고 보고 기회를 드리기로 했습니다.'
   return [
     `단장 ${npcOf(world, 'front').name}: "${team}에 온 걸 환영합니다. ${why} 잘 부탁합니다."`,
-    `스카우트 책임자 ${name()}: "${strong} 쪽을 보고 강하게 추천했습니다. 앞으로 잘 부탁해요."`,
+    `스카우트 책임자 ${name()}: "${scoutLine(p)} 앞으로 잘 부탁해요."`,
     `육성 총괄 ${name()}: "급하게 올리지 않겠습니다. 여기서부터 같이 차근차근 갑시다."`,
     `감독 ${npcOf(world, 'manager').name}: "자세한 얘기는 면담에서 합시다. 잘 부탁해요."`,
   ].join('\n')
