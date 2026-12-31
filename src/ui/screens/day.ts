@@ -163,7 +163,9 @@ function itemPanel(ctx: Ctx, a: Agenda, item: AgendaItem): HTMLElement {
   const answer = (label: string, v: Parameters<Ctx['resolve']>[1], className?: string) => button(label, () => ctx.resolve(item.id, v), className)
   // 계약 선택은 계약 목록과 같은 설명을 쓴다
   const choice = current && item.kind === 'choice' ? choiceView(w) : null
-  const chat = current ? chatOf(w, item) : undefined
+  // 끝난 항목은 답할 때 남겨 둔 대화로 그때 화면을 다시 보여 준다
+  const past = current ? undefined : item.answered
+  const chat = current ? chatOf(w, item) : past?.chat
   const buttons = (): (HTMLElement | null)[] => {
     switch (item.kind) {
       case 'training': case 'game': case 'week': return []
@@ -194,6 +196,7 @@ function itemPanel(ctx: Ctx, a: Agenda, item: AgendaItem): HTMLElement {
     chat ? h('p', {}, `“${chatLine(chat)}”`) : null,
     chat?.topic === 'meet.team' ? chipRow(roleChips(chat.ctx)) : null,
     chat?.ctx.checks ? h('div', {}, ...checkedBody(localize(String(chat.ctx.checks)))) : null,
+    past ? answeredView(item.kind, past) : null,
     item.roster ? rosterTable(item.roster) : null,
     item.groups ? awardGroups(item.groups) : null,
     item.kind === 'training' && !current && a.action ? h('p', { className: 'note' }, `선택: ${ACTION_KO[a.action.kind]}`) : null,
@@ -202,6 +205,18 @@ function itemPanel(ctx: Ctx, a: Agenda, item: AgendaItem): HTMLElement {
     current && item.kind === 'offmeet' ? meetingControls(ctx) : null,
     current && item.kind === 'number' ? numberPicker(ctx) : null,
     ownButtons(current, item.id, ctx.ui.unseen) ? h('div', { className: item.kind === 'chat' ? 'row list' : 'row' }, ...buttons()) : null)
+}
+
+const PICKED_KO: Partial<Record<AgendaItem['kind'], Record<string, string>>> = {
+  position: { yes: '수락', no: '거절' }, pitchOffer: { yes: '수락', no: '거절' }, consent: { yes: '수락', no: '거절' }, trade: { yes: '수락', no: '거절' },
+  choice: { yes: '수락', no: '거절', later: '나중에' }, earlycamp: { join: '참가하기', skip: '개인 훈련하기' },
+}
+
+/** 끝난 항목에서 고른 답. 대화는 선택지를 모두 두고 고른 것에 표시한다 */
+function answeredView(kind: AgendaItem['kind'], { picked, options }: NonNullable<AgendaItem['answered']>): HTMLElement | null {
+  if (options) return h('div', { className: 'row list' }, ...options.map(o => h('button', { className: o.id === picked ? 'opt picked' : 'opt', disabled: true }, o.id === picked ? `✓ ${o.label}` : o.label)))
+  const label = kind === 'number' && picked.startsWith('pick:') ? `${picked.slice(5)}번` : PICKED_KO[kind]?.[picked]
+  return label ? h('p', { className: 'note' }, `선택: ${label}`) : null
 }
 
 /** 항목 자신의 답 버튼을 보일지. 방금 끝난 경기·캠프 결과를 보여 주는 중이면 아래의 '확인' 하나만 둔다(항목이 아직 안 끝난 상태여도 버튼이 겹치지 않게) */

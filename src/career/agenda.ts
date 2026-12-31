@@ -8,7 +8,7 @@ import { teamDisplayName } from '../data/teams'
 import { welcomeOf } from './debut'
 import { ceremonyCards } from './awards'
 import type { NpcRole } from '../npc/state'
-import { answerChat, chatGone, isCool, queueChat, type Chat, type TopicId } from './chat'
+import { answerChat, chatGone, isCool, queueChat, TOPICS, type Chat, type TopicId } from './chat'
 import { ensurePen, patchPen } from './pen'
 import { bodyTalks } from './medical'
 import { morningUsageTalk, openTalks, penTalk, batTalk, type Pending } from './talks'
@@ -37,7 +37,8 @@ import type { Choice, MyAction, NewsGroup, NewsItem, Talk, World } from './world
 import { positionReason } from './positions'
 
 type AgendaKind = 'meeting' | 'training' | 'game' | 'notice' | 'position' | 'pitchOffer' | 'consent' | 'trade' | 'choice' | 'talk' | 'chat' | 'week' | 'announce' | 'offmeet' | 'award' | 'camp' | 'number' | 'earlycamp'
-export type AgendaItem = { id: string; kind: AgendaKind; from?: NpcRole; title: string; text: string; done: boolean; ref?: string; roster?: RosterLine[]; groups?: NewsGroup[] }
+export type AgendaItem = { id: string; kind: AgendaKind; from?: NpcRole; title: string; text: string; done: boolean; ref?: string; roster?: RosterLine[]; groups?: NewsGroup[]
+  answered?: { picked: string; chat?: Chat; options?: { id: string; label: string }[] } } // 처리할 때 본 대화와 고른 답(완료 항목을 그때 화면대로 다시 보여 준다)
 export type Agenda = {
   year: number; dayIndex: number; stage: 'morning' | 'between' | 'evening'; planned: boolean; items: AgendaItem[]
   trained?: true // action의 훈련을 고를 때 이미 적용했다(피로가 바로 보이게). 하루를 진행할 때 다시 적용하지 않는다
@@ -397,8 +398,11 @@ export function resolveItem(world: World, id: string, answer: string): void {
   const { kind } = item
   // 선택지는 answerChat이 상태를 바꾸기 전에 확인한다
   if (kind === 'chat') {
-    const before = new Set(world.me.chats)
+    const before = new Set(world.me.chats), chat = chatOf(world, item)
+    // 본 내용은 답하기 전에 뜨고, 대답이 받아들여진 뒤에 남긴다
+    const seen = chat && { picked: answer, chat: structuredClone(chat), options: TOPICS[chat.topic].options(world, chat).map(({ id, label }) => ({ id, label })) }
     answerChat(world, item.ref!, answer)
+    if (seen) item.answered = seen
     item.done = true
     // 대답이 부른 대화(이적 요청 → 논란)는 바로 뒤에 잇는다
     const items = world.agenda!.items
@@ -410,6 +414,7 @@ export function resolveItem(world: World, id: string, answer: string): void {
   if (kind === 'number' && /^pick:\d+$/.test(answer)) {
     const why = setMyNumber(world, Number(answer.slice(5)))
     if (why) throw new Error(why)
+    item.answered = { picked: answer }
     item.done = true
     return
   }
@@ -420,6 +425,8 @@ export function resolveItem(world: World, id: string, answer: string): void {
     : kind === 'training' || kind === 'game' || kind === 'week' || item.ref === 'invite' ? [] : ['ok']
   if (!allowed.includes(answer)) throw new Error(`할 수 없는 대답입니다: ${answer}`)
   const yes = answer === 'yes'
+  item.text = liveText(world, item) // 답하면 대기 상태가 사라지니 본 문구를 남긴다
+  item.answered = { picked: answer }
   if (kind === 'position') respondPosition(world, yes)
   else if (kind === 'pitchOffer') respondPitch(world, yes)
   else if (kind === 'consent') respondConsent(world, yes)
@@ -492,13 +499,13 @@ export async function runDay(world: World, decisions: Decisions, wholeWeek = fal
     : await stepDay(world, action, decisions, { trained: a.trained, prepared: { call: a.call, mySide: a.side, mySide2: a.side2 }, pause: true })
   const { report, events: happened, half } = step
   if (half) {
-    // 더블헤더 1차전을 치렀다: 2차전 항목만 남기고, 그 사이에 생긴 알림을 붙인다
+    // 더블헤더 1차전을 치렀다: 2차전 항목만 남기고, 그 사이에 생긴 알림을 그 앞에 넣는다(항목은 앞에서부터 처리한다)
     const last = a.items.filter(i => i.kind === 'game').at(-1)
     for (const i of a.items) if (i !== last) i.done = true
     a.stage = 'between'; a.report = report
     const events = withTold(world, before, [...(a.told ?? []), ...happened])
     delete a.told // 아침에 미뤄 둔 통보는 여기서 붙였다
-    a.items.push(...itemsFromEvents(world, events))
+    a.items.splice(last ? a.items.indexOf(last) : a.items.length, 0, ...itemsFromEvents(world, events))
     return events.filter(e => !isItemEvent(e))
   }
   a.stage = 'evening'; a.report = report

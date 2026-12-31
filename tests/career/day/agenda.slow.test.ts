@@ -526,6 +526,33 @@ test('더블헤더: 경기 항목이 두 개이고 두 경기 모두 치른다',
   expect(l.dayIndex).toBe(w.dayIndex + 1)
 })
 
+test('더블헤더: 1차전 뒤에 알림이 생겨도 확인하고 2차전을 치를 수 있다', async () => {
+  const w = newWorld(1); await gameDay(w)
+  const { g } = todaysGame(w)!
+  ;(w.makeups[w.dayIndex] ??= []).push({ ...g, from: 0 })
+  await openDay(w, D)
+  await clear(w)
+  w.agenda!.told = [{ kind: 'injury', text: '1차전 도중 몸에 이상이 생겼습니다', from: 'medical' }]
+  await runDay(w, D)
+  expect(w.agenda!.stage).toBe('between')
+  await clear(w)
+  expect(canPlay(w)).toBe(true)
+  await runDay(w, D)
+  expect(w.agenda!.stage).toBe('evening')
+})
+
+test('답한 대화는 끝난 뒤에도 그때의 대화와 고른 답을 남긴다', async () => {
+  const w = newWorld(1); await gameDay(w)
+  await openDay(w, D)
+  const chat = queueChat(w, 'media.interview', '오늘 경기에서 크게 활약했습니다.', { good: 1 })
+  w.agenda!.items.unshift({ id: 'chat:x', kind: 'chat', title: chat.title, text: chat.facts, done: false, ref: chat.id })
+  const picked = TOPICS[chat.topic].options(w, chat)[0].id
+  resolveItem(w, 'chat:x', picked)
+  const item = w.agenda!.items[0]
+  expect(item.answered).toMatchObject({ picked, chat: { topic: 'media.interview' } })
+  expect(item.answered!.options!.map(o => o.id)).toContain(picked)
+})
+
 test('더블헤더: 면담에서 두 경기의 출전을 알려 주고, 말한 대로 나간다', async () => {
   for (const [seed, patch] of [[1, {}], [2, {}], [3, {}], [1, pitcherInput], [2, pitcherInput]] as const) {
     const w = strongMe(newWorld(seed, patch)); await gameDay(w)
