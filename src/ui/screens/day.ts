@@ -75,7 +75,18 @@ function lastResult(r: DayReport | null | undefined, date: string | undefined, n
   return h('div', { className: 'event result' },
     h('p', { className: 'note' }, outcome, `${date}${gameNote(g)}${g.venue ? ` · ${g.venue}` : ''}`),
     side(g.away, g.awayRuns), side(g.home, g.homeRuns),
-    h('p', {}, line))
+    h('p', {}, line),
+    g.staffs ? pitcherLines(g.staffs, [name(g.away), name(g.home)]) : null)
+}
+
+/** 양 팀 투수 기록(접어 둔다). 던진 순서이고 내 선수는 굵게 */
+function pitcherLines(staffs: NonNullable<NonNullable<DayReport['myGame']>['staffs']>, names: string[]): HTMLElement {
+  return h('details', {}, h('summary', {}, '투수 기록'),
+    ...(['away', 'home'] as const).flatMap((k, i) => [h('p', { className: 'note' }, `${names[i]} · ${staffs[k].length}명`),
+      ...staffs[k].map(({ name, line: l, mine }) => {
+        const mark = l.w ? '승' : l.l ? '패' : l.sv ? '세' : l.hld ? '홀' : ''
+        return h('p', {}, mine ? h('b', {}, name) : name, `${mark ? ` (${mark})` : ''} ${formatPitchLine(l)} · ${l.pitches}구`)
+      })]))
 }
 
 

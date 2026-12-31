@@ -47,7 +47,18 @@ export type MyGameReport = {
   scheduled?: number; halted?: GameResult['halted']       // 정규 이닝, 비로 멈췄는지
   venue?: string          // 대회(AFL·국가대표) 구장 이름
   bat: BattingLine | null; pitch: PitchingLine | null
+  staffs?: Staffs       // 양 팀에서 던진 투수의 기록(던진 순서)
 } & MySpot
+type Staffs = Record<'away' | 'home', { name: string; line: PitchingLine; mine?: true }[]>
+
+/** 경기에서 던진 투수를 팀별로 나눈다. 이름은 대회 임시 선수가 지워져도 남게 함께 담는다 */
+export function staffsOf(world: World, result: GameResult, home: TeamGameSide, away: TeamGameSide): Staffs {
+  const of = (side: TeamGameSide) => {
+    const ids = new Set([side.startingPitcher, ...side.bullpen, ...side.bench, ...side.lineup.map(x => x.player)].map(p => p.id))
+    return Object.entries(result.pitching).filter(([id]) => ids.has(id)).map(([id, line]) => ({ name: world.players[id]?.name ?? id, line, ...(id === world.me.playerId && { mine: true as const }) }))
+  }
+  return { away: of(away), home: of(home) }
+}
 /** 내 선수의 선발 여부, 타순(1~9), 투수 보직, 경기 전 부상·IL 여부 */
 type MySpot = { started: boolean; slot: number | null; why?: string; pos?: FieldPosition | 'DH'; role: 'SP' | 'RP' | null; unavailable: boolean; vs?: 'L' | 'R'; best?: true; rest?: true }   // vs: 상대 선발 투수의 손, best: 이긴 경기의 팀 내 수훈 선수
 export type DayReport = { dayIndex: number; games: number; postponed: number; myGame: MyGameReport | null; myGame2?: MyGameReport; myInjury: InjurySpec | null; myRecovered: boolean
@@ -183,7 +194,7 @@ export const gameWatch: { fn?: (result: GameResult, home: TeamGameSide, away: Te
 const boostOf = (world: World, g: ScheduledGame, postseason: boolean) => { const amount = bigGameBoost(world, g, postseason); return amount ? { id: world.me.playerId, amount } : undefined }
 
 /** 경기 한 번을 시뮬레이션하고 기록·피로·부상을 반영한다. 우천 판정은 호출한 쪽이 한다. */
-export function playScheduledGame(world: World, g: ScheduledGame, day: number, o: { makeup: boolean; postseason: boolean; call?: ManagerCall; mySide?: SideSnapshot; planned?: SideSnapshot; innings?: number; stopAfter?: number }): { result: GameResult; weather: Weather; mine: MySpot } | null {
+export function playScheduledGame(world: World, g: ScheduledGame, day: number, o: { makeup: boolean; postseason: boolean; call?: ManagerCall; mySide?: SideSnapshot; planned?: SideSnapshot; innings?: number; stopAfter?: number }): { result: GameResult; weather: Weather; mine: MySpot; staffs?: Staffs } | null {
   if (!enoughPlayers(world, g.home, g.level) || !enoughPlayers(world, g.away, g.level)) return null
   const rng = worldRng(world)
   const side = (teamId: string): TeamGameSide => {
@@ -266,7 +277,7 @@ export function playScheduledGame(world: World, g: ScheduledGame, day: number, o
   // 선발로 선 자리는 뛰면서 익는다. 이어하기 경기는 이미 센 것이라 뺀다
   if (mine.pos && mine.pos !== 'DH' && !g.resume && (world.players[world.me.playerId].posSkill?.[mine.pos] ?? GAME_SKILL_CAP) < GAME_SKILL_CAP) gainPosSkill(world, mine.pos, GAME_SKILL_GAIN)
   if (o.postseason && isMine(world, g) && result.halted !== 'suspended') recordPost(world, g, day, result, mine)
-  return { result, weather, mine }
+  return { result, weather, mine, staffs: isMine(world, g) ? staffsOf(world, result, home, away) : undefined }
 }
 
 function recordPost(world: World, g: ScheduledGame, day: number, r: GameResult, mine: MySpot): void {
@@ -284,7 +295,7 @@ export function myReport(world: World, g: ScheduledGame, out: NonNullable<Return
   return {
     level: g.level, home: g.home, away: g.away, homeRuns: r.homeRuns, awayRuns: r.awayRuns, innings: r.innings, weather: out.weather,
     postponed: false, played: id in r.batting || id in r.pitching,
-    bat: r.batting[id] ?? null, pitch: r.pitching[id] ?? null, ...out.mine,
+    bat: r.batting[id] ?? null, pitch: r.pitching[id] ?? null, ...out.mine, ...(out.staffs && { staffs: out.staffs }),
     scheduled, ...(world.status[id].rehab && { rehab: true as const }), ...(r.halted && { halted: r.halted }), ...(post && { post: true as const }),
   }
 }
