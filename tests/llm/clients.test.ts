@@ -22,7 +22,7 @@ test('ollama: 요청 URL·본문이 맞고 message.content를 파싱한다', asy
   expect(calls[0].url).toBe('http://x:1/api/chat')
   const body = JSON.parse(calls[0].init.body)
   expect(body).toMatchObject({ model: 'm', stream: false, format: req.schema })
-  expect(body).not.toHaveProperty('think') // 추론이 없는 모델은 think를 받으면 400을 낸다
+  expect(body.think).toBe(false) // 추론 모델이 기본으로 켜는 추론을 끈다
   expect(body.messages).toEqual([{ role: 'system', content: 'SYS' }, { role: 'user', content: 'PROMPT' }])
 })
 test('ollama: baseUrl 끝의 슬래시를 제거한다', async () => {
