@@ -22,7 +22,6 @@ const RAW: Record<FrontStyle, SignParams> = {
   smallMarket: { margin: 0.6,  age: 0.5,  perWeek: 2, thrift: 0.02 },       // 싼 선수만
 }
 
-const normalized = (): Record<FrontStyle, SignParams> => normalizeStyles(RAW, { add: ['margin', 'age'] })
-export const FRONT_SIGN = normalized()
+export const FRONT_SIGN: Record<FrontStyle, SignParams> = normalizeStyles(RAW, { add: ['margin', 'age'] })
 
 export const signOf = (world: World, teamId: string): SignParams => FRONT_SIGN[actingStyle(world, teamId)]

@@ -20,7 +20,6 @@ const RAW: Record<FrontStyle, ProspectParams> = {
   smallMarket: { prospect: 1.10, protect: 0.3,  lean: -0.02 },
 }
 
-const normalized = (): Record<FrontStyle, ProspectParams> => normalizeStyles(RAW, { mult: ['prospect'], add: ['protect', 'lean'] })
-export const FRONT_PROSPECT = normalized()
+export const FRONT_PROSPECT: Record<FrontStyle, ProspectParams> = normalizeStyles(RAW, { mult: ['prospect'], add: ['protect', 'lean'] })
 
 export const prospectOf = (world: World, teamId: string): ProspectParams => FRONT_PROSPECT[actingStyle(world, teamId)]

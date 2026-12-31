@@ -4,7 +4,7 @@ import { headOf } from '../../career/checks'
 import { ARM_DESC, ARM_KO, armSlotOf } from '../../sim/arm-slot'
 import { radarChart } from '../radar'
 import { myRatings, type Rating, type World } from '../../career/world'
-import { careerLog, contractLine, formatBatLine, formatEntry, formatPitchLine, formLevel, injuryRows, newsWhen, ratingRows, roleChips } from '../format'
+import { careerLog, contractLine, formatBatLine, formatEntry, formatPitchLine, formLevel, injuryRows, newsWhen, ratingRows, roleChips, signed } from '../format'
 import { isFreeAgent } from '../../career/my-contract'
 import { shownRole } from '../../career/role'
 import { archiveAt, archiveYears } from '../../save'
@@ -53,7 +53,6 @@ function statsPane({ world }: Ctx): (HTMLElement | null)[] {
 }
 
 /** 부호를 붙인 소수 */
-const signed = (x: number, digits: number) => `${x > 0 ? '+' : ''}${x.toFixed(digits)}`
 
 /** 능력치 육각 차트: 지금(채움)·지난 시즌(점선)·입단 때(점점이). 꼭짓점 아래에 지난 시즌 대비와 다음 1점까지의 진행 */
 function ratingRadar(w: World): HTMLElement {

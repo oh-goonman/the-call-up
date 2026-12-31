@@ -9,9 +9,6 @@ import { MLB_PARKS, type ParkGeometry } from './parks-geometry'
  * 거리는 메이저 30개 구장의 일곱 지점 평균(332, 355, 384, 403, 385, 353, 328)과 분포를 기준으로 만들었다.
  */
 export type ParkType = 'standard' | 'hitter' | 'pitcher' | 'leftShort' | 'rightShort' | 'deepCenter' | 'highWall' | 'asymmetric'
-export const PARK_TYPE_KO: Record<ParkType, string> = {
-  standard: '표준형', hitter: '타자 친화형', pitcher: '투수 친화형', leftShort: '좌측 단축형', rightShort: '우측 단축형', deepCenter: '중앙 확장형', highWall: '고담장형', asymmetric: '비대칭형',
-}
 type Outline = { dist: number[]; height: number[] }
 const flat = (h: number): number[] => [h, h, h, h, h, h, h]
 /** 유형별 윤곽(좌측 파울 라인 0°에서 우측 파울 라인 90°까지 15° 간격 7점, 피트). 비대칭형은 왼쪽이 짧은 쪽이고 구장 이름에 따라 좌우를 뒤집는다 */
@@ -69,11 +66,4 @@ export function parkGeometryOf(teamId: string, level: Level): ParkGeometry {
   const flip = type === 'asymmetric' && r.next() < 0.5, o = PARK_OUTLINES[type]
   const az = [0, 22.5, 45, 67.5, 90, 112.5, 135, 157.5][Math.floor(r.next() * 8)]   // 메이저 구장에 흔한 방위(북~남남동)
   return { dist: flip ? [...o.dist].reverse() : [...o.dist], height: [...o.height], altitudeM: 50, azimuthDeg: az, deepest: Math.max(...o.dist), highest: Math.max(...o.height), wallBounce: type === 'highWall' ? 'high' : 'normal' }
-}
-
-/** 그 구장이 어느 유형인가(메이저는 null) */
-export const parkTypeOf = (teamId: string, level: Level): ParkType | null => {
-  if (level === 'MLB') return null
-  const t = MINOR_PARK_TYPE[teamId][level]
-  return t === 'ATH' ? null : t
 }

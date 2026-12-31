@@ -28,7 +28,6 @@ export function budgetWeights(): Record<FrontStyle, number> {
   return w
 }
 
-const normalized = (): Record<FrontStyle, MoneyParams> => normalizeStyles(RAW, { mult: ['spend'], weights: budgetWeights() })
-export const FRONT_MONEY = normalized()
+export const FRONT_MONEY: Record<FrontStyle, MoneyParams> = normalizeStyles(RAW, { mult: ['spend'], weights: budgetWeights() })
 
 export const moneyOf = (world: World, teamId: string): MoneyParams => FRONT_MONEY[actingStyle(world, teamId)]

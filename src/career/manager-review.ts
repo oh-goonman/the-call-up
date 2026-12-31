@@ -30,8 +30,7 @@ const RAW: Record<FrontStyle, ReviewParams> = {
   bigMarket:   { patience: -0.015, monthly: 1.3 },
   smallMarket: { patience: 0.005,  monthly: 1.0 },
 }
-const normalized = (): Record<FrontStyle, ReviewParams> => normalizeStyles(RAW, { mult: ['monthly'], add: ['patience'] })
-export const FRONT_REVIEW = normalized()
+export const FRONT_REVIEW: Record<FrontStyle, ReviewParams> = normalizeStyles(RAW, { mult: ['monthly'], add: ['patience'] })
 
 const FIRE_CENTER = -0.072     // 이 점수에서 경질 확률이 절반(월간은 monthly 배수 전)이다
 const FIRE_SCALE = 0.015

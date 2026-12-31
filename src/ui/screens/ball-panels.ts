@@ -13,6 +13,7 @@ import { h, table } from '../dom'
 import { windText } from '../../sim/weather'
 import { tabBar } from '../shell'
 import { pagedTable } from '../paged'
+import { pc } from '../format'
 
 const ft = (v: number) => `${v >= 0 ? '+' : '−'}${len(Math.abs(v))}`
 const num = (v: number, d = 1) => v.toFixed(d).replace(/\.0+$/, '')
@@ -43,7 +44,6 @@ export function ballDetail(r: ScoutRow, side: 'L' | 'R'): HTMLElement {
   return h('div', { className: 'an-card' }, ...out)
 }
 
-const pc = (x: number) => `${Math.round(x * 100)}%`
 
 /** 타구 요약 표(타자: 친 타구, 투수: 허용한 타구) */
 export function ballSummaryBlock(rows: ScoutRow[], role: 'bat' | 'pit'): HTMLElement[] {

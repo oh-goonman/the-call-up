@@ -119,9 +119,6 @@ export function pickZone(t: BattedBallType, dir: Dir, left: boolean, contact: nu
   return t === 'PU' || !left ? pickZ : mirror(pickZ)
 }
 
-/** 홈런이 넘어간 구역: 뜬공 구역 가운데 외야 */
-export const homerZone = (dir: Dir, left: boolean, rng: Rng): Zone => pickZone('FB', dir, left, 50, rng)
-
 /** 구역을 맡는 야수. 갭은 두 야수 가운데 하나 */
 export function fielderAt(z: Zone, rng: Rng): FieldPosition {
   const list = ZONE_FIELDERS[z]

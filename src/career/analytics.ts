@@ -7,7 +7,6 @@ import type { StatLine, World } from './world'
 /** 분석 활용도: 구단이 분석 자료를 얼마나 판단에 쓰는지. 자료 자체는 모든 구단에 똑같이 공개된다 */
 type Usage = 'thin' | 'normal' | 'deep'
 export const USAGE_W: Record<Usage, number> = { thin: 0.3, normal: 0.6, deep: 0.9 }
-export const USAGE_LABEL: Record<Usage, string> = { thin: '얇음', normal: '보통', deep: '두터움' }
 
 const FRONT_SCORE: Partial<Record<FrontStyle, number>> = { data: 1, bigMarket: 1, traditional: -1, smallMarket: -1 }
 

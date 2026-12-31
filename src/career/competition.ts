@@ -2,6 +2,7 @@ import { LEVELS, TEAMS, type Level } from '../data/teams'
 import type { Player } from '../sim/types'
 import { LEVEL_MEAN } from './generate'
 import { ageDrift } from './growth'
+import { sigmoid } from '../util'
 import { overall } from './overall'
 import { clubKey, initialMlbDays, initialYearsLeft, replacedBy, type ClubKey, type World } from './world'
 
@@ -42,7 +43,6 @@ const project = (p: Player): number => {
   return o
 }
 const value = (p: Player) => NOW_SHARE * overall(p) + (1 - NOW_SHARE) * project(p)
-const logistic = (x: number) => 1 / (1 + Math.exp(-x))
 
 /** 30개 구단의 값을 표준 점수와 등급으로 바꾸는 함수 */
 function ranker(value: (teamId: string) => number, cut: { mid: number; high: number }) {
@@ -92,7 +92,7 @@ function rawAt(me: Player, teamId: string, level: Level, players: Players, clubs
     const bar = mine - LEVEL_MEAN[level] + LEVEL_MEAN[l]
     let all = 0, top = 0
     same.forEach((p, i) => {
-      let t = logistic((value(p) - bar) / THREAT_SCALE)
+      let t = sigmoid((value(p) - bar) / THREAT_SCALE)
       if (i < slots) {   // 주전: 나이가 많거나 계약이 곧 끝나면 자리가 빨리 빈다
         if (p.age >= 33) t *= 0.75; else if (p.age >= 30) t *= 0.9
         if (l === 'MLB') {

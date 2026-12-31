@@ -1,4 +1,4 @@
-import { clamp } from '../util'
+import { clamp, logit, sigmoid } from '../util'
 ﻿import type { Rng } from './rng'
 import { resolveContact, styleMods, type ContactLoc, type PaContext, type PaOutcome, type PaResult } from './pa'
 import { RATING_BETA } from './league'
@@ -68,8 +68,6 @@ const PITCH_PARAMS = {
   qualityScale: { weak: 1.1249, medium: 1.068, hard: 0.80, barrel: 0.54 } as Record<Quality, number>,
 }
 const P = PITCH_PARAMS
-
-const logit = (p: number) => Math.log(p / (1 - p)), sigmoid = (x: number) => 1 / (1 + Math.exp(-x))
 
 const sgn = (x: number) => (x > 0 ? 1 : x < 0 ? -1 : 0)
 const toCell = (r: number, c: number) => (r < 0 || r > 4 || c < 0 || c > 4 ? OFF : r * 5 + c)

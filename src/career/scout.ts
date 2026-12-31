@@ -10,6 +10,11 @@ import { armSlotOf, type ArmSlot } from '../sim/arm-slot'
  * 전력분석팀이 쌓는 내 선수의 타석 기록. 최근 3시즌은 타석·투구 단위로, 그 이전은 구분별 집계로만 남긴다.
  * 내 선수가 관련된 타석만 담고(타자면 내 타석, 투수면 내가 상대한 타석), 용량을 줄이려고 짧은 키와 숫자 배열을 쓴다.
  */
+/** 방망이가 나간 공: 헛스윙(2)·파울(3)·인플레이(4) */
+export const isSwing = (result: number): boolean => result >= 2 && result <= 4
+/** 강하게 맞은 타구 */
+export const isHardHit = (q: string | undefined): boolean => q === 'hard' || q === 'barrel'
+
 export type ScoutRow = {
   y: number; d: number; lv: string
   opp: string; park: string; home: 0 | 1          // 상대 구단, 구장(홈팀), 내가 홈인가
@@ -43,7 +48,7 @@ export function addRow(a: ScoutAgg, r: Pick<ScoutRow, 'o' | 'x' | 'q' | 'bt' | '
   a.w += W[r.o] ?? 0
   if (r.x) {
     a.xw += r.x.reduce((s, p, i) => s + p * WX[i], 0); a.xh += r.x[0] + r.x[1] + r.x[2] + r.x[3]; a.xtb += 4 * r.x[0] + r.x[1] + 2 * r.x[2] + 3 * r.x[3]; a.xn++
-    a.bip++; if (r.q === 'hard' || r.q === 'barrel') a.hard++
+    a.bip++; if (isHardHit(r.q)) a.hard++
     a.xhr += r.x[0]; if (r.o !== 'HR') { a.bn++; a.xbh += r.x[1] + r.x[2] + r.x[3]; if (r.o in TB) a.bh++ }
   } else { a.xw += W[r.o] ?? 0; if (!walk) { a.xh += hit ? 1 : 0; a.xtb += TB[r.o] ?? 0 } }
 }

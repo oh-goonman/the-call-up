@@ -18,6 +18,7 @@ import { tabBar, tabbed } from '../shell'
 import { ballDetail, ballPane, ballSummaryBlock } from './ball-panels'
 import { pagedTable, sectionPages, type Section } from '../paged'
 import { ballBlocks, ballTrend } from '../../career/ball-view'
+import { pc, signed } from '../format'
 
 // 화면을 다시 그려도 고른 탭과 보기가 남는다
 type Top = 'report' | 'luck' | 'perf' | 'replay' | 'trend' | 'consistency' | 'rank'
@@ -61,7 +62,7 @@ function reportPane(w: NonNullable<Ctx['world']>, rows: ScoutRow[], role: Role, 
   ])
 }
 
-const signed = (x: number) => (Math.abs(x) < 0.0005 ? '.000' : `${x >= 0 ? '+' : ''}${rate3(x)}`)
+const signedRate = (x: number) => (Math.abs(x) < 0.0005 ? '.000' : `${x >= 0 ? '+' : ''}${rate3(x)}`)
 
 /** 운 변동성: 기대 성적과 실제 성적의 차이. 타자는 실제가 낮으면 불운, 투수는 실제가 높으면 불운 */
 function luckPane(w: NonNullable<Ctx['world']>, rows: ScoutRow[], role: Role): HTMLElement[] {
@@ -71,7 +72,7 @@ function luckPane(w: NonNullable<Ctx['world']>, rows: ScoutRow[], role: Role): H
     return d > tol ? '불운' : d < -tol ? '행운' : '비슷함'
   }
   const toRows = (rs: ScoutRow[]) => luckRows(aggOf(rs), role).map(x => [x.label, x.unit === 'count' ? x.actual.toFixed(0) : rate3(x.actual), x.unit === 'count' ? x.expected.toFixed(1) : rate3(x.expected),
-    x.unit === 'count' ? `${x.diff >= 0 ? '+' : ''}${x.diff.toFixed(1)}` : signed(x.diff), h('span', { className: `form-chip ${unlucky(x) === '불운' ? 'bad' : unlucky(x) === '행운' ? 'good' : 'normal'}` }, unlucky(x))])
+    x.unit === 'count' ? `${x.diff >= 0 ? '+' : ''}${x.diff.toFixed(1)}` : signedRate(x.diff), h('span', { className: `form-chip ${unlucky(x) === '불운' ? 'bad' : unlucky(x) === '행운' ? 'good' : 'normal'}` }, unlucky(x))])
   const agg = aggOf(rows), risp = rows.filter(r => r.risp)
   const head = ['지표', '실제', '기대', '차이', '판정']
   const main = (): HTMLElement[] => [
@@ -105,7 +106,7 @@ function teamNote(w: NonNullable<Ctx['world']>, agg: ReturnType<typeof aggOf>, r
   const gap = (xwobaOf(agg) - wobaOf(agg)) * (role === 'pit' ? -1 : 1)   // 양수 = 운이 나빴다
   const verdict = gap > 0.02 ? '타구 질에 비해 결과가 나빴습니다. 기대 성적은 더 좋습니다' : gap < -0.02 ? '결과가 타구 질보다 좋았습니다. 운이 따른 면이 큽니다' : '결과가 타구 질과 비슷합니다'
   const lines = [verdict + '.']
-  if (usage !== 'thin') lines.push(`${role === 'pit' ? '허용 wOBA' : 'wOBA'} 기준 차이 ${signed(-gap * (role === 'pit' ? -1 : 1))}, 인플레이 타구 ${agg.bip}개를 근거로 했습니다. ${Math.abs(gap) > 0.02 ? '이 차이는 시간이 지나면 줄어드는 경향이 있습니다.' : ''}`)
+  if (usage !== 'thin') lines.push(`${role === 'pit' ? '허용 wOBA' : 'wOBA'} 기준 차이 ${signedRate(-gap * (role === 'pit' ? -1 : 1))}, 인플레이 타구 ${agg.bip}개를 근거로 했습니다. ${Math.abs(gap) > 0.02 ? '이 차이는 시간이 지나면 줄어드는 경향이 있습니다.' : ''}`)
   if (usage === 'deep') lines.push(`구단은 이 자료를 ${gap > 0.02 ? '출전·승강 판단에서 불운을 감안하는 쪽으로' : gap < -0.02 ? '출전·승강 판단에서 호성적을 일부만 인정하는 쪽으로' : '그대로'} 반영합니다.`)
   return [h('h3', {}, '분석팀 소견'), ...lines.map(t => h('p', { className: 'note' }, t))]
 }
@@ -142,7 +143,7 @@ function ballTrendBlock(rows: ScoutRow[], role: Role): HTMLElement[] {
   if (t.labels.length < 5) return []
   const who = role === 'pit' ? '허용한 ' : ''
   const from = Math.min(3, t.labels.length - 1), sl = <T,>(a: T[]) => a.slice(from)
-  const b = ballBlocks(rows, 15), tab = (x: ReturnType<typeof ballBlocks>['blocks']) => x.map(v => [v.label, v.games, v.n, speed(v.ev), `${Math.round(v.hard * 100)}%`, v.dist === null ? '-' : dist(v.dist), v.hr])
+  const b = ballBlocks(rows, 15), tab = (x: ReturnType<typeof ballBlocks>['blocks']) => x.map(v => [v.label, v.games, v.n, speed(v.ev), pc(v.hard), v.dist === null ? '-' : dist(v.dist), v.hr])
   const head = ['기간', '경기', '타구', `${who}평균 타구 속도`, '강타', '평균 비거리', '홈런']
   return [
     h('h3', {}, `${who}타구 속도·비거리 추세`),
@@ -241,8 +242,6 @@ function perfPane(ctx: Ctx, rows: ScoutRow[], role: Role): HTMLElement[] {
   return [card, h('div', { className: 'an-result' }, ...out)]
 }
 
-const pc = (x: number) => `${Math.round(x * 100)}%`
-const runs = (x: number, digits: number) => `${x > 0 ? '+' : ''}${x.toFixed(digits)}`
 /** 선택한 영역의 투구·타구 요약: 스윙·컨택·헛스윙·스트라이크율, 구속, 타구 유형·방향 */
 function summaryTables(rows: ScoutRow[], a: 'bat' | 'pit'): HTMLElement[] {
   const s = pitchSummary(rows), sh = shapes(rows)
@@ -267,7 +266,7 @@ function pitchGroupPane(ctx: Ctx, rows: ScoutRow[], role: Role, by: 'type' | 'sp
     h('div', { className: 'field' }, h('span', {}, '구종'), dropdown('구종', [{ value: 'all', label: '전체' }, ...[...used].sort((a, b) => a - b).map(t => ({ value: String(t), label: PITCH_INFO[PITCH_TYPES[t]].nameKo }))], typeSel, v => { typeSel = v; ctx.refresh() })),
     h('h3', {}, by === 'type' ? (role === 'pit' ? '구종 완성도(내가 던진 구종)' : '구종 대응력(내가 상대한 구종)') : '구속 구간별'),
     pagedTable(`pitch:${by}`, [by === 'type' ? '구종' : `구속(${speedUnit()})`, '투구', '비중', '구종가치', '100구당', '평균 구속', '스윙률', '컨택률', '헛스윙률', '스트라이크율', role === 'pit' ? '피안타율(인플레이)' : '안타율(인플레이)'],
-      g.map(x => { const rv = role === 'pit' ? x.rv : -x.rv; return [by === 'speed' ? x.label.replace(/\d+/g, n => String(Math.round(speedNum(+n)))) : x.label, x.n, pc(x.share), runs(rv, 1), x.n ? runs(rv / x.n * 100, 2) : '-', speed(x.mph), pc(x.swing), pc(x.contact), pc(x.whiff), pc(x.strike), x.bip ? `${rate3(x.hit)} (${x.bip})` : '-'] })),
+      g.map(x => { const rv = role === 'pit' ? x.rv : -x.rv; return [by === 'speed' ? x.label.replace(/\d+/g, n => String(Math.round(speedNum(+n)))) : x.label, x.n, pc(x.share), signed(rv, 1), x.n ? signed(rv / x.n * 100, 2) : '-', speed(x.mph), pc(x.swing), pc(x.contact), pc(x.whiff), pc(x.strike), x.bip ? `${rate3(x.hit)} (${x.bip})` : '-'] })),
     h('p', { className: 'note' }, `구종가치는 그 ${role === 'pit' ? '구종으로 막아 낸' : '구종을 상대로 만든'} 점수입니다(공마다 볼카운트와 타석 결과의 득점 가치 합, +가 좋음, 메이저 평균 기준). 스윙률·스트라이크율은 투구 대비, 컨택률·헛스윙률은 스윙 대비입니다. 인플레이 안타율은 그 구종으로 타석이 끝난 타구 기준(홈런 포함)입니다.`),
   ]
 }

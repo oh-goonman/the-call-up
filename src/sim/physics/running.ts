@@ -2,14 +2,14 @@
  * 주루·송구(명세: docs/specs/game-simulation.md): 안타가 몇 루타가 되는지, 앞 주자가 더 가는지, 뜬공 태그업이 되는지를
  * 주자가 베이스에 닿는 시간과 야수가 공을 집어 던져 베이스에 닿는 시간의 차(여유, 초)로 정한다.
  */
-import { clamp } from '../../util'
+import { clamp, logit, sigmoid } from '../../util'
 import { HIT_TABLE, LEAGUE } from '../league'
 import { createRng } from '../rng'
 import type { BattedBallType, FieldPosition, Quality } from '../types'
 import { KIND_OF, pickDir, pickZone, ZONE_FIELDERS, zoneMods, type Zone } from '../zones'
 import { fenceAt, type ParkGeometry, type WallBounce } from '../../data/parks-geometry'
 import { drawBall, type Ball } from './batted'
-import { ALIGN, ALIGN_XY, alignFor, AVG_MAN, AVG_MEN, chase, dist, FIELD, FT_PER_MPH, groundPlay, outChance, reactOf, sig, speedOf, xy, type Man, type Men } from './field'
+import { ALIGN, ALIGN_XY, alignFor, AVG_MAN, AVG_MEN, chase, dist, FIELD, FT_PER_MPH, groundPlay, outChance, reactOf, speedOf, xy, type Man, type Men } from './field'
 import { flightOf } from './flight'
 import { EXTRA_K_TABLE, GROUND_K_TABLE } from './tables'
 import { AVERAGE_DAY, canHomer, DEFAULT_PARK, isHomer } from './park'
@@ -78,7 +78,7 @@ const manOf = (men: Men, pos: FieldPosition): Man => men[pos] ?? AVG_MAN
 export function batterExtra(ball: Ball, zone: Zone, men: Men, batterSpeed: number, wall: number, bounce: WallBounce = 'normal', park?: ParkGeometry): { x2: number; x3: number } {
   const r = retrieve(ball, zone, men, wall, bounce, park), m = manOf(men, r.who)
   const m2 = r.t + throwTime(r.at, B2, m) - runTime(batterSpeed, 2), m3 = r.t + throwTime(r.at, B3, m) - runTime(batterSpeed, 3)
-  return { x2: sig((m2 - RUN.bat2) / RUN.sBat), x3: sig((m3 - RUN.bat3) / RUN.sBat) }
+  return { x2: sigmoid((m2 - RUN.bat2) / RUN.sBat), x3: sigmoid((m3 - RUN.bat3) / RUN.sBat) }
 }
 
 export type Advance = { go: number; out: number; who: FieldPosition }
@@ -88,7 +88,7 @@ export function runnerAdvance(ball: Ball, zone: Zone, men: Men, runnerSpeed: num
   const nBases = to === 'home' ? 4 - from : 3 - from
   // 주루 성향(bias, 준족형 +·안정형 −)은 판단과 스타트가 좋아지는 것으로 보고 여유(초)에 더한다
   const margin = r.t + throwTime(r.at, to === 'home' ? HOME : B3, m) - (runTime(runnerSpeed, nBases) - RUN.lead) + bias * RUN.styleSec
-  const attempt = sig((margin - RUN.hitAttempt) / RUN.sHitAtt), safe = sig(margin / RUN.sHitSafe)
+  const attempt = sigmoid((margin - RUN.hitAttempt) / RUN.sHitAtt), safe = sigmoid(margin / RUN.sHitSafe)
   return { go: attempt * safe, out: attempt * (1 - safe), who: r.who }
 }
 
@@ -96,9 +96,9 @@ export function runnerAdvance(ball: Ball, zone: Zone, men: Men, runnerSpeed: num
 export function tagUp(ball: Ball, catcher: Man, runnerSpeed: number, to: 'third' | 'home', bias = 0): { go: number; out: number } {
   const f = ball.flight0 ?? flightOf(ball.ev0 ?? ball.ev, ball.la, 1, 0), P = xy(ball.sa, f.range)
   const margin = throwTime(P, to === 'home' ? HOME : B3, catcher) - runTime(runnerSpeed, 1, RUN.tagAccel)
-  const go = clamp(sig((margin - RUN.tagAttempt) / RUN.sAtt) * sig(margin / RUN.sSafe) + bias, 0, 0.99)
+  const go = clamp(sigmoid((margin - RUN.tagAttempt) / RUN.sAtt) * sigmoid(margin / RUN.sSafe) + bias, 0, 0.99)
   // 득점 확률은 그대로 두고, 아슬아슬한 송구를 잘못 읽고 뛰다 잡히는 몫만 더한다(태그업은 여유가 0 근처에 몰려 시도 자체를 흐리면 희생플라이가 줄어든다)
-  const out = sig((margin - RUN.tagMisread) / RUN.sTagAtt) * (1 - sig(margin / RUN.sTagSafe))
+  const out = sigmoid((margin - RUN.tagMisread) / RUN.sTagAtt) * (1 - sigmoid(margin / RUN.sTagSafe))
   return { go, out: clamp(out, 0, 1 - go) }
 }
 
@@ -158,14 +158,14 @@ export function doublePlayRaw(ball: Ball, men: Men, at: Exclude<FieldPosition, '
   const turn = clamp(GROUND.turn - FIELD.throwPer * (pivot.fielding - 50), 0.3, 0.9)
   const tBat = GROUND.batter - FIELD.runnerPer * (batterSpeed - 50)
   const margin = tBat - (tAt2 + turn + dist(B2, xy(90, 90)) / armSpeed(pivot))
-  return sig(force / GROUND.sForce) * sig(margin / GROUND.sDp)
+  return sigmoid(force / GROUND.sForce) * sigmoid(margin / GROUND.sDp)
 }
 /** 땅볼 아웃 때 3루 주자가 홈으로(from 3), 2루 주자가 3루로(from 2) 가는 확률(정규화 전) */
 export function groundAdvanceRaw(ball: Ball, men: Men, at: Exclude<FieldPosition, 'C'>, runnerSpeed: number, from: 2 | 3): number {
   const m = manOf(men, at), g = groundPlay(m, ALIGN_XY[at], ball, 50)
   const to = from === 3 ? HOME : B3, tBall = g.tBall + release(m) + dist(g.P, to) / armSpeed(m)
   const margin = tBall - (runTime(runnerSpeed, 1, RUN.tagAccel) - RUN.lead)
-  return sig((margin - GROUND.advA) / GROUND.advS)
+  return sigmoid((margin - GROUND.advA) / GROUND.advS)
 }
 
 /** 칸 정규화: 땅볼 아웃으로 이어지는 표본(평균 야수·평균 주자)에서 평균이 옛 값과 같도록 */
@@ -202,7 +202,6 @@ export const STEAL_P = {
   attemptDouble: 0.3,                      // 시도 확률이 두 배가 되는 배터리 여유 차이(초)
   eagerScale: 1.04,                        // 선수 분포에서 평균 시도 횟수를 옛 엔진에 맞추는 보정(시즌 측정)
 }
-const logit = (p: number) => Math.log(p / (1 - p))
 /** 배터리가 도루를 막는 시간(초): 투구 동작 + 공의 비행 + 포수 교환 + 송구 + 태그. toBase 1은 2루(127 ft), 2는 3루(90 ft) */
 export function batteryTime(toBase: 1 | 2, catcher: Man, pitcherVelocity: number): number {
   const mph = STEAL_P.fastball + STEAL_P.perVelocity * (pitcherVelocity - 50), flight = 60.5 / (mph * FT_PER_MPH)
@@ -217,7 +216,7 @@ const STEAL_BIAS: Record<1 | 2, number> = { 1: STEAL_P.sigma * logit(STEAL_P.avg
 /** 도루 성공 확률(from 0 = 1루에서 2루, 1 = 2루에서 3루) */
 export function stealSafe(from: 0 | 1, runnerSpeed: number, catcher: Man, velocity: number): number {
   const b = (from + 1) as 1 | 2
-  return clamp(sig((stealMargin(b, runnerSpeed, catcher, velocity) + STEAL_BIAS[b]) / STEAL_P.sigma), 0.3, 0.97)
+  return clamp(sigmoid((stealMargin(b, runnerSpeed, catcher, velocity) + STEAL_BIAS[b]) / STEAL_P.sigma), 0.3, 0.97)
 }
 /** 도루 시도 확률에 곱하는 배수: 배터리가 느릴수록(여유가 클수록) 더 자주 달린다. 평균 배터리에서 1 */
 export function stealEager(from: 0 | 1, runnerSpeed: number, catcher: Man, velocity: number): number {
@@ -234,7 +233,7 @@ export const PICK = {
 function pickRaw(runnerSpeed: number, velocity: number, firstFielding: number): number {
   const lead = PICK.leadBase + PICK.leadPer * (runnerSpeed - 50), back = PICK.dive + lead / (runSpeed(runnerSpeed) * 1.1)
   const throwT = PICK.switch + 90 / ((PICK.throwBase + PICK.throwPer * (velocity - 50)) * FT_PER_MPH) + clamp(PICK.tag - PICK.tagPer * (firstFielding - 50), 0.1, 0.4)
-  return sig((back - throwT) / PICK.sigma) * 2 ** ((runnerSpeed - 50) / PICK.attemptDouble)
+  return sigmoid((back - throwT) / PICK.sigma) * 2 ** ((runnerSpeed - 50) / PICK.attemptDouble)
 }
 const PICK_AVG = pickRaw(50, 50, 50)
 /** 견제사 확률에 곱하는 배수(평균 1): 빠른 주자·느린 구속·수비력 낮은 1루수는 바뀐다 */

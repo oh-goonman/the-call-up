@@ -1,4 +1,5 @@
 import { createRng, hashSeed } from '../sim/rng'
+import { clamp } from '../util'
 import { overall } from './overall'
 import { clubKey, type World } from './world'
 import { rememberTeam } from './club-news'
@@ -18,7 +19,6 @@ export type Leanings = { loyalty: Loyalty; pay: PayPref; rival: Rivalry }
  * 옮겨진 축은 선수 상태(`lean`)에 저장해 그 값이 우선한다. 소속 기간은 해마다 갱신해 두었다가 장기 소속 사건에 쓴다.
  * 리그 전체의 비율은 기준 비율(충성 25/35/40, 계약 30/30/40, 경쟁 30/30/40)에서 크게 벗어나지 않게 기준값을 맞춰 두었다.
  */
-const clamp = (x: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, x))
 /** 고르는 방식: 앞의 두 값의 확률만 정하고 나머지는 세 번째 값이다 */
 const pick3 = <T extends string>(u: number, a: [T, number], b: [T, number], rest: T): T => (u < a[1] ? a[0] : u < a[1] + b[1] ? b[0] : rest)
 

@@ -587,3 +587,8 @@ export function playerInfo(world: World, id: string): { name: string; rows: [str
     ['소속', team], ['계약', deal], ['서비스', `${serviceYears(st)}년`], ['최근 성적', record], ['상태', health],
   ] }
 }
+
+/** 0~1 비율을 정수 백분율로 */
+export const pc = (x: number): string => `${Math.round(x * 100)}%`
+/** 양수에 +를 붙인 고정 소수 */
+export const signed = (x: number, digits: number): string => `${x > 0 ? '+' : ''}${x.toFixed(digits)}`

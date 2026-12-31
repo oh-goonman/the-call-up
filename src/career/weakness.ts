@@ -1,7 +1,8 @@
 import { CELL_CLASS } from '../sim/pitch'
 import { PITCH_TYPES } from '../sim/repertoire'
 import { RATING_KO } from './decisions'
-import type { ScoutRow } from './scout'
+import { isHardHit, isSwing, type ScoutRow } from './scout'
+import { roleOf } from './scout-view'
 import type { Level } from '../data/teams'
 import type { Rating, World } from './world'
 
@@ -9,10 +10,9 @@ import type { Rating, World } from './world'
 export type MetricKey = 'eye' | 'contact' | 'power' | 'control' | 'command' | 'stuff' | 'movement' | 'stamina'
 export type Metric = { value: number; n: number }
 
-const SWING = [2, 3, 4], WHIFF = 2, FOUR = PITCH_TYPES.indexOf('four')
+const WHIFF = 2, FOUR = PITCH_TYPES.indexOf('four')
 const EARLY = 30, LATE = 75 // 체력: 그 경기 몇 번째 공까지를 초반, 몇 번째부터를 후반으로 보는가
 const inZone = (cell: number) => CELL_CLASS[cell] === 'heart' || CELL_CLASS[cell] === 'edge'
-const hard = (r: ScoutRow) => r.q === 'hard' || r.q === 'barrel'
 const rate = (hit: number, n: number): Metric => ({ value: n ? hit / n : 0, n })
 
 /** 같은 경기의 포심 구속이 초반보다 후반에 얼마나 떨어졌나(mph). n은 후반 포심 수 */
@@ -37,9 +37,9 @@ export function weakMetrics(rows: ScoutRow[], pitcher: boolean): Partial<Record<
   let out = 0, chase = 0, zone = 0, middle = 0, swing = 0, whiff = 0, bip = 0, hit = 0, walk = 0
   for (const r of rows) {
     if (r.o === 'BB') walk++
-    if (r.bt && r.q) { bip++; if (hard(r)) hit++ }
+    if (r.bt && r.q) { bip++; if (isHardHit(r.q)) hit++ }
     for (const p of r.p) {
-      const swung = SWING.includes(p[3])
+      const swung = isSwing(p[3])
       if (inZone(p[1])) { zone++; if (CELL_CLASS[p[1]] === 'heart') middle++ }
       else { out++; if (swung) chase++ }
       if (swung) { swing++; if (p[3] === WHIFF) whiff++ }
@@ -95,14 +95,13 @@ function grade(rows: ScoutRow[], pitcher: boolean): Graded[] {
 
 export type Weakness = { key: MetricKey; rating: Rating; title: string; detail: string; minor?: true }
 const myRows = (world: World, year: number) => world.me.scout?.rows.filter(r => r.y === year) ?? []
-const isPitcherMe = (world: World) => world.players[world.me.playerId].position === 'P'
 
 /** 지난 시즌(비시즌에는 world.year)의 약점. 표본이 모자라면 null, 평균보다 나쁜 것이 없으면 빈 목록 */
 export function weaknesses(world: World): Weakness[] | null {
   const rows = myRows(world, world.year)
   if (rows.length < MIN_PA) return null
   const p = world.players[world.me.playerId]
-  const bad = grade(rows, isPitcherMe(world)).filter(g => g.z > 0).sort((a, b) => b.z - a.z)
+  const bad = grade(rows, roleOf(world) === 'pit').filter(g => g.z > 0).sort((a, b) => b.z - a.z)
   const clear = bad.filter(g => g.z >= CLEAR).slice(0, MOST)
   return (clear.length ? clear : bad.slice(0, 1)).map(g => {
     const info = WEAKNESS[g.key], rating = info.rating(p.bat, p.pitch)
@@ -125,7 +124,7 @@ export function focusReport(world: World): string | null {
   if (!f || f.year !== world.year - 1) return null
   const before = myRows(world, f.year), after = myRows(world, world.year)
   if (after.length < MIN_PA) return null
-  const pick = (rows: ScoutRow[]) => grade(rows, isPitcherMe(world)).find(g => g.key === f.key)
+  const pick = (rows: ScoutRow[]) => grade(rows, roleOf(world) === 'pit').find(g => g.key === f.key)
   const a = pick(before), b = pick(after), info = WEAKNESS[f.key]
   return a && b ? `지난겨울 과제 '${info.title}': ${info.stat} ${info.show(a.value)} → ${info.show(b.value)}` : null
 }

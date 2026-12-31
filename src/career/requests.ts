@@ -336,12 +336,6 @@ export function asksFor(world: World, role: NpcRole): Ask[] {
   })
 }
 
-/** 요청하지 않고 수락 확률만 본다: 기본 확률, 의견이 더한 값, 최종 확률. 측정과 시험용 */
-export function previewAsk(world: World, id: RequestId, arg?: Arg): { base: number; delta: number; p: number; opinions: ReturnType<typeof opinionsFor>['opinions'] } {
-  const base = DEFS[id].decide(world, arg).p, op = opinionPlan(world, id, arg)
-  return { base, delta: op && base > 0 ? clamp(base + op.delta, 0.03, 0.95) - base : 0, p: op && base > 0 ? clamp(base + op.delta, 0.03, 0.95) : base, opinions: op?.opinions ?? [] }
-}
-
 /** 요청한다. 할 수 없으면 던진다(화면은 asksFor의 why를 먼저 본다) */
 export function ask(world: World, id: RequestId, arg?: Arg): AskResult {
   const why = whyNot(world, id, arg)

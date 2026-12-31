@@ -5,21 +5,19 @@ import { PEN_NAME } from './pen'
 import { DIR_KO, ZONE_KO, type Dir, type Zone } from '../sim/zones'
 import { POSITION_KO } from './rules'
 import type { World } from './world'
+import { pct0, rate } from './metrics'
 import { ARM_KO } from '../sim/arm-slot'
 
 /** 분석 화면이 쓰는 계산. 내 선수의 기록만 본다 */
 export type Role = 'bat' | 'pit'
 export const roleOf = (world: World): Role => (world.players[world.me.playerId].position === 'P' ? 'pit' : 'bat')
 
-const rate = (a: number, b: number): string => (b ? (a / b).toFixed(3).replace(/^0/, '') : '-')
-const pct = (a: number, b: number): string => (b ? `${Math.round((a / b) * 100)}%` : '-')
-
 /** 표 머리글과 한 줄. 타자는 내 성적, 투수는 내가 허용한 성적이다 */
 export const lineHead = (role: Role): string[] => role === 'bat'
   ? ['타석', '타율', '출루율', '장타율', 'wOBA', '기대 타율', '기대 wOBA', '삼진%', '볼넷%', '홈런', '강타%']
   : ['상대 타자', '피안타율', '피출루율', '피장타율', '허용 wOBA', '기대 피안타율', '기대 허용 wOBA', '삼진%', '볼넷%', '피홈런', '강타 허용%']
 export function lineOf(a: ScoutAgg): string[] {
-  return [String(a.pa), rate(a.h, a.ab), rate(a.h + a.bb + a.hbp, a.pa), rate(a.tb, a.ab), rate(a.w, a.pa), rate(a.xh, a.ab), rate(a.xw, a.pa), pct(a.k, a.pa), pct(a.bb, a.pa), String(a.hr), pct(a.hard, a.bip)]
+  return [String(a.pa), rate(a.h, a.ab), rate(a.h + a.bb + a.hbp, a.pa), rate(a.tb, a.ab), rate(a.w, a.pa), rate(a.xh, a.ab), rate(a.xw, a.pa), pct0(a.k, a.pa), pct0(a.bb, a.pa), String(a.hr), pct0(a.hard, a.bip)]
 }
 /** 표본이 작을 때 붙이는 표시(타석 수 기준) */
 const SMALL = 15

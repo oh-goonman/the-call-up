@@ -44,9 +44,3 @@ export const parkNameOf = (teamId: string, level: Level): string => PARK_NAMES[t
 /** 서로 다른 구장 이름 전체 */
 export const PARK_LIST: string[] = [...new Set(Object.values(PARK_NAMES).flatMap(p => Object.values(p)))].sort()
 
-/** 그 구장을 홈으로 쓰는 구단·레벨 */
-export function clubsAt(park: string): { teamId: string; level: Level }[] {
-  const out: { teamId: string; level: Level }[] = []
-  for (const [teamId, p] of Object.entries(PARK_NAMES)) for (const [level, name] of Object.entries(p)) if (name === park) out.push({ teamId, level: level as Level })
-  return out
-}

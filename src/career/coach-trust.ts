@@ -1,9 +1,8 @@
 import { adjustTrust, npcOf } from '../npc/state'
 import { COACH_TRUST } from './rules'
+import { clamp } from '../util'
 import type { DayReport } from './day'
 import { myRatings, type World } from './world'
-
-const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x))
 
 /**
  * 하루치 노력을 남긴다(하루 끝, 내 선수). 휴식 말고 훈련을 고른 날, 다쳐서 쉰 날, 휴식을 고르고 경기에 빠진 날(경기 없는 날 포함)이 '한 날'이다.

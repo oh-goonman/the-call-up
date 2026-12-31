@@ -4,7 +4,7 @@
  * 칸(종류, 질)마다 평균 안타율이 지금 값과 같도록 정규화한다(FIELD_K). 그래서 리그 평균은 그대로이고 타구·야수마다 달라진다.
  */
 import { fenceAt, type ParkGeometry } from '../../data/parks-geometry'
-import { clamp } from '../../util'
+import { clamp, sigmoid } from '../../util'
 import { HIT_TABLE } from '../league'
 import { createRng } from '../rng'
 import type { BattedBallType, FieldPosition, Quality } from '../types'
@@ -44,7 +44,6 @@ export const FIELD = {
 
 export const FT_PER_MPH = 1.4667
 const RAD = Math.PI / 180
-export const sig = (x: number) => 1 / (1 + Math.exp(-x))
 export const xy = (sa: number, d: number): [number, number] => { const t = (sa - 45) * RAD; return [d * Math.sin(t), d * Math.cos(t)] }
 /** 표준 정렬의 좌표(고정) */
 export const ALIGN_XY = {} as Record<Exclude<FieldPosition, 'C'>, [number, number]>
@@ -94,7 +93,7 @@ function airTarget(ball: Ball, f: Flight, zone: Zone, wall: number): { P: [numbe
   return { P: xy(ball.sa, d), T, k }
 }
 const airOut = (m: Man, from: [number, number], t: { P: [number, number]; T: number; k: number }): number =>
-  t.k * sig((speedOf(m) * (t.T - reactOf(m)) + FIELD.reach - chase(from, t.P)) / FIELD.sigma)
+  t.k * sigmoid((speedOf(m) * (t.T - reactOf(m)) + FIELD.reach - chase(from, t.P)) / FIELD.sigma)
 
 /** 땅볼 처리: 야수가 공을 가로막는 지점(r)과 그때까지 공이 가는 시간(tBall), 닿을 확률(reach), 1루 아웃 확률(out) */
 export function groundPlay(m: Man, from: [number, number], ball: Ball, batterSpeed: number): { reach: number; r: number; P: [number, number]; tBall: number; out: number } {
@@ -107,11 +106,11 @@ export function groundPlay(m: Man, from: [number, number], ball: Ball, batterSpe
     if (margin > best) { best = margin; bestR = r }
     if (first < 0 && margin >= 0) first = r
   }
-  const r = first > 0 ? first : bestR, reach = sig(best / FIELD.gbSigma)
+  const r = first > 0 ? first : bestR, reach = sigmoid(best / FIELD.gbSigma)
   const P = xy(ball.sa, r), arm = (FIELD.armBase + FIELD.armPer * (m.arm - 50)) * FT_PER_MPH
   const tFielded = r / vb + clamp(FIELD.throwBase - FIELD.throwPer * (m.fielding - 50), 0.35, 0.8) + dist(P, FIRST) / arm
   const tRunner = FIELD.runner - FIELD.runnerPer * (batterSpeed - 50)
-  return { reach, r, P, tBall: r / vb, out: reach * sig((tRunner - tFielded) / FIELD.runnerSigma) }
+  return { reach, r, P, tBall: r / vb, out: reach * sigmoid((tRunner - tFielded) / FIELD.runnerSigma) }
 }
 const groundOut = (m: Man, from: [number, number], ball: Ball, batterSpeed: number): number => groundPlay(m, from, ball, batterSpeed).out
 

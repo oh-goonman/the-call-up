@@ -1,9 +1,9 @@
 import { levelStats, statAt, trend } from './perf'
-import { DEFAULT_BASE, era, statScore, woba } from './metrics'
+import { DEFAULT_BASE, era, pct0, rate, statScore, woba } from './metrics'
 import { sumSeasons } from './world'
 import { mean } from '../util'
 import { POSITION_KO } from './rules'
-import { aggOf, KIND, W, type ScoutAgg, type ScoutRow } from './scout'
+import { aggOf, isHardHit, isSwing, KIND, W, type ScoutAgg, type ScoutRow } from './scout'
 import { pitchValue } from './pitch-stat'
 import { gameId, roleOf, type Dim, type Role } from './scout-view'
 import { keyOf } from './scout-view'
@@ -181,7 +181,6 @@ export function competitiveness(world: World): { role: Role; group: string; rows
 }
 
 // ---------- 투구 단위 지표(통합 경기력 분석) ----------
-const SW = [2, 3, 4], isSwing = (k: number) => SW.includes(k) // 헛스윙 S(2)·파울 F(3)·인플레이 X(4)
 type PitchSummary = { pitches: number; swing: number; contact: number; whiff: number; strike: number; mph: number; inplay: number }
 /** 투구 전체 요약: 스윙률(투구 대비), 컨택률(스윙 대비), 헛스윙률(스윙 대비), 스트라이크율(투구 대비), 평균 구속, 인플레이율 */
 export function pitchSummary(rows: ScoutRow[]): PitchSummary {
@@ -193,7 +192,7 @@ export function pitchSummary(rows: ScoutRow[]): PitchSummary {
 export function shapes(rows: ScoutRow[]): { n: number; type: Record<string, number>; dir: Record<string, number>; hard: number } {
   const type: Record<string, number> = { GB: 0, LD: 0, FB: 0, PU: 0 }, dir: Record<string, number> = { pull: 0, center: 0, oppo: 0 }
   let n = 0, hard = 0
-  for (const r of rows) if (r.bt && r.q) { n++; type[r.bt]++; if (r.dr) dir[r.dr]++; if (r.q === 'hard' || r.q === 'barrel') hard++ }
+  for (const r of rows) if (r.bt && r.q) { n++; type[r.bt]++; if (r.dr) dir[r.dr]++; if (isHardHit(r.q)) hard++ }
   const norm = (o: Record<string, number>) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, n ? v / n : 0]))
   return { n, type: norm(type), dir: norm(dir), hard: n ? hard / n : 0 }
 }
@@ -232,16 +231,15 @@ export function baselineLine(world: World, who: 'league' | 'team' | 'pos'): stri
     .filter(id => id !== me && (world.players[id].position === 'P') === isP && stats[id])
     .filter(id => who !== 'pos' || (isP ? ((stats[id].gs > 0 && stats[id].gs >= stats[id].g * 0.5) === mySp) : world.players[id].position === myPos))
   if (!ids.length) return null
-  const pct = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)}%` : '-'), rate = (a: number, b: number) => (b ? (a / b).toFixed(3).replace(/^0/, '') : '-')
   if (!isP) {
     const t = { pa: 0, ab: 0, h: 0, d: 0, tt: 0, hr: 0, bb: 0, hbp: 0, k: 0 }
     for (const id of ids) { const b = stats[id].bat; t.pa += b.pa; t.ab += b.ab; t.h += b.h; t.d += b.d; t.tt += b.t; t.hr += b.hr; t.bb += b.bb; t.hbp += b.hbp; t.k += b.k }
     const s = t.h - t.d - t.tt - t.hr, tb = s + 2 * t.d + 3 * t.tt + 4 * t.hr, w = 0.69 * t.bb + 0.72 * t.hbp + 0.88 * s + 1.25 * t.d + 1.58 * t.tt + 2.04 * t.hr
-    return [`${ids.length}명`, rate(t.h, t.ab), rate(t.h + t.bb + t.hbp, t.pa), rate(tb, t.ab), rate(w, t.pa), '-', '-', pct(t.k, t.pa), pct(t.bb, t.pa), `${(t.hr / ids.length).toFixed(0)}/인`, '-']
+    return [`${ids.length}명`, rate(t.h, t.ab), rate(t.h + t.bb + t.hbp, t.pa), rate(tb, t.ab), rate(w, t.pa), '-', '-', pct0(t.k, t.pa), pct0(t.bb, t.pa), `${(t.hr / ids.length).toFixed(0)}/인`, '-']
   }
   const t = { bf: 0, h: 0, hr: 0, bb: 0, hbp: 0, k: 0 }
   for (const id of ids) { const p = stats[id].pitch; t.bf += p.bf; t.h += p.h; t.hr += p.hr; t.bb += p.bb; t.hbp += p.hbp; t.k += p.k }
-  return [`${ids.length}명`, rate(t.h, t.bf - t.bb - t.hbp), rate(t.h + t.bb + t.hbp, t.bf), '-', '-', '-', '-', pct(t.k, t.bf), pct(t.bb, t.bf), `${(t.hr / ids.length).toFixed(0)}/인`, '-']
+  return [`${ids.length}명`, rate(t.h, t.bf - t.bb - t.hbp), rate(t.h + t.bb + t.hbp, t.bf), '-', '-', '-', '-', pct0(t.k, t.bf), pct0(t.bb, t.bf), `${(t.hr / ids.length).toFixed(0)}/인`, '-']
 }
 
 /** 수비 기록 줄(올 시즌, 포지션별): 기회, 아웃, 처리율, 실책, 기대 아웃, 기대 대비, 풋아웃, 보살 */

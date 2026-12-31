@@ -30,8 +30,7 @@ const RAW: Record<FrontStyle, MoveParams> = {
   smallMarket: { swap: 0.90, dfa: 1.20, games: 1.00, mlb: 1.0, idle: 1.0, promote: 0.5, patience: 0,  protect: 1 },   // 저연봉 콜업 적극, 고연봉 부진은 못 내림
 }
 
-const normalized = (): Record<FrontStyle, MoveParams> => normalizeStyles(RAW, { mult: MULT, add: ADD })
-export const FRONT_MOVE = normalized()
+export const FRONT_MOVE: Record<FrontStyle, MoveParams> = normalizeStyles(RAW, { mult: MULT, add: ADD })
 
 /** 그 구단 프런트의 승격·강등 기준값 */
 export const moveOf = (world: World, teamId: string): MoveParams => FRONT_MOVE[actingStyle(world, teamId)]

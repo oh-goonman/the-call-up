@@ -100,6 +100,8 @@ export function levelBaselines(world: World): Record<Level, Baseline> {
 }
 
 const pct = (a: number, b: number) => (b ? `${(a / b * 100).toFixed(1)}%` : '-')
+/** 소수점 없는 백분율(분석 화면) */
+export const pct0 = (a: number, b: number): string => (b ? `${Math.round((a / b) * 100)}%` : '-')
 export const rate = (a: number, b: number) => (b ? rate3(a / b) : '-')
 export const per = (a: number, b: number, digits = 2) => (b ? (a / b).toFixed(digits) : '-')
 

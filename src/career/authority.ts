@@ -31,5 +31,3 @@ export const DUTIES = {
 export type Duty = keyof typeof DUTIES
 
 export const stakeOf = (duty: Duty, who: Staff): Stake => DUTIES[duty].s[STAFF.indexOf(who)]
-export const deciders = (duty: Duty): Staff[] => STAFF.filter(r => stakeOf(duty, r) === '●')
-export const advisers = (duty: Duty): Staff[] => STAFF.filter(r => stakeOf(duty, r) === '○')

@@ -1,6 +1,9 @@
 export const clamp = (x: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, x))
 /** 0~1로 자른다 */
 export const clamp01 = (x: number): number => clamp(x, 0, 1)
+/** 로지스틱 함수와 그 역(로짓) */
+export const sigmoid = (x: number): number => 1 / (1 + Math.exp(-x))
+export const logit = (p: number): number => Math.log(p / (1 - p))
 /** id 문자열 순 비교(동률을 깰 때) */
 export const byId = (a: string, b: string): number => (a < b ? -1 : 1)
 /** 객체인가(배열·null 제외). 저장·LLM 응답처럼 믿을 수 없는 값을 거를 때 */
