@@ -374,7 +374,7 @@ export function welcomeOf(world: World): Welcome | null {
     const notice = welcome(world)
     return { notice, chats: [...queueCeremony(world), ...queueMeeting(world, 'debut', '반갑습니다.')] }
   }
-  if (me.metTeam === undefined) return null
+  if (me.metTeam === undefined || world.spot?.some(s => s.up === me.playerId)) return null // 하루짜리 임시 콜업은 승격·강등 면담을 하지 않는다
   // 만난 적 없는 새 감독: 값이 없으면 새 게임 때의 첫 감독을 만난 것으로 본다(옛 저장은 면담이 뜨지 않는다)
   const now = world.managers?.[me.teamId]?.n ?? 1, known = me.metManager?.team === me.teamId ? me.metManager.n : me.metManager ? now : 1
   const fresh = me.level === 'MLB' && me.metTeam === me.teamId && now > known && !world.status[me.playerId].injury

@@ -95,7 +95,8 @@ export function formTalk(world: World, longOnly = false, log = clubLog(world)): 
 /** 감독이 불펜 보직을 알린다. 주간 배정이 마지막으로 알린 보직과 달라졌을 때만(첫 배정 포함) 한 번 */
 export function penTalk(world: World): Pending | null {
   const me = world.me, key = clubKey(me.teamId, me.level), role = world.pen?.[key]?.roles[me.playerId]
-  if (!role || world.phase !== 'season') return null
+  // 임시 선발로 하루 사람이 오간 클럽의 보직은 돌아온 뒤에 본다
+  if (!role || world.phase !== 'season' || world.spot?.some(s => s.team === me.teamId && (s.to === me.level || s.from === me.level))) return null
   const was = me.penTold?.club === key ? me.penTold.role : undefined
   if (role === was) return null
   me.penTold = { club: key, role }

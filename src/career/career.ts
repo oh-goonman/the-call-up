@@ -22,6 +22,7 @@ import { moveBonus, mgrEval as formBonus, weeklyTrust, levelStats } from './perf
 import { applyFront, frontTradeAllowed, protectedMove, retireUnsigned, signMajor, weekNotices } from './offseason'
 import { settleSeasonMoney } from './money'
 import { awardPpi } from './ppi'
+import { callSpotStarters, returnSpotStarters } from './spot-start'
 import { clearIL, expandRosters, processIL, settleSeason, shrinkRosters } from './roster'
 import { fromRole, noteInto, postIl, postMoves, postSeasonResult, snapMlb, type Note } from './news'
 import { runGmCheck } from './gm-ai'
@@ -450,6 +451,8 @@ async function dayAfter(world: World, decisions: Decisions, o: StepOpts, c: DayC
   const { events, note, postNews, free, hadInjury, startClub, rosterBefore, halfTime, allStar } = c
   const report = c.report?.display ? null : c.report
   const me = world.me, status = () => world.status[me.playerId]
+  // 어제 올린 임시 선발은 부상 처리보다 먼저 돌려놓는다
+  for (const c of returnSpotStarters(world)) if (c.up === me.playerId) { me.level = c.from; note('demotion', `임시 선발을 마치고 ${teamDisplayName(c.team, c.from)}로 돌아갑니다`, 'front') }
   await bodyCheck(world, decisions, hadInjury, note, events)
   if (!free) logEffort(world, report)
   restEase(world, report)
@@ -484,6 +487,11 @@ async function dayAfter(world: World, decisions: Decisions, o: StepOpts, c: DayC
   { const n = seasonTradeLimit(world); if (n) runTrades(world, n) }   // 마감 주에 몰린다
   if (world.phase === 'season' && !free) pursueTrade(world, note)
   await frontCheck(world, decisions, free, note, events)
+  if (world.phase === 'season') for (const c of callSpotStarters(world)) if (c.up === me.playerId) {
+    me.level = c.to
+    if (c.to === 'MLB') signMajor(world)
+    note('promotion', `${teamDisplayName(c.team, c.to)}의 다음 경기 임시 선발로 올라갑니다`, 'front')
+  }
   postMoves(world, rosterBefore) // 프런트가 정한 승격·강등까지 끝난 뒤에 올린다
   patchPen(world); patchOrder(world) // 오늘 바뀐 명단의 불펜·타자 보직을 바로 채운다(새로 온 투수가 다음 주까지 보직 없이 있지 않게)
 

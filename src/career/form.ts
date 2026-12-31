@@ -45,7 +45,7 @@ export function recordGame(world: World, report: DayReport): void {
     const forced = use.start && g.started && world.players[world.me.playerId].position !== 'P'
     const entry: GameEntry = {
       ...(sat && { sat: true }), ...((declined || use.refused) && { declined: true }), ...(g.rest && { rest: true }), ...(forced && { forced: true }), ...(moved && { moved: true }),
-      ...(out && { out: true }), y: world.year, d: report.dayIndex, club,
+      ...(out && { out: true }), ...(world.spot?.some(s => s.up === world.me.playerId) && { temp: true }), y: world.year, d: report.dayIndex, club,
       ...(g.halted !== 'suspended' && { score: g.home === world.me.teamId ? [g.homeRuns, g.awayRuns] : [g.awayRuns, g.homeRuns] }),
       played: g.played, started: g.started, slot: g.slot, role: g.role, ...(g.pos && { pos: g.pos }), ...(g.vs && { vs: g.vs }), bat: g.bat, pitch: g.pitch,
     }
@@ -61,7 +61,7 @@ export const clubLog = (world: World): GameEntry[] => {
 
 /** 마지막으로 지금 클럽에 온 뒤의 기록. 예전에 뛰던 때의 것은 뺀다 */
 export function stintLog(world: World): GameEntry[] {
-  const club = clubKey(world.me.teamId, world.me.level), log = (world.me.log ?? []).filter(e => !e.out)
+  const club = clubKey(world.me.teamId, world.me.level), log = (world.me.log ?? []).filter(e => !e.out && !e.temp)
   let i = log.length
   while (i > 0 && log[i - 1].y === world.year && log[i - 1].club === club) i--
   return log.slice(i)

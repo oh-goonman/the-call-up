@@ -310,12 +310,13 @@ export function buildSideFrom(world: World, ids: string[], teamId: string, day: 
   const roles = penRolesOf(world, ids)
   // 쉰 선발이 없는 날: 쉰 투수 중 스윙맨, 롱릴리프, 나머지 순이고 셋업맨·클로저는 마지막이다
   const spot = (p: Player) => (st(p).availableFromDay <= day ? 0 : 10) + (SPOT_RANK[roles?.[p.id] ?? 'middle'] ?? 2)
-  const rotStarter = forced ? forced
+  const temp = world.spot?.find(s => s.day === day && ids.includes(s.up)) // 임시로 올린 선발이 그날 던진다
+  const rotStarter = temp ? world.players[temp.up] : forced ? forced
     : ready.length ? ready.reduce((a, b) => (st(b).lastStartDay < st(a).lastStartDay ? b : a))
     : spare.length ? spare.reduce((a, b) => (spot(b) - spot(a) || st(b).availableFromDay - st(a).availableFromDay || a.pitch!.stamina - b.pitch!.stamina) < 0 ? b : a)
     : pit.reduce((a, b) => (st(b).injury!.daysLeft < st(a).injury!.daysLeft ? b : a))
   // 오프너: 쉰 선발이 없거나 오프너 성향의 구단이 그렇게 정한 날은 오프너가 한 이닝을 던지고 롱릴리프·스윙맨이 이어 받는다
-  const openerMan = roles && !forced && rotStarter.id !== myId
+  const openerMan = roles && !forced && !temp && rotStarter.id !== myId
     ? fit.find(p => roles[p.id] === 'opener' && !rotation.includes(p) && p.id !== out && st(p).availableFromDay <= day && penStreak(st(p), day) < 2) : undefined
   const useOpener = openerMan && (ready.length === 0 || (openerInclined(world, teamId, level ?? 'MLB') && createRng(hashSeed(world.seed, 'openerday', teamId, day)).next() < PEN.openerDayP))
   const starter = useOpener ? openerMan : rotStarter
@@ -439,7 +440,8 @@ export function managerOptions(world: World, side: TeamGameSide, day: number, id
     return !st.injury && (p.position === 'P' ? st.fatigue < REST_FATIGUE : !resting(world, club, p, day)) && !(sitsMe && p.id === myId)
   }).map(p => p.id)
   const forced = use.start && side.startingPitcher.id === myId && world.status[myId].availableFromDay <= day && !world.status[myId].injury
-  const starterIds = forced ? [myId] : rotationOf(world, club, use.pen && !use.start ? myId : undefined) // buildSideFrom과 같아야 불펜과 겹치지 않는다
+  const temp = world.spot?.find(s => s.day === day && club.includes(s.up))
+  const starterIds = temp ? [temp.up] : forced ? [myId] : rotationOf(world, club, use.pen && !use.start ? myId : undefined) // buildSideFrom과 같아야 불펜과 겹치지 않는다
     .filter(p => !(use.sit && p.id === myId) && world.status[p.id].availableFromDay <= day).map(p => p.id)
   return { benchIds, starterIds }
 }

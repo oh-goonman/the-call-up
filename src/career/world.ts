@@ -153,9 +153,13 @@ export type Talk = {
 export type Entry = { kind: 'draft' | 'intl' | 'free' | 'posting' | 'overseas'; round: number; pick: number; bonusK: number; league?: LeagueId }   // draft가 아니면 round·pick 0, league는 해외 리그 출신의 출신 리그
 /** 프로 리그를 거쳐 온 입단(포스팅·해외 리그 출신 자유계약): 메이저 자리를 보고 제안받고, 마이너 계약이면 40인 밖에서 시작한다 */
 export const isPro = (e: Entry): boolean => e.kind === 'posting' || e.kind === 'overseas'
+/** 하루만 올라온 임시 선발. day의 경기가 끝나면 up은 from으로, down은 to로 돌아간다 */
+export type SpotStart = { team: string; from: Level; to: Level; up: string; down: string; day: number; pens: [ClubKey, PenState | undefined][] }   // pens: 맞바꾸기 전의 두 클럽 불펜 보직
+
 export type GameEntry = {
   sat?: true; declined?: true; moved?: true; forced?: true // 내 선택으로 쉰 날(declined: 권유 거절로 뺀 날이라 화면에는 벤치로 보인다), 출전 조정(타순·보직)이 걸린 경기, 선발 보장이 걸린 채 선발로 뛴 타자
   rest?: true                             // 감독이 체력 안배·정기 휴식으로 선발에서 뺀 날(화면 표시에만 쓴다)
+  temp?: true                             // 임시 선발로 올라가 뛴 경기: 연속 기록(stintLog)을 끊지 않게 뺀다
   out?: true                              // 부상·IL 결장. 일정 화면에 점수만 남기고 기용 판단에서는 뺀다
   y: number; d: number; club: ClubKey; played: boolean; started: boolean; slot: number | null; role: 'SP' | 'RP' | null
   pos?: FieldPosition | 'DH'               // 선발 타자의 수비 위치(예전 기록에는 없음)
@@ -313,6 +317,7 @@ export type World = {
   prev?: Record<string, number>            // 지난 시즌 성적 점수
   order?: Record<ClubKey, { year: number; day: number; ids: string[]; away?: Record<string, number> }>   // 클럽별 타자 보직: 1~9번 선수 id(칸이 곧 보직), 부상으로 빠진 선수의 칸(away)
   pen?: Record<ClubKey, PenState>          // 클럽별 불펜 보직(예전 저장에는 없고 시즌 첫날에 채운다)
+  spot?: SpotStart[]                       // 다음 경기의 임시 선발
   policy?: Record<string, Policy>          // 구단별 월간 회의 방침(30일 유효)
   fronts?: Record<string, Front>             // 구단별 프런트 성향(처음 부를 때 만든다)
   managers?: Record<string, Manager>       // 구단별 감독 성향
