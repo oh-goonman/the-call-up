@@ -8,7 +8,8 @@ import { TEAMS, type Level } from '../data/teams'
 import { simulateGame, type BattingLine, type GameInput, type GameResult, type PitchingLine, type TeamGameSide } from '../sim/game'
 import type { InjurySpec } from './world'
 import { LEVEL_MEAN } from './generate'
-import { AI_DAILY_RISK, AI_INJURY_SCALE, GAME_SKILL_CAP, GAME_SKILL_GAIN, CAMP_AI_RISK, INJURY_SHARE, MINOR_STARTER } from './rules'
+import { AI_DAILY_RISK, AI_INJURY_SCALE, GAME_SKILL_CAP, GAME_SKILL_GAIN, CAMP_AI_RISK, INJURY_SHARE, MINOR_STARTER, TALK } from './rules'
+import { batValue, pitchValue } from './awards'
 import { envFor, physicsFor } from './env'
 import { gainPosSkill } from './training'
 import type { FieldPosition } from '../sim/types'
@@ -48,7 +49,7 @@ export type MyGameReport = {
   bat: BattingLine | null; pitch: PitchingLine | null
 } & MySpot
 /** 내 선수의 선발 여부, 타순(1~9), 투수 보직, 경기 전 부상·IL 여부 */
-type MySpot = { started: boolean; slot: number | null; why?: string; pos?: FieldPosition | 'DH'; role: 'SP' | 'RP' | null; unavailable: boolean; vs?: 'L' | 'R' }   // vs: 상대 선발 투수의 손
+type MySpot = { started: boolean; slot: number | null; why?: string; pos?: FieldPosition | 'DH'; role: 'SP' | 'RP' | null; unavailable: boolean; vs?: 'L' | 'R'; best?: true }   // vs: 상대 선발 투수의 손, best: 이긴 경기의 팀 내 수훈 선수
 export type DayReport = { dayIndex: number; games: number; postponed: number; myGame: MyGameReport | null; myGame2?: MyGameReport; myInjury: InjurySpec | null; myRecovered: boolean
   display?: true }   // MLB 포스트시즌: 결과를 보여 주기만 한다(미디어·신뢰·휴식 판정에 쓰지 않는다)
 
@@ -153,11 +154,24 @@ export function afterGame(world: World, result: GameResult, starterPitchers: Set
   }
 }
 
+/** 한 경기의 활약 점수. 올스타전 MVP 계산과 달리 타격을 키우고(투구 점수와 크기를 맞춘다) 세이브를 더한다 */
+function gameScore(r: GameResult, id: string): number {
+  const bat = r.batting[id], pitch = r.pitching[id]
+  return (bat ? batValue(bat) * TALK.hitScore : 0) + (pitch ? pitchValue(pitch) * 0.8 + pitch.sv * TALK.saveScore : 0)
+}
+
+/** 이긴 경기에서 팀 내 점수가 가장 높은가(동점 포함). 점수가 0 이하면 아니다 */
+export function teamBest(side: TeamGameSide, result: GameResult, id: string, won: boolean): boolean {
+  const ids = sidePlayers(side).map(p => p.id), mine = gameScore(result, id)
+  return won && mine > 0 && ids.every(x => gameScore(result, x) <= mine)
+}
+
 /** 그 경기에서 내 선수의 자리. unavailable은 경기 전에 본 값을 받는다(경기 중에 다칠 수 있다). */
-export function mySpot(world: World, side: TeamGameSide, result: GameResult, unavailable: boolean, foe?: TeamGameSide): MySpot {
+export function mySpot(world: World, side: TeamGameSide, result: GameResult, unavailable: boolean, won: boolean, foe?: TeamGameSide): MySpot {
   const id = world.me.playerId
   const i = side.lineup.findIndex(s => s.player.id === id), sp = side.startingPitcher.id === id
   return {
+    ...(teamBest(side, result, id, won) && { best: true as const }),
     started: i >= 0 || sp, slot: i >= 0 ? i + 1 : null, ...(i >= 0 && { pos: side.lineup[i].position }), ...(side.lineup[i]?.why && { why: side.lineup[i].why }), unavailable, ...(foe && i >= 0 && { vs: foe.startingPitcher.throws }),
     role: world.players[id].position !== 'P' ? null : sp ? 'SP' : id in result.pitching ? 'RP' : null,
   }
@@ -241,7 +255,9 @@ export function playScheduledGame(world: World, g: ScheduledGame, day: number, o
     for (const [id, k] of [[result.winnerId, 'w'], [result.loserId, 'l']] as const) if (id && !(id in result.pitching) && world.players[id]) lineOf(world, id).pitch[k]++
   afterGame(world, result, starterPitchers, day, rng)
   if (result.great.includes(world.me.playerId)) addNews(world, '호수비를 펼쳤습니다')
-  const mine = mySpot(world, g.home === world.me.teamId ? home : away, result, unavailable, g.home === world.me.teamId ? away : home)
+  const atHome = g.home === world.me.teamId
+  const won = result.halted !== 'suspended' && (atHome ? result.homeRuns > result.awayRuns : result.awayRuns > result.homeRuns)
+  const mine = mySpot(world, atHome ? home : away, result, unavailable, won, atHome ? away : home)
   // 선발로 선 자리는 뛰면서 익는다. 이어하기 경기는 이미 센 것이라 뺀다
   if (mine.pos && mine.pos !== 'DH' && !g.resume && (world.players[world.me.playerId].posSkill?.[mine.pos] ?? GAME_SKILL_CAP) < GAME_SKILL_CAP) gainPosSkill(world, mine.pos, GAME_SKILL_GAIN)
   if (o.postseason && isMine(world, g) && result.halted !== 'suspended') recordPost(world, g, day, result, mine)

@@ -13,12 +13,12 @@ const settings = { ...DEFAULT_SETTINGS, geminiKey: 'k', geminiMinIntervalMs: 0 }
 const counted = (impl: LlmClient) => { const f = Object.assign((async (...a: Parameters<LlmClient>) => { f.n++; f.reqs.push(a[0]); return impl(...a) }) as LlmClient, { n: 0, reqs: [] as Parameters<LlmClient>[0][] }); return f }
 const stateOf = (prompt: string) => JSON.parse(prompt.slice(0, prompt.lastIndexOf('\n'))) as Record<string, any>
 const router = (gemini: LlmClient, local: LlmClient) => createRouter(() => settings, { gemini, local })
-const isLineup = (r: Parameters<LlmClient>[0]) => 'order' in ((r.schema as any).properties ?? {})
+const isLineup = (r: Parameters<LlmClient>[0]) => 'swaps' in ((r.schema as any).properties ?? {})
 
 /** 스키마를 보고 유효한 답을 만드는 가짜 LLM. 타순은 뒤집는다. */
 const smart: LlmClient = async req => {
   const p = (req.schema as any).properties as Record<string, any>, st = stateOf(req.prompt)
-  if (p.order) return { swaps: [], order: st.order.map((x: any) => x.id).reverse(), starterId: st.starterId, plan: null, line: '타순을 바꿨습니다' }
+  if (p.swaps) return { swaps: [], heart: [5, 4, 3], lower: [9, 8, 7, 6], starterId: st.starterId, plan: null, line: '타순을 바꿨습니다' }
   if (p.recoveryDays) return { recoveryDays: p.recoveryDays.minimum, line: '쉬세요' }
   if (p.rating) return { rating: p.rating.enum[0], line: '이걸 키웁시다' }
   if (p.move) return { move: 'hold', line: '지켜봅시다' }

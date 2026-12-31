@@ -143,7 +143,7 @@ export function playAllStarGame(world: World): { alRuns: number; nlRuns: number;
   const mine: MyGameReport | null = at && !unavailable ? {
     level: 'MLB', home: homeLg, away: awayLg, homeRuns: g.homeRuns, awayRuns: g.awayRuns, innings: g.innings, weather: INDOOR, scheduled: 9, allStar: at,
     postponed: false, played: id in g.batting || id in g.pitching, bat: g.batting[id] ?? null, pitch: g.pitching[id] ?? null,
-    ...mySpot(world, at === 'home' ? home : away, g, false),
+    ...mySpot(world, at === 'home' ? home : away, g, false, false),
   } : null
   return { alRuns: runs.AL, nlRuns: runs.NL, mine }
 }

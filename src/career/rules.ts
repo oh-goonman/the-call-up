@@ -286,7 +286,8 @@ export const TALK = {
   pitchTech: { starts: 3, outs: 27, bb9: 5, hr9: 2 },
   positionGain: 8,
   direction: { gap: 21, spread: 8, p: 0.8 },                   // 간격은 gap ~ gap+spread-1일
-  interviewP: 0.5,
+  interviewP: { great: 1, bad: 0.5 },
+  hitScore: 3, saveScore: 1,                                     // 팀 내 수훈 선수를 고를 때 타격 점수 배수, 세이브 가산
   scandalP: 0.4,
   effectDays: 14,
   trainingMult: 1.5,

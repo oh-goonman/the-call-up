@@ -118,8 +118,9 @@ export function dayBrief(world: World): DayBrief {
 export function tone(report: DayReport | null): 'great' | 'bad' | null {
   const g = report?.myGame
   if (!g?.played) return null
-  if (g.bat) return g.bat.h >= 3 || g.bat.hr >= 2 ? 'great' : g.bat.ab >= 4 && g.bat.h === 0 && g.bat.k >= 2 ? 'bad' : null
-  if (g.pitch) return g.pitch.outs >= 18 && g.pitch.r <= 1 ? 'great' : g.pitch.outs <= 9 && g.pitch.r >= 5 ? 'bad' : null
+  if (g.best) return 'great'
+  if (g.bat) return g.bat.ab >= 4 && g.bat.h === 0 && g.bat.k >= 2 ? 'bad' : null
+  if (g.pitch) return g.pitch.outs <= 9 && g.pitch.r >= 5 ? 'bad' : null
   return null
 }
 

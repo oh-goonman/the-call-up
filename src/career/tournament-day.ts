@@ -64,7 +64,8 @@ export function playTournamentDay<T>(world: World, rng: Rng, o: {
       if (result.batting[id]) addBatting(o.stat.bat, result.batting[id])
       if (result.pitching[id]) addPitching(o.stat.pitch, result.pitching[id])
     }
-    const spot = mySpot(world, mine, result, unavailable)
+    const won = g.home === o.mine ? result.homeRuns > result.awayRuns : result.awayRuns > result.homeRuns
+    const spot = mySpot(world, mine, result, unavailable, won)
     o.onMyGame?.(spot, ran)
     myGame = {
       level: 'MLB', home: o.teamId(g.home), away: o.teamId(g.away), homeRuns: result.homeRuns, awayRuns: result.awayRuns, innings: result.innings, weather, ...(v && { venue: v.name }),
