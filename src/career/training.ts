@@ -7,7 +7,7 @@ import { recoveryMult, WEAR, wearOf } from './wear'
 import { FIELD_POSITIONS } from './generate'
 import { ELIGIBLE_SKILL, type FieldPosition, type Player } from '../sim/types'
 import { pruneLearning } from './pitch-offer'
-import { AUTO_GAME_FATIGUE, AUTO_REST_FATIGUE, POSITION_KO, TRAIN_PITCH_GAIN, TRAIN_SKILL_GAIN, trainTaper } from './rules'
+import { AUTO_GAME_FATIGUE, AUTO_REST_FATIGUE, FOCUS_EXP, POSITION_KO, TRAIN_PITCH_GAIN, TRAIN_SKILL_GAIN, trainTaper } from './rules'
 import { PITCH_INFO, repertoireOf, type PitchFamily, type PitchType } from '../sim/repertoire'
 import { myPlayer, addNews, clubKey, type Boost, type MyAction, type Rating, type World } from './world'
 import { clamp } from '../util'
@@ -124,6 +124,8 @@ export function applyAction(world: World, a: MyAction): void {
     st.exp[k] = (st.exp[k] ?? 0) + v * Math.max(1, ...mults.filter(m => m >= 1)) * Math.min(1, ...mults) * trainMult(world, k)   // 코치 성향 보너스
   }
   for (const b of used) if (b.uses !== undefined) b.uses--
+  const focus = world.me.focus
+  if (focus && world.phase === 'offseason' && focus.year === world.year && a.kind !== 'rest') st.exp[focus.rating] = (st.exp[focus.rating] ?? 0) + FOCUS_EXP
   if (a.kind === 'rest') st.restDay = world.dayIndex // 부진 중의 휴식은 그날 경기에 빠졌을 때만 감을 돌려놓는다(하루를 마칠 때 본다)
   // 다쳐 있으면 쉬는 날이 재활 훈련 날이다: 부위·단계별 프로그램의 경험치가 쌓인다
   if (a.kind === 'rest' && st.injury) for (const [k, v] of Object.entries(rehabPlan(world)?.exp ?? {}) as [Rating, number][]) st.exp[k] = (st.exp[k] ?? 0) + v

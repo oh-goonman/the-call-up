@@ -203,6 +203,7 @@ export type MyState = {
   aim?: Goal                                // 새 게임에서 고른 육성 지망. 첫 면담에서 감독이 따져 본다
   roleAsked?: true                          // 이번 비시즌에 보직 요청이 받아들여졌다
   posAsked?: true                           // 이번 비시즌에 포지션 요청이 받아들여졌다
+  focus?: { year: number; key: import('./weakness').MetricKey; rating: Rating } // 비시즌에 고른 약점 과제. 그 겨울의 훈련에 그 능력치 경험치가 더 쌓인다
   offMet?: true                             // 이번 비시즌의 면담을 마쳤다
   offTraining?: MyAction                   // 비시즌에 매주 하는 훈련
   spring?: StatLine                        // 올 스프링캠프 시범경기 내 기록

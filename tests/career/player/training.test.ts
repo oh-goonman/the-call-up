@@ -27,3 +27,14 @@ test('(RF5) 투수에게 타격 훈련, 야수에게 투구 훈련, 부상 중 �
   expect(validateAction(h, { kind: 'rest' })).toBeNull(); expect(validateAction(h, { kind: 'allround' })).toContain('휴식만')
   expect(validateAction(h, { kind: 'fielding', position: 'DH' as never })).not.toBeNull()
 })
+
+test('비시즌 약점 과제를 고르면 그 겨울 훈련에서 그 능력치 경험치가 더 쌓인다', () => {
+  const run = (kind: 'batting' | 'rest', phase: World['phase'], year: number) => {
+    const w = newWorld(1)
+    w.phase = phase; w.me.focus = { year, key: 'eye', rating: 'eye' }
+    applyAction(w, { kind })
+    return myStatus(w).exp.eye ?? 0
+  }
+  const y = newWorld(1).year, plain = run('batting', 'offseason', y - 1)
+  expect([run('batting', 'offseason', y) - plain, run('batting', 'season', y) - plain, run('rest', 'offseason', y)]).toEqual([5, 0, 0])
+})

@@ -14,6 +14,7 @@ import { chatLine, TOPICS, type Chat } from '../../career/chat'
 import { changeStyle, dayBrief, requestRetire, type FastMode } from '../../career/career'
 import { faOffers, isFreeAgent, mustDecide } from '../../career/my-contract'
 import { requestPosition, requestRole } from '../../career/positions'
+import { chooseFocus, focusReport, weaknesses } from '../../career/weakness'
 import { campDays } from '../../career/spring'
 import { coachProposal, styleOpinion } from '../../career/style-advice'
 import { OFFSEASON, POSITION_KO } from '../../career/rules'
@@ -139,7 +140,24 @@ function meetingControls(ctx: Ctx): HTMLElement {
       posButton),
     named ? h('p', { className: 'note' }, `코치: ${AXIS_KO.s1}을(를) ${named}(으)로 바꿔 보는 것을 권합니다.`) : null,
     h('div', { className: 'row styles' }, '플레이스타일: ', axisSel, valueSel, change),
-    opinion)
+    opinion,
+    focusControls(ctx))
+}
+
+/** 분석팀이 짚은 지난 시즌의 약점 가운데 하나를 겨울 과제로 고른다. 한 번 고르면 바꿀 수 없다 */
+function focusControls(ctx: Ctx): HTMLElement {
+  const w = ctx.world!, found = weaknesses(w), report = focusReport(w)
+  const chosen = w.me.focus?.year === w.year ? w.me.focus : null
+  const note = (text: string) => h('p', { className: 'note' }, text)
+  return h('div', {},
+    report ? note(`분석팀: ${report}`) : null,
+    !found ? note('분석팀: 지난 시즌 기록이 적어 약점을 분석하지 못했습니다.')
+      : !found.length ? note('분석팀: 지난 시즌 지표에서 리그 평균보다 나쁜 것은 없었습니다.')
+      : h('div', {},
+        note(found[0].minor ? '분석팀: 뚜렷한 약점은 없습니다. 굳이 고른다면 이 부분입니다.' : '분석팀이 본 지난 시즌의 약점입니다. 하나를 겨울 과제로 삼을 수 있습니다.'),
+        ...found.map(x => h('div', { className: 'row' },
+          h('button', { disabled: ctx.ui.busy || !!chosen, onclick: () => act(ctx, () => chooseFocus(w, x.key) ? '겨울 과제를 정했습니다.' : '과제를 정할 수 없습니다') }, chosen?.key === x.key ? '완료' : '과제로'),
+          ` ${x.title} · ${x.detail}`))))
 }
 
 /** 지금 항목(또는 다시 읽는 끝난 항목)의 말하는 사람·내용·버튼 */

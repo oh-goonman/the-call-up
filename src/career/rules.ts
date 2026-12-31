@@ -79,6 +79,7 @@ export const MY_TURN = { learning: 0.4, practice: 0.2, idleGames: 4, youngIdleGa
 export const BACKUP_GAP = 3          // 화면의 오버롤 차이가 이 안이면 backup 보장
 export const GAME_SKILL_GAIN = 0.5   // 선발 한 경기에 오르는 숙련도(화면에는 정수만 보인다)
 export const TRAIN_SKILL_GAIN = 1.0  // 수비 훈련 한 번에 오르는 숙련도(숙련도가 낮을 때. 높을수록 trainTaper만큼 줄어든다)
+export const FOCUS_EXP = 5       // 비시즌 약점 과제: 훈련 하루마다 그 능력치에 더 쌓이는 경험치(한 겨울 약 +1점)
 export const TRAIN_PITCH_GAIN = 1.0  // 투구 훈련 한 번에 고른 계열 구종들의 숙련도가 오르는 양(같음)
 export const TRAIN_TAPER_FROM = 40    // 이 숙련도부터 훈련 효과가 줄기 시작한다
 /** 훈련 효과의 감쇠: 숙련도가 TRAIN_TAPER_FROM 이하면 1배, 그 위로는 상한(100)에 가까울수록 줄어 100에서는 0.1배. 한 비시즌(40번)이면 50이 70대 중반(약 74)이 된다 */
