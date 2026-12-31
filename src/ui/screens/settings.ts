@@ -2,6 +2,7 @@ import { currentSlot, freeSlot, saveWorld, exportGame } from '../../save'
 import type { Ctx } from '../app'
 import { h } from '../dom'
 import { savePicker } from './start'
+import { openArchive } from '../archive-dialog'
 import { dropdown } from '../dropdown'
 import { TASKS } from '../../llm/settings'
 import type { Provider, TaskKind } from '../../llm/route'
@@ -81,7 +82,8 @@ export function renderSettings(ctx: Ctx): HTMLElement {
         const a = h('a', { href: url, download: `baseball-career-${w.players[w.me.playerId].name}-${w.year}.json` })
         document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 10_000) // 바로 해제하면 일부 브라우저에서 다운로드가 취소된다
       } }, '파일로 내보내기'),
-      h('button', { disabled: ctx.ui.busy, onclick: () => pick.click() }, '파일 불러오기'), pick),
+      h('button', { disabled: ctx.ui.busy, onclick: () => pick.click() }, '파일 불러오기'), pick,
+      w && h('button', { disabled: ctx.ui.busy, onclick: () => openArchive(w, ctx.store) }, '기록 보관소 열기')),
     h('h3', {}, '단위'),
     ...UNIT_ROWS.map(([key, label, options]) => h('div', { className: 'field' }, h('span', {}, label), dropdown(label, options.map(([value, text]) => ({ value, label: text })), ctx.settings.units[key],
       v => { ctx.setSettings({ ...ctx.settings, units: { ...ctx.settings.units, [key]: v } }); ctx.refresh() }))),

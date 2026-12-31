@@ -1,10 +1,10 @@
-/** 팀 기록: 올해 내 팀 경기를 골라 양 팀 타자·투수 기록지를 본다 */
+/** 기록 화면의 팀 기록 탭: 올해 내 팀 경기를 골라 양 팀 타자·투수 기록지를 본다 */
 import type { BoxBatter, BoxPitcher, BoxSide, GameBox } from '../../career/box'
 import { formatDate } from '../format'
 import type { Ctx } from '../app'
 import { h } from '../dom'
 import { dropdown } from '../dropdown'
-import { tabBar, tabbed } from '../shell'
+import { tabBar } from '../shell'
 
 // 화면을 다시 그려도 고른 경기와 팀이 남는다. null은 가장 최근 경기·내 팀
 let picked: string | null = null, team: BoxSide | null = null
@@ -53,16 +53,18 @@ function pitcherSheet(rows: BoxPitcher[]): HTMLElement {
   ], 9)
 }
 
-export function renderTeam(ctx: Ctx): HTMLElement {
+export function teamPane(ctx: Ctx): HTMLElement[] {
   const w = ctx.world!, games = (w.boxes ?? []).filter(g => g.year === w.year)
-  if (!games.length) return tabbed('team', null, h('p', { className: 'note' }, '올해 치른 경기의 기록지가 아직 없습니다. 경기를 치르면 여기에 쌓입니다.'))
+  if (!games.length) return [h('p', { className: 'note' }, '올해 치른 경기의 기록지가 아직 없습니다. 경기를 치르면 여기에 쌓입니다.')]
   const found = games.findIndex((g, i) => keyOf(g, i) === picked), at = found < 0 ? games.length - 1 : found, g = games[at], side = team ?? g.side
   const pick = (i: number) => { picked = i === games.length - 1 ? null : keyOf(games[i], i); team = null; ctx.refresh() }
   const step = (text: string, i: number) => h('button', { type: 'button', disabled: i < 0 || i >= games.length, onclick: () => pick(i) }, text)
   const choices = games.map((x, i) => ({ value: keyOf(x, i), label: label(x) })).reverse()
   const bar = tabBar((['away', 'home'] as const).map(s => [s, `${g.teams[s]} ${g.runs[s]}`] as const), side, s => { team = s; ctx.refresh() })
-  return tabbed('team', bar,
+  return [
     h('div', { className: 'row' }, step('◀ 이전', at - 1), dropdown('경기', choices, keyOf(g, at), v => pick(choices.length - 1 - choices.findIndex(c => c.value === v))), step('다음 ▶', at + 1)),
+    bar,
     batterSheet(g.bat[side], g.innings),
-    pitcherSheet(g.pit[side]))
+    pitcherSheet(g.pit[side]),
+  ]
 }
