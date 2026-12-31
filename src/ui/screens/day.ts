@@ -4,7 +4,7 @@ import { popularityFace, trustFace } from '../trust-face'
 import { NATIONALITY_KO } from '../../data/teams'
 import { recallLine } from '../format'
 import { teamDisplayName, TEAMS, type Nationality } from '../../data/teams'
-import { aflTeamId, AFL_TEAMS } from '../../career/afl'
+import { fallTeamId, LEAGUES, leagueKey, parseFallTeam } from '../../career/fall-leagues'
 import { eventGame, inEvent, invitePending } from '../../career/event-day'
 import { rosterTable } from '../tournament'
 import { BATTER_STYLES, PITCHER_STYLES } from '../../sim/styles'
@@ -211,7 +211,7 @@ function itemPanel(ctx: Ctx, a: Agenda, item: AgendaItem): HTMLElement {
     chat?.ctx.me ? versus(chat) : h('div', { className: 'agenda-text' }, ...checkedBody(localize(choice ? choice.text : liveText(w, item)))),
     // 그날 경기 결과와 내 성적은 경기 일정에서만 보여 준다
     item.kind === 'game' ? lastResult(a.report, a.intl === undefined ? undefined : intlHeader(w, a.intl)?.split(' · ')[0], a.items.filter(i => i.kind === 'game').indexOf(item),
-      [w.me.teamId, `intl-${w.players[w.me.playerId].nationality}`, ...(w.afl ? [aflTeamId(w.afl.mine)] : [])]) : null,
+      [w.me.teamId, `intl-${w.players[w.me.playerId].nationality}`, ...(w.afl ? [fallTeamId(leagueKey(w.afl), w.afl.mine)] : [])]) : null,
     chat ? h('p', {}, `“${chatLine(chat)}”`) : null,
     chat?.topic === 'meet.team' ? chipRow(roleChips(chat.ctx)) : null,
     chat?.ctx.checks ? h('div', {}, ...checkedBody(localize(String(chat.ctx.checks)))) : null,
@@ -394,7 +394,7 @@ export function renderDay(ctx: Ctx): HTMLElement {
     if (offseason && !playing) return ['경기가 없습니다']
     if (!evening && playing) {
       const g = eventGame(w)
-      return g ? [...(w.afl ? [aflEmblem(AFL_TEAMS.indexOf(g.opponent))] : []), `${g.opponent} (${g.home ? '홈' : '원정'})`] : ['경기가 없습니다']
+      return g ? [...(w.afl ? [aflEmblem(LEAGUES[leagueKey(w.afl)].teams.indexOf(g.opponent), leagueKey(w.afl))] : []), `${g.opponent} (${g.home ? '홈' : '원정'})`] : ['경기가 없습니다']
     }
     if (!evening) {
       const g = b.game
@@ -404,10 +404,10 @@ export function renderDay(ctx: Ctx): HTMLElement {
     }
     const g = evening.report?.myGame
     if (g?.allStar) return ['올스타전']
-    if (g?.home.startsWith('afl-') && w.afl) {
-      const home = g.home === aflTeamId(w.afl.mine)
-      const other = +(home ? g.away : g.home).slice(4)
-      return [aflEmblem(other), `${AFL_TEAMS[other]} (${home ? '홈' : '원정'})`]
+    if (g && w.afl && parseFallTeam(g.home)) {
+      const key = leagueKey(w.afl), home = g.home === fallTeamId(key, w.afl.mine)
+      const other = parseFallTeam(home ? g.away : g.home)!.team
+      return [aflEmblem(other, key), `${LEAGUES[key].teams[other]} (${home ? '홈' : '원정'})`]
     }
     if (!g) return [evening.report ? '경기가 없습니다' : '-'] // 빠르게 넘기다 멈춘 저녁에는 그날 기록이 없다
     const home = g.home === b.teamId || (!!nation && g.home === `intl-${me.nationality}`), id = home ? g.away : g.home
@@ -449,10 +449,10 @@ export function renderDay(ctx: Ctx): HTMLElement {
       h('h3', {}, '빠르게 넘기기'),
       h('div', { className: 'row' }, ...FAST.map(([m, t]) => h('button', { disabled: ctx.ui.busy || pendingFa || unfinished, onclick: () => { fastOpen = false; void ctx.fast(m) } }, t))),
       h('h3', {}, '루틴 (빠르게 넘길 때 쓰는 행동, 그날 피로가 70에 닿을 것 같으면 휴식)'), routine('gameDay', '경기가 있는 날'), routine('offDay', '쉬는 날')))
-  const finish = playing ? h('button', { id: 'finish-intl', disabled: ctx.ui.busy || unfinished, onclick: () => ctx.finishIntl() }, w.afl ? 'AFL 끝까지' : '대회 끝까지') : null
+  const finish = playing ? h('button', { id: 'finish-intl', disabled: ctx.ui.busy || unfinished, onclick: () => ctx.finishIntl() }, w.afl ? (w.afl.league ? '리그 끝까지' : 'AFL 끝까지') : '대회 끝까지') : null
 
   // 지금 뛰는 팀의 로고: 대회 중에는 국기, AFL 중에는 AFL 팀
-  const myTeam = playing ? (w.afl ? aflEmblem(w.afl.mine) : nationEmblem(me.nationality)) : isFreeAgent(w) || w.me.retired ? null : emblem(w.me.teamId)
+  const myTeam = playing ? (w.afl ? aflEmblem(w.afl.mine, leagueKey(w.afl)) : nationEmblem(me.nationality)) : isFreeAgent(w) || w.me.retired ? null : emblem(w.me.teamId)
 
   return h('main', { className: 'day' },
     h('header', { className: 'bar' }, h('b', {}, dayHeader(w)), h('span', {}, ...todayGame()), h('div', { className: 'actions' }, skip, finish, ...actions)),

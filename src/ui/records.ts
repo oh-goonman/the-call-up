@@ -1,6 +1,6 @@
 import { levelStats } from '../career/perf'
 import { LEVEL_NAME_KO, LEVELS, NATIONALITY_KO, TEAMS, type Level } from '../data/teams'
-import { AFL_TEAMS } from '../career/afl'
+import { LEAGUES, leagueKey } from '../career/fall-leagues'
 import { TOURNAMENT_KO } from '../career/intl/offseason'
 import { inMyPostseason } from './schedule'
 import { earnedRuns } from '../sim/game'
@@ -106,7 +106,9 @@ function lines(world: World): Line[] {
   })
 }
 
-export function recordTables(world: World): { head: string[]; tips: Record<string, string>; season: Row[]; career: Row[]; post: Row[]; titles: string[]; intl: Row[]; afl: Row[]; advanced: { head: string[]; tips: Record<string, string>; rows: Row[] } } {
+const fallResult = (l: { champion: boolean; star: boolean }) => [l.champion ? '우승' : '', l.star ? '올스타' : ''].filter(Boolean).join(' · ') || '-'
+
+export function recordTables(world: World): { head: string[]; tips: Record<string, string>; season: Row[]; career: Row[]; post: Row[]; titles: string[]; intl: Row[]; afl: Row[]; winter: Row[]; advanced: { head: string[]; tips: Record<string, string>; rows: Row[] } } {
   const isP = world.players[world.me.playerId].position === 'P'
   const cols = isP ? PITCHER : HITTER
   const cells = (s: StatLine, partial: boolean) => cols.map(([name, get]) => (partial && DECISIONS.includes(name) ? '-' : get(s)))
@@ -130,7 +132,8 @@ export function recordTables(world: World): { head: string[]; tips: Record<strin
     },
     head: cols.map(c => c[0]),
     tips: isP ? PITCHER_TIPS : HITTER_TIPS,
-    afl: (world.me.afl ?? []).map(l => [l.year, AFL_TEAMS[l.team], [l.champion ? '우승' : '', l.star ? '올스타' : ''].filter(Boolean).join(' · ') || '-', ...cells(l.stat, false)]),
+    afl: (world.me.afl ?? []).filter(l => !l.league).map(l => [l.year, LEAGUES.afl.teams[l.team], fallResult(l), ...cells(l.stat, false)]),
+    winter: (world.me.afl ?? []).filter(l => l.league).map(l => [l.year, LEAGUES[leagueKey(l)].short, LEAGUES[leagueKey(l)].teams[l.team], fallResult(l), ...cells(l.stat, false)]),
     intl: (world.me.intl ?? []).map(l => [l.year, TOURNAMENT_KO[l.kind], NATIONALITY_KO[l.nation], INTL_RESULT_KO[l.result], ...cells(l.stat, false)]),
     post: (world.me.postSplits ?? []).map(l => [l.year, team(l.teamId), label(l.level), ...cells(l.stat, false)]),
     titles: (world.me.minorTitles ?? []).map(t => `${t.year}년 ${label(t.level)} 우승`),

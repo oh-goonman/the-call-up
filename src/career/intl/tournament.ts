@@ -34,6 +34,12 @@ export const todaysIntlGame = (world: World): IntlGame | undefined =>
 /** 대회 날짜를 world의 dayIndex에 이어 붙인다(등판 간격 계산용) */
 export const intlGameDay = (world: World): number => world.dayIndex + world.intl!.day
 
+/** 대회 날짜: 프리미어12는 11월 10일, WBC는 3월 8일부터 */
+export function intlDate(kind: Tournament, day: number): string {
+  const [month, first] = kind === 'premier12' ? [11, 10] : [3, 8]
+  return `${month}월 ${first + day}일`
+}
+
 /** 풀리그 대진(원형 방식). 팀 수가 홀수면 하루에 한 팀씩 쉰다 */
 function roundRobin<T>(group: T[]): [T, T][][] {
   const seats: (T | null)[] = group.length % 2 ? [...group, null] : [...group], n = seats.length
@@ -100,7 +106,7 @@ export function playIntlDay(world: World, o: { call?: ManagerCall; mySide?: Side
   if (s.champion) return { finished: true, myGame: null }
   const rng = worldRng(world), day = intlGameDay(world), nation = myNation(world), id = world.me.playerId
   const myGame = playTournamentDay(world, rng, {
-    games: s.games[s.day], mine: nation, day, stat: s.stat, allIds: Object.values(s.rosters).flat(), rosters: n => s.rosters[n]!, teamId: intlTeamId, call: o.call, mySide: o.mySide,
+    games: s.games[s.day], mine: nation, day, stat: s.stat, allIds: Object.values(s.rosters).flat(), rosters: n => s.rosters[n]!, teamId: intlTeamId, date: intlDate(s.kind, s.day), call: o.call, mySide: o.mySide,
     boost: mentalOf(world, id).bigGame ? BIG_GAME_BOOST : 0, greatNews: true,
     ...(s.kind === 'wbc' && { rules: wbcRules(s) }),
     // 조별 리그는 그 조의 구장, 그 뒤(2라운드·슈퍼라운드·토너먼트)는 결선 구장

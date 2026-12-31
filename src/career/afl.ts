@@ -1,5 +1,6 @@
 import { LEVELS, TEAMS } from '../data/teams'
-import { AFL_PARKS } from '../data/event-parks'
+import { FALL_PARKS } from '../data/event-parks'
+import { fallTeamId, LEAGUES, leagueKey, type LeagueKey, type WinterLeague } from './fall-leagues'
 import { adjustTrust, remember } from '../npc/state'
 import { type MyGameReport } from './day'
 import type { CareerEvent } from './events'
@@ -7,16 +8,15 @@ import { type ManagerCall, type SideSnapshot } from './lineup'
 import { onRecovery } from './medical'
 import { overall } from './overall'
 import { minorPerformance } from './perf'
-import { AFL, GAME_SKILL_CAP, GAME_SKILL_GAIN, INTL, RULE5_YEARS_OLD, SERVICE_DAYS_PER_YEAR } from './rules'
+import { AFL, GAME_SKILL_CAP, GAME_SKILL_GAIN, INTL, RULE5_YEARS_OLD, SERVICE_DAYS_PER_YEAR, WINTER } from './rules'
+import { selectWinter } from './winter'
 import { addPopularity } from './style'
 import { gainPosSkill } from './training'
 import { aflRoster } from './club-news'
 import { addNews, clubKey, emptyStat, offForty, worldRng, type StatLine, type World } from './world'
 import { playTournamentDay } from './tournament-day'
 
-export const AFL_TEAMS = ['글렌데일 데저트도그스', '메사 솔라삭스', '피오리아 하벨리나스', '솔트리버 래프터스', '스코츠데일 스콜피언스', '서프라이즈 사와로스']
-
-/** AFL_TEAMS 순서대로 선수를 보내는 MLB 구단(2026년 발표 기준) */
+/** LEAGUES.afl.teams 순서대로 선수를 보내는 MLB 구단(2026년 발표 기준) */
 const AFL_ORGS: readonly (readonly string[])[] = [
   ['ATL', 'LAD', 'MIA', 'PIT', 'CWS'], ['LAA', 'ATH', 'TOR', 'CHC', 'BOS'], ['STL', 'SEA', 'BAL', 'SD', 'CIN'],
   ['ARI', 'WSH', 'COL', 'MIN', 'NYY'], ['HOU', 'MIL', 'SF', 'TB', 'DET'], ['CLE', 'NYM', 'PHI', 'TEX', 'KC'],
@@ -31,14 +31,14 @@ export type AflState = {
   games: AflGame[][]                         // games[day]
   champion: number | null
   stat: StatLine                             // 내 AFL 성적
+  league?: WinterLeague                      // 없으면 AFL
 }
-export type AflRecord = { year: number; team: number; champion: boolean; star: boolean; stat: StatLine }
+export type AflRecord = { year: number; team: number; champion: boolean; star: boolean; stat: StatLine; league?: WinterLeague }
 
-export const aflTeamId = (i: number): string => `afl-${i}`
-
-/** 10월 3일부터 일요일을 쉰다(6일마다 하루 건너뛴다). */
-export function aflDate(day: number): string {
-  const d = new Date(Date.UTC(2000, 9, 3 + day + Math.floor(day / 6)))
+/** 리그 첫날부터 일요일을 쉰다(6일마다 하루 건너뛴다). */
+export function aflDate(day: number, key: LeagueKey = 'afl'): string {
+  const [month, first] = LEAGUES[key].start
+  const d = new Date(Date.UTC(2000, month - 1, first + day + Math.floor(day / 6)))
   return `${d.getUTCMonth() + 1}월 ${d.getUTCDate()}일`
 }
 
@@ -61,14 +61,15 @@ export function selectAfl(world: World): Record<string, string[]> {
   return out
 }
 
-/** 6팀 풀리그 5일치를 여섯 번. 두 번째 바퀴마다 홈·원정을 바꾼다. */
-function schedule(): AflGame[][] {
+/** 풀리그를 정규 경기 수만큼 돈다. 두 번째 바퀴마다 홈·원정을 바꾼다. */
+function schedule(teams: number): AflGame[][] {
+  const lap = teams - 1
   return Array.from({ length: AFL.games }, (_, day) => {
-    const r = day % 5, ring = [1, 2, 3, 4, 5]
+    const r = day % lap, ring = Array.from({ length: lap }, (_, i) => i + 1)
     const turn = [0, ...ring.slice(r), ...ring.slice(0, r)]
-    return [0, 1, 2].map(i => {
-      const a = turn[i], b = turn[5 - i]
-      return Math.floor(day / 5) % 2 ? { home: b, away: a } : { home: a, away: b }
+    return Array.from({ length: teams / 2 }, (_, i) => {
+      const a = turn[i], b = turn[lap - i]
+      return Math.floor(day / lap) % 2 ? { home: b, away: a } : { home: a, away: b }
     })
   })
 }
@@ -80,7 +81,14 @@ export function createAfl(world: World, picks = selectAfl(world)): AflState {
   for (const id of rosters.flat()) Object.assign(world.status[id], { fatigue: 0, availableFromDay: -99, lastStartDay: -99, lastPitchDay: -99 })
   world.aflDone = world.year
   aflRoster(world, picks[world.me.teamId] ?? [])
-  return (world.afl = { year: world.year, day: 0, stage: 'invite', orgs, rosters, mine: rosters.findIndex(r => r.includes(world.me.playerId)), games: schedule(), champion: null, stat: emptyStat() })
+  return (world.afl = { year: world.year, day: 0, stage: 'invite', orgs, rosters, mine: rosters.findIndex(r => r.includes(world.me.playerId)), games: schedule(rosters.length), champion: null, stat: emptyStat() })
+}
+
+/** 내가 초청받은 해에 만드는 윈터리그 */
+export function createWinter(world: World, league: WinterLeague): AflState {
+  const { rosters, mine } = selectWinter(world, league)
+  for (const id of rosters.flat()) Object.assign(world.status[id], { fatigue: 0, availableFromDay: -99, lastStartDay: -99, lastPitchDay: -99 })
+  return (world.afl = { league, year: world.year, day: 0, stage: 'invite', orgs: rosters.map(() => []), rosters, mine, games: schedule(rosters.length), champion: null, stat: emptyStat() })
 }
 
 /** AFL 일정의 날짜를 world의 dayIndex에 이어 붙인다(등판 간격 계산용) */
@@ -92,7 +100,7 @@ const winner = (g: AflGame): number => (g.runs![0] > g.runs![1] ? g.home : g.awa
 
 /** 정규 일정 순위: 승 → 득실차 → 팀 번호 */
 export function aflStandings(s: AflState): { team: number; w: number; l: number; diff: number }[] {
-  const rows = AFL_TEAMS.map((_, team) => ({ team, w: 0, l: 0, diff: 0 }))
+  const rows = s.rosters.map((_, team) => ({ team, w: 0, l: 0, diff: 0 }))
   for (const g of s.games.slice(0, AFL.games).flat()) if (g.runs) {
     const d = g.runs[0] - g.runs[1]
     for (const [team, diff] of [[g.home, d], [g.away, -d]]) { rows[team].diff += diff; if (diff > 0) rows[team].w++; else rows[team].l++ }
@@ -102,8 +110,9 @@ export function aflStandings(s: AflState): { team: number; w: number; l: number;
 
 /** 우승이 정해졌거나 내 팀이 토너먼트에서 떨어졌는가 */
 export function aflOver(world: World): boolean {
-  const s = world.afl!
-  return s.champion !== null || s.games.slice(AFL.games).flat().some(g => g.runs && (g.home === s.mine || g.away === s.mine) && winner(g) !== s.mine)
+  const s = world.afl!, post = s.games.slice(AFL.games)
+  const missed = !!s.league && s.day >= AFL.games && !!post.length && !post[0].some(g => g.home === s.mine || g.away === s.mine)
+  return s.champion !== null || missed || post.flat().some(g => g.runs && (g.home === s.mine || g.away === s.mine) && winner(g) !== s.mine)
 }
 
 const goodStat = (world: World, stat: StatLine): boolean => world.players[world.me.playerId].position === 'P'
@@ -116,16 +125,31 @@ export function playAflDay(world: World, o: { call?: ManagerCall; mySide?: SideS
   if (s.champion !== null) return { finished: true, myGame: null }
   const rng = worldRng(world), day = aflGameDay(world)
   const myGame = playTournamentDay(world, rng, {
-    games: s.games[s.day], mine: s.mine, day, stat: s.stat, allIds: s.rosters.flat(), rosters: i => s.rosters[i], teamId: aflTeamId, call: o.call, mySide: o.mySide,
+    games: s.games[s.day], mine: s.mine, day, stat: s.stat, allIds: s.rosters.flat(), rosters: i => s.rosters[i], teamId: i => fallTeamId(leagueKey(s), i), date: aflDate(s.day, leagueKey(s)), call: o.call, mySide: o.mySide,
     onMyGame: (spot, ran) => { if (ran) grow(world, spot.pos) },
-    venue: g => AFL_PARKS[g.home], // 홈 팀의 스프링캠프 구장
+    venue: g => FALL_PARKS[leagueKey(s)][g.home], // 홈 팀의 구장
   })
   s.day++
   const seed = () => aflStandings(s).map(r => r.team)
-  if (s.day === AFL.games) {
+  const star = () => {
+    if (!goodStat(world, s.stat)) return
+    addPopularity(world, AFL.popStar)
+    const [text, bio] = s.league ? [`${LEAGUES[s.league].name} 올스타에 뽑혔습니다`, `${LEAGUES[s.league].name} 올스타 선정`] : ['AFL 올스타 경기(Fall Stars)에 뽑혔습니다', 'AFL 올스타 선정']
+    addNews(world, text, undefined, true, { bio })
+  }
+  if (s.league) { // 윈터리그: 상위 4팀의 4강과 결승
+    if (s.day === AFL.games) {
+      const [a, b, c, d] = seed()
+      s.games.push([{ home: a, away: d }, { home: b, away: c }])
+      star()
+    } else if (s.day === AFL.games + 1) {
+      const [x, y] = s.games[s.day - 1].map(winner)
+      s.games.push([{ home: x, away: y }])
+    } else if (s.day === AFL.games + 2) s.champion = winner(s.games[s.day - 1][0])
+  } else if (s.day === AFL.games) {
     const [, , c, d, e, f] = seed()
     s.games.push([{ home: c, away: f }, { home: d, away: e }])
-    if (goodStat(world, s.stat)) { addPopularity(world, AFL.popStar); addNews(world, 'AFL 올스타 경기(Fall Stars)에 뽑혔습니다', undefined, true, { bio: 'AFL 올스타 선정' }) }
+    star()
   } else if (s.day === AFL.games + 1) {
     const [a, b] = seed(), [low, high] = s.games[s.day - 1].map(winner) // 1번은 4·5번 승자, 2번은 3·6번 승자
     s.games.push([{ home: a, away: high }, { home: b, away: low }])
@@ -163,10 +187,12 @@ const tell = (world: World, text: string, turning?: boolean, kind?: 'mine' | 'of
 export function respondAfl(world: World, join: boolean): CareerEvent[] {
   const s = world.afl
   if (!s || s.stage !== 'invite') return []
-  if (join) { s.stage = 'play'; world.eventWeek = `${world.year}:${world.offseasonWeek}`; return [tell(world, `${AFL_TEAMS[s.mine]}에서 애리조나 가을 리그에 참가합니다`, true, undefined, `${s.year} 애리조나 가을 리그 참가 (${AFL_TEAMS[s.mine]})`)] }
-  adjustTrust(world, 'front', AFL.declineTrust); remember(world, 'front', '애리조나 가을 리그 참가를 거절함')
+  const league = LEAGUES[leagueKey(s)], team = league.teams[s.mine]
+  if (join) { s.stage = 'play'; world.eventWeek = `${world.year}:${world.offseasonWeek}`; return [tell(world, `${team}에서 ${league.name}에 참가합니다`, true, undefined, `${s.year} ${league.name} 참가 (${team})`)] }
+  // 윈터리그는 구단이 보내는 것이 아니라 거절해도 벌점이 없다
+  if (!s.league) { adjustTrust(world, 'front', AFL.declineTrust); remember(world, 'front', '애리조나 가을 리그 참가를 거절함') }
   close(world)
-  return [tell(world, '애리조나 가을 리그 참가를 거절했습니다')]
+  return [tell(world, `${league.name} 참가를 거절했습니다`)]
 }
 
 /** 남은 경기를 모두 치르고 기록·인기도·다음 시즌 피로를 남긴다. */
@@ -174,14 +200,18 @@ export function concludeAfl(world: World): CareerEvent[] {
   const s = world.afl
   if (!s) return []
   while (!playAflDay(world).finished);
-  const champion = s.champion === s.mine
-  const rec: AflRecord = { year: s.year, team: s.mine, champion, star: goodStat(world, s.stat), stat: s.stat }
+  const champion = s.champion === s.mine, league = LEAGUES[leagueKey(s)], short = s.league ? league.name : 'AFL'
+  const rec: AflRecord = { year: s.year, team: s.mine, champion, star: goodStat(world, s.stat), stat: s.stat, ...(s.league && { league: s.league }) }
   ;(world.me.afl ??= []).push(rec)
   if (champion) addPopularity(world, AFL.popChampion)
-  world.aflTired = true
+  if (s.league) {
+    world.winterTired = true
+    const health = (world.me.health ??= {}) // 해가 바뀌면 날짜가 0부터라 다음 시즌의 날짜로 적는다
+    health.risk = [...(health.risk ?? []), { mult: WINTER.risk.mult, until: (world.year + 1) * 1000 + WINTER.risk.days }]
+  } else world.aflTired = true
   close(world)
-  addNews(world, `AFL 우승: ${AFL_TEAMS[s.champion!]}`, 'office') // 리그 소식은 MLB 탭에도
-  return [tell(world, champion ? 'AFL 우승!' : 'AFL 일정이 끝났습니다', champion, champion ? undefined : 'mine', champion ? `${s.year} AFL 우승` : '')]
+  addNews(world, `${short} 우승: ${league.teams[s.champion!]}`, 'office') // 리그 소식은 MLB 탭에도
+  return [tell(world, champion ? `${short} 우승!` : `${short} 일정이 끝났습니다`, champion, champion ? undefined : 'mine', champion ? `${s.year} ${short} 우승` : '')]
 }
 
 /** 올해 AFL 성적이 좋았으면 캠프 초청과 40인 보호에서 얹어 주는 점수 */

@@ -1,5 +1,6 @@
 import type { ParkGeometry } from './parks-geometry'
 import { createRng, hashSeed } from '../sim/rng'
+import type { LeagueKey } from '../career/fall-leagues'
 
 /**
  * 메이저 밖 대회의 구장: AFL(애리조나 스프링캠프 구장, 실외)과 국가대표 대회(돔과 열대 실외 구장).
@@ -22,6 +23,31 @@ export const AFL_PARKS: EventPark[] = [
   { name: '스코츠데일 스타디움', geometry: park(345, 386, 430, 380), indoor: false, temp: [18, 30] },
   { name: '서프라이즈 스타디움', geometry: park(350, 379, 400, 360), indoor: false, temp: [18, 30] },
 ]
+
+/** 도미니카 윈터리그 구장(팀 순서). 치수·해발은 유추(표준에 가깝게 둠) */
+const quisqueya: EventPark = { name: '에스타디오 키스케야 후안 마리찰', geometry: park(335, 383, 411, 15), indoor: false, temp: [23, 31] }
+const DOM_PARKS: EventPark[] = [
+  quisqueya,
+  { name: '에스타디오 시바오', geometry: park(325, 375, 400, 180), indoor: false, temp: [21, 31] },
+  { name: '에스타디오 프란시스코 미첼리', geometry: park(325, 370, 395, 15), indoor: false, temp: [23, 31] },
+  { name: '에스타디오 테텔로 바르가스', geometry: park(325, 375, 400, 10), indoor: false, temp: [23, 31] },
+  { name: '에스타디오 훌리안 하비에르', geometry: park(325, 370, 395, 110), indoor: false, temp: [21, 31] },
+  quisqueya,
+]
+
+/** 베네수엘라 윈터리그 구장(팀 순서). 치수는 유추, 해발은 도시 높이 */
+const VEN_PARKS: EventPark[] = [
+  { name: '에스타디오 루이스 아파리시오', geometry: park(330, 375, 400, 10), indoor: false, temp: [25, 34] },
+  { name: '에스타디오 안토니오 에레라 구티에레스', geometry: park(325, 375, 400, 560), indoor: false, temp: [20, 31] },
+  { name: '에스타디오 알폰소 카라스켈', geometry: park(325, 375, 400, 10), indoor: false, temp: [24, 31] },
+  { name: '에스타디오 모누멘탈 시몬 볼리바르', geometry: park(335, 385, 410, 900), indoor: false, temp: [19, 28] },
+  { name: '에스타디오 호세 베르나르도 페레스', geometry: park(330, 380, 405, 480), indoor: false, temp: [22, 32] },
+  { name: '에스타디오 누에바 에스파르타', geometry: park(325, 375, 400, 20), indoor: false, temp: [24, 31] },
+  { name: '에스타디오 우니베르시타리오', geometry: park(347, 382, 395, 900), indoor: false, temp: [19, 28] },
+  { name: '에스타디오 호세 페레스 콜메나레스', geometry: park(330, 375, 400, 450), indoor: false, temp: [21, 31] },
+]
+
+export const FALL_PARKS: Record<LeagueKey, EventPark[]> = { afl: AFL_PARKS, dom: DOM_PARKS, ven: VEN_PARKS }
 
 /** 국가대표 대회 구장. 치수는 공개 자료(공식·위키·Baseball-Reference)의 좌·좌중·중 거리와 담장 높이이고, 없는 값은 같은 계열 구장에서 유추했다(주석 '유추') */
 const V = {

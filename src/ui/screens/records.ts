@@ -29,7 +29,7 @@ export function renderRecords(ctx: Ctx): HTMLElement {
 
 function statsPane({ world }: Ctx): (HTMLElement | null)[] {
   const w = world!, me = w.players[w.me.playerId]
-  const { head: names, tips, season, career, post, titles, intl, afl } = recordTables(w) // 세이버매트릭스·WAR은 분석 화면(종합 성적)에서 본다
+  const { head: names, tips, season, career, post, titles, intl, afl, winter } = recordTables(w) // 세이버매트릭스·WAR은 분석 화면(종합 성적)에서 본다
   // 표마다 새 노드가 필요하다
   const head = () => names.map(n => h('abbr', { 'data-tip': tips[n], tabIndex: 0 }, n))
   return [
@@ -41,6 +41,8 @@ function statsPane({ world }: Ctx): (HTMLElement | null)[] {
     post.length ? table(['연도', '소속', '레벨', ...head()], post) : null,
     afl.length ? h('h3', {}, '애리조나 가을 리그') : null,
     afl.length ? table(['연도', '팀', '성적', ...head()], afl) : null,
+    winter.length ? h('h3', {}, '윈터리그') : null,
+    winter.length ? table(['연도', '리그', '팀', '성적', ...head()], winter) : null,
     intl.length ? h('h3', {}, '국제전') : null,
     intl.length ? table(['연도', '대회', '나라', '성적', ...head()], intl) : null,
     h('h3', {}, '통산'),

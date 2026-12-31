@@ -1,4 +1,5 @@
-import { aflDate, aflStandings, AFL_TEAMS, type AflGame } from '../career/afl'
+import { aflDate, aflStandings, type AflGame } from '../career/afl'
+import { LEAGUES, leagueKey } from '../career/fall-leagues'
 import { eventSide, inEvent } from '../career/event-day'
 import { myNation, type IntlGame, poolDays, twoStage, type IntlState } from '../career/intl/tournament'
 import { TOURNAMENT_KO } from '../career/intl/offseason'
@@ -18,7 +19,6 @@ const roundNames = (s: IntlState): string[] => {
   const days = (name: string) => Array<string>(poolDays(s)).fill(name)
   return [...days('조별 리그'), ...(twoStage(s) ? [...days('2라운드'), ...days('슈퍼라운드')] : [...(s.groups.length === 4 ? ['8강'] : []), '4강']), '결승']
 }
-const AFL_ROUND_KO = ['1라운드', '4강', '결승']
 
 /** 대표팀·AFL 선수단 표. 내 선수는 ★를 달고 맨 위에 두며, 상태 열은 부상자가 있을 때만 */
 export function rosterTable(rows: RosterLine[]): HTMLElement {
@@ -41,14 +41,15 @@ function mine<T>(g: { home: T; away: T; runs?: [number, number] } | undefined, m
 
 export function intlScheduleRows(world: World): ScheduleLine[] {
   const afl = world.afl
-  if (afl) return Array.from({ length: AFL.games + 3 }, (_, day) => {
+  const key = afl && leagueKey(afl), league = key && LEAGUES[key]
+  if (afl) return Array.from({ length: AFL.games + league!.rounds.length }, (_, day) => {
     const games = afl.games[day], g = games?.find(x => x.home === afl.mine || x.away === afl.mine)
     const r = mine(g, afl.mine), playoff = day >= AFL.games
     return {
-      date: aflDate(day), round: playoff ? AFL_ROUND_KO[day - AFL.games] : `${day + 1}차전`, home: r.home,
-      opponent: g ? AFL_TEAMS[r.home ? g.away : g.home] : null,
+      date: aflDate(day, key), round: playoff ? league!.rounds[day - AFL.games] : `${day + 1}차전`, home: r.home,
+      opponent: g ? league!.teams[r.home ? g.away : g.home] : null,
       // 대진이 나왔는데 내 팀이 없으면 1라운드 부전승이거나 탈락
-      result: r.result || (!g && games ? (day === AFL.games ? '부전승' : '진출 실패') : ''),
+      result: r.result || (!g && games ? (day === AFL.games && key === 'afl' ? '부전승' : '진출 실패') : ''),
       today: day === afl.day,
     }
   })
@@ -66,7 +67,7 @@ export function intlScheduleRows(world: World): ScheduleLine[] {
   })
 }
 
-export const aflTable = (world: World) => aflStandings(world.afl!).map(r => ({ ...r, name: AFL_TEAMS[r.team] }))
+export const aflTable = (world: World) => aflStandings(world.afl!).map(r => ({ ...r, name: LEAGUES[leagueKey(world.afl!)].teams[r.team] }))
 
 export function intlGroups(world: World, groups = world.intl!.groups, stage = 0): { nation: Nationality; w: number; l: number; diff: number }[][] {
   const s = world.intl!, days = poolDays(s), games = s.games.slice(stage * days, (stage + 1) * days).flat().filter(g => g.runs)
@@ -81,14 +82,14 @@ export function intlGroups(world: World, groups = world.intl!.groups, stage = 0)
 }
 
 const nationLabel = (n: Nationality) => h('span', {}, nationEmblem(n), NATIONALITY_KO[n])
-const aflLabel = (team: number) => h('span', {}, aflEmblem(team), AFL_TEAMS[team])
+const aflLabel = (world: World, team: number) => h('span', {}, aflEmblem(team, leagueKey(world.afl!)), LEAGUES[leagueKey(world.afl!)].teams[team])
 
 /** 대회 중에는 대표팀(AFL) 화면이 먼저다. clubView면 소속팀 쪽 탭을 보고 있다 */
 export const showEvent = (ctx: Ctx): boolean => inEvent(ctx.world!) && !ctx.ui.clubView
-export const eventName = (world: World): string => (world.afl ? 'AFL' : '대표팀')
+export const eventName = (world: World): string => (world.afl ? LEAGUES[leagueKey(world.afl)].short : '대표팀')
 
 export const eventTitle = (world: World) => world.afl
-  ? h('h3', {}, aflEmblem(world.afl.mine), `애리조나 가을 리그 · ${AFL_TEAMS[world.afl.mine]}`)
+  ? h('h3', {}, aflEmblem(world.afl.mine, leagueKey(world.afl)), `${LEAGUES[leagueKey(world.afl)].name} · ${LEAGUES[leagueKey(world.afl)].teams[world.afl.mine]}`)
   : h('h3', {}, nationEmblem(myNation(world)), `${TOURNAMENT_KO[world.intl!.kind]} · ${nationalTeamName(myNation(world))}`)
 
 /** 일정 화면의 대회 달력 */
@@ -99,20 +100,20 @@ export function intlCalendarDays(world: World): CalDay[] {
       month: Number(month), dom: Number(dom), label: r.today ? `${r.date} 오늘` : r.date, today: r.today, home: !!r.opponent && r.home,
       name: r.opponent ? `${r.home ? '' : '@'}${r.opponent}` : undefined, result: r.result, note: r.round,
       head: ['라운드', '상대', '장소', '결과'],
-      cells: [r.round, r.nation ? nationLabel(r.nation) : r.opponent ? aflLabel(AFL_TEAMS.indexOf(r.opponent)) : r.result ? '-' : '대진 미정', r.opponent ? (r.home ? '홈' : '원정') : '', r.result],
+      cells: [r.round, r.nation ? nationLabel(r.nation) : r.opponent ? aflLabel(world, LEAGUES[leagueKey(world.afl!)].teams.indexOf(r.opponent)) : r.result ? '-' : '대진 미정', r.opponent ? (r.home ? '홈' : '원정') : '', r.result],
     }
   })
 }
 
 function aflStandingsView(world: World): HTMLElement {
-  const s = world.afl!
-  const game = (g: AflGame) => h('span', {}, aflLabel(g.home), g.runs ? ` ${g.runs[0]} : ${g.runs[1]} ` : ' vs ', aflLabel(g.away))
-  const bracket = s.games.slice(AFL.games).flatMap((day, i) => day.map(g => [AFL_ROUND_KO[i], game(g)]))
+  const s = world.afl!, league = LEAGUES[leagueKey(s)]
+  const game = (g: AflGame) => h('span', {}, aflLabel(world, g.home), g.runs ? ` ${g.runs[0]} : ${g.runs[1]} ` : ' vs ', aflLabel(world, g.away))
+  const bracket = s.games.slice(AFL.games).flatMap((day, i) => day.map(g => [league.rounds[i], game(g)]))
   const rows = aflTable(world)
-  const t = table(['팀', '승', '패', '득실'], rows.map(r => [aflLabel(r.team), r.w, r.l, r.diff > 0 ? `+${r.diff}` : r.diff]))
+  const t = table(['팀', '승', '패', '득실'], rows.map(r => [aflLabel(world, r.team), r.w, r.l, r.diff > 0 ? `+${r.diff}` : r.diff]))
   t.querySelectorAll('tbody tr')[rows.findIndex(r => r.team === s.mine)]?.classList.add('mine')
-  return h('div', { className: 'cols' }, h('div', {}, h('h3', {}, '애리조나 가을 리그'), t), h('div', {}, h('h3', {}, '대진'),
-    bracket.length ? table(['라운드', '경기'], bracket) : h('p', {}, '정규 30경기가 끝나면 6팀 토너먼트 대진이 나옵니다.')))
+  return h('div', { className: 'cols' }, h('div', {}, h('h3', {}, league.name), t), h('div', {}, h('h3', {}, '대진'),
+    bracket.length ? table(['라운드', '경기'], bracket) : h('p', {}, `정규 ${AFL.games}경기가 끝나면 ${s.league ? '상위 4팀' : '6팀'} 토너먼트 대진이 나옵니다.`)))
 }
 
 export function intlStandingsView(world: World): HTMLElement {

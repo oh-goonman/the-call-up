@@ -1,3 +1,4 @@
+import type { LeagueKey } from '../career/fall-leagues'
 import { leagueById } from '../data/leagues'
 import { FLAG_CODE, type Nationality } from '../data/teams'
 import { h } from './dom'
@@ -21,8 +22,12 @@ export const TEAM_ACCENT: Record<string, string> = {
   ARI: '#30ced8', COL: '#c4ced4', LAD: '#a5acaf', SD: '#ffc425', SF: '#27251f',
 }
 
-/** AFL 여섯 팀의 색(AFL_TEAMS 순서): 데저트도그스 보라, 솔라삭스 주황, 하벨리나스 청록, 래프터스 짙은 청록, 스콜피언스 빨강, 사와로스 초록 */
-export const AFL_COLOR = ['#4b2e83', '#d2561d', '#00796b', '#00505a', '#a6192e', '#2e7d32']
+/** 가을·겨울 리그 팀의 색(팀 순서). 흰 글씨가 읽히는 짙은 색이다 */
+export const FALL_COLOR: Record<LeagueKey, string[]> = {
+  afl: ['#4b2e83', '#d2561d', '#00796b', '#00505a', '#a6192e', '#2e7d32'],
+  dom: ['#00338d', '#8a6d00', '#7a1530', '#166534', '#8b1e2d', '#b91c1c'],
+  ven: ['#c2410c', '#b91c1c', '#9a3412', '#1d3a8a', '#0f2a5f', '#0f766e', '#1e40af', '#92400e'],
+}
 
 export const NATION_COLOR: Record<Nationality, string> = {
   USA: '#0a3161', DOM: '#002d62', VEN: '#7a1530', CUB: '#002a8f', MEX: '#006341', PUR: '#b91c1c',
@@ -57,14 +62,16 @@ export function leagueAvatar(): HTMLElement {
   return img
 }
 
-/** AFL 팀도 같은 이미지 서버의 번호를 쓴다. 순서는 AFL_TEAMS와 같다. */
-const AFL_LOGO: [number, string, string][] = [
-  [454, 'GDD', '#b45309'], [555, 'MSS', '#9e1b32'], [490, 'PEJ', '#3f3f46'], [527, 'SRR', '#005c5c'], [544, 'SCO', '#ab0003'], [542, 'SUR', '#166534'],
-]
-export function aflEmblem(team: number): HTMLElement {
-  const [id, abbr, color] = AFL_LOGO[team]
+/** 가을·겨울 리그 팀도 같은 이미지 서버의 번호를 쓴다. 순서는 LEAGUES의 팀 순서와 같다. */
+const FALL_LOGO: Record<LeagueKey, [id: number, abbr: string, color: string, white?: true][]> = {
+  afl: [[454, 'GDD', '#b45309'], [555, 'MSS', '#9e1b32'], [490, 'PEJ', '#3f3f46'], [527, 'SRR', '#005c5c'], [544, 'SCO', '#ab0003'], [542, 'SUR', '#166534']],
+  dom: [[672, 'LIC', '#00338d'], [667, 'AGU', '#8a6d00'], [668, 'TOR', '#7a1530'], [669, 'EST', '#166534'], [670, 'GIG', '#8b1e2d'], [671, 'ESC', '#b91c1c']],
+  ven: [[692, 'ZUL', '#c2410c'], [693, 'LAR', '#b91c1c'], [694, 'ORI', '#9a3412', true], [695, 'CAR', '#1d3a8a'], [696, 'MAG', '#0f2a5f'], [697, 'MAR', '#0f766e'], [698, 'LAG', '#1e40af'], [699, 'ARA', '#92400e', true]],
+}
+export function aflEmblem(team: number, key: LeagueKey = 'afl'): HTMLElement {
+  const [id, abbr, color, white] = FALL_LOGO[key][team]
   const fallback = () => h('span', { className: 'emblem', style: `background: ${color}`, 'aria-hidden': 'true' }, abbr)
-  const img = h('img', { className: 'logo', src: `https://www.mlbstatic.com/team-logos/${id}.svg`, alt: '', referrerPolicy: 'no-referrer', onerror: () => img.replaceWith(fallback()) })
+  const img = h('img', { className: 'logo', ...(white && { style: `background: ${color}; border-radius: 50%` }), src: `https://www.mlbstatic.com/team-logos/${id}.svg`, alt: '', referrerPolicy: 'no-referrer', onerror: () => img.replaceWith(fallback()) })
   return img
 }
 

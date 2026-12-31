@@ -2,7 +2,7 @@
 import { NATIONALITY_KO, teamDisplayName, type Level, type Nationality } from '../data/teams'
 import { earnedRuns, type BoxPa, type BoxSpot, type GameResult } from '../sim/game'
 import { rate3 } from '../util'
-import { AFL_TEAMS } from './afl'
+import { LEAGUES, parseFallTeam } from './fall-leagues'
 import { statAt } from './perf'
 import { POSITION_KO } from './rules'
 import type { World } from './world'
@@ -20,14 +20,18 @@ export type BoxPitcher = {
   era: string; whip: string
 }
 export type GameBox = {
-  year: number; day: number; level: Level; teams: Record<BoxSide, string>; runs: Record<BoxSide, number>
+  year: number; day: number; date?: string; level: Level; teams: Record<BoxSide, string>; runs: Record<BoxSide, number>
   side: BoxSide; innings: number; tag?: string
   bat: Record<BoxSide, BoxBatter[]>; pit: Record<BoxSide, BoxPitcher[]>
 }
 
 /** 화면에 보이는 팀 이름. 올스타전은 리그, 대회는 나라·가을리그 팀 */
-export const gameTeamName = (id: string, level: Level, allStar = false): string =>
-  allStar ? (id === 'AL' ? '아메리칸리그' : '내셔널리그') : id.startsWith('intl-') ? NATIONALITY_KO[id.slice(5) as Nationality] : id.startsWith('afl-') ? AFL_TEAMS[+id.slice(4)] : teamDisplayName(id, level)
+export const gameTeamName = (id: string, level: Level, allStar = false): string => {
+  if (allStar) return id === 'AL' ? '아메리칸리그' : '내셔널리그'
+  if (id.startsWith('intl-')) return NATIONALITY_KO[id.slice(5) as Nationality]
+  const fall = parseFallTeam(id)
+  return fall ? LEAGUES[fall.key].teams[fall.team] : teamDisplayName(id, level)
+}
 
 const BASE_KO: Record<string, string> = { P: '투', C: '포', '1B': '1', '2B': '2', '3B': '3', SS: '유', LF: '좌', CF: '중', RF: '우' }
 /** 안타가 간 방향(구역 기준) */
@@ -59,13 +63,13 @@ const KIND_KO = { PH: '대타', PR: '대주자' } as const
 
 export type BoxGame = {
   day: number; level: Level; home: string; away: string   // home·away는 팀 id(올스타전은 리그)
-  side: BoxSide; allStar?: boolean; post?: boolean; part?: '중단' | '이어하기'
+  side: BoxSide; allStar?: boolean; post?: boolean; date?: string; part?: '중단' | '이어하기'
 }
 
 /** 치른 경기의 기록지를 남긴다. 시즌 성적은 이 경기를 더한 뒤에 부른다 */
 export function recordBox(world: World, r: GameResult, g: BoxGame): void {
   if (!r.box) return
-  const me = world.me.playerId, event = /^(intl|afl)-/.test(g.home)
+  const me = world.me.playerId, fall = parseFallTeam(g.home), event = !!fall || g.home.startsWith('intl-')
   const season = (id: string) => (!event && world.status[id] ? statAt(world, id, g.level) : undefined)
   const name = (id: string) => world.players[id]?.name ?? id
   const mine = (id: string) => (id === me ? { mine: true as const } : {})
@@ -87,9 +91,9 @@ export function recordBox(world: World, r: GameResult, g: BoxGame): void {
       era: s && s.outs ? (earnedRuns(s) * 27 / s.outs).toFixed(2) : '-', whip: s && s.outs ? ((s.bb + s.h) * 3 / s.outs).toFixed(2) : '-',
     }
   })
-  const tag = g.allStar ? '올스타전' : g.home.startsWith('intl-') ? '국제대회' : g.home.startsWith('afl-') ? '가을리그' : [g.post && '포스트시즌', g.part].filter(Boolean).join(' · ')
+  const tag = g.allStar ? '올스타전' : g.home.startsWith('intl-') ? '국제대회' : fall ? (fall.key === 'afl' ? '가을리그' : '윈터리그') : [g.post && '포스트시즌', g.part].filter(Boolean).join(' · ')
   const box: GameBox = {
-    year: world.year, day: g.day, level: g.level, side: g.side, innings: r.innings, ...(tag && { tag }),
+    year: world.year, day: g.day, ...(g.date && { date: g.date }), level: g.level, side: g.side, innings: r.innings, ...(tag && { tag }),
     teams: { away: gameTeamName(g.away, g.level, g.allStar), home: gameTeamName(g.home, g.level, g.allStar) },
     runs: { away: r.awayRuns, home: r.homeRuns },
     bat: { away: batters(r.box.away.bats), home: batters(r.box.home.bats) },

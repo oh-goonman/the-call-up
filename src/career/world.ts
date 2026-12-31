@@ -359,6 +359,7 @@ export type World = {
   eventWeek?: string                       // 대표팀·AFL에 참가한 비시즌 주("연도:주"). 그 주는 따로 훈련·캠프를 하지 않는다
   intlTired?: true                         // WBC에 참가해 다음 시즌을 피로가 쌓인 채 시작한다
   afl?: AflState; aflDone?: number; aflTired?: boolean // 애리조나 가을 리그
+  winterDone?: number; winterTired?: boolean            // 윈터리그(상태는 afl을 같이 쓴다)
 }
 
 const NEWS_LIMIT = 1500

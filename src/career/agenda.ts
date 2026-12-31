@@ -1,3 +1,4 @@
+import { LEAGUES, leagueKey } from './fall-leagues'
 import { intlHosts } from './intl/tournament'
 import { HOST_KO } from '../data/event-parks'
 import { rehabPlan } from './rehab-program'
@@ -212,9 +213,9 @@ function addTraining(world: World, a: Agenda): void {
 }
 
 function startInvite(world: World): Agenda {
-  const items: AgendaItem[] = [], name = world.afl ? 'AFL' : TOURNAMENT_KO[world.intl!.kind]
-  const ask = world.afl ? '애리조나 가을 리그에 참가할까요? 거절하면 프런트의 신뢰가 조금 내려갑니다.' : `대표팀에 발탁됐습니다. ${name}(개최국: ${intlHosts(world, world.intl!).map(h => HOST_KO[h]).join('·')})에 참가할까요? 참가하면 인기도가 오르고, 거절하면 내려갑니다.`
-  add(items, 'announce', ask, { from: 'front', title: `${name} 명단 발표`, ref: 'invite', roster: rosterLines(world, eventSide(world).ids) })
+  const items: AgendaItem[] = [], league = world.afl && LEAGUES[leagueKey(world.afl)], name = league ? league.name : TOURNAMENT_KO[world.intl!.kind]
+  const ask = world.afl?.league ? `${name}에 참가할까요? 성적이 좋으면 40인 보호와 개막 로스터 판단에 보탬이 되지만, 다음 시즌 초에 피로가 남고 다칠 위험이 오릅니다.` : world.afl ? '애리조나 가을 리그에 참가할까요? 거절하면 프런트의 신뢰가 조금 내려갑니다.' : `대표팀에 발탁됐습니다. ${name}(개최국: ${intlHosts(world, world.intl!).map(h => HOST_KO[h]).join('·')})에 참가할까요? 참가하면 인기도가 오르고, 거절하면 내려갑니다.`
+  add(items, 'announce', ask, { from: 'front', title: `${name} ${world.afl?.league ? '초청' : '명단 발표'}`, ref: 'invite', roster: rosterLines(world, eventSide(world).ids) })
   return morningOf(world, true, items)
 }
 
@@ -465,7 +466,7 @@ function withTold(world: World, before: ReadonlySet<NewsItem>, events: CareerEve
 export function dropEchoes(world: World, events: CareerEvent[]): CareerEvent[] {
   const asked: AgendaItem[] = []
   addPending(world, asked)
-  return events.filter(e => !(e.kind === 'offer' && asked.length) && !(invitePending(world) && /발탁|AFL 명단에 뽑/.test(e.text)))
+  return events.filter(e => !(e.kind === 'offer' && asked.length) && !(invitePending(world) && /발탁|AFL 명단에 뽑|윈터리그의 초청/.test(e.text)))
 }
 
 /** 하루를 진행한다. 일정 항목이 되지 않은 이벤트를 돌려주니 화면이 보여 준다. 캠프 주는 하루에 한 경기이고 wholeWeek면 남은 경기를 모두 치른다 */

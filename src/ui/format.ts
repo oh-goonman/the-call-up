@@ -16,6 +16,8 @@ import { opinionOf } from '../career/opinion'
 import { LEVEL_NAME_KO, LEVELS, teamDisplayName, TEAMS, NATIONALITY_KO, type Level, type Nationality } from '../data/teams'
 import { TOURNAMENT_KO } from '../career/intl/offseason'
 import { aflDate } from '../career/afl'
+import { intlDate } from '../career/intl/tournament'
+import { LEAGUES, leagueKey } from '../career/fall-leagues'
 import { inEvent, invitePending } from '../career/event-day'
 import { absDay, inningsText } from '../career/form'
 import { overall } from '../career/overall'
@@ -57,11 +59,10 @@ export function formatDate(dayIndex: number): string {
 
 /** 대회 중 제목. day는 보여 줄 대회 날짜(0부터, 기본은 오늘) */
 export function intlHeader(world: World, day = world.afl?.day ?? world.intl?.day ?? 0): string | null {
-  if (world.afl) return `${aflDate(day)} · AFL · ${day + 1}일차`
+  if (world.afl) return `${aflDate(day, leagueKey(world.afl))} · ${world.afl.league ? LEAGUES[world.afl.league].name : 'AFL'} · ${day + 1}일차`
   const s = world.intl
   if (!s) return null
-  const [month, first] = s.kind === 'premier12' ? [11, 10] : [3, 8]
-  return `${month}월 ${first + day}일 · ${TOURNAMENT_KO[s.kind]} · ${day + 1}일차`
+  return `${intlDate(s.kind, day)} · ${TOURNAMENT_KO[s.kind]} · ${day + 1}일차`
 }
 
 export const dayAction = (kind: MyAction['kind'], position?: FieldPosition, family?: PitchFamily): MyAction =>

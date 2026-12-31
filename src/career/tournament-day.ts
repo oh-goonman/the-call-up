@@ -23,6 +23,7 @@ function venueWeather(world: World, v: EventPark, day: number, key: string): Wea
 export function playTournamentDay<T>(world: World, rng: Rng, o: {
   games: Game<T>[]; mine: T; day: number; stat: StatLine
   rosters: (t: T) => string[]; teamId: (t: T) => string; allIds: string[]
+  date: string                                                // 기록지에 적는 대회 날짜
   call?: ManagerCall; mySide?: SideSnapshot
   boost?: number                                              // 큰경기형: 내 선수 능력치 가산
   rules?: { pitchMax: number; mercy: boolean }                // 대회 규칙(WBC)
@@ -68,7 +69,7 @@ export function playTournamentDay<T>(world: World, rng: Rng, o: {
     const won = g.home === o.mine ? result.homeRuns > result.awayRuns : result.awayRuns > result.homeRuns
     const spot = mySpot(world, mine, result, unavailable, won)
     o.onMyGame?.(spot, ran)
-    recordBox(world, result, { day: o.day, level: 'MLB', home: o.teamId(g.home), away: o.teamId(g.away), side: g.home === o.mine ? 'home' : 'away' })
+    recordBox(world, result, { day: o.day, date: o.date, level: 'MLB', home: o.teamId(g.home), away: o.teamId(g.away), side: g.home === o.mine ? 'home' : 'away' })
     myGame = {
       level: 'MLB', home: o.teamId(g.home), away: o.teamId(g.away), weather, ...(v && { venue: v.name }),
       ...outcomeOf(result, id), ...spot,

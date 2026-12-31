@@ -1,3 +1,4 @@
+import { parseFallTeam } from './fall-leagues'
 import { WEAR, wearOf } from './wear'
 import { LEVELS, type Level } from '../data/teams'
 import { penStreak } from './status'
@@ -252,7 +253,9 @@ export function buildSideFrom(world: World, ids: string[], teamId: string, day: 
   // 감독은 다 익힌 내 주 포지션을 숙련도로 깎아 보지 않는다(AI 선수는 100에서 시작한다)
   const glove = (p: Player, pos: FieldPosition) =>
     p.id === myId && p.position === pos && (p.posSkill?.[pos] ?? 0) >= GAME_SKILL_CAP ? p.bat.fielding : effectiveFielding(p, pos)
-  const must = use.start ? healthy.find(p => p.id === myId) : undefined
+  // 윈터리그 팀은 나를 뛰라고 부른 것이라, 지친 날이 아니면 선발에 넣는다
+  const invited = !!parseFallTeam(teamId) && !!world.afl?.league
+  const must = healthy.find(p => p.id === myId && (use.start || (invited && st(p).fatigue < REST_FATIGUE)))
   if (must && !pool.includes(must)) pool = [...pool, must]
 
   const mine = pool.find(p => p.id === myId && st(p).fatigue < REST_FATIGUE && !injured(p))

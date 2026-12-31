@@ -1,10 +1,10 @@
-import { AFL_TEAMS } from '../career/afl'
+import { LEAGUES, leagueKey } from '../career/fall-leagues'
 import { dayBrief } from '../career/career'
 import { eventGame, inEvent } from '../career/event-day'
 import type { World } from '../career/world'
 import { shownNumber } from '../career/numbers'
 import { h } from './dom'
-import { AFL_COLOR, NATION_COLOR, TEAM_ACCENT, TEAM_COLOR } from './emblem'
+import { FALL_COLOR, NATION_COLOR, TEAM_ACCENT, TEAM_COLOR } from './emblem'
 import { dayHeader, nationalTeam, saveSummary } from './format'
 import { posKo } from '../career/rules'
 
@@ -13,7 +13,7 @@ import { posKo } from '../career/rules'
 export const NO_TEAM_COLOR = '#0c2340'
 
 /** 대회 중이면 그 팀 색: AFL 팀, 국가대표(나라 색). 아니면 null */
-const eventColor = (world: World): string | null => world.afl?.stage === 'play' ? AFL_COLOR[world.afl.mine] : nationalTeam(world) ? NATION_COLOR[nationalTeam(world)!] : null
+const eventColor = (world: World): string | null => world.afl?.stage === 'play' ? FALL_COLOR[leagueKey(world.afl)][world.afl.mine] : nationalTeam(world) ? NATION_COLOR[nationalTeam(world)!] : null
 
 export const teamColor = (world: World | null): string =>
   !world || world.me.retired ? NO_TEAM_COLOR : eventColor(world) ?? (world.me.freeAgent ? NO_TEAM_COLOR : TEAM_COLOR[world.me.teamId])
@@ -25,7 +25,7 @@ export function sideNav(world: World, tabs: HTMLElement[]): HTMLElement {
   const me = world.players[world.me.playerId]
   const number = shownNumber(world, me.id)
   return h('nav', {},
-    h('div', { className: 'me' }, h('b', {}, `${number ?? '#'} ${me.name}`), h('span', {}, `${posKo(me.position)} · ${me.age}세`), h('span', {}, world.afl?.stage === 'play' ? AFL_TEAMS[world.afl.mine] : saveSummary(world).team)),
+    h('div', { className: 'me' }, h('b', {}, `${number ?? '#'} ${me.name}`), h('span', {}, `${posKo(me.position)} · ${me.age}세`), h('span', {}, world.afl?.stage === 'play' ? LEAGUES[leagueKey(world.afl)].teams[world.afl.mine] : saveSummary(world).team)),
     ...tabs)
 }
 

@@ -18,7 +18,9 @@ import { LEVELS, NATIONALITY_KO, teamDisplayName, TEAMS, type Level, type Nation
 import type { Player } from '../sim/types'
 import { noteFront, adjustTrust, remember } from '../npc/state'
 import type { Decisions } from './decisions'
-import { createAfl, selectAfl } from './afl'
+import { createAfl, createWinter, selectAfl } from './afl'
+import { LEAGUES } from './fall-leagues'
+import { winterInvite } from './winter'
 import { rosterLines } from './roster-lines'
 import { concludeIntl, TOURNAMENT_KO } from './intl/offseason'
 import { clubRefusal, dueTournament } from './intl/roster'
@@ -40,7 +42,7 @@ import { buildSideFrom, rotationOf } from './lineup'
 import { myPenRole } from './pen'
 import { moveOf } from './front-move'
 import { RULE5_RESERVE, CORE_SLOTS, EXTRA_SLOTS, HITTER_SLOTS, INFIELD, OUTFIELD, MIN_SALARY_K, MOVE_MIN_GAMES, IDLE_DEMOTE, PEN, PITCHER_COUNT, PROMOTE_MIN_GAMES, MLB_PROMOTE_MARGIN, AFL, INTL,
-  OFFSEASON, TRADE_OPEN_WEEK, TRADES_PER_CHECK, UNPLAYED_TRADE_P, SAME_YEAR_TRADE_P, TALK, youthBonus } from './rules'
+  OFFSEASON, TRADE_OPEN_WEEK, TRADES_PER_CHECK, UNPLAYED_TRADE_P, SAME_YEAR_TRADE_P, TALK, youthBonus, WINTER } from './rules'
 import { ruleNews, ruleOf } from './env'
 import { buildSchedule } from './schedule'
 import { campRoster, finishCampWeek, majorRival, openCamp } from './spring'
@@ -392,6 +394,7 @@ function startNextSeason(world: World): void {
   }
   // AFL·WBC를 뛴 몸은 누적 피로가 남는다
   if (world.aflTired) { const st = world.status[world.me.playerId]; addWear(st, AFL.fatigue); delete world.aflTired }
+  if (world.winterTired) { const st = world.status[world.me.playerId]; addWear(st, WINTER.fatigue); delete world.winterTired }
   if (world.intlTired) { const st = world.status[world.me.playerId]; addWear(st, INTL.wbcFatigue); delete world.intlTired }
   world.me.styleChanged = { s1: false, s2: false, s3: false }
   delete world.me.roleAsked; delete world.me.posAsked; delete world.me.offMet
@@ -442,10 +445,23 @@ function noteRule5(world: World, note: Note, events: CareerEvent[]): void {
 function aflNotice(world: World, events: CareerEvent[]): boolean {
   const picks = selectAfl(world), mine = picks[world.me.teamId]
   postByClub(world, 'AFL 차출 명단', Object.entries(picks).flatMap(([teamId, ids]) => ids.map(id => ({ id, teamId, text: playerLabel(world, id) }))))
-  if (!world.me.freeAgent && mine.includes(world.me.playerId)) { createAfl(world, picks); events.push({ kind: 'news', text: 'AFL 명단에 뽑혔습니다' }); return true }
+  // AFL에 뽑힌 해에는 윈터리그에 초청받지 않는다(거절해도)
+  if (!world.me.freeAgent && mine.includes(world.me.playerId)) { createAfl(world, picks); world.winterDone = world.year; events.push({ kind: 'news', text: 'AFL 명단에 뽑혔습니다' }); return true }
   world.aflDone = world.year
   events.push({ kind: 'news', text: 'AFL에 보낼 유망주를 발표했습니다', from: 'front', title: 'AFL 명단 발표', roster: rosterLines(world, mine) })
   return false
+}
+
+/** AFL에 뽑히지 않은 해의 윈터리그 초청. 40인 보호 전이라 성적이 그 판단에 들어간다. 초청받으면 true */
+function winterNotice(world: World, note: Note): boolean {
+  world.winterDone = world.year
+  const invite = winterInvite(world)
+  if (!invite) return false
+  const { name } = LEAGUES[invite.league]
+  if (invite.blocked) { note('news', withChecks(`구단이 ${name} 참가를 허락하지 않았습니다`, check('✕', invite.blocked)), 'front'); return false }
+  createWinter(world, invite.league)
+  note('news', `${name}의 초청을 받았습니다`)
+  return true
 }
 
 /** 이번 주에 열리는 국제 대회가 있으면 명단을 내고 처리한다. 내가 발탁되면 true */
@@ -477,6 +493,7 @@ function internationalNotice(world: World, note: Note, events: CareerEvent[]): b
 export function weekNotices(world: World, note: Note, events: CareerEvent[]): boolean {
   if (world.me.retired) return false
   if (world.offseasonWeek === 0 && world.aflDone !== world.year && aflNotice(world, events)) return true
+  if (world.offseasonWeek === 0 && world.winterDone !== world.year && winterNotice(world, note)) return true
   return internationalNotice(world, note, events)
 }
 

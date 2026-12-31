@@ -15,7 +15,7 @@ const other = (s: BoxSide): BoxSide => (s === 'home' ? 'away' : 'home')
 function label(g: GameBox): string {
   const mine = g.runs[g.side], theirs = g.runs[other(g.side)]
   const result = g.tag?.includes('중단') ? '중단' : mine > theirs ? '승' : mine < theirs ? '패' : '무'
-  return `${formatDate(g.day)} ${g.side === 'home' ? '홈' : '원정'} vs ${g.teams[other(g.side)]} ${mine}:${theirs} ${result}${g.tag ? ` · ${g.tag}` : ''}`
+  return `${g.date ?? formatDate(g.day)} ${g.side === 'home' ? '홈' : '원정'} vs ${g.teams[other(g.side)]} ${mine}:${theirs} ${result}${g.tag ? ` · ${g.tag}` : ''}`
 }
 
 const nameCell = (mine: true | undefined, name: string) => (mine ? h('b', {}, name) : h('span', {}, name))

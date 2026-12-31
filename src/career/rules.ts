@@ -375,6 +375,15 @@ export const AFL = {
   starAb: 40, starAvg: 0.3, starHr: 4, starOuts: 36, starRa9: 3,         // 올스타(Fall Stars) 기준
 }
 
+/** 윈터리그. 정규 경기 수는 AFL과 같다 */
+export const WINTER = {
+  mlbPa: 450, mlbOuts: 390,                 // 메이저에서 이만큼 뛰었으면 풀타임이라 초청하지 않는다
+  blockOuts: 450,                           // 올해 이만큼(150이닝) 던진 투수는 구단이 막는다
+  homeBonus: 8,                             // 리그의 나라 선수를 먼저 뽑는 가산점
+  roster: { P: 18, C: 3, '1B': 2, '2B': 2, '3B': 2, SS: 2, LF: 2, CF: 2, RF: 2 },
+  fatigue: 25, risk: { mult: 1.15, days: 30 }, // 다음 시즌의 누적 피로와 초반 부상 위험
+} as const
+
 export const INTL = {
   // 참가국. 내 국적이 없으면 마지막 자리에 넣는다
   nations: {

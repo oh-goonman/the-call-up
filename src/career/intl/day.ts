@@ -11,6 +11,7 @@ import { npcOf } from '../../npc/state'
 import { addNews, type MyAction, type World } from '../world'
 import { remember } from '../../npc/state'
 import { playAflDay } from '../afl'
+import { LEAGUES } from '../fall-leagues'
 import { concludeEvent, eventDay, eventOver, inEvent } from '../event-day'
 import { playIntlDay } from './tournament'
 
@@ -24,7 +25,7 @@ export async function stepIntlDay(world: World, action: MyAction, decisions: Dec
   const hadInjury = world.status[me.playerId].injury !== null
   if (!o.trained) applyAction(world, action)
   trainingHurt(world, action, eventDay(world))
-  const day = eventDay(world), label = world.afl ? 'AFL' : '대표팀', intl = !world.afl
+  const day = eventDay(world), label = world.afl ? (world.afl.league ? LEAGUES[world.afl.league].name : 'AFL') : '대표팀', intl = !world.afl
   const { myGame } = (world.afl ? playAflDay : playIntlDay)(world, { call: o.call ?? undefined, mySide: o.mySide ?? undefined })
   const inj = world.status[me.playerId].injury
   const report: DayReport = { dayIndex: world.dayIndex, games: myGame ? 1 : 0, postponed: 0, myGame, myInjury: !hadInjury && inj ? inj.spec : null, myRecovered: hadInjury && !inj }
