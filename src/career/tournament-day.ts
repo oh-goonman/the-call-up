@@ -2,7 +2,8 @@ import { simulateGame, type TeamGameSide } from '../sim/game'
 import { createRng, hashSeed, type Rng } from '../sim/rng'
 import { INDOOR, WIND_MAX, windOf, type Weather } from '../sim/weather'
 import type { EventPark } from '../data/event-parks'
-import { afterGame, appeared, boxOf, endOfDay, inGameHurt, mySpot, staffsOf, type MyGameReport } from './day'
+import { recordBox } from './box'
+import { afterGame, appeared, endOfDay, inGameHurt, mySpot, outcomeOf, type MyGameReport } from './day'
 import { applyManagerCall, buildSideFrom, restoreSide, type ManagerCall, type SideSnapshot } from './lineup'
 import { onRecovery } from './medical'
 import { conditionDelta } from './status'
@@ -51,7 +52,7 @@ export function playTournamentDay<T>(world: World, rng: Rng, o: {
     }
     const v = o.venue?.(g), weather = v ? venueWeather(world, v, o.day, String(g.home)) : INDOOR
     const result = simulateGame({ home, away, weather, ...(v && { park: v.geometry }), postseason: false, condition, ...o.rules, boost: o.boost ? { id, amount: o.boost } : undefined,
-      hurt: inGameHurt(world, o.day, rng.getState()) }, rng)
+      hurt: inGameHurt(world, o.day, rng.getState()), ...((g.home === o.mine || g.away === o.mine) && { box: true }) }, rng)
     g.runs = [result.homeRuns, result.awayRuns]
     afterGame(world, result, new Set([home.startingPitcher.id, away.startingPitcher.id]), o.day, rng)
     for (const x of appeared(result)) played.add(x)
@@ -67,9 +68,10 @@ export function playTournamentDay<T>(world: World, rng: Rng, o: {
     const won = g.home === o.mine ? result.homeRuns > result.awayRuns : result.awayRuns > result.homeRuns
     const spot = mySpot(world, mine, result, unavailable, won)
     o.onMyGame?.(spot, ran)
+    recordBox(world, result, { day: o.day, level: 'MLB', home: o.teamId(g.home), away: o.teamId(g.away), side: g.home === o.mine ? 'home' : 'away' })
     myGame = {
       level: 'MLB', home: o.teamId(g.home), away: o.teamId(g.away), weather, ...(v && { venue: v.name }),
-      ...boxOf(result, id, staffsOf(world, result, home, away)), ...spot,
+      ...outcomeOf(result, id), ...spot,
     }
   }
   if (endOfDay(world, played, o.allIds).myRecovered) onRecovery(world)

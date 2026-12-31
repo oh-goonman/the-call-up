@@ -56,7 +56,13 @@ export type GameInput = {
   engine?: 'pa' | 'pitch'   // 타석 계산 방식. 없으면 투구 단위. 'pa'(타석 단위)는 보정 기준과 시험용으로만 남겨 둔 옛 방식이다
   park?: ParkGeometry       // 물리 엔진의 홈 구장 윤곽(없으면 표준형)
   pitchLogFor?: string      // 이 선수가 타석이나 마운드에 있는 동안의 투구 기록을 남긴다
+  box?: boolean             // 양 팀 기록지(타순 자리·교체·타석 결과·등판 순서)를 남긴다. 난수를 쓰지 않아 경기는 같다
 }
+/** 타순에 선 선수. slot은 0~8, kind는 교체로 들어온 방식(PH 대타, PR 대주자, D 수비·부상 교체) */
+export type BoxSpot = { id: string; slot: number; pos: Exclude<Position, 'P'>; kind?: 'PH' | 'PR' | 'D' }
+/** 타석 하나의 결과. at은 타구를 맡은 야수, z는 타구 구역 */
+export type BoxPa = { inning: number; id: string; o: PaOutcome; bt?: BattedBallType; z?: Zone; at?: FieldPosition | 'P'; fx?: 'SF' | 'DP' | 'SH' | 'BN' }
+export type BoxLog = { pas: BoxPa[] } & Record<'away' | 'home', { bats: BoxSpot[]; pitchers: string[] }>
 export type BattingLine = {
   pa: number; ab: number; h: number; d: number; t: number; hr: number; r: number; rbi: number
   bb: number; hbp: number; k: number; sb: number; cs: number; sh: number; sf: number; ph: number
@@ -91,6 +97,7 @@ export type GameResult = {
   winnerId: string | null; loserId: string | null
   pitchLog?: PitchLogEntry[]   // 투구 단위 엔진에서 pitchLogFor 선수가 관련된 타석의 투구들
   paLog?: PaLogEntry[]         // 같은 선수가 관련된 타석의 결과와 기대 결과
+  box?: BoxLog
 }
 /** 타석 기록 한 줄: 결과와, 인플레이면 그 타구의 기대 결과 [홈런, 1루타, 2루타, 3루타] 확률. risp는 득점권, on은 주자 수, rbi는 그 타석의 타점 */
 /** bs: 주자 배치(1루 1, 2루 2, 3루 4), df: 타석 때 공격 팀 기준 점수 차, sl: 타순, en: 출전 방식(S 선발, PH 대타, R 교체로 들어온 뒤), ps: 타자의 수비 위치, sp: 투수가 선발인가 */
@@ -175,6 +182,7 @@ type Side = {
   pendDef?: string[] // 수비가 안 되는데 대타·대주자로 들어온 선수: 다음 수비 이닝에 수비 되는 선수로 바꾼다
   mustPull?: boolean // 다친 투수: 다음 타자 전에 바꾼다
   rotated?: boolean // 올스타: 벤치를 이미 내보냈다
+  spots?: BoxSpot[] // 기록지를 남길 때만
   plan: GamePlan
   order: Player[]
   positions: Exclude<Position, 'P'>[]
@@ -213,7 +221,7 @@ const s2Mod = (p: Player, key: 'steal' | 'tactic' | 'advance' | 'dp') => BATTER_
 const adv = (base: number, runner: Player, extra = 1) => clamp((base + (runner.bat.speed - 50) * 0.004) * s2Mod(runner, 'advance') * extra, 0, 0.98)
 const defenseRun = (p: Player) => DEFENSE_RUN[p.batStyles.s5 ?? 'balanced']
 
-type PaOutcome = ReturnType<typeof resolvePa>['outcome'] | 'E'
+export type PaOutcome = ReturnType<typeof resolvePa>['outcome'] | 'E'
 /** 한 타석의 결과와 그 타석에서 쓰는 값들 */
 type PaCtx = {
   batter: Player; line: BattingLine; pline: PitchingLine; res: ReturnType<typeof resolvePa>; hitAndRun: boolean
@@ -269,6 +277,7 @@ class GameSim {
   starterScale: number
   h!: Half
   pitchLog: PitchLogEntry[] = []; paLog: PaLogEntry[] = []; paCount = 0
+  boxPas: BoxPa[] = []
   get pitchMode(): boolean { return this.input.engine !== 'pa' }
 
   constructor(private input: GameInput, private rng: Rng) {
@@ -299,7 +308,17 @@ class GameSim {
       plan: s.plan, order: s.lineup.map(x => c(x.player)), positions: s.lineup.map(x => x.position),
       bench: s.bench.map(c), bullpen: s.bullpen.map(c), pitcher: starter, isStarter: true,
       pitcherPitches: 0, pitcherRuns: 0, runs: 0, used: [{ p: starter, lead: 0, runners: 0, leftAhead: false }],
+      ...(this.input.box && { spots: s.lineup.map((x, slot) => ({ id: x.player.id, slot, pos: x.position })) }),
     }
+  }
+
+  /** 타순 자리에 다른 선수를 세운다 */
+  put(s: Side, slot: number, p: Player, kind: NonNullable<BoxSpot['kind']>): void {
+    s.order[slot] = p
+    s.spots?.push({ id: p.id, slot, pos: s.positions[slot], kind })
+  }
+  boxPa(batter: Player, pa: Omit<BoxPa, 'inning' | 'id'>): void {
+    if (this.input.box) this.boxPas.push({ inning: this.inning, id: batter.id, ...pa })
   }
 
   // 이어하기의 승패투수는 이번에 안 나왔을 수 있다. 그때는 줄을 만들지 않고 winnerId·loserId로만 알린다(줄이 있으면 출전이다)
@@ -535,7 +554,7 @@ class GameSim {
     const bi = bases.findIndex(r => r?.id === batter.id)
     if (!input.hurt(batter, false, 0, inning, bi >= 0, ev)) return
     this.hurtIds.push(batter.id)
-    b.order[idx] = sub; b.bench = b.bench.filter(p => p !== sub)
+    this.put(b, idx, sub, bi >= 0 ? 'PR' : 'D'); b.bench = b.bench.filter(p => p !== sub)
     this.bl(sub) // 타석이 없어도 출전 기록에 잡히게
     if (bi >= 0) this.takeBase(bi, sub)
   }
@@ -571,7 +590,7 @@ class GameSim {
         const open = b.order.map((x, i) => (starters.has(x) ? i : -1)).filter(i => i >= 0)
         const at = open.find(i => b.positions[i] === p.position) ?? open.find(i => canPlayAt(p, b.positions[i])) ?? open[0]
         if (at === undefined) break
-        b.order[at] = p
+        this.put(b, at, p, 'D')
         this.bl(p)
       }
       b.bench = []
@@ -602,7 +621,7 @@ class GameSim {
         const slot = f.order.findIndex(p => p.id === id)
         if (slot < 0) continue
         const pos = f.positions[slot], inP = f.bench.filter(p => canPlayAt(p, pos)).sort((x, y) => effectiveFielding(y, pos) - effectiveFielding(x, pos))[0]
-        if (inP) { f.order[slot] = inP; f.bench = f.bench.filter(p => p !== inP); this.bl(inP) }
+        if (inP) { this.put(f, slot, inP, 'D'); f.bench = f.bench.filter(p => p !== inP); this.bl(inP) }
       }
       f.pendDef = []
     }
@@ -622,7 +641,7 @@ class GameSim {
         if (near.length) { ph = pick(this.rng, near); b.benchPh = true }
       }
       if (ph) {
-        b.order[idx] = ph; this.bl(ph).ph++; b.bench = b.bench.filter(p => p !== ph)
+        this.put(b, idx, ph, 'PH'); this.bl(ph).ph++; b.bench = b.bench.filter(p => p !== ph)
         if (!canPlayAt(ph, pos)) (b.pendDef ??= []).push(ph.id)
       }
       for (const bi of [1, 2]) {
@@ -633,7 +652,7 @@ class GameSim {
         const slot = b.order.indexOf(runner)
         if (slot >= 0 && !canPlayAt(pr, b.positions[slot]) && !(mayNoGlove && b.bench.some(x => x !== pr && canPlayAt(x, b.positions[slot])))) continue
         this.takeBase(bi, pr)
-        if (slot >= 0) { b.order[slot] = pr; if (!canPlayAt(pr, b.positions[slot])) (b.pendDef ??= []).push(pr.id) }
+        if (slot >= 0) { this.put(b, slot, pr, 'PR'); if (!canPlayAt(pr, b.positions[slot])) (b.pendDef ??= []).push(pr.id) }
         b.bench = b.bench.filter(p => p !== pr)
         this.bl(pr)
       }
@@ -643,7 +662,7 @@ class GameSim {
       for (const sub of f.plan.pinch.defenseSubs) {
         if (f.plan.hold?.includes(sub.outId)) continue
         const slot = f.order.findIndex(p => p.id === sub.outId), inP = f.bench.find(p => p.id === sub.inId)
-        if (slot >= 0 && inP && canPlayAt(inP, f.positions[slot])) { f.order[slot] = inP; f.bench = f.bench.filter(p => p !== inP); this.bl(inP) }
+        if (slot >= 0 && inP && canPlayAt(inP, f.positions[slot])) { this.put(f, slot, inP, 'D'); f.bench = f.bench.filter(p => p !== inP); this.bl(inP) }
       }
     }
   }
@@ -664,7 +683,7 @@ class GameSim {
         const near = hitters.filter(p => avgBat(p) >= avgBat(cur) - PINCH_MARGIN)
         if (near.length) { ph = pick(this.rng, near); b.benchPh = true }
       }
-      if (ph) { b.order[idx] = ph; this.bl(ph).ph++; b.bench = b.bench.filter(p => p !== ph) }
+      if (ph) { this.put(b, idx, ph, 'PH'); this.bl(ph).ph++; b.bench = b.bench.filter(p => p !== ph) }
       // 대주자
       for (const bi of [1, 2]) {
         const runner = bases[bi]
@@ -673,7 +692,7 @@ class GameSim {
         if (!pr) continue
         this.takeBase(bi, pr)
         const slot = b.order.indexOf(runner)
-        if (slot >= 0) b.order[slot] = pr
+        if (slot >= 0) this.put(b, slot, pr, 'PR')
         b.bench = b.bench.filter(p => p !== pr)
         this.bl(pr) // 타석이 없어도 출전 기록(경기 수·피로)에 잡히게
       }
@@ -684,7 +703,7 @@ class GameSim {
         if (f.plan.hold?.includes(sub.outId)) continue
         const slot = f.order.findIndex(p => p.id === sub.outId)
         const inP = f.bench.find(p => p.id === sub.inId)
-        if (slot >= 0 && inP && canPlayAt(inP, f.positions[slot])) { f.order[slot] = inP; f.bench = f.bench.filter(p => p !== inP); this.bl(inP) }
+        if (slot >= 0 && inP && canPlayAt(inP, f.positions[slot])) { this.put(f, slot, inP, 'D'); f.bench = f.bench.filter(p => p !== inP); this.bl(inP) }
       }
     }
   }
@@ -722,6 +741,7 @@ class GameSim {
     const line = this.bl(batter), pline = this.pl(f.pitcher)
     // 내 선수가 관련된 고의4구도 타석 기록에 남긴다(투구 기록은 없다)
     if (this.loggingPa(batter)) { this.paCount++; this.paLog.push({ ...this.paState(batter, idx), o: 'BB', rbi: 0 }) }
+    this.boxPa(batter, { o: 'BB' })
     line.pa++; line.bb++; bump(line, 'ibb'); pline.bf++; pline.bb++
     if (this.pitchMode) { pline.pitches += 4; f.pitcherPitches += 4 } // 볼 네 개
     bases[0] = batter
@@ -799,6 +819,7 @@ class GameSim {
       line.ab++; bases[0] = null; this.recordOut(2); kind = 'dp'
       this.fld(f.pitcher, 'P').a++; if (ss) { const l = this.fld(ss, 'SS'); l.po++; l.a++ } if (first) this.fld(first, '1B').po++
     }
+    this.boxPa(batter, { o: 'OUT', at: 'P', fx: kind === 'sac' ? 'SH' : kind === 'dp' ? 'DP' : 'BN' })
     this.injuries(batter, idx, pitches)
     this.batIdx.set(b, (idx + 1) % 9)
     return kind
@@ -1071,6 +1092,8 @@ class GameSim {
       this.paLog.push({ bs, df, sl: idx + 1, en: entry, ps: b.positions[idx], sp: f.used[0]?.p.id === f.pitcher.id, batterId: batter.id, pitcherId: f.pitcher.id, o: outcome === 'E' ? 'OUT' : outcome, ...(res.bbType && { bt: res.bbType }), ...(res.quality && { q: res.quality }), ...(res.zone && { z: res.zone, dr: res.dir }), ...(x && { x }), risp, on: onBase, rbi: line.rbi - rbi0,
         ...(outcome === 'E' ? { fx: 'E' as const } : line.sf > sf0 ? { fx: 'SF' as const } : (line.gidp ?? 0) > gdp0 ? { fx: 'DP' as const } : {}), ...(at && res.bbType && outcome !== 'HR' && { fp: at }), ...(res.ball && { bl: (res.ball.drift ? [res.ball.ev, res.ball.la, res.ball.sa, res.ball.dist ?? 0, res.ball.drift] : [res.ball.ev, res.ball.la, res.ball.sa, res.ball.dist ?? 0]) as [number, number, number, number, number?] }) })
     }
+    const fx = line.sf > sf0 ? 'SF' as const : (line.gidp ?? 0) > gdp0 ? 'DP' as const : undefined
+    this.boxPa(batter, { o: outcome, ...(res.bbType && { bt: res.bbType }), ...(res.zone && { z: res.zone }), ...(at && { at }), ...(fx && { fx }) })
     pline.dfs = (pline.dfs ?? 0) + paCtx.defenseFielding - 50
     if (res.bbType && res.quality) { // 맞은 타구(물리)로 본 기대 wOBA와 실제 wOBA(실책은 아웃과 같다). 선수 평가에서 운을 가려낼 때 쓴다
       const xv = xwoba(xe!), av = WOBA[outcome] ?? 0
@@ -1127,6 +1150,11 @@ class GameSim {
     if (s.used.length > 1 && last.p.id !== won && l.outs > 0 && x.lead > 0 && ((x.lead <= 3 && l.outs >= 3) || x.lead <= x.runners + 2 || l.outs >= 9)) l.sv = 1
   }
 
+  box(): BoxLog {
+    const of = (s: Side) => ({ bats: s.spots!, pitchers: s.used.map(x => x.p.id).filter(id => id in this.pitching) })
+    return { pas: this.boxPas, away: of(this.away), home: of(this.home) }
+  }
+
   run(): GameResult {
     const { home, away, reg, input } = this
     while (!this.gameOver) {
@@ -1146,7 +1174,7 @@ class GameSim {
     }
     const halted = this.halted
     return { homeRuns: home.runs, awayRuns: away.runs, innings: this.inning, batting: this.batting, pitching: this.pitching, fieldingChances: this.fieldingChances, fielding: this.fielding,
-      great: this.great, walkOff: this.walkOffKind, ...(halted && { halted }), ...(this.hurtIds.length && { hurt: this.hurtIds }), ...(this.pitchLog.length && { pitchLog: this.pitchLog }), ...(this.paLog.length && { paLog: this.paLog }), winnerId: this.winner, loserId: this.loser }
+      great: this.great, walkOff: this.walkOffKind, ...(halted && { halted }), ...(this.hurtIds.length && { hurt: this.hurtIds }), ...(this.pitchLog.length && { pitchLog: this.pitchLog }), ...(this.paLog.length && { paLog: this.paLog }), ...(input.box && { box: this.box() }), winnerId: this.winner, loserId: this.loser }
   }
 }
 

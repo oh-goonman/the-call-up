@@ -391,6 +391,21 @@
       .leaders { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); gap: 0 24px; align-items: start }
       .leaders table { width: 100% }
       tr.mine td { background: var(--blue-50); font-weight: 600 }
+      /* 팀 기록지: 옆으로 밀어도 이름 칸은 남는다 */
+      main.team .scroll { max-height: none }
+      table.box th:not(:first-child), table.box td:not(:first-child) { text-align: center; padding-left: 6px; padding-right: 6px }
+      table.box :is(th, td):first-child { position: sticky; left: 0; background: #fff }
+      table.box th:first-child { z-index: 2 }
+      table.box .split { border-left: 2px solid var(--gray-200) }
+      table.box tbody tr:last-child td { font-weight: 700; border-top: 2px solid var(--gray-200) }
+      table.box .who { display: inline-flex; align-items: center; gap: 6px }
+      table.box .who i { width: 1.2em; text-align: center; font-style: normal; font-size: 12px; color: var(--gray-600) }
+      table.box .who i.sub { color: var(--green-ink); font-weight: 800; font-size: 14px }
+      table.box .who small { color: var(--gray-600) }
+      table.box .who em { min-width: 22px; border-radius: 11px; font-style: normal; font-size: 12px; font-weight: 700; line-height: 22px; text-align: center; color: #fff; background: #6b7280 }
+      table.box .who em.win { background: var(--red-ink) }
+      table.box .who em.loss { background: #1f5fbf }
+      table.box .who em.save { background: var(--green-ink) }
       main.create table { width: auto; min-width: 18rem }
       .tip { position: fixed; z-index: 20; max-width: min(260px, calc(100vw - 16px)); padding: 6px 10px; border-radius: 3px; background: var(--gray-1000); color: #fff; font-size: 14px; line-height: 20px; box-shadow: 0 6px 20px rgb(20 26 36 / .24); pointer-events: none }
       .tip[hidden] { display: none }

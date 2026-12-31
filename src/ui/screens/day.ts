@@ -46,6 +46,7 @@ import { currentMonth, postRows, scheduleMonths, scheduleRows } from '../schedul
 import { keysOf } from '../../util'
 import { MAX_NUMBER, numberOwners, RETIRED_NUMBERS } from '../../career/numbers'
 import { FIELD_POSITIONS as FIELD } from '../../career/generate'
+import { gameTeamName } from '../../career/box'
 
 const KINDS = keysOf(ACTION_KO)
 const TRAIN: MyAction['kind'][] = ['batting', 'fielding', 'conditioning', 'pitching', 'allround', 'rest']
@@ -64,7 +65,7 @@ function gameNote(g: MyGameReport): string {
 function lastResult(r: DayReport | null | undefined, date: string | undefined, n: number, mine: string[]): HTMLElement | null {
   const g = n ? r?.myGame2 : r?.myGame
   if (!r || !g) return null
-  const name = (id: string) => (g.allStar ? (id === 'AL' ? '아메리칸리그' : '내셔널리그') : id.startsWith('intl-') ? NATIONALITY_KO[id.slice(5) as Nationality] : id.startsWith('afl-') ? AFL_TEAMS[+id.slice(4)] : teamDisplayName(id, g.level))
+  const name = (id: string) => gameTeamName(id, g.level, !!g.allStar)
   date ??= formatDate(r.dayIndex)
   if (g.postponed) return h('p', { className: 'event' }, `${date}: 우천으로 경기가 연기됐습니다.`)
   const home = g.allStar ? g.allStar === 'home' : mine.includes(g.home), diff = (g.homeRuns - g.awayRuns) * (home ? 1 : -1)
@@ -75,18 +76,7 @@ function lastResult(r: DayReport | null | undefined, date: string | undefined, n
   return h('div', { className: 'event result' },
     h('p', { className: 'note' }, outcome, `${date}${gameNote(g)}${g.venue ? ` · ${g.venue}` : ''}`),
     side(g.away, g.awayRuns), side(g.home, g.homeRuns),
-    h('p', {}, line),
-    g.staffs ? pitcherLines(g.staffs, [name(g.away), name(g.home)]) : null)
-}
-
-/** 양 팀 투수 기록(접어 둔다). 던진 순서이고 내 선수는 굵게 */
-function pitcherLines(staffs: NonNullable<NonNullable<DayReport['myGame']>['staffs']>, names: string[]): HTMLElement {
-  return h('details', {}, h('summary', {}, '투수 기록'),
-    ...(['away', 'home'] as const).flatMap((k, i) => [h('p', { className: 'note' }, `${names[i]} · ${staffs[k].length}명`),
-      ...staffs[k].map(({ name, line: l, mine }) => {
-        const mark = l.w ? '승' : l.l ? '패' : l.sv ? '세' : l.hld ? '홀' : ''
-        return h('p', {}, mine ? h('b', {}, name) : name, `${mark ? ` (${mark})` : ''} ${formatPitchLine(l)} · ${l.pitches}구`)
-      })]))
+    h('p', {}, line))
 }
 
 

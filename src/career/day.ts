@@ -31,6 +31,7 @@ import { bigGameBoost } from './big-game'
 import { minorGames, recordMinor, snapshotHalf, type MinorSeries } from './minor-post'
 import { findMakeupDay, stopInning, travelHours, weatherFor, type ScheduledGame } from './schedule'
 import { enterLevel } from './level-stats'
+import { recordBox } from './box'
 import { lineOf, rehabDown, startRehab, tickRehab } from './rehab'
 import { accrueDay } from './roster'
 import { streakOf, updateForm } from './streak'
@@ -47,18 +48,8 @@ export type MyGameReport = {
   scheduled?: number; halted?: GameResult['halted']       // 정규 이닝, 비로 멈췄는지
   venue?: string          // 대회(AFL·국가대표) 구장 이름
   bat: BattingLine | null; pitch: PitchingLine | null
-  staffs?: Staffs       // 양 팀에서 던진 투수의 기록(던진 순서)
 } & MySpot
-type Staffs = Record<'away' | 'home', { name: string; line: PitchingLine; mine?: true }[]>
 
-/** 경기에서 던진 투수를 팀별로 나눈다. 이름은 대회 임시 선수가 지워져도 남게 함께 담는다 */
-export function staffsOf(world: World, result: GameResult, home: TeamGameSide, away: TeamGameSide): Staffs {
-  const of = (side: TeamGameSide) => {
-    const ids = new Set([side.startingPitcher, ...side.bullpen, ...side.bench, ...side.lineup.map(x => x.player)].map(p => p.id))
-    return Object.entries(result.pitching).filter(([id]) => ids.has(id)).map(([id, line]) => ({ name: world.players[id]?.name ?? id, line, ...(id === world.me.playerId && { mine: true as const }) }))
-  }
-  return { away: of(away), home: of(home) }
-}
 /** 내 선수의 선발 여부, 타순(1~9), 투수 보직, 경기 전 부상·IL 여부 */
 type MySpot = { started: boolean; slot: number | null; why?: string; pos?: FieldPosition | 'DH'; role: 'SP' | 'RP' | null; unavailable: boolean; vs?: 'L' | 'R'; best?: true; rest?: true }   // vs: 상대 선발 투수의 손, best: 이긴 경기의 팀 내 수훈 선수
 export type DayReport = { dayIndex: number; games: number; postponed: number; myGame: MyGameReport | null; myGame2?: MyGameReport; myInjury: InjurySpec | null; myRecovered: boolean
@@ -194,7 +185,7 @@ export const gameWatch: { fn?: (result: GameResult, home: TeamGameSide, away: Te
 const boostOf = (world: World, g: ScheduledGame, postseason: boolean) => { const amount = bigGameBoost(world, g, postseason); return amount ? { id: world.me.playerId, amount } : undefined }
 
 /** 경기 한 번을 시뮬레이션하고 기록·피로·부상을 반영한다. 우천 판정은 호출한 쪽이 한다. */
-export function playScheduledGame(world: World, g: ScheduledGame, day: number, o: { makeup: boolean; postseason: boolean; call?: ManagerCall; mySide?: SideSnapshot; planned?: SideSnapshot; innings?: number; stopAfter?: number }): { result: GameResult; weather: Weather; mine: MySpot; staffs?: Staffs } | null {
+export function playScheduledGame(world: World, g: ScheduledGame, day: number, o: { makeup: boolean; postseason: boolean; call?: ManagerCall; mySide?: SideSnapshot; planned?: SideSnapshot; innings?: number; stopAfter?: number }): { result: GameResult; weather: Weather; mine: MySpot } | null {
   if (!enoughPlayers(world, g.home, g.level) || !enoughPlayers(world, g.away, g.level)) return null
   const rng = worldRng(world)
   const side = (teamId: string): TeamGameSide => {
@@ -235,7 +226,7 @@ export function playScheduledGame(world: World, g: ScheduledGame, day: number, o
   const result = simulateGame({ home, away, weather, postseason: o.postseason, condition, streak, pressure, fresh, consec, unrested, ...(!o.postseason && { idle }), starterScale: g.level === 'MLB' ? undefined : MINOR_STARTER,
     running: g.level === 'MLB' ? undefined : { speed: LEVEL_MEAN[g.level] }, env: envFor(world.seed, world.year, g.level, g.home), ...physicsFor(g.level, g.home), innings: g.resume?.innings ?? o.innings,
     stopAfter: o.stopAfter, resume: g.resume, boost: boostOf(world, g, o.postseason), hurt: inGameHurt(world, day, rng.getState()),
-    pitchLogFor: world.me.playerId }, rng)
+    pitchLogFor: world.me.playerId, ...(isMine(world, g) && { box: true }) }, rng)
   gameWatch.fn?.(result, home, away, g)
   recordPitches(world, result.pitchLog); recordPa(world, result.paLog, g.level)
   if (!o.postseason) recordScout(world, result, { home: g.home, away: g.away, level: g.level, weather }) // 분석 화면은 정규시즌 성적과 맞춘다
@@ -258,6 +249,8 @@ export function playScheduledGame(world: World, g: ScheduledGame, day: number, o
     }
     if (!world.status[world.me.playerId].rehab) addSplit(world, (world.me.splits ??= []), g.level, result, starters, before?.has(world.me.playerId))
   }
+  if (isMine(world, g)) recordBox(world, result, { day, level: g.level, home: g.home, away: g.away, side: g.home === world.me.teamId ? 'home' : 'away', post: o.postseason,
+    ...(g.resume ? { part: '이어하기' as const } : result.halted === 'suspended' && { part: '중단' as const }) })
   if (!o.postseason && result.halted !== 'suspended') {
     const hk = clubKey(g.home, g.level), ak = clubKey(g.away, g.level)
     const hs = world.standings[hk], as = world.standings[ak]
@@ -277,7 +270,7 @@ export function playScheduledGame(world: World, g: ScheduledGame, day: number, o
   // 선발로 선 자리는 뛰면서 익는다. 이어하기 경기는 이미 센 것이라 뺀다
   if (mine.pos && mine.pos !== 'DH' && !g.resume && (world.players[world.me.playerId].posSkill?.[mine.pos] ?? GAME_SKILL_CAP) < GAME_SKILL_CAP) gainPosSkill(world, mine.pos, GAME_SKILL_GAIN)
   if (o.postseason && isMine(world, g) && result.halted !== 'suspended') recordPost(world, g, day, result, mine)
-  return { result, weather, mine, staffs: isMine(world, g) ? staffsOf(world, result, home, away) : undefined }
+  return { result, weather, mine }
 }
 
 function recordPost(world: World, g: ScheduledGame, day: number, r: GameResult, mine: MySpot): void {
@@ -289,10 +282,10 @@ function recordPost(world: World, g: ScheduledGame, day: number, r: GameResult, 
   }]
 }
 
-/** 치른 내 경기 기록에서 어느 경기든 같은 부분(점수, 이닝, 내 기록, 양 팀 투수 기록) */
-export const boxOf = (r: GameResult, id: string, staffs?: Staffs) => ({
+/** 치른 내 경기 기록에서 어느 경기든 같은 부분(점수, 이닝, 내 기록) */
+export const outcomeOf = (r: GameResult, id: string) => ({
   homeRuns: r.homeRuns, awayRuns: r.awayRuns, innings: r.innings,
-  postponed: false, played: appeared(r).has(id), bat: r.batting[id] ?? null, pitch: r.pitching[id] ?? null, ...(staffs && { staffs }),
+  postponed: false, played: appeared(r).has(id), bat: r.batting[id] ?? null, pitch: r.pitching[id] ?? null,
 })
 
 /** 치른 내 경기의 하루 기록 */
@@ -300,7 +293,7 @@ export function myReport(world: World, g: ScheduledGame, out: NonNullable<Return
   const id = world.me.playerId, r = out.result
   return {
     level: g.level, home: g.home, away: g.away, weather: out.weather,
-    ...boxOf(r, id, out.staffs), ...out.mine,
+    ...outcomeOf(r, id), ...out.mine,
     scheduled, ...(world.status[id].rehab && { rehab: true as const }), ...(r.halted && { halted: r.halted }), ...(post && { post: true as const }),
   }
 }

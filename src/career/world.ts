@@ -347,6 +347,7 @@ export type World = {
   tradeReqYear?: number                    // 그 시즌의 트레이드 요청을 이미 받았는지
   expanded?: string[]                      // 9월 확장 로스터로 올린 선수(포스트시즌 전에 지운다)
   qoK: number                              // 이번 비시즌 퀄리파잉 오퍼 금액, 정산 전에는 0
+  boxes?: import('./box').GameBox[]          // 팀 기록: 올해 내 팀 경기의 기록지
   news: NewsItem[]                         // 최대 NEWS_LIMIT개, 전환점이 아닌 오래된 것부터 버린다
   today?: number                           // stepDay가 도는 동안 치르는 날(소식 날짜용)
   schedule: ScheduleDay[]                  // 저장하지 않음(scheduleSeed로 다시 만든다)
