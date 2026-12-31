@@ -289,13 +289,18 @@ function recordPost(world: World, g: ScheduledGame, day: number, r: GameResult, 
   }]
 }
 
+/** 치른 내 경기 기록에서 어느 경기든 같은 부분(점수, 이닝, 내 기록, 양 팀 투수 기록) */
+export const boxOf = (r: GameResult, id: string, staffs?: Staffs) => ({
+  homeRuns: r.homeRuns, awayRuns: r.awayRuns, innings: r.innings,
+  postponed: false, played: appeared(r).has(id), bat: r.batting[id] ?? null, pitch: r.pitching[id] ?? null, ...(staffs && { staffs }),
+})
+
 /** 치른 내 경기의 하루 기록 */
 export function myReport(world: World, g: ScheduledGame, out: NonNullable<ReturnType<typeof playScheduledGame>>, scheduled: number, post: boolean): MyGameReport {
   const id = world.me.playerId, r = out.result
   return {
-    level: g.level, home: g.home, away: g.away, homeRuns: r.homeRuns, awayRuns: r.awayRuns, innings: r.innings, weather: out.weather,
-    postponed: false, played: id in r.batting || id in r.pitching,
-    bat: r.batting[id] ?? null, pitch: r.pitching[id] ?? null, ...out.mine, ...(out.staffs && { staffs: out.staffs }),
+    level: g.level, home: g.home, away: g.away, weather: out.weather,
+    ...boxOf(r, id, out.staffs), ...out.mine,
     scheduled, ...(world.status[id].rehab && { rehab: true as const }), ...(r.halted && { halted: r.halted }), ...(post && { post: true as const }),
   }
 }

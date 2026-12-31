@@ -2,7 +2,7 @@ import { simulateGame, type TeamGameSide } from '../sim/game'
 import { createRng, hashSeed, type Rng } from '../sim/rng'
 import { INDOOR, WIND_MAX, windOf, type Weather } from '../sim/weather'
 import type { EventPark } from '../data/event-parks'
-import { afterGame, appeared, endOfDay, inGameHurt, mySpot, staffsOf, type MyGameReport } from './day'
+import { afterGame, appeared, boxOf, endOfDay, inGameHurt, mySpot, staffsOf, type MyGameReport } from './day'
 import { applyManagerCall, buildSideFrom, restoreSide, type ManagerCall, type SideSnapshot } from './lineup'
 import { onRecovery } from './medical'
 import { conditionDelta } from './status'
@@ -68,8 +68,8 @@ export function playTournamentDay<T>(world: World, rng: Rng, o: {
     const spot = mySpot(world, mine, result, unavailable, won)
     o.onMyGame?.(spot, ran)
     myGame = {
-      level: 'MLB', home: o.teamId(g.home), away: o.teamId(g.away), homeRuns: result.homeRuns, awayRuns: result.awayRuns, innings: result.innings, weather, ...(v && { venue: v.name }),
-      postponed: false, played: ran, bat: result.batting[id] ?? null, pitch: result.pitching[id] ?? null, ...spot, staffs: staffsOf(world, result, home, away),
+      level: 'MLB', home: o.teamId(g.home), away: o.teamId(g.away), weather, ...(v && { venue: v.name }),
+      ...boxOf(result, id, staffsOf(world, result, home, away)), ...spot,
     }
   }
   if (endOfDay(world, played, o.allIds).myRecovered) onRecovery(world)

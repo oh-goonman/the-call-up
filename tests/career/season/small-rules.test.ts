@@ -71,6 +71,9 @@ test('올스타전 홈은 해마다 바뀐다', () => {
     expect(r.mine!.home).toBe(home)
     expect(r.mine!.allStar).toBe(home === 'AL' ? 'home' : 'away')
     expect(r.alRuns).toBe(home === 'AL' ? r.mine!.homeRuns : r.mine!.awayRuns)
+    const { away, home: h } = r.mine!.staffs!
+    expect(away.length).toBeGreaterThan(0)
+    expect(h.reduce((n, p) => n + p.line.r, 0)).toBe(r.mine!.awayRuns)   // 홈 투수가 내준 점수 = 원정 득점
   }
 })
 

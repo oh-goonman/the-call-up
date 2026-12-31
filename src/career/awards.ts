@@ -5,7 +5,7 @@ import { TEAMS, teamDisplayName } from '../data/teams'
 import { earnedRuns, simulateGame, type BattingLine, type PitchingLine } from '../sim/game'
 import { INDOOR } from '../sim/weather'
 import type { FieldPosition, Position } from '../sim/types'
-import { mySpot, type MyGameReport } from './day'
+import { boxOf, mySpot, staffsOf, type MyGameReport } from './day'
 import { eligiblePositions, isUtility } from './generate'
 import { buildSideFrom } from './lineup'
 import { fromRole, ownerMap, playerLabel, postByClub, refsOf, type Entry } from './news'
@@ -141,8 +141,8 @@ export function playAllStarGame(world: World): { alRuns: number; nlRuns: number;
     '올스타전 MVP에 뽑혔습니다', undefined, false, { ...fromRole(world, 'manager'), bio: '' }) } // 둘째는 일정 항목용
   const at = stars[homeLg].includes(id) ? 'home' : stars[awayLg].includes(id) ? 'away' : null
   const mine: MyGameReport | null = at && !unavailable ? {
-    level: 'MLB', home: homeLg, away: awayLg, homeRuns: g.homeRuns, awayRuns: g.awayRuns, innings: g.innings, weather: INDOOR, scheduled: 9, allStar: at,
-    postponed: false, played: id in g.batting || id in g.pitching, bat: g.batting[id] ?? null, pitch: g.pitching[id] ?? null,
+    level: 'MLB', home: homeLg, away: awayLg, weather: INDOOR, scheduled: 9, allStar: at,
+    ...boxOf(g, id, staffsOf(world, g, home, away)),
     ...mySpot(world, at === 'home' ? home : away, g, false, false),
   } : null
   return { alRuns: runs.AL, nlRuns: runs.NL, mine }
