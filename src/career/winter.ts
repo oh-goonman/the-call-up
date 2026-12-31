@@ -1,10 +1,10 @@
 /** 윈터리그 초청과 선수 구성. 초청받는 것은 메이저·AAA에서 메이저 풀타임이 아니었던 선수다 */
 import { createRng, hashSeed } from '../sim/rng'
-import type { Position } from '../sim/types'
+import type { FieldPosition, Position } from '../sim/types'
 import { LEAGUES, type WinterLeague } from './fall-leagues'
 import { overall } from './overall'
 import { statAt } from './perf'
-import { WINTER } from './rules'
+import { POSITION_KO, WINTER } from './rules'
 import { clubKey, type World } from './world'
 import { TEAMS } from '../data/teams'
 
@@ -23,6 +23,34 @@ export function winterInvite(world: World): { league: WinterLeague; blocked: str
     : me.longInjury === world.year ? '올해의 긴 부상'
     : p.position === 'P' && outs >= WINTER.blockOuts ? '올해 많이 던진 어깨' : null
   return { league: p.nationality === 'VEN' ? 'ven' : 'dom', blocked }
+}
+
+/** 윈터리그에 보내며 구단이 붙인 조건. 선수는 바꿀 수 없고 참가를 거절할 수만 있다 */
+export type WinterTerms =
+  | { pos: FieldPosition | 'DH'; why: 'injury' | 'practice' | 'primary' }
+  | { role: 'SP' | 'RP'; pitches: number; gap: number; outs: number; reduced?: true }
+
+export function winterTerms(world: World): WinterTerms {
+  const me = world.me, id = me.playerId, p = world.players[id]
+  const hurt = (me.injuries ?? []).filter(r => r.year === world.year)
+  if (p.position !== 'P') {
+    if (hurt.some(r => r.days >= WINTER.dhDays)) return { pos: 'DH', why: 'injury' }
+    const practice = me.posSwitch ?? world.status[id].practice[0]
+    return practice ? { pos: practice, why: 'practice' } : { pos: p.position as FieldPosition, why: 'primary' }
+  }
+  // 올해 선발로 나온 경기가 절반 이상이면 선발로 보낸다
+  const lines = (['MLB', 'AAA', 'AA'] as const).map(l => statAt(world, id, l))
+  const g = lines.reduce((a, l) => a + (l?.g ?? 0), 0), gs = lines.reduce((a, l) => a + (l?.gs ?? 0), 0)
+  const role = g > 0 && gs * 2 >= g ? 'SP' : 'RP'
+  const base = role === 'SP' ? WINTER.sp : WINTER.rp
+  const reduced = p.age <= WINTER.youngAge || hurt.length > 0, k = reduced ? WINTER.cut : 1
+  return { role, pitches: Math.round(base.pitches * k), gap: base.gap, outs: Math.round(base.outs * k / 3) * 3, ...(reduced && { reduced }) }
+}
+
+export function termsText(t: WinterTerms): string {
+  if ('role' in t) return `${t.role === 'SP' ? `선발로 ${t.gap}일 간격 등판` : '불펜으로만 등판하고 연투 없음'}, 한 경기 ${t.pitches}구, 리그 전체 ${t.outs / 3}이닝까지${t.reduced ? '(나이·부상 이력으로 줄임)' : ''}`
+  const spot = t.pos === 'DH' ? '부상 이력 때문에 주로 지명타자' : t.why === 'practice' ? `연습 중인 ${POSITION_KO[t.pos]} 위주` : `주 포지션 ${POSITION_KO[t.pos]}`
+  return `${spot}로 출전, 여섯 경기에 한 번은 휴식`
 }
 
 /** 팀마다의 선수. 자리별로 고르게 나누고, 그 리그의 나라 선수를 먼저 뽑는다. 월드 난수를 쓰지 않는다 */

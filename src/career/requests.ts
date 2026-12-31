@@ -1,3 +1,4 @@
+import { inEvent } from './event-day'
 import { isPitcher, addNews, clubKey, myStatus, type MyAction, type PenRole, type World } from './world'
 import { myPenRole, PEN_NAME, PEN_RANK, penFit, roTo } from './pen'
 import { penStreak } from './status'
@@ -316,8 +317,12 @@ const FOCUS: FocusKind[] = ['batting', 'fielding', 'conditioning', 'pitching', '
 const waitDays = (w: World, key: string): number => Math.max(0, (w.me.askUntil?.[key] ?? 0) - absDay(w))
 const keyOf = (id: RequestId, arg?: Arg) => arg ? `${id}.${arg}` : id
 
+/** 대회 중에 보이는 감독·코치는 대회 팀 사람이라 요청을 받지 않는다 */
+const awayFrom = (w: World, role: NpcRole): boolean => inEvent(w) && (role === 'manager' || role === 'coach')
+
 function whyNot(w: World, id: RequestId, arg?: Arg): string | null {
   if (w.me.retired) return '은퇴했습니다'
+  if (awayFrom(w, DEFS[id].role)) return '대회 중에는 감독·코치에게 요청할 수 없습니다'
   if (!DEFS[id].applies(w)) return '이 선수에게는 해당하지 않는 요청입니다'
   if (w.me.freeAgent && DEFS[id].role !== 'medical') return '소속 팀이 없습니다'
   const wait = waitDays(w, keyOf(id, arg))
@@ -326,6 +331,7 @@ function whyNot(w: World, id: RequestId, arg?: Arg): string | null {
 
 /** 이 역할에게 할 수 있는 요청 목록(지금 못 하는 것도 이유와 함께). 집중 훈련은 훈련 종류별로 하나씩 */
 export function asksFor(world: World, role: NpcRole): Ask[] {
+  if (awayFrom(world, role)) return []
   // 더블헤더 두 경기 사이에는 요청하지 않는다(그날 라인업은 아침에 두 경기 몫을 다 정했다)
   const between = world.agenda?.stage === 'between' ? '더블헤더 두 경기 사이에는 요청할 수 없습니다' : undefined
   return ORDER.filter(id => DEFS[id].role === role && DEFS[id].applies(world)).flatMap((id): Ask[] => {

@@ -13,6 +13,7 @@ import { inMinorPost } from '../career/minor-post'
 import { streakOf } from '../career/streak'
 import { AGENT_EVAL_SPREAD, AGENT_TIERS, FA_OFFERS_MAX, posKo } from '../career/rules'
 import { opinionOf } from '../career/opinion'
+import { eventStaff } from '../career/event-staff'
 import { LEVEL_NAME_KO, LEVELS, teamDisplayName, TEAMS, NATIONALITY_KO, type Level, type Nationality } from '../data/teams'
 import { TOURNAMENT_KO } from '../career/intl/offseason'
 import { aflDate } from '../career/afl'
@@ -215,7 +216,8 @@ export function tweetOf(world: World, item: NewsItem): { name: string; handle: s
 }
 
 /** 소식함의 NPC 표: 소속 팀 기준 5역할. 처음 보는 NPC는 이때 만들어진다. */
-export function formatNpcRows(world: World): { key: NpcRole; role: string; name: string; trust: number | null; opinion: string }[] {
+export function formatNpcRows(world: World): { key: NpcRole; role: string; name: string; trust: number | null; opinion: string | null }[] {
+  if (inEvent(world)) return eventStaff(world).map(x => ({ key: x.key, role: ROLE_KO[x.key], name: x.name, trust: null, opinion: x.line }))
   // 기자·메디컬은 신뢰도가 없고 분석팀의 분석 활용도는 화면에 보이지 않는다(null)
   return NPC_ORDER.map(r => { const n = npcOf(world, r); return { key: r, role: ROLE_KO[r], name: n.name, trust: r === 'media' || r === 'analyst' || r === 'medical' ? null : Math.round(n.trust), opinion: opinionOf(world, r) } })
 }

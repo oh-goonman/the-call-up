@@ -46,6 +46,7 @@ export type GameInput = {
   innings?: number    // 정규 이닝(기본 9, 마이너 더블헤더 7)
   stopAfter?: number  // 이 이닝을 마치고 비로 멈춘다
   pitchMax?: number   // 대회의 한 경기 투구 수 제한(타석 도중에는 바꾸지 않는다)
+  pitchCap?: Record<string, number>   // 투수별 한 경기 투구 수 상한
   mercy?: boolean     // 콜드게임: 5회 이후 15점, 7회 이후 10점 차
   resume?: { inning: number; home: number; away: number; winner: string | null; loser: string | null } // 멈춘 곳부터 이어서
   boost?: { id: string; amount: number }   // 큰경기형: 이 선수의 능력치에 더한다
@@ -332,7 +333,7 @@ class GameSim {
     // 전통형 감독은 잘 던지면(무실점) 더 끌고 가고, 분석형 감독은 세 번째 타순에서 점수를 내주기 시작하면 일찍 내린다
     const era = s.isStarter ? s.plan.era : undefined, bf = this.pl(s.pitcher).bf
     const limit = base + (era === 'classic' && s.pitcherRuns === 0 ? PITCH_EXTEND : 0) - (era === 'analytic' && bf >= 18 && s.pitcherRuns >= 2 ? PITCH_THIRD : 0)
-    return Math.min(limit, this.input.pitchMax ?? limit)
+    return Math.min(limit, this.input.pitchMax ?? limit, this.input.pitchCap?.[s.pitcher.id] ?? limit)
   }
   bulk(s: Side): boolean { const r = s.plan.roles?.[s.pitcher.id]; return r === 'long' || r === 'swing' }
   /** 쌩쌩한 투구 수를 넘긴 만큼 구속·구위·무브먼트·제구가 떨어진다 */

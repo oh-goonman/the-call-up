@@ -464,7 +464,7 @@ export function renderDay(ctx: Ctx): HTMLElement {
         reminder,
         playing ? null : h('h3', {}, '최근 경기'), playing ? null : recentGames(w)),
       h('div', {}, h('h3', {}, '주변 사람'), table(['이름', '신뢰·인기'], [...formatNpcRows(w).map(n => [
-        h('button', { type: 'button', className: 'link', onclick: () => openPerson(ctx, n) }, `${n.role} ${n.name}`), n.trust === null ? '-' : trustFace(n.trust)]),
+        n.opinion === null ? `${n.role} ${n.name}` : h('button', { type: 'button', className: 'link', onclick: () => openPerson(ctx, n) }, `${n.role} ${n.name}`), n.trust === null ? '-' : trustFace(n.trust)]),
         ['팬', popularityFace(w.me.popularity)]]),
         ...contract, chipRow(roleChips({ ...shownRole(w), job: shownJob(w) }, true)))))
 }

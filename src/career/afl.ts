@@ -9,12 +9,14 @@ import { onRecovery } from './medical'
 import { overall } from './overall'
 import { minorPerformance } from './perf'
 import { AFL, GAME_SKILL_CAP, GAME_SKILL_GAIN, INTL, RULE5_YEARS_OLD, SERVICE_DAYS_PER_YEAR, WINTER } from './rules'
-import { selectWinter } from './winter'
+import { selectWinter, winterTerms, type WinterTerms } from './winter'
 import { addPopularity } from './style'
 import { gainPosSkill } from './training'
 import { aflRoster } from './club-news'
 import { addNews, clubKey, emptyStat, offForty, worldRng, type StatLine, type World } from './world'
 import { playTournamentDay } from './tournament-day'
+
+const OUT_PITCHES = 5 // 아웃 하나에 드는 투구 수(이닝당 15개 안팎)
 
 /** LEAGUES.afl.teams 순서대로 선수를 보내는 MLB 구단(2026년 발표 기준) */
 const AFL_ORGS: readonly (readonly string[])[] = [
@@ -32,6 +34,8 @@ export type AflState = {
   champion: number | null
   stat: StatLine                             // 내 AFL 성적
   league?: WinterLeague                      // 없으면 AFL
+  terms?: WinterTerms                        // 윈터리그에서 구단이 내 선수에게 붙인 조건
+  told?: string[]                            // 일정에 이미 올린 감독 알림
 }
 export type AflRecord = { year: number; team: number; champion: boolean; star: boolean; stat: StatLine; league?: WinterLeague }
 
@@ -88,7 +92,7 @@ export function createAfl(world: World, picks = selectAfl(world)): AflState {
 export function createWinter(world: World, league: WinterLeague): AflState {
   const { rosters, mine } = selectWinter(world, league)
   for (const id of rosters.flat()) Object.assign(world.status[id], { fatigue: 0, availableFromDay: -99, lastStartDay: -99, lastPitchDay: -99 })
-  return (world.afl = { league, year: world.year, day: 0, stage: 'invite', orgs: rosters.map(() => []), rosters, mine, games: schedule(rosters.length), champion: null, stat: emptyStat() })
+  return (world.afl = { league, terms: winterTerms(world), year: world.year, day: 0, stage: 'invite', orgs: rosters.map(() => []), rosters, mine, games: schedule(rosters.length), champion: null, stat: emptyStat() })
 }
 
 /** AFL 일정의 날짜를 world의 dayIndex에 이어 붙인다(등판 간격 계산용) */
@@ -124,11 +128,16 @@ export function playAflDay(world: World, o: { call?: ManagerCall; mySide?: SideS
   const s = world.afl!
   if (s.champion !== null) return { finished: true, myGame: null }
   const rng = worldRng(world), day = aflGameDay(world)
+  const id = world.me.playerId, limit = s.terms && 'role' in s.terms ? s.terms : undefined
   const myGame = playTournamentDay(world, rng, {
     games: s.games[s.day], mine: s.mine, day, stat: s.stat, allIds: s.rosters.flat(), rosters: i => s.rosters[i], teamId: i => fallTeamId(leagueKey(s), i), date: aflDate(s.day, leagueKey(s)), call: o.call, mySide: o.mySide,
-    onMyGame: (spot, ran) => { if (ran) grow(world, spot.pos) },
+    ...(limit && { pitchCap: { [id]: Math.min(limit.pitches, Math.max(1, limit.outs - s.stat.pitch.outs) * OUT_PITCHES) } }), // 남은 이닝이 적으면 투구 수도 줄인다
+    onMyGame: (spot, ran) => { if (ran) grow(world, spot.pos, !!s.league) },
     venue: g => FALL_PARKS[leagueKey(s)][g.home], // 홈 팀의 구장
   })
+  // 조건의 등판 간격은 투구 수에 따른 휴식보다 길 때만 늘린다
+  const me = world.status[id]
+  if (limit && me.lastPitchDay === day) me.availableFromDay = Math.max(me.availableFromDay, day + limit.gap)
   s.day++
   const seed = () => aflStandings(s).map(r => r.team)
   const star = () => {
@@ -161,10 +170,10 @@ export function playAflDay(world: World, o: { call?: ManagerCall; mySide?: SideS
 }
 
 /** 뛴 경기는 훈련 경험치와 선 자리의 수비 숙련도를 남긴다. */
-function grow(world: World, pos: MyGameReport['pos']): void {
+function grow(world: World, pos: MyGameReport['pos'], winter: boolean): void {
   const id = world.me.playerId, p = world.players[id], st = world.status[id]
   const keys = p.position === 'P' ? ['velocity', 'stuff', 'movement', 'control', 'command'] as const : ['contact', 'power', 'eye', 'fielding'] as const
-  for (const k of keys) st.exp[k] = (st.exp[k] ?? 0) + AFL.exp
+  for (const k of keys) if (k !== 'fielding' || !(winter && pos === 'DH')) st.exp[k] = (st.exp[k] ?? 0) + AFL.exp
   if (pos && pos !== 'DH' && (p.posSkill?.[pos] ?? GAME_SKILL_CAP) < GAME_SKILL_CAP) gainPosSkill(world, pos, GAME_SKILL_GAIN)
 }
 

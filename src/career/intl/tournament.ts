@@ -21,6 +21,7 @@ export type IntlState = {
   second?: Nationality[][]; super?: Nationality[]        // 프리미어12의 2라운드 조와 슈퍼라운드 팀
   hosts?: Host[]                                         // 개최국 세 곳(인프라 큰 순). 예전 저장에는 없어 시드로 다시 정한다
   stat: StatLine                                        // 내 국제전 성적
+  told?: string[]                                       // 일정에 이미 올린 감독 알림
 }
 export type IntlResult = 'champion' | 'runnerUp' | 'semi' | 'quarter' | 'group'
 export type IntlRecord = { year: number; kind: Tournament; nation: Nationality; result: IntlResult; stat: StatLine }

@@ -16,9 +16,13 @@ export const managerKey = (teamId: string, level: Level): string => staffKey(tea
 
 const fresh = (world: World, teamId: string, ...seed: string[]): NpcState => {
   const rng = createRng(hashSeed(world.seed, 'npc', teamId, ...seed))
-  const names = NAMES[teamId.startsWith('intl-') ? teamId.slice(5) as Nationality : 'USA'] // 대표팀 감독은 그 나라 이름
+  // 대표팀 감독은 그 나라, 윈터리그 감독은 그 리그의 나라 이름
+  const names = NAMES[teamId.startsWith('intl-') ? teamId.slice(5) as Nationality : teamId.startsWith('dom-') ? 'DOM' : teamId.startsWith('ven-') ? 'VEN' : 'USA']
   return { name: `${pick(rng, names.first)} ${pick(rng, names.last)}`, trust: 50, memory: [] }
 }
+
+/** 화면에 보여 주기만 하는 대회 팀의 감독·코치. 감독 LLM이 만든 사람이 있으면 그 사람이고, 없어도 저장에 넣지 않는다(같은 이름이 정해진다) */
+export const peekStaff = (world: World, teamId: string, role: Seat): NpcState => world.npcs[staffKey(teamId, role, 'MLB')] ?? fresh(world, teamId, role)
 
 /**
  * 내 레벨의 감독·코치를 만난다. 같은 구단에서 레벨을 옮겨 처음 만나는 사람에게는 직전 사람의 신뢰가 절반 전해지고, 전에 만난 사람은 그때 그대로다.

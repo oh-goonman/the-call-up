@@ -382,6 +382,10 @@ export const WINTER = {
   homeBonus: 8,                             // 리그의 나라 선수를 먼저 뽑는 가산점
   roster: { P: 18, C: 3, '1B': 2, '2B': 2, '3B': 2, SS: 2, LF: 2, CF: 2, RF: 2 },
   fatigue: 25, risk: { mult: 1.15, days: 30 }, // 다음 시즌의 누적 피로와 초반 부상 위험
+  // 구단이 붙이는 조건. 타자: 올해 dhDays일 넘게 다쳤으면 지명타자, 연습 포지션이 있으면 그 자리, 아니면 주 포지션. restEvery경기마다 하루 쉰다
+  dhDays: 30, restEvery: 6,
+  // 투수: 한 경기 투구 수, 등판 간격(일), 리그 전체 아웃 수. 어리거나 올해 다쳤으면 cut만큼 줄인다
+  sp: { pitches: 75, gap: 5, outs: 120 }, rp: { pitches: 30, gap: 2, outs: 60 }, youngAge: 25, cut: 0.8,
 } as const
 
 export const INTL = {

@@ -1,4 +1,5 @@
 import { parseFallTeam } from './fall-leagues'
+import type { WinterTerms } from './winter'
 import { WEAR, wearOf } from './wear'
 import { LEVELS, type Level } from '../data/teams'
 import { penStreak } from './status'
@@ -18,7 +19,7 @@ import { ensurePen } from './pen'
 import { managerOf, type Era } from './staff'
 import { batRole, heldSlot, orderToday, storedOrder, type SlotCause } from './batting-order'
 import { slotReason } from './slot-reason'
-import { DEV_OPS, PEN, DECLINED_BENCH_EVERY, GAME_SKILL_CAP, LEVEL_GOALS, MY_TURN, ROTATION_SIZE, TRUST_BONUS_MAX, LINEUP_FORM_WEIGHT, REST, REST_PLAN, CALL_PITCH_SPAN } from './rules'
+import { AFL, DEV_OPS, PEN, DECLINED_BENCH_EVERY, WINTER, GAME_SKILL_CAP, LEVEL_GOALS, MY_TURN, ROTATION_SIZE, TRUST_BONUS_MAX, LINEUP_FORM_WEIGHT, REST, REST_PLAN, CALL_PITCH_SPAN } from './rules'
 import { clubKey, type ClubKey, type PenRole, type UsageMod, type World } from './world'
 import { isObj } from '../util'
 import { managerKey } from '../npc/state'
@@ -130,9 +131,28 @@ export function restReason(world: World, ids: string[], p: Player, day: number):
 }
 export const resting = (world: World, ids: string[], p: Player, day: number): boolean => restReason(world, ids, p, day) !== null
 
+/** 이 명단이 구단 조건이 붙은 내 윈터리그 팀이면 그 조건 */
+const winterMe = (world: World, ids: string[], teamId: string) =>
+  world.afl?.terms && parseFallTeam(teamId) && ids.includes(world.me.playerId) ? world.afl.terms : undefined
+
+/** 윈터리그 조건을 출전 조정으로 옮긴다: 뛰는 날은 선발 보장·불펜, 쉬는 날은 휴식 */
+function winterUsage(world: World, t: WinterTerms, day: number) {
+  const s = world.afl!, st = world.status[world.me.playerId]
+  const ok = 'role' in t ? st.availableFromDay <= day && s.stat.pitch.outs < t.outs
+    : s.day >= AFL.games || s.day % WINTER.restEvery !== WINTER.restEvery - 1 // 포스트시즌에는 쉬지 않는다
+  return {
+    sit: !ok, refused: false,
+    start: ok && ('role' in t ? t.role === 'SP' : st.fatigue < REST_FATIGUE),
+    pen: ok && 'role' in t && t.role === 'RP',
+    delta: 0, to: undefined as number | undefined, penRole: undefined as PenRole | undefined, b2b: false,
+  }
+}
+
 /** 내 클럽 라인업에 그날 적용되는 출전 조정. 다른 클럽이나 올스타면 모두 꺼진 값 */
 export function usageOn(world: World, ids: string[], teamId: string, day: number) {
   const { me } = world
+  const terms = winterMe(world, ids, teamId)
+  if (terms) return winterUsage(world, terms, day)
   const u = me.usage?.club === clubKey(me.teamId, me.level) && teamId === me.teamId && ids.includes(me.playerId) ? me.usage : undefined
   const d = absDay(world, day), sit = !!u?.sit?.includes(d)
   return {
@@ -253,14 +273,15 @@ export function buildSideFrom(world: World, ids: string[], teamId: string, day: 
   // 감독은 다 익힌 내 주 포지션을 숙련도로 깎아 보지 않는다(AI 선수는 100에서 시작한다)
   const glove = (p: Player, pos: FieldPosition) =>
     p.id === myId && p.position === pos && (p.posSkill?.[pos] ?? 0) >= GAME_SKILL_CAP ? p.bat.fielding : effectiveFielding(p, pos)
-  // 윈터리그 팀은 나를 뛰라고 부른 것이라, 지친 날이 아니면 선발에 넣는다
-  const invited = !!parseFallTeam(teamId) && !!world.afl?.league
-  const must = healthy.find(p => p.id === myId && (use.start || (invited && st(p).fatigue < REST_FATIGUE)))
+  const must = healthy.find(p => p.id === myId && use.start)
   if (must && !pool.includes(must)) pool = [...pool, must]
 
   const mine = pool.find(p => p.id === myId && st(p).fatigue < REST_FATIGUE && !injured(p))
   const reps = mine && !sitsMe ? repsSpot(world, ids, teamId) : null
-  const left = [...pool]
+  // 윈터리그의 타자 조건: 내 선수는 구단이 정한 자리(지명타자·부포지션·주 포지션)에만 선다
+  const terms = winterMe(world, ids, teamId), held = terms && 'pos' in terms ? terms.pos : undefined
+  const fixed = held ? pool.find(p => p.id === myId && !injured(p)) : undefined
+  const left = pool.filter(p => p !== fixed)
   const taken = (p: Player) => left.splice(left.indexOf(p), 1)
   const placed: { player: Player; position: LineupSpot['position']; keep?: true }[] = []
   const devSpots: Player[] = [] // 육성 몫으로 선발에 선 젊은 선수
@@ -268,6 +289,7 @@ export function buildSideFrom(world: World, ids: string[], teamId: string, day: 
   const club = clubOf(world, ids), games = club ? (world.standings[club as ClubKey]?.w ?? 0) + (world.standings[club as ClubKey]?.l ?? 0) : 0
   const rehab = (p: Player) => (st(p).rehab ? REHAB_START_BONUS : 0)
   for (const pos of FILL_ORDER) {
+    if (fixed && pos === held) { placed.push({ player: fixed, position: pos, keep: true }); continue }
     const practiceDay = day % 7 === 0 // 연습 포지션은 이 날만 배치 후보가 된다
     // 포지션을 바꾼 내 선수는 익히는 중인 새 주 포지션에도 선다
     const learning = (p: Player) => p.id === myId && p.position === pos && (p.posSkill?.[pos as FieldPosition] ?? 0) > 0
@@ -286,7 +308,8 @@ export function buildSideFrom(world: World, ids: string[], teamId: string, day: 
     if (aim === 'dev' && developing(p)) devSpots.push(p)
     taken(p); placed.push({ player: p, position: pos, ...(((aimed && aimed !== top) || (pos === reps && p === mine)) && { keep: true }) })   // 내 차례로 세운 자리도 상성 조정·감독 교체에서 빼지 않는다
   }
-  const dh = maxBy(left, value); taken(dh); placed.push({ player: dh, position: 'DH' })
+  if (fixed && held === 'DH') placed.push({ player: fixed, position: 'DH', keep: true })
+  else { const dh = maxBy(left, value); taken(dh); placed.push({ player: dh, position: 'DH' }) }
   if (must && !placed.some(s => s.player === must)) {
     const out = maxBy(placed.filter(s => canPlayAt(must, s.position)), s => -value(s.player))
     out.player = must
@@ -301,7 +324,7 @@ export function buildSideFrom(world: World, ids: string[], teamId: string, day: 
   const why = to >= 0 ? slotReason(world, teamId, heldSlot(stored, myId), to, cause) : undefined
   const lineup = why ? moved.map((s, i) => (i === to ? { ...s, why } : s)) : moved
   const used = new Set(lineup.map(s => s.player.id))
-  const bench = healthy.filter(p => !used.has(p.id) && !tired.has(p)) // 쉬는 선수는 대타로도 내지 않는다
+  const bench = healthy.filter(p => !used.has(p.id) && !tired.has(p) && !(terms && use.sit && p.id === myId)) // 쉬는 선수는 대타로도 내지 않는다
 
   // ---- 투수
   const pit = all.filter(p => p.position === 'P')
@@ -327,7 +350,7 @@ export function buildSideFrom(world: World, ids: string[], teamId: string, day: 
   const record = standingOf(world, ids), played = record ? record.w + record.l : 0
   const overworked = (p: Player) => played > 0 && (world.stats[p.id]?.g ?? 0) >= played * 0.47 + 3
   const goals = goalsFor(world, club)
-  const rested = fit.filter(p => !rotation.includes(p) && p !== starter && st(p).availableFromDay <= day && penStreak(st(p), day) < 3 && !overworked(p)) // 4일 연속과 시즌 80경기 넘는 페이스는 안 낸다
+  const rested = fit.filter(p => !(terms && use.sit && p.id === myId) && !rotation.includes(p) && p !== starter && st(p).availableFromDay <= day && penStreak(st(p), day) < 3 && !overworked(p)) // 4일 연속과 시즌 80경기 넘는 페이스는 안 낸다
   // 마이너의 젊은 불펜은 사흘 연속 던지지 않는다(남는 투수가 넉넉할 때)
   const spared = goals && level !== 'MLB' ? rested.filter(p => !developing(p) || penStreak(st(p), day) < DEV_OPS.penStreak) : rested
   const relief = sortBy(spared.length >= DEV_PEN_MIN ? spared : rested, pitcherValue)

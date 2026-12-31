@@ -27,6 +27,7 @@ export function playTournamentDay<T>(world: World, rng: Rng, o: {
   call?: ManagerCall; mySide?: SideSnapshot
   boost?: number                                              // 큰경기형: 내 선수 능력치 가산
   rules?: { pitchMax: number; mercy: boolean }                // 대회 규칙(WBC)
+  pitchCap?: Record<string, number>                           // 투수별 투구 수 상한(윈터리그의 구단 조건)
   greatNews?: boolean                                         // 호수비를 소식으로 남기는가
   onMyGame?: (spot: ReturnType<typeof mySpot>, ran: boolean) => void
   venue?: (g: Game<T>) => EventPark                           // 그 경기의 구장(없으면 중립 실내)
@@ -52,7 +53,7 @@ export function playTournamentDay<T>(world: World, rng: Rng, o: {
       condition[p.id] = conditionDelta(st.fatigue, st.adaptDays)
     }
     const v = o.venue?.(g), weather = v ? venueWeather(world, v, o.day, String(g.home)) : INDOOR
-    const result = simulateGame({ home, away, weather, ...(v && { park: v.geometry }), postseason: false, condition, ...o.rules, boost: o.boost ? { id, amount: o.boost } : undefined,
+    const result = simulateGame({ home, away, weather, ...(v && { park: v.geometry }), postseason: false, condition, ...o.rules, ...(o.pitchCap && { pitchCap: o.pitchCap }), boost: o.boost ? { id, amount: o.boost } : undefined,
       hurt: inGameHurt(world, o.day, rng.getState()), ...((g.home === o.mine || g.away === o.mine) && { box: true }) }, rng)
     g.runs = [result.homeRuns, result.awayRuns]
     afterGame(world, result, new Set([home.startingPitcher.id, away.startingPitcher.id]), o.day, rng)
