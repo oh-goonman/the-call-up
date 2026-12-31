@@ -283,7 +283,7 @@ export function queueMeeting(world: World, reason: Reason, hello = greeting(worl
     else if (verdict.plan === 'convert') verdict.plan = p.age <= YOUNG ? 'develop' : 'play'
   } else if (stretch) { next = 'starter'; verdict.plan = 'convert' }
   else if (verdict.plan === 'convert' && !keep) {
-    next = nextGoal(me.goal!)
+    next = nextGoal(world, me.goal!)
     // 더 넓힐 자리가 없다(불펜 등). 재정비는 성적·부상·웨이버 같은 근거가 있을 때만 주므로, 능력치만으로는 나이에 따라 육성이나 실전으로 둔다
     if (!next) verdict.plan = p.age <= YOUNG ? 'develop' : 'play'
   }

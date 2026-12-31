@@ -53,10 +53,10 @@ export function positionCandidates(world: World, playerId: string): PositionCand
   if (!out.length && fresh && !world.status[playerId].practice.length) out.push({ kind: 'expand', position: fresh, reason: 'opportunity' })
 
   if (playerId === world.me.playerId && world.me.posSwitch) return [] // 포지션 전환을 준비하는 중에는 새로 권하지 않는다
-  // 육성 목표가 있으면 그 자리만 권한다. 주전 경쟁에 막혔을 때는 밖의 자리도 권한다
+  // 육성 목표가 있으면 그 자리만 권한다. 주전 경쟁에 막혔거나 지금 자리가 맞지 않을 때는 밖의 자리도 권한다
   const goal = playerId === world.me.playerId ? world.me.goal : undefined
   const seen = new Set<string>()
-  return out.filter(c => !goal || c.reason === 'blocked' || GOAL_POS[goal].includes(c.position)).filter(c => { const k = `${c.kind}:${c.position}`; if (seen.has(k)) return false; seen.add(k); return true }).slice(0, 3)
+  return out.filter(c => !goal || c.reason !== 'opportunity' || GOAL_POS[goal].includes(c.position)).filter(c => { const k = `${c.kind}:${c.position}`; if (seen.has(k)) return false; seen.add(k); return true }).slice(0, 3)
 }
 
 /** 새 자리의 시작 숙련도: 해 본 자리는 남은 값, 처음이면 지금 주 포지션에서 가까운 만큼 */
@@ -69,6 +69,12 @@ function startSkill(p: Player, to: FieldPosition): number {
 
 export function acceptCandidate(world: World, playerId: string, c: PositionCandidate): void {
   const p = world.players[playerId], st = world.status[playerId]
+  // 다른 자리로 옮기기로 하면 준비하던 전환은 그만둔다
+  const pending = playerId === world.me.playerId ? world.me.posSwitch : undefined
+  if (c.kind === 'change' && pending && pending !== c.position) {
+    delete world.me.posSwitch
+    st.practice = st.practice.filter(x => x !== pending)
+  }
   if (c.kind === 'change' && startSkill(p, c.position) < ELIGIBLE_SKILL) {
     // 아직 경기에서 맡을 수준이 아니면 주 포지션은 그대로 두고 새 자리를 연습한다. 출전 수준이 되면 옮긴다(switchPosition)
     p.posSkill![c.position] = startSkill(p, c.position)
