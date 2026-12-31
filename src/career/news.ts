@@ -144,7 +144,7 @@ export const total = (k: number): string => { const m = Math.round(k / 10); retu
 const CLAUSE_KO: [(c: Clauses) => unknown, (c: Clauses) => string][] = [
   [c => c.optOutAfter || (c as Contract).optOutAt !== undefined, () => '옵트아웃'],
   [c => c.noTrade, () => '트레이드 거부권'],
-  [c => c.option, c => `${{ club: '구단', player: '선수', mutual: '상호' }[c.option!.by]} 옵션`],
+  [c => c.option, c => `${{ club: '구단', player: '선수', mutual: '상호', vesting: '베스팅' }[c.option!.by]} 옵션`],
   [c => c.noDemotion, () => '강등 거부권'],
   [c => c.deferPct, () => '지급 유예'],
   [c => c.bonusK, () => '계약금'],

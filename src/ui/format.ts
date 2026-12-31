@@ -379,7 +379,7 @@ export function faRows(world: World, limit?: number): { id: string; name: string
 /** FA 시장에서 맺은 계약의 내용. 미계약이면 null. 계약 객체 없이 팀만 있으면 마이너 계약이다 */
 const faTerms = ({ faTo, contract }: World['status'][string]): string | null => !faTo ? null : contract ? termsLine({ ...contract, years: contract.yearsLeft }) : '마이너 계약'
 
-export const OPTION_KO = { club: '구단 옵션', player: '선수 옵션', mutual: '상호 옵션' } as const
+export const OPTION_KO = { club: '구단 옵션', player: '선수 옵션', mutual: '상호 옵션', vesting: '베스팅 옵션' } as const
 export const INCENTIVE_KO: Record<Incentive['kind'], string> = { pa: '타석', ip: '이닝', g: '경기', allstar: '올스타', award: '수상' }
 /** 성적 목표가 있는 인센티브인지(올스타·수상은 목표 없음). */
 export const hasTarget = (kind: string): boolean => kind === 'pa' || kind === 'ip' || kind === 'g'
@@ -389,7 +389,7 @@ function clauseParts(c: Clauses): string[] {
   return [
     c.bonusK ? `계약금 ${formatSalary(c.bonusK)}` : '',
     c.deferPct ? `유예 ${Math.round(c.deferPct * 100)}%` : '',
-    c.option ? OPTION_KO[c.option.by] : '',
+    c.option ? OPTION_KO[c.option.by] + (c.option.vest ? `(마지막 해 ${INCENTIVE_KO[c.option.vest.kind]} ${c.option.vest.target} 이상)` : '') : '',
     c.optOutAfter && c.optOutAfter > 0 ? `옵트아웃(${c.optOutAfter}년 뒤)` : '',
     c.noTrade ? '트레이드 거부권' : '',
     c.noDemotion ? '강등 거부' : '',
@@ -406,6 +406,7 @@ export function termsLine(t: Terms): string {
 export type ClauseDraft = {
   bonus: string; defer: string; option: string; optOut: string; noTrade: boolean; noDemotion: boolean
   incKind: string; incTarget: string; incBonus: string
+  vestKind: string; vestTarget: string
 }
 
 /** 입력 초깃값. 역제안의 금액이 한도를 넘으면(clauseError) 한도로 내려 채운다. */
@@ -416,6 +417,7 @@ export function clauseDraft(t: Terms): ClauseDraft {
   return {
     bonus: t.bonusK ? money(t.bonusK, salaryK * t.years) : '', defer: t.deferPct ? String(Math.round(t.deferPct * 100)) : '',
     option: t.option?.by ?? '', optOut: String(t.optOutAfter ?? 0), noTrade: !!t.noTrade, noDemotion: !!t.noDemotion,
+    vestKind: t.option?.vest?.kind ?? 'g', vestTarget: t.option?.vest ? String(t.option.vest.target) : '',
     incKind: i?.kind ?? '', incTarget: i && hasTarget(i.kind) ? String(i.target) : '', incBonus: i ? money(i.bonusK, salaryK) : '',
   }
 }
@@ -428,7 +430,8 @@ export function draftTerms(d: ClauseDraft, salaryK: number, years: number): Term
     years, salaryK,
     ...(bonusK !== 0 && { bonusK }),
     ...(deferPct !== 0 && { deferPct }),
-    ...(d.option && { option: { by: d.option as keyof typeof OPTION_KO, salaryK } }),
+    ...(d.option && { option: { by: d.option as keyof typeof OPTION_KO, salaryK,
+      ...(d.option === 'vesting' && { vest: { kind: d.vestKind as 'pa' | 'ip' | 'g', target: Number(d.vestTarget) } }) } }),
     ...(d.optOut !== '0' && { optOutAfter: Number(d.optOut) }),
     ...(d.noTrade && { noTrade: true }),
     ...(d.noDemotion && { noDemotion: true }),

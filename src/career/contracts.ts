@@ -3,6 +3,7 @@ import { createRng, hashSeed } from '../sim/rng'
 import { TEAMS, teamDisplayName } from '../data/teams'
 import { defaultChoice, expireMine } from './choices'
 import { releaseToPool } from './freeagents'
+import { levelStats } from './level-stats'
 import { marketValue } from './market'
 import { fullSeason, qoAmount } from './qo'
 import { ARB_FACTOR, ARB_MAX_K, ARB_MIN_SERVICE, FA_SERVICE_YEARS, MIN_SALARY_K, QO_ACCEPT_RATIO, QO_OFFER_RATIO } from './rules'
@@ -36,6 +37,12 @@ function release(world: World, r: ContractResult, out: Out[], id: string, team: 
   out.push({ id, salary, text: `방출: ${teamDisplayName(team, 'MLB')} — ${world.players[id].name} (${kind})` })
 }
 
+/** 올해 메이저에서 쌓은 타석·이닝·경기 수 */
+function majorTotal(world: World, id: string, kind: 'pa' | 'ip' | 'g'): number {
+  const s = levelStats(world, id).find(r => r.level === 'MLB')?.stat
+  return !s ? 0 : kind === 'pa' ? s.bat.pa : kind === 'ip' ? s.pitch.outs / 3 : s.g
+}
+
 /** 내 선수는 40인 밖이어도 정산한다. 옵트아웃·옵션은 선택지가 된다. */
 function settleMine(world: World, r: ContractResult, id: string): void {
   const st = world.status[id], c = st.contract!
@@ -44,10 +51,11 @@ function settleMine(world: World, r: ContractResult, id: string): void {
     return
   }
   const option = world.me.retired ? undefined : c.option
-  // 구단 옵션·상호 옵션은 시장 가치가 옵션 연봉 이상일 때만 구단이 원한다
-  if (option && (option.by === 'player' || marketValue(world, id) >= option.salaryK)) {
+  // 베스팅 조건을 채웠으면 시장 가치와 상관없이 보장된다. 그 밖의 구단·상호 옵션(못 채운 베스팅 포함)은 시장 가치가 옵션 연봉 이상일 때만 구단이 원한다
+  const vested = !!option?.vest && option.by === 'vesting' && majorTotal(world, id, option.vest.kind) >= option.vest.target
+  if (option && (vested || option.by === 'player' || marketValue(world, id) >= option.salaryK)) {
     const kept = { ...(c.noTrade && { noTrade: true }), ...(c.noDemotion && { noDemotion: true }) }
-    if (option.by === 'club') { st.contract = { salaryK: option.salaryK, yearsLeft: 1, ...kept }; myNews(world, id) }
+    if (option.by === 'club' || option.by === 'vesting') { st.contract = { salaryK: option.salaryK, yearsLeft: 1, ...kept }; myNews(world, id) }
     else {
       const pending = world.me.choice
       st.contract = { salaryK: c.salaryK, yearsLeft: 1, option, ...kept }; world.me.choice = { kind: 'option' }

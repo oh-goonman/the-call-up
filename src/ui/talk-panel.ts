@@ -34,19 +34,21 @@ const resultText = (w: World, teamId: string): string => {
 /** 조항 입력. 값은 d에 바로 담아 다시 그려도 남는다. */
 function clauseInputs(d: { open: boolean; clauses: ClauseDraft }): HTMLElement {
   const c = d.clauses
-  const num = (key: 'bonus' | 'defer' | 'incTarget' | 'incBonus', label: string, step: number, max?: number, disabled?: boolean) =>
+  const num = (key: 'bonus' | 'defer' | 'incTarget' | 'incBonus' | 'vestTarget', label: string, step: number, max?: number, disabled?: boolean) =>
     stepper(label, c[key], { min: 0, step, max, disabled }, v => { c[key] = v })
-  const sel = (key: 'option' | 'optOut' | 'incKind', label: string, opts: [string, string][], on: (v: string) => void = () => {}) =>
+  const sel = (key: 'option' | 'optOut' | 'incKind' | 'vestKind', label: string, opts: [string, string][], on: (v: string) => void = () => {}) =>
     dropdown(label, opts.map(([value, label]) => ({ value, label })), c[key], v => { c[key] = v; on(v) })
   const check = (key: 'noTrade' | 'noDemotion', label: string) =>
     h('label', {}, h('input', { type: 'checkbox', checked: c[key], 'aria-label': label, onchange: (e: Event) => { c[key] = (e.target as HTMLInputElement).checked } }), ` ${label}`)
   const target = num('incTarget', '인센티브 목표', 1, undefined, !hasTarget(c.incKind))
+  const vestTarget = num('vestTarget', '베스팅 조건', 1, undefined, c.option !== 'vesting')
   const row = (...children: (Node | string)[]) => h('div', { className: 'row' }, ...children)
   return h('details', { open: d.open, ontoggle: (e: Event) => { d.open = (e.target as HTMLDetailsElement).open } },
     h('summary', {}, '조항 추가·수정'),
     row('계약금 ', num('bonus', '계약금(만 달러)', 10), ' 만 달러'),
     row('유예 ', num('defer', '연봉 유예(%)', 1, DEFER_MAX_PCT * 100), ' %'),
-    row('옵션 ', sel('option', '옵션 종류', [['', '없음'], ...Object.entries(OPTION_KO)]), ' (옵션 연도 연봉은 요청 연봉)'),
+    row('옵션 ', sel('option', '옵션 종류', [['', '없음'], ...Object.entries(OPTION_KO)], v => { vestTarget.disabled = v !== 'vesting' }), ' (옵션 연도 연봉은 요청 연봉)'),
+    row('베스팅 조건: 마지막 해 ', sel('vestKind', '베스팅 기준', (['pa', 'ip', 'g'] as const).map((k): [string, string] => [k, INCENTIVE_KO[k]])), ' ', vestTarget, ' 이상'),
     row('옵트아웃 ', sel('optOut', '옵트아웃 연차', [['0', '없음'], ...Array.from({ length: CONTRACT_MAX_YEARS - 1 }, (_, n): [string, string] => [String(n + 1), `${n + 1}년 뒤`])])),
     row(check('noTrade', '트레이드 거부권'), check('noDemotion', '강등 거부')),
     row('인센티브 ', sel('incKind', '인센티브 종류', [['', '없음'], ...Object.entries(INCENTIVE_KO)], v => { target.disabled = !hasTarget(v) }),

@@ -30,7 +30,11 @@ export function valueK(world: World, t: Terms): number {
   let m = 1 - (t.deferPct ?? 0) * (1 - deferDiscount(t.years))
   // 내게 유리해 연봉이 깎이는 조항은 에이전트가 덜어 준다
   const add = (p: number) => { m += p > 0 ? p * (1 - agentPerks(world).clauseOff) : p }
-  if (t.option) add(CLAUSE_PREMIUM[`${t.option.by}Option`])
+  const by = t.option?.by
+  if (by === 'vesting') { // 달성할 것 같을수록 선수 옵션에, 아니면 구단 옵션에 가깝다
+    const p = chance(world, { ...t.option!.vest!, bonusK: 0 })
+    add(p * CLAUSE_PREMIUM.playerOption + (1 - p) * CLAUSE_PREMIUM.clubOption)
+  } else if (by) add(CLAUSE_PREMIUM[`${by}Option`])
   if (t.optOutAfter) add(CLAUSE_PREMIUM.optOut)
   if (t.noTrade) add(CLAUSE_PREMIUM.noTrade)
   if (t.noDemotion) add(CLAUSE_PREMIUM.noDemotion)
@@ -55,6 +59,7 @@ export function clauseError(t: Terms): string | null {
   if (deferPct !== undefined && !(deferPct >= 0 && deferPct <= DEFER_MAX_PCT)) return `유예 비율은 0~${DEFER_MAX_PCT * 100}%여야 합니다`
   if (incentive && !(incentive.target > 0 && int(incentive.bonusK, 0, t.salaryK))) return '인센티브 목표는 0보다 크고, 금액은 연봉 이하여야 합니다'
   if (option && !int(option.salaryK, MIN_SALARY_K, Infinity)) return '옵션 연봉은 최저 연봉 이상이어야 합니다'
+  if (option?.by === 'vesting' && !(option.vest && int(option.vest.target, 1, Infinity))) return '베스팅 조건은 1 이상의 정수여야 합니다'
   if (optOutAfter !== undefined && !int(optOutAfter, 1, t.years - 1)) return '옵트아웃은 계약 기간 중이어야 합니다'
   return null
 }

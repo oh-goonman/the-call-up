@@ -131,7 +131,8 @@ export type Agent = { name: string; feePct: number; tier: 0 | 1 | 2 }
 export type Incentive = { kind: 'pa' | 'ip' | 'g' | 'allstar' | 'award'; target: number; bonusK: number }
 export type Clauses = {
   bonusK?: number; deferPct?: number; incentive?: Incentive
-  option?: { by: 'club' | 'player' | 'mutual'; salaryK: number }
+  // vesting: 보장 기간 마지막 해에 vest를 채우면 다음 해가 자동 보장되고, 못 채우면 구단 옵션이 된다
+  option?: { by: 'club' | 'player' | 'mutual' | 'vesting'; salaryK: number; vest?: { kind: 'pa' | 'ip' | 'g'; target: number } }
   optOutAfter?: number; noTrade?: boolean; noDemotion?: boolean
 }
 export type Terms = Clauses & { years: number; salaryK: number; minor?: boolean }
