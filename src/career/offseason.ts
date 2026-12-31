@@ -30,7 +30,7 @@ import { extraPlayers } from './generate'
 import { forceRetire, growWeek, growWorld, releaseAged } from './growth'
 import { closeSeason } from './archive'
 import { overall } from './overall'
-import { acceptCandidate, declineCandidate, positionCandidates, positionReason } from './positions'
+import { acceptCandidate, askPositionOffer, declineCandidate, positionCandidates } from './positions'
 import { absDay, clubLog, stintLog } from './form'
 import { evolveRepertoires, pitchCandidate, pitchOfferLine } from './pitch-offer'
 import { rollPitchStat } from './pitch-stat'
@@ -540,10 +540,8 @@ function weekMeetings(world: World, note: Note, events: CareerEvent[], week: num
 async function weekWinter(world: World, decisions: Decisions, note: Note, events: CareerEvent[], week: number, last: number): Promise<void> {
   const p = myPlayer(world)
   const candidates = p.position === 'P' || world.me.pendingOffer ? [] : positionCandidates(world, p.id)
-  if (candidates.length) {
-    const r = await decisions.positionAdvice({ player: p, candidates })
-    if (r.pick) { world.me.pendingOffer = r.pick; remember(world, 'manager', '포지션 변경·확대를 권함'); note('positionOffer', withChecks(r.line || '감독이 포지션 변경을 권합니다', positionReason(world, r.pick))) }
-  }
+  const advice = await askPositionOffer(world, decisions, candidates)
+  if (advice) note('positionOffer', advice)
   if (p.position === 'P' && !world.me.pendingPitch) { // 비시즌에는 간격 없이 한 번 권한다
     const c = pitchCandidate(world)
     if (c) { world.me.pendingPitch = c; world.me.pitchOfferedAt = absDay(world); remember(world, 'coach', '구종 습득·포기를 권함'); note('pitchOffer', pitchOfferLine(c), 'coach') }

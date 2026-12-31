@@ -7,12 +7,11 @@ import { HIT_TABLE, LEAGUE } from '../league'
 import { createRng } from '../rng'
 import type { BattedBallType, FieldPosition, Quality } from '../types'
 import { KIND_OF, pickDir, pickZone, ZONE_FIELDERS, zoneMods, type Zone } from '../zones'
-import { fenceAt, type ParkGeometry, type WallBounce } from '../../data/parks-geometry'
+import { type ParkGeometry, type WallBounce } from '../../data/parks-geometry'
 import { drawBall, type Ball } from './batted'
-import { ALIGN, ALIGN_XY, alignFor, AVG_MAN, AVG_MEN, chase, dist, FIELD, FT_PER_MPH, groundPlay, outChance, reactOf, speedOf, xy, type Man, type Men } from './field'
+import { ALIGN, ALIGN_XY, alignFor, AVG_MAN, AVG_MEN, chase, dist, eachSample, FIELD, FT_PER_MPH, groundPlay, outChance, QUALITIES, reactOf, SAMPLES, speedOf, TYPES, xy, type Man, type Men } from './field'
 import { flightOf } from './flight'
 import { EXTRA_K_TABLE, GROUND_K_TABLE } from './tables'
-import { AVERAGE_DAY, canHomer, DEFAULT_PARK, isHomer } from './park'
 
 export const RUN = {
   v0: 27, vPer: 0.0035,            // 주자 속도 ft/s (주력 50 기준, 점당 비율)
@@ -103,25 +102,16 @@ export function tagUp(ball: Ball, catcher: Man, runnerSpeed: number, to: 'third'
 }
 
 // ── 칸 정규화(타자의 2루타·3루타) ──
-const TYPES: BattedBallType[] = ['GB', 'LD', 'FB', 'PU'], QUALITIES: Quality[] = ['weak', 'medium', 'hard', 'barrel']
-const SAMPLES = 5000
 /** 칸마다 물리 모델의 평균(안타 가중)과 지금 값(칸 확률 × 구역 배수) */
 export function sampleExtra(samples = SAMPLES): Record<string, { x2: number; x3: number; t2: number; t3: number; kx: number; kt: number }> {
   const out: Record<string, { x2: number; x3: number; t2: number; t3: number; kx: number; kt: number }> = {}
   for (const t of TYPES) for (const q of QUALITIES) {
-    const rng = createRng(0x2b7e + TYPES.indexOf(t) * 13 + QUALITIES.indexOf(q))
     let w = 0, wx = 0, wt2 = 0, wxt = 0, wx3 = 0, wt3 = 0
-    for (let i = 0; i < samples; i++) {
-      const zone = pickZone(t, pickDir(0.4, 0, rng), false, 50, rng), ball = drawBall(rng, t, q, zone, 50)
-      ball.ev0 = ball.ev
-      if (zone === 'C') continue
-      if (ball.la >= 8) ball.flight0 = flightOf(ball.ev, ball.la, 1, 0)
-      const wall = fenceAt(DEFAULT_PARK, ball.sa).dist
-      if (canHomer(zone) && isHomer(ball, AVERAGE_DAY, DEFAULT_PARK)) continue
+    eachSample(0x2b7e + TYPES.indexOf(t) * 13 + QUALITIES.indexOf(q), t, q, samples, (ball, zone, wall) => {
       const hit = 1 - outChance(ball, zone, AVG_MEN, 50, wall)!, e = batterExtra(ball, zone, AVG_MEN, 50, wall), zm = zoneMods(t, zone)
       w += hit; wx += hit * e.x2; wt2 += hit * HIT_TABLE[t][q].xbh * zm.xbh
       wxt += hit * e.x2; wx3 += hit * e.x2 * e.x3; wt3 += hit * e.x2 * HIT_TABLE[t][q].triple * zm.tri
-    }
+    })
     out[`${t}${q}`] = { x2: wx / w, x3: wx3 / (wxt || 1), t2: wt2 / w, t3: wt3 / (wxt || 1), kx: wx > 0 ? wt2 / wx : 1, kt: wx3 > 0 ? wt3 / wx3 : 1 }
   }
   return out

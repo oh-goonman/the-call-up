@@ -18,7 +18,8 @@ import { tabBar, tabbed } from '../shell'
 import { ballDetail, ballPane, ballSummaryBlock } from './ball-panels'
 import { pagedTable, sectionPages, type Section } from '../paged'
 import { ballBlocks, ballTrend } from '../../career/ball-view'
-import { pc, signed } from '../format'
+import { signed } from '../format'
+import { pc } from '../../util'
 
 // 화면을 다시 그려도 고른 탭과 보기가 남는다
 type Top = 'report' | 'luck' | 'perf' | 'replay' | 'trend' | 'consistency' | 'rank'

@@ -5,6 +5,7 @@ import { isHardHit, isSwing, type ScoutRow } from './scout'
 import { roleOf } from './scout-view'
 import type { Level } from '../data/teams'
 import type { Rating, World } from './world'
+import { pc } from '../util'
 
 /** 분석팀이 보는 약점 지표. 투구 지표는 내 선수가 던진(타자면 상대한) 공으로 센다 */
 export type MetricKey = 'eye' | 'contact' | 'power' | 'control' | 'command' | 'stuff' | 'movement' | 'stamina'
@@ -63,16 +64,15 @@ const BASE: Record<MetricKey, Record<Level, [number, number]>> = {
 }
 
 type Info = { rating: (bat: Record<string, number>, pitch: Record<string, number> | null) => Rating; bad: 1 | -1; title: string; stat: string; show: (v: number) => string }
-const pct = (v: number) => `${Math.round(v * 100)}%`
 /** bad: 지표가 클수록 나쁘면 1, 작을수록 나쁘면 −1 */
 export const WEAKNESS: Record<MetricKey, Info> = {
-  eye: { rating: () => 'eye', bad: 1, title: '나쁜 공에 손이 나감', stat: '존 밖 공 스윙', show: pct },
-  contact: { rating: () => 'contact', bad: 1, title: '헛스윙이 많음', stat: '스윙 중 헛스윙', show: pct },
-  power: { rating: () => 'power', bad: -1, title: '타구가 약함', stat: '강한 타구', show: pct },
-  control: { rating: () => 'control', bad: 1, title: '볼넷이 많음', stat: '볼넷 비율', show: pct },
-  command: { rating: () => 'command', bad: 1, title: '실투가 많음', stat: '존 안 공 중 한가운데', show: pct },
-  stuff: { rating: (_, p) => p && p.velocity < p.stuff ? 'velocity' : 'stuff', bad: -1, title: '방망이를 못 피함', stat: '헛스윙 유도', show: pct },
-  movement: { rating: () => 'movement', bad: 1, title: '강하게 맞음', stat: '허용한 강한 타구', show: pct },
+  eye: { rating: () => 'eye', bad: 1, title: '나쁜 공에 손이 나감', stat: '존 밖 공 스윙', show: pc },
+  contact: { rating: () => 'contact', bad: 1, title: '헛스윙이 많음', stat: '스윙 중 헛스윙', show: pc },
+  power: { rating: () => 'power', bad: -1, title: '타구가 약함', stat: '강한 타구', show: pc },
+  control: { rating: () => 'control', bad: 1, title: '볼넷이 많음', stat: '볼넷 비율', show: pc },
+  command: { rating: () => 'command', bad: 1, title: '실투가 많음', stat: '존 안 공 중 한가운데', show: pc },
+  stuff: { rating: (_, p) => p && p.velocity < p.stuff ? 'velocity' : 'stuff', bad: -1, title: '방망이를 못 피함', stat: '헛스윙 유도', show: pc },
+  movement: { rating: () => 'movement', bad: 1, title: '강하게 맞음', stat: '허용한 강한 타구', show: pc },
   stamina: { rating: () => 'stamina', bad: 1, title: '뒤로 갈수록 무너짐', stat: '후반 포심 구속 하락', show: v => `${v.toFixed(1)}mph` },
 }
 

@@ -2,6 +2,8 @@ import { gradeName } from '../sim/grade'
 import { posGroup } from './allocation'
 import { check, withChecks } from './checks'
 import { fromRole } from './news'
+import { remember } from '../npc/state'
+import type { Decisions } from './decisions'
 import { ELIGIBLE_SKILL, type FieldPosition, type Player } from '../sim/types'
 import { ADJACENT_SKILL, LEVEL_MEAN } from './generate'
 import { GOAL_NAME, GOAL_POS, specialty, widenGoal, type Goal } from './goal'
@@ -198,6 +200,16 @@ export function declineCandidate(world: World): void {
     me.bench = { year: world.phase === 'offseason' ? world.year + 1 : world.year, club: clubKey(me.teamId, me.level) }
     addNews(world, withChecks('감독이 당분간 선발에서 자주 빼겠다고 합니다', check('✕', '포지션 제안 거절')), 'mine', false, { ...fromRole(world, 'manager'), bio: '' })
   }
+}
+
+/** 후보가 있으면 감독에게 묻고, 권하면 대기 제안으로 남긴다. 통보할 문장을 돌려준다(권하지 않으면 null) */
+export async function askPositionOffer(world: World, decisions: Decisions, candidates: PositionCandidate[]): Promise<string | null> {
+  if (!candidates.length) return null
+  const { pick, line } = await decisions.positionAdvice({ player: world.players[world.me.playerId], candidates })
+  if (!pick) return null
+  world.me.pendingOffer = pick
+  remember(world, 'manager', '포지션 변경·확대를 권함')
+  return withChecks(line || '감독이 포지션 변경을 권합니다', positionReason(world, pick))
 }
 
 /** 포지션 권유의 근거 목록: 권하게 된 사정, 그 자리의 숙련도, 받아들인 뒤의 절차 */

@@ -38,7 +38,7 @@ import { absDay } from './form'
 import { fixNumbers } from './numbers'
 import { PITCH_OFFER_GAP, POSITION_OFFER_GAP } from './rules'
 import { pitchCandidate, pitchOfferLine, respondPitch } from './pitch-offer'
-import { positionCandidates, positionReason } from './positions'
+import { askPositionOffer, positionCandidates } from './positions'
 import { inMinorPost, minorGames, minorOutcome, seedMinorPost } from './minor-post'
 import { ROUND_KO, playPostseasonDay, postseasonTeams, seedPostseason, seriesGame } from './postseason'
 import { canTradeMe, runTrades, seasonTradeLimit } from './trade'
@@ -293,10 +293,8 @@ async function frontCheck(world: World, decisions: Decisions, free: boolean, not
     const lastOffer = me.posOfferedAt
     const recent = lastOffer !== undefined && absDay(world) - lastOffer < POSITION_OFFER_GAP
     const candidates = p.position === 'P' || me.pendingOffer || recent ? [] : positionCandidates(world, p.id)
-    if (candidates.length) {
-      const a = await decisions.positionAdvice({ player: p, candidates })
-      if (a.pick) { me.pendingOffer = a.pick; me.posOfferedAt = absDay(world); remember(world, 'manager', '포지션 변경·확대를 권함'); note('positionOffer', withChecks(a.line || '감독이 포지션 변경을 권합니다', positionReason(world, a.pick)), 'manager') }
-    }
+    const advice = await askPositionOffer(world, decisions, candidates)
+    if (advice) { me.posOfferedAt = absDay(world); note('positionOffer', advice, 'manager') }
     // 코치의 구종 제안(투수): 간격을 두고, 다른 제안이 걸려 있지 않을 때
     const lastPitch = me.pitchOfferedAt
     if (p.position === 'P' && !me.pendingPitch && !(lastPitch !== undefined && absDay(world) - lastPitch < PITCH_OFFER_GAP)) {

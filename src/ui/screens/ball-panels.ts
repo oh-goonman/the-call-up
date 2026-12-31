@@ -13,7 +13,7 @@ import { h, table } from '../dom'
 import { windText } from '../../sim/weather'
 import { tabBar } from '../shell'
 import { pagedTable } from '../paged'
-import { pc } from '../format'
+import { pc } from '../../util'
 
 const ft = (v: number) => `${v >= 0 ? '+' : '−'}${len(Math.abs(v))}`
 const num = (v: number, d = 1) => v.toFixed(d).replace(/\.0+$/, '')

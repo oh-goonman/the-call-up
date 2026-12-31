@@ -132,26 +132,32 @@ export function outChance(ball: Ball, zone: Zone, men: Men, batterSpeed: number,
   return clamp(best, FIELD.floor, FIELD.cap)
 }
 
-const TYPES: BattedBallType[] = ['GB', 'LD', 'FB', 'PU'], QUALITIES: Quality[] = ['weak', 'medium', 'hard', 'barrel']
-const SAMPLES = 5000
+export const TYPES: BattedBallType[] = ['GB', 'LD', 'FB', 'PU'], QUALITIES: Quality[] = ['weak', 'medium', 'hard', 'barrel']
+export const SAMPLES = 5000
+/** 한 칸의 타구 표본(표준 구장·평균 날씨, 고정 시드). 포수 앞 타구와 홈런은 안타 판정에 오지 않아 뺀다 */
+export function eachSample(seed: number, t: BattedBallType, q: Quality, samples: number, use: (ball: Ball, zone: Zone, wall: number) => void): void {
+  const rng = createRng(seed)
+  for (let i = 0; i < samples; i++) {
+    const zone = pickZone(t, pickDir(0.4, 0, rng), false, 50, rng), ball = drawBall(rng, t, q, zone, 50)
+    ball.ev0 = ball.ev
+    if (zone === 'C') continue
+    if (ball.la >= 8) ball.flight0 = flightOf(ball.ev, ball.la, 1, 0)
+    const wall = fenceAt(DEFAULT_PARK, ball.sa).dist
+    if (canHomer(zone) && isHomer(ball, AVERAGE_DAY, DEFAULT_PARK)) continue
+    use(ball, zone, wall)
+  }
+}
 export const AVG_MEN: Men = Object.fromEntries(Object.keys(ALIGN).map(p => [p, AVG_MAN]))
 /** 칸마다 물리 모델의 평균 안타율(phys)과 지금 값(칸 확률 × 구역 배수, target). 평균 야수·표준 구장·평균 날씨, 고정 시드 표본 */
 export function sampleCells(samples = SAMPLES): Record<string, { phys: number; target: number }> {
   const out: Record<string, { phys: number; target: number }> = {}
   for (const t of TYPES) for (const q of QUALITIES) {
-    const rng = createRng(0x7f1e + TYPES.indexOf(t) * 11 + QUALITIES.indexOf(q))
     let phys = 0, target = 0, n = 0
-    for (let i = 0; i < samples; i++) {
-      const zone = pickZone(t, pickDir(0.4, 0, rng), false, 50, rng), ball = drawBall(rng, t, q, zone, 50)
-      ball.ev0 = ball.ev
-      if (zone === 'C') continue
-      if (ball.la >= 8) ball.flight0 = flightOf(ball.ev, ball.la, 1, 0)
-      const wall = fenceAt(DEFAULT_PARK, ball.sa).dist
-      if (canHomer(zone) && isHomer(ball, AVERAGE_DAY, DEFAULT_PARK)) continue   // 홈런은 안타 판정에 오지 않는다
+    eachSample(0x7f1e + TYPES.indexOf(t) * 11 + QUALITIES.indexOf(q), t, q, samples, (ball, zone, wall) => {
       phys += 1 - outChance(ball, zone, AVG_MEN, 50, wall)!
       target += HIT_TABLE[t][q].hit * zoneMods(t, zone).hit
       n++
-    }
+    })
     out[`${t}${q}`] = { phys: phys / n, target: target / n }
   }
   return out

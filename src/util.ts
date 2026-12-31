@@ -15,5 +15,7 @@ export const keysOf = <K extends string>(table: Record<K, unknown>): K[] => Obje
 export const mean = (xs: number[]): number => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0)
 /** 비율을 .xxx로(앞의 0을 뗀다. 음수는 -.xxx) */
 export const rate3 = (x: number): string => x.toFixed(3).replace(/^(-?)0/, '$1')
+/** 0~1 비율을 정수 백분율로 */
+export const pc = (x: number): string => `${Math.round(x * 100)}%`
 /** 비어 있지 않은 문장 조각을 공백으로 잇는다 */
 export const joinText = (...parts: string[]): string => parts.filter(Boolean).join(' ')
