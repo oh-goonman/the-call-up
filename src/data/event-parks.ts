@@ -9,8 +9,9 @@ import type { LeagueKey } from '../career/fall-leagues'
 export type EventPark = { name: string; geometry: ParkGeometry; indoor: boolean; temp: [number, number] }   // temp: 실외면 그 무렵 기온(°C) 범위
 
 /** 좌우 파울 라인·좌우중간·중앙 거리와 담장 높이로 7점 윤곽을 만든다(좌우 대칭) */
-function park(line: number, alley: number, cf: number, altitudeM: number, height = 8): ParkGeometry {
-  const mid = Math.round(line + (alley - line) * 0.65), dist = [line, mid, alley, cf, alley, mid, line]
+function park(line: number, alley: number, cf: number, altitudeM: number, height = 8, right = { line, alley }): ParkGeometry {
+  const mid = (l: number, a: number) => Math.round(l + (a - l) * 0.65)
+  const dist = [line, mid(line, alley), alley, cf, right.alley, mid(right.line, right.alley), right.line]
   return { dist, height: dist.map(() => height), altitudeM, azimuthDeg: 45, azimuthEstimated: true, deepest: cf, highest: height, wallBounce: 'normal' }
 }
 
@@ -24,27 +25,32 @@ export const AFL_PARKS: EventPark[] = [
   { name: '서프라이즈 스타디움', geometry: park(350, 379, 400, 360), indoor: false, temp: [18, 30] },
 ]
 
-/** 도미니카 윈터리그 구장(팀 순서). 치수·해발은 유추(표준에 가깝게 둠) */
+/** 도미니카 윈터리그 구장(팀 순서). 거리는 위키백과(스페인어·영어)의 값이고, 해발·기온은 유추 */
 const quisqueya: EventPark = { name: '에스타디오 키스케야 후안 마리찰', geometry: park(335, 383, 411, 15), indoor: false, temp: [23, 31] }
 const DOM_PARKS: EventPark[] = [
   quisqueya,
-  { name: '에스타디오 시바오', geometry: park(325, 375, 400, 180), indoor: false, temp: [21, 31] },
-  { name: '에스타디오 프란시스코 미첼리', geometry: park(325, 370, 395, 15), indoor: false, temp: [23, 31] },
-  { name: '에스타디오 테텔로 바르가스', geometry: park(325, 375, 400, 10), indoor: false, temp: [23, 31] },
-  { name: '에스타디오 훌리안 하비에르', geometry: park(325, 370, 395, 110), indoor: false, temp: [21, 31] },
+  { name: '에스타디오 시바오', geometry: park(335, 365, 385, 180), indoor: false, temp: [21, 31] },
+  { name: '에스타디오 프란시스코 미첼리', geometry: park(330, 370, 390, 15), indoor: false, temp: [23, 31] },
+  { name: '에스타디오 테텔로 바르가스', geometry: park(335, 365, 385, 10), indoor: false, temp: [23, 31] },
+  { name: '에스타디오 훌리안 하비에르', geometry: park(330, 355, 385, 110, 8, { line: 330, alley: 350 }), indoor: false, temp: [21, 31] },
   quisqueya,
 ]
 
-/** 베네수엘라 윈터리그 구장(팀 순서). 치수는 유추, 해발은 도시 높이 */
+/** 베네수엘라 윈터리그 구장(팀 순서). 좌·중·우 거리는 위키백과·Meridiano의 값이고(자료가 엇갈리면 둘이 같은 쪽),
+ *  좌·우중간은 자료가 없어 (폴 + 중앙) / 2 + 8ft로 유추했다. 해발·기온은 유추. 라과이라는 홈경기 대부분을 치르는 우니베르시타리오로 둔다 */
+const venPark = (left: number, cf: number, rightLine: number, altitudeM: number): ParkGeometry => {
+  const alley = (line: number) => Math.round((line + cf) / 2 + 8)
+  return park(left, alley(left), cf, altitudeM, 8, { line: rightLine, alley: alley(rightLine) })
+}
 const VEN_PARKS: EventPark[] = [
-  { name: '에스타디오 루이스 아파리시오', geometry: park(330, 375, 400, 10), indoor: false, temp: [25, 34] },
-  { name: '에스타디오 안토니오 에레라 구티에레스', geometry: park(325, 375, 400, 560), indoor: false, temp: [20, 31] },
-  { name: '에스타디오 알폰소 카라스켈', geometry: park(325, 375, 400, 10), indoor: false, temp: [24, 31] },
-  { name: '에스타디오 모누멘탈 시몬 볼리바르', geometry: park(335, 385, 410, 900), indoor: false, temp: [19, 28] },
-  { name: '에스타디오 호세 베르나르도 페레스', geometry: park(330, 380, 405, 480), indoor: false, temp: [22, 32] },
-  { name: '에스타디오 누에바 에스파르타', geometry: park(325, 375, 400, 20), indoor: false, temp: [24, 31] },
-  { name: '에스타디오 우니베르시타리오', geometry: park(347, 382, 395, 900), indoor: false, temp: [19, 28] },
-  { name: '에스타디오 호세 페레스 콜메나레스', geometry: park(330, 375, 400, 450), indoor: false, temp: [21, 31] },
+  { name: '에스타디오 루이스 아파리시오', geometry: venPark(325, 365, 325, 10), indoor: false, temp: [25, 34] },
+  { name: '에스타디오 안토니오 에레라 구티에레스', geometry: venPark(328, 407, 336, 560), indoor: false, temp: [20, 31] },
+  { name: '에스타디오 알폰소 카라스켈', geometry: venPark(325, 400, 325, 10), indoor: false, temp: [24, 31] },
+  { name: '에스타디오 모누멘탈 시몬 볼리바르', geometry: venPark(341, 405, 330, 900), indoor: false, temp: [19, 28] },
+  { name: '에스타디오 호세 베르나르도 페레스', geometry: venPark(341, 378, 341, 480), indoor: false, temp: [22, 32] },
+  { name: '에스타디오 누에바 에스파르타', geometry: venPark(330, 406, 330, 20), indoor: false, temp: [24, 31] },
+  { name: '에스타디오 우니베르시타리오', geometry: venPark(347, 385, 347, 900), indoor: false, temp: [19, 28] },
+  { name: '에스타디오 호세 페레스 콜메나레스', geometry: venPark(348, 384, 348, 450), indoor: false, temp: [21, 31] },
 ]
 
 export const FALL_PARKS: Record<LeagueKey, EventPark[]> = { afl: AFL_PARKS, dom: DOM_PARKS, ven: VEN_PARKS }
