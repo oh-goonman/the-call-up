@@ -15,11 +15,11 @@ import { orderRole } from './job'
 import { PEN_NAME, PEN_RANK, roTo } from './pen'
 import { mgrPerf } from './perf'
 import { POSITION_KO, TALK } from './rules'
-import { weakestRatings } from './training'
-import { usageOn, sitsToday } from './lineup'
+import { ratingOf, weakestRatings } from './training'
+import { rotationOf, usageOn, sitsToday } from './lineup'
 import type { TeamGameSide } from '../sim/game'
 import { clubKey, type GameEntry, type PenRole, type PenWhy, type Rating, type World } from './world'
-import { ELIGIBLE_SKILL, type FieldPosition } from '../sim/types'
+import { ELIGIBLE_SKILL, type FieldPosition, type Player } from '../sim/types'
 
 /** p는 정해진 확률, 없으면 넘은 정도(sev)로 구한다 */
 export type Pending = { topic: TopicId; facts: string; ctx?: Chat['ctx'] } & ({ sev: number } | { p: number })
@@ -187,11 +187,42 @@ export const longSlump = (world: World): boolean => stintSlump(world) !== null
 /** 훈련 방향을 마지막으로 연 뒤 다음까지의 간격(일). 연 날마다 정해진다 */
 const directionGap = (world: World, day: number) => TALK.direction.gap + Math.floor(roll(world, 'dirgap', day) * TALK.direction.spread)
 
+/** 훈련 방향에서 팀에 필요한 것을 찾을 때 견주는 무리: 야수는 같은 포지션, 투수는 선발진이거나 그 밖의 투수. 나와 다친 선수는 뺀다 */
+function peersOf(world: World, ids: string[], starter: boolean): Player[] {
+  const me = world.players[world.me.playerId]
+  const rotation = me.position === 'P' ? rotationOf(world, ids) : []
+  const group = me.position !== 'P' ? ids.map(id => world.players[id]).filter(q => q.position === me.position)
+    : starter ? rotation : ids.map(id => world.players[id]).filter(q => q.position === 'P' && !rotation.includes(q))
+  return group.filter(q => q.id !== me.id && world.status[q.id].il === null && !world.status[q.id].injury)
+}
+
+/** 내 팀의 동료들이 같은 레벨 평균에 비해 가장 처지는 능력치. 견줄 동료가 없으면 null */
+export function teamNeed(world: World): { rating: Rating; facts: string } | null {
+  const me = world.players[world.me.playerId], mine = world.clubs[clubKey(world.me.teamId, world.me.level)]
+  const isP = me.position === 'P', starter = isP && rotationOf(world, mine).includes(me)
+  const mates = peersOf(world, mine, starter)
+  if (!mates.length) return null
+  const league = Object.entries(world.clubs).filter(([k]) => k.endsWith(`:${world.me.level}`)).flatMap(([, ids]) => peersOf(world, ids, starter))
+  // 골라도 쓸 데가 없는 것: 지명타자의 수비와 어깨, 불펜의 체력
+  const skip: Rating[] = me.position === 'DH' ? ['fielding', 'arm'] : isP && !starter ? ['stamina'] : []
+  const mean = (group: Player[], k: Rating) => group.reduce((a, q) => a + ratingOf(q, k), 0) / group.length
+  const [rating, gap] = weakestRatings(me).filter(k => !skip.includes(k))
+    .map(k => [k, mean(mates, k) - mean(league, k)] as const).reduce((a, b) => (b[1] < a[1] ? b : a))
+  const who = isP ? (starter ? '선발진' : '불펜') : `${POSITION_KO[me.position as Exclude<typeof me.position, 'P'>]} 동료`
+  return { rating, facts: gap < 0 ? `우리 팀 ${who}${isP ? '은' : '는'} ${RATING_KO[rating]} 쪽이 아쉽습니다.` : `우리 팀 ${who} 가운데서는 ${RATING_KO[rating]} 쪽이 그나마 여유가 적습니다.` }
+}
+
 function directionTalk(world: World): Pending | null {
   const last = world.me.cool?.['coach.direction']
   if (last !== undefined && absDay(world) - last < directionGap(world, last % 1000)) return null
-  const order = weakestRatings(world.players[world.me.playerId]), weak = order[0], strong = order.at(-1)!
-  return { topic: 'coach.direction', facts: `가장 약한 능력은 ${RATING_KO[weak]}, 가장 강한 능력은 ${RATING_KO[strong]}입니다.`, ctx: { weak, strong, days: directionGap(world, world.dayIndex) }, p: TALK.direction.p }
+  const me = world.players[world.me.playerId], order = weakestRatings(me), weak = order[0], strong = order.at(-1)!
+  const need = ratingOf(me, strong) - ratingOf(me, weak) <= TALK.direction.even ? teamNeed(world) : null
+  const facts = `가장 약한 능력은 ${RATING_KO[weak]}, 가장 강한 능력은 ${RATING_KO[strong]}입니다.`
+  // 팀에 필요한 것이 약점·강점과 같으면 선택지가 늘지 않으니 있는 선택지를 가리켜 권한다
+  const advice = need?.rating === weak ? '팀에도 필요한 부분이니 약점을 채우는 쪽을 권합니다.'
+    : need?.rating === strong ? '팀에도 필요한 부분이니 강점을 살리는 쪽을 권합니다.' : '팀에 필요한 부분을 채우는 쪽을 권합니다.'
+  return { topic: 'coach.direction', facts: need ? `${facts} 능력이 고른 편입니다. ${need.facts} ${advice}` : facts,
+    ctx: { weak, strong, ...(need && { team: need.rating }), days: directionGap(world, world.dayIndex) }, p: TALK.direction.p }
 }
 
 export function techTalk(world: World): Pending | null {

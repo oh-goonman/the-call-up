@@ -145,9 +145,10 @@ export function applyAction(world: World, a: MyAction): void {
   }
 }
 
+export const ratingOf = (p: Player, k: Rating): number => (p.pitch && PITCH_KEYS.includes(k) ? p.pitch[k as keyof typeof p.pitch] : p.bat[k as keyof typeof p.bat]) as number
+
 /** 능력치를 낮은 순으로(같으면 선언 순서). */
 export function weakestRatings(p: Player): Rating[] {
-  const val = (k: Rating) => (p.pitch && PITCH_KEYS.includes(k) ? p.pitch[k as keyof typeof p.pitch] : p.bat[k as keyof typeof p.bat])
   const keys = p.position === 'P' ? PITCH_KEYS : BAT_KEYS
-  return [...keys].sort((a, b) => val(a) - val(b))
+  return [...keys].sort((a, b) => ratingOf(p, a) - ratingOf(p, b))
 }

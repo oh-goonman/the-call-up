@@ -286,7 +286,7 @@ export const TALK = {
   power: { games: 20, ab: 60 },
   pitchTech: { starts: 3, outs: 27, bb9: 5, hr9: 2 },
   positionGain: 8,
-  direction: { gap: 21, spread: 8, p: 0.8 },                   // 간격은 gap ~ gap+spread-1일
+  direction: { gap: 21, spread: 8, p: 0.8, even: 8 },          // 간격은 gap ~ gap+spread-1일. even: 능력 최고-최저가 이만큼 이하면 팀에 필요한 훈련도 권한다
   interviewP: { great: 1, bad: 0.5 },
   hitScore: 3, saveScore: 1,                                     // 팀 내 수훈 선수를 고를 때 타격 점수 배수, 세이브 가산
   scandalP: 0.4,

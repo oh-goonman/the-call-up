@@ -231,7 +231,16 @@ export const TOPICS: Record<TopicId, Topic> = {
   },
   'coach.direction': {
     role: 'coach', title: '코칭', light: true, cool: null,
-    options: opts(['weak', '약점을 채우겠습니다. 모자란 부분부터 하나씩 메워 가겠습니다.', true], ['strong', '강점을 살리겠습니다. 가장 자신 있는 것을 확실한 무기로 만들겠습니다.']),
+    // 능력이 고르면 팀에 필요한 것도 고른다(ctx.team). 그것이 약점이나 강점과 같으면 선택지를 늘리지 않고 그쪽을 권한다
+    options: (_, { ctx }) => {
+      const own = !!ctx.team && ctx.team !== ctx.weak && ctx.team !== ctx.strong
+      const pick = own ? 'team' : ctx.team === ctx.strong ? 'strong' : 'weak'
+      return opts(
+        ...(own ? [['team', '팀에 필요한 부분을 채우겠습니다. 동료들이 모자란 것을 제가 맡겠습니다.']] as [string, string][] : []),
+        ['weak', '약점을 채우겠습니다. 모자란 부분부터 하나씩 메워 가겠습니다.'],
+        ['strong', '강점을 살리겠습니다. 가장 자신 있는 것을 확실한 무기로 만들겠습니다.'],
+      )().map(o => (o.id === pick ? { ...o, auto: true as const } : o))
+    },
     apply(w, { ctx }, id) { boost(w, ctx[id] as Rating, Number(ctx.days)) },
   },
   'coach.tech': {
