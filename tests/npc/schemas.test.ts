@@ -34,7 +34,7 @@ test('parseMedia: ±5 이내 정수, 톤과 반대 방향은 거부, 대사는 �
   expect(parseMedia('bad')({ popularityDelta: -2.5 })).toBeNull()
 })
 
-import { lineupSchema, parseLineup } from '../../src/npc/schemas'
+import { lineupSchema, parseLineup, swapOptions } from '../../src/npc/schemas'
 import type { LineupCtx } from '../../src/career/decisions'
 
 const batter = (id: string) => ({ id, name: id, position: 'SS' as const, bats: 'R' as const, contact: 50, power: 50, eye: 50, speed: 50, value: 50 })
@@ -45,24 +45,27 @@ const ctx: LineupCtx = {
   starters: [arm('s1'), arm('s2')], starterId: 's1', relievers: [arm('r1')],
 }
 const plan = { stealAggression: 50, closerId: 'r1' }
-const answer = { swaps: [], order: [...nine].reverse(), starterId: 's2', plan, }
+const answer = { swaps: [], heart: [5, 4, 3], lower: [9, 8, 7, 6], starterId: 's2', plan, }
+const turned = [0, 1, 4, 3, 2, 8, 7, 6, 5].map(i => nine[i])
 
-test('parseLineup: 교체 뒤 9명의 순열만 통과', () => {
+test('parseLineup: 고른 교체는 그 타순을 잇고, 타순은 3~5번과 6~9번 안에서만 바뀐다', () => {
   const parse = parseLineup(ctx)
-  expect(parse(answer)).toEqual(answer)
-  const swaps = [{ outId: 'p0', inId: 'b1' }]
-  const swapped = ['b1', ...nine.slice(1)]
-  expect(parse({ ...answer, swaps, order: swapped })!.order).toEqual(swapped)
-  expect(parse({ ...answer, swaps })).toBeNull() // 교체 전 id가 남은 order
-  for (const order of [['p0', ...nine.slice(0, 8)], nine.slice(1), [...nine.slice(1), 'z'], [...nine.slice(1), 3], 'abc'])
-    expect(parse({ ...answer, order })).toBeNull()
+  expect(parse(answer)).toEqual({ swaps: [], order: turned, starterId: 's2', plan })
+  const [first] = swapOptions(ctx)   // p0 ↔ b1
+  expect(parse({ ...answer, swaps: [first.key] })).toMatchObject({ swaps: [{ outId: 'p0', inId: 'b1' }], order: ['b1', ...turned.slice(1)] })
+  for (const bad of [[3, 3, 4], [1, 2, 3], [3, 4], 'x', undefined])
+    expect(parse({ ...answer, heart: bad, lower: bad })!.order).toEqual(nine)
 })
-test('parseLineup: swaps는 목록 안의 중복 없는 객체 배열이어야 한다', () => {
-  const dupOut = [{ outId: 'p0', inId: 'b1' }, { outId: 'p0', inId: 'b2' }]
-  const dupIn = [{ outId: 'p0', inId: 'b1' }, { outId: 'p1', inId: 'b1' }]
-  for (const swaps of [undefined, 'x', {}, [null], [1], [{ outId: 'p0' }], [{ outId: 'b1', inId: 'b2' }], [{ outId: 'p0', inId: 'p1' }], dupOut, dupIn])
-    expect(parseLineup(ctx)({ ...answer, swaps })).toBeNull()
+test('parseLineup: 겹치거나 없는 교체는 빼고, 두 개까지만 받는다', () => {
+  const options = swapOptions(ctx), key = (outId: string, inId: string) => options.find(o => o.outId === outId && o.inId === inId)!.key
+  const swaps = [key('p0', 'b1'), key('p0', 'b2'), key('p1', 'b1'), 's999', 1, key('p1', 'b2'), key('p2', 'b1')]
+  expect(parseLineup(ctx)({ ...answer, swaps })!.swaps).toEqual([{ outId: 'p0', inId: 'b1' }, { outId: 'p1', inId: 'b2' }])
+  for (const bad of [undefined, 'x', {}]) expect(parseLineup(ctx)({ ...answer, swaps: bad })).toBeNull()
   expect(parseLineup(ctx)(null)).toBeNull()
+})
+test('swapOptions: 뺄 수 없는 선수와 못 보는 자리는 내놓지 않는다', () => {
+  expect(swapOptions({ ...ctx, locked: ['p0'] }).map(o => o.outId)).not.toContain('p0')
+  expect(swapOptions({ ...ctx, bench: [{ ...batter('c'), canPlay: ['C'] }] })).toEqual([])
 })
 test('parseLineup: 목록 밖 starterId는 null', () => {
   expect(parseLineup(ctx)({ ...answer, starterId: 'r1' })!.starterId).toBeNull()
@@ -72,7 +75,7 @@ test('parseLineup: closerId 빈 문자열은 null', () => {
 })
 test('parseLineup: plan이 없으면 plan null, 타순은 유지', () => {
   for (const bad of [undefined, 'x', []])
-    expect(parseLineup(ctx)({ ...answer, plan: bad })).toEqual({ ...answer, plan: null })
+    expect(parseLineup(ctx)({ ...answer, plan: bad })).toMatchObject({ order: turned, plan: null })
 })
 test('lineupSchema: 선발 후보가 없으면 빈 enum을 만들지 않는다', () => {
   expect(JSON.stringify(lineupSchema(ctx))).toContain('"enum":["s1","s2"]')

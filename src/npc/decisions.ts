@@ -4,7 +4,7 @@ import type { World } from '../career/world'
 import type { Router } from '../llm/route'
 import { statSheet } from '../career/perf'
 import { buildRequest, playerBrief } from './prompts'
-import { frontSchema, lineupSchema, mediaSchema, medicalSchema, negotiationSchema, parseFront, parseLineup, parseMedia, parseMedical, parseNegotiation, parsePosition, positionSchema } from './schemas'
+import { frontSchema, lineupSchema, swapOptions, mediaSchema, medicalSchema, negotiationSchema, parseFront, parseLineup, parseMedia, parseMedical, parseNegotiation, parsePosition, positionSchema } from './schemas'
 
 /** 선발을 정하는 AI에게는 선수마다 핵심 지표만 붙인다(전부 보내면 너무 길다) */
 const CORE = ['OPS', 'wRC+', 'HR', 'SB', 'ERA', 'FIP', 'K%', 'BB%']
@@ -57,9 +57,9 @@ export function createNpcDecisions(world: World, router: Router, o: { fast?: boo
     async lineup(ctx) {
       const rule = await ruleDecisions.lineup(ctx)
       if (ctx.order.length !== 9) return rule
-      const { npcTeam, ...state } = ctx
-      const r = await router.ask('manager', buildRequest(world, 'manager', withStats(world, state),
-        '오늘 선발 타순(1~9번, id)을 정하세요. 주어진 order의 1번, 2번은 그대로 두고 3~5번끼리, 6~9번끼리만 순서를 바꿀 수 있습니다. 필요하면 벤치 선수로 교체(swaps, canPlay 포지션만)하고, 선발 투수와 작전 계획(plan)도 정하세요. 불펜·대타·대주자·대수비는 목록에 있는 id만 쓰세요. 대타·대주자·대수비 목록은 교체(swaps) 뒤의 벤치에서 고르고, 마무리는 필승조(setupIds)와 롱릴리프(longReliefIds)에 중복해서 넣지 마세요.', lineupSchema(ctx), npcTeam), parseLineup(ctx), { fast })
+      const { npcTeam, myId: _, locked: __, ...state } = ctx   // 누가 사용자의 선수인지는 알리지 않는다
+      const r = await router.ask('manager', buildRequest(world, 'manager', { ...withStats(world, state), swapOptions: swapOptions(ctx) },
+        '오늘 경기의 기용을 정하세요. order는 1번부터 9번까지의 타순입니다. 교체는 swapOptions의 key 중에서 골라 swaps에 적습니다(최대 2개, 필요 없으면 빈 배열). heart에는 3~5번 자리 번호를, lower에는 6~9번 자리 번호를 새 타순대로 적습니다(교체한 선수는 빠진 선수의 자리를 잇습니다). 선발 투수와 작전 계획(plan)도 정하세요. 불펜·대타·대주자·대수비는 목록에 있는 id만 쓰세요. 대타·대주자·대수비 목록은 교체 뒤의 벤치에서 고르고, 마무리는 필승조(setupIds)와 롱릴리프(longReliefIds)에 중복해서 넣지 마세요.', lineupSchema(ctx), npcTeam), parseLineup(ctx), { fast })
       return r ?? rule
     },
     async media(ctx) {

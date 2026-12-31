@@ -17,7 +17,7 @@ import { ensurePen } from './pen'
 import { managerOf, type Era } from './staff'
 import { batRole, heldSlot, orderToday, storedOrder, type SlotCause } from './batting-order'
 import { slotReason } from './slot-reason'
-import { DEV_OPS, PEN, DECLINED_BENCH_EVERY, GAME_SKILL_CAP, LEVEL_GOALS, MY_TURN, ROTATION_SIZE, TRUST_BONUS_MAX, LINEUP_FORM_WEIGHT, REST, REST_PLAN } from './rules'
+import { DEV_OPS, PEN, DECLINED_BENCH_EVERY, GAME_SKILL_CAP, LEVEL_GOALS, MY_TURN, ROTATION_SIZE, TRUST_BONUS_MAX, LINEUP_FORM_WEIGHT, REST, REST_PLAN, CALL_PITCH_SPAN } from './rules'
 import { clubKey, type ClubKey, type PenRole, type UsageMod, type World } from './world'
 import { isObj } from '../util'
 import { managerKey } from '../npc/state'
@@ -458,6 +458,13 @@ function trimPlan(raw: unknown, roster: PlanRoster): unknown {
   }
 }
 
+/** 감독이 뺄 수 없는 타순의 선수: 육성·상위 준비 몫의 자리, 보장·최저 출전 차례의 내 선수(applyManagerCall이 지키는 조건) */
+export function lockedIds(world: World, side: TeamGameSide, day: number, ids?: string[]): string[] {
+  const club = clubIds(world, side, ids), myId = world.me.playerId
+  const mine = usageOn(world, club, side.teamId, day).start || repsSpot(world, club, side.teamId) !== null
+  return side.lineup.filter(s => s.keep || (mine && s.player.id === myId)).map(s => s.player.id)
+}
+
 /** 규칙으로 만든 side에 감독 결정을 얹는다. 어긋난 부분만 버리고 규칙 값을 쓴다. */
 export function applyManagerCall(world: World, side: TeamGameSide, day: number, call: ManagerCall, ids?: string[]): TeamGameSide {
   const { benchIds, starterIds } = managerOptions(world, side, day, ids)
@@ -481,7 +488,8 @@ export function applyManagerCall(world: World, side: TeamGameSide, day: number, 
   const players = new Map([...lineup.map(s => s.player), ...bench, ...side.bullpen].map(p => [p.id, p]))
   const called = validatePlan(trimPlan(call.plan, roster), roster)
   const kept = side.plan.roles // 규칙으로 짠 보직. LLM 계획에 적힌 마무리·필승조·롱릴리프가 있으면 그쪽이 이긴다
-  const base: GamePlan = called ? { ...called, ...(kept && { roles: rolesFromPlan(called, kept, roster.availableRelieverIds) }), ...(side.plan.openerId && { openerId: side.plan.openerId }), ...(side.plan.era && { era: side.plan.era }), ...(side.plan.benchEra && { benchEra: side.plan.benchEra }) }
+  const rule = side.plan.starterPitchLimit
+  const base: GamePlan = called ? { ...called, starterPitchLimit: Math.min(rule + CALL_PITCH_SPAN, Math.max(rule - CALL_PITCH_SPAN, called.starterPitchLimit)), ...(kept && { roles: rolesFromPlan(called, kept, roster.availableRelieverIds) }), ...(side.plan.openerId && { openerId: side.plan.openerId }), ...(side.plan.era && { era: side.plan.era }), ...(side.plan.benchEra && { benchEra: side.plan.benchEra }) }
     : kept ? { ...(d => side.plan.benchEra ? { ...d, pinch: { ...d.pinch, defenseSubs: side.plan.pinch.defenseSubs.filter(x => roster.lineupIds.includes(x.outId) && roster.benchIds.includes(x.inId)) } } : d)(defaultPlan(roster, players)), roles: kept, closerId: side.plan.closerId, setupIds: side.plan.setupIds, longReliefIds: side.plan.longReliefIds, ...(side.plan.openerId && { openerId: side.plan.openerId }), ...(side.plan.era && { era: side.plan.era, starterPitchLimit: side.plan.starterPitchLimit, ...(side.plan.benchEra && { benchEra: side.plan.benchEra }) }) }
     : defaultPlan(roster, players)
   const next = { ...side, lineup, bench, startingPitcher, plan: withPenRole(withDevRules(base, side.plan, startingPitcher.id), myId, use.penRole, roster.availableRelieverIds) }

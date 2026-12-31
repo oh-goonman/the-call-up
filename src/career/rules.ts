@@ -70,6 +70,8 @@ export const LEVEL_GOALS: Record<Level, { team: number; dev: number; prep: numbe
 /** 경기 운영의 육성 방침. 키우는 선발의 투구 수, 감독 색이 옅은 만큼 따르는 구단 공통 투구 수, 키우는 주자의 도루 적극성과 그 대상 주력,
  *  마이너에서 키우는 불펜 투수가 연달아 나서는 날의 상한(보통은 3일) */
 export const DEV_OPS = { pitches: 85, neutralPitches: 97, steal: 70, speed: 55, penStreak: 2 }
+/** 감독(LLM)의 선발 투구 수 한도가 규칙 값에서 벗어날 수 있는 폭 */
+export const CALL_PITCH_SPAN = 10
 export const DEV_AGE = 25             // 육성 몫을 받는 나이 상한
 export const FORTY_PREP_BONUS = 3     // 상위 준비 평가에서 40인 명단 선수에게 더하는 점수
 /** 내 선수의 덜 익은 주 포지션·연습 자리에 최소한 돌아가는 선발 몫, 그리고 선발 없이 지나는 경기 수의 상한(건강하면 벤치에만 두지 않는다) */

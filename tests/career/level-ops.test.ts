@@ -1,7 +1,7 @@
-import { buildSide } from '../../src/career/lineup'
+import { applyManagerCall, buildSide } from '../../src/career/lineup'
 import { replaceCoach } from '../../src/career/coach-turnover'
 import { coachOf, managerName, managerOf } from '../../src/career/staff'
-import { DEV_OPS } from '../../src/career/rules'
+import { CALL_PITCH_SPAN, DEV_OPS } from '../../src/career/rules'
 import { npcOf } from '../../src/npc/state'
 import { newWorld } from '../support/career'
 
@@ -62,4 +62,14 @@ test('코치도 레벨마다 다르고 신뢰가 절반 전해지며, 메이저 
   expect(npcOf(w, 'coach')).toBe(aa)
   expect(coachOf(w, team).style).toEqual(coachOf(w, team, 'AA').style)
   expect(coachOf(w, team, 'MLB')).toBe(w.coaches![team])
+})
+
+test('감독이 고른 선발 투구 수 한도는 규칙 값에서 정해진 폭까지만 벗어난다', () => {
+  const w = newWorld(1)
+  w.phase = 'postseason'   // 육성 투구 수 상한이 없는 조건
+  const side = buildSide(w, w.me.teamId, 'MLB', 0), rule = side.plan.starterPitchLimit
+  const limit = (starterPitchLimit: number) => applyManagerCall(w, side, 0, { swaps: [], order: null, starterId: null, plan: { ...side.plan, starterPitchLimit } }).plan.starterPitchLimit
+  expect(limit(130)).toBe(rule + CALL_PITCH_SPAN)
+  expect(limit(60)).toBe(rule - CALL_PITCH_SPAN)
+  expect(limit(rule + 1)).toBe(rule + 1)
 })

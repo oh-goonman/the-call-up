@@ -78,20 +78,21 @@ test('fast 옵션이 router.ask까지 전달된다', async () => {
   expect(seen.map(s => s.fast)).toEqual([true, undefined])
 })
 
-test('lineup: LLM 답을 쓰고, 실패하면 빈 결정', async () => {
+test('lineup: LLM 답을 쓰고, 실패하면 빈 결정. 누가 내 선수인지는 보내지 않는다', async () => {
   const { w } = me()
   const order = Array.from({ length: 9 }, (_, i) => ({ id: `p${i}`, name: `n${i}`, position: 'SS' as const, bats: 'R' as const, contact: 50, power: 50, eye: 50, speed: 50, value: 50 }))
   const ctx = { order, myId: 'p0', bench: [], starters: [], starterId: 's', relievers: [] }
   const ids = order.map(o => o.id)
   const empty = { swaps: [], order: null, starterId: null, plan: null }
-  const answer = { swaps: [], order: [...ids].reverse(), starterId: null, plan: null }
-  const { router, seen } = fakeRouter(() => answer)
-  expect(await createNpcDecisions(w, router).lineup(ctx)).toEqual(answer)
+  const { router, seen } = fakeRouter(() => ({ swaps: [], heart: [5, 4, 3], lower: [6, 7, 8, 9], starterId: 's', plan: null }))
+  expect(await createNpcDecisions(w, router).lineup(ctx)).toEqual({ ...empty, order: [0, 1, 4, 3, 2, 5, 6, 7, 8].map(i => ids[i]) })
   expect(seen[0].task).toBe('manager')
-  expect(JSON.parse(seen[0].req.prompt.slice(0, seen[0].req.prompt.lastIndexOf('\n')))).toMatchObject(ctx)
-  for (const a of [{ order: ['z'], line: 'L' }, null])
+  const sent = JSON.parse(seen[0].req.prompt.slice(0, seen[0].req.prompt.lastIndexOf('\n')))
+  expect(sent).toMatchObject({ order, swapOptions: [] })
+  expect(sent).not.toHaveProperty('myId')
+  for (const a of [{ swaps: 'x' }, null])
     expect(await createNpcDecisions(w, fakeRouter(() => a).router).lineup(ctx)).toEqual(empty)
-  const short = fakeRouter(() => answer)
+  const short = fakeRouter(() => ({ swaps: [] }))
   expect(await createNpcDecisions(w, short.router).lineup({ ...ctx, order: order.slice(0, 8) })).toEqual(empty)
   expect(short.seen).toHaveLength(0)
 })

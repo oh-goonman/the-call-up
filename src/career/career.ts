@@ -12,7 +12,7 @@ import { adjustTrust, remember } from '../npc/state'
 import { lines, type Decisions } from './decisions'
 import { finishMinorPost, playFirst, playSecond, trainingHurt, type Midday, type DayReport, type MyGameReport } from './day'
 import { inningsText, recordGame } from './form'
-import { applyManagerCall, buildSide, buildSideFrom, managerOptions, restReason, secondSide, snapshotSide, type ManagerCall, type SideSnapshot } from './lineup'
+import { applyManagerCall, lockedIds, buildSide, buildSideFrom, managerOptions, restReason, secondSide, snapshotSide, type ManagerCall, type SideSnapshot } from './lineup'
 import { hitterValue } from './overall'
 import { notMine, stopEvent, type CareerEvent } from './events'
 import { nextDraftOrder, runAmateurDraft } from './draft'
@@ -155,7 +155,7 @@ export async function askLineup(world: World, decisions: Decisions): Promise<{ c
   const options = managerOptions(world, side, day, ids)
   const spots = side.lineup.map(s => s.position)
   const request: Parameters<Decisions['lineup']>[0] = {
-    order: side.lineup.map(s => batter(s.player, s.position)), myId: me.playerId,
+    order: side.lineup.map(s => batter(s.player, s.position)), myId: me.playerId, locked: lockedIds(world, side, day, ids),
     // 벤치 선수의 position은 본래 포지션, canPlay는 오늘 대신 들어갈 수 있는 자리
     bench: options.benchIds.map(id => world.players[id]).map(p => ({ ...batter(p, p.position), canPlay: spots.filter(pos => canPlayAt(p, pos)) })),
     starters: options.starterIds.map(id => pitcher(world.players[id])), starterId: side.startingPitcher.id,

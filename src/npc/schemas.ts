@@ -51,29 +51,40 @@ const planSchema = obj({
   pinch: obj({ fromInning: int(1, 9), maxRunDiff: int(0, 10), hitterIds: strs, runnerIds: strs, defenseSubs: swapList }),
 })
 
-export const lineupSchema = (ctx: LineupCtx): JsonSchema => obj({
-  swaps: swapList,
-  order: { type: 'array', items: { type: 'string' }, minItems: 9, maxItems: 9, description: '교체 뒤 타순 1~9번 순서의 선수 id' },
-  // 빈 enum은 API가 거부할 수 있어 후보가 없으면 뺀다
-  starterId: { type: 'string', ...(ctx.starters.length ? { enum: ctx.starters.map(p => p.id) } : {}) },
-  plan: planSchema,
-})
-/** order는 교체 뒤 9명의 순열이어야 한다. 계획의 내용 검증은 applyManagerCall이 한다. */
+/** 감독이 고를 수 있는 교체: 뺄 수 있는 타순 선수와 그 자리를 볼 수 있는 벤치 선수의 짝. 모델은 key만 고른다 */
+export const swapOptions = (ctx: LineupCtx) => ctx.order.filter(o => !ctx.locked?.includes(o.id))
+  .flatMap(o => ctx.bench.filter(b => b.canPlay.includes(o.position)).map(b => ({ outId: o.id, out: o.name, inId: b.id, in: b.name, position: o.position })))
+  .map((x, i) => ({ key: `s${i + 1}`, ...x }))
+const SWAP_MAX = 2
+/** 타순은 보직 안에서만 바꾼다: 3~5번과 6~9번의 자리 번호 */
+const HEART = [3, 4, 5], LOWER = [6, 7, 8, 9]
+const slots = (group: number[]): JsonSchema => ({ type: 'array', items: { type: 'integer', enum: group }, minItems: group.length, maxItems: group.length })
+
+export const lineupSchema = (ctx: LineupCtx): JsonSchema => {
+  const keys = swapOptions(ctx).map(x => x.key)
+  return obj({
+    // 빈 enum은 API가 거부할 수 있어 후보가 없으면 뺀다
+    swaps: { type: 'array', items: { type: 'string', ...(keys.length ? { enum: keys } : {}) }, maxItems: keys.length ? SWAP_MAX : 0 },
+    heart: { ...slots(HEART), description: '3~5번 자리 번호를 새 타순대로' },
+    lower: { ...slots(LOWER), description: '6~9번 자리 번호를 새 타순대로' },
+    starterId: { type: 'string', ...(ctx.starters.length ? { enum: ctx.starters.map(p => p.id) } : {}) },
+    plan: planSchema,
+  })
+}
+/** 겹치는 교체는 앞의 것만 받고, 자리 번호가 어긋난 묶음은 원래 타순을 둔다. 계획의 내용 검증은 applyManagerCall이 한다. */
 export const parseLineup = (ctx: LineupCtx) => (raw: unknown): ManagerCall | null => {
-  if (!isObj(raw) || !Array.isArray(raw.swaps) || !Array.isArray(raw.order)) return null
-  const ids = ctx.order.map(x => x.id), benchIds = ctx.bench.map(x => x.id)
-  const swaps: ManagerCall['swaps'] = []
-  for (const s of raw.swaps as unknown[]) {
-    if (!isObj(s) || typeof s.outId !== 'string' || typeof s.inId !== 'string' || !ids.includes(s.outId) || !benchIds.includes(s.inId)) return null
-    swaps.push({ outId: s.outId, inId: s.inId })
+  if (!isObj(raw) || !Array.isArray(raw.swaps)) return null
+  const options = swapOptions(ctx), swaps: ManagerCall['swaps'] = []
+  for (const key of raw.swaps as unknown[]) {
+    const x = options.find(o => o.key === key)
+    if (x && swaps.length < SWAP_MAX && !swaps.some(s => s.outId === x.outId || s.inId === x.inId)) swaps.push({ outId: x.outId, inId: x.inId })
   }
-  if (new Set(swaps.map(s => s.outId)).size !== swaps.length || new Set(swaps.map(s => s.inId)).size !== swaps.length) return null
-  const after = ids.map(id => swaps.find(s => s.outId === id)?.inId ?? id)
-  const order = raw.order as unknown[]
-  if (order.length !== after.length || new Set(order).size !== order.length || !order.every(x => typeof x === 'string' && after.includes(x))) return null
+  const after = ctx.order.map(o => swaps.find(s => s.outId === o.id)?.inId ?? o.id)   // 들어온 선수는 빠진 선수의 타순을 잇는다
+  const moved = (group: number[], x: unknown) => (Array.isArray(x) && x.length === group.length && group.every(n => x.includes(n)) ? x as number[] : group)
+  const order = [1, 2, ...moved(HEART, raw.heart), ...moved(LOWER, raw.lower)].map(n => after[n - 1])
   const starterId = ctx.starters.find(p => p.id === raw.starterId)?.id ?? null
   const plan = isObj(raw.plan) ? { ...raw.plan, closerId: raw.plan.closerId === '' ? null : raw.plan.closerId } : null
-  return { swaps, order: order as string[], starterId, plan }
+  return { swaps, order, starterId, plan }
 }
 
 export const negotiationSchema: JsonSchema = {

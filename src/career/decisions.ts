@@ -19,6 +19,7 @@ type BatterBrief = { id: string; name: string; position: Position; bats: 'R' | '
 type PitcherBrief = { id: string; name: string; velocity: number; stuff: number; movement: number; control: number; command: number; stamina: number }
 export type LineupCtx = {
   order: BatterBrief[]; myId: string
+  locked?: string[]   // 뺄 수 없는 타순의 선수(육성·보장 몫)
   bench: (BatterBrief & { canPlay: Position[] })[]
   starters: PitcherBrief[]; starterId: string; relievers: PitcherBrief[]
   npcTeam?: string // 대표팀 감독에게 물을 때(intl-<국적>)
