@@ -10,7 +10,7 @@ import type { LlmSettings } from '../../llm/settings'
 import { keysOf } from '../../util'
 import { tabbed } from '../shell'
 import { progressDone, progressStart } from '../progress'
-import { KRW_PER_USD } from '../../units'
+import { KRW_PER_USD, type Units } from '../../units'
 
 const TASK_KO: Record<TaskKind, string> = { manager: '감독', front: '프런트', medical: '메디컬', media: '미디어·팬' }
 const WHO_KO: Record<Provider | 'rules', string> = { gemini: 'Gemini', local: '로컬 모델', rules: '규칙' }
@@ -58,6 +58,14 @@ function llmPanel(ctx: Ctx): HTMLElement {
     h('p', { className: 'note' }, 'Ollama를 쓰려면 환경 변수 OLLAMA_ORIGINS에 이 페이지 주소를 설정해야 합니다.'))
 }
 
+/** 단위 설정의 줄: 항목, 이름, 고를 값 */
+const UNIT_ROWS: [keyof Units, string, [string, string][]][] = [
+  ['distance', '거리', [['ft', '피트 (ft)'], ['m', '미터 (m)']]],
+  ['speed', '속도', [['mph', 'mph'], ['kmh', 'km/h']]],
+  ['money', '금액', [['usd', '달러'], ['krw', '원']]],
+  ['temp', '기온', [['f', '화씨 (°F)'], ['c', '섭씨 (°C)']]],
+]
+
 export function renderSettings(ctx: Ctx): HTMLElement {
   const w = ctx.world // 시작 화면에서 열면 null
   const pick = savePicker(ctx, () => (w ? currentSlot : freeSlot)(ctx.store)) // 게임 중이면 지금 칸을 덮어쓴다
@@ -75,8 +83,8 @@ export function renderSettings(ctx: Ctx): HTMLElement {
       } }, '파일로 내보내기'),
       h('button', { disabled: ctx.ui.busy, onclick: () => pick.click() }, '파일 불러오기'), pick),
     h('h3', {}, '단위'),
-    h('div', { className: 'field' }, h('span', {}, '거리·속도·금액·기온'), dropdown('단위', [{ value: 'us', label: '피트 · mph · 달러 · 화씨' }, { value: 'metric', label: '미터 · km/h · 원 · 섭씨' }], ctx.settings.units,
-      v => { ctx.setSettings({ ...ctx.settings, units: v as LlmSettings['units'] }); ctx.refresh() })),
+    ...UNIT_ROWS.map(([key, label, options]) => h('div', { className: 'field' }, h('span', {}, label), dropdown(label, options.map(([value, text]) => ({ value, label: text })), ctx.settings.units[key],
+      v => { ctx.setSettings({ ...ctx.settings, units: { ...ctx.settings.units, [key]: v } }); ctx.refresh() }))),
     h('p', { className: 'note' }, `원은 1달러 = ${KRW_PER_USD.toLocaleString('ko-KR')}원으로 바꿔 보여 줍니다. 계약 협상에서 입력하는 금액은 달러(만 달러) 그대로입니다.`),
     h('h3', {}, '기타'),
     h('div', { className: 'row' },

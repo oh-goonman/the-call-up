@@ -1,14 +1,14 @@
 import type { KeyValueStore } from '../save'
 import type { Provider, TaskKind } from './route'
 import { isObj } from '../util'
-import type { UnitSystem } from '../units'
+import { readUnits, US_UNITS, type Units } from '../units'
 
 export type LlmSettings = {
   enabled: boolean
   assign: Record<TaskKind, Provider | 'rules'>
   geminiKey: string; geminiModel: string; geminiMinIntervalMs: number
   ollamaUrl: string; ollamaModel: string
-  units: UnitSystem   // 화면 단위: 미국식(피트·mph·달러) 또는 미터식(미터·km/h·원)
+  units: Units   // 화면 단위(항목마다 따로)
 }
 export const LLM_KEY = 'baseball-career-llm'
 export const TASKS: TaskKind[] = ['manager', 'front', 'medical', 'media']
@@ -17,7 +17,7 @@ export const DEFAULT_SETTINGS: LlmSettings = {
   assign: { manager: 'gemini', front: 'gemini', medical: 'local', media: 'local' },
   geminiKey: '', geminiModel: 'gemini-3.5-flash-lite', geminiMinIntervalMs: 4000,
   ollamaUrl: 'http://localhost:11434', ollamaModel: 'qwen3.5:9b',
-  units: 'us',
+  units: US_UNITS,
 }
 
 const str = (x: unknown, d: string) => (typeof x === 'string' && x.trim() ? x.trim() : d)
@@ -39,7 +39,7 @@ export function sanitizeSettings(raw: unknown): LlmSettings {
     geminiMinIntervalMs: typeof iv === 'number' && Number.isFinite(iv) && iv >= 0 && iv <= 60_000 ? iv : DEFAULT_SETTINGS.geminiMinIntervalMs,
     ollamaUrl: httpUrl(r.ollamaUrl, DEFAULT_SETTINGS.ollamaUrl),
     ollamaModel: str(r.ollamaModel, DEFAULT_SETTINGS.ollamaModel),
-    units: r.units === 'metric' ? 'metric' : 'us',
+    units: readUnits(r.units),
   }
 }
 

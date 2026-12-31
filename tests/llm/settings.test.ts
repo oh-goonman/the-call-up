@@ -1,4 +1,5 @@
 import { DEFAULT_SETTINGS, loadSettings, LLM_KEY, sanitizeSettings, saveSettings } from '../../src/llm/settings'
+import { dist, money, setUnits, speed, temp } from '../../src/units'
 import type { KeyValueStore } from '../../src/save'
 
 const mem = (): KeyValueStore & { m: Map<string, string> } => { const m = new Map<string, string>(); return { m, getItem: k => m.get(k) ?? null, setItem: (k, v) => void m.set(k, v), removeItem: k => void m.delete(k) } }
@@ -26,4 +27,12 @@ test('saveSettings → loadSettings 왕복', () => {
   const st = mem(), s = { ...DEFAULT_SETTINGS, geminiKey: 'k', enabled: false }
   saveSettings(st, s)
   expect(loadSettings(st)).toEqual(s)
+})
+test('단위는 항목마다 따로 고르고, 한꺼번에 고르던 옛 값은 네 항목에 옮긴다', () => {
+  expect(sanitizeSettings({ units: 'metric' }).units).toEqual({ distance: 'm', speed: 'kmh', money: 'krw', temp: 'c' })
+  expect(sanitizeSettings({ units: 'us' }).units).toEqual(DEFAULT_SETTINGS.units)
+  expect(sanitizeSettings({ units: { temp: 'c', speed: 'knot' } }).units).toEqual({ ...DEFAULT_SETTINGS.units, temp: 'c' })
+  setUnits(sanitizeSettings({ units: { temp: 'c', money: 'krw' } }).units)
+  expect([temp(20), dist(400), speed(95), money(780)]).toEqual(['20°C', '400 ft', '95.0 mph', '10.9억 원'])
+  setUnits(DEFAULT_SETTINGS.units)
 })
