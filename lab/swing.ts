@@ -1,0 +1,80 @@
+import { resolvePaPhysics, type Seen } from '../src/sim/physics/plate'
+import { resolvePaPitches, CELL_CLASS } from '../src/sim/pitch'
+import { cellOf, zoneOf } from '../src/sim/physics/strike-zone'
+import { MLB_PARKS } from '../src/data/parks-geometry'
+import { createRng } from '../src/sim/rng'
+import type { PaContext, PaResult } from '../src/sim/pa'
+import type { BatRating, PitchRating, Player } from '../src/sim/types'
+import { indoor, makeSide } from '../tests/support/sim'
+import { num, table, type Opts } from './stats'
+
+// 새 타격 물리(아직 경기에는 안 쓴다). 존 안 비율이 낮은 문제가 남아 있어 전체 볼넷·삼진 비율은 그만큼 비틀려 있다.
+
+const rng0 = createRng(1)
+const sides = Array.from({ length: 8 }, (_, i) => makeSide(rng0, `t${i}`, { mean: 50 }))
+const pitchers = sides.flatMap(s => [s.startingPitcher, ...s.bullpen]), batters = sides.flatMap(s => s.lineup.map(l => l.player))
+const base = (batter: Player, pitcher: Player, o: Partial<PaContext> = {}): PaContext =>
+  ({ batter, pitcher, defenseFielding: 50, weather: indoor, clutch: false, timesFaced: 2, guessTarget: null, postseason: false, ...o })
+
+type Edit = { bat?: (p: Player) => Player; pit?: (p: Player) => Player; ctx?: Partial<PaContext> }
+type Sum = { pa: number; results: PaResult[]; seen: (Seen & { cls: string })[] }
+function run(n: number, e: Edit = {}, keep = false): Sum {
+  const rng = createRng(11), out: Sum = { pa: n, results: [], seen: [] }
+  const bats = batters.map(e.bat ?? (p => p)), pits = pitchers.map(e.pit ?? (p => p))
+  for (let i = 0; i < n; i++) {
+    const batter = bats[(i * 7) % bats.length], zone = zoneOf(batter.heightCm)
+    const r = resolvePaPhysics(base(batter, pits[i % pits.length], e.ctx), rng, undefined, undefined,
+      keep ? s => out.seen.push({ ...s, cls: CELL_CLASS[cellOf(s.th.x, s.th.z, zone)] }) : undefined)
+    if (!('stopped' in r)) out.results.push(r)
+  }
+  return out
+}
+
+const pct = (a: number, b: number) => `${(100 * a / (b || 1)).toFixed(1)}%`
+const avg = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / (xs.length || 1)
+const sd = (xs: number[]) => Math.sqrt(avg(xs.map(x => (x - avg(xs)) ** 2)))
+const rates = (s: Sum) => {
+  const c = (o: string) => s.results.filter(r => r.outcome === o).length, n = s.results.length
+  const k = c('K'), bb = c('BB'), hbp = c('HBP'), h1 = c('1B'), d = c('2B'), t = c('3B'), hr = c('HR'), h = h1 + d + t + hr, ab = n - bb - hbp
+  return { n, k, bb, hbp, h, d, t, hr, avg: h / ab, babip: (h - hr) / (ab - k - hr), woba: (0.69 * bb + 0.72 * hbp + 0.89 * h1 + 1.27 * d + 1.62 * t + 2.1 * hr) / n }
+}
+const summary = (name: string, s: Sum) => { const r = rates(s); return [name, pct(r.k, r.n), pct(r.bb, r.n), pct(r.hr, r.n), pct(r.d + r.t, r.n), r.avg.toFixed(3), r.babip.toFixed(3), r.woba.toFixed(3)] }
+const HEAD = ['', 'K', 'BB', 'HR', '2·3루타', '타율', 'BABIP', 'wOBA']
+
+export async function runSwing(o: Opts): Promise<void> {
+  const n = num(o, 'pa', 100000)
+  const all = run(n, {}, true)
+
+  console.log('위치별 타격(칸: 가운데, 존 가장자리, 존 밖 한 칸, 크게 벗어남)')
+  const row = (name: string, xs: Sum['seen']) => { const sw = xs.filter(x => x.swung); return [name, pct(xs.length, all.seen.length), pct(sw.length, xs.length), pct(sw.filter(x => !x.contact).length, sw.length), pct(sw.filter(x => x.foul).length, sw.length), avg(sw.filter(x => x.contact && !x.foul).map(x => x.contact!.ev)).toFixed(1)] }
+  console.log(table([['위치', '투구 몫', '스윙', '헛스윙/스윙', '파울/스윙', '페어 타구 속도'], row('존 안 전체', all.seen.filter(x => x.zoneD <= 0)), row('존 밖 전체', all.seen.filter(x => x.zoneD > 0)),
+    ...(['heart', 'edge', 'ring', 'waste', 'off'] as const).map(c => row(c, all.seen.filter(x => x.cls === c)))]))
+
+  const balls = all.results.flatMap(r => (r.ball ? [r] : []))
+  console.log(`\n인플레이·홈런 타구 ${balls.length}개: 속도 ${avg(balls.map(r => r.ball!.ev)).toFixed(1)}±${sd(balls.map(r => r.ball!.ev)).toFixed(1)}mph, 발사각 ${avg(balls.map(r => r.ball!.la)).toFixed(1)}±${sd(balls.map(r => r.ball!.la)).toFixed(1)}°, 95mph 이상 ${pct(balls.filter(r => r.ball!.ev >= 95).length, balls.length)}`)
+  console.log(table([['종류', '몫', '당겨침', '가운데', '밀어침', '안타(홈런 제외)', '홈런'], ...(['GB', 'LD', 'FB', 'PU'] as const).map(t => {
+    const r = balls.filter(x => x.bbType === t), inPlay = r.filter(x => x.outcome !== 'HR')
+    return [t, pct(r.length, balls.length), ...(['pull', 'center', 'oppo'] as const).map(d => pct(r.filter(x => x.dir === d).length, r.length)), pct(inPlay.filter(x => x.outcome !== 'OUT').length, inPlay.length), pct(r.length - inPlay.length, r.length)]
+  })]))
+  console.log('\n전체(존 안 비율 문제로 K·BB는 비틀려 있다)')
+  console.log(table([HEAD, summary('전체', all)]))
+
+  console.log('\n능력치 짝 비교(타자 능력치는 높을수록 wOBA가 올라야 하고, 투수 능력치는 내려가야 한다)')
+  const bat = (k: BatRating, v: number): Edit => ({ bat: p => ({ ...p, bat: { ...p.bat, [k]: v } }) })
+  const pit = (k: PitchRating, v: number): Edit => ({ pit: p => ({ ...p, pitch: { ...p.pitch!, [k]: v } }) })
+  for (const [name, f] of [...(['contact', 'power', 'eye', 'speed'] as const).map(k => [`타자 ${k}`, (v: number) => bat(k, v)] as const), ...(['velocity', 'stuff', 'movement', 'control', 'command'] as const).map(k => [`투수 ${k}`, (v: number) => pit(k, v)] as const)]) {
+    console.log(table([HEAD, ...[35, 50, 65].map(v => summary(`${name} ${v}`, run(n, f(v))))]))
+  }
+
+  console.log('\n같은 능력치, 다른 조건')
+  const dist = (gb: number, fb: number) => (p: Player): Player => ({ ...p, dist: { ...p.dist, GB: gb, FB: fb } })
+  console.log(table([HEAD,
+    summary('타자 키 175', run(n, { bat: p => ({ ...p, heightCm: 175 }) })), summary('타자 키 198', run(n, { bat: p => ({ ...p, heightCm: 198 }) })),
+    summary('땅볼 스윙', run(n, { bat: dist(0.55, 0.18) })), summary('뜬공 스윙', run(n, { bat: dist(0.32, 0.38) })),
+    summary('포심+슬라이더', run(n, { pit: p => ({ ...p, repertoire: { four: 80, slider: 70 } }) })), summary('투심+스플리터', run(n, { pit: p => ({ ...p, repertoire: { two: 80, splitter: 70 } }) })),
+    summary('쿠어스', run(n, { ctx: { park: MLB_PARKS.COL } })), summary('펫코', run(n, { ctx: { park: MLB_PARKS.SD } }))]))
+
+  const time = (f: typeof resolvePaPhysics) => { const rng = createRng(5), t0 = performance.now(); for (let i = 0; i < n; i++) f(base(batters[i % batters.length], pitchers[i % pitchers.length]), rng); return ((performance.now() - t0) * 1000) / n }
+  time(resolvePaPhysics); time(resolvePaPitches as typeof resolvePaPhysics)
+  console.log(`\n타석 하나: 지금 ${time(resolvePaPitches as typeof resolvePaPhysics).toFixed(2)}µs, 새 엔진 ${time(resolvePaPhysics).toFixed(2)}µs`)
+}
