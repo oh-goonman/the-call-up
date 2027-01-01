@@ -45,7 +45,7 @@ export function prepareHitter(batter: Player, left: boolean, delta = 0, cause: B
     left, cause,
     bat: SWING.batMph + SWING.batPower * (b.power + delta - 50) + cause.bat,
     attack: SWING.attack + SWING.attackTilt * (d.FB - d.GB + 0.16),
-    pull: SWING.pull + SWING.pullTilt * (d.pull - 0.4),
+    pull: SWING.pull + SWING.pullTilt * (d.pull - 0.4) + cause.pull,
     see: SWING.see * scale(b.eye) * cause.see,
     timing: SWING.timing * scale(b.contact) * cause.timing,
     place: scale(b.contact) * cause.place,

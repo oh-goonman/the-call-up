@@ -7,13 +7,13 @@ import type { Player } from '../types'
 
 /**
  * bat 배트 속도 가감(mph), see·timing·place 눈·타이밍·배트 위치 오차 배수, widen 휘두르는 존을 넓히는 폭(cm),
- * first 초구 스윙 배수, twoBat·twoPlace 2스트라이크에서의 배트 속도 가감과 위치 오차 배수
+ * first 초구 스윙 배수, pull 당겨치는 각의 가감(도, −면 밀어친다), twoBat·twoPlace 2스트라이크에서의 배트 속도 가감과 위치 오차 배수
  */
-export type BatCause = { bat: number; see: number; timing: number; place: number; widen: number; first: number; twoBat: number; twoPlace: number }
+export type BatCause = { bat: number; see: number; timing: number; place: number; widen: number; pull: number; first: number; twoBat: number; twoPlace: number }
 /** zone 존을 노리는 몫 가감, hide 타자가 구종을 알아보는 몫에서 빼는 값, break 회전 움직임 배수, tempo 타자의 타이밍 오차 배수 */
 export type PitchCause = { zone: number; hide: number; break: number; tempo: number }
 
-const BAT: BatCause = { bat: 0, see: 1, timing: 1, place: 1, widen: 0, first: 1, twoBat: 0, twoPlace: 1 }
+const BAT: BatCause = { bat: 0, see: 1, timing: 1, place: 1, widen: 0, pull: 0, first: 1, twoBat: 0, twoPlace: 1 }
 const PITCH: PitchCause = { zone: 0, hide: 0, break: 1, tempo: 1 }
 export const STYLE_NONE = { bat: BAT, pitch: PITCH }
 
@@ -41,6 +41,7 @@ export const PITCH_CAUSES: Record<string, Partial<PitchCause>> = {
 /** 승부처에서만 더하는 원인 */
 export const CLUTCH_BAT: Record<string, Partial<BatCause>> = {
   clutch: { bat: 1.5, timing: 1.1 },                // 해결사: 큰 스윙
+  teamBatting: { bat: -0.5, timing: 0.96 },         // 팀배팅: 짧게 맞힌다(진루타·희생플라이·병살은 game.ts가 맡는다)
 }
 /** 노림수: 노린 유형의 투수면 타이밍이 맞고 아니면 어긋난다 */
 const GUESS = { hit: 0.85, miss: 1.08 }
@@ -49,7 +50,7 @@ export function batCause(batter: Pick<Player, 'batStyles'>, pitcher: Pick<Player
   const s = batter.batStyles, out = { ...BAT }
   for (const c of [BAT_CAUSES[s.s1], BAT_CAUSES[s.s2], clutch ? CLUTCH_BAT[s.s3] : undefined]) {
     if (!c) continue
-    out.bat += c.bat ?? 0; out.widen += c.widen ?? 0; out.twoBat += c.twoBat ?? 0
+    out.bat += c.bat ?? 0; out.widen += c.widen ?? 0; out.pull += c.pull ?? 0; out.twoBat += c.twoBat ?? 0
     out.see *= c.see ?? 1; out.timing *= c.timing ?? 1; out.place *= c.place ?? 1; out.first *= c.first ?? 1; out.twoPlace *= c.twoPlace ?? 1
   }
   if (s.s2 === 'guess' && guessTarget) out.timing *= guessTarget === pitcher.pitchStyles?.s1 ? GUESS.hit : GUESS.miss
