@@ -10,7 +10,7 @@ import { earnedRuns, type GameResult } from '../sim/game'
 import { stintLog } from './form'
 import { DEFAULT_BASE, era, pitchingGrade, woba, metricSheet, statScore, totalBases, fip, isStarter as startedMostly, type Baseline } from './metrics'
 import { LEVELS, type Level } from '../data/teams'
-import { LEVEL_STAT_DISCOUNT, PEN, ROTATION_SIZE, STARTER_VALUE, TRUST_BONUS_MAX, TRUST_PERF, EVAL_RECENT } from './rules'
+import { LEVEL_STAT_DISCOUNT, PEN, ROTATION_SIZE, STARTER_VALUE, TRUST_BONUS_MAX, TRUST_PERF, EVAL_RECENT, SERVICE_DAYS_PER_YEAR } from './rules'
 import { addBatting, addPitching, emptyStat, type ClubKey, type PenRole, type StatLine, type World } from './world'
 
 
@@ -210,7 +210,8 @@ export function futureBonus(w: World, id: string, to?: Level, lens?: Lens): numb
 
 /** 보호 명단·계약·개막 경쟁용 평가. */
 export function futureMerit(w: World, id: string, to?: Level, lens = frontView(w, id)): number {
-  return overall(w.players[id]) + futureBonus(w, id, to, lens) + policyMerit(w, w.players[id].age, teamOf(w, id)) + penBonus(w, id, levelOf(w, id), to)
+  // 계약은 계약 값에서 되먹이지 않게 장기 판단에는 넣지 않는다
+  return overall(w.players[id]) + careerValue(w, id, to, lens, { future: true, skip: ['contract'] }) + policyMerit(w, w.players[id].age, teamOf(w, id)) + penBonus(w, id, levelOf(w, id), to)
 }
 
 /** AFL 선발에는 마이너에서 뛴 경기만 반영한다. */
@@ -220,9 +221,64 @@ export function minorPerformance(w: World, id: string) {
     games: levelStats(w, id).reduce((g, r) => g + (r.level === 'MLB' ? 0 : r.stat.g), 0) }
 }
 
+export type Factor = 'age' | 'now' | 'past' | 'trend' | 'awards' | 'injury' | 'contract'
+export type Tier = 'rookie' | 'mid' | 'veteran'
+/** 능력치에 더하고 빼는 값을 나누는 비율. 신인은 앞날(변화·나이), 중간 연차는 지금 성적, 베테랑은 남은 가치를 본다 */
+const SHARE: Record<Tier, Record<Factor, number>> = {
+  rookie: { age: 0.2, now: 0.25, past: 0, trend: 0.35, awards: 0.05, injury: 0.1, contract: 0.05 },
+  mid: { age: 0.1, now: 0.4, past: 0.15, trend: 0.1, awards: 0.05, injury: 0.1, contract: 0.1 },
+  veteran: { age: 0.15, now: 0.25, past: 0.15, trend: 0.15, awards: 0.05, injury: 0.15, contract: 0.1 },
+}
+const VALUE = {
+  scale: 7.5,                 // 모든 항목이 끝까지 좋을 때의 가점. 메이저 선수의 가감 폭(표준편차 약 2점)이 성적 점수만 더할 때와 같게 맞춘 값
+  ageMid: { rookie: 23, mid: 28, veteran: 33 } as Record<Tier, number>, ageSpan: 5,
+  rookieOld: -0.6,            // 늦게 건너온 신인을 나이만으로 묻지 않는다
+  trendFull: 3,               // 최소 표본의 이 배수를 채운 두 해라야 변화를 다 믿는다
+  awards: 2, hurt: 180, contractK: 60_000,
+}
+
+/** 서비스 연차(시즌 시작 기준) */
+export function tierOf(w: World, id: string): Tier {
+  const st = w.status[id], years = (st.mlbDays - st.seasonMlbDays) / SERVICE_DAYS_PER_YEAR
+  return years < 3 ? 'rookie' : years < 6 ? 'mid' : 'veteran'
+}
+
+/** 평가 항목마다 −1~1. future면 지금 성적에 최근 경기를 섞지 않는다 */
+export function factors(w: World, id: string, as?: Level, lens?: Lens, future = false): Record<Factor, number> {
+  const p = w.players[id], pitcher = p.position === 'P', min = minSample(pitcher), tier = tierOf(w, id), to = as ?? levelOf(w, id)
+  const previous = w.history?.[id] ? past(w, id, to, pitcher) : []
+  const now = current(w, id, to, false, lens)
+  const [a, b] = (now.n >= min ? [now, ...previous] : previous).filter(r => r && r.n >= min)
+  const full = min * VALUE.trendFull
+  let awards = 0, hurt = w.yearNotes?.[id]?.hurt ?? 0
+  for (const year of w.recentYears ?? []) {
+    const n = year.notes?.[id]
+    awards += n?.awards?.length ?? 0; hurt += n?.hurt ?? 0
+  }
+  const deal = w.status[id].contract
+  const age = clamp((VALUE.ageMid[tier] - p.age) / VALUE.ageSpan, -1, 1)
+  return {
+    age: tier === 'rookie' ? Math.max(VALUE.rookieOld, age) : age,
+    now: clamp((future ? perfBonus(w, id, as, lens) : evalBonus(w, id, as, lens)) / 4, -1, 1),
+    past: previous.length ? clamp(weighted(previous, min) / 4, -1, 1) : 0,
+    trend: a && b ? clamp((a.value - b.value) / 4, -1, 1) * Math.min(1, a.n / full) * Math.min(1, b.n / full) : 0,
+    awards: Math.min(1, awards / VALUE.awards),
+    injury: -Math.min(1, hurt / VALUE.hurt),
+    contract: deal && !deal.minor ? Math.min(1, deal.salaryK * deal.yearsLeft / VALUE.contractK) : 0,
+  }
+}
+
+/** 능력치 밖의 평가: 항목을 연차별 비율로 더한다. skip은 그 판단에 넣지 않는 항목 */
+export function careerValue(w: World, id: string, as?: Level, lens?: Lens, o: { future?: boolean; skip?: readonly Factor[] } = {}): number {
+  const x = factors(w, id, as, lens, o.future), share = SHARE[tierOf(w, id)]
+  let sum = 0
+  for (const k in share) if (!o.skip?.includes(k as Factor)) sum += share[k as Factor] * x[k as Factor]
+  return VALUE.scale * sum
+}
+
 /** 승강은 시즌에 최근 기용 성적을 조금 섞는다. */
 export function merit(w: World, id: string, as?: Level, lens = frontView(w, id)): number {
-  return overall(w.players[id]) + evalBonus(w, id, as, lens) + penBonus(w, id, levelOf(w, id), as) + policyMerit(w, w.players[id].age, teamOf(w, id))
+  return overall(w.players[id]) + careerValue(w, id, as, lens) + penBonus(w, id, levelOf(w, id), as) + policyMerit(w, w.players[id].age, teamOf(w, id))
 }
 
 /** 감독의 눈으로 본 평가. 위 함수들은 lens를 주지 않으면 merit·futureMerit은 프런트의 눈, 나머지는 중립이다 */
@@ -310,7 +366,7 @@ export function trustBonus(world: World): number {
 }
 
 /** 승강 점수에서 능력치에 더하는 값: 내 성적과 신뢰 */
-export const moveBonus = (world: World): number => evalBonus(world, world.me.playerId, undefined, frontView(world, world.me.playerId)) + trustBonus(world)
+export const moveBonus = (world: World): number => careerValue(world, world.me.playerId, undefined, frontView(world, world.me.playerId)) + trustBonus(world)
 
 /** 감독이 성적을 보고 갖게 되는 신뢰 */
 const trustTarget = (world: World, role: 'manager' | 'front' = 'manager'): number => {

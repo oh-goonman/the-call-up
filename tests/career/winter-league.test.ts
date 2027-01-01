@@ -59,7 +59,8 @@ test.each(['SS', 'CF', '1B', 'C'] as const)('윈터리그에서는 %s도 주전�
   for (const seed of [1, 2, 3]) {
     const w = ready(seed, { position }), s = createWinter(w, 'dom')
     s.stage = 'play'
-    while (!playAflDay(w).finished);
+    do w.status[w.me.playerId].injury = null // 부상 운은 빼고 기용만 본다
+    while (!playAflDay(w).finished)
     expect(s.stat.gs).toBeGreaterThan(AFL.games * 0.6)
   }
 })

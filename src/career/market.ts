@@ -3,7 +3,7 @@ import { createRng, hashSeed } from '../sim/rng'
 import { deferDiscount } from './clauses'
 import { LEVELS, TEAMS } from '../data/teams'
 import { isUtility } from './generate'
-import { futureBonus as perfBonus, isStarter, roleOfRecord } from './perf'
+import { careerValue, isStarter, roleOfRecord } from './perf'
 import { overall } from './overall'
 import {
   AGE_DECLINE_PER_YEAR, AGE_DECLINE_START, ARB_FACTOR, ARB_MIN_SERVICE, FA_SERVICE_YEARS, INITIAL_SPEND, SERVICE_DAYS_PER_YEAR, CBT_SURCHARGES, CBT_TAX_RATES, CBT_THRESHOLD_K, MARKET_BASE_OVERALL, MARKET_CAP_K, MARKET_EXP, MARKET_K, MINOR_LEVEL_SALARY_K, MINOR_SALARY_K, MIN_SALARY_K,
@@ -31,7 +31,8 @@ export function marketValue(world: World, id: string): number {
   // 구원 투수는 보직이 값을 바꾼다: 중요한 보직일수록 성적을 크게 보고(PEN.weight), 보직 가치(PEN.value)를 더한다. 선발은 선발 자리 가치(STARTER_VALUE)를 더한다
   const role = p.position === 'P' ? roleOfRecord(world, id) : undefined
   const seat = role ? PEN.value[role] : isStarter(world, id) ? STARTER_VALUE : 0
-  const s = overall(p) + perfBonus(world, id) * (role ? PEN.weight[role] : 1) + seat + (isUtility(p) ? UTILITY_BONUS : 0) - MARKET_BASE_OVERALL
+  // 나이는 아래에서 따로 깎고, 계약은 값에서 다시 값이 나오지 않게 뺀다
+  const s = overall(p) + careerValue(world, id, undefined, undefined, { future: true, skip: ['age', 'contract'] }) * (role ? PEN.weight[role] : 1) + seat + (isUtility(p) ? UTILITY_BONUS : 0) - MARKET_BASE_OVERALL
   const base = MIN_SALARY_K + MARKET_K * Math.max(0, s) ** MARKET_EXP
   const age = Math.max(0.2, 1 - AGE_DECLINE_PER_YEAR * Math.max(0, p.age - AGE_DECLINE_START))
   const fame = id === world.me?.playerId ? popularityValueMult(world) : 1   // 인기는 내 선수만 있다

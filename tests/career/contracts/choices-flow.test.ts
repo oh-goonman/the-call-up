@@ -130,6 +130,7 @@ function vetoWorld() {
   const mine = w.me.teamId, y = mine === 'BOS' ? 'NYY' : 'BOS', me = w.me.playerId
   for (const t of TEAMS) w.standings[clubKey(t.id, 'MLB')] = { w: 70, l: 30, rs: 0, ra: 0 }
   w.standings[clubKey(mine, 'MLB')] = { w: 30, l: 70, rs: 0, ra: 0 }
+  w.standings[clubKey(y, 'MLB')] = { w: 80, l: 20, rs: 0, ra: 0 } // Y가 가장 먼저 찾는 우승 도전 팀
   const b = w.clubs[clubKey(y, w.me.level)].find(id => w.players[id].position !== 'P')!
   w.players[b].position = w.players[me].position
   setAllRatings(w, b, 50); setAllRatings(w, me, 54); w.players[me].age = 34; w.players[b].age = 20

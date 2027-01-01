@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { releaseToPool, signFreeAgent } from '../../../src/career/freeagents'
 import { growWorld } from '../../../src/career/growth'
-import { overall } from '../../../src/career/overall'
+import { merit } from '../../../src/career/perf'
 import { rosterProblems } from '../../../src/career/roster'
 import { dfa } from '../../../src/career/waivers'
 import { clubKey, type World } from '../../../src/career/world'
@@ -75,7 +75,7 @@ describe('signFreeAgent', () => {
   it('투수 영입: 클럽에 들어가 계약 설정, 같은 종류 최저가 풀로', () => {
     const w = newWorld(), fa = pool(w, 'NYY', true), before = sizes(w, 'BOS')
     const club = Object.values(LEVELS).flatMap(lv => w.clubs[clubKey('BOS', lv)]).filter(x => w.players[x].position === 'P' && x !== w.me.playerId && w.status[x].il === null)
-    const low = club.reduce((a, b) => (overall(w.players[b]) < overall(w.players[a]) || (overall(w.players[b]) === overall(w.players[a]) && b < a) ? b : a))
+    const low = club.reduce((a, b) => (merit(w, b, 'MLB') < merit(w, a, 'MLB') || (merit(w, b, 'MLB') === merit(w, a, 'MLB') && b < a) ? b : a))
     const r = signFreeAgent(w, 'BOS', fa, { salaryK: 5000, yearsLeft: 3 })
     expect(r.released).toBe(low)
     expect(w.status[fa].contract).toEqual({ salaryK: 5000, yearsLeft: 3 })
@@ -116,7 +116,7 @@ describe('signFreeAgent level·null 계약', () => {
     const w = newWorld(), fa = pick(w, 'NYY', true)
     releaseToPool(w, 'NYY', fa)
     const low = mlb(w, 'BOS').filter(id => w.players[id].position === 'P' && id !== w.me.playerId && w.status[id].il === null)
-      .reduce((a, b) => (overall(w.players[b]) < overall(w.players[a]) || (overall(w.players[b]) === overall(w.players[a]) && b < a) ? b : a))
+      .reduce((a, b) => (merit(w, b, 'MLB') < merit(w, a, 'MLB') || (merit(w, b, 'MLB') === merit(w, a, 'MLB') && b < a) ? b : a))
     const { released } = signFreeAgent(w, 'BOS', fa, null, 'MLB')
     expect(released).toBe(low); expect(mlb(w, 'BOS')).toContain(fa)
     expect(w.status[fa].contract).toBeNull(); expect(rosterProblems(w)).toEqual([])

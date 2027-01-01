@@ -4,7 +4,7 @@ import type { Player } from '../sim/types'
 import { isFreeAgent, retarget } from './my-contract'
 import { overall } from './overall'
 import { absDay } from './form'
-import { frontLevel, futureBonus as perfBonus } from './perf'
+import { careerValue, frontLevel } from './perf'
 import { frontLens } from './lens'
 import { bestMinor, serviceYears, swapPlayers } from './roster'
 import { payrollRoom } from './market'
@@ -38,7 +38,7 @@ export function teamMode(world: World, teamId: string): 'contend' | 'rebuild' {
 
 /** 트레이드에서 보는 값: 능력치와 성적. 리빌딩 팀은 어린 선수를 더 친다. level은 알면 넘긴다(선수를 찾아다니지 않게) */
 export function teamValue(world: World, teamId: string, id: string, level?: Level): number {
-  const p = world.players[id], value = overall(p) + perfBonus(world, id, level, frontLens(world, teamId))
+  const p = world.players[id], value = overall(p) + careerValue(world, id, level, frontLens(world, teamId), { future: true, skip: ['contract'] })
   return teamMode(world, teamId) === 'contend' ? value : value + (30 - p.age) * 0.6
 }
 

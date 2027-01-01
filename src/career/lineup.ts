@@ -11,7 +11,7 @@ import { defaultPlan, validatePlan, type GamePlan, type PlanRoster } from '../si
 import { ELIGIBLE_SKILL, type FieldPosition, type Player, type Position } from '../sim/types'
 import { GOAL_POS } from './goal'
 import { absDay, clubLog } from './form'
-import { levelOf, mgrEval as perfBonus } from './perf'
+import { careerValue, levelOf, managerView, mgrEval as perfBonus } from './perf'
 import { activeRole } from './role'
 import { aimToday, developing, expectedShare, outlook, readiness, turnDue } from './level-goals'
 import { hitterValue, overall, pitcherValue } from './overall'
@@ -266,7 +266,7 @@ export function buildSideFrom(world: World, ids: string[], teamId: string, day: 
   if (pool.length < 9) throw new Error(`야수가 9명 미만입니다: ${teamId}`)
   // 감독은 능력치에 성적을 더해 고른다. 내 선수는 최근 타석과 감독의 신뢰를 본다
   const level = hit.length ? levelOf(world, hit[0].id) : undefined // 한 편은 같은 레벨이라 한 번만 찾는다
-  const bonus = new Map(hit.map(p => [p.id, LINEUP_FORM_WEIGHT * perfBonus(world, p.id, level)
+  const bonus = new Map(hit.map(p => [p.id, LINEUP_FORM_WEIGHT * careerValue(world, p.id, level, managerView(world, p.id))
     + (st(p).rehab ? REHAB_START_BONUS : 0) // 재활 경기는 뛰려고 내려온 것이라 먼저 세운다
     + (p.id !== myId ? 0 : teamId === world.me.teamId ? ((world.npcs[managerKey(teamId, world.me.level)]?.trust ?? 50) - 50) / 50 * TRUST_BONUS_MAX : 0)])) // npcOf는 없는 감독을 만들어 버려 읽기만 한다
   const value = (p: Player) => hitterValue(p) + bonus.get(p.id)!

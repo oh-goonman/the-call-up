@@ -1,3 +1,4 @@
+import { careerFacts } from './notice-reason'
 import { expectedShare } from './level-goals'
 import { addWear, wearSeason } from './wear'
 import { postAiPlayers, returnUnsignedPosted } from './ai-posting'
@@ -179,6 +180,7 @@ function frontFacts(world: World, move: FrontMove): Fact[] {
   if (me.level !== 'ROK' && optionsLeft(st) > 0) out.push({ key: 'option', text: `옵션 ${optionsLeft(st)}회 남음`, side: 'down', mark: '·' })
   const pol = policyFact(world)
   if (pol) out.push({ key: 'policy', ...pol })
+  out.push(...careerFacts(world))
   const { w, l } = world.standings[clubKey(me.teamId, 'MLB')]
   if (w + l >= 30) out.push({ key: 'team', text: `팀 성적 ${w}승 ${l}패`, side: w / (w + l) < 0.5 ? 'down' : 'stay', mark: '·' })
   return out

@@ -1,5 +1,5 @@
 import { frontReason, type Fact, type Side } from './front-reason'
-import { frontView, lineSummary, recentFacts, seasonFacts } from './perf'
+import { factors, frontView, lineSummary, recentFacts, seasonFacts } from './perf'
 import { OFFSEASON } from './rules'
 import { campOf, majorRival } from './spring'
 import { clubKey, type World } from './world'
@@ -9,6 +9,18 @@ import { clubKey, type World } from './world'
  * 결정과 확인되는 사실만 입력이고 원인 접속어·조건 약속·내부 점수는 쓰지 않는다.
  */
 const toneSide = (t: number): Side => (t > 0 ? 'up' : t < 0 ? 'down' : 'both')
+
+/** 평가에서 크게 작용한 경력 항목(perf.ts factors). 뚜렷할 때만 말한다 */
+export function careerFacts(world: World): Fact[] {
+  const id = world.me.playerId, x = factors(world, id, undefined, frontView(world, id)), out: Fact[] = []
+  const say = (key: string, v: number, least: number, good: string, bad: string) => { if (Math.abs(v) >= least) out.push({ key, text: v > 0 ? good : bad, side: v > 0 ? 'up' : 'down' }) }
+  say('trend', x.trend, 0.25, '성적이 오르는 흐름', '성적이 내려가는 흐름')
+  say('injury', x.injury, 0.33, '', '최근 부상으로 빠진 기간이 김')
+  say('awards', x.awards, 0.5, '최근 수상 이력', '')
+  say('age', x.age, 0.6, '앞날이 긴 나이', '적지 않은 나이')
+  say('contract', x.contract, 0.5, '남은 계약 규모가 큼', '')
+  return out
+}
 
 /** 올스타 선정 통보의 근거: 올 시즌 기록 */
 export function allStarReason(world: World): string {
@@ -26,6 +38,7 @@ export function reviewReason(world: World, when: 'mid' | 'end', score: number): 
   if (season) facts.push({ key: 'season', text: season.text, side: toneSide(season.tone) })
   const { w, l } = world.standings[clubKey(world.me.teamId, 'MLB')]
   if (w + l >= 30) facts.push({ key: 'team', text: `팀 성적 ${w}승 ${l}패`, side: 'both', mark: '·' })
+  facts.push(...careerFacts(world))
   return frontReason(facts, score <= -1 ? 'demote' : 'promote')
 }
 
