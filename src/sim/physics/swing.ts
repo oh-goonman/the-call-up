@@ -12,17 +12,21 @@ import { zoneDistance, type Zone } from './strike-zone'
 
 export const SWING = {
   recognized: 0.8,                 // 예상 궤적에서 이번 구종을 알아본 몫. 나머지는 투수의 평균적인 공으로 본다
-  anchor: 0.5,                     // 그 구종의 리그 평균보다 빠른 만큼 늦는 몫(느린 공에는 없다)
+  anchor: 0.5, anchorSoft: 8,      // 그 구종의 리그 평균보다 빠르면 늦는 몫. 느린 쪽으로는 완만하게 줄어든다(ms)
+  hurryBat: 0.08,                  // 그 구종의 리그 평균보다 1ms 빨리 오는 공에 덜 가속되는 배트 속도(mph). 느리면 더 붙는다
   timeRef: 0.42, timePower: 2,     // 공이 빨리 올수록(도착 시간이 짧을수록) 눈·배트의 오차가 커진다
-  see: 9,                          // 선구 50의 도착점 어림 오차(cm)
-  inZone: 0.82, outZone: 0.05, edge: 6,   // 존 안·밖으로 보일 때의 스윙 몫과 경계의 흐릿함(cm)
+  see: 9,                          // 선구 50의 도착점 어림 오차(cm). 스윙 결정의 흐릿함은 이 오차뿐이다
+  inZone: 0.82, outZone: 0.05,     // 존 안·밖으로 보일 때의 스윙 몫
   batMph: 72, batPower: 0.15, batSd: 3,   // 파워 50의 배트 속도, 점당 증가, 스윙마다의 흔들림(mph)
   timing: 9,                       // 컨택 50의 타이밍 오차(ms)
   height: 3, along: 4,             // 컨택 50의 배트 위치 오차(cm): 높이, 길이 방향
   attack: 10, attackTilt: 40,      // 어택 앵글(도)과 타자의 뜬공−땅볼 성향이 기울이는 폭
   pull: 4, pullTilt: 60,           // 당겨치는 각(도)
-  spinPerMs: 2.5, spinPerCm: 0.6, spraySd: 6,   // 타이밍 1ms·몸쪽 1cm마다 타구 방향이 도는 각(도), 남는 흩어짐
-  tilt: 0.3,                       // 배트가 기울어 있어, 위를 치면 밀리고 아래를 치면 당겨지는 몫(타구면 각 1°마다)
+  spinPerMs: 2.5, spinPerCm: 0.6, spraySd: 6,   // 타이밍 1ms·몸쪽 1cm마다 배트가 도는 각(도), 남는 흩어짐
+  tilt: 30,                        // 배트가 아래로 기운 각(도). 위를 치면 밀리고 아래를 치면 당겨진다
+  grip: 5 / 7,                     // 비껴 맞을 때 접선 방향 속도가 남는 몫(구르는 접촉)
+  undercut: 0.7,                   // 공을 띄우려고 배트를 공 중심보다 이만큼(cm) 아래로 넣는다(평균 발사각 약 12°)
+  heightFollow: 0.95,              // 배트가 공 높이를 따라가는 몫. 낮은 공은 위를, 높은 공은 아래를 친다
   adjust: 0.4,                     // 손이 닿는 위치를 옮기고도 남는, 스윗스폿에서 벗어난 몫
   stretch: 35,                     // 몸에서 편한 곳을 이만큼(cm) 벗어나면 배트 위치 오차가 2배(거리의 제곱)
   rise: 0.6,                       // 앞에서 맞을수록 배트가 더 올라가는 각: 1ms 이를 때마다(도)
@@ -50,22 +54,45 @@ export function prepareHitter(batter: Player, left: boolean, delta = 0, cause: B
 }
 
 /** 타자가 어림한 공: 도착점(cm)과 타이밍이 어긋나는 시간(ms, +면 늦다) */
-export type Seen = { x: number; z: number; late: number }
+export type Seen = { x: number; z: number; late: number; faster?: number }   // faster: 그 구종의 리그 평균보다 빨리 오는 시간(ms)
 /** expect: 타자가 예상한 회전 움직임(m)과 도착 시간(초) */
 export function see(th: Throw, actual: { bx: number; bz: number }, expect: { bx: number; bz: number; t: number }): Seen {
   return { x: th.x - (actual.bx - expect.bx) * 100, z: th.z - (actual.bz - expect.bz) * 100, late: (expect.t - th.t) * 1000 }
 }
 const hurry = (t: number) => (SWING.timeRef / t) ** SWING.timePower
 
+/** 구종의 리그 평균보다 ms만큼 빠른 공에 늦는 시간. 평균에서 0이고 매끄럽게 늘어난다 */
+export const anchorLate = (fasterMs: number): number => SWING.anchor * SWING.anchorSoft * (Math.log1p(Math.exp(fasterMs / SWING.anchorSoft)) - Math.LN2)
+
 /** 스윙할 확률. count는 카운트에 따른 적극성 배수, widen은 넓혀 잡는 폭(cm) */
 export function swingChance(h: Hitter, s: Seen, th: Throw, zone: Zone, count: number, widen: number, rng: Rng): number {
   const sd = h.see * hurry(th.t)
-  const d = zoneDistance(normal(rng, s.x, sd), normal(rng, s.z, sd), zone)
-  const inside = 1 / (1 + Math.exp((d - widen - h.cause.widen) / SWING.edge))
-  return clamp((SWING.outZone + (SWING.inZone - SWING.outZone) * inside) * count, 0, 0.97)
+  const inside = zoneDistance(normal(rng, s.x, sd), normal(rng, s.z, sd), zone) <= widen + h.cause.widen
+  return clamp((inside ? SWING.inZone : SWING.outZone) * count, 0, 0.97)
 }
 
 export type Contact = { ev: number; la: number; pull: number }   // pull: 가운데에서 당기는 쪽(+)으로 벌어진 각(도)
+const RAD = Math.PI / 180
+/**
+ * 배트와 공의 충돌. 속도는 [당기는 쪽, 투수 쪽, 위](mph). face는 충돌선에서 공이 위로 비낀 각(rad), turn·attack은 배트가 나가는 방향(도).
+ * 배트에서 본 공의 속도 가운데 타구면에 수직인 몫은 q배로 튕기고, 접선 몫은 grip만큼 남는다. 정면이면 q×투구 + (1+q)×배트
+ */
+export function collide(pitch: number, descend: number, bat: number, attack: number, turn: number, face: number, q: number): Contact | null {
+  const ch = Math.cos(turn * RAD), sh = Math.sin(turn * RAD)
+  const vb = [bat * Math.cos(attack * RAD) * sh, bat * Math.cos(attack * RAD) * ch, bat * Math.sin(attack * RAD)]
+  const w = [-vb[0], -pitch * Math.cos(descend * RAD) - vb[1], -pitch * Math.sin(descend * RAD) - vb[2]]
+  // 타구면 수직 방향: 상대 속도의 반대 방향(정면)에서 face만큼 위아래로. 배트가 기울어 있어 "위"는 밀어치는 쪽으로 눕는다
+  const speed = Math.hypot(w[0], w[1], w[2]), c = [-w[0] / speed, -w[1] / speed, -w[2] / speed]
+  const ct = Math.cos(SWING.tilt * RAD), st = Math.sin(SWING.tilt * RAD), lean = [-st * ch, st * sh, ct]
+  const along = lean[0] * c[0] + lean[1] * c[1] + lean[2] * c[2], up = [0, 1, 2].map(i => lean[i] - along * c[i]), len = Math.hypot(up[0], up[1], up[2])
+  const n = [0, 1, 2].map(i => Math.cos(face) * c[i] + (Math.sin(face) * up[i]) / len)
+  const dot = w[0] * n[0] + w[1] * n[1] + w[2] * n[2]
+  if (dot >= 0) return null
+  const out = [0, 1, 2].map(i => { const vn = dot * n[i]; return vb[i] - q * vn + SWING.grip * (w[i] - vn) })
+  const flat = Math.hypot(out[0], out[1])
+  return { ev: Math.hypot(flat, out[2]), la: Math.atan2(out[2], flat) / RAD, pull: Math.atan2(out[0], out[1]) / RAD }
+}
+
 /** 휘두른 결과. 빗나가면 null */
 export function hit(h: Hitter, s: Seen, th: Throw, zone: Zone, twoStrikes: boolean, rng: Rng): Contact | null {
   const rush = hurry(th.t)
@@ -77,16 +104,14 @@ export function hit(h: Hitter, s: Seen, th: Throw, zone: Zone, twoStrikes: boole
   const descend = (Math.atan2(-(th.v[2] + th.a[2] * th.t), -(th.v[1] + th.a[1] * th.t)) * 180) / Math.PI
   // 배트는 어림한 높이에 놓는다. 늦거나 이르면 만나는 깊이가 달라져 배트 궤도와 공 궤도의 기울기 차이만큼 더 어긋난다
   const depth = (speed * 0.44704 * late) / 10   // cm
-  const dz = th.z - normal(rng, s.z, SWING.height * place * rush * far) + depth * (Math.tan((h.attack * Math.PI) / 180) - Math.tan((descend * Math.PI) / 180))
+  const attack = h.attack - SWING.rise * late, mid = (zone.top + zone.bottom) / 2
+  const dz = SWING.undercut + th.z - normal(rng, mid + SWING.heightFollow * (s.z - mid), SWING.height * place * rush * far) + depth * (Math.tan(h.attack * RAD) - Math.tan(descend * RAD))
   // 배트 길이 방향: 어림한 좌우 위치를 쫓되 스윗스폿이 편한 곳(팔 길이)에서 벗어난 거리가 타구를 죽인다
   const along = SWING.adjust * (out * th.x - h.sweet) + normal(rng, out * (th.x - s.x), SWING.along * place * far)
   if (Math.abs(dz) >= SWING.radius || Math.abs(late) > 30 || Math.abs(along) > 38) return null
   const face = Math.asin(dz / SWING.radius)
   const q = clamp(SWING.q * (1 - (along / SWING.sweet) ** 2), -0.15, SWING.q)
-  const bat = normal(rng, h.bat + (twoStrikes ? h.cause.twoBat : 0), SWING.batSd) - SWING.lateBat * Math.max(0, late)
-  return {
-    ev: (q * speed + (1 + q) * bat) * (0.5 + 0.5 * Math.cos(face)),
-    la: h.attack - SWING.rise * late + (1.1 * face * 180) / Math.PI,
-    pull: normal(rng, h.pull - SWING.spinPerMs * late - SWING.spinPerCm * out * th.x - (SWING.tilt * face * 180) / Math.PI, SWING.spraySd),
-  }
+  const bat = normal(rng, h.bat + (twoStrikes ? h.cause.twoBat : 0), SWING.batSd) - SWING.lateBat * Math.max(0, late) - SWING.hurryBat * (s.faster ?? 0)
+  const turn = normal(rng, h.pull - SWING.spinPerMs * late - SWING.spinPerCm * out * th.x, SWING.spraySd)
+  return collide(speed, descend, bat, attack, turn, face, q)
 }

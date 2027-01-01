@@ -1,6 +1,8 @@
 import { createRng } from '../../src/sim/rng'
 import { resolvePaPhysics } from '../../src/sim/physics/plate'
 import { play } from '../../src/sim/physics/play'
+import { collide, hit, prepareHitter, swingChance } from '../../src/sim/physics/swing'
+import { zoneOf } from '../../src/sim/physics/strike-zone'
 import { NO_LEGS } from '../../src/sim/body'
 import { DEFAULT_PARK } from '../../src/sim/physics/park'
 import type { PitchRec } from '../../src/sim/pitch'
@@ -27,4 +29,24 @@ test('파울 라인 밖과 곧장 뒤로 뜬 공은 파울이고, 아주 센 뜬
   expect(at(95, 20, 95)).toBeNull()
   expect(at(70, 80, 45)).toBeNull()
   expect(at(112, 28, 45)!.outcome).toBe('HR')
+})
+
+test('정면으로 맞으면 반발×투구 + (1+반발)×배트 속도이고, 비껴 맞으면 느려지며 위를 치면 뜬다', () => {
+  const square = collide(85, 10, 72, 10, 0, 0, 0.2)!
+  expect(square.ev).toBeCloseTo(0.2 * 85 + 1.2 * 72, 6)
+  expect(square.la).toBeCloseTo(10, 6)
+  const under = collide(85, 10, 72, 10, 0, 0.7, 0.2)!, over = collide(85, 10, 72, 10, 0, -0.7, 0.2)!
+  expect(under.ev).toBeLessThan(square.ev)
+  expect(under.la).toBeGreaterThan(35)
+  expect(over.la).toBeLessThan(-10)
+  expect(under.pull).toBeLessThan(over.pull)
+})
+
+test('낮은 공은 높은 공보다 낮게 날고, 선구가 좋으면 존 밖 공에 덜 휘두른다', () => {
+  const zone = zoneOf(185), th = { mph: 93, t: 0.41, v: [0, -41, -2] as [number, number, number], a: [0, 10, -5] as [number, number, number], x: 0, z: 75 }
+  const hitter = prepareHitter(ctx.batter, false)
+  const la = (z: number) => { const rng = createRng(7); const xs = Array.from({ length: 4000 }, () => hit(hitter, { x: 0, z, late: 0 }, { ...th, z }, zone, false, rng)).flatMap(c => (c ? [c.la] : [])); return xs.reduce((a, b) => a + b, 0) / xs.length }
+  expect(la(zone.bottom + 5)).toBeLessThan(la(zone.top - 5))
+  const chase = (eye: number) => { const rng = createRng(8), h = prepareHitter({ ...ctx.batter, bat: { ...ctx.batter.bat, eye } }, false); let n = 0; for (let i = 0; i < 4000; i++) n += swingChance(h, { x: zone.halfW + 14, z: 75, late: 0 }, th, zone, 1, 0, rng); return n }
+  expect(chase(65)).toBeLessThan(chase(35))
 })

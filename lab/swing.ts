@@ -44,6 +44,8 @@ const summary = (name: string, s: Sum) => { const r = rates(s); return [name, pc
 const HEAD = ['', 'K', 'BB', 'HR', '2·3루타', '타율', 'BABIP', 'wOBA']
 
 export async function runSwing(o: Opts): Promise<void> {
+  // 스타일 효과가 없는 비교 기준. 다른 실험에 섞이지 않게 이 실험을 돌릴 때만 등록한다
+  for (const t of [BATTER_STYLES.s1, BATTER_STYLES.s2, PITCHER_STYLES.s2]) (t as Record<string, StyleEffect>).none = { nameKo: '없음', originalKo: '', descKo: '', legacy: true }
   const n = num(o, 'pa', 100000)
   const all = run(n, {}, true)
 
@@ -57,6 +59,12 @@ export async function runSwing(o: Opts): Promise<void> {
   console.log(table([['종류', '몫', '당겨침', '가운데', '밀어침', '안타(홈런 제외)', '홈런'], ...(['GB', 'LD', 'FB', 'PU'] as const).map(t => {
     const r = balls.filter(x => x.bbType === t), inPlay = r.filter(x => x.outcome !== 'HR')
     return [t, pct(r.length, balls.length), ...(['pull', 'center', 'oppo'] as const).map(d => pct(r.filter(x => x.dir === d).length, r.length)), pct(inPlay.filter(x => x.outcome !== 'OUT').length, inPlay.length), pct(r.length - inPlay.length, r.length)]
+  })]))
+  console.log('\n공 높이(존을 셋으로)별 타구')
+  console.log(table([['높이', '발사각', '땅볼', '뜬공+팝업', '파울/스윙'], ...(['낮은 공', '가운데', '높은 공'] as const).map((name, i) => {
+    const sw = all.seen.filter(x => x.swung && x.zoneD <= 0 && Math.min(2, Math.max(0, Math.floor((x.th.z - 50) / 16.5))) === i)
+    const fair = sw.filter(x => x.contact && !x.foul)
+    return [name, avg(fair.map(x => x.contact!.la)).toFixed(1), pct(fair.filter(x => x.contact!.la < 8).length, fair.length), pct(fair.filter(x => x.contact!.la >= 25).length, fair.length), pct(sw.filter(x => x.foul).length, sw.length)]
   })]))
   console.log('\n전체(존 안 비율 문제로 K·BB는 비틀려 있다)')
   console.log(table([HEAD, summary('전체', all)]))
@@ -87,12 +95,13 @@ export async function runSwing(o: Opts): Promise<void> {
   const plain = { bat: plainBat, pit: plainPit }
   const styled: [string, Edit][] = [['없음', plain]]
   for (const [k, x] of Object.entries(BATTER_STYLES.s1).filter(e => !e[1].legacy)) styled.push([x.nameKo, { ...plain, bat: p => apply({ ...plainBat(p), batStyles: { ...plainBat(p).batStyles, s1: k as never } }, x) }])
-  for (const [k, x] of Object.entries(BATTER_STYLES.s2)) styled.push([x.nameKo, { ...plain, bat: p => ({ ...plainBat(p), batStyles: { ...plainBat(p).batStyles, s2: k as never } }), ctx: { guessTarget: k === 'guess' ? 'balanced' : null } }])
+  for (const [k, x] of Object.entries(BATTER_STYLES.s2).filter(e => !e[1].legacy)) styled.push([x.nameKo, { ...plain, bat: p => ({ ...plainBat(p), batStyles: { ...plainBat(p).batStyles, s2: k as never } }), ctx: { guessTarget: k === 'guess' ? 'balanced' : null } }])
   for (const [k, x] of Object.entries(PITCHER_STYLES.s1)) styled.push([x.nameKo, { ...plain, pit: p => apply({ ...plainPit(p), pitchStyles: { ...plainPit(p).pitchStyles!, s1: k as never } }, x) }])
-  for (const [k, x] of Object.entries(PITCHER_STYLES.s2)) styled.push([x.nameKo, { ...plain, pit: p => ({ ...plainPit(p), pitchStyles: { ...plainPit(p).pitchStyles!, s2: k as never } }) }])
+  for (const [k, x] of Object.entries(PITCHER_STYLES.s2).filter(e => !e[1].legacy)) styled.push([x.nameKo, { ...plain, pit: p => ({ ...plainPit(p), pitchStyles: { ...plainPit(p).pitchStyles!, s2: k as never } }) }])
   // 승부처 스타일 후보(아직 엔진에는 없다. 사용자와 하나씩 정한다)
-  for (const [key, name, c] of [['try1', '해결사 안 A(큰 스윙)', { bat: 1.5, timing: 1.1 }], ['try2', '해결사 안 B(노려 치기)', { bat: 1.5, widen: -4 }], ['try3', '해결사 안 C(약하게)', { bat: 0.5, timing: 1.05 }]] as const) {
+  for (const [key, name, c] of [['try1', '해결사 안 A(큰 스윙)', { bat: 1.5, timing: 1.1 }], ['try3', '해결사 안 C(약하게)', { bat: 0.5, timing: 1.05 }]] as const) {
     BAT_CAUSES[key] = c
+    ;(BATTER_STYLES.s2 as Record<string, StyleEffect>)[key] = { nameKo: name, originalKo: '', descKo: '', legacy: true }
     styled.push([name, { ...plain, bat: p => ({ ...plainBat(p), batStyles: { ...plainBat(p).batStyles, s2: key as never } }) }])
   }
   console.log(table([[...HEAD, '타석당 투구', '땅볼'], ...styled.map(([name, e]) => { const s = run(n, e), balls = s.results.filter(r => r.ball); return [...summary(name, s), avg(s.results.map(r => r.pitches)).toFixed(2), pct(balls.filter(r => r.bbType === 'GB').length, balls.length)] })]))

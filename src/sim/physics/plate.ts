@@ -14,7 +14,7 @@ import { ALIGN, AVG_MAN, type Men } from './field'
 import { DEFAULT_PARK } from './park'
 import { prepareThrow, throwPitch, PLATE_Y, type PitcherThrow } from './throw'
 import { aimOf, callStrike, cellOf, UMPIRE, zoneDistance, zoneOf, zoneShift } from './strike-zone'
-import { hit, prepareHitter, see, swingChance, SWING } from './swing'
+import { anchorLate, hit, prepareHitter, see, swingChance, SWING } from './swing'
 import { batCause, pitchCause } from './style-causes'
 import { play } from './play'
 
@@ -89,8 +89,10 @@ export function resolvePaPhysics(ctx: PaContext, rng: Rng, log?: PitchRec[], hoo
     const aim = aimOf(target, zone), th = throwPitch(prep, type, { x: aim.x, z: aim.z + lift }, rng)
     const cell = cellOf(th.x, th.z, zone), cls = CELL_CLASS[cell], d = zoneDistance(th.x, th.z, zone)
     const actual = prep.types[type]!, lg = league[type], r = SWING.recognized - cause.hide
+    const faster = (lg.t - flightTime(prep, actual.mph)) * 1000
     const seen = see(th, actual, { bx: r * lg.bx + (1 - r) * usual.bx, bz: r * lg.bz + (1 - r) * usual.bz, // 빠르기는 이 투수의 공에 맞춰 두되, 구종을 헷갈린 몫과 리그보다 빠른 몫만큼 어긋난다
-      t: th.t + (1 - r) * (usual.t - flightTime(prep, actual.mph)) + SWING.anchor * Math.max(0, lg.t - flightTime(prep, actual.mph)) })
+      t: th.t + (1 - r) * (usual.t - flightTime(prep, actual.mph)) + anchorLate(faster) / 1000 })
+    seen.faster = faster
     // 타자
     let count = 1
     if (b === 3 && s < 2) count = 0.55; else if (b === 0 && s === 0) count = 0.8 * hitter.cause.first; if (s === 2) count *= 1.25; if (hooks?.hitAndRun) count *= 1.2
@@ -127,6 +129,9 @@ export function resolvePaPhysics(ctx: PaContext, rng: Rng, log?: PitchRec[], hoo
     else if (kind === 'H') return end('HBP')
     else if (kind === 'C' || kind === 'S') { if (++s === 3) return end('K') }
     else if (s < 2) s++
-    if (n >= 40) return end('OUT')   // 파울이 끝없이 이어지는 일을 막는다
+    if (n >= 40) {   // 파울이 끝없이 이어지는 일을 막는다: 약한 땅볼로 끝낸다
+      const res = play(70, -10, 45, ctx.weather, park, men, batter.bat.speed, legs, rng)!
+      return end(res.outcome, { bbType: res.bbType, quality: res.quality, zone: res.zone, dir: 'center', ball: res.ball })
+    }
   }
 }
