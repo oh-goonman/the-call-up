@@ -1,6 +1,6 @@
 /**
  * 새 투타 물리의 타석(3단계). resolvePaPitches와 같은 자리에서 같은 모양으로 돌려준다(6단계에서 바꿔 끼운다).
- * 구종과 목표를 고르는 방식은 지금 pitch.ts와 같다. 승부처 스타일은 아직 효과가 없다.
+ * 구종과 목표를 고르는 방식은 지금 pitch.ts와 같다. 승부처 스타일은 style-causes.ts에 정해진 것만 효과가 있다.
  */
 import { styleMods, type PaContext, type PaResult } from '../pa'
 import { CELL_CLASS, CELLS, PITCH_PARAMS as P, type PitchHooks, type PitchRec } from '../pitch'
@@ -52,7 +52,7 @@ export function resolvePaPhysics(ctx: PaContext, rng: Rng, log?: PitchRec[], hoo
   const left = batter.bats === 'L' || (batter.bats === 'S' && pitcher.throws !== 'L')
   const prep = prepareThrow(pitcher, pitcherDelta), cause = pitchCause(pitcher)
   for (const k of Object.values(prep.types)) { k.bx *= cause.break; k.bz *= cause.break }
-  const hitter = prepareHitter(batter, left, batterDelta, batCause(batter, pitcher, ctx.guessTarget))
+  const hitter = prepareHitter(batter, left, batterDelta, batCause(batter, pitcher, ctx.guessTarget, ctx.clutch))
   hitter.timing *= cause.tempo
   const zone = zoneOf(batter.heightCm), league = leagueBall(armSlotOf(pitcher), pitcher.throws)
   const park = ctx.park ?? DEFAULT_PARK, men = menOf(ctx), legs = batterLegs(batter, pitcher), catcher = men.C?.fielding ?? ctx.defenseFielding

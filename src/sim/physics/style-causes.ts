@@ -1,7 +1,7 @@
 /**
  * 플레이스타일을 물리의 원인으로 옮기는 표(3단계). 옛 배수(styles.ts의 pa)는 쓰지 않는다.
  * 스타일의 능력치 가감은 선수 능력치에, 타구 성향(dist: 어택 앵글·당겨치기·투수의 높낮이)은 선수의 dist에 이미 들어 있어 여기 없다.
- * 승부처 스타일(s3)은 아직 효과가 없다.
+ * 승부처 스타일(s3)은 사용자와 하나씩 정해 넣는다. 아직 없는 것은 효과가 없다.
  */
 import type { Player } from '../types'
 
@@ -38,12 +38,16 @@ export const PITCH_CAUSES: Record<string, Partial<PitchCause>> = {
   contact: { zone: 0.05 },
   tempo: { tempo: 1.08 },
 }
+/** 승부처에서만 더하는 원인 */
+export const CLUTCH_BAT: Record<string, Partial<BatCause>> = {
+  clutch: { bat: 1.5, timing: 1.1 },                // 해결사: 큰 스윙
+}
 /** 노림수: 노린 유형의 투수면 타이밍이 맞고 아니면 어긋난다 */
 const GUESS = { hit: 0.85, miss: 1.08 }
 
-export function batCause(batter: Pick<Player, 'batStyles'>, pitcher: Pick<Player, 'pitchStyles'>, guessTarget: string | null): BatCause {
+export function batCause(batter: Pick<Player, 'batStyles'>, pitcher: Pick<Player, 'pitchStyles'>, guessTarget: string | null, clutch = false): BatCause {
   const s = batter.batStyles, out = { ...BAT }
-  for (const c of [BAT_CAUSES[s.s1], BAT_CAUSES[s.s2]]) {
+  for (const c of [BAT_CAUSES[s.s1], BAT_CAUSES[s.s2], clutch ? CLUTCH_BAT[s.s3] : undefined]) {
     if (!c) continue
     out.bat += c.bat ?? 0; out.widen += c.widen ?? 0; out.twoBat += c.twoBat ?? 0
     out.see *= c.see ?? 1; out.timing *= c.timing ?? 1; out.place *= c.place ?? 1; out.first *= c.first ?? 1; out.twoPlace *= c.twoPlace ?? 1
