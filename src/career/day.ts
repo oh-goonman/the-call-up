@@ -92,17 +92,11 @@ function injure(world: World, rng: Rng, id: string, where: string, o: { moment: 
   const prone = INJURY_FX.recur && recent.some(h => h.major)   // 큰 부상을 겪은 몸은 조금 더 다치기 쉽다
   const spec = rollInjury(rng, { ...o, risk: o.risk * (prone ? 1.2 : 1) * wearRisk(st), pitcher: world.players[id].position === 'P', fatigue: st.fatigue, recent })
   if (!spec) return false
-  hurt(world, id, spec, where)
-  return true
-}
-
-/** 정해진 부상을 입힌다 */
-export function hurt(world: World, id: string, spec: InjurySpec, where: string): void {
-  const st = world.status[id], now = absDay(world), recent = (st.hist ?? []).filter(h => now - h.day <= 365)
   if (spec.part) st.hist = [...recent, { part: spec.part, day: now, major: spec.severity === 'major' }].slice(-6)
   st.injury = { name: spec.name, daysLeft: midpointDays(spec), spec, how: howText(where, spec.cause) }
   addHurt(world, id, st.injury.daysLeft)
   if (id === world.me.playerId && spec.cause?.startsWith('pitch:')) (world.me.pitchHurt ??= []).push({ year: world.year, type: spec.cause.slice(6) as PitchType }) // 그 구종을 던지다 다친 부상
+  return true
 }
 
 /** 훈련 중 부상(내 선수만, 휴식은 없다). 월드 RNG를 쓰지 않는다. */

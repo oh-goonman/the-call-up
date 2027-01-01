@@ -200,27 +200,6 @@ export async function openDay(world: World, decisions: Decisions): Promise<Agend
   return (world.agenda = a)
 }
 
-/** 하루 일정 밖에서 생긴 일(관리자 모드)을 지금 일정에 반영한다 */
-export async function syncAgenda(world: World, decisions: Decisions, events: CareerEvent[]): Promise<void> {
-  if (!world.agenda) return
-  if (invitePending(world)) { await openDay(world, decisions); return }
-  // 시즌 아침은 소속·라인업이 달라졌을 수 있어 일정을 다시 짠다
-  const morning = world.agenda.stage === 'morning', rebuild = morning && world.agenda.week === undefined && world.agenda.intl === undefined && world.phase !== 'offseason'
-  // 다시 짜는 일정에 없는, 아직 답하지 않은 대화는 옮겨 온다
-  const unanswered = rebuild ? world.agenda.items.filter(i => i.kind === 'chat' && !isDone(world, i)) : []
-  if (rebuild) { delete world.agenda; await openDay(world, decisions) }
-  const a = world.agenda!, extra: AgendaItem[] = [...unanswered]
-  if (!isFreeAgent(world) || world.me.talks.length) addPending(world, extra)
-  const answer = ['trade', 'consent', 'choice'] as const
-  const fresh = [...extra, ...itemsFromEvents(world, events).filter(i => !(answer as readonly string[]).includes(i.kind))]
-    .filter(i => !a.items.some(x => !isDone(world, x) && x.kind === i.kind && (x.ref ?? x.text) === (i.ref ?? i.text)))
-    .map((i, n) => ({ ...i, id: `${i.kind}:${a.items.length + n}` }))
-  // 아침에는 훈련·주 넘김보다 먼저 본다
-  const at = morning ? a.items.findIndex(i => !isDone(world, i)) : -1
-  if (at < 0) a.items.push(...fresh)
-  else a.items.splice(at, 0, ...fresh)
-}
-
 /** 대회·AFL 발탁: 내 팀 명단을 보여 주고 참가할지 묻는다 */
 /** 빈 아침 일정. items는 뒤에 채워 넣어도 된다 */
 const morningOf = (world: World, planned: boolean, items: AgendaItem[], extra: Partial<Agenda> = {}): Agenda =>

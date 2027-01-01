@@ -1,7 +1,6 @@
-import { ADMIN_SLOTS, clearArchives, currentSlot, freeSlot, replaceGame, importGame, hasSave, lastSlot, loadWorld, SAVE_KEYS, SAVE_MESSAGES, useSlot } from '../../save'
+import { currentSlot, freeSlot, replaceGame, importGame, hasSave, lastSlot, loadWorld, SAVE_KEYS, SAVE_MESSAGES, useSlot } from '../../save'
 import type { Ctx } from '../app'
-import { ask, askAdmin } from '../ask'
-import { createPreset } from '../../career/admin-player'
+import { ask } from '../ask'
 import { h, kvRow } from '../dom'
 import { emblem, nationEmblem } from '../emblem'
 import { saveSummary } from '../format'
@@ -53,19 +52,6 @@ export const savePicker = (ctx: Ctx, slot: () => number): HTMLElement =>
       useSlot(ctx.store, n); ctx.setWorld(r.world); ctx.go('day')
     } })
 
-/** 비밀번호는 실수로 들어가는 것을 막는 정도다 */
-const ADMIN_PASSWORD = 'admin'
-async function enterAdmin(ctx: Ctx): Promise<void> {
-  const answer = await askAdmin()
-  if (!answer) return
-  if (answer.password !== ADMIN_PASSWORD) return ctx.say('비밀번호가 다릅니다')
-  const slot = ADMIN_SLOTS[answer.kind], r = await loadWorld(ctx.store, slot)
-  useSlot(ctx.store, slot)
-  if (r && !r.ok) await clearArchives(ctx.store, slot) // 읽을 수 없는 시험 게임은 새로 만든다
-  ctx.setWorld(r?.ok ? r.world : createPreset(answer.kind))
-  ctx.go('admin')
-}
-
 /** 처음 화면의 남색 메뉴. 처음 화면에서 연 설정도 이 메뉴를 그대로 쓴다(onSettings면 설정이 눌린 상태) */
 export function startNav(ctx: Ctx, onSettings = false): HTMLElement {
   const pick = savePicker(ctx, () => freeSlot(ctx.store)), last = lastSlot(ctx.store)
@@ -74,7 +60,6 @@ export function startNav(ctx: Ctx, onSettings = false): HTMLElement {
     h('button', { className: 'tab', onclick: ifRoom(() => ctx.go('onboard')) }, '새 게임'),
     h('button', { className: 'tab', disabled: last < 0, onclick: () => resume(ctx, last) }, '이어하기'),
     h('button', { className: 'tab', onclick: ifRoom(() => pick.click()) }, '파일 불러오기'), pick,
-    h('button', { className: 'tab', onclick: () => void enterAdmin(ctx) }, '관리자 모드'),
     h('button', { className: onSettings ? 'tab on' : 'tab', 'aria-current': onSettings ? 'page' : undefined, onclick: () => ctx.go('settings') }, '설정'))
 }
 

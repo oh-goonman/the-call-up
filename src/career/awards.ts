@@ -103,12 +103,8 @@ function pickStars(world: World): { AL: string[]; NL: string[] } {
 export const selectAllStars = (world: World): { AL: string[]; NL: string[] } => pickStars(world)
 
 /** 올스타를 뽑아 world.allStars에 넣고 명단을 MLB 탭에 올린다. 내 구단 선수가 맨 위다. */
-export function announceAllStars(world: World, include?: string): void {
+export function announceAllStars(world: World): void {
   const s = pickStars(world), owner = ownerMap(world)
-  if (include && !s.AL.includes(include) && !s.NL.includes(include)) { // 관리자 모드: 그 리그의 마지막 자리를 내준다
-    const list = s[TEAMS.find(t => t.id === owner.get(include))?.league ?? 'AL']
-    list[list.length - 1] = include
-  }
   world.allStars = s
   const entries: Entry[] = (['AL', 'NL'] as const).flatMap(lg => s[lg].map(id => ({
     id, teamId: owner.get(id) ?? world.me.teamId,

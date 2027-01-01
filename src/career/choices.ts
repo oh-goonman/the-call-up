@@ -8,15 +8,6 @@ import { addNews, type Choice, type World } from './world'
 import { FA_SERVICE_YEARS, MIN_SALARY_K, MINOR_OPTOUT_DATES, MINOR_OPTOUT_SERVICE, OFFSEASON } from './rules'
 import { dateOfDay } from './schedule'
 
-/** 계약을 풀고 FA 시장에 나간다 */
-export function declareFree(world: World, deadline?: number): void {
-  const id = world.me.playerId
-  world.status[id].contract = { salaryK: Math.max(MIN_SALARY_K, salaryOf(world, id)), yearsLeft: 1 }
-  world.me.talks = []
-  goFree(world)
-  openFreeAgency(world, deadline)
-}
-
 /** FA가 된다. 보류된 트레이드와 남은 선택은 없던 일. */
 function goFree(world: World): void {
   world.me.freeAgent = true; world.me.pendingTrade = null; world.me.choice = null
@@ -45,11 +36,7 @@ export function offerMinorOptout(world: World, note: Note): void {
   if (me.retired || me.freeAgent || me.level === 'MLB' || (me.choice && me.choice.kind !== 'minorOptout')) return
   if (!st.contract?.minor || serviceYears(st) < MINOR_OPTOUT_SERVICE) return
   if (!MINOR_OPTOUT_DATES.some(x => x.month === d.month && x.day === d.dom)) return
-  askMinorOptout(world, note)
-}
-
-export function askMinorOptout(world: World, note: Note): void {
-  world.me.choice = { kind: 'minorOptout' }
+  me.choice = { kind: 'minorOptout' }
   note('consent', '마이너 계약을 옵트아웃하고 FA가 될 수 있습니다. 답하지 않으면 계약을 유지합니다')
 }
 
@@ -83,7 +70,10 @@ export function respondChoice(world: World, yes: boolean): void {
     st.contract = { salaryK: salaryOf(world, id), yearsLeft: 1 }
     goFree(world)
   } else if ((choice.kind === 'outright' || choice.kind === 'minorOptout' || choice.kind === 'minorFA') && yes) {
-    declareFree(world, choice.kind === 'minorFA' ? OFFSEASON.weeks - 1 : undefined)
+    st.contract = { salaryK: Math.max(MIN_SALARY_K, salaryOf(world, id)), yearsLeft: 1 }
+    world.me.talks = []
+    goFree(world)
+    openFreeAgency(world, choice.kind === 'minorFA' ? OFFSEASON.weeks - 1 : undefined)
   }
 }
 

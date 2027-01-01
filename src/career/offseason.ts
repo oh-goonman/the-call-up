@@ -211,11 +211,6 @@ export function applyFront(world: World, move: 'promote' | 'demote' | 'hold' | '
       if (next && !hasSpot(world, next)) return
     }
   }
-  executeFront(world, move, line, note)
-}
-
-/** 판단을 거친 프런트 결정을 실행한다(관리자 모드는 판단 없이 바로 부른다) */
-export function executeFront(world: World, move: 'promote' | 'demote' | 'hold' | 'trade', line: string, note: Note): void {
   const i = LEVELS.indexOf(world.me.level)
   const reason = move === 'hold' ? '' : reasonOf(world, move)   // 옮기기 전의 사실로 쓴다(옮긴 뒤에는 새 클럽 기준이 된다)
   const shown = () => teamDisplayName(world.me.teamId, world.me.level)
@@ -228,7 +223,7 @@ export function executeFront(world: World, move: 'promote' | 'demote' | 'hold' |
       if (returnRule5(world, world.me.playerId)) note('demotion', world.me.teamId === from ? withChecks(`룰5 규정에 따라 ${teamDisplayName(from, 'MLB')}로 돌아갑니다`, check('✕', '메이저 잔류 의무를 채우지 못함'))
         : `룰5 웨이버에서 ${teamDisplayName(world.me.teamId, 'MLB')}가 데려갔습니다`, 'front')
     }
-    else if (c.reason === 'option') dfaMe(world, line, note, check('✕', '남은 옵션 없음'), reason)
+    else if (c.reason === 'option') { dfa(world, world.me.teamId, world.me.playerId); note('dfa', withChecks(joinText('40인에서 제외(DFA)됐습니다.', line), check('✕', '남은 옵션 없음'), reason), 'front', undefined, { text: `DFA: ${teamDisplayName(world.me.teamId, 'MLB')} — ${world.players[world.me.playerId].name}` }) }
     else if (!world.me.pendingConsent) { world.me.pendingConsent = { to: LEVELS[i - 1], reason: c.reason, ...(reason && { why: reason }) }; note('consent', withChecks('프런트가 마이너행을 요청합니다. 동의가 필요합니다.', reason), 'front') }
   } else if (move === 'trade' && !world.me.pendingTrade) {
     const t = tradeMe(world)
@@ -236,12 +231,6 @@ export function executeFront(world: World, move: 'promote' | 'demote' | 'hold' |
     else if (t) note('trade', `${teamDisplayName(t.to, world.me.level)}로 트레이드됐습니다. ${joinText(reason, line)}`, 'front', undefined, t.official)
     else note('news', '받겠다는 팀이 없습니다')
   }
-}
-
-/** 내 선수를 40인에서 제외하고 알린다 */
-export function dfaMe(world: World, line: string, note: Note, ...why: string[]): void {
-  dfa(world, world.me.teamId, world.me.playerId)
-  note('dfa', withChecks(joinText('40인에서 제외(DFA)됐습니다.', line), ...why), 'front', undefined, { text: `DFA: ${teamDisplayName(world.me.teamId, 'MLB')} — ${world.players[world.me.playerId].name}` })
 }
 
 /** 동의 요청에 답한다. 수락하면 강등하고, 거절하면 이동 없이 프런트 신뢰도가 1 내려간다. */
