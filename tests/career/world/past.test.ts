@@ -51,7 +51,11 @@ test('서비스 일수가 있는 선수는 메이저 기록이, 긴 경력은 �
   for (const id of ids) expect(w.status[id].minorContract!.entryYear).toBe(w.year - w.status[id].proSeasons)
 })
 
-test('국제 계약으로 시작해도 지난 기록이 붙는다', async () => {
+test('비시즌에 시작하면 작년 성적은 막 끝난 시즌이고, 그 겨울에 나이를 한 살 먹는다', async () => {
   const c = await createCareer({ seed: 5, me: { ...hitterInput, nationality: 'DOM' } })
-  expect(Object.keys(c.pendingYears!).map(Number)).toContain(c.year - 1)
+  expect(c).toMatchObject({ year: 2026, phase: 'offseason' })
+  expect(Object.keys(c.stats).length).toBeGreaterThan(1000)
+  const a = c.pendingYears![2025]
+  const ages = Object.keys(a.lines).filter(id => c.players[id]).map(id => c.players[id].age - a.players[id].age)
+  expect(new Set(ages)).toEqual(new Set([2])) // 2025년 성적의 나이는 2027 시즌 나이보다 두 살 적다
 })

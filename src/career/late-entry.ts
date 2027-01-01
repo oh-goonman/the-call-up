@@ -24,8 +24,8 @@ import { announceEntry, clubKey, createWorld, replacedBy, type World } from './w
  */
 export async function createCareer(input: { seed: number; me: MyPlayerInput; teamId?: string }): Promise<World> {
   const world = createWorld({ ...input, late: true })
-  seedPast(world) // 리그를 진행하기 전에 붙여 AI 구단의 첫 판단부터 지난 성적이 들어간다
   const id = world.me.playerId, me = structuredClone(world.players[id]), status = structuredClone(world.status[id]), mine = structuredClone(world.me)
+  seedPast(world, mine.entry.kind !== 'draft') // 리그를 진행하기 전에 붙여 AI 구단의 첫 판단부터 지난 성적이 들어간다
   if (mine.entry.kind === 'draft') {
     const draftDay = world.schedule.findIndex(d => d.kind === 'allstar')
     while (world.dayIndex <= draftDay) {

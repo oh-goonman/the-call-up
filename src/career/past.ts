@@ -11,9 +11,10 @@ import { clamp } from '../util'
 import { HISTORY, rememberSeason, type Archive } from './archive'
 import type { Baseline } from './metrics'
 import { setInitialSalaries } from './market'
+import { levelBaselines } from './metrics'
 import { MIN_SALARY_K, MINOR_FA_SEASONS, ROTATION_SIZE, SERVICE_DAYS_PER_YEAR } from './rules'
 import { overall } from './overall'
-import { emptyStat, type StatLine, type World } from './world'
+import { emptyStat, sumSeasons, type StatLine, type World } from './world'
 
 // 아래 표는 모두 MLB, AAA, AA, A+, A, ROK 순서다(LADDER는 반대인 낮은 레벨부터)
 const COL: Record<Level, number> = { MLB: 0, AAA: 1, AA: 2, 'A+': 3, A: 4, ROK: 5 }
@@ -203,10 +204,10 @@ function pitcherSeason(rng: Rng, level: Level, bf: number, diff: number[], role:
 type Year = { year: number; age: number; parts: { level: Level; share: number }[] }
 
 /** 선수의 연도별 소속 레벨. 메이저 분량은 서비스 일수를 최근 해부터 나눠 담고, 마이너는 해마다 한 단계씩 올라온다 */
-function career(rng: Rng, world: World, id: string, level: Level, last: number): { years: Year[]; entry: number } {
+function career(rng: Rng, world: World, id: string, level: Level, last: number, aged: number): { years: Year[]; entry: number } {
   const p = world.players[id], st = world.status[id]
   const service = st.mlbDays / SERVICE_DAYS_PER_YEAR
-  const age0 = p.age - (world.year - last) // 마지막 해의 나이
+  const age0 = p.age - (world.year - last) + aged // 마지막 해의 나이
   let entry = entryAge(rng, p)
   const n = Math.max(0, age0 - entry + 1, Math.ceil(service))
   entry = Math.min(entry, age0 - n + 1)
@@ -238,8 +239,19 @@ function career(rng: Rng, world: World, id: string, level: Level, last: number):
   return { years, entry }
 }
 
-/** world의 모든 AI 선수에게 world.year 전 해까지의 기록을 만든다. 내 선수는 건너뛴다 */
-export function seedPast(world: World): void {
+/** 한 해 성적을 막 끝난 시즌 자리(world.stats)에 넣는다. 비시즌이 끝날 때 다른 시즌처럼 보관된다 */
+function asJustPlayed(world: World, id: string, lines: { level: Level; stat: StatLine }[]): void {
+  const now = lines.at(-1)!, earlier = lines.slice(0, -1)
+  world.stats[id] = earlier.length ? sumSeasons(lines.map(x => ({ ...x, year: world.year - 1, teamId: '' }))) : now.stat
+  ;(world.played ??= {})[id] = now.level
+  if (earlier.length) (world.left ??= {})[id] = Object.fromEntries(earlier.map(x => [x.level, x.stat]))
+}
+
+/**
+ * world의 모든 AI 선수에게 world.year 전 해까지의 기록을 만든다. 내 선수는 건너뛴다.
+ * winter면 작년 시즌 직후의 비시즌에서 시작하는 것이라 작년 성적은 막 끝난 시즌으로 두고, 선수는 그 겨울에 한 살을 더 먹는다
+ */
+export function seedPast(world: World, winter = false): void {
   const me = world.me.playerId, last = world.year - 1
   const levelOf: Record<string, Level> = {}
   for (const [key, ids] of Object.entries(world.clubs)) for (const id of ids) levelOf[id] = key.split(':')[1] as Level
@@ -274,7 +286,8 @@ export function seedPast(world: World): void {
   for (const id of ids) {
     const p = world.players[id], st = world.status[id], pit = isP(id), g = group(id) as 'H' | 'SP' | 'RP'
     const rng = createRng(hashSeed(world.seed, 'past', id))
-    const { years, entry } = career(rng, world, id, levelOf[id], last)
+    const aged = winter ? 1 : 0
+    const { years, entry } = career(rng, world, id, levelOf[id], last, aged)
     const now = ratingsOf(p), place = rank.get(id)!
     let mlbSeasons = 0, minorYears = 0
     for (const y of years) {
@@ -294,6 +307,7 @@ export function seedPast(world: World): void {
         lines.push({ level, stat })
       }
       if (!lines.length) continue
+      if (winter && y.year === last) { asJustPlayed(world, id, lines); continue }
       let a = archives.get(y.year)
       if (!a) archives.set(y.year, a = { year: y.year, lg: LG, players: {}, lines: {} })
       a.players[id] = { name: p.name, position: p.position, bats: p.bats, throws: p.throws, age: y.age }
@@ -316,6 +330,8 @@ export function seedPast(world: World): void {
     ;(world.recentYears ??= []).push(a)
     rememberSeason(world, a)
   }
+
+  if (winter) world.lg = levelBaselines(world)
 
   // 초기 연봉은 성적이 없을 때 정한 값이라, 경력을 붙인 뒤 다시 정한다
   for (const list of Object.values(world.forty)) for (const id of list) {
