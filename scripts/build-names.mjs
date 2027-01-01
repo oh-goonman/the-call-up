@@ -31,7 +31,7 @@ const pick = (rows, code, male) => rows.filter(r => r.Country === code && (!male
 const uniq = a => [...new Set(a)].sort((x, y) => x.localeCompare(y))
 
 
-const lines = f => readFileSync(`data-src/faker/${f}`, 'utf8').split('\n').filter(Boolean)
+const lines = f => readFileSync(`data-src/faker/${f}`, 'utf8').split(/\r?\n/).filter(Boolean)
 const bare = s => s.normalize('NFD').replace(/\p{M}/gu, '')
 const both = key => ({ first: [...(supplement[key]?.first ?? []), ...(extra[key]?.first ?? [])], last: [...(supplement[key]?.last ?? []), ...(extra[key]?.last ?? [])] })
 
