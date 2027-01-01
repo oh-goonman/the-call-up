@@ -39,6 +39,6 @@ export function renderAdmin(ctx: Ctx): HTMLElement {
       h('button', { disabled: ui.busy || !!closed || w.phase === 'offseason', onclick: () => ctx.adminSkip() }, '비시즌으로 건너뛰기'),
       h('button', { className: 'danger', disabled: ui.busy, onclick: async () => { if (await ask('시험 선수를 처음 상태로 되돌릴까요?', '되돌리기')) await ctx.adminReset() } }, '처음 상태로')),
     ui.adminLog?.length ? h('section', {}, h('h3', {}, '결과'), ...ui.adminLog.map(t => h('p', { className: 'note' }, t))) : null,
-    editor(ctx, !!closed),
-    ...GROUPS.flatMap(g => [h('h3', {}, g), ...ADMIN_EVENTS.filter(e => e.group === g).map(row)]))
+    h('div', { className: 'admin-cols' }, editor(ctx, !!closed),
+      h('div', {}, ...GROUPS.flatMap(g => [h('h3', {}, g), ...ADMIN_EVENTS.filter(e => e.group === g).map(row)]))))
 }

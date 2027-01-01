@@ -349,6 +349,11 @@
         .mail article { overflow-y: auto }
       }
       /* 설정 */
+      /* 관리자: 왼쪽은 선수 조절, 오른쪽은 이벤트 */
+      .admin-cols > * > h3:first-child { margin-top: 16px }
+      .admin-cols > section > .row:not(:last-child) { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 0 16px }
+      .admin-cols input[type=number] { width: 6em }
+      @media (min-width: 900px) { .admin-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 32px; align-items: start } }
       main.settings .pane { max-width: 672px } table.assign { width: auto } table.assign td { padding: 4px 16px 4px 0 }
 
       /* 미국 생활 종료: 메뉴 없이 화면 전체 */
