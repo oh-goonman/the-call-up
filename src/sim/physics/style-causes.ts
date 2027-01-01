@@ -42,6 +42,7 @@ export const PITCH_CAUSES: Record<string, Partial<PitchCause>> = {
 export const CLUTCH_BAT: Record<string, Partial<BatCause>> = {
   clutch: { bat: 1.5, timing: 1.1 },                // 해결사: 큰 스윙
   teamBatting: { bat: -0.5, timing: 0.96 },         // 팀배팅: 짧게 맞힌다(진루타·희생플라이·병살은 game.ts가 맡는다)
+  oppo: { bat: -1, timing: 0.9, pull: -8 },         // 밀어치기: 맞히는 데 집중해 반대쪽으로
 }
 /** 노림수: 노린 유형의 투수면 타이밍이 맞고 아니면 어긋난다 */
 const GUESS = { hit: 0.85, miss: 1.08 }

@@ -119,8 +119,9 @@ export async function runSwing(o: Opts): Promise<void> {
   styled.push(['승부처·없음', { ...plain, ctx: { clutch: true } }])
   styled.push(['승부처·해결사', { ...plain, bat: p => ({ ...plainBat(p), batStyles: { ...plainBat(p).batStyles, s3: 'clutch' } }), ctx: { clutch: true } }])
   styled.push(['승부처·팀배팅', { ...plain, bat: p => ({ ...plainBat(p), batStyles: { ...plainBat(p).batStyles, s3: 'teamBatting' } }), ctx: { clutch: true } }])
-  // 밀어치기 후보(아직 엔진에는 없다)
-  for (const [key, name, c] of [['try1', '밀어치기 안 A(맞히기 우선)', { bat: -1, timing: 0.9, pull: -8 }], ['try2', '밀어치기 안 B(약하게)', { bat: -0.5, timing: 0.93, pull: -5 }]] as const) {
+  styled.push(['승부처·밀어치기', { ...plain, bat: p => ({ ...plainBat(p), batStyles: { ...plainBat(p).batStyles, s3: 'oppo' } }), ctx: { clutch: true } }])
+  // 침착형 후보(아직 엔진에는 없다)
+  for (const [key, name, c] of [['try1', '침착형 안 A', { see: 0.75, timing: 0.93, widen: -2, bat: -0.5 }], ['try2', '침착형 안 B(약하게)', { see: 0.85, timing: 0.95, widen: -1, bat: -0.5 }]] as const) {
     CLUTCH_BAT[key] = c
     styled.push([name, { ...plain, bat: p => ({ ...plainBat(p), batStyles: { ...plainBat(p).batStyles, s3: key as never } }), ctx: { clutch: true } }])
   }
