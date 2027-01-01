@@ -37,7 +37,7 @@ function llmPanel(ctx: Ctx): HTMLElement {
     if (saving) return
     saving = true
     progressStart()
-    try { ctx.setSettings({ ...d, units: ctx.settings.units }); draft = null; await new Promise(r => setTimeout(r, 350)); progressDone(true) }
+    try { ctx.setSettings({ ...d, units: ctx.settings.units, admin: ctx.settings.admin }); draft = null; await new Promise(r => setTimeout(r, 350)); progressDone(true) }
     catch (err) { progressDone(false); ctx.say(err instanceof Error ? err.message : '저장하지 못했습니다') }
     finally { saving = false }
   }
@@ -92,5 +92,7 @@ export function renderSettings(ctx: Ctx): HTMLElement {
     h('div', { className: 'row' },
       w && h('button', { disabled: ctx.ui.busy, onclick: () => { w.me.tour = true; ctx.ui.tour = 0; ctx.refresh() } }, '화면 안내 다시 보기'),
       h('button', { disabled: ctx.ui.busy, onclick: () => ctx.go('start') }, '처음 화면으로')),
+    h('label', {}, h('input', { type: 'checkbox', checked: ctx.settings.admin, onchange: (e: Event) => { ctx.setSettings({ ...ctx.settings, admin: (e.target as HTMLInputElement).checked }); ctx.refresh() } }),
+      ' 관리자 모드(상황을 바로 만들어 확인하는 탭을 보입니다)'),
     llmPanel(ctx))
 }

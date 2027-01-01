@@ -353,6 +353,7 @@ export type World = {
   today?: number                           // stepDay가 도는 동안 치르는 날(소식 날짜용)
   schedule: ScheduleDay[]                  // 저장하지 않음(scheduleSeed로 다시 만든다)
   agenda?: Agenda                          // 진행 중인 오늘 일정
+  adminUsed?: true                         // 관리자 모드로 상황을 만든 저장
   midday?: Midday                          // 더블헤더 1차전을 치르고 멈춘 하루(2차전부터 이어 치른다)
   intl?: IntlState                         // 진행 중인 국제전(phase는 offseason 그대로)
   intlDone?: string                        // 마지막으로 연 대회("연도:종류")

@@ -27,13 +27,16 @@ import { renderRoster } from './screens/roster'
 import { renderRecords } from './screens/records'
 import { renderAnalysis } from './screens/analysis'
 import { renderSettings } from './screens/settings'
+import { renderAdmin } from './screens/admin'
+import { prepareUndo, restoreUndo } from './admin-undo'
+import { ADMIN_EVENTS, runAdmin } from '../career/admin'
 import { renderStart, startNav } from './screens/start'
 import { sideNav, teamAccent, teamColor, topBar } from './shell'
 import { hideTip, installTips } from './tooltip'
 import { TOUR, tourBox } from './tour'
 
-export type Screen = 'start' | 'create' | 'day' | 'schedule' | 'records' | 'league' | 'roster' | 'market' | 'agent' | 'analysis' | 'inbox' | 'onboard' | 'settings'
-type UiState = { screen: Screen; message: string; busy: boolean; lastEvents: CareerEvent[]; stopNote: string; selected: MyAction | null; viewing?: string; unseen?: string; marketTab?: 'fa' | 'payroll'; inboxTab?: 'market' | 'office' | 'club'; tour?: number; rosterTab?: 'mine' | 'forty'; rosterSort?: { col: number; dir: 1 | -1 }; contract?: string; clubView?: boolean; fieldingPos?: FieldPosition; pitchFamily?: PitchFamily }
+export type Screen = 'start' | 'create' | 'day' | 'schedule' | 'records' | 'league' | 'roster' | 'market' | 'agent' | 'analysis' | 'inbox' | 'onboard' | 'settings' | 'admin'
+type UiState = { screen: Screen; message: string; busy: boolean; lastEvents: CareerEvent[]; stopNote: string; selected: MyAction | null; viewing?: string; unseen?: string; marketTab?: 'fa' | 'payroll'; inboxTab?: 'market' | 'office' | 'club'; tour?: number; rosterTab?: 'mine' | 'forty'; rosterSort?: { col: number; dir: 1 | -1 }; contract?: string; clubView?: boolean; fieldingPos?: FieldPosition; pitchFamily?: PitchFamily; adminForce?: boolean; adminPicked?: Record<string, string>; adminLog?: string[] }
 export type Ctx = {
   world: World | null; store: KeyValueStore; ui: UiState
   go(screen: Screen): void; refresh(): void; say(message: string): void; setWorld(w: World | null): void
@@ -45,6 +48,8 @@ export type Ctx = {
   openDay(): Promise<void>; chooseTraining(action: MyAction): Promise<void>; resolve(id: string, answer: string): Promise<void>
   play(wholeWeek?: boolean): Promise<void>; nextDay(): Promise<void>; skipWeeks(): Promise<void>; fast(mode: FastMode): Promise<void>
   intl(join: boolean): Promise<void>; finishIntl(): Promise<void>
+  /** 관리자 모드: 상황을 만들고, 만들기 전으로 되돌린다 */
+  admin(id: string, option: string): Promise<void>; adminUndo(): Promise<void>
 }
 
 const TABS: [Screen, string][] = [['day', '하루'], ['schedule', '일정'], ['records', '기록'], ['league', '순위'], ['roster', '선수단'], ['market', '이적시장'], ['agent', '에이전트'], ['analysis', '분석'],
@@ -80,11 +85,11 @@ export function mountApp(root: HTMLElement, store: KeyValueStore): void {
         const unreadBefore = ui.screen === 'inbox' ? world.news.filter(n => !n.read) : []
         if (!touring && markRead(world, ui.screen, ui.inboxTab ?? 'market')) { noteFresh(unreadBefore.filter(n => n.read)); void autosave() } // 안내로 지나간 탭은 읽은 것으로 치지 않는다
         const count: Partial<Record<Screen, number>> = unread(world)
-        root.append(sideNav(world, TABS.map(([s, label]) => h('button', { className: s === ui.screen ? 'tab on' : 'tab', disabled: ui.busy || touring, onclick: () => go(s) }, label,
+        root.append(sideNav(world, (settings.admin ? [...TABS, ['admin', '관리자'] as [Screen, string]] : TABS).map(([s, label]) => h('button', { className: s === ui.screen ? 'tab on' : 'tab', disabled: ui.busy || touring, onclick: () => go(s) }, label,
           count[s] ? h('span', { className: 'badge', 'aria-label': `새 알림 ${count[s]}건` }, count[s]! > 99 ? '99+' : String(count[s])) : null))), ...(ui.screen === 'day' ? [] : [topBar(world, () => go('day'), ui.busy || touring)])) // 하루 화면의 상단 줄은 버튼이 있어 그 화면이 그린다
       } else root.append(startNav(ctx, true)) // 처음 화면에서 연 설정은 처음 화면의 메뉴를 그대로 둔다
       const body = { day: renderDay, schedule: renderSchedule, records: renderRecords, league: renderLeague, roster: renderRoster, market: renderMarket, agent: renderAgent, analysis: renderAnalysis,
-        inbox: renderInbox, settings: renderSettings }[ui.screen]
+        inbox: renderInbox, settings: renderSettings, admin: renderAdmin }[ui.screen]
       const main = body(ctx)
       // 안내 중에는 누를 것만 잠근다. main을 통째로 inert로 두면 목록이 휠로 스크롤되지 않는다
       if (touring) for (const el of main.querySelectorAll<HTMLElement>('button, input, select, textarea, summary, a, [tabindex]')) el.inert = true
@@ -171,6 +176,29 @@ export function mountApp(root: HTMLElement, store: KeyValueStore): void {
       if (inEvent(world!)) { await autosave(); await openDay(world!, decide()) }
     }),
     finishIntl: () => run(async () => { take(await finishIntl(world!, decide(true))) }),
+    admin: (id, option) => {
+      const label = ADMIN_EVENTS.find(e => e.id === id)!.label, force = !!ui.adminForce
+      const log = (text: string) => { ui.adminLog = [`${label}${force ? ' (조건 무시)' : ''} — ${text}`, ...(ui.adminLog ?? [])].slice(0, 20) }
+      return run(async () => {
+        const keepUndo = await prepareUndo(store, world!, label)
+        try {
+          const r = await runAdmin(world!, decide(), id, option, force)
+          await keepUndo()
+          take()
+          log([...r.done, ...r.problems.map(p => `명단 이상: ${p}`)].join(' / '))
+        } catch (e) { // 반쯤 바뀐 상태는 run이 저장에서 다시 읽어 버린다
+          console.error(e)
+          log(`오류: ${e instanceof Error ? e.message : String(e)}`)
+          throw e
+        }
+      })
+    },
+    adminUndo: () => run(async () => {
+      await saving
+      world = await restoreUndo(store, world!)
+      take()
+      ui.adminLog = ['되돌렸습니다', ...(ui.adminLog ?? [])].slice(0, 20)
+    }),
   })
   render()
 }

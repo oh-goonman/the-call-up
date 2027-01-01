@@ -1,6 +1,7 @@
 import { currentSlot, freeSlot, replaceGame, importGame, hasSave, lastSlot, loadWorld, SAVE_KEYS, SAVE_MESSAGES, useSlot } from '../../save'
 import type { Ctx } from '../app'
 import { ask } from '../ask'
+import { dropUndo } from '../admin-undo'
 import { h, kvRow } from '../dom'
 import { emblem, nationEmblem } from '../emblem'
 import { saveSummary } from '../format'
@@ -24,6 +25,7 @@ function savedInfo(ctx: Ctx, slot: number): HTMLElement {
     if (!await ask(`저장 ${slot + 1}을 삭제할까요? 되돌릴 수 없습니다.`, '삭제')) return
     const playing = slot === currentSlot(ctx.store)
     await ctx.store.removeItem(SAVE_KEYS[slot])
+    await dropUndo(ctx.store, slot)
     if (playing) ctx.setWorld(null)
     ctx.say('') // 다 찼다는 알림이 남지 않게 지운다
   } }, '삭제')
