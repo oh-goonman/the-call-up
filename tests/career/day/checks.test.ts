@@ -220,7 +220,9 @@ test('타자는 감독 면담에서 보직을 듣고, 경기 기록이 쌓이기
   // 벤치라고 들은 뒤 처음 받는 보직도 통보한다
   w.me.batTold = { club: told.club, slot: 0 }
   ensureOrder(w)
-  w.order![told.club]!.ids[6] = w.me.playerId
+  const ids = w.order![told.club]!.ids, at = ids.indexOf(w.me.playerId)
+  if (at >= 0) ids[at] = ids[6] // 이미 타순에 있으면 자리를 맞바꾼다
+  ids[6] = w.me.playerId
   const p = batTalk(w)!
   expect(p.facts).toBe('타자 보직을 하위 타선으로 맡게 됐습니다.')
   expect(TOPICS[p.topic].options(w, { ...queueChat(w, p.topic, p.facts, p.ctx) }).map(o => o.id)).toEqual(['accept'])

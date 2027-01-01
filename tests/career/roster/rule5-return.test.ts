@@ -85,7 +85,7 @@ test('GM 점검: RULE5_MARGIN만큼 더 나아야 반환한다', () => {
   for (const extra of [-1, 0]) {
     const { w, id, from, to } = picked()
     setRatings(w, id, 40)
-    for (const x of club(w, to, 'AAA')) setRatings(w, x, 20)
+    for (const x of [...club(w, to, 'AAA'), ...club(w, to, 'AA')]) setRatings(w, x, 20) // AA에서 건너뛰어 올리는 후보도 있다
     setRatings(w, club(w, to, 'AAA').find(x => w.players[x].position === w.players[id].position)!, 40 + GM_SWAP_MARGIN + RULE5_MARGIN + extra)
     runGmCheck(w)
     expect(club(w, extra ? to : from, extra ? 'MLB' : 'AAA')).toContain(id)
