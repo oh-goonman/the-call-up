@@ -1,9 +1,61 @@
 /**
- * 플레이스타일을 물리의 원인으로 옮기는 표(3단계). 스타일의 능력치 가감은 선수 능력치에, 타구 성향(dist)은 선수의 dist에 이미 들어 있다.
+ * 플레이스타일을 물리의 원인으로 옮기는 표(3단계). 옛 배수(styles.ts의 pa)는 쓰지 않는다.
+ * 스타일의 능력치 가감은 선수 능력치에, 타구 성향(dist: 어택 앵글·당겨치기·투수의 높낮이)은 선수의 dist에 이미 들어 있어 여기 없다.
+ * 승부처 스타일(s3)은 아직 효과가 없다.
  */
 import type { Player } from '../types'
 
-/** bat 배트 속도 가감(mph), see·timing·place 눈·타이밍·배트 위치 오차 배수, widen 휘두르는 존을 넓히는 폭(cm) */
-export type BatCause = { bat: number; see: number; timing: number; place: number; widen: number }
-export const STYLE_NONE = { bat: { bat: 0, see: 1, timing: 1, place: 1, widen: 0 } as BatCause }
-export function batCause(_batter: Player): BatCause { return STYLE_NONE.bat }
+/**
+ * bat 배트 속도 가감(mph), see·timing·place 눈·타이밍·배트 위치 오차 배수, widen 휘두르는 존을 넓히는 폭(cm),
+ * first 초구 스윙 배수, twoBat·twoPlace 2스트라이크에서의 배트 속도 가감과 위치 오차 배수
+ */
+export type BatCause = { bat: number; see: number; timing: number; place: number; widen: number; first: number; twoBat: number; twoPlace: number }
+/** zone 존을 노리는 몫 가감, hide 타자가 구종을 알아보는 몫에서 빼는 값, break 회전 움직임 배수, tempo 타자의 타이밍 오차 배수 */
+export type PitchCause = { zone: number; hide: number; break: number; tempo: number }
+
+const BAT: BatCause = { bat: 0, see: 1, timing: 1, place: 1, widen: 0, first: 1, twoBat: 0, twoPlace: 1 }
+const PITCH: PitchCause = { zone: 0, hide: 0, break: 1, tempo: 1 }
+export const STYLE_NONE = { bat: BAT, pitch: PITCH }
+
+export const BAT_CAUSES: Record<string, Partial<BatCause>> = {
+  power: { bat: 1.5, timing: 1.1 },                 // 크게 휘두른다: 빠르지만 타이밍이 어렵다
+  contact: { bat: -1.5, timing: 0.85, place: 0.9 }, // 짧은 스윙
+  eye: { see: 0.8, widen: -2 },                     // 잘 보고 좁게 고른다
+  gap: { place: 0.95 },
+  slugEye: { bat: 1, see: 0.85, timing: 1.1, widen: -2 },
+  allround: { timing: 0.97, place: 0.97 },
+  glove: { bat: -0.7 },
+  firstPitch: { first: 1.35 },
+  grind: { twoBat: -1.5, twoPlace: 0.85 },          // 2스트라이크에서 짧게 잡고 걷어 낸다
+  speed: { bat: -0.5 },
+  onBase: { bat: -1, see: 0.9, widen: -1 },
+  freeSwing: { bat: 1, widen: 4 },
+}
+export const PITCH_CAUSES: Record<string, Partial<PitchCause>> = {
+  doctorK: { zone: -0.05, break: 1.05 },            // 존 밖으로 꺾어 헛치게 한다
+  aggressive: { zone: 0.06 },
+  cat: { zone: -0.05, hide: 0.05 },                 // 배합으로 구종을 감춘다
+  contact: { zone: 0.05 },
+  tempo: { tempo: 1.08 },
+}
+/** 노림수: 노린 유형의 투수면 타이밍이 맞고 아니면 어긋난다 */
+const GUESS = { hit: 0.85, miss: 1.08 }
+
+export function batCause(batter: Pick<Player, 'batStyles'>, pitcher: Pick<Player, 'pitchStyles'>, guessTarget: string | null): BatCause {
+  const s = batter.batStyles, out = { ...BAT }
+  for (const c of [BAT_CAUSES[s.s1], BAT_CAUSES[s.s2]]) {
+    if (!c) continue
+    out.bat += c.bat ?? 0; out.widen += c.widen ?? 0; out.twoBat += c.twoBat ?? 0
+    out.see *= c.see ?? 1; out.timing *= c.timing ?? 1; out.place *= c.place ?? 1; out.first *= c.first ?? 1; out.twoPlace *= c.twoPlace ?? 1
+  }
+  if (s.s2 === 'guess' && guessTarget) out.timing *= guessTarget === pitcher.pitchStyles?.s1 ? GUESS.hit : GUESS.miss
+  return out
+}
+export function pitchCause(pitcher: Pick<Player, 'pitchStyles'>): PitchCause {
+  const s = pitcher.pitchStyles, out = { ...PITCH }
+  for (const c of [s && PITCH_CAUSES[s.s1], s && PITCH_CAUSES[s.s2]]) {
+    if (!c) continue
+    out.zone += c.zone ?? 0; out.hide += c.hide ?? 0; out.break *= c.break ?? 1; out.tempo *= c.tempo ?? 1
+  }
+  return out
+}

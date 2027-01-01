@@ -67,22 +67,23 @@ export function swingChance(h: Hitter, s: Seen, th: Throw, zone: Zone, count: nu
 
 export type Contact = { ev: number; la: number; pull: number }   // pull: 가운데에서 당기는 쪽(+)으로 벌어진 각(도)
 /** 휘두른 결과. 빗나가면 null */
-export function hit(h: Hitter, s: Seen, th: Throw, zone: Zone, rng: Rng): Contact | null {
+export function hit(h: Hitter, s: Seen, th: Throw, zone: Zone, twoStrikes: boolean, rng: Rng): Contact | null {
   const rush = hurry(th.t)
   const far = 1 + (((h.left ? -1 : 1) * th.x - h.sweet) ** 2 + (th.z - (zone.top + zone.bottom) / 2) ** 2) / SWING.stretch ** 2
   const late = normal(rng, s.late, h.timing * rush)
+  const place = h.place * (twoStrikes ? h.cause.twoPlace : 1)
   const out = h.left ? -1 : 1   // 바깥쪽을 +로
   const speed = th.mph * 0.92   // 판정 면에 왔을 때의 구속
   const descend = (Math.atan2(-(th.v[2] + th.a[2] * th.t), -(th.v[1] + th.a[1] * th.t)) * 180) / Math.PI
   // 배트는 어림한 높이에 놓는다. 늦거나 이르면 만나는 깊이가 달라져 배트 궤도와 공 궤도의 기울기 차이만큼 더 어긋난다
   const depth = (speed * 0.44704 * late) / 10   // cm
-  const dz = th.z - normal(rng, s.z, SWING.height * h.place * rush * far) + depth * (Math.tan((h.attack * Math.PI) / 180) - Math.tan((descend * Math.PI) / 180))
+  const dz = th.z - normal(rng, s.z, SWING.height * place * rush * far) + depth * (Math.tan((h.attack * Math.PI) / 180) - Math.tan((descend * Math.PI) / 180))
   // 배트 길이 방향: 어림한 좌우 위치를 쫓되 스윗스폿이 편한 곳(팔 길이)에서 벗어난 거리가 타구를 죽인다
-  const along = SWING.adjust * (out * th.x - h.sweet) + normal(rng, out * (th.x - s.x), SWING.along * h.place * far)
+  const along = SWING.adjust * (out * th.x - h.sweet) + normal(rng, out * (th.x - s.x), SWING.along * place * far)
   if (Math.abs(dz) >= SWING.radius || Math.abs(late) > 30 || Math.abs(along) > 38) return null
   const face = Math.asin(dz / SWING.radius)
   const q = clamp(SWING.q * (1 - (along / SWING.sweet) ** 2), -0.15, SWING.q)
-  const bat = normal(rng, h.bat, SWING.batSd) - SWING.lateBat * Math.max(0, late)
+  const bat = normal(rng, h.bat + (twoStrikes ? h.cause.twoBat : 0), SWING.batSd) - SWING.lateBat * Math.max(0, late)
   return {
     ev: (q * speed + (1 + q) * bat) * (0.5 + 0.5 * Math.cos(face)),
     la: h.attack - SWING.rise * late + (1.1 * face * 180) / Math.PI,

@@ -1,5 +1,7 @@
 import { resolvePaPhysics, type Seen } from '../src/sim/physics/plate'
 import { resolvePaPitches, CELL_CLASS } from '../src/sim/pitch'
+import { BAT_CAUSES } from '../src/sim/physics/style-causes'
+import { BASE_DIST, BATTER_STYLES, PITCHER_STYLES, type StyleEffect } from '../src/sim/styles'
 import { cellOf, zoneOf } from '../src/sim/physics/strike-zone'
 import { MLB_PARKS } from '../src/data/parks-geometry'
 import { createRng } from '../src/sim/rng'
@@ -73,6 +75,27 @@ export async function runSwing(o: Opts): Promise<void> {
     summary('땅볼 스윙', run(n, { bat: dist(0.55, 0.18) })), summary('뜬공 스윙', run(n, { bat: dist(0.32, 0.38) })),
     summary('포심+슬라이더', run(n, { pit: p => ({ ...p, repertoire: { four: 80, slider: 70 } }) })), summary('투심+스플리터', run(n, { pit: p => ({ ...p, repertoire: { two: 80, splitter: 70 } }) })),
     summary('쿠어스', run(n, { ctx: { park: MLB_PARKS.COL } })), summary('펫코', run(n, { ctx: { park: MLB_PARKS.SD } }))]))
+
+  console.log('\n스타일(모두에게 같은 스타일: 능력치 가감·타구 성향·물리 원인. 승부처 스타일은 아직 없음)')
+  const apply = (p: Player, x: StyleEffect): Player => {
+    const bat = { ...p.bat }, pitch = p.pitch && { ...p.pitch }
+    for (const [k, v] of Object.entries(x.ratings ?? {})) { if (k in bat) bat[k as BatRating] += v!; else if (pitch) pitch[k as PitchRating] += v! }
+    return { ...p, bat, pitch, dist: { ...BASE_DIST, ...x.dist } }
+  }
+  const plainBat = (p: Player): Player => ({ ...p, batStyles: { ...p.batStyles, s1: 'none' as never, s2: 'none' as never }, dist: BASE_DIST })
+  const plainPit = (p: Player): Player => ({ ...p, pitchStyles: { ...p.pitchStyles!, s1: 'balanced', s2: 'none' as never }, dist: BASE_DIST })
+  const plain = { bat: plainBat, pit: plainPit }
+  const styled: [string, Edit][] = [['없음', plain]]
+  for (const [k, x] of Object.entries(BATTER_STYLES.s1).filter(e => !e[1].legacy)) styled.push([x.nameKo, { ...plain, bat: p => apply({ ...plainBat(p), batStyles: { ...plainBat(p).batStyles, s1: k as never } }, x) }])
+  for (const [k, x] of Object.entries(BATTER_STYLES.s2)) styled.push([x.nameKo, { ...plain, bat: p => ({ ...plainBat(p), batStyles: { ...plainBat(p).batStyles, s2: k as never } }), ctx: { guessTarget: k === 'guess' ? 'balanced' : null } }])
+  for (const [k, x] of Object.entries(PITCHER_STYLES.s1)) styled.push([x.nameKo, { ...plain, pit: p => apply({ ...plainPit(p), pitchStyles: { ...plainPit(p).pitchStyles!, s1: k as never } }, x) }])
+  for (const [k, x] of Object.entries(PITCHER_STYLES.s2)) styled.push([x.nameKo, { ...plain, pit: p => ({ ...plainPit(p), pitchStyles: { ...plainPit(p).pitchStyles!, s2: k as never } }) }])
+  // 승부처 스타일 후보(아직 엔진에는 없다. 사용자와 하나씩 정한다)
+  for (const [key, name, c] of [['try1', '해결사 안 A(큰 스윙)', { bat: 1.5, timing: 1.1 }], ['try2', '해결사 안 B(노려 치기)', { bat: 1.5, widen: -4 }], ['try3', '해결사 안 C(약하게)', { bat: 0.5, timing: 1.05 }]] as const) {
+    BAT_CAUSES[key] = c
+    styled.push([name, { ...plain, bat: p => ({ ...plainBat(p), batStyles: { ...plainBat(p).batStyles, s2: key as never } }) }])
+  }
+  console.log(table([[...HEAD, '타석당 투구', '땅볼'], ...styled.map(([name, e]) => { const s = run(n, e), balls = s.results.filter(r => r.ball); return [...summary(name, s), avg(s.results.map(r => r.pitches)).toFixed(2), pct(balls.filter(r => r.bbType === 'GB').length, balls.length)] })]))
 
   const time = (f: typeof resolvePaPhysics) => { const rng = createRng(5), t0 = performance.now(); for (let i = 0; i < n; i++) f(base(batters[i % batters.length], pitchers[i % pitchers.length]), rng); return ((performance.now() - t0) * 1000) / n }
   time(resolvePaPhysics); time(resolvePaPitches as typeof resolvePaPhysics)

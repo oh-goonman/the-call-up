@@ -53,8 +53,8 @@ export function draw<T extends string>(rng: Rng, probs: Record<T, number>): T {
 export function styleMods(ctx: PaContext) {
   const b = ctx.batter.batStyles, p = ctx.pitcher.pitchStyles!
   const list: PaMods[] = [
-    BATTER_STYLES.s1[b.s1].pa, BATTER_STYLES.s2[b.s2].pa,
-    PITCHER_STYLES.s1[p.s1].pa, PITCHER_STYLES.s2[p.s2].pa,
+    BATTER_STYLES.s1[b.s1]?.pa, BATTER_STYLES.s2[b.s2]?.pa,
+    PITCHER_STYLES.s1[p.s1]?.pa, PITCHER_STYLES.s2[p.s2]?.pa,
     p.s5 && PITCHER_STYLES.s5[p.s5].pa,
   ].filter((m): m is PaMods => !!m)
   const bClutch = ctx.clutch ? BATTER_STYLES.s3[b.s3].clutch : undefined
@@ -67,8 +67,8 @@ export function styleMods(ctx: PaContext) {
   // 같은 타석에서 같은 배수를 여러 번 묻는다: 한 번 계산한 값은 담아 둔다
   const cache: Partial<Record<Exclude<keyof PaMods, 'ratingDelta'>, number>> = {}
   const mult = (key: Exclude<keyof PaMods, 'ratingDelta'>) => (cache[key] ??= list.reduce((m, x) => m * (x[key] ?? 1), 1))
-  const batterDelta = (ctx.batterBoost ?? 0) + platoonDelta(ctx.batter, ctx.pitcher) + familiarityDelta({ timesFaced: ctx.timesFaced, pitcher: ctx.pitcher, freshPitcher: ctx.freshP, freshBatter: ctx.freshB }) + (BATTER_STYLES.s2[b.s2].pa?.ratingDelta ?? 0) + (bClutch?.ratingDelta ?? 0) + (pClutch?.ratingDelta ?? 0) // 심리전은 타자에게
-  const pitcherDelta = (ctx.pitcherBoost ?? 0) + (PITCHER_STYLES.s2[p.s2].pa?.ratingDelta ?? 0) + (ctx.postseason && p.s2 === 'maxEffort' ? 3 : 0)
+  const batterDelta = (ctx.batterBoost ?? 0) + platoonDelta(ctx.batter, ctx.pitcher) + familiarityDelta({ timesFaced: ctx.timesFaced, pitcher: ctx.pitcher, freshPitcher: ctx.freshP, freshBatter: ctx.freshB }) + (BATTER_STYLES.s2[b.s2]?.pa?.ratingDelta ?? 0) + (bClutch?.ratingDelta ?? 0) + (pClutch?.ratingDelta ?? 0) // 심리전은 타자에게
+  const pitcherDelta = (ctx.pitcherBoost ?? 0) + (PITCHER_STYLES.s2[p.s2]?.pa?.ratingDelta ?? 0) + (ctx.postseason && p.s2 === 'maxEffort' ? 3 : 0)
   return { mult, batterDelta, pitcherDelta }
 }
 

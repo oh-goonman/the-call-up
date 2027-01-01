@@ -15,7 +15,7 @@ import { DEFAULT_PARK } from './park'
 import { prepareThrow, throwPitch, PLATE_Y, type PitcherThrow } from './throw'
 import { aimOf, callStrike, cellOf, UMPIRE, zoneDistance, zoneOf, zoneShift } from './strike-zone'
 import { hit, prepareHitter, see, swingChance, SWING } from './swing'
-import { batCause } from './style-causes'
+import { batCause, pitchCause } from './style-causes'
 import { play } from './play'
 
 /** 리그 평균 투수(키 188, 능력치 50, 숙련도 70)의 같은 폼·같은 손 공: 타자가 그 구종을 알아봤을 때 떠올리는 궤적 */
@@ -50,7 +50,10 @@ export function resolvePaPhysics(ctx: PaContext, rng: Rng, log?: PitchRec[], hoo
   const { batterDelta, pitcherDelta } = styleMods({ ...ctx, clutch: false })
   const pitcher = ctx.pitcher, batter = ctx.batter
   const left = batter.bats === 'L' || (batter.bats === 'S' && pitcher.throws !== 'L')
-  const prep = prepareThrow(pitcher, pitcherDelta), hitter = prepareHitter(batter, left, batterDelta, batCause(batter))
+  const prep = prepareThrow(pitcher, pitcherDelta), cause = pitchCause(pitcher)
+  for (const k of Object.values(prep.types)) { k.bx *= cause.break; k.bz *= cause.break }
+  const hitter = prepareHitter(batter, left, batterDelta, batCause(batter, pitcher, ctx.guessTarget))
+  hitter.timing *= cause.tempo
   const zone = zoneOf(batter.heightCm), league = leagueBall(armSlotOf(pitcher), pitcher.throws)
   const park = ctx.park ?? DEFAULT_PARK, men = menOf(ctx), legs = batterLegs(batter, pitcher), catcher = men.C?.fielding ?? ctx.defenseFielding
   const level = UMPIRE.sd.mlb
@@ -76,7 +79,7 @@ export function resolvePaPhysics(ctx: PaContext, rng: Rng, log?: PitchRec[], hoo
     let pick = rng.next() * wt.reduce((a, x) => a + x, 0), ti = 0
     while (ti < kinds.length - 1 && pick >= wt[ti]) { pick -= wt[ti]; ti++ }
     const type = kinds[ti], row = P.types[type].row
-    const z = clamp((P.zone0 + P.zoneBehind * b - P.zoneAhead * s) * P.types[type].zone, 0.25, 0.92)
+    const z = clamp((P.zone0 + cause.zone + P.zoneBehind * b - P.zoneAhead * s) * P.types[type].zone, 0.25, 0.92)
     const heart = z * clamp(P.heart0 + P.heartBehind * b, 0.1, 0.5), outZ = 1 - z, waste = outZ * clamp(P.waste0 + P.wasteAhead * s, 0.05, 0.6)
     const u = rng.next()
     const list = CELLS[u < heart ? 'heart' : u < z ? 'edge' : u < z + (outZ - waste) ? 'ring' : 'waste']
@@ -85,12 +88,12 @@ export function resolvePaPhysics(ctx: PaContext, rng: Rng, log?: PitchRec[], hoo
     // 공
     const aim = aimOf(target, zone), th = throwPitch(prep, type, { x: aim.x, z: aim.z + lift }, rng)
     const cell = cellOf(th.x, th.z, zone), cls = CELL_CLASS[cell], d = zoneDistance(th.x, th.z, zone)
-    const actual = prep.types[type]!, lg = league[type], r = SWING.recognized
+    const actual = prep.types[type]!, lg = league[type], r = SWING.recognized - cause.hide
     const seen = see(th, actual, { bx: r * lg.bx + (1 - r) * usual.bx, bz: r * lg.bz + (1 - r) * usual.bz, // 빠르기는 이 투수의 공에 맞춰 두되, 구종을 헷갈린 몫과 리그보다 빠른 몫만큼 어긋난다
       t: th.t + (1 - r) * (usual.t - flightTime(prep, actual.mph)) + SWING.anchor * Math.max(0, lg.t - flightTime(prep, actual.mph)) })
     // 타자
     let count = 1
-    if (b === 3 && s < 2) count = 0.55; else if (b === 0 && s === 0) count = 0.8; if (s === 2) count *= 1.25; if (hooks?.hitAndRun) count *= 1.2
+    if (b === 3 && s < 2) count = 0.55; else if (b === 0 && s === 0) count = 0.8 * hitter.cause.first; if (s === 2) count *= 1.25; if (hooks?.hitAndRun) count *= 1.2
     let kind: PitchRec['kind'], contact: Seen['contact'] = null, foul = false, swung = false
     const record = (res?: PaResult['outcome']) => {
       log?.push({ b, s, target, cell, mph: th.mph, type, kind, ...(res && { res }) })
@@ -103,7 +106,7 @@ export function resolvePaPhysics(ctx: PaContext, rng: Rng, log?: PitchRec[], hoo
       else { kind = 'X'; record(); return end('OUT', { bunt: true } as Partial<PaResult>) as PitchPa }
     } else if (rng.next() < swingChance(hitter, seen, th, zone, count, s === 2 ? 5 : 0, rng)) {
       swung = true
-      const c = hit(hitter, seen, th, zone, rng)
+      const c = hit(hitter, seen, th, zone, s === 2, rng)
       if (!c) kind = 'S'
       else {
         contact = c
