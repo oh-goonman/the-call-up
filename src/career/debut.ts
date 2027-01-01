@@ -3,8 +3,8 @@ import { settleMyOrder } from './batting-order'
 import { orderRole } from './job'
 import { NAMES } from '../data/names'
 import { npcOf } from '../npc/state'
-import { createRng, hashSeed, pick } from '../sim/rng'
-import { BATTER_STYLES, PITCHER_STYLES } from '../sim/styles'
+import { createRng, hashSeed, pick } from '../sim/rng'
+import { BATTER_STYLES, PITCHER_STYLES } from '../sim/styles'
 import type { Player } from '../sim/types'
 import { queueChat, type Chat } from './chat'
 import { check, withChecks } from './checks'
@@ -23,7 +23,7 @@ import { BACKUP_GAP, MID_REVIEW, POSITION_KO } from './rules'
 import { weakestRatings } from './training'
 import { clubKey, isPro, leagueShort, type World } from './world'
 
-type Reason = 'debut' | 'season' | 'moved' | 'promoted' | 'demoted' | 'waiver' | 'injury' | 'slump' | 'review' | 'manager'
+export type Reason = 'debut' | 'season' | 'moved' | 'promoted' | 'demoted' | 'waiver' | 'injury' | 'slump' | 'review' | 'manager'
 type Verdict = { role: Role; plan: Plan }
 const v = (role: Role, plan: Plan): Verdict => ({ role, plan })
 

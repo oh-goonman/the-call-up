@@ -44,7 +44,7 @@ function majorTotal(world: World, id: string, kind: 'pa' | 'ip' | 'g'): number {
 }
 
 /** 내 선수는 40인 밖이어도 정산한다. 옵트아웃·옵션은 선택지가 된다. */
-function settleMine(world: World, r: ContractResult, id: string): void {
+export function settleMine(world: World, r: ContractResult, id: string): void {
   const st = world.status[id], c = st.contract!
   if (--c.yearsLeft > 0) {
     if (c.yearsLeft === c.optOutAt && !world.me.retired) world.me.choice ??= { kind: 'optout' } // 웨이버 정산의 outright 선택이 먼저다
@@ -68,11 +68,16 @@ function settleMine(world: World, r: ContractResult, id: string): void {
   const how = expireMine(world)
   // 내 퀄리파잉 오퍼. qoFrom은 제시할 때 달아, 답하지 않고 서명해도 거절과 같다
   if (how === 'freeAgent' && !wasFree && !world.me.retired && team && serviceYears(st) >= FA_SERVICE_YEARS && !st.qoUsed && fullSeason(world, id, team) && marketValue(world, id) >= world.qoK * QO_OFFER_RATIO) {
-    st.qoUsed = true; st.qoFrom = team
-    world.me.choice = { kind: 'qo' }
+    offerQo(world, team)
   }
   if (how === 'renewed') { r.renewed.push(id); myNews(world, id) }
   else if (how === 'arbitration') r.arbitrated.push(id)
+}
+
+export function offerQo(world: World, team: string): void {
+  const st = world.status[world.me.playerId]
+  st.qoUsed = true; st.qoFrom = team
+  world.me.choice = { kind: 'qo' }
 }
 
 /** 40인 선수 한 명의 계약을 한 해 줄이고, 만료되면 서비스 연차에 따라 갱신·조정·논텐더·FA로 처리한다 */

@@ -274,6 +274,17 @@ function playToday(world: World, free: boolean, plan: { call?: ManagerCall; mySi
   return report
 }
 
+/** 프런트 결정을 남기면서 승격·강등·DFA는 통보 대화를 함께 건다 */
+export const frontNote = (world: World, line: string, note: Note, events: CareerEvent[]): Note => (kind, text, from, veto, official) => {
+  note(kind, text, from, veto, official)
+  if (from !== 'front' || (kind !== 'promotion' && kind !== 'demotion' && kind !== 'dfa')) return
+  // 옮긴 뒤에 불려서 대화의 club은 새 클럽이다. 대사는 따로 보여 주니 facts에서 뺀다
+  const chat = queueChat(world, 'front.notice', withoutLine(text, line))
+  // 룰5 복귀처럼 그 대사가 붙지 않은 소식은 비워 둔다(화면이 채운다)
+  if (text.includes(line)) chat.line = line
+  events.at(-1)!.chat = chat.id
+}
+
 /** 14일마다 프런트가 승격·강등·트레이드를 보고, 감독이 포지션을 권한다 */
 async function frontCheck(world: World, decisions: Decisions, free: boolean, note: Note, events: CareerEvent[]): Promise<void> {
   const me = world.me, player = () => world.players[me.playerId], status = () => world.status[me.playerId]
@@ -281,15 +292,7 @@ async function frontCheck(world: World, decisions: Decisions, free: boolean, not
     delete me.recheck
     const p = player()
     const r = await decisions.front({ player: p, level: me.level, perfBonus: moveBonus(world), age: p.age, canTrade: canTradeMe(world), day: world.year + world.dayIndex, move: protectedMove(world) })
-    applyFront(world, r.move === 'trade' && !frontTradeAllowed(world) ? 'hold' : r.move, r.line, (kind, text, from, veto, official) => {
-      note(kind, text, from, veto, official)
-      if (from !== 'front' || (kind !== 'promotion' && kind !== 'demotion' && kind !== 'dfa')) return
-      // 옮긴 뒤에 불려서 대화의 club은 새 클럽이다. 대사는 따로 보여 주니 facts에서 뺀다
-      const chat = queueChat(world, 'front.notice', withoutLine(text, r.line))
-      // 룰5 복귀처럼 그 대사가 붙지 않은 소식은 비워 둔다(화면이 채운다)
-      if (text.includes(r.line)) chat.line = r.line
-      events.at(-1)!.chat = chat.id
-    })
+    applyFront(world, r.move === 'trade' && !frontTradeAllowed(world) ? 'hold' : r.move, r.line, frontNote(world, r.line, note, events))
     const lastOffer = me.posOfferedAt
     const recent = lastOffer !== undefined && absDay(world) - lastOffer < POSITION_OFFER_GAP
     const candidates = p.position === 'P' || me.pendingOffer || recent ? [] : positionCandidates(world, p.id)
