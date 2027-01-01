@@ -195,7 +195,14 @@
       dialog.news h4 { margin: 12px 0 4px }
       dialog.news.archive { width: min(60rem, calc(100vw - 32px)) }
       dialog.archive .scroll { max-height: none } dialog.archive input[type="search"] { display: block; margin-top: 12px }
-      dialog.player dl { margin: 0 0 16px } dialog.player dl > div { display: flex; gap: 12px; padding: 3px 0 } dialog.player dt { flex: none; width: 4.5em; color: var(--gray-600) } dialog.player dd { margin: 0 }
+      /* 선수 정보: 연도별 기록이 한눈에 들어오게 화면을 넓게 쓴다. 기록 표만 스크롤하고 머리글은 남는다 */
+      dialog.player { width: min(72rem, calc(100vw - 32px)); max-width: none; max-height: calc(100vh - 32px); padding: 24px 28px }
+      dialog.player[open] { display: flex; flex-direction: column }
+      dialog.player > * { flex: none } dialog.player h3 { margin-top: 0; font-size: 20px; line-height: 28px }
+      dialog.player dl { display: grid; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); column-gap: 24px; margin: 0 0 16px }
+      dialog.player dl > div { display: flex; gap: 12px; padding: 3px 0 } dialog.player dt { flex: none; width: 4.5em; color: var(--gray-600) } dialog.player dd { margin: 0 }
+      dialog.player .records { flex: 1 1 auto; min-height: 12rem; display: flex; flex-direction: column } dialog.player .records > .scroll { flex: 1 1 auto; min-height: 0; max-height: none; margin: 0 }
+      dialog.player th, dialog.player td { white-space: nowrap } dialog.player td:nth-child(n+6) { white-space: normal } dialog.player td:nth-child(6) { min-width: 20rem }
       dialog .row.end { justify-content: flex-end; margin: 12px 0 0 }
       /* 하루 화면의 일정: 줄 목록, 지금 항목만 구단 색으로 */
       ul.agenda { list-style: none; padding: 0; margin: 0 }

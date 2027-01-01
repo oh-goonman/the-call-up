@@ -16,7 +16,8 @@ export async function careerRows(store: KeyValueStore, w: World, id: string) {
   }
   const player = w.players[id] ?? w.departed?.[id]
   const seat = Object.entries(w.clubs).find(([, ids]) => ids.includes(id))?.[0].split(':')[0]
-  if (player) add(w.year, player.age, player.position === 'P', levelStats(w, id), { ...w.yearNotes?.[id], team: seat })
+  // 비시즌에 한 살 더한 뒤에도 막 끝난 시즌은 그때 나이로 보인다
+  if (player) add(w.year, w.players[id] && w.aged ? player.age - 1 : player.age, player.position === 'P', levelStats(w, id), { ...w.yearNotes?.[id], team: seat })
   let name = player?.name
   for await (const a of archiveSeasons(store, w)) {
     const p = a.players[id]
@@ -30,7 +31,7 @@ export async function careerRows(store: KeyValueStore, w: World, id: string) {
 /** 현역 정보는 즉시 표시하고, 은퇴한 선수도 보관소에서 찾아 준다. */
 export function showPlayer(w: World, id: string, store: KeyValueStore): void {
   const info = playerInfo(w, id), title = h('h3', {}, info?.name ?? '선수 정보')
-  const body = h('div', {}, '기록을 읽고 있습니다.')
+  const body = h('div', { className: 'records' }, '기록을 읽고 있습니다.')
   const box = openDialog('ask player', info?.name ?? '선수 정보', title,
     info ? h('dl', {}, ...info.rows.map(([k, v]) => h('div', {}, h('dt', {}, k), h('dd', {}, v)))) : null,
     h('h4', {}, '연도별 기록'), body)
