@@ -9,7 +9,6 @@ export type LlmSettings = {
   geminiKey: string; geminiModel: string; geminiMinIntervalMs: number
   ollamaUrl: string; ollamaModel: string
   units: Units   // 화면 단위(항목마다 따로)
-  admin: boolean // 관리자 모드 탭을 보인다
 }
 export const LLM_KEY = 'baseball-career-llm'
 export const TASKS: TaskKind[] = ['manager', 'front', 'medical', 'media']
@@ -19,7 +18,6 @@ export const DEFAULT_SETTINGS: LlmSettings = {
   geminiKey: '', geminiModel: 'gemini-3.5-flash-lite', geminiMinIntervalMs: 4000,
   ollamaUrl: 'http://localhost:11434', ollamaModel: 'qwen3.5:9b',
   units: US_UNITS,
-  admin: false,
 }
 
 const str = (x: unknown, d: string) => (typeof x === 'string' && x.trim() ? x.trim() : d)
@@ -42,7 +40,6 @@ export function sanitizeSettings(raw: unknown): LlmSettings {
     ollamaUrl: httpUrl(r.ollamaUrl, DEFAULT_SETTINGS.ollamaUrl),
     ollamaModel: str(r.ollamaModel, DEFAULT_SETTINGS.ollamaModel),
     units: readUnits(r.units),
-    admin: r.admin === true,
   }
 }
 

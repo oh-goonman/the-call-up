@@ -1,4 +1,4 @@
-import { currentSlot, freeSlot, saveWorld, exportGame } from '../../save'
+import { currentSlot, freeSlot, inAdmin, saveWorld, exportGame } from '../../save'
 import type { Ctx } from '../app'
 import { h } from '../dom'
 import { savePicker } from './start'
@@ -37,7 +37,7 @@ function llmPanel(ctx: Ctx): HTMLElement {
     if (saving) return
     saving = true
     progressStart()
-    try { ctx.setSettings({ ...d, units: ctx.settings.units, admin: ctx.settings.admin }); draft = null; await new Promise(r => setTimeout(r, 350)); progressDone(true) }
+    try { ctx.setSettings({ ...d, units: ctx.settings.units }); draft = null; await new Promise(r => setTimeout(r, 350)); progressDone(true) }
     catch (err) { progressDone(false); ctx.say(err instanceof Error ? err.message : '저장하지 못했습니다') }
     finally { saving = false }
   }
@@ -70,19 +70,20 @@ const UNIT_ROWS: [keyof Units, string, [string, string][]][] = [
 export function renderSettings(ctx: Ctx): HTMLElement {
   const w = ctx.world // 시작 화면에서 열면 null
   const pick = savePicker(ctx, () => (w ? currentSlot : freeSlot)(ctx.store)) // 게임 중이면 지금 칸을 덮어쓴다
+  const files = !(w && inAdmin(ctx.store)) // 관리자 게임은 일반 저장과 주고받지 않는다
   return tabbed('settings', null,
     h('h3', {}, '저장'),
     h('div', { className: 'row' },
       w && h('button', { disabled: ctx.ui.busy, onclick: async () => { try { await saveWorld(ctx.store,
         w); ctx.say('저장했습니다') } catch (e) { ctx.say(e instanceof Error ? e.message : '저장하지 못했습니다') } } }, '지금 저장'),
-      w && h('button', { id: 'export', disabled: ctx.ui.busy, onclick: async () => {
+      w && files && h('button', { id: 'export', disabled: ctx.ui.busy, onclick: async () => {
         let text: string
         try { text = await exportGame(ctx.store, w) } catch { return ctx.say('기록 보관소를 읽지 못해 내보내지 못했습니다.') }
         const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }))
         const a = h('a', { href: url, download: `baseball-career-${w.players[w.me.playerId].name}-${w.year}.json` })
         document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 10_000) // 바로 해제하면 일부 브라우저에서 다운로드가 취소된다
       } }, '파일로 내보내기'),
-      h('button', { disabled: ctx.ui.busy, onclick: () => pick.click() }, '파일 불러오기'), pick,
+      files && h('button', { disabled: ctx.ui.busy, onclick: () => pick.click() }, '파일 불러오기'), pick,
       w && h('button', { disabled: ctx.ui.busy, onclick: () => openArchive(w, ctx.store) }, '기록 보관소 열기')),
     h('h3', {}, '단위'),
     ...UNIT_ROWS.map(([key, label, options]) => h('div', { className: 'field' }, h('span', {}, label), dropdown(label, options.map(([value, text]) => ({ value, label: text })), ctx.settings.units[key],
@@ -92,7 +93,5 @@ export function renderSettings(ctx: Ctx): HTMLElement {
     h('div', { className: 'row' },
       w && h('button', { disabled: ctx.ui.busy, onclick: () => { w.me.tour = true; ctx.ui.tour = 0; ctx.refresh() } }, '화면 안내 다시 보기'),
       h('button', { disabled: ctx.ui.busy, onclick: () => ctx.go('start') }, '처음 화면으로')),
-    h('label', {}, h('input', { type: 'checkbox', checked: ctx.settings.admin, onchange: (e: Event) => { ctx.setSettings({ ...ctx.settings, admin: (e.target as HTMLInputElement).checked }); ctx.refresh() } }),
-      ' 관리자 모드(상황을 바로 만들어 확인하는 탭을 보입니다)'),
     llmPanel(ctx))
 }

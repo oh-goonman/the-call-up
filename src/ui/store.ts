@@ -1,4 +1,4 @@
-import { SAVE_KEYS, type KeyValueStore } from '../save'
+import { ALL_KEYS, type KeyValueStore } from '../save'
 
 export interface Backend { replace?(key: string, main: string, years: Map<string, string>): Promise<void>; keys?(): Promise<IDBValidKey[]>; get(k: string): Promise<string | undefined>; put(k: string, v: string): Promise<void>; delete(k: string): Promise<void> }
 
@@ -6,7 +6,7 @@ export interface Backend { replace?(key: string, main: string, years: Map<string
 export async function bigStore(small: KeyValueStore, big: Backend): Promise<KeyValueStore> {
   // localStorage에 남은 저장은 아직 옮기지 않았거나 IndexedDB를 못 열었을 때 쓴 것이라 더 새롭다
   const saved = new Map<string, string | null>()
-  for (const k of SAVE_KEYS) saved.set(k, small.getItem(k) ?? (await big.get(k)) ?? null)
+  for (const k of ALL_KEYS) saved.set(k, small.getItem(k) ?? (await big.get(k)) ?? null)
   return {
     archive: big,
     replace: big.replace && (async (key, main, years) => {

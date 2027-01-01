@@ -27,7 +27,6 @@ test('이벤트 직전으로 되돌리고, 되돌린 뒤에도 다시 되돌릴 
     expect((await readUndo(store, world))!.label).toBe('FA')
     const back = await restoreUndo(store, world)
     expect(back.me.freeAgent).toBeFalsy()
-    expect(back.adminUsed).toBeUndefined()
     expect(toJson(back)).toBe(before)
   }
 })

@@ -38,7 +38,6 @@ describe('관리자 이벤트', () => {
     const r = await runAdmin(w, D, id, option, !!force)
     expect(outcome(w, id, option, before)).toBeNull()
     expect(r.problems).toEqual([])
-    expect(w.adminUsed).toBe(true)
     // 생긴 것에 답하고 하루(또는 한 주)를 넘길 수 있어야 한다
     await openDay(w, D)
     await answerAll(w)

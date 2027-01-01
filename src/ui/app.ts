@@ -9,7 +9,7 @@ import { inEvent, joinEvent } from '../career/event-day'
 import { createRouter, type Router } from '../llm/route'
 import { loadSettings, sanitizeSettings, saveSettings, type LlmSettings } from '../llm/settings'
 import type { MyAction, World } from '../career/world'
-import { loadWorld, saveWorld, type KeyValueStore } from '../save'
+import { ADMIN_SLOTS, clearArchives, currentSlot, inAdmin, loadWorld, saveWorld, type KeyValueStore } from '../save'
 import { h } from './dom'
 import type { PitchFamily } from '../sim/repertoire'
 import { fastNotices, markRead, STOP_KO, unread } from './format'
@@ -28,15 +28,16 @@ import { renderRecords } from './screens/records'
 import { renderAnalysis } from './screens/analysis'
 import { renderSettings } from './screens/settings'
 import { renderAdmin } from './screens/admin'
-import { prepareUndo, restoreUndo } from './admin-undo'
-import { ADMIN_EVENTS, runAdmin } from '../career/admin'
+import { dropUndo, prepareUndo, restoreUndo } from './admin-undo'
+import { ADMIN_EVENTS, runAdmin, runEdit, skipToOffseason } from '../career/admin'
+import { createPreset, type Edit } from '../career/admin-player'
 import { renderStart, startNav } from './screens/start'
 import { sideNav, teamAccent, teamColor, topBar } from './shell'
 import { hideTip, installTips } from './tooltip'
 import { TOUR, tourBox } from './tour'
 
 export type Screen = 'start' | 'create' | 'day' | 'schedule' | 'records' | 'league' | 'roster' | 'market' | 'agent' | 'analysis' | 'inbox' | 'onboard' | 'settings' | 'admin'
-type UiState = { screen: Screen; message: string; busy: boolean; lastEvents: CareerEvent[]; stopNote: string; selected: MyAction | null; viewing?: string; unseen?: string; marketTab?: 'fa' | 'payroll'; inboxTab?: 'market' | 'office' | 'club'; tour?: number; rosterTab?: 'mine' | 'forty'; rosterSort?: { col: number; dir: 1 | -1 }; contract?: string; clubView?: boolean; fieldingPos?: FieldPosition; pitchFamily?: PitchFamily; adminForce?: boolean; adminPicked?: Record<string, string>; adminLog?: string[] }
+type UiState = { screen: Screen; message: string; busy: boolean; lastEvents: CareerEvent[]; stopNote: string; selected: MyAction | null; viewing?: string; unseen?: string; marketTab?: 'fa' | 'payroll'; inboxTab?: 'market' | 'office' | 'club'; tour?: number; rosterTab?: 'mine' | 'forty'; rosterSort?: { col: number; dir: 1 | -1 }; contract?: string; clubView?: boolean; fieldingPos?: FieldPosition; pitchFamily?: PitchFamily; adminForce?: boolean; adminPicked?: Record<string, string>; adminLog?: string[]; adminDraft?: Edit }
 export type Ctx = {
   world: World | null; store: KeyValueStore; ui: UiState
   go(screen: Screen): void; refresh(): void; say(message: string): void; setWorld(w: World | null): void
@@ -50,6 +51,7 @@ export type Ctx = {
   intl(join: boolean): Promise<void>; finishIntl(): Promise<void>
   /** 관리자 모드: 상황을 만들고, 만들기 전으로 되돌린다 */
   admin(id: string, option: string): Promise<void>; adminUndo(): Promise<void>
+  adminEdit(edit: Edit): Promise<void>; adminSkip(): Promise<void>; adminReset(): Promise<void>
 }
 
 const TABS: [Screen, string][] = [['day', '하루'], ['schedule', '일정'], ['records', '기록'], ['league', '순위'], ['roster', '선수단'], ['market', '이적시장'], ['agent', '에이전트'], ['analysis', '분석'],
@@ -85,7 +87,7 @@ export function mountApp(root: HTMLElement, store: KeyValueStore): void {
         const unreadBefore = ui.screen === 'inbox' ? world.news.filter(n => !n.read) : []
         if (!touring && markRead(world, ui.screen, ui.inboxTab ?? 'market')) { noteFresh(unreadBefore.filter(n => n.read)); void autosave() } // 안내로 지나간 탭은 읽은 것으로 치지 않는다
         const count: Partial<Record<Screen, number>> = unread(world)
-        root.append(sideNav(world, (settings.admin ? [...TABS, ['admin', '관리자'] as [Screen, string]] : TABS).map(([s, label]) => h('button', { className: s === ui.screen ? 'tab on' : 'tab', disabled: ui.busy || touring, onclick: () => go(s) }, label,
+        root.append(sideNav(world, (inAdmin(store) ? [...TABS, ['admin', '관리자'] as [Screen, string]] : TABS).map(([s, label]) => h('button', { className: s === ui.screen ? 'tab on' : 'tab', disabled: ui.busy || touring, onclick: () => go(s) }, label,
           count[s] ? h('span', { className: 'badge', 'aria-label': `새 알림 ${count[s]}건` }, count[s]! > 99 ? '99+' : String(count[s])) : null))), ...(ui.screen === 'day' ? [] : [topBar(world, () => go('day'), ui.busy || touring)])) // 하루 화면의 상단 줄은 버튼이 있어 그 화면이 그린다
       } else root.append(startNav(ctx, true)) // 처음 화면에서 연 설정은 처음 화면의 메뉴를 그대로 둔다
       const body = { day: renderDay, schedule: renderSchedule, records: renderRecords, league: renderLeague, roster: renderRoster, market: renderMarket, agent: renderAgent, analysis: renderAnalysis,
@@ -125,9 +127,26 @@ export function mountApp(root: HTMLElement, store: KeyValueStore): void {
     ui.busy = false; render()
   }
   const take = (events: CareerEvent[] = [], note = '') => {
-    ui.lastEvents = events; ui.stopNote = note; ui.selected = null; ui.viewing = undefined; ui.unseen = undefined; ui.contract = undefined; ui.clubView = false
+    ui.lastEvents = events; ui.stopNote = note; ui.selected = null; ui.viewing = undefined; ui.unseen = undefined; ui.contract = undefined; ui.clubView = false; ui.adminDraft = undefined
   }
   const open = async () => { await openDay(world!, decide()) }
+  /** 관리자 모드의 변경: 되돌릴 거리를 남기고 결과를 적는다. 실패하면 run이 저장에서 다시 읽는다 */
+  const change = (label: string, title: string, fn: () => Promise<{ done: string[]; problems: string[] }>) => {
+    const log = (text: string) => { ui.adminLog = [`${title} — ${text}`, ...(ui.adminLog ?? [])].slice(0, 20) }
+    return run(async () => {
+      const keepUndo = await prepareUndo(store, world!, label)
+      try {
+        const r = await fn()
+        await keepUndo()
+        take()
+        log([...r.done, ...r.problems.map(p => `명단 이상: ${p}`)].join(' / '))
+      } catch (e) {
+        console.error(e)
+        log(`오류: ${e instanceof Error ? e.message : String(e)}`)
+        throw e
+      }
+    })
+  }
   const endQuiet = async () => { const events = await finishQuietDay(world!, decide()); if (events) take(events) }
   const ctxOf = (): Ctx => ({
     world, store, ui, settings, router, setSettings: s => { settings = sanitizeSettings(s); saveSettings(store, settings) }, go, refresh: render, say: m => { ui.message = m; render() },
@@ -177,22 +196,22 @@ export function mountApp(root: HTMLElement, store: KeyValueStore): void {
     }),
     finishIntl: () => run(async () => { take(await finishIntl(world!, decide(true))) }),
     admin: (id, option) => {
-      const label = ADMIN_EVENTS.find(e => e.id === id)!.label, force = !!ui.adminForce
-      const log = (text: string) => { ui.adminLog = [`${label}${force ? ' (조건 무시)' : ''} — ${text}`, ...(ui.adminLog ?? [])].slice(0, 20) }
-      return run(async () => {
-        const keepUndo = await prepareUndo(store, world!, label)
-        try {
-          const r = await runAdmin(world!, decide(), id, option, force)
-          await keepUndo()
-          take()
-          log([...r.done, ...r.problems.map(p => `명단 이상: ${p}`)].join(' / '))
-        } catch (e) { // 반쯤 바뀐 상태는 run이 저장에서 다시 읽어 버린다
-          console.error(e)
-          log(`오류: ${e instanceof Error ? e.message : String(e)}`)
-          throw e
-        }
-      })
+      const force = !!ui.adminForce, label = ADMIN_EVENTS.find(e => e.id === id)!.label
+      return change(label, force ? `${label} (조건 무시)` : label, () => runAdmin(world!, decide(), id, option, force))
     },
+    adminEdit: edit => change('선수 조절', '선수 조절', () => runEdit(world!, decide(), edit)),
+    adminSkip: () => change('비시즌으로 건너뛰기', '비시즌으로 건너뛰기', async () => {
+      await skipToOffseason(world!, () => new Promise(r => setTimeout(r)))
+      return { done: ['비시즌 첫 주에 닿았습니다'], problems: [] }
+    }),
+    adminReset: () => run(async () => {
+      await saving
+      const slot = currentSlot(store), kind = slot === ADMIN_SLOTS.pitcher ? 'pitcher' : 'hitter'
+      await clearArchives(store, slot); await dropUndo(store, slot)
+      world = createPreset(kind)
+      take()
+      ui.adminLog = ['처음 상태로 되돌렸습니다']
+    }),
     adminUndo: () => run(async () => {
       await saving
       world = await restoreUndo(store, world!)

@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest'
-import { runAdmin } from '../../src/career/admin'
+import { runAdmin, skipToOffseason } from '../../src/career/admin'
+import { createPreset } from '../../src/career/admin-player'
 import { openDay } from '../../src/career/agenda'
 import { stepDay } from '../../src/career/career'
 import { respondChoice } from '../../src/career/choices'
@@ -44,5 +45,12 @@ test.each<[id: string, option: string, week: number, yes: boolean | null]>([
   playInvite(w)
   for (let i = 0; i < 30 && w.phase === 'offseason' && !w.me.retired; i++) await nextWeek(w, D)
   expect(w.phase).toBe('season')
+  expect(rosterProblems(w)).toEqual([])
+}, 300000)
+
+test('비시즌으로 건너뛰기: 시험 선수가 한 시즌을 지나 비시즌 첫 주에 닿는다', async () => {
+  const w = createPreset('hitter')
+  await skipToOffseason(w)
+  expect([w.phase, w.offseasonWeek]).toEqual(['offseason', 0])
   expect(rosterProblems(w)).toEqual([])
 }, 300000)

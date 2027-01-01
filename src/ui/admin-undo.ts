@@ -1,9 +1,9 @@
 /* 관리자 모드의 되돌리기: 이벤트를 만들기 직전의 게임을 칸마다 하나 남긴다. 새로고침해도 남는다 */
 import type { World } from '../career/world'
-import { compress, currentSlot, decompress, exportGame, importGame, loadWorld, replaceGame, SAVE_KEYS, type KeyValueStore } from '../save'
+import { compress, currentSlot, decompress, exportGame, importGame, loadWorld, replaceGame, ALL_KEYS, type KeyValueStore } from '../save'
 
 type Undo = { seed: number; player: string; label: string; game: string }
-const keyOf = (slot: number) => `${SAVE_KEYS[slot]}-admin-undo`
+const keyOf = (slot: number) => `${ALL_KEYS[slot]}-undo`
 
 async function write(store: KeyValueStore, key: string, text: string): Promise<void> {
   if (store.archive) await store.archive.put(key, text)

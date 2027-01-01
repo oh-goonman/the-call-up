@@ -15,7 +15,11 @@ export interface KeyValueStore { replace?: import('./ui/store').Backend['replace
 export const SAVE_KEY = 'baseball-career-save'
 /** 저장 칸. 1번은 칸이 하나이던 때의 키를 그대로 써서 옛 저장이 이어진다 */
 export const SAVE_KEYS = [SAVE_KEY, `${SAVE_KEY}-2`, `${SAVE_KEY}-3`]
+/** 관리자 모드의 게임. 처음 화면의 칸에는 보이지 않는다 */
+export const ADMIN_SLOTS = { hitter: SAVE_KEYS.length, pitcher: SAVE_KEYS.length + 1 }
+export const ALL_KEYS = [...SAVE_KEYS, `${SAVE_KEY}-admin-hitter`, `${SAVE_KEY}-admin-pitcher`]
 const SLOT_KEY = 'baseball-career-slot'
+const LAST_KEY = 'baseball-career-last' // 마지막으로 한 일반 칸
 export const SAVE_MESSAGES = {
   version: '호환되지 않는 저장 데이터입니다(다른 버전으로 만든 저장입니다).',
   invalid: '저장 데이터를 읽을 수 없습니다. 파일이 깨졌거나 이 게임의 저장이 아닙니다.',
@@ -173,8 +177,12 @@ export async function decompress(b64: string): Promise<string> {
 }
 
 /** 지금 하고 있는(마지막으로 하던) 칸 */
-export const currentSlot = (store: KeyValueStore): number => { const n = Number(store.getItem(SLOT_KEY)); return SAVE_KEYS[n] ? n : 0 }
-export const useSlot = (store: KeyValueStore, slot: number): void => void store.setItem(SLOT_KEY, String(slot))
+export const currentSlot = (store: KeyValueStore): number => { const n = Number(store.getItem(SLOT_KEY)); return ALL_KEYS[n] ? n : 0 }
+export const inAdmin = (store: KeyValueStore): boolean => currentSlot(store) >= SAVE_KEYS.length
+export function useSlot(store: KeyValueStore, slot: number): void {
+  void store.setItem(SLOT_KEY, String(slot))
+  if (SAVE_KEYS[slot]) void store.setItem(LAST_KEY, String(slot))
+}
 
 const yearKey = (key: string, year: number) => `${key}-archive-${year}`
 
@@ -190,11 +198,11 @@ async function readYear(text: string, year: number): Promise<Archive> {
 /** 칸을 교체할 때 이전 커리어와 실패한 저장의 보관 키까지 정리한다. */
 export async function clearArchives(store: KeyValueStore, slot: number): Promise<void> {
   const db = store.archive
-  if (db) for (const k of await db.keys?.() ?? []) if (String(k).startsWith(SAVE_KEYS[slot] + '-archive-')) await db.delete(String(k))
+  if (db) for (const k of await db.keys?.() ?? []) if (String(k).startsWith(ALL_KEYS[slot] + '-archive-')) await db.delete(String(k))
 }
 
 export async function saveWorld(store: KeyValueStore, world: World): Promise<void> {
-  const key = SAVE_KEYS[currentSlot(store)], db = store.archive
+  const key = ALL_KEYS[currentSlot(store)], db = store.archive
   try {
     const pending = Object.values(world.pendingYears ?? {})
     let archiveYear = world.archiveYear
@@ -211,7 +219,7 @@ export async function saveWorld(store: KeyValueStore, world: World): Promise<voi
 }
 
 export async function loadWorld(store: KeyValueStore, slot = currentSlot(store)): Promise<LoadResult | null> {
-  const key = SAVE_KEYS[slot], text = store.getItem(key)
+  const key = ALL_KEYS[slot], text = store.getItem(key)
   if (text === null) return null
   try {
     const r = fromJson(await decompress(text))
@@ -230,7 +238,7 @@ export async function loadWorld(store: KeyValueStore, slot = currentSlot(store))
 
 /** 기록실은 연도만 먼저 보여 주고 고른 해의 원본만 읽는다. */
 export async function archiveYears(store: KeyValueStore, w: World): Promise<number[]> {
-  const key = SAVE_KEYS[currentSlot(store)], db = store.archive
+  const key = ALL_KEYS[currentSlot(store)], db = store.archive
   const years = new Set([...w.recentYears ?? [], ...Object.values(w.pendingYears ?? {})].map(a => a.year))
   for (const k of await db?.keys?.() ?? []) if (String(k).startsWith(key + '-archive-')) {
     const year = Number(String(k).split('-').at(-1))
@@ -240,7 +248,7 @@ export async function archiveYears(store: KeyValueStore, w: World): Promise<numb
 }
 
 /** 최근 기록과 아직 쓰지 않은 원본부터 찾는다. */
-export async function archiveAt(store: KeyValueStore, w: World, year: number, key = SAVE_KEYS[currentSlot(store)]): Promise<Archive> {
+export async function archiveAt(store: KeyValueStore, w: World, year: number, key = ALL_KEYS[currentSlot(store)]): Promise<Archive> {
   const cached = w.pendingYears?.[year] ?? w.recentYears?.find(a => a.year === year)
   if (cached) return cached
   const data = await store.archive?.get(yearKey(key, year))
@@ -250,13 +258,13 @@ export async function archiveAt(store: KeyValueStore, w: World, year: number, ke
 
 /** 오래된 시즌은 한 해씩 읽고 버린다. */
 export async function* archiveSeasons(store: KeyValueStore, w: World): AsyncGenerator<Archive> {
-  const key = SAVE_KEYS[currentSlot(store)]
+  const key = ALL_KEYS[currentSlot(store)]
   for (const year of await archiveYears(store, w)) yield await archiveAt(store, w, year, key)
 }
 
 /** 가져온 파일은 기존 보관소와 본 저장까지 한 트랜잭션으로 교체한다. */
 export async function replaceGame(store: KeyValueStore, slot: number, w: World): Promise<void> {
-  const key = SAVE_KEYS[slot], years = new Map<string, string>()
+  const key = ALL_KEYS[slot], years = new Map<string, string>()
   if (store.archive) for (const a of Object.values(w.pendingYears ?? {})) {
     years.set(yearKey(key, a.year), await compress(JSON.stringify(a)))
     w.archiveYear = Math.max(w.archiveYear ?? 0, a.year)
@@ -298,8 +306,11 @@ export async function importGame(text: string): Promise<LoadResult> {
   } catch { return { ok: false, reason: 'invalid' } }
 }
 
-export const hasSave = (store: KeyValueStore, slot = currentSlot(store)): boolean => store.getItem(SAVE_KEYS[slot]) !== null
+export const hasSave = (store: KeyValueStore, slot = currentSlot(store)): boolean => store.getItem(ALL_KEYS[slot]) !== null
 /** 첫 번째 빈 칸. 다 찼으면 -1 */
 export const freeSlot = (store: KeyValueStore): number => SAVE_KEYS.findIndex((_, i) => !hasSave(store, i))
 /** 이어하기가 열 칸. 저장이 하나도 없으면 -1 */
-export const lastSlot = (store: KeyValueStore): number => hasSave(store) ? currentSlot(store) : SAVE_KEYS.findIndex((_, i) => hasSave(store, i))
+export const lastSlot = (store: KeyValueStore): number => {
+  const n = Number(store.getItem(LAST_KEY) ?? currentSlot(store))
+  return SAVE_KEYS[n] && hasSave(store, n) ? n : SAVE_KEYS.findIndex((_, i) => hasSave(store, i))
+}

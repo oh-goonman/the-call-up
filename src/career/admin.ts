@@ -2,7 +2,7 @@
  * 판정(확률·점검일)은 건너뛰지만 시즌·비시즌 같은 때는 속이지 않는다. */
 import { teamDisplayName } from '../data/teams'
 import { createRng, hashSeed } from '../sim/rng'
-import type { Decisions } from './decisions'
+import { ruleDecisions, type Decisions } from './decisions'
 import type { CareerEvent } from './events'
 import { noteInto, type Note } from './news'
 import type { World } from './world'
@@ -11,7 +11,8 @@ import { announceAllStars } from './awards'
 import { allStarReason } from './notice-reason'
 import { withChecks } from './checks'
 import { createAfl, createWinter, selectAfl } from './afl'
-import { bodyCheck, frontNote } from './career'
+import { bodyCheck, frontNote, stepDay } from './career'
+import { applyEdit, type Edit } from './admin-player'
 import { queueChat, type TopicId } from './chat'
 import { askMinorOptout, declareFree, expireMine } from './choices'
 import { offerQo, settleMine } from './contracts'
@@ -39,7 +40,7 @@ export type AdminEvent = {
   id: string; group: AdminGroup; label: string
   options?: [id: string, label: string][]
   /** 조건을 무시해도 할 수 없는 이유 */
-  blocked?: (world: World) => string | false
+  blocked?: (world: World, option: string) => string | false
   /** '조건 무시'로 채워 주는 조건 */
   unmet?: (world: World) => string | false
   run: (r: Run) => void | Promise<void>
@@ -206,17 +207,14 @@ export const ADMIN_EVENTS: AdminEvent[] = [
       r.note('news', '계약 옵션 상황을 만들었습니다')
     } },
   { id: 'optout', group: '계약', label: '옵트아웃', options: [['major', '메이저 계약'], ['minor', '마이너 계약']],
-    blocked: w => freeAgent(w),
+    blocked: (w, option) => freeAgent(w) || (option === 'major' ? afterSettle(w) : seasonOnly(w) || (w.me.level === 'MLB' && '마이너에 있어야 합니다')),
     run(r) {
       if (r.option === 'major') {
-        const why = afterSettle(r.world)
-        if (why) throw new Error(why)
         settle(r.world, { yearsLeft: 3, optOutAt: 2 })
         if (r.world.me.choice?.kind !== 'optout') throw new Error('옵트아웃이 열리지 않았습니다')
         r.note('news', '옵트아웃 상황을 만들었습니다')
         return
       }
-      if (r.world.phase !== 'season' || r.world.me.level === 'MLB') throw new Error('정규시즌에 마이너에 있어야 합니다')
       st(r.world).contract = { salaryK: salaryOf(r.world, me(r.world)), yearsLeft: 1, minor: true }
       askMinorOptout(r.world, r.note)
     } },
@@ -294,23 +292,45 @@ export function adminClosed(world: World): string | null {
 }
 
 /** 못 하는 이유. force면 채워 줄 수 있는 조건은 빼고 본다 */
-export function adminWhy(world: World, e: AdminEvent, force: boolean): string | null {
+export function adminWhy(world: World, e: AdminEvent, force: boolean, option = e.options?.[0][0] ?? ''): string | null {
   // 답을 기다리는 결정을 덮어쓰지 않는다
   const waiting = (e.group === '로스터' || e.group === '계약' || e.group === '대회') && (world.me.choice || world.me.pendingTrade || world.me.pendingConsent)
-  return adminClosed(world) || (waiting && '답을 기다리는 결정이 있습니다') || e.blocked?.(world) || (!force && e.unmet?.(world)) || null
+  return adminClosed(world) || (waiting && '답을 기다리는 결정이 있습니다') || e.blocked?.(world, option) || (!force && e.unmet?.(world)) || null
 }
 
 /** 이벤트를 만든다. problems는 이 이벤트로 새로 생긴 명단 이상. 던지면 월드가 반쯤 바뀌었을 수 있어 부른 쪽이 되돌린다 */
 export async function runAdmin(world: World, decisions: Decisions, id: string, option: string, force: boolean): Promise<{ done: string[]; problems: string[] }> {
   const e = ADMIN_EVENTS.find(x => x.id === id)!
-  const why = adminWhy(world, e, force)
+  const why = adminWhy(world, e, force, option)
   if (why) throw new Error(why)
+  return apply(world, decisions, async (note, events) => { await e.run({ world, decisions, note, events, option, force }) })
+}
+
+/** 상황을 만들고 일정에 반영한다 */
+async function apply(world: World, decisions: Decisions, change: (note: Note, events: CareerEvent[]) => void | Promise<void>): Promise<{ done: string[]; problems: string[] }> {
   if (!world.agenda) await openDay(world, decisions) // 생긴 일을 올릴 일정
   const before = new Set(rosterProblems(world))
   const events: CareerEvent[] = []
-  await e.run({ world, decisions, note: noteInto(world, events), events, option, force })
+  await change(noteInto(world, events), events)
   if (!events.length) throw new Error('아무 일도 일어나지 않았습니다')
-  world.adminUsed = true
   await syncAgenda(world, decisions, events)
   return { done: events.map(x => x.text), problems: rosterProblems(world).filter(p => !before.has(p)) }
+}
+
+/** 선수 값 바꾸기 */
+export function runEdit(world: World, decisions: Decisions, edit: Edit): Promise<{ done: string[]; problems: string[] }> {
+  const why = adminClosed(world)
+  if (why) return Promise.reject(new Error(why))
+  return apply(world, decisions, note => { applyEdit(world, edit); note('news', '선수 값을 바꿨습니다') })
+}
+
+/** 하루씩 쉬면서 비시즌 첫 주까지 간다. pause는 화면이 그릴 틈 */
+export async function skipToOffseason(world: World, pause: () => Promise<void> = async () => {}): Promise<void> {
+  if (world.phase === 'offseason') throw new Error('이미 비시즌입니다')
+  delete world.agenda
+  for (let day = 0; (world.phase as World['phase']) !== 'offseason' && !world.me.retired; day++) {
+    if (day > 400) throw new Error('비시즌에 닿지 못했습니다')
+    await stepDay(world, { kind: 'rest' }, ruleDecisions, { fast: true })
+    if (day % 7 === 0) await pause()
+  }
 }
