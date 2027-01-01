@@ -45,3 +45,17 @@ test('심판은 경계에서 반반, ±3cm에서 84/16%이고 프레이밍은 1c
   expect(strikeChance(3, 0, 3)).toBeCloseTo(0.16, 2)
   expect([framingShift(50), framingShift(100), framingShift(0)]).toEqual([0, 1, -1])
 })
+
+test('구위·무브먼트가 좋으면 포심은 더 떠오르고 싱커·체인지업·스플리터·커브는 더 떨어지며, 숙련도가 낮으면 반대다', () => {
+  const bz = (r: number, prof: number) => {
+    const p = prepareThrow({ ...pitcher, pitch: { ...pitcher.pitch!, stuff: r, movement: r }, repertoire: { four: prof, two: prof, change: prof, splitter: prof, curve: prof } })
+    return (t: 'four' | 'two' | 'change' | 'splitter' | 'curve') => p.types[t]!.bz
+  }
+  const good = bz(80, 70), mid = bz(50, 70), raw = bz(50, 20)
+  expect(good('four')).toBeGreaterThan(mid('four'))
+  expect(raw('four')).toBeLessThan(mid('four'))
+  for (const t of ['two', 'change', 'splitter', 'curve'] as const) {
+    expect(good(t)).toBeLessThan(mid(t))
+    expect(raw(t)).toBeGreaterThan(mid(t))
+  }
+})

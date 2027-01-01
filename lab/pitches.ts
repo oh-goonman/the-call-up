@@ -60,6 +60,10 @@ export async function runPitches(o: Opts): Promise<void> {
   }))]))
   console.log(`\n(기준 회전 움직임 인치 예: 포심 ${BREAK.four.join('/')}, 커브 ${BREAK.curve.join('/')} · 판정 면 y=${PLATE_Y}m)`)
 
+  console.log('\n능력치별 상하 움직임(cm, 스리쿼터, 숙련도 70, 구위·무브먼트를 함께)')
+  const ratings = [30, 50, 70].map(r => { const p = list[0].pitcher; return prepareThrow({ ...p, armSlot: 'three', pitch: { ...p.pitch!, stuff: r, movement: r }, repertoire: Object.fromEntries(PITCH_TYPES.map(t => [t, 70])) }) })
+  console.log(table([['구종', '30', '50', '70'], ...PITCH_TYPES.map(t => [PITCH_INFO[t].nameKo, ...ratings.map(p => (p.types[t]!.bz * 100).toFixed(0))])]))
+
   console.log('\n폼별 릴리스(키 188cm 투수 한 명)')
   console.log(table([['폼', '높이(m)', '좌우(m)', '익스텐션(m)'], ...ARM_SLOTS.map(slot => {
     const r = prepareThrow({ ...list[0].pitcher, armSlot: slot, heightCm: 188 })
@@ -68,6 +72,8 @@ export async function runPitches(o: Opts): Promise<void> {
 
   const miss = avg(all.map(x => { const a = aimOf(x.target, x.zone); return Math.hypot(x.th.x - a.x, x.th.z - a.z) }))
   console.log(`\n존(걸친 공 포함) 안 ${pct(all, x => x.d <= 0)} · 5×5 밖 ${pct(all, x => x.cell === 25)} · 목표에서 평균 ${miss.toFixed(1)}cm`)
+
+  console.log(`모든 공을 한가운데로 노려도 존 안 ${pct(run(list.map(p => ({ ...p, target: 12 }))), x => x.d <= 0)}`)
 
   console.log('\n지켜본 공의 스트라이크 판정(MLB)')
   console.log(table([['존 테두리까지(cm)', '공 수', '스트라이크'], ...([[-99, -6], [-6, -3], [-3, -1], [-1, 1], [1, 3], [3, 6], [6, 99]] as const).map(([lo, hi]) => {

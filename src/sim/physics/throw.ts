@@ -24,7 +24,7 @@ export const ARM_ANGLE: Record<ArmSlot, number> = { over: 55, three: 38, side: 1
 export const THROW = {
   shoulder: 0.67, sideBase: -0.10,    // 릴리스 높이 = 키×shoulder + 팔×sin(각), 좌우 = sideBase + 팔×cos(각)
   ext: 1.95, extHeight: 188,          // 키 188cm의 익스텐션(m). 키에 비례하고 팔 길이 차이만큼 더한다
-  breakRating: 0.25,                  // 구위·무브먼트 100이면 움직임 +25%
+  breakRating: 0.25,                  // 구위·무브먼트 100이면 움직임 +25%(포심 밖은 포심과의 차이)
   breakProf: 0.15,                    // 숙련도 0이면 움직임 −15%(70부터 온전)
   mphSd: 0.8,
   sd: 19, sdTall: 1.15,               // 능력치 50의 도착 오차 표준편차(cm, 좌우). 높이는 sdTall배. 목표에서 평균 약 28cm(MLB 속구 약 11인치)
@@ -48,8 +48,10 @@ export function prepareThrow(pitcher: Player, delta = 0): PitcherThrow {
     const shape = (ws * (pit.stuff + delta) + wm * (pit.movement + delta)) / (ws + wm)
     const prof = Math.min(rep[t]!, 70) / 70
     const size = (1 + THROW.breakRating * (shape - 50) / 50) * (1 - THROW.breakProf * (1 - prof))
-    const [a, up] = BREAK[t]
-    types[t] = { mph: mphOf(pit.velocity + delta) + PITCH_INFO[t].mph + ARM[slot].mph, bx: mirror * (a * cos - up * sin) * size * INCH, bz: (a * sin + up * cos) * size * INCH, spread: 1 + THROW.sdProf * (1 - prof) }
+    // 포심은 움직임 전체가, 다른 구종은 포심과 벌어지는 폭이 커진다(좋은 싱커·체인지업은 더 떨어진다)
+    const [fa, fu] = BREAK.four, base = t === 'four' ? [0, 0] : [fa, fu]
+    const a = base[0] + (BREAK[t][0] - base[0]) * size, up = base[1] + (BREAK[t][1] - base[1]) * size
+    types[t] = { mph: mphOf(pit.velocity + delta, 1) + PITCH_INFO[t].mph + ARM[slot].mph, bx: mirror * (a * cos - up * sin) * INCH, bz: (a * sin + up * cos) * INCH, spread: 1 + THROW.sdProf * (1 - prof) }
   }
   return { x: mirror * (THROW.sideBase + arm * Math.cos(angle)), y: RUBBER_Y - ext, z: h * THROW.shoulder + arm * Math.sin(angle), command, control, types }
 }
