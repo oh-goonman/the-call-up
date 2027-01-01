@@ -4,7 +4,7 @@ import { LEAGUES, leagueKey } from '../career/fall-leagues'
 import { TOURNAMENT_KO } from '../career/intl/offseason'
 import { inMyPostseason } from './schedule'
 import { earnedRuns } from '../sim/game'
-import type { IntlResult } from '../career/intl/tournament'
+import { myNation, type IntlResult } from '../career/intl/tournament'
 import { DEFAULT_BASE, metricSheet, per, rate } from '../career/metrics'
 import { addBatting, addPitching, emptyBat, emptyPitch, emptyStat, sumSeasons, type SeasonLine, type StatLine, type World } from '../career/world'
 
@@ -106,6 +106,7 @@ function lines(world: World): Line[] {
   })
 }
 
+const ONGOING = '진행 중'
 const fallResult = (l: { champion: boolean; star: boolean }) => [l.champion ? '우승' : '', l.star ? '올스타' : ''].filter(Boolean).join(' · ') || '-'
 
 export function recordTables(world: World): { head: string[]; tips: Record<string, string>; season: Row[]; career: Row[]; post: Row[]; titles: string[]; intl: Row[]; afl: Row[]; winter: Row[]; advanced: { head: string[]; tips: Record<string, string>; rows: Row[] } } {
@@ -122,6 +123,11 @@ export function recordTables(world: World): { head: string[]; tips: Record<strin
     return [[level === null ? '구분 전' : label(level), ...cells(sum, level === null)]]
   })
   const team = (ids: string) => ids.split('/').map(id => TEAMS.find(t => t.id === id)?.nameKo ?? id).join(' · ')
+  // 참가 중인 리그·대회는 끝나기 전에도 지금까지의 성적을 한 줄로 보인다
+  const now = world.afl?.stage === 'play' && world.afl.stat.g ? world.afl : null
+  const going = world.intl?.stage === 'play' && world.intl.stat.g ? world.intl : null
+  const fall = [...(world.me.afl ?? []).map(l => ({ ...l, result: fallResult(l) })),
+    ...(now ? [{ year: now.year, league: now.league, team: now.mine, stat: now.stat, result: ONGOING }] : [])]
   const pos = POSITION_RUNS[world.players[world.me.playerId].position] ?? 0
   const sheet = (stat: StatLine, year: number, level: Level) => metricSheet(stat, isP, (year === world.year ? world.lg : world.lgPast?.[year])?.[level] ?? DEFAULT_BASE, pos)
   return {
@@ -132,9 +138,10 @@ export function recordTables(world: World): { head: string[]; tips: Record<strin
     },
     head: cols.map(c => c[0]),
     tips: isP ? PITCHER_TIPS : HITTER_TIPS,
-    afl: (world.me.afl ?? []).filter(l => !l.league).map(l => [l.year, LEAGUES.afl.teams[l.team], fallResult(l), ...cells(l.stat, false)]),
-    winter: (world.me.afl ?? []).filter(l => l.league).map(l => [l.year, LEAGUES[leagueKey(l)].short, LEAGUES[leagueKey(l)].teams[l.team], fallResult(l), ...cells(l.stat, false)]),
-    intl: (world.me.intl ?? []).map(l => [l.year, TOURNAMENT_KO[l.kind], NATIONALITY_KO[l.nation], INTL_RESULT_KO[l.result], ...cells(l.stat, false)]),
+    afl: fall.filter(l => !l.league).map(l => [l.year, LEAGUES.afl.teams[l.team], l.result, ...cells(l.stat, false)]),
+    winter: fall.filter(l => l.league).map(l => [l.year, LEAGUES[leagueKey(l)].short, LEAGUES[leagueKey(l)].teams[l.team], l.result, ...cells(l.stat, false)]),
+    intl: [...(world.me.intl ?? []).map(l => [l.year, TOURNAMENT_KO[l.kind], NATIONALITY_KO[l.nation], INTL_RESULT_KO[l.result], ...cells(l.stat, false)]),
+      ...(going ? [[going.year, TOURNAMENT_KO[going.kind], NATIONALITY_KO[myNation(world)], ONGOING, ...cells(going.stat, false)]] : [])],
     post: (world.me.postSplits ?? []).map(l => [l.year, team(l.teamId), label(l.level), ...cells(l.stat, false)]),
     titles: (world.me.minorTitles ?? []).map(t => `${t.year}년 ${label(t.level)} 우승`),
     season: all.map(l => [l.year, team(l.teamId), label(l.level), ...cells(l.stat, l.partial)]),

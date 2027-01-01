@@ -130,6 +130,12 @@ export function aflRoster(world: World, ids: string[]): void {
   post(world, 'AFL Roster 🌵', [`${t}의 애리조나 가을리그 참가 선수 명단을 공개합니다!`, ...rosterBlock(world, ids), '시즌이 끝나도 식지않는 선수들의 열정을 응원해주세요!'], ids)
 }
 
+/** 내 구단(메이저·AAA)에서 윈터리그에 가는 선수 */
+export function winterRoster(world: World, ids: string[], league: string): void {
+  const t = team(world.me.teamId)
+  post(world, 'Winter League Roster 🌴', [`${t}의 ${league} 참가 선수 명단을 공개합니다!`, ...rosterBlock(world, ids), '겨울에도 그라운드를 지키는 선수들을 응원해주세요!'], ids)
+}
+
 /** 포스트시즌 라운드의 26인. series는 '디비전시리즈'처럼 라운드 이름 */
 export function postseasonRoster(world: World, ids: string[], series: string): void {
   const t = team(world.me.teamId)

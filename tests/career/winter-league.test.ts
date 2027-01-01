@@ -8,6 +8,7 @@ import { createTournament, poolDays } from '../../src/career/intl/tournament'
 import { winterInvite, selectWinter, winterTerms, type WinterTerms } from '../../src/career/winter'
 import { applyManagerCall, buildSideFrom, managerOptions } from '../../src/career/lineup'
 import { emptyStat } from '../../src/career/world'
+import { recordTables } from '../../src/ui/records'
 import { eventNotice, eventStaff } from '../../src/career/event-staff'
 import { asksFor } from '../../src/career/requests'
 import { newWorld, pitcherInput } from '../support/career'
@@ -242,4 +243,20 @@ test('감독의 중요한 알림은 대회마다 한 번씩만 일정에 오른�
   expect(eventNotice(w)).toBeNull()
   s.stat.pitch.outs = 60
   expect(eventNotice(w)?.title).toMatch(/^감독 /)
+})
+
+test('참가하면 구단 탭에 참가 선수 기사가 오르고, 진행 중 성적이 개인 기록에 보인 뒤 끝나면 한 줄로 남는다', () => {
+  const w = ready(), s = createWinter(w, 'dom')
+  expect(w.news?.some(n => n.title?.startsWith('Winter League'))).toBeFalsy()
+  respondAfl(w, true)
+  const post = w.news!.find(n => n.title?.startsWith('Winter League'))!
+  expect(post.kind).toBe('club')
+  expect(post.text).toContain(w.players[w.me.playerId].name)
+  for (let i = 0; i < 5; i++) playAflDay(w)
+  expect(s.stat.g).toBeGreaterThan(0)
+  expect(recordTables(w).winter.map(r => r[3])).toEqual(['진행 중'])
+  concludeAfl(w)
+  const after = recordTables(w).winter
+  expect(after).toHaveLength(1)
+  expect(after[0][3]).not.toBe('진행 중')
 })

@@ -12,7 +12,7 @@ import { AFL, GAME_SKILL_CAP, GAME_SKILL_GAIN, INTL, RULE5_YEARS_OLD, SERVICE_DA
 import { selectWinter, winterTerms, type WinterTerms } from './winter'
 import { addPopularity } from './style'
 import { gainPosSkill } from './training'
-import { aflRoster } from './club-news'
+import { aflRoster, winterRoster } from './club-news'
 import { addNews, clubKey, emptyStat, offForty, worldRng, type StatLine, type World } from './world'
 import { playTournamentDay } from './tournament-day'
 
@@ -197,6 +197,10 @@ export function respondAfl(world: World, join: boolean): CareerEvent[] {
   const s = world.afl
   if (!s || s.stage !== 'invite') return []
   const league = LEAGUES[leagueKey(s)], team = league.teams[s.mine]
+  if (join && s.league) { // 구단 기사는 참가를 정한 뒤에 쓴다
+    const org = new Set((['MLB', 'AAA'] as const).flatMap(l => world.clubs[clubKey(world.me.teamId, l)]))
+    winterRoster(world, s.rosters.flat().filter(id => id === world.me.playerId || org.has(id)), league.name)
+  }
   if (join) { s.stage = 'play'; world.eventWeek = `${world.year}:${world.offseasonWeek}`; return [tell(world, `${team}에서 ${league.name}에 참가합니다`, true, undefined, `${s.year} ${league.name} 참가 (${team})`)] }
   // 윈터리그는 구단이 보내는 것이 아니라 거절해도 벌점이 없다
   if (!s.league) { adjustTrust(world, 'front', AFL.declineTrust); remember(world, 'front', '애리조나 가을 리그 참가를 거절함') }
