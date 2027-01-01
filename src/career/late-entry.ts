@@ -10,6 +10,7 @@ import { processIL } from './roster'
 import { tickForm } from './streak'
 import { tickPressure } from './pressure'
 import { runTrades, seasonTradeLimit } from './trade'
+import { seedPast } from './past'
 import { pruneEffects } from './training'
 import { settleWaivers } from './waivers'
 import type { MyPlayerInput } from './generate'
@@ -23,6 +24,7 @@ import { announceEntry, clubKey, createWorld, replacedBy, type World } from './w
  */
 export async function createCareer(input: { seed: number; me: MyPlayerInput; teamId?: string }): Promise<World> {
   const world = createWorld({ ...input, late: true })
+  seedPast(world) // 리그를 진행하기 전에 붙여 AI 구단의 첫 판단부터 지난 성적이 들어간다
   const id = world.me.playerId, me = structuredClone(world.players[id]), status = structuredClone(world.status[id]), mine = structuredClone(world.me)
   if (mine.entry.kind === 'draft') {
     const draftDay = world.schedule.findIndex(d => d.kind === 'allstar')
