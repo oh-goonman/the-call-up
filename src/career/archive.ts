@@ -3,6 +3,7 @@ import type { Level } from '../data/teams'
 import { DEFAULT_BASE, levelBaselines, statScore, type Baseline } from './metrics'
 import { levelStats } from './level-stats'
 import { sumSeasons, type StatLine, type World } from './world'
+import { closeNotes, type YearNote } from './year-notes'
 
 type Bio = Pick<Player, 'name' | 'age' | 'position' | 'bats' | 'throws'>
 export type Archive = {
@@ -10,6 +11,7 @@ export type Archive = {
   lg: Partial<Record<Level, Baseline>>
   players: Record<string, Bio>
   lines: Record<string, { level: Level; stat: StatLine }[]>
+  notes?: Record<string, YearNote>
 }
 export type SeasonPoint = [year: number, level: Level, sample: number, score: number]
 export const HISTORY = 3 // 평가를 위해 메모리에 두는 지난 시즌 수
@@ -37,10 +39,12 @@ export function rememberSeason(w: World, a: Archive): void {
 
 /** 시즌 교체는 동기 함수다. 다음 저장이 성공할 때까지 원본을 쓰기 대기열에도 남긴다. */
 export function closeSeason(w: World): void {
+  const notes = closeNotes(w)
   if (!Object.keys(w.stats).length) { delete w.aged; delete w.departed; return }
   const a: Archive = { year: w.year, lg: levelBaselines(w), players: w.departed ?? {}, lines: {} }
   for (const [id, p] of Object.entries(w.players)) a.players[id] = bio(p, w.aged ? 1 : 0)
   for (const id in w.stats) if (a.players[id]) a.lines[id] = levelStats(w, id)
+  a.notes = Object.fromEntries(Object.entries(notes).filter(([id]) => a.players[id]))
   for (const [id, rows] of Object.entries(w.history ?? {})) {
     const keep = rows.filter(([year]) => year > w.year - HISTORY && year < w.year)
     if (keep.length && w.players[id]) w.history![id] = keep

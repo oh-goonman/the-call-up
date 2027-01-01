@@ -1,3 +1,4 @@
+import { addHurt } from './year-notes'
 import { recoveryMult, wearDay, wearPitch, wearRisk } from './wear'
 import { freshness } from '../sim/familiarity'
 import { trainRisk } from './coach-effect'
@@ -93,6 +94,7 @@ function injure(world: World, rng: Rng, id: string, where: string, o: { moment: 
   if (!spec) return false
   if (spec.part) st.hist = [...recent, { part: spec.part, day: now, major: spec.severity === 'major' }].slice(-6)
   st.injury = { name: spec.name, daysLeft: midpointDays(spec), spec, how: howText(where, spec.cause) }
+  addHurt(world, id, st.injury.daysLeft)
   if (id === world.me.playerId && spec.cause?.startsWith('pitch:')) (world.me.pitchHurt ??= []).push({ year: world.year, type: spec.cause.slice(6) as PitchType }) // 그 구종을 던지다 다친 부상
   return true
 }

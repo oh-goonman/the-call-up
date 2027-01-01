@@ -336,6 +336,7 @@ export type World = {
   forfeits?: (string | [team: string, round: number])[]   // QO 선수를 영입해 잃은 지명권. 문자열은 예전 저장(2라운드)
   extraPicks: { teamId: string; kind: 'ppi' | 'comp'; after?: 2 | 4 }[]   // 다음 드래프트의 추가 지명권. after 없으면 1라운드 뒤
   openingTeam?: Record<string, string>     // 개막 때 소속 구단(퀄리파잉 오퍼 자격)
+  yearNotes?: Record<string, import('./year-notes').YearNote> // 올해의 연봉·부상(시즌이 끝나면 지난 시즌 원본으로)
   lotteryRun?: Record<string, number>      // 구단별 연속 추첨 지명 햇수
   cash?: Record<string, number>                            // 트레이드로 주고받은 현금(K$). 시즌이 끝나면 지운다
   retained?: string[]                                      // 연봉 분담 계약이 있는 선수 id(연봉 총액 계산용)

@@ -1,8 +1,10 @@
 import { expect, test } from 'vitest'
 import { createCareer } from '../../../src/career/late-entry'
+import { closeSeason } from '../../../src/career/archive'
 import { seedPast } from '../../../src/career/past'
+import { addHurt, noteSalaries } from '../../../src/career/year-notes'
 import { SERVICE_DAYS_PER_YEAR } from '../../../src/career/rules'
-import { createWorld, type World } from '../../../src/career/world'
+import { createWorld, emptyStat, type World } from '../../../src/career/world'
 import { hitterInput } from '../../support/career'
 
 const input = { seed: 5, me: { ...hitterInput, nationality: 'USA' as const }, late: true }
@@ -58,4 +60,25 @@ test('비시즌에 시작하면 작년 성적은 막 끝난 시즌이고, 그 �
   const a = c.pendingYears![2025]
   const ages = Object.keys(a.lines).filter(id => c.players[id]).map(id => c.players[id].age - a.players[id].age)
   expect(new Set(ages)).toEqual(new Set([2])) // 2025년 성적의 나이는 2027 시즌 나이보다 두 살 적다
+})
+
+test('지난 해마다 소속이 있고, 수상·부상·연봉이 남는다', () => {
+  for (const a of years) for (const id of Object.keys(a.lines)) expect(a.notes![id].team).toBeTruthy()
+  const notes = years.flatMap(a => Object.values(a.notes!))
+  expect(notes.some(n => n.awards?.includes('올스타'))).toBe(true)
+  expect(notes.some(n => n.hurt)).toBe(true)
+  expect(notes.some(n => n.salaryK)).toBe(true)
+  for (const a of years) expect(Object.values(a.notes!).filter(n => n.awards?.includes('MVP')).length).toBeLessThanOrEqual(2)
+})
+
+test('진행한 시즌도 닫을 때 소속·연봉·수상·부상이 남는다', () => {
+  const x = createWorld(input)
+  const id = x.forty.NYY[0]
+  x.stats[id] = emptyStat(); x.stats[id].g = 1
+  addHurt(x, id, 20)
+  noteSalaries(x)
+  x.openingTeam = { [id]: 'NYY' }; x.allStars = { AL: [id], NL: [] }
+  closeSeason(x)
+  expect(x.pendingYears![x.year].notes![id]).toEqual({ team: 'NYY', salaryK: x.status[id].contract!.salaryK, hurt: 20, awards: ['올스타'] })
+  expect(x.yearNotes).toBeUndefined()
 })

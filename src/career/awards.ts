@@ -29,7 +29,7 @@ export type AwardResult = {
   comeback?: string                      // 지난 시즌 점수가 없는 첫해에는 없다
 }
 const posName = (k: string) => (k === 'UT' ? '유틸리티' : posKo(k as Position))
-const AWARD_KO = { mvp: 'MVP', cyYoung: '사이영상', roy: '신인왕', reliever: '올해의 구원투수', goldGlove: '골드글러브', silverSlugger: '실버슬러거', comeback: '재기상' } as const
+export const AWARD_KO = { mvp: 'MVP', cyYoung: '사이영상', roy: '신인왕', reliever: '올해의 구원투수', goldGlove: '골드글러브', silverSlugger: '실버슬러거', comeback: '재기상' } as const
 
 const LEAGUES: LeagueId[] = ['AL', 'NL']
 

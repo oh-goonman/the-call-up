@@ -1,3 +1,4 @@
+import { noteSalaries } from './year-notes'
 import { TEAMS } from '../data/teams'
 import { salaryOf } from './market'
 import { QO_BIG_CONTRACT_K, QO_TOP_N, REVENUE_PAYEE_BUDGET_K, TEAM_BUDGET_K } from './rules'
@@ -8,6 +9,7 @@ export const isPayee = (teamId: string): boolean => TEAM_BUDGET_K[teamId] <= REV
 
 /** 개막 때의 소속을 적는다 */
 export const markOpening = (world: World): void => {
+  noteSalaries(world)
   world.openingTeam = Object.fromEntries(Object.entries(world.clubs).flatMap(([key, ids]) => ids.map(id => [id, key.split(':')[0]])))
 }
 /** 시즌 내내 그 팀에 있었는지(퀄리파잉 오퍼 자격). 적어 둔 것이 없는 예전 저장은 통과 */

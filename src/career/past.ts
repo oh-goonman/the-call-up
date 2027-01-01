@@ -3,16 +3,17 @@
  * "능력치 → 타석 결과" 관계와 출전량 분포에서 시즌 합계를 뽑는다. 만든 기록은 지난 시즌 원본과 같은 자리에
  * 넣어 구단 평가에도 쓰인다. 월드 rng는 건드리지 않고 (시드, 선수)마다 따로 뽑는다.
  */
-import { LEVELS, type Level } from '../data/teams'
+import { LEVELS, teamById, TEAMS, type Level } from '../data/teams'
 import { emptyField, type BattingLine, type PitchingLine } from '../sim/game'
 import { createRng, hashSeed, normal, randInt, type Rng } from '../sim/rng'
 import type { Player } from '../sim/types'
 import { clamp } from '../util'
 import { HISTORY, rememberSeason, type Archive } from './archive'
-import type { Baseline } from './metrics'
+import { AWARD_KO } from './awards'
+import { ALL_STAR, type YearNote } from './year-notes'
 import { setInitialSalaries } from './market'
-import { levelBaselines } from './metrics'
-import { MIN_SALARY_K, MINOR_FA_SEASONS, ROTATION_SIZE, SERVICE_DAYS_PER_YEAR } from './rules'
+import { era, levelBaselines, woba, type Baseline } from './metrics'
+import { ARB_FACTOR, ARB_MIN_SERVICE, FA_SERVICE_YEARS, MIN_SALARY_K, MINOR_FA_SEASONS, ROTATION_SIZE, SERVICE_DAYS_PER_YEAR } from './rules'
 import { overall } from './overall'
 import { emptyStat, sumSeasons, type StatLine, type World } from './world'
 
@@ -253,8 +254,8 @@ function asJustPlayed(world: World, id: string, lines: { level: Level; stat: Sta
  */
 export function seedPast(world: World, winter = false): void {
   const me = world.me.playerId, last = world.year - 1
-  const levelOf: Record<string, Level> = {}
-  for (const [key, ids] of Object.entries(world.clubs)) for (const id of ids) levelOf[id] = key.split(':')[1] as Level
+  const levelOf: Record<string, Level> = {}, teamOf: Record<string, string> = {}
+  for (const [key, ids] of Object.entries(world.clubs)) for (const id of ids) [teamOf[id], levelOf[id]] = key.split(':') as [string, Level]
   const ids = Object.keys(levelOf).filter(id => id !== me && world.players[id])
 
   // 레벨별 평균 능력치와, 같은 자리(타자·선발·불펜) 안에서의 순위
@@ -289,8 +290,8 @@ export function seedPast(world: World, winter = false): void {
     const aged = winter ? 1 : 0
     const { years, entry } = career(rng, world, id, levelOf[id], last, aged)
     const now = ratingsOf(p), place = rank.get(id)!
-    let mlbSeasons = 0, minorYears = 0
-    for (const y of years) {
+    let mlbSeasons = 0, minorYears = 0, team = teamOf[id]
+    for (const y of [...years].reverse()) { // 최근 해부터: 소속을 거슬러 간다
       if (y.parts.some(x => x.level === 'MLB')) mlbSeasons++; else minorYears++
       if (OWN_LEAGUE.has(p.nationality) && !y.parts.some(x => x.level === 'MLB') && y.year < last - 2) continue
       const shift = ratingShift(p.age, y.age), form = normal(rng, 0, FORM_SD), hurt = rng.next() < 0.1 ? 0.3 + rng.next() * 0.4 : 1
@@ -307,11 +308,16 @@ export function seedPast(world: World, winter = false): void {
         lines.push({ level, stat })
       }
       if (!lines.length) continue
-      if (winter && y.year === last) { asJustPlayed(world, id, lines); continue }
+      // 소속은 지금 팀을 두고, 지난 해일수록 가끔 다른 팀에서 뛰었다
+      if (rng.next() < MOVE_RATE) team = TEAMS[randInt(rng, 0, TEAMS.length - 1)].id
+      const big = lines.some(x => x.level === 'MLB')
+      const note: YearNote = { team, ...(hurt < 1 && { hurt: Math.round((1 - hurt) * 180) }), ...(big && { salaryK: pastSalary(st.mlbDays, last - y.year, st.contract?.salaryK) }) }
+      if (winter && y.year === last) { asJustPlayed(world, id, lines); (world.yearNotes ??= {})[id] = note; continue }
       let a = archives.get(y.year)
       if (!a) archives.set(y.year, a = { year: y.year, lg: LG, players: {}, lines: {} })
       a.players[id] = { name: p.name, position: p.position, bats: p.bats, throws: p.throws, age: y.age }
       a.lines[id] = lines
+      ;(a.notes ??= {})[id] = note
     }
     st.proSeasons = years.length
     st.mlbSeasons = mlbSeasons
@@ -320,6 +326,8 @@ export function seedPast(world: World, winter = false): void {
       seasons: MINOR_FA_SEASONS, seasonsLeft: Math.max(0, MINOR_FA_SEASONS - minorYears), bonusK: st.minorContract?.bonusK ?? 0,
     }
   }
+
+  for (const a of archives.values()) pastAwards(a)
 
   const pending = world.pendingYears ??= {}, lgPast = world.lgPast ??= {}
   for (const year of [...archives.keys()].sort((a, b) => a - b)) {
@@ -343,6 +351,35 @@ export function seedPast(world: World, winter = false): void {
 
 /** 해마다 잘 풀리고 안 풀리는 폭(능력치 점) */
 const FORM_SD = 3
+/** 한 해 거슬러 갈 때 다른 팀이었을 확률 */
+const MOVE_RATE = 0.12
+
+/** 그해 메이저 연봉(K$). 그때의 서비스 연차로 보아 최저 연봉, 연봉 조정, FA 시장가 순으로 오른다 */
+function pastSalary(mlbDays: number, ago: number, now = MIN_SALARY_K): number {
+  const service = Math.floor(mlbDays / SERVICE_DAYS_PER_YEAR) - ago - 1
+  const share = service < ARB_MIN_SERVICE ? 0 : service < FA_SERVICE_YEARS ? ARB_FACTOR[service - ARB_MIN_SERVICE] : 1
+  return Math.round(MIN_SALARY_K + Math.max(0, now - MIN_SALARY_K) * share)
+}
+
+/** 지난 해의 수상자. 은퇴한 선수가 없으니 그해 1위라도 기준에 못 미치면 비워 둔다 */
+function pastAwards(a: Archive): void {
+  const give = (id: string, name: string) => (((a.notes![id] ??= {}).awards ??= []).push(name))
+  for (const league of ['AL', 'NL']) {
+    const rows = Object.entries(a.lines).flatMap(([id, lines]) => {
+      const stat = lines.find(x => x.level === 'MLB')?.stat
+      return stat && teamById(a.notes![id].team!).league === league ? [{ id, stat }] : []
+    })
+    const hit = rows.filter(r => r.stat.bat.pa >= 300).map(r => ({ id: r.id, pa: r.stat.bat.pa, v: woba(r.stat.bat) })).sort((x, y) => y.v - x.v)
+    const pit = rows.filter(r => r.stat.pitch.outs >= 180).map(r => ({ id: r.id, outs: r.stat.pitch.outs, starter: r.stat.gs > 0, v: era(r.stat.pitch) })).sort((x, y) => x.v - y.v)
+    const mvp = hit.find(r => r.pa >= 500 && r.v >= 0.39), cy = pit.find(r => r.starter && r.outs >= 450 && r.v <= 3)
+    const closer = rows.filter(r => r.stat.pitch.sv >= 30).sort((x, y) => era(x.stat.pitch) - era(y.stat.pitch))[0]
+    if (mvp) give(mvp.id, AWARD_KO.mvp)
+    if (cy) give(cy.id, AWARD_KO.cyYoung)
+    if (closer) give(closer.id, AWARD_KO.reliever)
+    for (const r of hit.filter(r => r.v >= 0.36).slice(0, 18)) give(r.id, ALL_STAR)
+    for (const r of pit.filter(r => r.v <= 3.3).slice(0, 12)) give(r.id, ALL_STAR)
+  }
+}
 const USE_FLOOR = 0.35
 /** 지금보다 능력치가 1 높았던 해의 출전 순위 가산 */
 const VETERAN_USE = 0.06
