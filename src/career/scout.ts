@@ -80,17 +80,4 @@ export function recordScout(world: World, result: GameResult, game: { home: stri
   })
 }
 
-/** 해가 바뀔 때: 최근 3시즌(올해 포함)만 상세로 두고 그 이전은 구분별 집계로 접는다 */
-export function rollScout(world: World): void {
-  const st = world.me.scout
-  if (!st) return
-  const keep = world.year - 2, old = (st.old ??= {})
-  const fold = (key: string, r: ScoutRow) => addRow((old[key] ??= emptyAgg()), r)
-  st.rows = st.rows.filter(r => {
-    if (r.y >= keep) return true
-    fold(`team:${r.opp}`, r); fold(`park:${r.park}`, r); fold(`hand:${r.hand}`, r)
-    return false
-  })
-}
-
 export const teamLabel = (id: string): string => { try { return teamDisplayName(id, 'MLB') } catch { return id } }

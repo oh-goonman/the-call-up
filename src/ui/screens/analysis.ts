@@ -24,22 +24,23 @@ import { pc } from '../../util'
 // 화면을 다시 그려도 고른 탭과 보기가 남는다
 type Top = 'report' | 'luck' | 'perf' | 'replay' | 'trend' | 'consistency' | 'rank'
 let win = 10
-let top: Top = 'report', metric: HeatMetric = 'n', typeSel = 'all', season = 'all', game = '', detail = ''
+let top: Top = 'report', metric: HeatMetric = 'n', typeSel = 'all', season = 'recent', game = '', detail = ''
 const TOPS = [['report', '종합 성적'], ['luck', '운 변동성'], ['perf', '통합 경기력 분석'], ['replay', '복기'], ['trend', '성적 추세'], ['consistency', '성적 일관성'], ['rank', '상대적 경쟁력']] as const
 
 export function renderAnalysis(ctx: Ctx): HTMLElement {
   const w = ctx.world!, role = roleOf(w), analyst = npcOf(w, 'analyst')
   const seasons = seasonsOf(w)
-  const all = w.me.scout?.rows ?? [], rows = season === 'all' ? all : all.filter(r => String(r.y) === season)
+  const all = w.me.scout?.rows ?? []
+  const rows = season === 'all' ? all : all.filter(r => (season === 'recent' ? r.y >= w.year - 2 : String(r.y) === season))
   const bar = tabBar(TOPS, top, id => { top = id; ctx.refresh() })
   const head = [
     h('p', {}, `전력분석팀 ${analyst.name}`), h('p', { className: 'note' }, opinionOf(w, 'analyst')),
-    top === 'luck' || top === 'perf' || top === 'replay' || top === 'trend' || top === 'consistency' ? h('div', { className: 'field' }, h('span', {}, '시즌'), dropdown('시즌', [{ value: 'all', label: '최근 3시즌' }, ...seasons.map(y => ({ value: String(y), label: `${y}년` }))], season,
+    top === 'luck' || top === 'perf' || top === 'replay' || top === 'trend' || top === 'consistency' ? h('div', { className: 'field' }, h('span', {}, '시즌'), dropdown('시즌', [{ value: 'recent', label: '최근 3시즌' }, { value: 'all', label: '전체 시즌' }, ...seasons.map(y => ({ value: String(y), label: `${y}년` }))], season,
       v => { season = v; ctx.refresh() })) : null,
   ]
   const none = h('p', {}, '아직 쌓인 자료가 없습니다. 경기에 나서면 타석과 투구가 기록됩니다.')
   const hasScout = all.length > 0 || Object.keys(w.me.scout?.old ?? {}).length > 0
-  const body: (HTMLElement | null)[] = top === 'report' ? reportPane(w, rows, role, seasons, hasScout)
+  const body: (HTMLElement | null)[] = top === 'report' ? reportPane(w, all, role, seasons, hasScout) // 시즌 고르기가 없는 탭이라 모든 시즌을 보인다
     : top === 'rank' ? rankPane(w)
     : !hasScout ? [none]
     : top === 'luck' ? luckPane(w, rows, role)

@@ -10,7 +10,7 @@
 
 ## 분석 기록과 분석 탭
 
-- 내 선수의 모든 타석·투구를 `me.scout`에 한 줄씩 기록한다([scout.ts](../../src/career/scout.ts)). 상세 기록은 최근 3시즌이고 그 이전은 집계로 남는다.
+- 내 선수의 모든 타석·투구를 `me.scout`에 한 줄씩 기록한다([scout.ts](../../src/career/scout.ts)). 상세 기록은 모든 시즌이 남는다(압축해서 한 시즌에 타자 약 4만 자, 투수 약 2만 자). 분석 화면은 최근 3시즌·전체 시즌·한 해를 고른다. 예전에 접힌 시즌은 `old`의 상대 팀·구장·좌우별 집계로만 있다.
 - 분석 탭 7구역: 종합 성적, 운 변동성, 통합 경기력 분석(영역 버튼·그룹화, 필터·기간·비교는 접힘, 구종 표에 구종가치 `rowPitchValue`), 복기, 성적 추세, 성적 일관성, 상대적 경쟁력([report.ts](../../src/career/report.ts), [analysis.ts](../../src/ui/screens/analysis.ts)). 조회에는 한도·쿨다운이 없고 관측값만 보여 준다.
 - 타구 방향·구역, 수비 처리, 추가 진루는 엔진이 기록한다([game-simulation.md](game-simulation.md)).
 - 물리 엔진 타구는 `ScoutRow.bl`(타구 속도·발사각·좌우각·비거리)과 `wx`(기온, 바람×10)를 함께 기록하고, 분석 화면 계산은 [ball-view.ts](../../src/career/ball-view.ts)(다시 날려 보기, 담장 대비, 환경 기여 = 고도→기온→바람 순서로 켠 비거리 변화, 다른 구장 대입, 배럴·강타, 구장 적합도, 날씨별, 아쉬운 타구, 추세), 화면은 [ball-panels.ts](../../src/ui/screens/ball-panels.ts)가 맡는다.
