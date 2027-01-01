@@ -5,6 +5,7 @@ import { ELIGIBLE_SKILL, type BatterStyles, type BattedBallType, type FieldPosit
 import { BATTER_STYLES, DEFENSE_RUN, PITCHER_STYLES } from './styles'
 import type { GamePlan, PenRole } from './plan'
 import { expectedContact, expectedOut, resolvePa, styleMods } from './pa'
+import { batterLegs, bodyOf } from './body'
 import { DEFAULT_PARK, withExpectedHr } from './physics/park'
 import { groundAdvance, groundDoublePlay, pickoffMult, runnerAdvance, stealEager, stealSafe, tagUp, type Advance } from './physics/running'
 import { AVG_MAN, type Man } from './physics/field'
@@ -474,13 +475,13 @@ class GameSim {
   /** 지금 수비 위치별 야수 능력(물리 엔진) */
   physMen(): Men {
     const f = this.h.f, men: Men = {}
-    f.order.forEach((p, i) => { const pos = f.positions[i]; if (pos !== 'DH' && pos !== 'C') men[pos] = { speed: p.bat.speed, arm: p.bat.arm, fielding: effectiveFielding(p, pos) } })
+    f.order.forEach((p, i) => { const pos = f.positions[i]; if (pos !== 'DH' && pos !== 'C') men[pos] = { speed: p.bat.speed, arm: p.bat.arm, fielding: effectiveFielding(p, pos), ...bodyOf(p) } })
     return men
   }
   /** 안타 때 앞 주자가 더 가는지(물리 엔진). 물리 타구가 없으면 undefined */
   advancePhys(res: { ball?: Ball; zone?: Zone }, runner: Player, from: 1 | 2, to: 'third' | 'home'): Advance | undefined {
     if (!res.ball || !res.zone || res.zone === 'C') return undefined
-    return runnerAdvance(res.ball, res.zone, this.physMen(), runner.bat.speed, fenceAt(this.input.park ?? DEFAULT_PARK, res.ball.sa).dist, from, to, defenseRun(runner)?.extraBase ?? 0, (this.input.park ?? DEFAULT_PARK).wallBounce, this.input.park)
+    return runnerAdvance(res.ball, res.zone, this.physMen(), runner.bat.speed, fenceAt(this.input.park ?? DEFAULT_PARK, res.ball.sa).dist, from, to, defenseRun(runner)?.extraBase ?? 0, (this.input.park ?? DEFAULT_PARK).wallBounce, this.input.park, bodyOf(runner).lag)
   }
   armOf(p: Player | undefined): number { return p ? this.level(p.bat.arm) - 50 : 0 }
   outfielder(): Player { const f = this.h.f; return f.order[f.positions.indexOf(pick(this.rng, ['LF', 'CF', 'RF'] as const))] }
@@ -534,7 +535,7 @@ class GameSim {
     const f = this.h.f
     const catcher: Player | undefined = f.order[f.positions.indexOf('C')]
     const bt = this.battery()   // 주자 시간 대 배터리 시간
-    const safe = this.rng.next() < stealSafe(from, runner.bat.speed, bt.catcher, bt.velocity)
+    const safe = this.rng.next() < stealSafe(from, runner.bat.speed, bt.catcher, bt.velocity, bodyOf(runner).lag)
     if (catcher) bump(this.bl(catcher), safe ? 'sbA' : 'csA')
     return safe
   }
@@ -860,7 +861,9 @@ class GameSim {
     if (ballAt && handler && (outcome === 'OUT' || outcome === 'E')) {
       fielder = handler
       this.fieldingChances[fielder.id] = (this.fieldingChances[fielder.id] ?? 0) + 1
-      if (outcome === 'OUT' && !robbed && rng.next() < errorChance(effectiveFielding(fielder, ballAt as Exclude<Position, 'P'>)) * (input.env?.err ?? 1)) outcome = 'E'
+      // 내야 땅볼 송구는 1루수의 체형이 받아 낸다
+      const first = res.bbType === 'GB' && ballAt !== '1B' ? this.playerAt('1B') : undefined, scoop = first ? 1 - bodyOf(first).scoop : 1
+      if (outcome === 'OUT' && !robbed && rng.next() < errorChance(effectiveFielding(fielder, ballAt as Exclude<Position, 'P'>)) * (input.env?.err ?? 1) * scoop) outcome = 'E'
     }
     if (ballAt && handler) { // 수비 기록: 기회, 기대 아웃, 실책(아웃은 주자 처리 뒤 풋아웃·보살과 함께 센다)
       const l = this.fld(handler, ballAt)
@@ -958,7 +961,7 @@ class GameSim {
         const before = this.h.outs
         const catcher = at && res.ball && res.ball.la >= 8 ? this.physMen()[at as Exclude<FieldPosition, 'C'>] : undefined   // 물리 엔진: 잡은 야수의 송구 대 주자(태그업)
         if (res.bbType === 'FB' && bases[2] && before < 2) {
-          const tag = catcher ? tagUp(res.ball!, catcher, bases[2].bat.speed, 'home') : null, fly = b3?.sacFly ?? 1
+          const tag = catcher ? tagUp(res.ball!, catcher, bases[2].bat.speed, 'home', 0, bodyOf(bases[2]).lag) : null, fly = b3?.sacFly ?? 1
           const goP = tag ? clamp(tag.go * fly, 0, 0.99) : clamp((0.7 + (bases[2].bat.speed - 50) * 0.004 - this.armOf(handler) * 0.005) * fly, 0, 0.98)
           const outP = tag ? clamp(tag.out * fly, 0, 1 - goP) : 0, u = rng.next()
           if (u < goP) {
@@ -980,7 +983,7 @@ class GameSim {
           const keystone = f.order.filter((_, i) => f.positions[i] === '2B' || f.positions[i] === 'SS')
           const turn = 1 + keystone.reduce((a, p) => a + this.armOf(p), 0) / (keystone.length || 1) * 0.006
           // 물리 엔진: 잡은 지점·시각에서 2루 송구, 피벗 전환, 1루 송구를 타자·주자 주력과 겨룬다
-          const dpPhys = res.ball && res.zone && at ? groundDoublePlay(res.ball, this.physMen(), at, batter.bat.speed, bases[0].bat.speed) : null
+          const dpPhys = res.ball && res.zone && at ? groundDoublePlay(res.ball, this.physMen(), at, batter.bat.speed, bases[0].bat.speed, batterLegs(batter, this.h.f.pitcher), bodyOf(bases[0]).lag) : null
           const dpP = (dpPhys ?? 0.6 * turn * (1 - (batter.bat.speed - 50) * 0.006)) * s2Mod(batter, 'dp') * (b3?.dp ?? 1) * (p3?.dp ?? 1)
           if (rng.next() < dpP) {
             bases[0] = null; this.recordOut(2); bump(line, 'gidp'); this.creditOut(res.bbType, handler, at, true)
@@ -996,7 +999,7 @@ class GameSim {
           // 물리 엔진: 땅볼을 잡은 지점에서 홈·3루까지 송구 대 주자(스타일 보정은 그대로 곱한다)
           const men = res.ball && res.zone && at ? this.physMen() : undefined, r3 = bases[2]
           const moved = advanceOnGroundOut(bases, rng, r => {
-            const p = men && at ? groundAdvance(res.ball!, men, at, r.bat.speed, r === r3 ? 3 : 2) : null
+            const p = men && at ? groundAdvance(res.ball!, men, at, r.bat.speed, r === r3 ? 3 : 2, bodyOf(r).lag) : null
             return p === null ? adv(0.5, r, b3?.advance ?? 1) : clamp(p * s2Mod(r, 'advance') * (b3?.advance ?? 1), 0, 0.98)
           })
           bases.splice(0, 3, ...moved.bases)
@@ -1004,7 +1007,7 @@ class GameSim {
         }
         // 뜬공 태그업: 2루 주자 3루 진루
         if (this.h.outs < 3 && res.bbType === 'FB' && bases[1] && !bases[2]) {
-          const go = this.extra(0.3, bases[1], handler, 'third', 1, catcher ? { ...tagUp(res.ball!, catcher, bases[1].bat.speed, 'third'), who: at as FieldPosition } : undefined)
+          const go = this.extra(0.3, bases[1], handler, 'third', 1, catcher ? { ...tagUp(res.ball!, catcher, bases[1].bat.speed, 'third', 0, bodyOf(bases[1]).lag), who: at as FieldPosition } : undefined)
           if (go === 'go') bases[2] = bases[1]
           if (go !== 'stay') bases[1] = null
           if (go === 'out') this.recordOut()
@@ -1022,7 +1025,7 @@ class GameSim {
     const fielders: Partial<Record<FieldPosition, number>> = {}
     f.order.forEach((p, i) => { const pos = f.positions[i]; if (pos !== 'DH') fielders[pos as FieldPosition] = effectiveFielding(p, pos) })
     const defense = Object.values(fielders) as number[], fielderStats: Partial<Record<FieldPosition, { speed: number; arm: number }>> = {}
-    f.order.forEach((p, i) => { const pos = f.positions[i]; if (pos !== 'DH') fielderStats[pos as FieldPosition] = { speed: p.bat.speed, arm: p.bat.arm } })
+    f.order.forEach((p, i) => { const pos = f.positions[i]; if (pos !== 'DH') fielderStats[pos as FieldPosition] = { speed: p.bat.speed, arm: p.bat.arm, ...bodyOf(p) } })
     return (f.defense = { order: [...f.order], positions: [...f.positions], fielders, fielderStats, defenseFielding: defense.reduce((a, x) => a + x, 0) / defense.length })
   }
 

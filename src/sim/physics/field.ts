@@ -7,14 +7,16 @@ import { fenceAt, type ParkGeometry } from '../../data/parks-geometry'
 import { clamp, sigmoid } from '../../util'
 import { HIT_TABLE } from '../league'
 import { createRng } from '../rng'
+import { NO_LEGS, type Legs } from '../body'
 import type { BattedBallType, FieldPosition, Quality } from '../types'
 import { canHomer, DEFAULT_PARK, isHomer, AVERAGE_DAY } from './park'
 import { KIND_OF, pickDir, pickZone, ZONE_FIELDERS, zoneMods, type Zone } from '../zones'
 import { drawBall, type Ball } from './batted'
+import { BODY } from '../body'
 import { flightOf, type Flight } from './flight'
 import { FIELD_K_TABLE } from './tables'
 
-export type Man = { speed: number; fielding: number; arm: number }
+export type Man = { speed: number; fielding: number; arm: number; reach?: number; up?: number; lag?: number }   // 뒤 셋은 체형(body.ts). 없으면 평균
 export type Men = Partial<Record<FieldPosition, Man>>
 export const AVG_MAN: Man = { speed: 50, fielding: 50, arm: 50 }
 
@@ -69,7 +71,7 @@ export function alignFor(park?: ParkGeometry): Record<Exclude<FieldPosition, 'C'
   return a
 }
 export const speedOf = (m: Man) => FIELD.v0 + FIELD.vPer * (m.speed - 50)
-export const reactOf = (m: Man) => clamp(FIELD.react - FIELD.reactPer * (m.fielding - 50), 0.2, 0.5)
+export const reactOf = (m: Man) => clamp(FIELD.react - FIELD.reactPer * (m.fielding - 50), 0.2, 0.5) + (m.lag ?? 0)
 
 /** 공중 타구를 쫓는 실효 거리: 옆으로는 그대로, 뒤로는 멀리, 앞으로는 가깝게 센다 */
 export function chase(from: [number, number], to: [number, number]): number {
@@ -80,42 +82,44 @@ export function chase(from: [number, number], to: [number, number]): number {
 }
 
 /** 공중 타구를 잡을 지점·시간과 배수(담장에 맞는 타구는 잡기 어렵다). 내야수 머리 위로 넘는 타구는 null */
-function airTarget(ball: Ball, f: Flight, zone: Zone, wall: number): { P: [number, number]; T: number; k: number } | null {
+function airTarget(ball: Ball, f: Flight, zone: Zone, wall: number): { P: [number, number]; T: number; k: number; over?: number } | null {
   const kind = KIND_OF[zone], infield = kind === 'in' || kind === 'ifgap' || kind === 'ifline'
-  let d: number, T: number, k = 1
+  let d: number, T: number, k = 1, over: number | undefined
   if (infield) {
     if (f.range <= 165) { d = f.range; T = f.hang } else {
-      if (f.height(125) > FIELD.overHead) return null   // 내야수 머리 위로 넘어간다
+      over = f.height(125)
+      if (over > FIELD.overHead + BODY.upMax) return null   // 누구의 머리 위로도 넘어간다
       d = 125; T = f.hang * (125 / f.range)
     }
   } else if (f.range >= wall) { d = wall; T = f.hang * (wall / f.range); k = FIELD.wallFactor }
   else { d = f.range; T = f.hang }
-  return { P: xy(ball.sa, d), T, k }
+  return { P: xy(ball.sa, d), T, k, over }
 }
 const airOut = (m: Man, from: [number, number], t: { P: [number, number]; T: number; k: number }): number =>
-  t.k * sigmoid((speedOf(m) * (t.T - reactOf(m)) + FIELD.reach - chase(from, t.P)) / FIELD.sigma)
+  t.k * sigmoid((speedOf(m) * (t.T - reactOf(m)) + FIELD.reach + (m.reach ?? 0) - chase(from, t.P)) / FIELD.sigma)
 
 /** 땅볼 처리: 야수가 공을 가로막는 지점(r)과 그때까지 공이 가는 시간(tBall), 닿을 확률(reach), 1루 아웃 확률(out) */
-export function groundPlay(m: Man, from: [number, number], ball: Ball, batterSpeed: number): { reach: number; r: number; P: [number, number]; tBall: number; out: number } {
+export function groundPlay(m: Man, from: [number, number], ball: Ball, batterSpeed: number, legs: Legs = NO_LEGS): { reach: number; r: number; P: [number, number]; tBall: number; out: number } {
   const vb = Math.max(35, (ball.ev0 ?? ball.ev) * FT_PER_MPH * FIELD.gbSlow), v = speedOf(m), re = reactOf(m) - FIELD.react + FIELD.gbReact
   // 타구 경로 위 r 지점까지 야수의 거리: |F − r·u|² = r² − 2r(F·u) + |F|² (u는 타구 방향 단위 벡터)
   const t = (ball.sa - 45) * RAD, ux = Math.sin(t), uy = Math.cos(t), fu = from[0] * ux + from[1] * uy, f2 = from[0] * from[0] + from[1] * from[1]
   let best = -1e9, bestR = 60, first = -1
   for (let r = 40; r <= 180; r += 5) {
-    const margin = v * (r / vb - re) + FIELD.reach - Math.sqrt(Math.max(0, r * r - 2 * r * fu + f2))
+    const margin = v * (r / vb - re) + FIELD.reach + (m.reach ?? 0) - Math.sqrt(Math.max(0, r * r - 2 * r * fu + f2))
     if (margin > best) { best = margin; bestR = r }
     if (first < 0 && margin >= 0) first = r
   }
   const r = first > 0 ? first : bestR, reach = sigmoid(best / FIELD.gbSigma)
   const P = xy(ball.sa, r), arm = (FIELD.armBase + FIELD.armPer * (m.arm - 50)) * FT_PER_MPH
   const tFielded = r / vb + clamp(FIELD.throwBase - FIELD.throwPer * (m.fielding - 50), 0.35, 0.8) + dist(P, FIRST) / arm
-  const tRunner = FIELD.runner - FIELD.runnerPer * (batterSpeed - 50)
+  const tRunner = FIELD.runner - FIELD.runnerPer * (batterSpeed - 50) + legs.lag + legs.side
   return { reach, r, P, tBall: r / vb, out: reach * sigmoid((tRunner - tFielded) / FIELD.runnerSigma) }
 }
-const groundOut = (m: Man, from: [number, number], ball: Ball, batterSpeed: number): number => groundPlay(m, from, ball, batterSpeed).out
+const groundOut = (m: Man, from: [number, number], ball: Ball, batterSpeed: number, legs?: Legs): number => groundPlay(m, from, ball, batterSpeed, legs).out
+const INFIELDERS = new Set<FieldPosition>(['1B', '2B', 'SS', '3B'])
 
 /** 그 구역을 맡은 야수(들)가 이 타구를 아웃으로 만들 확률. 포수 앞 구역은 계산하지 않는다(null) */
-export function outChance(ball: Ball, zone: Zone, men: Men, batterSpeed: number, wall: number, park?: ParkGeometry): number | null {
+export function outChance(ball: Ball, zone: Zone, men: Men, batterSpeed: number, wall: number, park?: ParkGeometry, legs?: Legs): number | null {
   const AL = alignFor(park)
   if (zone === 'C') return null
   let best = 0
@@ -124,10 +128,14 @@ export function outChance(ball: Ball, zone: Zone, men: Men, batterSpeed: number,
     // 공중 타구는 가장 잘 닿는 야수가 잡는다(내야 뜬공을 외야수가 받는 일도 있다)
     const t = airTarget(ball, f, zone, wall)
     if (!t) return FIELD.floor
-    for (const pos of Object.keys(AL) as Exclude<FieldPosition, 'C'>[]) best = Math.max(best, airOut(men[pos] ?? AVG_MAN, AL[pos], t))
+    for (const pos of Object.keys(AL) as Exclude<FieldPosition, 'C'>[]) {
+      const m = men[pos] ?? AVG_MAN
+      if (t.over !== undefined && t.over > FIELD.overHead + (INFIELDERS.has(pos) ? m.up ?? 0 : 0)) continue   // 머리 위로 넘어간다
+      best = Math.max(best, airOut(m, AL[pos], t))
+    }
   } else {
     // 땅볼은 그 구역을 맡은 야수
-    for (const pos of ZONE_FIELDERS[zone]) { if (pos !== 'C') best = Math.max(best, groundOut(men[pos] ?? AVG_MAN, AL[pos], ball, batterSpeed)) }
+    for (const pos of ZONE_FIELDERS[zone]) { if (pos !== 'C') best = Math.max(best, groundOut(men[pos] ?? AVG_MAN, AL[pos], ball, batterSpeed, legs)) }
   }
   return clamp(best, FIELD.floor, FIELD.cap)
 }
@@ -168,7 +176,7 @@ export const computeFieldK = (): Record<string, number> => Object.fromEntries(Ob
 export const FIELD_K: Record<string, number> = FIELD_K_TABLE
 
 /** 안타 확률(홈런 제외, 장타 여부와 무관): 못 잡을 확률 × 칸 정규화. 포수 앞 구역은 null */
-export function fieldHit(type: BattedBallType, quality: Quality, ball: Ball, zone: Zone, men: Men, batterSpeed: number, wall: number, park?: ParkGeometry): number | null {
-  const o = outChance(ball, zone, men, batterSpeed, wall, park)
+export function fieldHit(type: BattedBallType, quality: Quality, ball: Ball, zone: Zone, men: Men, batterSpeed: number, wall: number, park?: ParkGeometry, legs?: Legs): number | null {
+  const o = outChance(ball, zone, men, batterSpeed, wall, park, legs)
   return o === null ? null : clamp((1 - o) * FIELD_K[`${type}${quality}`] * FIELD.hitScale, 0, FIELD.cap)
 }

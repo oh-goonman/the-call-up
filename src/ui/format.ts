@@ -587,6 +587,7 @@ export function playerInfo(world: World, id: string): { name: string; rows: [str
   const health = st.injury ? `${st.il ? '부상자 명단 · ' : ''}${st.injury.name} (약 ${st.injury.daysLeft}일)` : st.il ? '부상자 명단' : '정상'
   return { name: p.name, rows: [
     ['등번호', shownNumber(world, id) ? `${st.number}번` : '#'], ['포지션', posKo(p.position)], ['나이', `${p.age}세`], ['국적', NATIONALITY_KO[p.nationality]],
+    ['체격', `${p.heightCm}cm · ${p.weightKg}kg`], ['투타', `${p.throws === 'L' ? '좌투' : '우투'}${p.bats === 'L' ? '좌타' : p.bats === 'S' ? '양타' : '우타'}`],
     ['소속', team], ['계약', deal], ['서비스', `${serviceYears(st)}년`], ['최근 성적', record], ['상태', health],
   ] }
 }

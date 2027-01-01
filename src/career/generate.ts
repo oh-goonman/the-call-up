@@ -128,6 +128,13 @@ const BAT_ALLOC_MEAN: Partial<Record<BatRating, number>> = (() => {
 })()
 
 type Body = { heightCm: number; weightKg: number }
+/** 체형이 능력치를 기울이던 때의 타자 평균(파워 +, 주력 −). 리그 평균을 지키려고 모든 타자에게 똑같이 둔다 */
+const BAT_MEAN_TILT = 1.1
+/** AI 선수의 체형: 몸무게는 키를 따라간다(평균 88kg, 표준편차 약 9kg). 난수는 키·몸무게 순서로 하나씩 */
+function randomBody(rng: Rng, isP: boolean): Body {
+  const mean = isP ? 188 : 185, heightCm = clamp(normal(rng, mean, 6), 165, 210)
+  return { heightCm, weightKg: clamp(88 + 0.7 * (heightCm - mean) + 0.88 * (normal(rng, 88, 9) - 88), 65, 130) }
+}
 
 function build(rng: Rng, o: {
   mean: number; mine?: true; position: Position; nationality: Nationality; name: string; age: number; body: Body
@@ -140,9 +147,8 @@ function build(rng: Rng, o: {
   const batKeys: BatRating[] = ['contact', 'power', 'eye', 'speed', 'fielding', 'arm']
   // 1축(타격)과 5축(운동 능력)은 서로 다른 능력치를 만진다
   const batAlloc: Partial<Record<BatRating, number>> = isP ? {} : { ...BATTER_STYLES.s1[o.batStyles.s1].ratings, ...BATTER_STYLES.s5[o.batStyles.s5 ?? 'balanced'].ratings }
-  const bmiTilt = isP ? 0 : clamp(Math.round(o.body.weightKg / (o.body.heightCm / 100) ** 2 - 24), -3, 3)
   const bat = Object.fromEntries(batKeys.map(k => {
-    const tilt = k === 'power' ? bmiTilt : k === 'speed' ? -bmiTilt : 0
+    const tilt = isP ? 0 : k === 'power' ? BAT_MEAN_TILT : k === 'speed' ? -BAT_MEAN_TILT : 0
     return [k, clampRating(r(isP ? 25 : o.mean) + (batAlloc[k] ?? 0) - (isP ? 0 : BAT_ALLOC_MEAN[k] ?? 0) + tilt)]
   })) as Record<BatRating, number>
 
@@ -150,16 +156,14 @@ function build(rng: Rng, o: {
   if (isP) {
     const pitchKeys: PitchRating[] = ['velocity', 'stuff', 'movement', 'control', 'command', 'stamina']
     const alloc = PITCHER_STYLES.s1[o.pitchStyles!.s1].ratings ?? {}
-    const hTilt = clamp(Math.round((o.body.heightCm - 188) / 5), -3, 3)
     // 커맨드는 제구와 약하게 이어진다(상관 약 0.5)
     let controlDev = 0
     pitch = Object.fromEntries(pitchKeys.map(k => {
-      const tilt = k === 'velocity' ? hTilt : k === 'control' ? -hTilt : 0
       let raw = r(o.mean)
       if (k === 'control') controlDev = raw - (o.mean + talent)
       else if (k === 'command') raw += COMMAND_LINK * controlDev
       if (o.mine) raw = clamp(raw, o.mean - MY_RATING_SPREAD, o.mean + MY_RATING_SPREAD) // 내 선수는 평균 근처에서만 바뀐다
-      return [k, clampRating(raw + (alloc[k] ?? 0) - (PITCH_ALLOC_MEAN[k] ?? 0) + tilt)]
+      return [k, clampRating(raw + (alloc[k] ?? 0) - (PITCH_ALLOC_MEAN[k] ?? 0))]
     })) as Record<PitchRating, number>
   }
 
@@ -214,7 +218,7 @@ export function generatePlayer(rng: Rng, opts: { level: Level; position: Positio
     nationality,
     name: randomName(rng, nationality, opts.usedNames),
     age: opts.level === 'MLB' ? Number(pickWeighted(rng, MLB_AGE)) : randInt(rng, ...AGE_RANGE[opts.level]),
-    body: { heightCm: clamp(normal(rng, isP ? 188 : 185, 6), 165, 210), weightKg: clamp(normal(rng, 88, 9), 65, 130) },
+    body: randomBody(rng, isP),
     bats: pickWeighted(rng, { R: 60, L: 32, S: 8 }),
     throws: rightOnly ? 'R' : pickWeighted(rng, { R: isP ? 72 : 75, L: isP ? 28 : 25 }),
     batStyles: randomBatStyles(rng),

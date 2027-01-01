@@ -11,6 +11,7 @@ import { rngFromState } from './rng'
 import { drawBall, type Ball } from './physics/batted'
 import { extraOdds } from './physics/running'
 import { AVG_MAN, ALIGN, fieldHit, type Men } from './physics/field'
+import { batterLegs } from './body'
 import { fenceAt } from '../data/parks-geometry'
 import { canHomer, carryShift, DEFAULT_PARK, driftOf, flightIn, homerOf, landingDist } from './physics/park'
 import type { ParkGeometry } from '../data/parks-geometry'
@@ -23,7 +24,7 @@ export type PaContext = {
   env?: Env   // 리그 환경(레벨·시즌·구장). 없으면 중립
   batterBoost?: number; pitcherBoost?: number   // 큰경기형: 그 선수의 능력치 가산
   fielders?: Partial<Record<FieldPosition, number>>   // 지금 수비 위치별 야수의 수비력. 없으면 defenseFielding(팀 평균)을 쓴다
-  fielderStats?: Partial<Record<FieldPosition, { speed: number; arm: number }>>   // 야수의 주력·어깨(물리 엔진의 수비 판정). 없으면 50
+  fielderStats?: Partial<Record<FieldPosition, { speed: number; arm: number; reach?: number; up?: number; lag?: number }>>   // 야수의 주력·어깨와 체형(물리 엔진의 수비 판정). 없으면 50·평균
   park?: ParkGeometry // 물리 엔진의 홈 구장 윤곽. 없으면 표준형
   freshP?: number; freshB?: number   // 메이저 새 얼굴 정도(0~1): 투수·타자. 없으면 0
 }
@@ -121,7 +122,7 @@ function menOf(ctx: PaContext): Men {
 const FIELD_POS = Object.keys(ALIGN) as Exclude<FieldPosition, 'C'>[]
 function build(ctx: PaContext): Men {
   const men: Men = {}, st = ctx.fielderStats, fl = ctx.fielders
-  for (const pos of FIELD_POS) { const s = st?.[pos]; men[pos] = { speed: s?.speed ?? 50, arm: s?.arm ?? 50, fielding: fl?.[pos] ?? ctx.defenseFielding } }
+  for (const pos of FIELD_POS) { const s = st?.[pos]; men[pos] = { speed: s?.speed ?? 50, arm: s?.arm ?? 50, fielding: fl?.[pos] ?? ctx.defenseFielding, reach: s?.reach, up: s?.up, lag: s?.lag } }
   return men
 }
 /** 같은 타구의 물리 계산(수비·주루)은 한 번만: 경기 결과, 기대 아웃, 기대 결과가 같은 값을 쓴다. 실제 야수와 평균 야수를 따로 담는다 */
@@ -138,15 +139,16 @@ function contactOdds(ctx: PaContext, ms: ReturnType<typeof styleMods>, bbType: B
   let memo = surf ? PHYS_MEMO.get(surf.ball) : undefined
   if (surf && !memo) PHYS_MEMO.set(surf.ball, memo = {})
   const men = () => (avg ? AVG_MEN : menOf(ctx))
-  const phys = !surf ? null : avg ? (memo!.avgP !== undefined ? memo!.avgP : (memo!.avgP = fieldHit(bbType, quality, surf.ball, surf.zone, men(), bat('speed'), wall, ctx.park)))
-    : (memo!.realP !== undefined ? memo!.realP : (memo!.realP = fieldHit(bbType, quality, surf.ball, surf.zone, men(), bat('speed'), wall, ctx.park)))
+  const legs = batterLegs(ctx.batter, ctx.pitcher)
+  const phys = !surf ? null : avg ? (memo!.avgP !== undefined ? memo!.avgP : (memo!.avgP = fieldHit(bbType, quality, surf.ball, surf.zone, men(), bat('speed'), wall, ctx.park, legs)))
+    : (memo!.realP !== undefined ? memo!.realP : (memo!.realP = fieldHit(bbType, quality, surf.ball, surf.zone, men(), bat('speed'), wall, ctx.park, legs)))
   let hit = phys !== null ? phys * (1 + 0.0032 * (bat('contact') - 50)) * mult('hit') * env.hit
     : cell.hit * (zm?.hit ?? 1) * (1 - 0.003 * (defense - 50)) * (1 + 0.0032 * (bat('contact') - 50)) * mult('hit') * env.hit
   if (phys === null && bbType === 'GB' && (quality === 'weak' || quality === 'medium')) hit += (bat('speed') - 50) * 0.002 // 내야 안타
   // 물리 엔진: 장타(2루타·3루타)는 타자가 2루·3루까지 가는지(송구 대 주력)로 정한다. 포수 앞 구역은 옛 방식
   // 장타 계산은 필요할 때만(기대 아웃은 안타 확률만 쓴다)
-  const ext = !surf || !needExt ? null : avg ? (memo!.avgE !== undefined ? memo!.avgE : (memo!.avgE = extraOdds(bbType, quality, surf.ball, surf.zone, men(), bat('speed'), wall, (ctx.park ?? DEFAULT_PARK).wallBounce, ctx.park)))
-    : (memo!.realE !== undefined ? memo!.realE : (memo!.realE = extraOdds(bbType, quality, surf.ball, surf.zone, men(), bat('speed'), wall, (ctx.park ?? DEFAULT_PARK).wallBounce, ctx.park)))
+  const ext = !surf || !needExt ? null : avg ? (memo!.avgE !== undefined ? memo!.avgE : (memo!.avgE = extraOdds(bbType, quality, surf.ball, surf.zone, men(), bat('speed'), wall, (ctx.park ?? DEFAULT_PARK).wallBounce, ctx.park, legs)))
+    : (memo!.realE !== undefined ? memo!.realE : (memo!.realE = extraOdds(bbType, quality, surf.ball, surf.zone, men(), bat('speed'), wall, (ctx.park ?? DEFAULT_PARK).wallBounce, ctx.park, legs)))
   return { hr: cell.hr * longBall * hrMultiplier(ctx.weather) * mult('hr') * env.hr, hit, xbh: Math.min(1, (ext ? ext.xbh : cell.xbh * (zm?.xbh ?? 1)) * env.xbh * mult('xbh')), triple: Math.min(0.5, ext ? ext.triple : cell.triple * (zm?.tri ?? 1)) }
 }
 

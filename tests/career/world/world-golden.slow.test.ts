@@ -26,7 +26,7 @@ async function twoYears(seed: number, patch: Parameters<typeof newWorld>[1]): Pr
 }
 
 // 레벨별 리그 평균·최근 기용·다년 평가로 출전과 계약이 달라지고, 월드에 시즌별 표본이 남는다.
-const GOLDEN = ["1:0:d85d3117","1:1:3b6311c8","2:0:36c27e34","2:1:f5ff8113"]
+const GOLDEN = ["1:0:57dd3e67","1:1:1d8e76f4","2:0:7b83930c","2:1:26893afb"]
 
 test('두 시즌 진행 결과 지키기(리팩토링 안전장치)', async () => {
   const got = [...await twoYears(1, {}), ...await twoYears(2, pitcherInput)]
