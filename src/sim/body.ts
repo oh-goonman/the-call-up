@@ -19,14 +19,19 @@ export const BODY = {
 /** reach 옆으로, up 위로 더 닿는 거리(피트), lag 출발이 늦는 시간(초), scoop 1루에서 송구를 더 받아 내는 몫 */
 export type Body = { reach: number; up: number; lag: number; scoop: number }
 
+/** 팔 길이(cm). 개인차는 id에서 정한다(저장하지 않고, 생성 난수 흐름도 건드리지 않는다) */
+export function armCm(p: Pick<Player, 'id' | 'heightCm'>): number {
+  const h = clamp(p.heightCm ?? BODY.height, BODY.heights[0], BODY.heights[1])
+  const dev = (hashSeed(0, 'arm-length', p.id) % (2 * BODY.armDev + 1) - BODY.armDev) / 1000
+  return h * BODY.arm * (1 + dev)
+}
+
 const MEMO = new WeakMap<object, Body>()   // 타구마다 묻는 값이라 선수당 한 번만 계산한다
 export function bodyOf(p: Pick<Player, 'id' | 'heightCm' | 'weightKg'>): Body {
   let b = MEMO.get(p)
   if (b) return b
   const h = clamp(p.heightCm ?? BODY.height, BODY.heights[0], BODY.heights[1]), w = clamp(p.weightKg ?? BODY.weight, BODY.weights[0], BODY.weights[1])
-  // 팔 길이의 개인차는 id에서 정한다(저장하지 않고, 생성 난수 흐름도 건드리지 않는다)
-  const dev = (hashSeed(0, 'arm-length', p.id) % (2 * BODY.armDev + 1) - BODY.armDev) / 1000
-  const dh = h - BODY.height, da = h * BODY.arm * (1 + dev) - BODY.height * BODY.arm
+  const dh = h - BODY.height, da = armCm(p) - BODY.height * BODY.arm
   MEMO.set(p, b = {
     reach: clamp((da + 0.25 * dh) / 30.48, -BODY.reachMax, BODY.reachMax),
     up: clamp((dh + da) / 30.48, -BODY.upMax, BODY.upMax),

@@ -68,6 +68,8 @@ const PITCH_PARAMS = {
   qualityScale: { weak: 1.1249, medium: 1.068, hard: 0.80, barrel: 0.54 } as Record<Quality, number>,
 }
 const P = PITCH_PARAMS
+/** 칸별 스윙 확률(물리 엔진 실험에서 쓴다) */
+export const SWING_BY_CLASS = P.swing
 
 const sgn = (x: number) => (x > 0 ? 1 : x < 0 ? -1 : 0)
 const toCell = (r: number, c: number) => (r < 0 || r > 4 || c < 0 || c > 4 ? OFF : r * 5 + c)
@@ -111,7 +113,7 @@ export type PitchHooks = {
 type Stopped = { stopped: true; pitches: number }
 
 /** 표시용 구속(mph). 구속 능력치 50이 약 93.5이고 10점에 3mph. 피로·연투 등 그날의 가감이 든 구속을 넣는다. 경기 결과에는 쓰지 않는다 */
-const mphOf = (velocity: number, n = 0): number => Math.round((93.5 + 0.3 * (velocity - 50) + ((n * 7) % 5 - 2) * 0.3) * 10) / 10
+export const mphOf = (velocity: number, n = 0): number => Math.round((93.5 + 0.3 * (velocity - 50) + ((n * 7) % 5 - 2) * 0.3) * 10) / 10
 
 /** 투구 수 배수를 2스트라이크까지 간 타석의 파울로만 옮기므로 그 몫으로 나눠 키운다. 그런 타석은 원래 길어서 늘릴 때와 줄일 때를 따로 맞췄다(측정) */
 const TWO_STRIKE_SHARE = { up: 0.8, down: 0.55 }
