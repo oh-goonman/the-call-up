@@ -243,6 +243,13 @@ export function tierOf(w: World, id: string): Tier {
   return years < 3 ? 'rookie' : years < 6 ? 'mid' : 'veteran'
 }
 
+/** 올해 성적만(과거는 따로 센다). 표본이 모자라면 0 쪽으로 줄이고, 시즌 중의 판단(future 아님)은 최근 경기와 보직을 반영한다 */
+function thisSeason(w: World, id: string, to: Level, lens: Lens | undefined, future: boolean): number {
+  const { n, value } = current(w, id, to, false, lens)
+  const season = value * Math.min(1, n / minSample(w.players[id].position === 'P')) // current()는 지난해를 섞지 않는다
+  return future ? season : withRecent(w, id, season, to) * roleWeight(w, id, to)
+}
+
 /** 평가 항목마다 −1~1. future면 지금 성적에 최근 경기를 섞지 않는다 */
 export function factors(w: World, id: string, as?: Level, lens?: Lens, future = false): Record<Factor, number> {
   const p = w.players[id], pitcher = p.position === 'P', min = minSample(pitcher), tier = tierOf(w, id), to = as ?? levelOf(w, id)
@@ -259,8 +266,8 @@ export function factors(w: World, id: string, as?: Level, lens?: Lens, future = 
   const age = clamp((VALUE.ageMid[tier] - p.age) / VALUE.ageSpan, -1, 1)
   return {
     age: tier === 'rookie' ? Math.max(VALUE.rookieOld, age) : age,
-    now: clamp((future ? perfBonus(w, id, as, lens) : evalBonus(w, id, as, lens)) / 4, -1, 1),
-    past: previous.length ? clamp(weighted(previous, min) / 4, -1, 1) : 0,
+    now: clamp(thisSeason(w, id, to, lens, future) / 4, -1, 1),
+    past: clamp((previous.length ? weighted(previous, min) : w.prev?.[id] ?? 0) / 4, -1, 1), // 원본이 없는 옛 저장은 지난 점수 한 해
     trend: a && b ? clamp((a.value - b.value) / 4, -1, 1) * Math.min(1, a.n / full) * Math.min(1, b.n / full) : 0,
     awards: Math.min(1, awards / VALUE.awards),
     injury: -Math.min(1, hurt / VALUE.hurt),
@@ -349,8 +356,9 @@ export function recentBonus(w: World, id = w.me.playerId): number {
 export function evalBonus(w: World, id = w.me.playerId, to?: Level, lens?: Lens): number {
   return rawEval(w, id, to, lens) * roleWeight(w, id, to) // 중요한 보직일수록 같은 성적을 더 크게 본다
 }
-function rawEval(w: World, id: string, to?: Level, lens?: Lens): number {
-  const season = perfBonus(w, id, to, lens)
+const rawEval = (w: World, id: string, to?: Level, lens?: Lens): number => withRecent(w, id, perfBonus(w, id, to, lens), to)
+/** 시즌 판단에 최근 경기를 섞는다 */
+function withRecent(w: World, id: string, season: number, to?: Level): number {
   if (w.phase !== 'season' || (!w.short?.[id] && id !== w.me.playerId)) return season
   const { n, value } = shortScore(w, id)
   if (!n) return season

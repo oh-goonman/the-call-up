@@ -11,7 +11,7 @@ import { addUsage, applyManagerCall, buildSide, restoreSide, snapshotSide } from
 import { managerOf } from '../../../src/career/staff'
 import { batTalk } from '../../../src/career/talks'
 import { PEN } from '../../../src/career/rules'
-import { clubKey, type GameEntry } from '../../../src/career/world'
+import { clubKey, emptyStat, type GameEntry } from '../../../src/career/world'
 import { newWorld, pitcherInput } from '../../support/career'
 
 test('근거 표식은 결정 방향이 아니라 나에게 유리한지를 따른다', () => {
@@ -31,8 +31,10 @@ test('첫 면담: 종합은 높아도 성적을 더한 평가가 낮으면 둘 �
   w.me.entry = { ...w.me.entry, kind: 'overseas' } as typeof w.me.entry
   rate(me, mean - 2)
   rate(rival, mean - 4)
-  delete w.stats[rival.id]; delete w.history?.[rival.id]
-  ;(w.prev ??= {})[rival.id] = 4
+  delete w.history?.[rival.id]
+  const stat = emptyStat()
+  Object.assign(stat.bat, { pa: 300, ab: 260, h: 110, d: 22, hr: 18, bb: 38, k: 40 })
+  w.stats[rival.id] = stat
   expect(decide(w, 'debut')[1].split('\n').map(line => line[0])).toEqual(['✕', '✕', '✓'])
 })
 

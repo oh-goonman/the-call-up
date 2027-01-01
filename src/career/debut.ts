@@ -15,7 +15,8 @@ import { aimAsChosen, canStretch, chooseGoal, GOAL_NAME, judgeAim, nextGoal, spe
 import { setGoal } from './positions'
 import { rotationOf } from './lineup'
 import { overall } from './overall'
-import { mgrLevel as levelPerfBonus, mgrMerit as merit, mgrEval as evalBonus, mgrFuture as futureBonus, mgrPerf as perfBonus, statAt } from './perf'
+import { mgrLevel as levelPerfBonus, mgrMerit as merit, mgrEval as evalBonus, mgrFuture as futureBonus, mgrPerf as perfBonus, managerView, statAt } from './perf'
+import { careerFacts } from './notice-reason'
 import { actualShare, expectedShare, shareRole } from './level-goals'
 import { activeRole, type Plan, type Role, type RoleState, type Why } from './role'
 import { BACKUP_GAP, MID_REVIEW, POSITION_KO } from './rules'
@@ -77,7 +78,13 @@ function compared(world: World, strength: number, score: number | null, note = '
   const versus = rivals.length ? check(above ? '✓' : '✕', `성적 등을 더한 평가가 ${name}${above ? ' 이상' : '보다 낮음'}`) : check('·', '같은 자리에 경쟁자가 없음')
   // 화면의 종합 순서와 평가 순서가 엇갈리면 그 사실을 함께 말한다
   const higher = rivals.length > 0 && Math.round(overall(p)) > Math.round(avg(overall))
-  return withChecks(first, versus, note || (!above && higher ? check('✓', `종합은 ${name}보다 높음`) : ''))
+  return withChecks(first, versus, note || (!above && higher ? check('✓', `종합은 ${name}보다 높음`) : careerCheck(world)))
+}
+
+/** 평가에 크게 작용한 경력 항목 하나(감독의 눈). 없으면 빈 글 */
+function careerCheck(world: World): string {
+  const fact = careerFacts(world, managerView(world, world.me.playerId))[0]
+  return fact ? check(fact.side === 'up' ? '✓' : '✕', fact.text) : ''
 }
 
 /** 첫 입단은 보여 준 것이 없으니 입단 방식·나이·능력치로만 본다. 전력 핵심은 없다 */

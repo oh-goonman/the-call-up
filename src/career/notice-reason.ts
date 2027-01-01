@@ -11,8 +11,8 @@ import { clubKey, type World } from './world'
 const toneSide = (t: number): Side => (t > 0 ? 'up' : t < 0 ? 'down' : 'both')
 
 /** 평가에서 크게 작용한 경력 항목(perf.ts factors). 뚜렷할 때만 말한다 */
-export function careerFacts(world: World): Fact[] {
-  const id = world.me.playerId, x = factors(world, id, undefined, frontView(world, id)), out: Fact[] = []
+export function careerFacts(world: World, lens = frontView(world, world.me.playerId)): Fact[] {
+  const id = world.me.playerId, x = factors(world, id, undefined, lens), out: Fact[] = []
   const say = (key: string, v: number, least: number, good: string, bad: string) => { if (Math.abs(v) >= least) out.push({ key, text: v > 0 ? good : bad, side: v > 0 ? 'up' : 'down' }) }
   say('trend', x.trend, 0.25, '성적이 오르는 흐름', '성적이 내려가는 흐름')
   say('injury', x.injury, 0.33, '', '최근 부상으로 빠진 기간이 김')
