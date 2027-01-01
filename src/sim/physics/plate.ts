@@ -50,8 +50,8 @@ export function resolvePaPhysics(ctx: PaContext, rng: Rng, log?: PitchRec[], hoo
   const { batterDelta, pitcherDelta } = styleMods({ ...ctx, clutch: false })
   const pitcher = ctx.pitcher, batter = ctx.batter
   const left = batter.bats === 'L' || (batter.bats === 'S' && pitcher.throws !== 'L')
-  const prep = prepareThrow(pitcher, pitcherDelta), cause = pitchCause(pitcher)
-  for (const k of Object.values(prep.types)) { k.bx *= cause.break; k.bz *= cause.break }
+  const prep = prepareThrow(pitcher, pitcherDelta), cause = pitchCause(pitcher, ctx.clutch)
+  for (const k of Object.values(prep.types)) { k.bx *= cause.break; k.bz *= cause.break; k.mph += cause.mph }
   const hitter = prepareHitter(batter, left, batterDelta, batCause(batter, pitcher, ctx.guessTarget, ctx.clutch))
   hitter.timing *= cause.tempo
   const zone = zoneOf(batter.heightCm), league = leagueBall(armSlotOf(pitcher), pitcher.throws)
@@ -80,7 +80,7 @@ export function resolvePaPhysics(ctx: PaContext, rng: Rng, log?: PitchRec[], hoo
     while (ti < kinds.length - 1 && pick >= wt[ti]) { pick -= wt[ti]; ti++ }
     const type = kinds[ti], row = P.types[type].row
     const z = clamp((P.zone0 + cause.zone + P.zoneBehind * b - P.zoneAhead * s) * P.types[type].zone, 0.25, 0.92)
-    const heart = z * clamp(P.heart0 + P.heartBehind * b, 0.1, 0.5), outZ = 1 - z, waste = outZ * clamp(P.waste0 + P.wasteAhead * s, 0.05, 0.6)
+    const heart = z * clamp(P.heart0 + cause.heart + P.heartBehind * b, 0.1, 0.7), outZ = 1 - z, waste = outZ * clamp(P.waste0 + P.wasteAhead * s, 0.05, 0.6)
     const u = rng.next()
     const list = CELLS[u < heart ? 'heart' : u < z ? 'edge' : u < z + (outZ - waste) ? 'ring' : 'waste']
     let target = list.length === 1 ? list[0] : list[Math.floor(rng.next() * list.length)]

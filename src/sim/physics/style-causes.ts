@@ -10,11 +10,11 @@ import type { Player } from '../types'
  * first 초구 스윙 배수, pull 당겨치는 각의 가감(도, −면 밀어친다), twoBat·twoPlace 2스트라이크에서의 배트 속도 가감과 위치 오차 배수
  */
 export type BatCause = { bat: number; see: number; timing: number; place: number; widen: number; pull: number; first: number; twoBat: number; twoPlace: number }
-/** zone 존을 노리는 몫 가감, hide 타자가 구종을 알아보는 몫에서 빼는 값, break 회전 움직임 배수, tempo 타자의 타이밍 오차 배수 */
-export type PitchCause = { zone: number; hide: number; break: number; tempo: number }
+/** zone 존을 노리는 몫 가감, mph 구속 가감, heart 존을 노릴 때 한가운데를 노리는 몫 가감, hide 타자가 구종을 알아보는 몫에서 빼는 값, break 회전 움직임 배수, tempo 타자의 타이밍 오차 배수 */
+export type PitchCause = { zone: number; mph: number; heart: number; hide: number; break: number; tempo: number }
 
 const BAT: BatCause = { bat: 0, see: 1, timing: 1, place: 1, widen: 0, pull: 0, first: 1, twoBat: 0, twoPlace: 1 }
-const PITCH: PitchCause = { zone: 0, hide: 0, break: 1, tempo: 1 }
+const PITCH: PitchCause = { zone: 0, mph: 0, heart: 0, hide: 0, break: 1, tempo: 1 }
 export const STYLE_NONE = { bat: BAT, pitch: PITCH }
 
 export const BAT_CAUSES: Record<string, Partial<BatCause>> = {
@@ -43,7 +43,9 @@ export const CLUTCH_BAT: Record<string, Partial<BatCause>> = {
   clutch: { bat: 1.5, timing: 1.1 },                // 해결사: 큰 스윙
   teamBatting: { bat: -0.5, timing: 0.96 },         // 팀배팅: 짧게 맞힌다(진루타·희생플라이·병살은 game.ts가 맡는다)
   oppo: { bat: -1, timing: 0.9, pull: -8 },         // 밀어치기: 맞히는 데 집중해 반대쪽으로
+  calm: { see: 0.75, timing: 0.93, widen: -2, bat: -0.5 },   // 침착형: 서두르지 않고 골라 친다
 }
+export const CLUTCH_PITCH: Record<string, Partial<PitchCause>> = {}
 /** 노림수: 노린 유형의 투수면 타이밍이 맞고 아니면 어긋난다 */
 const GUESS = { hit: 0.85, miss: 1.08 }
 
@@ -57,11 +59,11 @@ export function batCause(batter: Pick<Player, 'batStyles'>, pitcher: Pick<Player
   if (s.s2 === 'guess' && guessTarget) out.timing *= guessTarget === pitcher.pitchStyles?.s1 ? GUESS.hit : GUESS.miss
   return out
 }
-export function pitchCause(pitcher: Pick<Player, 'pitchStyles'>): PitchCause {
+export function pitchCause(pitcher: Pick<Player, 'pitchStyles'>, clutch = false): PitchCause {
   const s = pitcher.pitchStyles, out = { ...PITCH }
-  for (const c of [s && PITCH_CAUSES[s.s1], s && PITCH_CAUSES[s.s2]]) {
+  for (const c of [s && PITCH_CAUSES[s.s1], s && PITCH_CAUSES[s.s2], s && clutch ? CLUTCH_PITCH[s.s3] : undefined]) {
     if (!c) continue
-    out.zone += c.zone ?? 0; out.hide += c.hide ?? 0; out.break *= c.break ?? 1; out.tempo *= c.tempo ?? 1
+    out.zone += c.zone ?? 0; out.mph += c.mph ?? 0; out.heart += c.heart ?? 0; out.hide += c.hide ?? 0; out.break *= c.break ?? 1; out.tempo *= c.tempo ?? 1
   }
   return out
 }
