@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import { runAdmin } from '../../src/career/admin'
 import { ruleDecisions as D } from '../../src/career/decisions'
-import { exportGame, loadWorld, saveWorld, toJson, useSlot, type KeyValueStore } from '../../src/save'
+import { ADMIN_SLOTS, exportGame, inAdmin, lastSlot, SAVE_KEYS, loadWorld, saveWorld, toJson, useSlot, type KeyValueStore } from '../../src/save'
 import { dropUndo, prepareUndo, readUndo, restoreUndo } from '../../src/ui/admin-undo'
 import { bigStore, type Backend } from '../../src/ui/store'
 import { newWorld } from '../support/career'
@@ -39,6 +39,15 @@ test('칸의 게임이 바뀌었거나 지웠으면 되돌릴 것이 없다', as
   expect(await readUndo(store, newWorld(2))).toBeNull()
   await dropUndo(store, 0)
   expect(await readUndo(store, w)).toBeNull()
+})
+
+test('관리자 게임에 들어갔다 와도 이어하기는 하던 칸이다', async () => {
+  const store = await mem()
+  await store.setItem(SAVE_KEYS[0], 'a'); await store.setItem(SAVE_KEYS[1], 'b')
+  await store.setItem('baseball-career-slot', '1') // 마지막 칸을 따로 적지 않던 때의 저장
+  useSlot(store, ADMIN_SLOTS.hitter)
+  expect(inAdmin(store)).toBe(true)
+  expect(lastSlot(store)).toBe(1)
 })
 
 test('지난 시즌 보관 기록이 있어도 되돌린 뒤 남는다', async () => {

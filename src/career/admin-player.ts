@@ -14,8 +14,12 @@ const PRESETS: Record<PresetKind, MyPlayerInput> = {
   hitter: { ...BASE, name: '시험타자', position: 'SS', batStyles: { s1: 'contact', s2: 'speed', s3: 'calm', s5: 'balanced' }, pitchStyles: null },
   pitcher: { ...BASE, name: '시험투수', position: 'P', batStyles: { s1: 'contact', s2: 'speed', s3: 'calm', s5: 'balanced' }, pitchStyles: { s1: 'power', s2: 'aggressive', s3: 'strikeout', s5: 'fastball' } },
 }
-/** 언제 만들어도 같은 월드. 리그를 미리 돌리지 않고 개막일에 시작한다 */
-export const createPreset = (kind: PresetKind): World => createWorld({ seed: 1, me: PRESETS[kind] })
+/** 언제 만들어도 같은 월드. 리그를 미리 돌리지 않고 개막일에 시작해 감독 면담부터 한다 */
+export function createPreset(kind: PresetKind): World {
+  const world = createWorld({ seed: 1, me: PRESETS[kind] })
+  world.me.review = true
+  return world
+}
 
 export type Edit = {
   ratings: Record<string, number>

@@ -30,7 +30,7 @@ import { renderSettings } from './screens/settings'
 import { renderAdmin } from './screens/admin'
 import { dropUndo, prepareUndo, restoreUndo } from './admin-undo'
 import { ADMIN_EVENTS, runAdmin, runEdit, skipToOffseason } from '../career/admin'
-import { createPreset, type Edit } from '../career/admin-player'
+import { applyEdit, createPreset, type Edit } from '../career/admin-player'
 import { renderStart, startNav } from './screens/start'
 import { sideNav, teamAccent, teamColor, topBar } from './shell'
 import { hideTip, installTips } from './tooltip'
@@ -78,7 +78,7 @@ export function mountApp(root: HTMLElement, store: KeyValueStore): void {
     setUnits(settings.units) // 화면 단위(그리기 전에)
     globalThis.document?.documentElement.style.setProperty('--team', teamColor(['start', 'onboard', 'create'].includes(ui.screen) ? null : world))
     globalThis.document?.documentElement.style.setProperty('--accent', teamAccent(['start', 'onboard', 'create'].includes(ui.screen) ? null : world))
-    if (world?.me.retired && !['start', 'onboard', 'create', 'settings'].includes(ui.screen)) root.append(renderEnd(ctx)) // 끝난 저장은 메뉴 없이 마무리 화면만
+    if (world?.me.retired && !['start', 'onboard', 'create', 'settings', 'admin'].includes(ui.screen)) root.append(renderEnd(ctx)) // 끝난 저장은 메뉴 없이 마무리 화면만
     else if (ui.screen === 'start') root.append(...renderStart(ctx))
     else if (ui.screen === 'onboard') root.append(...renderOnboard(ctx))
     else if (ui.screen === 'create') root.append(...renderCreate(ctx))
@@ -199,7 +199,11 @@ export function mountApp(root: HTMLElement, store: KeyValueStore): void {
       const force = !!ui.adminForce, label = ADMIN_EVENTS.find(e => e.id === id)!.label
       return change(label, force ? `${label} (조건 무시)` : label, () => runAdmin(world!, decide(), id, option, force))
     },
-    adminEdit: edit => change('선수 조절', '선수 조절', () => runEdit(world!, decide(), edit)),
+    adminEdit: async edit => {
+      // 틀린 값은 실행 전에 알린다. 실행 중에 실패하면 저장을 다시 읽으며 고치던 값도 사라진다
+      try { applyEdit(structuredClone(world!), edit) } catch (e) { ui.message = e instanceof Error ? e.message : String(e); return render() }
+      await change('선수 조절', '선수 조절', () => runEdit(world!, decide(), edit))
+    },
     adminSkip: () => change('비시즌으로 건너뛰기', '비시즌으로 건너뛰기', async () => {
       await skipToOffseason(world!, () => new Promise(r => setTimeout(r)))
       return { done: ['비시즌 첫 주에 닿았습니다'], problems: [] }

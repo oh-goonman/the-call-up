@@ -180,6 +180,8 @@ export async function decompress(b64: string): Promise<string> {
 export const currentSlot = (store: KeyValueStore): number => { const n = Number(store.getItem(SLOT_KEY)); return ALL_KEYS[n] ? n : 0 }
 export const inAdmin = (store: KeyValueStore): boolean => currentSlot(store) >= SAVE_KEYS.length
 export function useSlot(store: KeyValueStore, slot: number): void {
+  // 관리자 게임에 들어가기 전의 칸을 적어 둔다(기록이 없는 예전 저장의 이어하기)
+  if (!SAVE_KEYS[slot] && store.getItem(LAST_KEY) === null && !inAdmin(store)) void store.setItem(LAST_KEY, String(currentSlot(store)))
   void store.setItem(SLOT_KEY, String(slot))
   if (SAVE_KEYS[slot]) void store.setItem(LAST_KEY, String(slot))
 }

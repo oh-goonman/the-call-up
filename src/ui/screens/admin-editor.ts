@@ -32,7 +32,7 @@ export function editor(ctx: Ctx, closed: boolean): HTMLElement {
       : group('포지션 숙련도(0~100)', ...FIELD_POSITIONS.map(p => number(posKo(p), d.positions![p], x => { d.positions![p] = x })))),
     ...group('기타',
       number('나이', d.age, x => { d.age = x }), number('서비스 연차', d.service, x => { d.service = x }),
-      number('연봉(만 달러)', d.salaryK / 10, x => { d.salaryK = x * 10 }), number('남은 계약(년)', d.years, x => { d.years = x }),
+      number('연봉(만 달러)', d.salaryK / 10, x => { d.salaryK = x * 10 }), number('남은 메이저 계약(년)', d.years, x => { d.years = x }),
       number('감독 신뢰', d.trust.manager, x => { d.trust.manager = x }), number('코치 신뢰', d.trust.coach, x => { d.trust.coach = x }),
       number('프런트 신뢰', d.trust.front, x => { d.trust.front = x }), number('인기', d.popularity, x => { d.popularity = x })),
     h('div', { className: 'row' },
