@@ -40,6 +40,7 @@ test('정면으로 맞으면 반발×투구 + (1+반발)×배트 속도이고, �
   expect(under.la).toBeGreaterThan(35)
   expect(over.la).toBeLessThan(-10)
   expect(under.pull).toBeLessThan(over.pull)
+  expect(collide(85, 0, 72, 0, 10, 0, 0.2)!.pull).toBeCloseTo(15.8, 0)   // 배트가 10° 돌면 타구는 더 크게 돈다
 })
 
 test('낮은 공은 높은 공보다 낮게 날고, 선구가 좋으면 존 밖 공에 덜 휘두른다', () => {

@@ -81,8 +81,8 @@ export function collide(pitch: number, descend: number, bat: number, attack: num
   const ch = Math.cos(turn * RAD), sh = Math.sin(turn * RAD)
   const vb = [bat * Math.cos(attack * RAD) * sh, bat * Math.cos(attack * RAD) * ch, bat * Math.sin(attack * RAD)]
   const w = [-vb[0], -pitch * Math.cos(descend * RAD) - vb[1], -pitch * Math.sin(descend * RAD) - vb[2]]
-  // 타구면 수직 방향: 상대 속도의 반대 방향(정면)에서 face만큼 위아래로. 배트가 기울어 있어 "위"는 밀어치는 쪽으로 눕는다
-  const speed = Math.hypot(w[0], w[1], w[2]), c = [-w[0] / speed, -w[1] / speed, -w[2] / speed]
+  // 타구면 수직 방향: 정면에서 face만큼 위아래로. 배트가 기울어 있어 "위"는 밀어치는 쪽으로 눕는다
+  const elev = Math.atan2(-w[2], Math.hypot(w[0], w[1])), c = [Math.cos(elev) * sh, Math.cos(elev) * ch, Math.sin(elev)]   // 좌우는 배럴에 수직(turn), 높낮이는 상대 속도
   const ct = Math.cos(SWING.tilt * RAD), st = Math.sin(SWING.tilt * RAD), lean = [-st * ch, st * sh, ct]
   const along = lean[0] * c[0] + lean[1] * c[1] + lean[2] * c[2], up = [0, 1, 2].map(i => lean[i] - along * c[i]), len = Math.hypot(up[0], up[1], up[2])
   const n = [0, 1, 2].map(i => Math.cos(face) * c[i] + (Math.sin(face) * up[i]) / len)

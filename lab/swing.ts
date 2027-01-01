@@ -1,5 +1,7 @@
 import { resolvePaPhysics, type Seen } from '../src/sim/physics/plate'
-import { resolvePaPitches, CELL_CLASS } from '../src/sim/pitch'
+import { resolvePaPitches, CELL_CLASS, type PitchRec } from '../src/sim/pitch'
+import { collide, SWING } from '../src/sim/physics/swing'
+import { PITCH_INFO, PITCH_TYPES, type PitchType } from '../src/sim/repertoire'
 import { BAT_CAUSES } from '../src/sim/physics/style-causes'
 import { BASE_DIST, BATTER_STYLES, PITCHER_STYLES, type StyleEffect } from '../src/sim/styles'
 import { cellOf, zoneOf } from '../src/sim/physics/strike-zone'
@@ -19,14 +21,16 @@ const base = (batter: Player, pitcher: Player, o: Partial<PaContext> = {}): PaCo
   ({ batter, pitcher, defenseFielding: 50, weather: indoor, clutch: false, timesFaced: 2, guessTarget: null, postseason: false, ...o })
 
 type Edit = { bat?: (p: Player) => Player; pit?: (p: Player) => Player; ctx?: Partial<PaContext> }
-type Sum = { pa: number; results: PaResult[]; seen: (Seen & { cls: string })[] }
+type Sum = { pa: number; results: PaResult[]; seen: (Seen & { cls: string; type?: PitchType; outcome?: string })[] }
 function run(n: number, e: Edit = {}, keep = false): Sum {
   const rng = createRng(11), out: Sum = { pa: n, results: [], seen: [] }
   const bats = batters.map(e.bat ?? (p => p)), pits = pitchers.map(e.pit ?? (p => p))
   for (let i = 0; i < n; i++) {
     const batter = bats[(i * 7) % bats.length], zone = zoneOf(batter.heightCm)
-    const r = resolvePaPhysics(base(batter, pits[i % pits.length], e.ctx), rng, undefined, undefined,
+    const log: PitchRec[] = [], from = out.seen.length
+    const r = resolvePaPhysics(base(batter, pits[i % pits.length], e.ctx), rng, keep ? log : undefined, undefined,
       keep ? s => out.seen.push({ ...s, cls: CELL_CLASS[cellOf(s.th.x, s.th.z, zone)] }) : undefined)
+    for (let k = from; k < out.seen.length; k++) { out.seen[k].type = log[k - from]?.type; out.seen[k].outcome = log[k - from]?.res }
     if (!('stopped' in r)) out.results.push(r)
   }
   return out
@@ -42,6 +46,7 @@ const rates = (s: Sum) => {
 }
 const summary = (name: string, s: Sum) => { const r = rates(s); return [name, pct(r.k, r.n), pct(r.bb, r.n), pct(r.hr, r.n), pct(r.d + r.t, r.n), r.avg.toFixed(3), r.babip.toFixed(3), r.woba.toFixed(3)] }
 const HEAD = ['', 'K', 'BB', 'HR', '2·3루타', '타율', 'BABIP', 'wOBA']
+const gbShare = (s: Sum) => { const balls = s.results.filter(r => r.ball); return pct(balls.filter(r => r.bbType === 'GB').length, balls.length) }
 
 export async function runSwing(o: Opts): Promise<void> {
   // 스타일 효과가 없는 비교 기준. 다른 실험에 섞이지 않게 이 실험을 돌릴 때만 등록한다
@@ -60,6 +65,17 @@ export async function runSwing(o: Opts): Promise<void> {
     const r = balls.filter(x => x.bbType === t), inPlay = r.filter(x => x.outcome !== 'HR')
     return [t, pct(r.length, balls.length), ...(['pull', 'center', 'oppo'] as const).map(d => pct(r.filter(x => x.dir === d).length, r.length)), pct(inPlay.filter(x => x.outcome !== 'OUT').length, inPlay.length), pct(r.length - inPlay.length, r.length)]
   })]))
+  // 타이밍이 얼마나 어긋나야 파울 라인을 넘는가(정면 타격, 가운데 당김 기준)
+  let ms = 0
+  while (Math.abs(collide(85, 6, 72, 10, -SWING.spinPerMs * ms, 0, SWING.q)!.pull) < 45) ms += 0.1
+  console.log(`\n정면으로 맞은 공은 타이밍이 ${ms.toFixed(1)}ms 어긋나면 파울 라인을 넘는다`)
+
+  console.log('\n구종별 타구')
+  console.log(table([['구종', '발사각', '땅볼', '헛스윙/스윙', '홈런/페어'], ...PITCH_TYPES.map(t => {
+    const sw = all.seen.filter(x => x.type === t && x.swung), fair = sw.filter(x => x.contact && !x.foul)
+    return [PITCH_INFO[t].nameKo, avg(fair.map(x => x.contact!.la)).toFixed(1), pct(fair.filter(x => x.contact!.la < 8).length, fair.length), pct(sw.filter(x => !x.contact).length, sw.length), pct(fair.filter(x => x.outcome === 'HR').length, fair.length)]
+  })]))
+
   console.log('\n공 높이(존을 셋으로)별 타구')
   console.log(table([['높이', '발사각', '땅볼', '뜬공+팝업', '파울/스윙'], ...(['낮은 공', '가운데', '높은 공'] as const).map((name, i) => {
     const sw = all.seen.filter(x => x.swung && x.zoneD <= 0 && Math.min(2, Math.max(0, Math.floor((x.th.z - 50) / 16.5))) === i)
@@ -78,11 +94,12 @@ export async function runSwing(o: Opts): Promise<void> {
 
   console.log('\n같은 능력치, 다른 조건')
   const dist = (gb: number, fb: number) => (p: Player): Player => ({ ...p, dist: { ...p.dist, GB: gb, FB: fb } })
-  console.log(table([HEAD,
-    summary('타자 키 175', run(n, { bat: p => ({ ...p, heightCm: 175 }) })), summary('타자 키 198', run(n, { bat: p => ({ ...p, heightCm: 198 }) })),
-    summary('땅볼 스윙', run(n, { bat: dist(0.55, 0.18) })), summary('뜬공 스윙', run(n, { bat: dist(0.32, 0.38) })),
-    summary('포심+슬라이더', run(n, { pit: p => ({ ...p, repertoire: { four: 80, slider: 70 } }) })), summary('투심+스플리터', run(n, { pit: p => ({ ...p, repertoire: { two: 80, splitter: 70 } }) })),
-    summary('쿠어스', run(n, { ctx: { park: MLB_PARKS.COL } })), summary('펫코', run(n, { ctx: { park: MLB_PARKS.SD } }))]))
+  const other: [string, Edit][] = [
+    ['타자 키 175', { bat: p => ({ ...p, heightCm: 175 }) }], ['타자 키 198', { bat: p => ({ ...p, heightCm: 198 }) }],
+    ['땅볼 스윙', { bat: dist(0.55, 0.18) }], ['뜬공 스윙', { bat: dist(0.32, 0.38) }],
+    ['포심+슬라이더', { pit: p => ({ ...p, repertoire: { four: 80, slider: 70 } }) }], ['투심+스플리터', { pit: p => ({ ...p, repertoire: { two: 80, splitter: 70 } }) }],
+    ['쿠어스', { ctx: { park: MLB_PARKS.COL } }], ['펫코', { ctx: { park: MLB_PARKS.SD } }]]
+  console.log(table([[...HEAD, '땅볼'], ...other.map(([name, e]) => { const s = run(n, e); return [...summary(name, s), gbShare(s)] })]))
 
   console.log('\n스타일(모두에게 같은 스타일: 능력치 가감·타구 성향·물리 원인. 승부처 스타일은 아직 없음)')
   const apply = (p: Player, x: StyleEffect): Player => {
