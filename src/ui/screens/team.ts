@@ -24,22 +24,22 @@ const sum = (rows: { line: number[] }[], i: number) => rows.reduce((n, r) => n +
 const inningsText = (outs: number) => [Math.floor(outs / 3) || (outs % 3 ? '' : 0), ['', '⅓', '⅔'][outs % 3]].filter(x => x !== '').join(' ')
 
 /** split: 오른쪽 묶음이 시작하는 칸(선을 긋는다) */
-function sheet(head: string[], rows: (string | number | Node)[][], split: number): HTMLElement {
+function sheet(head: string[], rows: (string | number | Node)[][], split: number, className = 'box'): HTMLElement {
   const cells = (tag: 'td' | 'th', row: (string | number | Node)[]) => row.map((c, i) => h(tag, i === split ? { className: 'split' } : {}, c instanceof Node ? c : String(c)))
-  return h('div', { className: 'scroll' }, h('table', { className: 'box' },
+  return h('div', { className: 'scroll' }, h('table', { className },
     h('thead', {}, h('tr', {}, ...cells('th', head))),
     h('tbody', {}, ...rows.map(r => h('tr', {}, ...cells('td', r))))))
 }
 
 function batterSheet(rows: BoxBatter[], innings: number): HTMLElement {
   const count = Math.max(9, innings), stats = ['타수', '득점', '안타', '타점', '홈런', '볼넷', '삼진', '도루', '타율']
-  const inning = (b: BoxBatter, n: number) => b.pa.filter(p => p[0] === n).map(p => p[1]).join('/')
+  const inning = (b: BoxBatter, n: number) => b.pa.filter(p => p[0] === n).map(p => p[1]).join('\n') // 타자 일순한 이닝은 두 줄
   const numbers = Array.from({ length: count }, (_, i) => i + 1)
   return sheet(['타자', ...stats, ...numbers.map(String)], [
     ...rows.map(b => [h('span', { className: 'who' }, h('i', { className: b.sub ? 'sub' : '' }, b.sub ? '↑' : String(b.slot)), nameCell(b.mine, b.name), h('small', {}, b.pos)),
       ...b.line, b.avg, ...numbers.map(n => inning(b, n))]),
     ['합계', ...Array.from({ length: 8 }, (_, i) => sum(rows, i)), '', ...numbers.map(() => '')],
-  ], stats.length + 1)
+  ], stats.length + 1, 'box bat')
 }
 
 const MARK_CLASS = { 승: 'win', 패: 'loss', 세: 'save', 홀: 'hold' } as const
