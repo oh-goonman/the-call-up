@@ -1,5 +1,5 @@
 import { BODY, batterLegs, bodyOf, runOf } from '../../src/sim/body'
-import { AVG_MAN, groundPlay, outChance, ALIGN_XY, type Man } from '../../src/sim/physics/field'
+import { AVG_MAN, groundPlay, outChance, setupTime, ALIGN_XY, type Man } from '../../src/sim/physics/field'
 import { RUN, runTime, stealSafe } from '../../src/sim/physics/running'
 
 const body = (heightCm: number, weightKg: number, id = 'x') => bodyOf({ id, heightCm, weightKg })
@@ -38,6 +38,13 @@ test('무거운 주자는 베이스를 돌 때만 더 늦는다', () => {
   const heavy = runOf({ id: 'x', heightCm: 185, weightKg: 110 })
   expect(runTime(50, 1, 0, 0, heavy.turn)).toBe(runTime(50, 1, 0))
   expect(runTime(50, 3, 0, 0, heavy.turn) - runTime(50, 3, 0)).toBeCloseTo(2 * heavy.turn)
+})
+test('달려온 반대쪽으로 던지거나 몸을 던져 잡으면 송구가 늦어지고, 수비가 좋으면 덜 늦는다', () => {
+  const start: [number, number] = [0, 0], at: [number, number] = [20, 0]
+  expect(setupTime(AVG_MAN, start, at, [40, 0])).toBe(0)
+  expect(setupTime(AVG_MAN, start, at, [0, 0])).toBeGreaterThan(0)
+  expect(setupTime(AVG_MAN, start, at, [40, 0], 1)).toBeGreaterThan(0)
+  expect(setupTime({ ...AVG_MAN, fielding: 70 }, start, at, [0, 0])).toBeLessThan(setupTime({ ...AVG_MAN, fielding: 30 }, start, at, [0, 0]))
 })
 test('왼쪽 타석은 1루에 더 빨리 닿고, 양타는 투수 반대편에 선다', () => {
   const p = { id: 'x', heightCm: 185, weightKg: 88 }

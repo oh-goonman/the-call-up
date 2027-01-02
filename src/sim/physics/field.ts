@@ -28,11 +28,15 @@ export const ALIGN: Record<Exclude<FieldPosition, 'C'>, { sa: number; d: number 
 /** 보정 상수 */
 export const FIELD = {
   v0: 22, vPer: 0.04,              // 야수 속도 ft/s (주력 50 기준, 점당)
-  react: 0.5, reactPer: 0.003,      // 출발이 늦는 시간(초, 수비력 50 기준, 점당 줄어듦)
+  react: 0.5, reactPer: 0.003, reactMax: 0.65,   // 출발이 늦는 시간(초, 수비력 50 기준, 점당 줄어듦)
   reach: 4,                          // 몸을 던지거나 뛰어올라 더 닿는 거리(피트)
   sigma: 6,                          // 도달 여유의 흐릿함(피트)
   gbSlow: 0.75,                      // 땅볼의 평균 속도 / 타구 속도
-  throwBase: 0.9, throwPer: 0.003,  // 글러브에서 손을 떠나는 시간(초, 수비력 50 기준, 점당 줄어듦)
+  throwBase: 0.8, throwPer: 0.003,  // 글러브에서 손을 떠나는 시간(초, 수비력 50 기준, 점당 줄어듦)
+  throwMin: 0.6, throwMax: 1.0,
+  dive: 0.5,                         // 몸을 끝까지 던져 잡았을 때 더 걸리는 시간(초)
+  turn: 0.4, turnRun: 15,            // 달려온 반대쪽으로 던질 때 더 걸리는 시간(초)과, 그 값이 다 걸리는 이동 거리(피트)
+  handsPer: 0.006, handsMin: 0.6, handsMax: 1.4,   // 위 두 시간은 수비력 50에서 점당 줄어든다
   armBase: 70, armPer: 0.4,          // 송구 속도 mph(어깨 50 기준, 점당)
   runner: 4.0, runnerPer: 0.012,    // 타자의 1루 도달 시간(초, 주력 50 기준, 점당 줄어듦)
   runnerSigma: 0.3,                  // 송구 경쟁의 흐릿함(초)
@@ -71,7 +75,18 @@ export function alignFor(park?: ParkGeometry): Record<Exclude<FieldPosition, 'C'
   return a
 }
 export const speedOf = (m: Man) => FIELD.v0 + FIELD.vPer * (m.speed - 50)
-export const reactOf = (m: Man) => clamp(FIELD.react - FIELD.reactPer * (m.fielding - 50), 0.2, 0.5) + (m.lag ?? 0)
+export const reactOf = (m: Man) => clamp(FIELD.react - FIELD.reactPer * (m.fielding - 50), 0.2, FIELD.reactMax) + (m.lag ?? 0)
+
+/**
+ * 공을 잡을 때의 자세와 방향 때문에 송구가 늦어지는 시간(초). start에서 달려 at에서 잡아 to로 던진다.
+ * 달려온 방향이 송구 방향과 같으면 0, 반대면 가장 크다. stretch는 몸을 던진 정도(0 선 채로, 1 끝까지)
+ */
+export function setupTime(m: Man, start: [number, number], at: [number, number], to: [number, number], stretch = 0): number {
+  const mx = at[0] - start[0], my = at[1] - start[1], tx = to[0] - at[0], ty = to[1] - at[1]
+  const run = Math.sqrt(mx * mx + my * my), len = Math.sqrt(tx * tx + ty * ty)
+  const turn = run < 1 || len < 1 ? 0 : FIELD.turn * (1 - (mx * tx + my * ty) / (run * len)) / 2 * Math.min(1, run / FIELD.turnRun)
+  return (FIELD.dive * stretch + turn) * clamp(1 - FIELD.handsPer * (m.fielding - 50), FIELD.handsMin, FIELD.handsMax)
+}
 
 /** 공중 타구를 쫓는 실효 거리: 옆으로는 그대로, 뒤로는 멀리, 앞으로는 가깝게 센다 */
 export function chase(from: [number, number], to: [number, number]): number {
@@ -99,7 +114,7 @@ const airOut = (m: Man, from: [number, number], t: { P: [number, number]; T: num
   t.k * sigmoid((speedOf(m) * (t.T - reactOf(m)) + FIELD.reach + (m.reach ?? 0) - chase(from, t.P)) / FIELD.sigma)
 
 /** 땅볼 처리: 야수가 공을 가로막는 지점(r)과 그때까지 공이 가는 시간(tBall), 닿을 확률(reach), 1루 아웃 확률(out) */
-export function groundPlay(m: Man, from: [number, number], ball: Ball, batterSpeed: number, legs: Legs = NO_LEGS): { reach: number; r: number; P: [number, number]; tBall: number; out: number } {
+export function groundPlay(m: Man, from: [number, number], ball: Ball, batterSpeed: number, legs: Legs = NO_LEGS): { reach: number; r: number; P: [number, number]; tBall: number; out: number; stretch: number } {
   const vb = Math.max(35, (ball.ev0 ?? ball.ev) * FT_PER_MPH * FIELD.gbSlow), v = speedOf(m), re = reactOf(m) - FIELD.react + FIELD.gbReact
   // 타구 경로 위 r 지점까지 야수의 거리: |F − r·u|² = r² − 2r(F·u) + |F|² (u는 타구 방향 단위 벡터)
   const t = (ball.sa - 45) * RAD, ux = Math.sin(t), uy = Math.cos(t), fu = from[0] * ux + from[1] * uy, f2 = from[0] * from[0] + from[1] * from[1]
@@ -111,9 +126,11 @@ export function groundPlay(m: Man, from: [number, number], ball: Ball, batterSpe
   }
   const r = first > 0 ? first : bestR, reach = sigmoid(best / FIELD.gbSigma)
   const P = xy(ball.sa, r), arm = (FIELD.armBase + FIELD.armPer * (m.arm - 50)) * FT_PER_MPH
-  const tFielded = r / vb + clamp(FIELD.throwBase - FIELD.throwPer * (m.fielding - 50), 0.35, 0.8) + dist(P, FIRST) / arm
+  // 선 채로 닿으려면 여유가 reach 이상이어야 한다. 모자란 만큼 몸을 던진다
+  const stretch = clamp((FIELD.reach - best) / FIELD.reach, 0, 1)
+  const tFielded = r / vb + clamp(FIELD.throwBase - FIELD.throwPer * (m.fielding - 50), FIELD.throwMin, FIELD.throwMax) + setupTime(m, from, P, FIRST, stretch) + dist(P, FIRST) / arm
   const tRunner = FIELD.runner - FIELD.runnerPer * (batterSpeed - 50) - BODY.firstRun * (legs.pace ?? 0) + legs.lag + legs.side
-  return { reach, r, P, tBall: r / vb, out: reach * sigmoid((tRunner - tFielded) / FIELD.runnerSigma) }
+  return { reach, r, P, tBall: r / vb, out: reach * sigmoid((tRunner - tFielded) / FIELD.runnerSigma), stretch }
 }
 const groundOut = (m: Man, from: [number, number], ball: Ball, batterSpeed: number, legs?: Legs): number => groundPlay(m, from, ball, batterSpeed, legs).out
 const INFIELDERS = new Set<FieldPosition>(['1B', '2B', 'SS', '3B'])
