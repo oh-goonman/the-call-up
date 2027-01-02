@@ -83,6 +83,7 @@ export async function runSwing(o: Opts): Promise<void> {
   })]))
   console.log('\n전체(존 안 비율 문제로 K·BB는 비틀려 있다)')
   console.log(table([HEAD, summary('전체', all)]))
+  console.log(`몸에 맞는 공 ${pct(rates(all).hbp, rates(all).n)} · 타석당 투구 ${avg(all.results.map(r => r.pitches)).toFixed(2)}`)
 
   console.log('\n능력치 짝 비교(타자 능력치는 높을수록 wOBA가 올라야 하고, 투수 능력치는 내려가야 한다)')
   const bat = (k: BatRating, v: number): Edit => ({ bat: p => ({ ...p, bat: { ...p.bat, [k]: v } }) })

@@ -1,23 +1,23 @@
 /**
  * 새 투타 물리의 타석(3단계). resolvePaPitches와 같은 자리에서 같은 모양으로 돌려준다(6단계에서 바꿔 끼운다).
- * 구종과 목표를 고르는 방식은 지금 pitch.ts와 같다. 플레이스타일의 원인은 style-causes.ts에 있다.
+ * 구종을 고르는 비중은 지금 pitch.ts와 같고, 의도와 조준점은 intent.ts에 있다. 플레이스타일의 원인은 style-causes.ts에 있다.
  */
 import { styleMods, type PaContext, type PaResult } from '../pa'
-import { CELL_CLASS, CELLS, PITCH_PARAMS as P, type PitchHooks, type PitchRec } from '../pitch'
+import { CELL_CLASS, PITCH_PARAMS as P, type PitchHooks, type PitchRec } from '../pitch'
 import { PITCH_INFO, repertoireOf, type PitchType } from '../repertoire'
 import { armSlotOf, type ArmSlot } from '../arm-slot'
 import { batterLegs } from '../body'
-import { clamp } from '../../util'
 import type { Rng } from '../rng'
 import type { Player } from '../types'
 import { ALIGN, AVG_MAN, type Men } from './field'
 import { DEFAULT_PARK } from './park'
 import { prepareThrow, throwPitch, PLATE_Y, type PitcherThrow } from './throw'
-import { aimOf, callStrike, cellOf, UMPIRE, zoneDistance, zoneOf, zoneShift } from './strike-zone'
+import { callStrike, cellOf, targetCell, UMPIRE, zoneDistance, zoneOf, zoneShift } from './strike-zone'
 import { anchorLate, hit, prepareHitter, see, swingChance, SWING } from './swing'
 import { batCause, pitchCause } from './style-causes'
 import { play } from './play'
 import { challenge, type ChallengeRec } from './challenge'
+import { aimFor, COMMAND_SHARE, goalOf, INTENT, pickIntent, pitchesAround } from './intent'
 
 /** 리그 평균 투수(키 188, 능력치 50, 숙련도 70)의 같은 폼·같은 손 공: 타자가 그 구종을 알아봤을 때 떠올리는 궤적 */
 const LEAGUE_MEMO = new Map<string, Record<PitchType, { bx: number; bz: number; t: number }>>()
@@ -78,18 +78,15 @@ export function resolvePaPhysics(ctx: PaContext, rng: Rng, log?: PitchRec[], hoo
     if (hooks?.before?.(b, s, n + 1) === 'stop') return { stopped: true, pitches: n }
     n++
     // 구종과 목표
-    const wt = useByCol[s === 2 ? 2 : b > s ? 1 : 0]
+    const sit = ctx.sit?.(), goal = goalOf(sit)   // 도루로 주자가 바뀌므로 공마다 읽는다
+    const wt = useByCol[s === 2 ? 2 : b > s ? 1 : 0].map((w, i) => w * (goal === 'ground' && SINKERS.has(kinds[i]) ? INTENT.groundSink : goal === 'strikeout' && kinds[i] === 'four' ? INTENT.popFour : 1))
     let pick = rng.next() * wt.reduce((a, x) => a + x, 0), ti = 0
     while (ti < kinds.length - 1 && pick >= wt[ti]) { pick -= wt[ti]; ti++ }
-    const type = kinds[ti], row = P.types[type].row
-    const z = clamp((P.zone0 + cause.zone + P.zoneBehind * b - P.zoneAhead * s) * P.types[type].zone, 0.25, 0.92)
-    const heart = z * clamp(P.heart0 + cause.heart + P.heartBehind * b, 0.1, 0.7), outZ = 1 - z, waste = outZ * clamp(P.waste0 + P.wasteAhead * s, 0.05, 0.6)
-    const u = rng.next()
-    const list = CELLS[u < heart ? 'heart' : u < z ? 'edge' : u < z + (outZ - waste) ? 'ring' : 'waste']
-    let target = list.length === 1 ? list[0] : list[Math.floor(rng.next() * list.length)]
-    if (row && rng.next() < Math.abs(row)) { const r = Math.floor(target / 5) + (row > 0 ? 1 : -1); if (r >= 0 && r <= 4) target = r * 5 + target % 5 }
+    const type = kinds[ti]
+    const intent = pickIntent(b, s, pitchesAround(batter, sit), goal, cause, rng)
+    const aim = aimFor(intent, { type, throws: pitcher.throws, left, zone, goal, cause }, rng), target = targetCell(aim.x, aim.z, zone)
     // 공
-    const aim = aimOf(target, zone), th = throwPitch(prep, type, { x: aim.x, z: aim.z + lift - cause.low }, rng)
+    const th = throwPitch(prep, type, { x: aim.x, z: aim.z + lift - cause.low }, rng, COMMAND_SHARE[aim.intent])
     const cell = cellOf(th.x, th.z, zone), cls = CELL_CLASS[cell], d = zoneDistance(th.x, th.z, zone)
     const actual = prep.types[type]!, lg = league[type], r = SWING.recognized - cause.hide
     const faster = (lg.t - flightTime(prep, actual.mph)) * 1000

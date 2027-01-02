@@ -27,7 +27,7 @@ export const THROW = {
   breakRating: 0.25,                  // 구위·무브먼트 100이면 움직임 +25%(포심 밖은 포심과의 차이)
   breakProf: 0.15,                    // 숙련도 0이면 움직임 −15%(70부터 온전)
   mphSd: 0.8,
-  sd: 19, sdTall: 1.15,               // 능력치 50의 도착 오차 표준편차(cm, 좌우). 높이는 sdTall배. 목표에서 평균 약 28cm(MLB 속구 약 11인치)
+  sd: 16, sdTall: 1.15,               // 능력치 50의 도착 오차 표준편차(cm, 좌우). 높이는 sdTall배. 목표에서 평균 약 24cm(공개 추정 9~13인치)
   sdProf: 0.2,                        // 숙련도 0이면 오차 +20%
   wild: 0.05, wildSd: 2.5,            // 제구 50에서 크게 빠지는 몫(25점 낮을 때마다 2배)과 그때 오차 배수
 }
@@ -59,11 +59,12 @@ export function prepareThrow(pitcher: Player, delta = 0): PitcherThrow {
 /** 공 하나의 비행: t초 뒤 위치 = 릴리스 + v×t + a×t²/2. x·z는 판정 면의 도착점(cm) */
 export type Throw = { mph: number; t: number; v: [number, number, number]; a: [number, number, number]; x: number; z: number }
 
-/** 목표(cm)로 던진다. 오차는 도착점에 더하고, 그 도착점에 닿는 처음 속도를 거꾸로 구한다 */
-export function throwPitch(p: PitcherThrow, type: PitchType, aim: { x: number; z: number }, rng: Rng): Throw {
+/** 목표(cm)로 던진다. 오차는 도착점에 더하고, 그 도착점에 닿는 처음 속도를 거꾸로 구한다.
+ *  commandShare는 오차를 정하는 능력에서 커맨드의 몫(나머지는 제구, intent.ts). 크게 빠지는 공의 빈도는 늘 제구가 정한다 */
+export function throwPitch(p: PitcherThrow, type: PitchType, aim: { x: number; z: number }, rng: Rng, commandShare = 0.5): Throw {
   const k = p.types[type]!
   const mph = Math.round(normal(rng, k.mph, THROW.mphSd) * 10) / 10
-  const skill = 0.6 * p.command + 0.4 * p.control
+  const skill = commandShare * p.command + (1 - commandShare) * p.control
   const wild = rng.next() < clamp(THROW.wild * 2 ** ((50 - p.control) / 25), 0.005, 0.3)
   const sd = THROW.sd * 2 ** ((50 - skill) / 50) * k.spread * (wild ? THROW.wildSd : 1)
   const x = normal(rng, aim.x, sd), z = normal(rng, aim.z, sd * THROW.sdTall)

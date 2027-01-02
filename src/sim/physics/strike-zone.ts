@@ -27,6 +27,11 @@ export function cellOf(x: number, z: number, zone: Zone): number {
   const c = Math.floor(x / stepX + 2.5), r = Math.floor((midZ - z) / stepZ + 2.5)
   return c < 0 || c > 4 || r < 0 || r > 4 ? 25 : r * 5 + c
 }
+/** 조준점의 칸(화면·저장의 '노린 곳'). 5×5 밖을 노려도 가장 가까운 칸으로 본다 */
+export function targetCell(x: number, z: number, zone: Zone): number {
+  const { stepX, stepZ, midZ } = grid(zone)
+  return cellOf(clamp(x, -2.49 * stepX, 2.49 * stepX), clamp(z, midZ - 2.49 * stepZ, midZ + 2.49 * stepZ), zone)
+}
 /** 그 칸의 한가운데(투수가 노리는 지점) */
 export function aimOf(cell: number, zone: Zone): { x: number; z: number } {
   const { stepX, stepZ, midZ } = grid(zone)
