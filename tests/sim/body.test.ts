@@ -1,12 +1,14 @@
-import { BODY, batterLegs, bodyOf } from '../../src/sim/body'
+import { BODY, batterLegs, bodyOf, runOf } from '../../src/sim/body'
 import { AVG_MAN, groundPlay, outChance, ALIGN_XY, type Man } from '../../src/sim/physics/field'
-import { stealSafe } from '../../src/sim/physics/running'
+import { RUN, runTime, stealSafe } from '../../src/sim/physics/running'
 
 const body = (heightCm: number, weightKg: number, id = 'x') => bodyOf({ id, heightCm, weightKg })
 
-test('평균 키·몸무게면 가속은 0이고, 닿는 거리의 차이는 팔 길이 개인차만큼이다', () => {
+test('평균 키·몸무게면 닿는 거리와 달리기의 차이는 팔·다리 길이 개인차만큼이다', () => {
   const b = body(BODY.height, BODY.weight)
   expect(b.lag).toBe(0)
+  expect(Math.abs(b.stride)).toBeLessThan(0.02)
+  expect(Math.abs(b.pace)).toBeLessThan(0.004)
   expect(Math.abs(b.reach)).toBeLessThan(0.09)
 })
 test('키가 크면 더 닿고 무거우면 출발이 늦으며, 끝에서는 상한에 걸린다', () => {
@@ -26,6 +28,12 @@ test('팔 길이는 id로 정해져 같은 선수는 늘 같고 선수마다 다
   expect(body(185, 88, 'a')).toEqual(body(185, 88, 'a'))
   expect(new Set(['a', 'b', 'c', 'd', 'e'].map(id => body(185, 88, id).reach)).size).toBeGreaterThan(1)
 })
+test('긴 다리는 1루까지는 늦고 2루부터는 빠르다', () => {
+  const long = runOf({ id: 'x', heightCm: 200, weightKg: 88 }), time = (n: number, b: { lag: number; pace: number }) => runTime(50, n, RUN.accel + b.lag, b.pace)
+  const none = { lag: 0, pace: 0 }
+  expect(time(1, long)).toBeGreaterThan(time(1, none))
+  expect(time(2, long)).toBeLessThan(time(2, none))
+})
 test('왼쪽 타석은 1루에 더 빨리 닿고, 양타는 투수 반대편에 선다', () => {
   const p = { id: 'x', heightCm: 185, weightKg: 88 }
   expect(batterLegs({ ...p, bats: 'L' }, { throws: 'R' }).side).toBe(BODY.left)
@@ -40,5 +48,8 @@ test('물리 판정에 반영된다: 땅볼 범위, 머리 위 라인드라이�
   const liner = Array.from({ length: 200 }, (_, i) => ({ ev: 100, la: 8 + i * 0.05, sa: 28 }))
     .find(b => outChance(b, 'SS', { SS: tall }, 50, 400)! > outChance(b, 'SS', {}, 50, 400)! + 0.3)
   expect(liner).toBeDefined()
-  expect(stealSafe(0, 50, AVG_MAN, 50, 0.06)).toBeLessThan(stealSafe(0, 50, AVG_MAN, 50))
+  // 다리 길이까지 든 실제 체형으로도 키 큰 야수가 더 닿는다
+  const ss = (h: number) => groundPlay({ ...AVG_MAN, ...body(h, BODY.weight) }, ALIGN_XY.SS, ground, 50).out
+  expect(ss(200)).toBeGreaterThan(ss(170))
+  expect(stealSafe(0, 50, AVG_MAN, 50, { lag: 0.06 })).toBeLessThan(stealSafe(0, 50, AVG_MAN, 50))
 })

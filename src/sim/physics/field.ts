@@ -112,7 +112,7 @@ export function groundPlay(m: Man, from: [number, number], ball: Ball, batterSpe
   const r = first > 0 ? first : bestR, reach = sigmoid(best / FIELD.gbSigma)
   const P = xy(ball.sa, r), arm = (FIELD.armBase + FIELD.armPer * (m.arm - 50)) * FT_PER_MPH
   const tFielded = r / vb + clamp(FIELD.throwBase - FIELD.throwPer * (m.fielding - 50), 0.35, 0.8) + dist(P, FIRST) / arm
-  const tRunner = FIELD.runner - FIELD.runnerPer * (batterSpeed - 50) + legs.lag + legs.side
+  const tRunner = FIELD.runner - FIELD.runnerPer * (batterSpeed - 50) - BODY.firstRun * (legs.pace ?? 0) + legs.lag + legs.side
   return { reach, r, P, tBall: r / vb, out: reach * sigmoid((tRunner - tFielded) / FIELD.runnerSigma) }
 }
 const groundOut = (m: Man, from: [number, number], ball: Ball, batterSpeed: number, legs?: Legs): number => groundPlay(m, from, ball, batterSpeed, legs).out

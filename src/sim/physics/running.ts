@@ -5,7 +5,7 @@
 import { clamp, logit, sigmoid } from '../../util'
 import { HIT_TABLE, LEAGUE } from '../league'
 import { createRng } from '../rng'
-import { NO_LEGS, type Legs } from '../body'
+import { BODY, NO_LEGS, NO_RUN, type Legs, type Run } from '../body'
 import type { BattedBallType, FieldPosition, Quality } from '../types'
 import { KIND_OF, pickDir, pickZone, ZONE_FIELDERS, zoneMods, type Zone } from '../zones'
 import { type ParkGeometry, type WallBounce } from '../../data/parks-geometry'
@@ -36,8 +36,8 @@ export const RUN = {
 
 const HOME: [number, number] = [0, 0], B2 = xy(45, 127.28), B3 = xy(0, 90)
 const runSpeed = (speed: number) => RUN.v0 * (1 + RUN.vPer * (speed - 50))
-/** 주력 speed인 주자가 베이스 n개를 달리는 시간 */
-export const runTime = (speed: number, n: number, accel = RUN.accel): number => accel + (n * RUN.leg) / runSpeed(speed)
+/** 주력 speed인 주자가 베이스 n개를 달리는 시간. pace는 다리 길이로 더해지는 최고 속도 몫 */
+export const runTime = (speed: number, n: number, accel = RUN.accel, pace = 0): number => accel + (n * RUN.leg) / (runSpeed(speed) * (1 + pace))
 /** 야수가 공을 쥔 뒤 to까지 던져 닿는 시간 */
 export function throwTime(from: [number, number], to: [number, number], m: Man): number {
   const d = dist(from, to), v = (FIELD.armBase + FIELD.armPer * (m.arm - 50)) * FT_PER_MPH * (d > RUN.far ? RUN.farFactor : 1)
@@ -77,25 +77,25 @@ const manOf = (men: Men, pos: FieldPosition): Man => men[pos] ?? AVG_MAN
 /** 타자가 2루타 이상이 될 확률과 3루타일 확률(못 잡은 타구, 칸 정규화 전) */
 export function batterExtra(ball: Ball, zone: Zone, men: Men, batterSpeed: number, wall: number, bounce: WallBounce = 'normal', park?: ParkGeometry, legs: Legs = NO_LEGS): { x2: number; x3: number } {
   const r = retrieve(ball, zone, men, wall, bounce, park), m = manOf(men, r.who)
-  const m2 = r.t + throwTime(r.at, B2, m) - runTime(batterSpeed, 2, RUN.accel + legs.lag), m3 = r.t + throwTime(r.at, B3, m) - runTime(batterSpeed, 3, RUN.accel + legs.lag)
+  const m2 = r.t + throwTime(r.at, B2, m) - runTime(batterSpeed, 2, RUN.accel + legs.lag, legs.pace), m3 = r.t + throwTime(r.at, B3, m) - runTime(batterSpeed, 3, RUN.accel + legs.lag, legs.pace)
   return { x2: sigmoid((m2 - RUN.bat2) / RUN.sBat), x3: sigmoid((m3 - RUN.bat3) / RUN.sBat) }
 }
 
 export type Advance = { go: number; out: number; who: FieldPosition }
 /** 앞 주자가 못 잡은 타구에서 더 가는 확률(go)과 송구에 잡힐 확률(out). from 1·2루 주자, to 목표(3루·홈) */
-export function runnerAdvance(ball: Ball, zone: Zone, men: Men, runnerSpeed: number, wall: number, from: 1 | 2, to: 'third' | 'home', bias = 0, bounce: WallBounce = 'normal', park?: ParkGeometry, lag = 0): Advance {
+export function runnerAdvance(ball: Ball, zone: Zone, men: Men, runnerSpeed: number, wall: number, from: 1 | 2, to: 'third' | 'home', bias = 0, bounce: WallBounce = 'normal', park?: ParkGeometry, run: Run = NO_RUN): Advance {
   const r = retrieve(ball, zone, men, wall, bounce, park), m = manOf(men, r.who)
   const nBases = to === 'home' ? 4 - from : 3 - from
   // 주루 성향(bias, 준족형 +·안정형 −)은 판단과 스타트가 좋아지는 것으로 보고 여유(초)에 더한다
-  const margin = r.t + throwTime(r.at, to === 'home' ? HOME : B3, m) - (runTime(runnerSpeed, nBases, RUN.accel + lag) - RUN.lead) + bias * RUN.styleSec
+  const margin = r.t + throwTime(r.at, to === 'home' ? HOME : B3, m) - (runTime(runnerSpeed, nBases, RUN.accel + run.lag, run.pace) - RUN.lead) + bias * RUN.styleSec
   const attempt = sigmoid((margin - RUN.hitAttempt) / RUN.sHitAtt), safe = sigmoid(margin / RUN.sHitSafe)
   return { go: attempt * safe, out: attempt * (1 - safe), who: r.who }
 }
 
 /** 뜬공이 잡힌 뒤 주자가 태그업으로 더 가는(go)·뛰다 송구에 잡히는(out) 확률. 잡은 지점(낙하 지점)에서 목표까지 송구 대 주자 */
-export function tagUp(ball: Ball, catcher: Man, runnerSpeed: number, to: 'third' | 'home', bias = 0, lag = 0): { go: number; out: number } {
+export function tagUp(ball: Ball, catcher: Man, runnerSpeed: number, to: 'third' | 'home', bias = 0, run: Run = NO_RUN): { go: number; out: number } {
   const f = ball.flight0 ?? flightOf(ball.ev0 ?? ball.ev, ball.la, 1, 0), P = xy(ball.sa, f.range)
-  const margin = throwTime(P, to === 'home' ? HOME : B3, catcher) - runTime(runnerSpeed, 1, RUN.tagAccel + lag)
+  const margin = throwTime(P, to === 'home' ? HOME : B3, catcher) - runTime(runnerSpeed, 1, RUN.tagAccel + run.lag, run.pace)
   const go = clamp(sigmoid((margin - RUN.tagAttempt) / RUN.sAtt) * sigmoid(margin / RUN.sSafe) + bias, 0, 0.99)
   // 득점 확률은 그대로 두고, 아슬아슬한 송구를 잘못 읽고 뛰다 잡히는 몫만 더한다(태그업은 여유가 0 근처에 몰려 시도 자체를 흐리면 희생플라이가 줄어든다)
   const out = sigmoid((margin - RUN.tagMisread) / RUN.sTagAtt) * (1 - sigmoid(margin / RUN.sTagSafe))
@@ -141,21 +141,21 @@ const armSpeed = (m: Man) => (FIELD.armBase + FIELD.armPer * (m.arm - 50)) * FT_
 const release = (m: Man) => clamp(RUN.release - FIELD.throwPer * (m.fielding - 50), 0.3, 0.8)
 
 /** 땅볼을 처리한 야수(at)의 병살 확률(정규화 전). 1루 주자가 2루에서 잡히고, 피벗이 1루에서 타자를 잡는다 */
-export function doublePlayRaw(ball: Ball, men: Men, at: Exclude<FieldPosition, 'C'>, batterSpeed: number, runnerSpeed: number, legs: Legs = NO_LEGS, runnerLag = 0): number {
+export function doublePlayRaw(ball: Ball, men: Men, at: Exclude<FieldPosition, 'C'>, batterSpeed: number, runnerSpeed: number, legs: Legs = NO_LEGS, runner: Run = NO_RUN): number {
   const m = manOf(men, at), g = groundPlay(m, ALIGN_XY[at], ball, batterSpeed, legs)
   const pivot = manOf(men, at === 'SS' ? '2B' : 'SS')
   const tAt2 = g.tBall + release(m) + dist(g.P, B2) / armSpeed(m)
-  const force = (runTime(runnerSpeed, 1, RUN.accel + runnerLag) - RUN.lead) - tAt2
+  const force = (runTime(runnerSpeed, 1, RUN.accel + runner.lag, runner.pace) - RUN.lead) - tAt2
   const turn = clamp(GROUND.turn - FIELD.throwPer * (pivot.fielding - 50), 0.3, 0.9)
-  const tBat = GROUND.batter - FIELD.runnerPer * (batterSpeed - 50) + legs.lag + legs.side
+  const tBat = GROUND.batter - FIELD.runnerPer * (batterSpeed - 50) - BODY.firstRun * (legs.pace ?? 0) + legs.lag + legs.side
   const margin = tBat - (tAt2 + turn + dist(B2, xy(90, 90)) / armSpeed(pivot))
   return sigmoid(force / GROUND.sForce) * sigmoid(margin / GROUND.sDp)
 }
 /** 땅볼 아웃 때 3루 주자가 홈으로(from 3), 2루 주자가 3루로(from 2) 가는 확률(정규화 전) */
-export function groundAdvanceRaw(ball: Ball, men: Men, at: Exclude<FieldPosition, 'C'>, runnerSpeed: number, from: 2 | 3, lag = 0): number {
+export function groundAdvanceRaw(ball: Ball, men: Men, at: Exclude<FieldPosition, 'C'>, runnerSpeed: number, from: 2 | 3, run: Run = NO_RUN): number {
   const m = manOf(men, at), g = groundPlay(m, ALIGN_XY[at], ball, 50)
   const to = from === 3 ? HOME : B3, tBall = g.tBall + release(m) + dist(g.P, to) / armSpeed(m)
-  const margin = tBall - (runTime(runnerSpeed, 1, RUN.tagAccel + lag) - RUN.lead)
+  const margin = tBall - (runTime(runnerSpeed, 1, RUN.tagAccel + run.lag, run.pace) - RUN.lead)
   return sigmoid((margin - GROUND.advA) / GROUND.advS)
 }
 
@@ -177,10 +177,10 @@ export function computeGroundK(): { dp: number; adv3: number; adv2: number } {
   return { dp: GROUND.dpMean / (dp / w), adv3: GROUND.advMean / (a3 / w), adv2: GROUND.advMean / (a2 / w) }
 }
 const GROUND_K: { dp: number; adv3: number; adv2: number } = GROUND_K_TABLE
-export const groundDoublePlay = (ball: Ball, men: Men, at: FieldPosition, batterSpeed: number, runnerSpeed: number, legs?: Legs, runnerLag = 0): number | null =>
-  at === 'C' ? null : Math.min(GROUND.cap, doublePlayRaw(ball, men, at, batterSpeed, runnerSpeed, legs, runnerLag) * GROUND_K.dp)
-export const groundAdvance = (ball: Ball, men: Men, at: FieldPosition, runnerSpeed: number, from: 2 | 3, lag = 0): number | null =>
-  at === 'C' ? null : Math.min(GROUND.cap, groundAdvanceRaw(ball, men, at, runnerSpeed, from, lag) * (from === 3 ? GROUND_K.adv3 : GROUND_K.adv2))
+export const groundDoublePlay = (ball: Ball, men: Men, at: FieldPosition, batterSpeed: number, runnerSpeed: number, legs?: Legs, runner?: Run): number | null =>
+  at === 'C' ? null : Math.min(GROUND.cap, doublePlayRaw(ball, men, at, batterSpeed, runnerSpeed, legs, runner) * GROUND_K.dp)
+export const groundAdvance = (ball: Ball, men: Men, at: FieldPosition, runnerSpeed: number, from: 2 | 3, run?: Run): number | null =>
+  at === 'C' ? null : Math.min(GROUND.cap, groundAdvanceRaw(ball, men, at, runnerSpeed, from, run) * (from === 3 ? GROUND_K.adv3 : GROUND_K.adv2))
 export { GROUND_K }
 
 // ── D3: 도루와 견제 ──
@@ -200,14 +200,14 @@ export function batteryTime(toBase: 1 | 2, catcher: Man, pitcherVelocity: number
   return STEAL_P.delivery + flight + exch + (toBase === 1 ? 127.3 : 90) / armSpeed(catcher) + STEAL_P.tag
 }
 /** 주자가 리드에서 다음 베이스까지 가는 시간(초) */
-export const stealRun = (speed: number): number => STEAL_P.jump + STEAL_P.accel + (90 - STEAL_P.lead) / runSpeed(speed)
-const stealMargin = (toBase: 1 | 2, runnerSpeed: number, catcher: Man, velocity: number): number => batteryTime(toBase, catcher, velocity) - stealRun(runnerSpeed)
+export const stealRun = (speed: number, pace = 0): number => STEAL_P.jump + STEAL_P.accel + (90 - STEAL_P.lead) / (runSpeed(speed) * (1 + pace))
+const stealMargin = (toBase: 1 | 2, runnerSpeed: number, catcher: Man, velocity: number, pace = 0): number => batteryTime(toBase, catcher, velocity) - stealRun(runnerSpeed, pace)
 // 평균 배터리·평균 주자에서 성공 확률이 avgSafe가 되도록 베이스마다 기준을 맞춘다
 const STEAL_BIAS: Record<1 | 2, number> = { 1: STEAL_P.sigma * logit(STEAL_P.avgSafe) - stealMargin(1, 50, AVG_MAN, 50), 2: STEAL_P.sigma * logit(STEAL_P.avgSafe) - stealMargin(2, 50, AVG_MAN, 50) }
 /** 도루 성공 확률(from 0 = 1루에서 2루, 1 = 2루에서 3루) */
-export function stealSafe(from: 0 | 1, runnerSpeed: number, catcher: Man, velocity: number, lag = 0): number {
+export function stealSafe(from: 0 | 1, runnerSpeed: number, catcher: Man, velocity: number, run: Run = NO_RUN): number {
   const b = (from + 1) as 1 | 2
-  return clamp(sigmoid((stealMargin(b, runnerSpeed, catcher, velocity) - lag + STEAL_BIAS[b]) / STEAL_P.sigma), 0.3, 0.97)
+  return clamp(sigmoid((stealMargin(b, runnerSpeed, catcher, velocity, run.pace) - run.lag + STEAL_BIAS[b]) / STEAL_P.sigma), 0.3, 0.97)
 }
 /** 도루 시도 확률에 곱하는 배수: 배터리가 느릴수록(여유가 클수록) 더 자주 달린다. 평균 배터리에서 1 */
 export function stealEager(from: 0 | 1, runnerSpeed: number, catcher: Man, velocity: number): number {
