@@ -13,21 +13,22 @@ import { zoneDistance, type Zone } from './strike-zone'
 export const SWING = {
   recognized: 0.8,                 // 예상 궤적에서 이번 구종을 알아본 몫. 나머지는 노리고 있던 속구로 본다
   pop: 0.12, popFree: 2,           // 속구보다 위로 솟아 나오는 공(커브)은 알아보기 쉽다: popFree도를 넘는 1도마다 더 알아보는 몫
-  eyeKnow: 0.05, knowMax: 0.97,    // 선구 100이 더 알아보는 몫과 그 상한
+  eyeKnow: 0.02, knowMax: 0.97,    // 선구 100이 더 알아보는 몫과 그 상한
   anchor: 0.5, anchorSoft: 8,      // 그 구종의 리그 평균보다 빠르면 늦는 몫. 느린 쪽으로는 완만하게 줄어든다(ms)
-  hurryBat: 0.08,                  // 그 구종의 리그 평균보다 1ms 빨리 오는 공에 덜 가속되는 배트 속도(mph). 느리면 더 붙는다
+  hurryBat: 0.03,                  // 그 구종의 리그 평균보다 1ms 빨리 오는 공에 덜 가속되는 배트 속도(mph). 느리면 더 붙는다
   timeRef: 0.42, timePower: 2,     // 공이 빨리 올수록(도착 시간이 짧을수록) 눈·배트의 오차가 커진다
   see: 9,                          // 선구 50의 도착점 어림 오차(cm). 스윙 결정의 흐릿함은 이 오차뿐이다
+  eyeSee: 0.4, eyeChase: 2.8,      // 선구 50점마다 어림 오차·존 밖 스윙이 2의 몇 제곱 배로 바뀌는가
   inZone: 0.78, outZone: 0.125,    // 존 안·밖으로 보일 때의 스윙 몫. 밖으로 보인 공을 참는 것은 선구안에 달렸다
-  batMph: 72, batPower: 0.15, batSd: 4,   // 파워 50의 배트 속도, 점당 증가, 스윙마다의 흔들림(mph)
+  batMph: 72.3, batPower: 0.15, batSd: 4,   // 파워 50의 배트 속도, 점당 증가, 스윙마다의 흔들림(mph)
   timing: 6.5,                     // 컨택 50의 타이밍 오차(ms)
   height: 2, along: 3,             // 컨택 50의 배트 위치 오차(cm): 높이, 길이 방향
-  attack: 10, attackTilt: 20,      // 어택 앵글(도)과 타자의 뜬공−땅볼 성향이 기울이는 폭
+  attack: 10, attackTilt: 8,       // 어택 앵글(도)과 타자의 뜬공−땅볼 성향이 기울이는 폭
   pull: 4, pullTilt: 60,           // 당겨치는 각(도)
   spinPerMs: 2.5, spinPerCm: 0.6, spraySd: 6,   // 타이밍 1ms·몸쪽 1cm마다 배트가 도는 각(도), 남는 흩어짐
   tilt: 30,                        // 배트가 아래로 기운 각(도). 위를 치면 밀리고 아래를 치면 당겨진다
   grip: 5 / 7,                     // 비껴 맞을 때 접선 방향 속도가 남는 몫(구르는 접촉)
-  undercut: 0.7, underTilt: 1.4,   // 공을 띄우려고 배트를 공 중심보다 이만큼(cm) 아래로 넣는다. 뜬공 성향일수록 더 깊이
+  undercut: 0.7, underTilt: 2.2,   // 공을 띄우려고 배트를 공 중심보다 이만큼(cm) 아래로 넣는다. 뜬공 성향일수록 더 깊이
   heightFollow: 0.95,              // 배트가 공 높이를 따라가는 몫. 낮은 공은 위를, 높은 공은 아래를 친다
   adjust: 0.4,                     // 손이 닿는 위치를 옮기고도 남는, 스윗스폿에서 벗어난 몫
   stretch: 26,                     // 몸에서 편한 곳을 이만큼(cm) 벗어나면 배트 위치 오차가 2배(거리의 제곱)
@@ -46,12 +47,12 @@ export function prepareHitter(batter: Player, left: boolean, delta = 0, cause: B
   return {
     left, cause,
     under: SWING.undercut + SWING.underTilt * (d.FB - d.GB + 0.16),
-    chase: scale(b.eye),
+    chase: scale(b.eye) ** SWING.eyeChase,
     know: SWING.recognized + (SWING.eyeKnow * (b.eye + delta - 50)) / 50,
     bat: SWING.batMph + SWING.batPower * (b.power + delta - 50) + cause.bat,
     attack: SWING.attack + SWING.attackTilt * (d.FB - d.GB + 0.16),
     pull: SWING.pull + SWING.pullTilt * (d.pull - 0.4) + cause.pull,
-    see: SWING.see * scale(b.eye) * cause.see,
+    see: SWING.see * scale(b.eye) ** SWING.eyeSee * cause.see,
     timing: SWING.timing * scale(b.contact) * cause.timing,
     place: scale(b.contact) * cause.place,
     sweet: SWING.reachPerCm * (armCm(batter) - BODY.height * BODY.arm),
