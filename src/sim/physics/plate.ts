@@ -89,7 +89,7 @@ export function resolvePaPhysics(ctx: PaContext, rng: Rng, log?: PitchRec[], hoo
     const intent = pickIntent(b, s, pitchesAround(batter, sit), goal, cause, rng)
     const aim = aimFor(intent, { type, throws: pitcher.throws, left, zone, goal, cause }, rng), target = targetCell(aim.x, aim.z, zone)
     // 공
-    const th = throwPitch(prep, type, { x: aim.x, z: aim.z + lift - cause.low }, rng, COMMAND_SHARE[aim.intent])
+    const th = throwPitch(prep, type, { x: aim.x, z: Math.max(Math.min(aim.z, zone.bottom), aim.z - cause.low) + lift }, rng, COMMAND_SHARE[aim.intent])
     const cell = cellOf(th.x, th.z, zone), cls = CELL_CLASS[cell], d = zoneDistance(th.x, th.z, zone)
     const actual = prep.types[type]!, lg = league[type], r = knows(hitter, pop[type], cause.hide)
     const faster = (lg.t - flightTime(prep, actual.mph)) * 1000

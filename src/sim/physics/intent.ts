@@ -59,7 +59,7 @@ export const INTENT = {
   aroundBat: 55, aroundGap: 10,            // 피해 갈 타자의 타격(교타·장타 평균)과 다음 타자와의 차이
   groundLow: 5, groundSink: 1.8,           // 땅볼 노리기: 존 안 목표를 낮추는 cm와 땅볼 구종 비중 배수
   popHigh: 6, popFour: 1.3, popHighWeight: 2,   // 삼진·팝업 노리기: 포심을 높이는 cm, 포심 비중 배수, 높은 승부구 비중 가산
-  zoneLean: 5,                             // 스타일의 zone 1당 존 밖 의도 비중의 변화
+  zoneLean: 8,                             // 스타일의 zone 1당 존 밖·넣는 의도 비중의 변화
 }
 
 export const goalOf = (sit?: Situation): Goal | undefined => (!sit || sit.outs >= 2 ? undefined : sit.on1 ? 'ground' : sit.on3 ? 'strikeout' : undefined)
@@ -71,8 +71,9 @@ export const pitchesAround = (batter: Player, sit?: Situation): boolean =>
 
 export function pickIntent(b: number, s: number, around: boolean, goal: Goal | undefined, cause: Pick<PitchCause, 'zone'>, rng: Rng): Intent {
   if (around && rng.next() < INTENT.around) return 'around'
-  const w = BY_COUNT[`${b}-${s}`], out = clamp(1 - cause.zone * INTENT.zoneLean, 0.5, 1.5)
-  const list = (Object.keys(w) as Intent[]).map(k => [k, w[k]! * (k === 'chase' || k === 'high' || k === 'waste' ? out : 1)] as [Intent, number])
+  const w = BY_COUNT[`${b}-${s}`], lean = cause.zone * INTENT.zoneLean
+  const out = clamp(1 - lean, 0.4, 1.6), inside = clamp(1 + lean, 0.6, 1.4)   // 존을 노리는 성향: 존 밖 의도는 줄고 넣는 의도는 는다
+  const list = (Object.keys(w) as Intent[]).map(k => [k, w[k]! * (k === 'chase' || k === 'high' || k === 'waste' ? out : k === 'corner' ? 1 : inside)] as [Intent, number])
   if (goal === 'strikeout' && b < 3) list.push(['high', INTENT.popHighWeight])
   let pick = rng.next() * list.reduce((a, x) => a + x[1], 0), i = 0
   while (i < list.length - 1 && pick >= list[i][1]) { pick -= list[i][1]; i++ }

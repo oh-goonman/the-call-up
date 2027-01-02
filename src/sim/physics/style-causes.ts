@@ -19,7 +19,7 @@ export const STYLE_NONE = { bat: BAT, pitch: PITCH }
 
 export const BAT_CAUSES: Record<string, Partial<BatCause>> = {
   power: { bat: 1.5, timing: 1.1 },                 // 크게 휘두른다: 빠르지만 타이밍이 어렵다
-  contact: { bat: -1.5, timing: 0.85, place: 0.9 }, // 짧은 스윙
+  contact: { bat: -0.6, timing: 0.85, place: 0.9 }, // 짧은 스윙
   eye: { see: 0.8, widen: -2 },                     // 잘 보고 좁게 고른다
   gap: { place: 0.95 },
   slugEye: { bat: 1, see: 0.85, timing: 1.1, widen: -2 },
@@ -28,15 +28,16 @@ export const BAT_CAUSES: Record<string, Partial<BatCause>> = {
   firstPitch: { first: 1.35 },
   grind: { twoBat: -1.5, twoPlace: 0.85 },          // 2스트라이크에서 짧게 잡고 걷어 낸다
   speed: { bat: -0.5 },
-  onBase: { bat: -1, see: 0.9, widen: -1 },
+  onBase: { bat: -0.4, see: 0.9, widen: -1 },
   freeSwing: { bat: 1, widen: 4 },
 }
 export const PITCH_CAUSES: Record<string, Partial<PitchCause>> = {
   doctorK: { zone: -0.05, break: 1.05 },            // 존 밖으로 꺾어 헛치게 한다
   aggressive: { zone: 0.06 },
-  cat: { zone: -0.05, hide: 0.05 },                 // 배합으로 구종을 감춘다
+  cat: { zone: -0.05, hide: 0.02 },                 // 배합으로 구종을 감춘다
   contact: { zone: 0.05 },
   tempo: { tempo: 1.08 },
+  groundball: { sink: 1.8, low: 3 },                // 낮게, 땅볼 구종으로
 }
 /** 승부처에서만 더하는 원인 */
 export const CLUTCH_BAT: Record<string, Partial<BatCause>> = {
@@ -48,7 +49,7 @@ export const CLUTCH_BAT: Record<string, Partial<BatCause>> = {
 export const CLUTCH_PITCH: Record<string, Partial<PitchCause>> = {
   strikeout: { zone: 0.05, heart: 0.25, mph: 0.3 },   // 정면승부: 존 한가운데로 힘 있게
   doublePlay: { low: 5, zone: 0.04, sink: 2.5 },       // 병살유도: 낮게, 땅볼 구종으로(병살 확률은 game.ts가 맡는다)
-  mind: { tempo: 1.12, hide: 0.06 },                  // 심리전: 템포를 바꿔 타이밍을 흔들고 구종을 감춘다
+  mind: { tempo: 1.07, hide: 0.02 },                  // 심리전: 템포를 바꿔 타이밍을 흔들고 구종을 감춘다
   calculated: { heart: -0.18, low: 3, sink: 1.7 },    // 계산형: 한가운데를 피하고 낮게, 큰 것을 막는 구종으로
 }
 /** 노림수: 노린 유형의 투수면 타이밍이 맞고 아니면 어긋난다 */
