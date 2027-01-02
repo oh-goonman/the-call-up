@@ -11,7 +11,7 @@ import type { BatRating, PitchRating, Player } from '../src/sim/types'
 import { indoor, makeSide } from '../tests/support/sim'
 import { num, table, type Opts } from './stats'
 
-// 새 타격 물리(아직 경기에는 안 쓴다). 존 안 비율이 낮은 문제가 남아 있어 전체 볼넷·삼진 비율은 그만큼 비틀려 있다.
+// 새 타격 물리(아직 경기에는 안 쓴다).
 
 const rng0 = createRng(1)
 const sides = Array.from({ length: 8 }, (_, i) => makeSide(rng0, `t${i}`, { mean: 50 }))
@@ -81,7 +81,7 @@ export async function runSwing(o: Opts): Promise<void> {
     const fair = sw.filter(x => x.contact && !x.foul)
     return [name, avg(fair.map(x => x.contact!.la)).toFixed(1), pct(fair.filter(x => x.contact!.la < 8).length, fair.length), pct(fair.filter(x => x.contact!.la >= 25).length, fair.length), pct(sw.filter(x => x.foul).length, sw.length)]
   })]))
-  console.log('\n전체(존 안 비율 문제로 K·BB는 비틀려 있다)')
+  console.log('\n전체')
   console.log(table([HEAD, summary('전체', all)]))
   console.log(`몸에 맞는 공 ${pct(rates(all).hbp, rates(all).n)} · 타석당 투구 ${avg(all.results.map(r => r.pitches)).toFixed(2)}`)
 

@@ -3,7 +3,7 @@ import { resolvePaPitches, CELL_CLASS, SWING_BY_CLASS, type PitchRec } from '../
 import { PITCH_INFO, PITCH_TYPES } from '../src/sim/repertoire'
 import { createRng, type Rng } from '../src/sim/rng'
 import { BREAK, PLATE_Y, prepareThrow, throwPitch, type PitcherThrow, type Throw } from '../src/sim/physics/throw'
-import { callStrike, cellOf, umpireDay, UMPIRE, zoneDistance, zoneOf, zoneShift, type Zone } from '../src/sim/physics/strike-zone'
+import { BALL_R, callStrike, cellOf, umpireDay, UMPIRE, zoneDistance, zoneOf, zoneShift, type Zone } from '../src/sim/physics/strike-zone'
 import type { Player } from '../src/sim/types'
 import { aimFor, COMMAND_SHARE, goalOf, pickIntent, type Aim, type Goal, type Situation } from '../src/sim/physics/intent'
 import { pitchCause } from '../src/sim/physics/style-causes'
@@ -85,7 +85,7 @@ export async function runPitches(o: Opts): Promise<void> {
   console.log(`모든 공을 한가운데로 노려도 존 안 ${pct(run(list, { center: true }), x => x.d <= 0)}`)
 
   // Savant의 구역: 존 크기에 대한 거리 비(가운데 67% 안, 테두리 133% 안, 유인 200% 안, 그 밖). 경계 정의는 확인하지 못한 값
-  const region = (x: Seen) => { const m = Math.max(Math.abs(x.th.x) / x.zone.halfW, Math.abs(x.th.z - (x.zone.top + x.zone.bottom) / 2) / ((x.zone.top - x.zone.bottom) / 2)); return m <= 0.67 ? 0 : m <= 1.33 ? 1 : m <= 2 ? 2 : 3 }
+  const region = (x: Seen) => { const m = Math.max(Math.abs(x.th.x) / (x.zone.halfW + BALL_R), Math.abs(x.th.z - (x.zone.top + x.zone.bottom) / 2) / ((x.zone.top - x.zone.bottom) / 2 + BALL_R)); return m <= 0.67 ? 0 : m <= 1.33 ? 1 : m <= 2 ? 2 : 3 }
   const center = (x: Seen) => Math.abs(x.th.x) <= x.zone.halfW && x.th.z >= x.zone.bottom && x.th.z <= x.zone.top
   const spread = (name: string, r: Seen[]) => [name, String(r.length), pct(r, x => x.d <= 0), pct(r, center), ...[0, 1, 2, 3].map(k => pct(r, x => region(x) === k))]
   const head = ['', '공 수', '존(걸침 포함)', '존(공 중심)', '가운데', '테두리', '유인', '크게 밖']

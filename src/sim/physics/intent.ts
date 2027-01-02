@@ -19,20 +19,20 @@ export type Situation = { on1: boolean; on2: boolean; on3: boolean; outs: number
 /** 빗나감에서 커맨드가 차지하는 몫(나머지는 제구) */
 export const COMMAND_SHARE: Record<Intent, number> = { get: 0, count: 0.5, corner: 1, chase: 1, high: 1, waste: 1, around: 1 }
 
-/** 볼카운트(볼-스트라이크)마다의 의도 비중. 6은 주로, 2는 가끔 */
+/** 볼카운트(볼-스트라이크)마다의 의도 비중. 클수록 자주 */
 const BY_COUNT: Record<string, Partial<Record<Intent, number>>> = {
-  '0-0': { count: 6, corner: 2 },
+  '0-0': { count: 6, get: 2, corner: 2 },
   '0-1': { corner: 6, count: 2, chase: 2 },
   '0-2': { chase: 6, corner: 2, high: 2, waste: 2 },
-  '1-0': { count: 6, get: 2, corner: 2 },
+  '1-0': { count: 6, get: 4, corner: 2 },
   '1-1': { count: 6, corner: 2, chase: 2 },
   '1-2': { chase: 6, corner: 2, high: 2 },
-  '2-0': { get: 6, count: 2 },
-  '2-1': { count: 6, get: 2, corner: 2 },
+  '2-0': { get: 8, count: 2 },
+  '2-1': { count: 6, get: 4, corner: 2 },
   '2-2': { corner: 6, chase: 6, count: 2, high: 2 },
   '3-0': { get: 6 },
-  '3-1': { get: 6, count: 2 },
-  '3-2': { count: 6, get: 2, corner: 2, chase: 2 },
+  '3-1': { get: 8, count: 2 },
+  '3-2': { count: 6, get: 5, corner: 1, chase: 1 },
 }
 
 /** 구종마다 존 안에서 잘 통하는 높이(0 아래 테두리, 1 위 테두리)와 좌우(1 팔 쪽, −1 글러브 쪽, 0 아무 쪽) */
@@ -51,7 +51,7 @@ const CHASE: Record<PitchType, { u: number; out: number; side: 1 | -1 | 0; from:
 const FASTBALLS = new Set<PitchType>(['four', 'two', 'cutter'])
 
 export const INTENT = {
-  get: 0.3, count: 0.5, corner: 0.9,      // 존 안 의도의 좌우(존 반너비의 배수)
+  get: 0.3, count: 0.45, corner: 1.1,     // 의도의 좌우(존 반너비의 배수). 모서리는 공이 걸치는 테두리(약 1.17) 바로 안
   getHeight: 0.4,                          // 넣는 공은 구종의 높이 차이를 이만큼만 남긴다
   high: 3,                                 // 높은 승부구: 위 테두리에서 cm
   wasteSide: 20, wasteLow: 15, wasteHigh: 18,
@@ -65,9 +65,9 @@ export const INTENT = {
 export const goalOf = (sit?: Situation): Goal | undefined => (!sit || sit.outs >= 2 ? undefined : sit.on1 ? 'ground' : sit.on3 ? 'strikeout' : undefined)
 
 const batting = (p: Player) => (p.bat.contact + p.bat.power) / 2
-/** 1루가 비었고 타자가 다음 타자보다 훨씬 세면 피해 간다 */
+/** 1루가 비고 득점권에 주자가 있는데 타자가 다음 타자보다 훨씬 세면 피해 간다 */
 export const pitchesAround = (batter: Player, sit?: Situation): boolean =>
-  !!sit?.next && !sit.on1 && batting(batter) >= INTENT.aroundBat && batting(batter) - batting(sit.next) >= INTENT.aroundGap
+  !!sit?.next && !sit.on1 && (sit.on2 || sit.on3) && batting(batter) >= INTENT.aroundBat && batting(batter) - batting(sit.next) >= INTENT.aroundGap
 
 export function pickIntent(b: number, s: number, around: boolean, goal: Goal | undefined, cause: Pick<PitchCause, 'zone'>, rng: Rng): Intent {
   if (around && rng.next() < INTENT.around) return 'around'
@@ -99,7 +99,8 @@ export function aimFor(intent: Intent, c: AimContext, rng: Rng): Aim {
     const k = CHASE[c.type]
     return aim(side(k.side) * (k.u * halfW + k.out), (k.from === 'top' ? top : bottom) + k.dz)
   }
-  const v = what === 'get' ? 0.5 + INTENT.getHeight * (spot.v - 0.5) : what === 'count' ? clamp(spot.v, 0.2, 0.8) : spot.v
+  // 모서리는 높이도 구종이 통하는 쪽의 위아래 테두리를 찌른다
+  const v = what === 'get' ? 0.5 + INTENT.getHeight * (spot.v - 0.5) : what === 'count' ? clamp(spot.v, 0.25, 0.75) : spot.v < 0.5 ? 0 : spot.v > 0.5 ? 1 : 0.5
   const move = c.goal === 'ground' ? -INTENT.groundLow : c.goal === 'strikeout' && c.type === 'four' ? INTENT.popHigh : 0
-  return aim(side(spot.side) * INTENT[what] * clamp(1 - c.cause.heart, 0.5, 1.2) * halfW, bottom + v * h + move)
+  return aim(side(spot.side) * INTENT[what] * clamp(1 - c.cause.heart, what === 'corner' ? 0.85 : 0.5, 1.1) * halfW, bottom + v * h + move)
 }
