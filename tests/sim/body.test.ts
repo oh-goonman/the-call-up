@@ -34,6 +34,11 @@ test('긴 다리는 1루까지는 늦고 2루부터는 빠르다', () => {
   expect(time(1, long)).toBeGreaterThan(time(1, none))
   expect(time(2, long)).toBeLessThan(time(2, none))
 })
+test('무거운 주자는 베이스를 돌 때만 더 늦는다', () => {
+  const heavy = runOf({ id: 'x', heightCm: 185, weightKg: 110 })
+  expect(runTime(50, 1, 0, 0, heavy.turn)).toBe(runTime(50, 1, 0))
+  expect(runTime(50, 3, 0, 0, heavy.turn) - runTime(50, 3, 0)).toBeCloseTo(2 * heavy.turn)
+})
 test('왼쪽 타석은 1루에 더 빨리 닿고, 양타는 투수 반대편에 선다', () => {
   const p = { id: 'x', heightCm: 185, weightKg: 88 }
   expect(batterLegs({ ...p, bats: 'L' }, { throws: 'R' }).side).toBe(BODY.left)

@@ -36,8 +36,9 @@ export const RUN = {
 
 const HOME: [number, number] = [0, 0], B2 = xy(45, 127.28), B3 = xy(0, 90)
 const runSpeed = (speed: number) => RUN.v0 * (1 + RUN.vPer * (speed - 50))
-/** 주력 speed인 주자가 베이스 n개를 달리는 시간. pace는 다리 길이로 더해지는 최고 속도 몫 */
-export const runTime = (speed: number, n: number, accel = RUN.accel, pace = 0): number => accel + (n * RUN.leg) / (runSpeed(speed) * (1 + pace))
+/** 주력 speed인 주자가 베이스 n개를 달리는 시간. pace는 다리 길이로 더해지는 최고 속도 몫,
+ *  turn은 베이스를 돌 때(n−1번) 평균 몸과 견줘 더 걸리는 시간(평균의 도는 몫은 RUN.leg에 들어 있다) */
+export const runTime = (speed: number, n: number, accel = RUN.accel, pace = 0, turn = 0): number => accel + (n * RUN.leg) / (runSpeed(speed) * (1 + pace)) + (n - 1) * turn
 /** 야수가 공을 쥔 뒤 to까지 던져 닿는 시간 */
 export function throwTime(from: [number, number], to: [number, number], m: Man): number {
   const d = dist(from, to), v = (FIELD.armBase + FIELD.armPer * (m.arm - 50)) * FT_PER_MPH * (d > RUN.far ? RUN.farFactor : 1)
@@ -77,7 +78,7 @@ const manOf = (men: Men, pos: FieldPosition): Man => men[pos] ?? AVG_MAN
 /** 타자가 2루타 이상이 될 확률과 3루타일 확률(못 잡은 타구, 칸 정규화 전) */
 export function batterExtra(ball: Ball, zone: Zone, men: Men, batterSpeed: number, wall: number, bounce: WallBounce = 'normal', park?: ParkGeometry, legs: Legs = NO_LEGS): { x2: number; x3: number } {
   const r = retrieve(ball, zone, men, wall, bounce, park), m = manOf(men, r.who)
-  const m2 = r.t + throwTime(r.at, B2, m) - runTime(batterSpeed, 2, RUN.accel + legs.lag, legs.pace), m3 = r.t + throwTime(r.at, B3, m) - runTime(batterSpeed, 3, RUN.accel + legs.lag, legs.pace)
+  const m2 = r.t + throwTime(r.at, B2, m) - runTime(batterSpeed, 2, RUN.accel + legs.lag, legs.pace, legs.turn), m3 = r.t + throwTime(r.at, B3, m) - runTime(batterSpeed, 3, RUN.accel + legs.lag, legs.pace, legs.turn)
   return { x2: sigmoid((m2 - RUN.bat2) / RUN.sBat), x3: sigmoid((m3 - RUN.bat3) / RUN.sBat) }
 }
 
@@ -87,7 +88,7 @@ export function runnerAdvance(ball: Ball, zone: Zone, men: Men, runnerSpeed: num
   const r = retrieve(ball, zone, men, wall, bounce, park), m = manOf(men, r.who)
   const nBases = to === 'home' ? 4 - from : 3 - from
   // 주루 성향(bias, 준족형 +·안정형 −)은 판단과 스타트가 좋아지는 것으로 보고 여유(초)에 더한다
-  const margin = r.t + throwTime(r.at, to === 'home' ? HOME : B3, m) - (runTime(runnerSpeed, nBases, RUN.accel + run.lag, run.pace) - RUN.lead) + bias * RUN.styleSec
+  const margin = r.t + throwTime(r.at, to === 'home' ? HOME : B3, m) - (runTime(runnerSpeed, nBases, RUN.accel + run.lag, run.pace, run.turn) - RUN.lead) + bias * RUN.styleSec
   const attempt = sigmoid((margin - RUN.hitAttempt) / RUN.sHitAtt), safe = sigmoid(margin / RUN.sHitSafe)
   return { go: attempt * safe, out: attempt * (1 - safe), who: r.who }
 }

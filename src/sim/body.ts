@@ -12,6 +12,7 @@ export const BODY = {
   arm: 0.44, armDev: 30,                     // 팔 길이 = 키 × arm, 선수마다 ±armDev/1000
   leg: 0.47, legDev: 30, legMax: 8,          // 다리 길이 = 키 × leg ± legDev/1000. 평균과의 차이는 ±legMax cm까지 본다
   pace: 0.0012, stride: 0.0063,              // 다리 1cm마다 빨라지는 최고 속도 몫과 늦어지는 출발(초). 1베이스는 손해, 2베이스부터 이득
+  turn: 0.0015, turnMax: 0.04,               // 몸무게 1kg마다 베이스를 한 번 돌 때 늦어지는 시간(초)
   firstRun: 3.5,                             // 1루까지 달리는 시간(초, 최고 속도 몫이 걸리는 구간)
   reachMax: 0.5, upMax: 0.8,                 // 옆·위로 더 닿는 거리(피트)의 상한
   lag: 0.002, lagMin: -0.04, lagMax: 0.06,   // 몸무게 1kg마다 늦어지는 출발(초)
@@ -19,8 +20,8 @@ export const BODY = {
   left: -0.062, right: 0.038,                // 타석에서 1루까지(초). 왼쪽 타석 타석 몫(약 38%)으로 평균 0
 }
 
-/** 달리기 조건: lag 출발이 늦는 시간(초), pace 최고 속도에 더하는 몫 */
-export type Run = { lag: number; pace?: number }
+/** 달리기 조건: lag 출발이 늦는 시간(초), pace 최고 속도에 더하는 몫, turn 베이스를 한 번 돌 때 늦어지는 시간(초) */
+export type Run = { lag: number; pace?: number; turn?: number }
 export const NO_RUN: Run = { lag: 0 }
 /** reach 옆으로, up 위로 더 닿는 거리(피트), lag 몸무게로 출발이 늦는 시간(초), scoop 1루에서 송구를 더 받아 내는 몫.
  *  stride·pace는 다리 길이의 출발·최고 속도 몫으로 주루(runOf)에만 쓴다 */
@@ -55,7 +56,8 @@ export function bodyOf(p: Pick<Player, 'id' | 'heightCm' | 'weightKg'>): Body {
 /** 주자의 달리기 조건: 몸무게와 다리 길이 */
 export function runOf(p: Pick<Player, 'id' | 'heightCm' | 'weightKg'>): Required<Run> {
   const b = bodyOf(p)
-  return { lag: b.lag + b.stride, pace: b.pace }
+  const w = clamp(p.weightKg ?? BODY.weight, BODY.weights[0], BODY.weights[1])
+  return { lag: b.lag + b.stride, pace: b.pace, turn: clamp((w - BODY.weight) * BODY.turn, -BODY.turnMax, BODY.turnMax) }
 }
 
 /** 타자의 달리기 조건: lag·pace 모든 베이스, side 1루까지만(타석 방향) */
