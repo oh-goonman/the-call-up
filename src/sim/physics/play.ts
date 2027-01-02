@@ -12,6 +12,7 @@ import type { Ball } from './batted'
 import { AVG_MAN, groundPlay, outChance, type Men } from './field'
 import { batterExtra } from './running'
 import { driftOf, flightIn, homerOf, landingDist } from './park'
+import type { Flight } from './flight'
 
 export type Play = { outcome: '1B' | '2B' | '3B' | 'HR' | 'OUT'; bbType: BattedBallType; quality: Quality; zone: Zone; ball: Ball }
 
@@ -21,13 +22,17 @@ const INFIELD: [number, Zone][] = [[6, 'L3'], [19, '3B'], [29, 'G36'], [39, 'SS'
 const OUTFIELD: [number, Zone][] = [[11, 'LFL'], [28, 'LF'], [40, 'LC'], [50, 'CF'], [62, 'RC'], [79, 'RF'], [91, 'RFL']]
 const zoneAt = (list: [number, Zone][], sa: number): Zone => (list.find(([hi]) => sa < hi) ?? list[list.length - 1])[1]
 
+/** 비행 표는 순수한 역회전이라 실제보다 더 뻗는다. spin은 늘, side는 가운데에서 벗어난 만큼(옆회전) 덜 뻗는 타구 속도 몫 */
+export const CARRY = { spin: 0.02, side: 0.06 }
+const fly = (b: Ball, w: Weather, park: ParkGeometry): Flight => flightIn({ ...b, ev: b.ev * (1 - CARRY.spin - (CARRY.side * Math.abs(b.sa - 45)) / 45) }, w, park)
+
 /** 파울이면 null */
 export function play(ev: number, la: number, sa: number, weather: Weather, park: ParkGeometry, men: Men, speed: number, legs: Legs, rng: Rng): Play | null {
   // 거의 곧장 뒤로 뜨거나 발 앞에 박히는 공은 파울이다
   if (la >= 75 || la <= -50) return null
   const ball: Ball = { ev: Math.round(ev * 10) / 10, la: Math.round(la * 10) / 10, sa }
-  let f = la >= 8 ? flightIn(ball, weather, park) : null
-  if (f) { const d = driftOf(weather, ball.sa, f); if (Math.abs(d.ft) >= 0.5) { ball.sa = d.sa; ball.drift = Math.round(d.ft); f = flightIn(ball, weather, park) } }
+  let f = la >= 8 ? fly(ball, weather, park) : null
+  if (f) { const d = driftOf(weather, ball.sa, f); if (Math.abs(d.ft) >= 0.5) { ball.sa = d.sa; ball.drift = Math.round(d.ft); f = fly(ball, weather, park) } }
   if (ball.sa < 0 || ball.sa > 90) return null
   ball.sa = Math.round(ball.sa * 10) / 10
   ball.ev0 = ball.ev

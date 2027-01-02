@@ -19,32 +19,33 @@ export const SWING = {
   timeRef: 0.42, timePower: 2,     // 공이 빨리 올수록(도착 시간이 짧을수록) 눈·배트의 오차가 커진다
   see: 9,                          // 선구 50의 도착점 어림 오차(cm). 스윙 결정의 흐릿함은 이 오차뿐이다
   inZone: 0.78, outZone: 0.125,    // 존 안·밖으로 보일 때의 스윙 몫. 밖으로 보인 공을 참는 것은 선구안에 달렸다
-  batMph: 72, batPower: 0.15, batSd: 3,   // 파워 50의 배트 속도, 점당 증가, 스윙마다의 흔들림(mph)
+  batMph: 72, batPower: 0.15, batSd: 4,   // 파워 50의 배트 속도, 점당 증가, 스윙마다의 흔들림(mph)
   timing: 6.5,                     // 컨택 50의 타이밍 오차(ms)
   height: 2, along: 3,             // 컨택 50의 배트 위치 오차(cm): 높이, 길이 방향
-  attack: 10, attackTilt: 40,      // 어택 앵글(도)과 타자의 뜬공−땅볼 성향이 기울이는 폭
+  attack: 10, attackTilt: 20,      // 어택 앵글(도)과 타자의 뜬공−땅볼 성향이 기울이는 폭
   pull: 4, pullTilt: 60,           // 당겨치는 각(도)
   spinPerMs: 2.5, spinPerCm: 0.6, spraySd: 6,   // 타이밍 1ms·몸쪽 1cm마다 배트가 도는 각(도), 남는 흩어짐
   tilt: 30,                        // 배트가 아래로 기운 각(도). 위를 치면 밀리고 아래를 치면 당겨진다
   grip: 5 / 7,                     // 비껴 맞을 때 접선 방향 속도가 남는 몫(구르는 접촉)
-  undercut: 0.7,                   // 공을 띄우려고 배트를 공 중심보다 이만큼(cm) 아래로 넣는다(평균 발사각 약 12°)
+  undercut: 0.7, underTilt: 1.4,   // 공을 띄우려고 배트를 공 중심보다 이만큼(cm) 아래로 넣는다. 뜬공 성향일수록 더 깊이
   heightFollow: 0.95,              // 배트가 공 높이를 따라가는 몫. 낮은 공은 위를, 높은 공은 아래를 친다
   adjust: 0.4,                     // 손이 닿는 위치를 옮기고도 남는, 스윗스폿에서 벗어난 몫
   stretch: 26,                     // 몸에서 편한 곳을 이만큼(cm) 벗어나면 배트 위치 오차가 2배(거리의 제곱)
   rise: 0.6,                       // 앞에서 맞을수록 배트가 더 올라가는 각: 1ms 이를 때마다(도)
   lateBat: 0.4,                    // 1ms 늦을 때마다 덜 가속된 배트 속도(mph)
   radius: 6.96,                    // 배트와 공의 반지름 합(cm)
-  q: 0.2, sweet: 22,               // 반발 계수(스윗스폿)와 거기서 벗어난 거리에 따른 감소 폭(cm)
+  q: 0.2, sweet: 16,               // 반발 계수(스윗스폿)와 거기서 벗어난 거리에 따른 감소 폭(cm)
   reachPerCm: 0.8,                 // 팔이 1cm 길면 스윗스폿이 바깥으로 가는 거리(cm)
 }
 
-export type Hitter = { left: boolean; chase: number; know: number; bat: number; attack: number; pull: number; see: number; timing: number; place: number; sweet: number; cause: BatCause }
+export type Hitter = { left: boolean; under: number; chase: number; know: number; bat: number; attack: number; pull: number; see: number; timing: number; place: number; sweet: number; cause: BatCause }
 
 export function prepareHitter(batter: Player, left: boolean, delta = 0, cause: BatCause = STYLE_NONE.bat): Hitter {
   const b = batter.bat, d = batter.dist
   const scale = (rating: number) => 2 ** ((50 - (rating + delta)) / 50)
   return {
     left, cause,
+    under: SWING.undercut + SWING.underTilt * (d.FB - d.GB + 0.16),
     chase: scale(b.eye),
     know: SWING.recognized + (SWING.eyeKnow * (b.eye + delta - 50)) / 50,
     bat: SWING.batMph + SWING.batPower * (b.power + delta - 50) + cause.bat,
@@ -111,7 +112,7 @@ export function hit(h: Hitter, s: Seen, th: Throw, zone: Zone, twoStrikes: boole
   // 배트는 어림한 높이에 놓는다. 늦거나 이르면 만나는 깊이가 달라져 배트 궤도와 공 궤도의 기울기 차이만큼 더 어긋난다
   const depth = (speed * 0.44704 * late) / 10   // cm
   const attack = h.attack - SWING.rise * late, mid = (zone.top + zone.bottom) / 2
-  const dz = SWING.undercut + th.z - normal(rng, mid + SWING.heightFollow * (s.z - mid), SWING.height * place * rush * far) + depth * (Math.tan(h.attack * RAD) - Math.tan(descend * RAD))
+  const dz = h.under + th.z - normal(rng, mid + SWING.heightFollow * (s.z - mid), SWING.height * place * rush * far) + depth * (Math.tan(h.attack * RAD) - Math.tan(descend * RAD))
   // 배트 길이 방향: 어림한 좌우 위치를 쫓되 스윗스폿이 편한 곳(팔 길이)에서 벗어난 거리가 타구를 죽인다
   const along = SWING.adjust * (out * th.x - h.sweet) + normal(rng, out * (th.x - s.x), SWING.along * place * far)
   if (Math.abs(dz) >= SWING.radius || Math.abs(late) > 30 || Math.abs(along) > 38) return null
