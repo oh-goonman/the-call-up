@@ -2,6 +2,7 @@
 import { armTask, runArmSlot, type ArmTask } from './armslot'
 import { runBench } from './bench'
 import { runDays } from './days'
+import { runLevels } from './levels'
 import { fuzzTask, runFuzz, type FuzzTask } from './fuzz'
 import { careersTask, runCareers, type CareersTask } from './careers'
 import { batRatingsTask, runBatRatings, type BatRatingsTask } from './bat-ratings'
@@ -58,6 +59,7 @@ async function runCheck(o: Opts, pool: Pool): Promise<void> {
 const EXPERIMENTS: Record<string, { desc: string; run(o: Opts, pool: Pool): Promise<void> }> = {
   styles: { desc: '스타일 균형(짝 비교·조기 종료). --only bat:power,pit --games 200 --round 16 --max 160 --z 3 --limit 0.35', run: runStyles },
   league: { desc: '리그 평균(리그 여러 개로 나눠 합산). --games 6000 --shards 24', run: runLeagueAvg },
+  levels: { desc: '레벨별 리그 집계. --engine physics --games 1500 --env off --levels MLB,AAA', run: runLevels },
   season: { desc: '정규시즌 통째로(월드 여러 개, 경기만 치르고 구단 운영은 없음). --seeds 6 --seed 1', run: runSeason },
   profile: { desc: '스타일별 타석 성적 모양(K·BB·HR·2B·땅볼·뜬공). --only bat --pa 60000 --vs-bat allround --vs-pit funky', run: runProfile },
   armslot: { desc: '투구폼별 실점·땅볼·좌우 상성 폭. --leagues 24 --games 400 --hand-games 200', run: runArmSlot },
