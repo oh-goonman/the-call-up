@@ -11,8 +11,8 @@ import type { Throw } from './throw'
 import { zoneDistance, type Zone } from './strike-zone'
 
 export const SWING = {
-  recognized: 0.8,                 // 예상 궤적에서 이번 구종을 알아본 몫. 나머지는 노리고 있던 속구로 본다
-  pop: 0.12, popFree: 2,           // 속구보다 위로 솟아 나오는 공(커브)은 알아보기 쉽다: popFree도를 넘는 1도마다 더 알아보는 몫
+  recognized: 0.86,                // 예상 궤적에서 이번 구종을 알아본 몫. 나머지는 노리고 있던 속구로 본다
+  pop: 0.04, popFree: 2,           // 속구보다 위로 솟아 나오는 공(커브)은 알아보기 쉽다: popFree도를 넘는 1도마다 더 알아보는 몫
   eyeKnow: 0.02, knowMax: 0.97,    // 선구 100이 더 알아보는 몫과 그 상한
   anchor: 0.25, anchorSoft: 8,      // 그 구종의 리그 평균보다 빠르면 늦는 몫. 느린 쪽으로는 완만하게 줄어든다(ms)
   hurryBat: 0.04,                  // 그 구종의 리그 평균보다 1ms 빨리 오는 공에 덜 가속되는 배트 속도(mph). 느리면 더 붙는다
