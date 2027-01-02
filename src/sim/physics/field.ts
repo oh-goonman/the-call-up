@@ -1,20 +1,16 @@
 /**
  * 수비 물리(명세: docs/specs/game-simulation.md): 인플레이 타구(홈런 제외)가 아웃이 되는지를 야수가 닿는지로 정한다.
  * 공중 타구는 낙하 지점·체공 시간, 땅볼은 타구 경로와 1루 송구 대 타자 주력으로 계산한다. 장타·주루는 여기서 다루지 않는다.
- * 칸(종류, 질)마다 평균 안타율이 지금 값과 같도록 정규화한다(FIELD_K). 그래서 리그 평균은 그대로이고 타구·야수마다 달라진다.
  */
 import { fenceAt, type ParkGeometry } from '../../data/parks-geometry'
 import { clamp, sigmoid } from '../../util'
-import { HIT_TABLE } from '../league'
-import { createRng } from '../rng'
 import { NO_LEGS, type Legs } from '../body'
-import type { BattedBallType, FieldPosition, Quality } from '../types'
-import { canHomer, DEFAULT_PARK, isHomer, AVERAGE_DAY } from './park'
-import { KIND_OF, pickDir, pickZone, ZONE_FIELDERS, zoneMods, type Zone } from '../zones'
-import { drawBall, type Ball } from './batted'
+import type { FieldPosition } from '../types'
+import { DEFAULT_PARK } from './park'
+import { KIND_OF, ZONE_FIELDERS, type Zone } from '../zones'
+import type { Ball } from './batted'
 import { BODY } from '../body'
 import { flightOf, type Flight } from './flight'
-import { FIELD_K_TABLE } from './tables'
 
 export type Man = { speed: number; fielding: number; arm: number; reach?: number; up?: number; lag?: number }   // 뒤 셋은 체형(body.ts). 없으면 평균
 export type Men = Partial<Record<FieldPosition, Man>>
@@ -44,7 +40,6 @@ export const FIELD = {
   wallFactor: 0.35,                  // 담장에 맞는 타구를 잡을 확률 배수
   back: 2, fwd: 0.6,               // 공중 타구에서 뒤로(홈에서 멀어지는 쪽) 달리면 느리고(거리 배수) 앞으로 달리면 빠르다
   gbReact: 0.33, gbSigma: 6,         // 땅볼 전용: 반응 시간과 흐릿함
-  hitScale: 1.03,                    // 리그 평균 BABIP를 옛 엔진에 맞추는 마지막 보정(시즌 측정)
   floor: 0.01, cap: 0.985,
 }
 
@@ -157,43 +152,4 @@ export function outChance(ball: Ball, zone: Zone, men: Men, batterSpeed: number,
   return clamp(best, FIELD.floor, FIELD.cap)
 }
 
-export const TYPES: BattedBallType[] = ['GB', 'LD', 'FB', 'PU'], QUALITIES: Quality[] = ['weak', 'medium', 'hard', 'barrel']
-export const SAMPLES = 5000
-/** 한 칸의 타구 표본(표준 구장·평균 날씨, 고정 시드). 포수 앞 타구와 홈런은 안타 판정에 오지 않아 뺀다 */
-export function eachSample(seed: number, t: BattedBallType, q: Quality, samples: number, use: (ball: Ball, zone: Zone, wall: number) => void): void {
-  const rng = createRng(seed)
-  for (let i = 0; i < samples; i++) {
-    const zone = pickZone(t, pickDir(0.4, 0, rng), false, 50, rng), ball = drawBall(rng, t, q, zone, 50)
-    ball.ev0 = ball.ev
-    if (zone === 'C') continue
-    if (ball.la >= 8) ball.flight0 = flightOf(ball.ev, ball.la, 1, 0)
-    const wall = fenceAt(DEFAULT_PARK, ball.sa).dist
-    if (canHomer(zone) && isHomer(ball, AVERAGE_DAY, DEFAULT_PARK)) continue
-    use(ball, zone, wall)
-  }
-}
 export const AVG_MEN: Men = Object.fromEntries(Object.keys(ALIGN).map(p => [p, AVG_MAN]))
-/** 칸마다 물리 모델의 평균 안타율(phys)과 지금 값(칸 확률 × 구역 배수, target). 평균 야수·표준 구장·평균 날씨, 고정 시드 표본 */
-export function sampleCells(samples = SAMPLES): Record<string, { phys: number; target: number }> {
-  const out: Record<string, { phys: number; target: number }> = {}
-  for (const t of TYPES) for (const q of QUALITIES) {
-    let phys = 0, target = 0, n = 0
-    eachSample(0x7f1e + TYPES.indexOf(t) * 11 + QUALITIES.indexOf(q), t, q, samples, (ball, zone, wall) => {
-      phys += 1 - outChance(ball, zone, AVG_MEN, 50, wall)!
-      target += HIT_TABLE[t][q].hit * zoneMods(t, zone).hit
-      n++
-    })
-    out[`${t}${q}`] = { phys: phys / n, target: target / n }
-  }
-  return out
-}
-/** 칸마다 평균 안타율을 지금 값에 맞추는 배수 */
-/** 칸 정규화 배수를 표본으로 계산한다(시험과 표 생성용). 경기에서는 미리 계산해 둔 표(tables.ts)를 쓴다 */
-export const computeFieldK = (): Record<string, number> => Object.fromEntries(Object.entries(sampleCells()).map(([k, v]) => [k, v.phys > 0 ? v.target / v.phys : 1]))
-export const FIELD_K: Record<string, number> = FIELD_K_TABLE
-
-/** 안타 확률(홈런 제외, 장타 여부와 무관): 못 잡을 확률 × 칸 정규화. 포수 앞 구역은 null */
-export function fieldHit(type: BattedBallType, quality: Quality, ball: Ball, zone: Zone, men: Men, batterSpeed: number, wall: number, park?: ParkGeometry, legs?: Legs): number | null {
-  const o = outChance(ball, zone, men, batterSpeed, wall, park, legs)
-  return o === null ? null : clamp((1 - o) * FIELD_K[`${type}${quality}`] * FIELD.hitScale, 0, FIELD.cap)
-}

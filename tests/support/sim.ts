@@ -24,8 +24,6 @@ export function makeSide(rng: Rng, teamId: string, opts: { bullpen?: number; ben
 // ---- Task 9: 리그 평균·스타일 균형 측정 도구 ----
 import { createRng, pick as pickR } from '../../src/sim/rng'
 import { simulateGame } from '../../src/sim/game'
-import { resolvePaPitches } from '../../src/sim/pitch'
-import { type PaResult } from '../../src/sim/pa'
 import { BASE_DIST, BATTER_STYLES, PITCHER_STYLES } from '../../src/sim/styles'
 import type { BatterStyles, PitcherStyles } from '../../src/sim/types'
 import { TEAMS } from '../../src/data/teams'
@@ -62,20 +60,6 @@ export function leagueRates({ games, ab, h, hr, k, pa, sf, sb, cs, runs, bb, hbp
     obp: (h + bb + hbp) / (ab + bb + hbp + sf), slg: (h + d + 2 * t + 3 * hr) / ab, bbRate: bb / pa, hrRate: hr / pa,
     avg: h / ab, runsPerTeamGame: runs / (games * 2), kRate: k / pa, babip: (h - hr) / (ab - k - hr + sf),
     sbPerTeamGame: sb / (games * 2), sbSuccess: sb / (sb + cs),
-  }
-}
-
-export type Line = { avg: number; obp: number; slg: number; kRate: number; hrRate: number }
-
-export function paLine(batter: Player, pitcher: Player, n: number, seed: number): Line {
-  const r = createRng(seed)
-  const rs: PaResult[] = Array.from({ length: n }, () => resolvePaPitches({ batter, pitcher, defenseFielding: 50, weather: indoor,
-    clutch: false, timesFaced: 1, guessTarget: null, postseason: false }, r))
-  const c = (o: string) => rs.filter(x => x.outcome === o).length
-  const hits = c('1B') + c('2B') + c('3B') + c('HR'), abN = n - c('BB') - c('HBP')
-  return {
-    avg: hits / abN, obp: (hits + c('BB') + c('HBP')) / n,
-    slg: (c('1B') + 2 * c('2B') + 3 * c('3B') + 4 * c('HR')) / abN, kRate: c('K') / n, hrRate: c('HR') / n,
   }
 }
 

@@ -1,6 +1,5 @@
 /**
  * 맞은 공의 결과(3단계): 타구값(속도·발사각·좌우각)에서 비행, 파울, 홈런, 떨어지는 구역, 수비, 장타를 물리로 정한다.
- * 표에 맞추는 배수(FIELD_K·EXTRA_K)는 쓰지 않는다.
  */
 import { fenceAt, type ParkGeometry } from '../../data/parks-geometry'
 import type { Rng } from '../rng'

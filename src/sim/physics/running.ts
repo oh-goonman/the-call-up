@@ -3,16 +3,16 @@
  * 주자가 베이스에 닿는 시간과 야수가 공을 집어 던져 베이스에 닿는 시간의 차(여유, 초)로 정한다.
  */
 import { clamp, logit, sigmoid } from '../../util'
-import { HIT_TABLE, LEAGUE } from '../league'
+import { LEAGUE } from '../league'
 import { createRng } from '../rng'
 import { BODY, NO_LEGS, NO_RUN, type Legs, type Run } from '../body'
-import type { BattedBallType, FieldPosition, Quality } from '../types'
-import { KIND_OF, pickDir, pickZone, ZONE_FIELDERS, zoneMods, type Zone } from '../zones'
+import type { FieldPosition, Quality } from '../types'
+import { KIND_OF, pickDir, pickZone, ZONE_FIELDERS, type Zone } from '../zones'
 import { type ParkGeometry, type WallBounce } from '../../data/parks-geometry'
 import { drawBall, type Ball } from './batted'
-import { ALIGN, ALIGN_XY, alignFor, AVG_MAN, AVG_MEN, chase, dist, eachSample, FIELD, FT_PER_MPH, groundPlay, outChance, QUALITIES, reactOf, SAMPLES, setupTime, speedOf, TYPES, xy, type Man, type Men } from './field'
+import { ALIGN, ALIGN_XY, alignFor, AVG_MAN, AVG_MEN, chase, dist, FIELD, FT_PER_MPH, groundPlay, outChance, reactOf, setupTime, speedOf, xy, type Man, type Men } from './field'
 import { flightOf } from './flight'
-import { EXTRA_K_TABLE, GROUND_K_TABLE } from './tables'
+import { GROUND_K_TABLE } from './tables'
 
 export const RUN = {
   v0: 27, vPer: 0.0035,            // 주자 속도 ft/s (주력 50 기준, 점당 비율)
@@ -101,32 +101,6 @@ export function tagUp(ball: Ball, catcher: Man, runnerSpeed: number, to: 'third'
   // 득점 확률은 그대로 두고, 아슬아슬한 송구를 잘못 읽고 뛰다 잡히는 몫만 더한다(태그업은 여유가 0 근처에 몰려 시도 자체를 흐리면 희생플라이가 줄어든다)
   const out = sigmoid((margin - RUN.tagMisread) / RUN.sTagAtt) * (1 - sigmoid(margin / RUN.sTagSafe))
   return { go, out: clamp(out, 0, 1 - go) }
-}
-
-// ── 칸 정규화(타자의 2루타·3루타) ──
-/** 칸마다 물리 모델의 평균(안타 가중)과 지금 값(칸 확률 × 구역 배수) */
-export function sampleExtra(samples = SAMPLES): Record<string, { x2: number; x3: number; t2: number; t3: number; kx: number; kt: number }> {
-  const out: Record<string, { x2: number; x3: number; t2: number; t3: number; kx: number; kt: number }> = {}
-  for (const t of TYPES) for (const q of QUALITIES) {
-    let w = 0, wx = 0, wt2 = 0, wxt = 0, wx3 = 0, wt3 = 0
-    eachSample(0x2b7e + TYPES.indexOf(t) * 13 + QUALITIES.indexOf(q), t, q, samples, (ball, zone, wall) => {
-      const hit = 1 - outChance(ball, zone, AVG_MEN, 50, wall)!, e = batterExtra(ball, zone, AVG_MEN, 50, wall), zm = zoneMods(t, zone)
-      w += hit; wx += hit * e.x2; wt2 += hit * HIT_TABLE[t][q].xbh * zm.xbh
-      wxt += hit * e.x2; wx3 += hit * e.x2 * e.x3; wt3 += hit * e.x2 * HIT_TABLE[t][q].triple * zm.tri
-    })
-    out[`${t}${q}`] = { x2: wx / w, x3: wx3 / (wxt || 1), t2: wt2 / w, t3: wt3 / (wxt || 1), kx: wx > 0 ? wt2 / wx : 1, kt: wx3 > 0 ? wt3 / wx3 : 1 }
-  }
-  return out
-}
-/** 장타 정규화 배수를 표본으로 계산한다(시험과 표 생성용). 경기에서는 tables.ts의 표를 쓴다 */
-export const computeExtraK = (): Record<string, { kx: number; kt: number }> => Object.fromEntries(Object.entries(sampleExtra()).map(([k, v]) => [k, { kx: v.kx, kt: v.kt }]))
-export const EXTRA_K: Record<string, { kx: number; kt: number }> = EXTRA_K_TABLE
-
-/** 안타가 장타(2루타 이상)일 확률과 그 가운데 3루타일 확률(칸 정규화 후). 포수 앞 구역은 null */
-export function extraOdds(type: BattedBallType, quality: Quality, ball: Ball, zone: Zone, men: Men, batterSpeed: number, wall: number, bounce: WallBounce = 'normal', park?: ParkGeometry, legs?: Legs): { xbh: number; triple: number } | null {
-  if (zone === 'C') return null
-  const e = batterExtra(ball, zone, men, batterSpeed, wall, bounce, park, legs), k = EXTRA_K[`${type}${quality}`]
-  return { xbh: Math.min(1, e.x2 * k.kx * RUN.scaleX), triple: Math.min(0.5, e.x3 * k.kt * RUN.scaleT) }
 }
 
 // ── D2: 땅볼 아웃 때 병살과 주자 진루 ──

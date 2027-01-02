@@ -1,5 +1,5 @@
 import type { PaResult } from '../src/sim/pa'
-import { resolvePaPitches } from '../src/sim/pitch'
+import { resolvePaPhysics } from '../src/sim/physics/plate'
 import { createRng } from '../src/sim/rng'
 import type { BatterStyles, PitcherStyles } from '../src/sim/types'
 import { indoor, styledBatter, styledPitcher } from '../tests/support/sim'
@@ -18,7 +18,7 @@ export function profileTask(t: ProfileTask): Counts {
   const pitcher = axis === 'pit' ? styledPitcher(s as PitcherStyles['s1']) : styledPitcher(t.vs as PitcherStyles['s1'])
   const r = createRng(t.seed), c: Counts = { n: 0, k: 0, bb: 0, hr: 0, d: 0, h: 0, ab: 0, gb: 0, fb: 0, bip: 0 }
   for (let i = 0; i < t.n; i++) {
-    const x: PaResult = resolvePaPitches({ batter, pitcher, defenseFielding: 50, weather: indoor, clutch: false, timesFaced: 1, guessTarget: null, postseason: false }, r)
+    const x = resolvePaPhysics({ batter, pitcher, defenseFielding: 50, weather: indoor, clutch: false, timesFaced: 1, guessTarget: null, postseason: false }, r) as PaResult
     c.n++
     if (x.outcome === 'K') c.k++
     if (x.outcome === 'BB') c.bb++

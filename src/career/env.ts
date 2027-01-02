@@ -5,28 +5,17 @@ import { parkGeometryOf } from '../data/parks-virtual'
 
 const E = (e: Partial<Env>): Env => ({ ...NEUTRAL, ...e })
 
-/** 레벨별 환경. 실제 2024 레벨별 통계(삼진·볼넷·홈런·도루·득점)에 맞춰 시뮬레이션으로 조정한 값 */
-export const LEVEL_ENV: Record<Level, Env> = {
-  MLB: E({ wp: 0.94, k: 1.056, bb: 0.85, hr: 0.853, hit: 1.012, xbh: 0.875, sb: 1.07 }),
-  AAA: E({ wp: 1.146, k: 1.061, bb: 1.11, hr: 1.001, hit: 1.074, xbh: 1.06, sb: 1.92, err: 1.4 }),
-  AA: E({ wp: 1.4, k: 1.152, bb: 1.02, hr: 0.715, hit: 1.035, xbh: 0.89, sb: 2.28, err: 1.3 }),
-  'A+': E({ wp: 1.485, k: 1.195, bb: 1.09, hr: 0.737, hit: 1.049, xbh: 0.94, sb: 2.6, err: 1.41 }),
-  A: E({ wp: 1.7, k: 1.252, bb: 1.2, hr: 0.64, hit: 1.08, xbh: 0.94, sb: 2.62, err: 1.6 }),
-  ROK: E({ wp: 3.51, k: 1.133, bb: 1.47, hr: 0.702, hit: 1.117, xbh: 1.15, sb: 4.3, err: 2.38 }),
-}
-
 /**
- * 새 투타 엔진의 레벨별 환경. 배수는 결과 확률에 곱하지 않고 존 크기·타이밍·타구 비거리·야수 첫발이 된다(sim/physics/league.ts).
- * 교체 전 엔진의 레벨별 기록에 맞춘 값(npm run lab -- levels --engine physics).
+ * 레벨별 환경. 삼진·볼넷·홈런·안타·폭투 배수는 결과 확률에 곱하지 않고 타이밍·제구 흔들림·타구 비거리·야수 첫발이 된다(sim/physics/league.ts).
+ * 도루(sb)·실책(err)만 확률에 곱한다. 레벨별 기록에 맞춘 값(npm run lab -- levels)
  */
-const phys = (level: Level, e: Partial<Env>): Env => ({ ...LEVEL_ENV[level], k: 1, bb: 1, hr: 1, hit: 1, xbh: 1, wp: 1, err: LEVEL_ENV[level].err, ...e })
-export const PHYS_ENV: Record<Level, Env> = {
-  MLB: phys('MLB', { err: 0.963 }),
-  AAA: phys('AAA', { k: 0.985, bb: 1.028, hr: 1.164, hit: 1.058, wp: 1.008, err: 1.391 }),
-  AA: phys('AA', { k: 0.981, bb: 0.888, hr: 0.964, hit: 1.075, wp: 1.289, err: 1.262 }),
-  'A+': phys('A+', { k: 0.957, bb: 0.849, hr: 1.094, hit: 1.104, wp: 1.26, err: 1.395 }),
-  A: phys('A', { k: 0.936, bb: 0.807, hr: 0.961, hit: 1.179, wp: 1.422, err: 1.506 }),
-  ROK: phys('ROK', { k: 0.841, bb: 0.827, hr: 1.161, hit: 1.224, wp: 2.605, err: 2.344 }),
+export const LEVEL_ENV: Record<Level, Env> = {
+  MLB: E({ sb: 1.07, err: 0.963 }),
+  AAA: E({ k: 0.985, bb: 1.028, hr: 1.164, hit: 1.058, wp: 1.008, sb: 1.92, err: 1.391 }),
+  AA: E({ k: 0.981, bb: 0.888, hr: 0.964, hit: 1.075, wp: 1.289, sb: 2.28, err: 1.262 }),
+  'A+': E({ k: 0.957, bb: 0.849, hr: 1.094, hit: 1.104, wp: 1.26, sb: 2.6, err: 1.395 }),
+  A: E({ k: 0.936, bb: 0.807, hr: 0.961, hit: 1.179, wp: 1.422, sb: 2.62, err: 1.506 }),
+  ROK: E({ k: 0.841, bb: 0.827, hr: 1.161, hit: 1.224, wp: 2.605, sb: 4.3, err: 2.344 }),
 }
 
 /** 시즌 지수 x(±7%)에 곱하는 계수. x가 ±0.07이면 메이저 득점이 대략 ±7% 움직이게 시뮬레이션으로 맞췄다 */
@@ -98,24 +87,23 @@ export const ruleNews = (e: RuleEvent, year: number): string => {
   return `MLB 사무국이 ${year} 시즌부터 ${what} 통보했습니다`
 }
 
-/** 시즌 환경: 양수면 타고투저, 음수면 투고타저. 최근 3년 노이즈를 섞어 전년 흐름을 이어받고, 규칙 상태를 곱한다. 저장하지 않는다 */
+/**
+ * 시즌 환경: 양수면 타고투저, 음수면 투고타저. 최근 3년 노이즈를 섞어 전년 흐름을 이어받고, 규칙 상태를 곱한다. 저장하지 않는다.
+ * 스트라이크존 변화는 배수가 아니라 존 자체를 옮기므로(zoneRuleOf) 빼고 곱한다
+ */
 let last: { seed: number; year: number; env: Env } | null = null // 하루 수백 경기가 같은 해를 쓴다
 export function seasonEnv(seed: number, year: number): Env {
   if (last && last.seed === seed && last.year === year) return last.env
-  const env = combineEnv(noiseEnv(seed, year), ruleEnv(ruleOf(seed, year).state))
+  const env = combineEnv(noiseEnv(seed, year), ruleEnv({ ...ruleOf(seed, year).state, size: 0, height: 0 }))
   last = { seed, year, env }
   return env
 }
-
-/** 새 투타 엔진의 시즌 환경: 스트라이크존 변화는 배수가 아니라 존 자체를 옮기므로(zoneRuleOf) 빼고 곱한다 */
-const physSeason = (seed: number, year: number): Env => combineEnv(noiseEnv(seed, year), ruleEnv({ ...ruleOf(seed, year).state, size: 0, height: 0 }))
 export const zoneRuleOf = (seed: number, year: number): { size: number; height: number } => {
   const { size, height } = ruleOf(seed, year).state
   return { size, height }
 }
 
 /** 한 경기의 환경: 레벨 × 시즌. 구장의 효과(홈런·장타·안타)는 담장 윤곽·고도·반발과 외야수 깊이로 물리가 정하므로 배수로 곱하지 않는다(physicsFor가 구장 윤곽을 넘긴다) */
-export const envFor = (seed: number, year: number, level: Level, _home: string, engine?: 'pa' | 'pitch' | 'physics'): Env =>
-  !engine || engine === 'physics' ? combineEnv(PHYS_ENV[level], physSeason(seed, year)) : combineEnv(LEVEL_ENV[level], seasonEnv(seed, year))
+export const envFor = (seed: number, year: number, level: Level, _home: string): Env => combineEnv(LEVEL_ENV[level], seasonEnv(seed, year))
 /** 한 경기의 구장 입력: 홈 구단·레벨의 구장 윤곽 */
 export const physicsFor = (level: Level, home: string) => ({ park: parkGeometryOf(home, level) })

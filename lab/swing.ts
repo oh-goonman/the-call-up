@@ -1,5 +1,5 @@
 import { resolvePaPhysics, type Seen } from '../src/sim/physics/plate'
-import { resolvePaPitches, CELL_CLASS, type PitchRec } from '../src/sim/pitch'
+import { CELL_CLASS, type PitchRec } from '../src/sim/pitch'
 import { collide, SWING } from '../src/sim/physics/swing'
 import { PITCH_INFO, PITCH_TYPES, type PitchType } from '../src/sim/repertoire'
 import { BASE_DIST, BATTER_STYLES, PITCHER_STYLES, type StyleEffect } from '../src/sim/styles'
@@ -122,6 +122,6 @@ export async function runSwing(o: Opts): Promise<void> {
   console.log(table([[...HEAD, '타석당 투구', '땅볼'], ...styled.map(([name, e]) => { const s = run(n, e), balls = s.results.filter(r => r.ball); return [...summary(name, s), avg(s.results.map(r => r.pitches)).toFixed(2), pct(balls.filter(r => r.bbType === 'GB').length, balls.length)] })]))
 
   const time = (f: typeof resolvePaPhysics) => { const rng = createRng(5), t0 = performance.now(); for (let i = 0; i < n; i++) f(base(batters[i % batters.length], pitchers[i % pitchers.length]), rng); return ((performance.now() - t0) * 1000) / n }
-  time(resolvePaPhysics); time(resolvePaPitches as typeof resolvePaPhysics)
-  console.log(`\n타석 하나: 지금 ${time(resolvePaPitches as typeof resolvePaPhysics).toFixed(2)}µs, 새 엔진 ${time(resolvePaPhysics).toFixed(2)}µs`)
+  time(resolvePaPhysics)
+  console.log(`\n타석 하나: ${time(resolvePaPhysics).toFixed(2)}µs`)
 }

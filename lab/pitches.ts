@@ -1,5 +1,6 @@
 import { ARM_KO, ARM_SLOTS, armSlotOf } from '../src/sim/arm-slot'
-import { resolvePaPitches, CELL_CLASS, SWING_BY_CLASS, type PitchRec } from '../src/sim/pitch'
+import { resolvePaPhysics } from '../src/sim/physics/plate'
+import { CELL_CLASS, type PitchRec } from '../src/sim/pitch'
 import { PITCH_INFO, PITCH_TYPES } from '../src/sim/repertoire'
 import { createRng, type Rng } from '../src/sim/rng'
 import { BREAK, PLATE_Y, prepareThrow, throwPitch, type PitcherThrow, type Throw } from '../src/sim/physics/throw'
@@ -13,6 +14,9 @@ import { num, table, type Opts } from './stats'
 // 새 투구·판정 물리(아직 경기에는 안 쓴다)의 결과를 본다. 구종·볼카운트는 지금 엔진에서 빌려 오고, 의도와 조준점은 새 방식이다.
 // 타격은 3단계 전이라, 지켜본 공(심판이 판정한 공)은 지금의 칸별 스윙 확률로만 가른다.
 
+/** 지켜본 공을 가르는 칸별 스윙 확률 */
+const SWING_BY_CLASS = { heart: 0.70, edge: 0.62, ring: 0.32, waste: 0.07, off: 0.01 }
+
 type Plan = { b: number; s: number; type: PitchRec['type']; pitcher: Player; batter: Player }
 
 function plans(seed: number, n: number): Plan[] {
@@ -20,7 +24,7 @@ function plans(seed: number, n: number): Plan[] {
   const pitchers = sides.flatMap(s => [s.startingPitcher, ...s.bullpen]), batters = sides.flatMap(s => s.lineup.map(l => l.player)), out: Plan[] = []
   for (let i = 0; out.length < n; i++) {
     const pitcher = pitchers[i % pitchers.length], batter = batters[(i * 7) % batters.length], log: PitchRec[] = []
-    resolvePaPitches({ batter, pitcher, defenseFielding: 50, weather: indoor, clutch: false, timesFaced: 1, guessTarget: null, postseason: false }, rng, log)
+    resolvePaPhysics({ batter, pitcher, defenseFielding: 50, weather: indoor, clutch: false, timesFaced: 1, guessTarget: null, postseason: false }, rng, log)
     for (const x of log) out.push({ b: x.b, s: x.s, type: x.type, pitcher, batter })
   }
   return out.slice(0, n)

@@ -1,5 +1,5 @@
 // 레벨별 리그 집계(2027시즌의 환경·구장). 엔진을 바꾸거나 환경 배수를 맞출 때 쓴다.
-// --engine physics|pitch --games 1500 --env on|off(리그 환경 배수) --levels MLB,AAA
+// --games 1500 --env on|off(리그 환경 배수) --levels MLB,AAA
 import { envFor, physicsFor } from '../src/career/env'
 import { LEVEL_MEAN } from '../src/career/generate'
 import { LEVELS, TEAMS, type Level } from '../src/data/teams'
@@ -19,7 +19,7 @@ export function levelStats(level: Level, games: number, extra: Partial<GameInput
     const home = sides[i % 30], away = sides[(i + 1 + (i % 29)) % 30]
     const g = simulateGame({
       home, away, weather: indoor, postseason: false, level, ...physicsFor(level, home.teamId),
-      ...(env && { env: envFor(1, 2027, level, home.teamId, extra.engine) }), running: level === 'MLB' ? undefined : { speed: LEVEL_MEAN[level] }, ...extra,
+      ...(env && { env: envFor(1, 2027, level, home.teamId) }), running: level === 'MLB' ? undefined : { speed: LEVEL_MEAN[level] }, ...extra,
     } as GameInput, rng)
     runs += g.homeRuns + g.awayRuns
     for (const l of Object.values(g.batting)) add(bat, l)
@@ -38,8 +38,7 @@ export function levelStats(level: Level, games: number, extra: Partial<GameInput
 
 export async function runLevels(o: Opts): Promise<void> {
   const games = num(o, 'games', 1500), levels = (list(o, 'levels') as Level[] | undefined) ?? [...LEVELS]
-  const extra = o.engine ? { engine: o.engine } as Partial<GameInput> : {}
-  const rows = levels.map(l => [l, levelStats(l, games, extra, o.env !== 'off')] as const)
+  const rows = levels.map(l => [l, levelStats(l, games, {}, o.env !== 'off')] as const)
   const keys = Object.keys(rows[0][1]) as (keyof ReturnType<typeof levelStats>)[]
   console.log(table([['', ...rows.map(r => r[0])], ...keys.map(k => [k, ...rows.map(r => r[1][k].toFixed(k === '타율' || k === 'BABIP' ? 3 : 2))])]))
 }

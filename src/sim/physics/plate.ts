@@ -1,6 +1,6 @@
 /**
- * 새 투타 물리의 타석(3단계). resolvePaPitches와 같은 자리에서 같은 모양으로 돌려준다(6단계에서 바꿔 끼운다).
- * 구종을 고르는 비중은 지금 pitch.ts와 같고, 의도와 조준점은 intent.ts에 있다. 플레이스타일의 원인은 style-causes.ts에 있다.
+ * 타석 하나를 투구마다 물리로 계산한다.
+ * 구종을 고르는 비중은 pitch.ts에, 의도와 조준점은 intent.ts에 있다. 플레이스타일의 원인은 style-causes.ts에 있다.
  */
 import { styleMods, type PaContext, type PaResult } from '../pa'
 import { CELL_CLASS, PITCH_PARAMS as P, type PitchHooks, type PitchRec } from '../pitch'
@@ -95,7 +95,7 @@ export function resolvePaPhysics(ctx: PaContext, rng: Rng, log?: PitchRec[], hoo
 type Mix = { kinds: PitchType[]; useByCol: number[][]; sitting: { bx: number; bz: number; t: number }; pop: Record<PitchType, number> }
 // 궤적(prep)이 같으면 비중도 같다. 타자의 손(같은 손인지)마다 하나씩
 const MIX_MEMO = new WeakMap<PitcherThrow, Map<number, Mix>>()
-/** 투수의 구종 사용 비중(지금 엔진과 같은 규칙)과 타자가 노리고 기다리는 공 */
+/** 투수의 구종 사용 비중과 타자가 노리고 기다리는 공 */
 function mixOf(pitcher: Player, prep: PitcherThrow, sameHand: boolean, sink: number): Mix {
   let memo = MIX_MEMO.get(prep)
   if (!memo) MIX_MEMO.set(prep, memo = new Map())

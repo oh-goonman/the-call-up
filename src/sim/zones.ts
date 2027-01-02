@@ -5,12 +5,11 @@ import type { BattedBallType, FieldPosition } from './types'
 /**
  * 타구 착지 구역. 야수 한 명의 정면이 아니라 3유간·센터라인·1-2간·좌중간·우중간 같은 갭과 선상이 있다.
  * 방향(당겨침·가운데·밀어침)은 타자의 당겨치기 성향과 투구 위치(몸쪽이면 당기고 바깥쪽이면 민다)가 정하고,
- * 구역은 방향과 타구 종류가 정한다. 구역마다 안타·장타 확률이 달라지지만 리그 평균은 그대로 맞춘다(아래 정규화).
+ * 구역은 방향과 타구 종류가 정한다. 안타·장타가 되는지는 타구의 물리가 정한다.
  */
 export const ZONES = ['L3', '3B', 'G36', 'SS', 'GM', '2B', 'G12', '1B', 'L1', 'C', 'LFL', 'LF', 'LC', 'CF', 'RC', 'RF', 'RFL'] as const
 export type Zone = (typeof ZONES)[number]
 export type Dir = 'pull' | 'center' | 'oppo'
-const DIRS: Dir[] = ['pull', 'center', 'oppo']
 export const ZONE_KO: Record<Zone, string> = {
   L3: '3루 선상', '3B': '3루수', G36: '3유간', SS: '유격수', GM: '센터라인', '2B': '2루수', G12: '1-2간', '1B': '1루수', L1: '1루 선상', C: '포수 앞',
   LFL: '좌익 선상', LF: '좌익수', LC: '좌중간', CF: '중견수', RC: '우중간', RF: '우익수', RFL: '우익 선상',
@@ -58,45 +57,9 @@ const WEIGHTS: Record<Exclude<BattedBallType, 'PU'>, Record<Dir, W>> = {
 const POPUP: W = { '3B': 0.17, SS: 0.17, '2B': 0.17, '1B': 0.17, C: 0.17, LF: 0.05, CF: 0.05, RF: 0.05 }
 const weightsOf = (t: BattedBallType, d: Dir): W => (t === 'PU' ? POPUP : WEIGHTS[t][d])
 
-/** 구역 성격별 상대 보정(정규화 전): 안타 확률, 안타 가운데 장타 확률 */
-const RAW: Record<BattedBallType, Record<Kind, [hit: number, xbh: number, triple?: number]>> = {
-  GB: { in: [0.78, 0.7], ifgap: [1.7, 0.9], ifline: [1.3, 1.8], of: [1, 1], ofgap: [1, 1], ofline: [1, 1] },
-  LD: { in: [0.7, 0.7], ifgap: [1.55, 0.9], ifline: [1.35, 1.8], of: [0.85, 0.85, 0.6], ofgap: [1.45, 1.35, 1.6], ofline: [1.3, 1.7, 1.5] },
-  FB: { in: [0.4, 0.7], ifgap: [1, 1], ifline: [1, 1], of: [0.85, 0.85, 0.6], ofgap: [1.55, 1.35, 1.6], ofline: [1.35, 1.7, 1.5] },
-  PU: { in: [1, 1], ifgap: [1, 1], ifline: [1, 1], of: [1, 1], ofgap: [1, 1], ofline: [1, 1] },
-}
+/** 방향 비율: 당겨침은 타자의 성향, 나머지는 가운데와 밀어침 */
+const dirMix = (pull: number, oppoShare: number): Record<Dir, number> => ({ pull, center: (1 - pull) * (1 - oppoShare), oppo: (1 - pull) * oppoShare })
 
-/** 방향 비율의 평균 모양(정규화에 쓴다): 당겨침은 타자의 성향, 나머지는 가운데 58%·밀어침 42% */
-const MEAN_PULL = 0.4
-const dirMix = (pull: number, oppoShare = 0.42): Record<Dir, number> => ({ pull, center: (1 - pull) * (1 - oppoShare), oppo: (1 - pull) * oppoShare })
-
-/** 정규화에 쓰는 리그 보정(정규화 뒤에도 남는 평균 오차를 시즌 측정으로 맞춘 값) */
-const HIT_FIX = 1.008, TRI_FIX = 1.08
-/** 타구 종류별로 평균 안타 확률, 안타 가운데 장타 확률, 장타 가운데 3루타 확률이 1이 되도록 한 구역 보정 */
-const NORM: Record<BattedBallType, { hit: number; xbh: number; tri: number }> = (() => {
-  const out = {} as Record<BattedBallType, { hit: number; xbh: number; tri: number }>
-  const mix = dirMix(MEAN_PULL)
-  for (const t of ['GB', 'LD', 'FB', 'PU'] as const) {
-    let wsum = 0, hsum = 0, xsum = 0, tsum = 0
-    for (const d of DIRS) {
-      const w = weightsOf(t, d), tot = Object.values(w).reduce((a, v) => a + v, 0)
-      for (const [z, v] of Object.entries(w) as [Zone, number][]) {
-        const [mh, mx, mt = 1] = RAW[t][KIND_OF[z]], p = mix[d] * v / tot
-        wsum += p; hsum += p * mh; xsum += p * mh * mx; tsum += p * mh * mx * mt
-      }
-    }
-    out[t] = { hit: hsum / wsum, xbh: xsum / hsum, tri: tsum / xsum }
-  }
-  return out
-})()
-
-/** 그 구역의 안타·장타·3루타 확률 배수(평균 1) */
-export function zoneMods(t: BattedBallType, z: Zone): { hit: number; xbh: number; tri: number } {
-  const [mh, mx, mt = 1] = RAW[t][KIND_OF[z]]
-  return { hit: (mh / NORM[t].hit) * (t === 'PU' ? 1 : HIT_FIX), xbh: mx / NORM[t].xbh, tri: (mt / NORM[t].tri) * (t === 'LD' || t === 'FB' ? TRI_FIX : 1) }
-}
-
-/** 방향: 당겨치는 성향에, 몸쪽 공(lat +1)이면 당기고 바깥쪽 공(−1)이면 민다 */
 export function pickDir(pull: number, lat: number, rng: Rng): Dir {
   const p = clamp(pull + 0.12 * lat, 0.05, 0.85), mix = dirMix(p, clamp(0.42 - 0.2 * lat, 0.1, 0.8)), u = rng.next()
   return u < mix.pull ? 'pull' : u < mix.pull + mix.center ? 'center' : 'oppo'
