@@ -21,12 +21,12 @@ export const LEVEL_ENV: Record<Level, Env> = {
  */
 const phys = (level: Level, e: Partial<Env>): Env => ({ ...LEVEL_ENV[level], xbh: 1, ...e })
 export const PHYS_ENV: Record<Level, Env> = {
-  MLB: phys('MLB', { k: 0.928, bb: 1.007, hr: 1.009, hit: 1.035, wp: 1, err: 1 }),
-  AAA: phys('AAA', { k: 0.969, bb: 0.961, hr: 1.115, hit: 1.064, wp: 1.08 }),
-  AA: phys('AA', { k: 0.98, bb: 0.634, hr: 0.921, hit: 1.091, wp: 0.88 }),
-  'A+': phys('A+', { k: 0.972, bb: 0.536, hr: 1.031, hit: 1.151, wp: 0.77 }),
-  A: phys('A', { k: 0.938, bb: 0.473, hr: 0.878, hit: 1.237, wp: 0.8 }),
-  ROK: phys('ROK', { k: 0.777, bb: 0.511, hr: 1.06, hit: 1.363, wp: 1.63 }),
+  MLB: phys('MLB', { k: 1.076, bb: 0.84, hr: 1.055, hit: 0.997, wp: 0.89, err: 0.97 }),
+  AAA: phys('AAA', { k: 1.092, bb: 0.82, hr: 1.155, hit: 1.055, wp: 0.96 }),
+  AA: phys('AA', { k: 1.085, bb: 0.546, hr: 0.936, hit: 1.068, wp: 0.83 }),
+  'A+': phys('A+', { k: 1.06, bb: 0.475, hr: 1.007, hit: 1.128, wp: 0.75 }),
+  A: phys('A', { k: 1.024, bb: 0.442, hr: 0.857, hit: 1.257, wp: 0.8 }),
+  ROK: phys('ROK', { k: 0.872, bb: 0.525, hr: 1.037, hit: 1.425, wp: 1.64 }),
 }
 
 /** 시즌 지수 x(±7%)에 곱하는 계수. x가 ±0.07이면 메이저 득점이 대략 ±7% 움직이게 시뮬레이션으로 맞췄다 */
