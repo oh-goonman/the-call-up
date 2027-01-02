@@ -1,6 +1,7 @@
 import { auditGame, type AuditTeam } from '../../src/sim/audit'
 import { simulateGame, type GameResult, type TeamGameSide } from '../../src/sim/game'
 import { createRng } from '../../src/sim/rng'
+import { NEUTRAL } from '../../src/sim/env'
 import { gameWatch, playDay } from '../../src/career/day'
 import { newWorld } from '../support/career'
 import { indoor, makeSide } from '../support/sim'
@@ -49,3 +50,18 @@ test('검사기: 실제 시즌(보직·오프너·순연·이어하기·부상 �
   expect(n).toBeGreaterThan(1000)
   expect(problems.slice(0, 20)).toEqual([])
 }, 120_000)
+
+test('안타 때 실책은 안타를 그대로 두고 한 베이스를 더 보낸다(타점·자책점 없음)', () => {
+  const rng = createRng(5), home = makeSide(rng, 'LAD'), away = makeSide(rng, 'SF'), problems: string[] = []
+  let errors = 0, reached = 0, runs = 0, rbi = 0, unearned = 0
+  for (let i = 0; i < 40; i++) {
+    const r = simulateGame({ home, away, weather: indoor, postseason: false, box: true, env: { ...NEUTRAL, err: 8 } }, rng)
+    problems.push(...auditGame(r, { home: team(home), away: team(away), byPitch: true }))
+    for (const b of Object.values(r.batting)) { errors += b.e ?? 0; runs += b.r; rbi += b.rbi }
+    for (const p of Object.values(r.pitching)) unearned += p.ur ?? 0
+    reached += r.box!.pas.filter(x => x.o === 'E').length
+  }
+  expect(problems).toEqual([])
+  expect(errors).toBeGreaterThan(reached * 1.2) // 타자가 실책으로 살지 않은 실책도 있다
+  expect(rbi).toBeLessThan(runs); expect(unearned).toBeGreaterThan(0)
+})

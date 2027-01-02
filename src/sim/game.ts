@@ -7,7 +7,7 @@ import type { GamePlan, PenRole } from './plan'
 import type { PaContext, PaResult } from './pa'
 import { batterLegs, bodyOf, runOf } from './body'
 import { DEFAULT_PARK, expectedHr } from './physics/park'
-import { groundAdvance, groundDoublePlay, pickoffMult, runnerAdvance, stealEager, stealSafe, tagUp, type Advance } from './physics/running'
+import { groundAdvance, groundDoublePlay, pickoffMult, retrieve, runnerAdvance, stealEager, stealSafe, tagUp, type Advance } from './physics/running'
 import { alignFor, AVG_MAN, AVG_MEN, type Man } from './physics/field'
 import { resolvePaPhysics, type ThrowMemo } from './physics/plate'
 import { carried, expected } from './physics/play'
@@ -156,6 +156,9 @@ export function effectiveFielding(p: Player, pos: Exclude<Position, 'P'>): numbe
 export const earnedRuns = (p: PitchingLine): number => p.r - (p.ur ?? 0)
 /** 처리할 수 있던 타구를 놓칠 확률. fielding은 포지션 숙련도를 곱한 값 */
 export const errorChance = (fielding: number): number => clamp(0.028 * (1 + (50 - fielding) / 30), 0.006, 0.1)
+/** 실책은 두 갈래다. 아웃이 될 타구를 놓쳐 타자가 살거나, 안타 뒤에 모두가 한 베이스를 더 간다. 두 확률 모두 errorChance에 이 값을 곱한다
+ *  (Retrosheet 2023~2025년: 실책의 약 57%가 아웃을 놓치고 약 22%가 안타 때다. 도루·견제 때의 약 13%는 넣지 않았다) */
+const ERR_SHARE = 0.56
 const avgBat = (p: Player) => (p.bat.contact + p.bat.power) / 2
 /** 번트를 대는 타자: 컨택·파워 평균이 이 값 미만(메이저 야수의 약 14%) */
 const BUNT_BELOW = 45
@@ -877,7 +880,7 @@ class GameSim {
       this.fieldingChances[fielder.id] = (this.fieldingChances[fielder.id] ?? 0) + 1
       // 내야 땅볼 송구는 1루수의 체형이 받아 낸다
       const first = res.bbType === 'GB' && ballAt !== '1B' ? this.playerAt('1B') : undefined, scoop = first ? 1 - bodyOf(first).scoop : 1
-      if (outcome === 'OUT' && !robbed && rng.next() < errorChance(effectiveFielding(fielder, ballAt as Exclude<Position, 'P'>)) * (input.env?.err ?? 1) * scoop) outcome = 'E'
+      if (outcome === 'OUT' && !robbed && rng.next() < errorChance(effectiveFielding(fielder, ballAt as Exclude<Position, 'P'>)) * ERR_SHARE * (input.env?.err ?? 1) * scoop) outcome = 'E'
     }
     if (ballAt && handler) { // 수비 기록: 기회, 기대 아웃, 실책(아웃은 주자 처리 뒤 풋아웃·보살과 함께 센다)
       const l = this.fld(handler, ballAt)
@@ -886,6 +889,22 @@ class GameSim {
       else if (outcome === 'OUT') l.out++
     }
     return { outcome, fielder, handler, at: ballAt }
+  }
+
+  /** 안타를 처리하던 야수의 실책: 안타는 그대로이고 타자와 주자가 한 베이스를 더 간다. 이때 들어온 점수는 타점도 자책점도 아니다.
+   *  실책은 그 공을 집는 야수에게 적는다(빠져나간 땅볼은 외야수) */
+  hitError(res: PaResult, at: FieldPosition): void {
+    const h = this.h, { bases, f } = h
+    if (h.outs >= 3 || this.gameOver) return
+    const park = this.input.park ?? DEFAULT_PARK
+    const who = res.ball && res.zone ? retrieve(res.ball, res.zone, this.physMen(), fenceAt(park, res.ball.sa).dist, park.wallBounce, this.input.park).who : at
+    const i = f.positions.indexOf(who), man = f.order[i]
+    if (!man || this.rng.next() >= errorChance(effectiveFielding(man, who as Exclude<Position, 'P'>)) * ERR_SHARE * (this.input.env?.err ?? 1)) return
+    bump(this.bl(man), 'e'); this.fld(man, who).e++
+    h.errorPlay = true
+    if (bases[2]) { const r = bases[2]; bases[2] = null; this.score(r, null) }
+    h.errorPlay = false
+    bases[2] = bases[1]; bases[1] = bases[0]; bases[0] = null
   }
 
   /** 타석 결과를 주자·기록에 반영한다 */
@@ -1117,10 +1136,11 @@ class GameSim {
     const b3 = clutch ? BATTER_STYLES.s3[batter.batStyles.s3].clutch : undefined
     const p3 = clutch ? PITCHER_STYLES.s3[f.pitcher.pitchStyles!.s3].clutch : undefined
 
-    const xo = res.zone && res.bbType && res.quality ? this.physicsOut(paCtx.batter, res) * (1 - errorChance(50) * (input.env?.err ?? 1)) : 0
+    const xo = res.zone && res.bbType && res.quality ? this.physicsOut(paCtx.batter, res) * (1 - errorChance(50) * ERR_SHARE * (input.env?.err ?? 1)) : 0
     const { outcome, fielder, handler, at } = this.fieldBall(res, xo)
     const sf0 = line.sf, gdp0 = line.gidp ?? 0
     this.applyOutcome(outcome, { batter, line, pline, res, hitAndRun, b3, p3, fielder, handler, at })
+    if (at && (outcome === '1B' || outcome === '2B' || outcome === '3B')) this.hitError(res, at)
     {
       const ab = line.ab - ab0, h = line.h - h0
       if (risp) { line.rab = (line.rab ?? 0) + ab; line.rh = (line.rh ?? 0) + h; pline.rab = (pline.rab ?? 0) + ab; pline.rh = (pline.rh ?? 0) + h }
