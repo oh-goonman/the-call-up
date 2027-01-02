@@ -12,7 +12,7 @@ import { alignFor, AVG_MAN, AVG_MEN, type Man } from './physics/field'
 import { resolvePaPhysics, type ThrowMemo } from './physics/plate'
 import { carried, expected } from './physics/play'
 import { extraInning, newChallenges, type TeamChallenges } from './physics/challenge'
-import { UMPIRE } from './physics/strike-zone'
+import { UMPIRE, type ZoneRule } from './physics/strike-zone'
 import { normal } from './rng'
 import type { Level } from '../data/teams'
 import type { Men } from './physics/field'
@@ -36,7 +36,7 @@ const IBB = { bat: 58, gap: 8 }
 /** 주자가 있는 타석마다 폭투·포일·보크가 나올 확률. 제구가 double만큼 낮을 때마다 두 배가 되고, pb는 포일(비자책) 몫 */
 const WILD = { base: 0.024, double: 25, pb: 0.13 }
 /** 새 투타 엔진: 공 하나가 빠질 확률. 높이 dirtZ(cm) 아래는 바닥에 박히는 공, 좌우 wideX 밖·highZ 위는 크게 빠진 공. catcher는 포수 수비력이 이만큼 오를 때마다 절반 */
-const BLOCK = { dirtZ: 12, dirt: 0.21, wideX: 70, highZ: 190, wide: 0.21, catcher: 60 }
+const BLOCK = { dirtZ: 12, dirt: 0.231, wideX: 70, highZ: 190, wide: 0.231, catcher: 60 }
 /** 투구 단위 엔진: 공이 바닥에 박히는 칸(격자 밖, 버리는 공, 존 바로 바깥)에서 주자가 있을 때 폭투·포일이 나올 확률, 견제, 보크 */
 const PITCH_EVENTS = { wpOff: 0.068, wpWaste: 0.023, wpRing: 0.0055, pickoff: 0.0015, balk: 0.0004, paPitches: 3.4 }
 
@@ -64,6 +64,7 @@ export type GameInput = {
   starterOuts?: number // exhibition에서 선발이 잡는 아웃 수. 없으면 6
   /** 타석이 끝날 때 타자와 투수를 다쳤는지 묻는다(바꿀 선수가 있을 때만). true면 교체한다 */
   hurt?: (p: Player, pitching: boolean, pitches: number, inning: number, onBase: boolean, ev?: HurtEvent) => boolean
+  zoneRule?: ZoneRule       // 규칙 통보로 옮겨 간 스트라이크존(새 투타 엔진)
   level?: Level             // 이 경기의 레벨(새 투타 엔진의 심판·ABS 챌린지). 없으면 메이저
   engine?: 'pa' | 'pitch' | 'physics'   // 타석 계산 방식. 없으면 'physics'(투타 물리). 'pitch'·'pa'는 지우기 전의 옛 방식이다. 'pa'(타석 단위)는 보정 기준과 시험용으로만 남겨 둔 옛 방식이다
   park?: ParkGeometry       // 물리 엔진의 홈 구장 윤곽(없으면 표준형)
@@ -1070,10 +1071,10 @@ class GameSim {
   }
 
   /** 새 투타 엔진이 더 받는 상황: 심판(레벨·그날), 주자·아웃·다음 타자, ABS 챌린지 */
-  physicsContext(idx: number): Pick<PaContext, 'level' | 'umpDay' | 'sit' | 'abs' | 'throwMemo'> {
+  physicsContext(idx: number): Pick<PaContext, 'level' | 'umpDay' | 'sit' | 'abs' | 'throwMemo' | 'zoneRule'> {
     const { b, f } = this.h
     return {
-      level: this.input.level, umpDay: this.umpDay, throwMemo: this.throwMemo,
+      level: this.input.level, umpDay: this.umpDay, throwMemo: this.throwMemo, zoneRule: this.input.zoneRule,
       sit: () => { const x = this.h.bases; return { on1: !!x[0], on2: !!x[1], on3: !!x[2], outs: this.h.outs, next: b.order[(idx + 1) % 9] } },
       ...(b.challenges && f.challenges && { abs: { batting: b.challenges, fielding: f.challenges, inning: this.inning, diff: this.diff(), scoring: !!(this.h.bases[1] || this.h.bases[2]) } }),
     }

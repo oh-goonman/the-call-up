@@ -32,7 +32,7 @@ export const THROW = {
   wild: 0.05, wildSd: 2.5,            // 제구 50에서 크게 빠지는 몫(25점 낮을 때마다 2배)과 그때 오차 배수
 }
 
-type Prepared = { mph: number; bx: number; bz: number; spread: number }   // bx·bz: 회전 움직임(m, x·z 좌표), spread: 오차 배수
+type Prepared = { mph: number; bx: number; bz: number; spread: number; sharp: number }   // bx·bz: 회전 움직임(m, x·z 좌표), spread: 오차 배수, sharp: 보통 능력치에 견준 움직임 크기
 export type PitcherThrow = { x: number; y: number; z: number; command: number; control: number; types: Partial<Record<PitchType, Prepared>> }
 
 /** 타석마다 한 번: 투수의 릴리스 지점과 구종별 구속·움직임. delta는 그날의 능력치 가감(피로 등) */
@@ -51,7 +51,7 @@ export function prepareThrow(pitcher: Player, delta = 0): PitcherThrow {
     // 포심은 움직임 전체가, 다른 구종은 포심과 벌어지는 폭이 커진다(좋은 싱커·체인지업은 더 떨어진다)
     const [fa, fu] = BREAK.four, base = t === 'four' ? [0, 0] : [fa, fu]
     const a = base[0] + (BREAK[t][0] - base[0]) * size, up = base[1] + (BREAK[t][1] - base[1]) * size
-    types[t] = { mph: mphOf(pit.velocity + delta, 1) + PITCH_INFO[t].mph + ARM[slot].mph, bx: mirror * (a * cos - up * sin) * INCH, bz: (a * sin + up * cos) * INCH, spread: 1 + THROW.sdProf * (1 - prof) }
+    types[t] = { mph: mphOf(pit.velocity + delta, 1) + PITCH_INFO[t].mph + ARM[slot].mph, bx: mirror * (a * cos - up * sin) * INCH, bz: (a * sin + up * cos) * INCH, spread: 1 + THROW.sdProf * (1 - prof), sharp: size }
   }
   return { x: mirror * (THROW.sideBase + arm * Math.cos(angle)), y: RUBBER_Y - ext, z: h * THROW.shoulder + arm * Math.sin(angle), command, control, types }
 }
@@ -68,12 +68,12 @@ export function launchAngle(p: PitcherThrow, type: PitchType): number {
 
 /** 목표(cm)로 던진다. 오차는 도착점에 더하고, 그 도착점에 닿는 처음 속도를 거꾸로 구한다.
  *  commandShare는 오차를 정하는 능력에서 커맨드의 몫(나머지는 제구, intent.ts). 크게 빠지는 공의 빈도는 늘 제구가 정한다 */
-export function throwPitch(p: PitcherThrow, type: PitchType, aim: { x: number; z: number }, rng: Rng, commandShare = 0.5): Throw {
+export function throwPitch(p: PitcherThrow, type: PitchType, aim: { x: number; z: number }, rng: Rng, commandShare = 0.5, scatter = 1): Throw {
   const k = p.types[type]!
   const mph = Math.round(normal(rng, k.mph, THROW.mphSd) * 10) / 10
   const skill = commandShare * p.command + (1 - commandShare) * p.control
-  const wild = rng.next() < clamp(THROW.wild * 2 ** ((50 - p.control) / 25), 0.005, 0.3)
-  const sd = THROW.sd * 2 ** ((50 - skill) / 50) * k.spread * (wild ? THROW.wildSd : 1)
+  const wild = rng.next() < clamp(THROW.wild * scatter * 2 ** ((50 - p.control) / 25), 0.005, 0.3)
+  const sd = THROW.sd * scatter * 2 ** ((50 - skill) / 50) * k.spread * (wild ? THROW.wildSd : 1)
   const x = normal(rng, aim.x, sd), z = normal(rng, aim.z, sd * THROW.sdTall)
   const speed = mph * MPH, drag = DRAG * speed * speed, dist = p.y - PLATE_Y
   const t = (speed - Math.sqrt(speed * speed - 2 * drag * dist)) / drag

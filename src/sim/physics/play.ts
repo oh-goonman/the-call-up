@@ -23,6 +23,8 @@ const OUTFIELD: [number, Zone][] = [[11, 'LFL'], [28, 'LF'], [40, 'LC'], [50, 'C
 const zoneAt = (list: [number, Zone][], sa: number): Zone => (list.find(([hi]) => sa < hi) ?? list[list.length - 1])[1]
 
 /** 비행 표는 순수한 역회전이라 실제보다 더 뻗는다. spin은 늘, side는 가운데에서 벗어난 만큼(옆회전) 덜 뻗는 타구 속도 몫 */
+/** 타자가 2루·3루를 노리려면 여유가 이만큼(초) 더 있어야 한다(투타 엔진의 장타 비율을 실제에 맞춘 값) */
+const HOLD = [0.1, 0.35] as const
 export const CARRY = { spin: 0.02, side: 0.06 }
 /** 비거리를 낼 때의 타구(덜 뻗는 몫을 타구 속도에서 뺀다) */
 export const carried = (b: Ball): Ball => ({ ...b, ev: b.ev * (1 - CARRY.spin - (CARRY.side * Math.abs(b.sa - 45)) / 45) })
@@ -53,7 +55,7 @@ export function expected(ball: Ball, men: Men, speed: number, park: ParkGeometry
   const wall = fenceAt(park, ball.sa).dist, { tries, zone } = chain(ball, f)
   const hit = rest * tries.reduce((a, z) => a * (1 - outAt(ball, z, men, speed, wall, park, legs)), 1)
   if (zone === 'C') return [hr, hit, 0, 0]
-  const e = batterExtra(ball, zone, men, speed, wall, park.wallBounce, park, legs), x = hit * e.x2
+  const e = batterExtra(ball, zone, men, speed, wall, park.wallBounce, park, legs, HOLD), x = hit * e.x2
   return [hr, hit - x, x * (1 - e.x3), x * e.x3]
 }
 
@@ -80,7 +82,7 @@ export function play(ev: number, la: number, sa: number, weather: Weather, park:
   const { tries, zone } = chain(ball, f)
   for (const z of tries) if (rng.next() < outAt(ball, z, men, speed, wall, park, legs)) return done('OUT', z)
   if (zone === 'C') return done('1B', zone)
-  const e = batterExtra(ball, zone, men, speed, wall, park.wallBounce, park, legs)
+  const e = batterExtra(ball, zone, men, speed, wall, park.wallBounce, park, legs, HOLD)
   if (rng.next() >= e.x2) return done('1B', zone)
   return done(rng.next() < e.x3 ? '3B' : '2B', zone)
 }

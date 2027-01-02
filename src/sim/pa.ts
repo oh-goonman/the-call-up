@@ -18,6 +18,7 @@ import type { ParkGeometry } from '../data/parks-geometry'
 import type { AbsContext } from './physics/challenge'
 import type { Situation } from './physics/intent'
 import type { ThrowMemo } from './physics/plate'
+import type { ZoneRule } from './physics/strike-zone'
 import type { Level } from '../data/teams'
 
 export type { Quality }
@@ -34,6 +35,7 @@ export type PaContext = {
   sit?: () => Situation   // 지금 주자·아웃·다음 타자(새 투타 엔진의 투구 의도). 없으면 상황 없음
   level?: Level   // 이 경기의 레벨(새 투타 엔진의 심판 흔들림). 없으면 메이저
   throwMemo?: ThrowMemo // 한 경기 동안 투수의 구종 궤적을 담아 두는 곳(새 투타 엔진). 없으면 매번 계산한다
+  zoneRule?: ZoneRule // 규칙 통보로 옮겨 간 스트라이크존(새 투타 엔진). 없으면 처음 존
   umpDay?: number // 그날 심판의 존 성향(cm, 새 투타 엔진). 없으면 0
   freshP?: number; freshB?: number   // 메이저 새 얼굴 정도(0~1): 투수·타자. 없으면 0
 }

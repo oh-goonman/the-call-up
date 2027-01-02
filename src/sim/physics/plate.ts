@@ -11,11 +11,11 @@ import type { Rng } from '../rng'
 import type { Player } from '../types'
 import { ALIGN, AVG_MAN, type Men } from './field'
 import { DEFAULT_PARK } from './park'
-import { carryOf, leagueMen, timingOf, zoneShrink } from './league'
+import { carryOf, leagueMen, scatterOf, timingOf } from './league'
 import { NEUTRAL, type Env } from '../env'
 import { launchAngle, prepareThrow, throwPitch, PLATE_Y, type PitcherThrow } from './throw'
-import { callStrike, cellOf, targetCell, UMPIRE, zoneDistance, zoneOf, ZONE, zoneShift } from './strike-zone'
-import { anchorLate, hit, knows, prepareHitter, see, swingChance } from './swing'
+import { callStrike, cellOf, targetCell, UMPIRE, zoneDistance, zoneOf, zoneShift } from './strike-zone'
+import { anchorLate, hit, knows, SWING, prepareHitter, see, swingChance } from './swing'
 import { batCause, pitchCause } from './style-causes'
 import { play } from './play'
 import { challenge, type ChallengeRec } from './challenge'
@@ -125,7 +125,7 @@ function playPa(ctx: PaContext, rng: Rng, fouls: { foul2: number }, log?: PitchR
   const hitter = prepareHitter(batter, left, batterDelta, batCause(batter, pitcher, ctx.guessTarget, ctx.clutch))
   const env = ctx.env ?? NEUTRAL
   hitter.timing *= cause.tempo * timingOf(env)
-  const zone = zoneOf(batter.heightCm, { size: -zoneShrink(env) / ZONE.sizeStep, height: 0 }), league = leagueBall(armSlotOf(pitcher), pitcher.throws)
+  const zone = zoneOf(batter.heightCm, ctx.zoneRule), scatter = scatterOf(env), league = leagueBall(armSlotOf(pitcher), pitcher.throws)
   const park = ctx.park ?? DEFAULT_PARK, men = fieldersOf(ctx, env), carry = carryOf(env), legs = batterLegs(batter, pitcher), catcher = men.C?.fielding ?? ctx.defenseFielding
   const level = UMPIRE.sd[!ctx.level || ctx.level === 'MLB' ? 'mlb' : ctx.level === 'AAA' ? 'aaa' : ctx.level === 'AA' ? 'aa' : 'low']
   const { kinds, useByCol, sitting, pop } = mixOf(pitcher, prep, left === (pitcher.throws === 'L'), cause.sink)
@@ -146,13 +146,15 @@ function playPa(ctx: PaContext, rng: Rng, fouls: { foul2: number }, log?: PitchR
     const intent = pickIntent(b, s, pitchesAround(batter, sit), goal, cause, rng)
     const aim = aimFor(intent, { type, throws: pitcher.throws, left, zone, goal, cause }, rng), target = targetCell(aim.x, aim.z, zone)
     // 공
-    const th = throwPitch(prep, type, { x: aim.x, z: Math.max(Math.min(aim.z, zone.bottom), aim.z - cause.low) + lift }, rng, COMMAND_SHARE[aim.intent])
+    const th = throwPitch(prep, type, { x: aim.x, z: Math.max(Math.min(aim.z, zone.bottom), aim.z - cause.low) + lift }, rng, COMMAND_SHARE[aim.intent], scatter)
     const cell = cellOf(th.x, th.z, zone), cls = CELL_CLASS[cell], d = zoneDistance(th.x, th.z, zone)
     const actual = prep.types[type]!, lg = league[type], r = knows(hitter, pop[type], cause.hide)
     const faster = (lg.t - flightTime(prep, actual.mph)) * 1000
-    const seen = see(th, actual, { bx: r * lg.bx + (1 - r) * sitting.bx, bz: r * lg.bz + (1 - r) * sitting.bz, // 빠르기는 이 투수의 공에 맞춰 두되, 구종을 헷갈린 몫과 리그보다 빠른 몫만큼 어긋난다
+    const dull = actual.sharp < 1 ? SWING.dull : 0, ex = lg.bx + dull * (actual.bx - lg.bx), ez = lg.bz + dull * (actual.bz - lg.bz)
+    const seen = see(th, actual, { bx: r * ex + (1 - r) * sitting.bx, bz: r * ez + (1 - r) * sitting.bz, // 빠르기는 이 투수의 공에 맞춰 두되, 구종을 헷갈린 몫과 리그보다 빠른 몫만큼 어긋난다
       t: th.t + (1 - r) * (sitting.t - flightTime(prep, actual.mph)) + anchorLate(faster) / 1000 })
     seen.faster = faster
+    seen.sharp = actual.sharp
     // 타자
     let count = 1
     if (b === 3 && s < 2) count = 0.55; else if (b === 0 && s === 0) count = 0.8 * hitter.cause.first; if (s === 2) count *= 1.25; if (hooks?.hitAndRun) count *= 1.2

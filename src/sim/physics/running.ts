@@ -76,10 +76,10 @@ export function retrieve(ball: Ball, zone: Zone, men: Men, wall: number, bounce:
 
 const manOf = (men: Men, pos: FieldPosition): Man => men[pos] ?? AVG_MAN
 /** 타자가 2루타 이상이 될 확률과 3루타일 확률(못 잡은 타구, 칸 정규화 전) */
-export function batterExtra(ball: Ball, zone: Zone, men: Men, batterSpeed: number, wall: number, bounce: WallBounce = 'normal', park?: ParkGeometry, legs: Legs = NO_LEGS): { x2: number; x3: number } {
+export function batterExtra(ball: Ball, zone: Zone, men: Men, batterSpeed: number, wall: number, bounce: WallBounce = 'normal', park?: ParkGeometry, legs: Legs = NO_LEGS, hold: readonly [number, number] = [0, 0]): { x2: number; x3: number } {
   const r = retrieve(ball, zone, men, wall, bounce, park), m = manOf(men, r.who)
   const m2 = r.t + throwTime(r.at, B2, m, r.start) - runTime(batterSpeed, 2, RUN.accel + legs.lag, legs.pace, legs.turn), m3 = r.t + throwTime(r.at, B3, m, r.start) - runTime(batterSpeed, 3, RUN.accel + legs.lag, legs.pace, legs.turn)
-  return { x2: sigmoid((m2 - RUN.bat2) / RUN.sBat), x3: sigmoid((m3 - RUN.bat3) / RUN.sBat) }
+  return { x2: sigmoid((m2 - RUN.bat2 - hold[0]) / RUN.sBat), x3: sigmoid((m3 - RUN.bat3 - hold[1]) / RUN.sBat) }
 }
 
 export type Advance = { go: number; out: number; who: FieldPosition }

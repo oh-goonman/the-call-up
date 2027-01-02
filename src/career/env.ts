@@ -21,12 +21,12 @@ export const LEVEL_ENV: Record<Level, Env> = {
  */
 const phys = (level: Level, e: Partial<Env>): Env => ({ ...LEVEL_ENV[level], k: 1, bb: 1, hr: 1, hit: 1, xbh: 1, wp: 1, err: LEVEL_ENV[level].err, ...e })
 export const PHYS_ENV: Record<Level, Env> = {
-  MLB: phys('MLB', {}),
-  AAA: phys('AAA', { k: 1.015, bb: 0.976, hr: 1.095, hit: 1.058, wp: 1.08 }),
-  AA: phys('AA', { k: 1.008, bb: 0.65, hr: 0.887, hit: 1.071, wp: 0.93 }),
-  'A+': phys('A+', { k: 0.985, bb: 0.565, hr: 0.955, hit: 1.131, wp: 0.84 }),
-  A: phys('A', { k: 0.952, bb: 0.526, hr: 0.812, hit: 1.261, wp: 0.9 }),
-  ROK: phys('ROK', { k: 0.81, bb: 0.625, hr: 0.983, hit: 1.429, wp: 1.84 }),
+  MLB: phys('MLB', { err: 0.98 }),
+  AAA: phys('AAA', { k: 1.021, bb: 0.991, hr: 1.174, hit: 1.037, wp: 1.102, err: 1.408 }),
+  AA: phys('AA', { k: 1.064, bb: 0.843, hr: 0.973, hit: 1.037, wp: 1.36, err: 1.259 }),
+  'A+': phys('A+', { k: 1.077, bb: 0.794, hr: 1.114, hit: 1.062, wp: 1.393, err: 1.401 }),
+  A: phys('A', { k: 1.09, bb: 0.748, hr: 1.026, hit: 1.102, wp: 1.607, err: 1.55 }),
+  ROK: phys('ROK', { k: 1.023, bb: 0.752, hr: 1.262, hit: 1.114, wp: 2.957, err: 2.336 }),
 }
 
 /** 시즌 지수 x(±7%)에 곱하는 계수. x가 ±0.07이면 메이저 득점이 대략 ±7% 움직이게 시뮬레이션으로 맞췄다 */
@@ -107,8 +107,15 @@ export function seasonEnv(seed: number, year: number): Env {
   return env
 }
 
+/** 새 투타 엔진의 시즌 환경: 스트라이크존 변화는 배수가 아니라 존 자체를 옮기므로(zoneRuleOf) 빼고 곱한다 */
+const physSeason = (seed: number, year: number): Env => combineEnv(noiseEnv(seed, year), ruleEnv({ ...ruleOf(seed, year).state, size: 0, height: 0 }))
+export const zoneRuleOf = (seed: number, year: number): { size: number; height: number } => {
+  const { size, height } = ruleOf(seed, year).state
+  return { size, height }
+}
+
 /** 한 경기의 환경: 레벨 × 시즌. 구장의 효과(홈런·장타·안타)는 담장 윤곽·고도·반발과 외야수 깊이로 물리가 정하므로 배수로 곱하지 않는다(physicsFor가 구장 윤곽을 넘긴다) */
 export const envFor = (seed: number, year: number, level: Level, _home: string, engine?: 'pa' | 'pitch' | 'physics'): Env =>
-  combineEnv((!engine || engine === 'physics' ? PHYS_ENV : LEVEL_ENV)[level], seasonEnv(seed, year))
+  !engine || engine === 'physics' ? combineEnv(PHYS_ENV[level], physSeason(seed, year)) : combineEnv(LEVEL_ENV[level], seasonEnv(seed, year))
 /** 한 경기의 구장 입력: 홈 구단·레벨의 구장 윤곽 */
 export const physicsFor = (level: Level, home: string) => ({ park: parkGeometryOf(home, level) })

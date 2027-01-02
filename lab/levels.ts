@@ -30,6 +30,7 @@ export function levelStats(level: Level, games: number, extra: Partial<GameInput
   return {
     'K%': pct(bat.k), 'BB%': pct(bat.bb), 'HBP%': pct(bat.hbp), 'HR%': pct(bat.hr), '2B%': pct(bat.d), '3B%': pct(bat.t),
     타율: bat.h / bat.ab, BABIP: (bat.h - bat.hr) / (bat.ab - bat.k - bat.hr + (bat.sf ?? 0)),
+    'GB%': (100 * bat.gb) / (bat.gb + bat.ld + bat.fb), 'LD%': (100 * bat.ld) / (bat.gb + bat.ld + bat.fb), 'FB%': (100 * bat.fb) / (bat.gb + bat.ld + bat.fb),
     득점: runs / games / 2, 병살: per(bat.gidp), 희플: per(bat.sf), 도루: per(bat.sb), 도실: per(bat.cs), 실책: per(bat.e ?? fld.e), 폭투: per(pit.wp), 보크: per(pit.bk),
     '투구/타석': pit.pitches / pit.bf, '아웃/기대': fld.out / (fld.xo || 1), 'wOBA/기대': bat.ww / (bat.xw || 1),
   }

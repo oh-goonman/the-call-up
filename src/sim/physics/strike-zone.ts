@@ -5,7 +5,7 @@ import { clamp } from '../../util'
 import { hashSeed, normal, createRng, type Rng } from '../rng'
 
 export const BALL_R = 3.66
-export const ZONE = { halfW: 43.18 / 2, top: 0.535, bottom: 0.27, sizeStep: 1.5, heightStep: 2.5 }   // Step: 규칙 통보 한 단계의 cm
+export const ZONE = { halfW: 43.18 / 2, top: 0.535, bottom: 0.27, sizeStep: 0.8, heightStep: 2.5 }   // Step: 규칙 통보 한 단계의 cm
 /** 규칙 통보로 옮겨 간 존(env.ts의 size·height 상태). +면 넓게, 위로 */
 export type ZoneRule = { size: number; height: number }
 export type Zone = { halfW: number; bottom: number; top: number }

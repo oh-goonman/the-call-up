@@ -12,6 +12,8 @@ import { zoneDistance, type Zone } from './strike-zone'
 
 export const SWING = {
   recognized: 0.86,                // 예상 궤적에서 이번 구종을 알아본 몫. 나머지는 노리고 있던 속구로 본다
+  dull: 0.5,                       // 움직임이 보통보다 작은 공은 알아본 타자가 이 몫만큼 실제 움직임대로 읽는다
+  sharp: 2.5,                      // 배트 위치 오차가 움직임 크기(보통 = 1)의 이 거듭제곱 배. 많이 휘는 공일수록 맞히기 어렵다
   pop: 0.04, popFree: 2,           // 속구보다 위로 솟아 나오는 공(커브)은 알아보기 쉽다: popFree도를 넘는 1도마다 더 알아보는 몫
   eyeKnow: 0.02, knowMax: 0.97,    // 선구 100이 더 알아보는 몫과 그 상한
   anchor: 0.25, anchorSoft: 8,      // 그 구종의 리그 평균보다 빠르면 늦는 몫. 느린 쪽으로는 완만하게 줄어든다(ms)
@@ -23,12 +25,12 @@ export const SWING = {
   batMph: 72.1, batPower: 0.15, batSd: 4,   // 파워 50의 배트 속도, 점당 증가, 스윙마다의 흔들림(mph)
   timing: 7.4,                     // 컨택 50의 타이밍 오차(ms)
   height: 1.9, along: 3,             // 컨택 50의 배트 위치 오차(cm): 높이, 길이 방향
-  attack: 10, attackTilt: 8,       // 어택 앵글(도)과 타자의 뜬공−땅볼 성향이 기울이는 폭
+  attack: 14, attackTilt: 8,       // 어택 앵글(도)과 타자의 뜬공−땅볼 성향이 기울이는 폭
   pull: 4, pullTilt: 60,           // 당겨치는 각(도)
   spinPerMs: 2.5, spinPerCm: 0.6, spraySd: 6,   // 타이밍 1ms·몸쪽 1cm마다 배트가 도는 각(도), 남는 흩어짐
   tilt: 27,                        // 배트가 아래로 기운 각(도). 위를 치면 밀리고 아래를 치면 당겨진다
   grip: 5 / 7,                     // 비껴 맞을 때 접선 방향 속도가 남는 몫(구르는 접촉)
-  undercut: 0.7, underTilt: 2.2,   // 공을 띄우려고 배트를 공 중심보다 이만큼(cm) 아래로 넣는다. 뜬공 성향일수록 더 깊이
+  undercut: 1.1, underTilt: 2.2,   // 공을 띄우려고 배트를 공 중심보다 이만큼(cm) 아래로 넣는다. 뜬공 성향일수록 더 깊이
   heightFollow: 0.95,              // 배트가 공 높이를 따라가는 몫. 낮은 공은 위를, 높은 공은 아래를 친다
   adjust: 0.4,                     // 손이 닿는 위치를 옮기고도 남는, 스윗스폿에서 벗어난 몫
   stretch: 26,                     // 몸에서 편한 곳을 이만큼(cm) 벗어나면 배트 위치 오차가 2배(거리의 제곱)
@@ -60,7 +62,7 @@ export function prepareHitter(batter: Player, left: boolean, delta = 0, cause: B
 }
 
 /** 타자가 어림한 공: 도착점(cm)과 타이밍이 어긋나는 시간(ms, +면 늦다) */
-export type Seen = { x: number; z: number; late: number; faster?: number }   // faster: 그 구종의 리그 평균보다 빨리 오는 시간(ms)
+export type Seen = { x: number; z: number; late: number; faster?: number; sharp?: number }   // faster: 그 구종의 리그 평균보다 빨리 오는 시간(ms)
 /** expect: 타자가 예상한 회전 움직임(m)과 도착 시간(초) */
 export function see(th: Throw, actual: { bx: number; bz: number }, expect: { bx: number; bz: number; t: number }): Seen {
   return { x: th.x - (actual.bx - expect.bx) * 100, z: th.z - (actual.bz - expect.bz) * 100, late: (expect.t - th.t) * 1000 }
@@ -106,7 +108,7 @@ export function hit(h: Hitter, s: Seen, th: Throw, zone: Zone, twoStrikes: boole
   const rush = hurry(th.t)
   const far = 1 + (((h.left ? -1 : 1) * th.x - h.sweet) ** 2 + (th.z - (zone.top + zone.bottom) / 2) ** 2) / SWING.stretch ** 2
   const late = normal(rng, s.late, h.timing * rush)
-  const place = h.place * (twoStrikes ? h.cause.twoPlace : 1)
+  const place = h.place * (twoStrikes ? h.cause.twoPlace : 1) * (s.sharp ?? 1) ** SWING.sharp
   const out = h.left ? -1 : 1   // 바깥쪽을 +로
   const speed = th.mph * 0.92   // 판정 면에 왔을 때의 구속
   const descend = (Math.atan2(-(th.v[2] + th.a[2] * th.t), -(th.v[1] + th.a[1] * th.t)) * 180) / Math.PI
