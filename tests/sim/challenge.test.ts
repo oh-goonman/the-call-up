@@ -1,6 +1,7 @@
 import { challenge, extraInning, newChallenges, wrongChance, type AbsContext, type ChallengeRec } from '../../src/sim/physics/challenge'
 import { resolvePaPhysics } from '../../src/sim/physics/plate'
 import { createRng } from '../../src/sim/rng'
+import { simulateGame } from '../../src/sim/game'
 import type { PitchRec } from '../../src/sim/pitch'
 import { indoor, makeSide } from '../support/sim'
 
@@ -66,4 +67,15 @@ test('타석에서 뒤집힌 판정이 볼카운트와 결과에 든다. 챌린�
   const a: PitchRec[] = [], b: PitchRec[] = []
   resolvePaPhysics(ctx, createRng(7), a); resolvePaPhysics({ ...ctx, abs: at(0) }, createRng(7), b)
   expect(b).toEqual(a)
+})
+
+test('ABS를 쓰지 않는 대회의 경기에는 챌린지가 없다', () => {
+  const rng = createRng(4), home = makeSide(rng, 'h'), away = makeSide(rng, 'a')
+  const count = (abs?: false) => {
+    let n = 0
+    for (let seed = 0; seed < 5; seed++) n += simulateGame({ home, away, weather: indoor, postseason: false, pitchLogFor: home.startingPitcher.id, abs }, createRng(seed)).pitchLog!.filter(p => p.abs).length
+    return n
+  }
+  expect(count(false)).toBe(0)
+  expect(count()).toBeGreaterThan(0)
 })
