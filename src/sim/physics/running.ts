@@ -3,16 +3,13 @@
  * 주자가 베이스에 닿는 시간과 야수가 공을 집어 던져 베이스에 닿는 시간의 차(여유, 초)로 정한다.
  */
 import { clamp, logit, sigmoid } from '../../util'
-import { LEAGUE } from '../league'
-import { createRng } from '../rng'
 import { BODY, NO_LEGS, NO_RUN, type Legs, type Run } from '../body'
-import type { FieldPosition, Quality } from '../types'
-import { KIND_OF, pickDir, pickZone, ZONE_FIELDERS, type Zone } from '../zones'
+import type { FieldPosition } from '../types'
+import { KIND_OF, type Zone } from '../zones'
 import { type ParkGeometry, type WallBounce } from '../../data/parks-geometry'
-import { drawBall, type Ball } from './batted'
-import { ALIGN, ALIGN_XY, alignFor, AVG_MAN, AVG_MEN, chase, dist, FIELD, FT_PER_MPH, groundPlay, outChance, reactOf, setupTime, speedOf, xy, type Man, type Men } from './field'
+import type { Ball } from './batted'
+import { ALIGN, ALIGN_XY, alignFor, AVG_MAN, chase, dist, FIELD, FT_PER_MPH, groundPlay, reactOf, setupTime, speedOf, xy, type Man, type Men } from './field'
 import { flightOf } from './flight'
-import { GROUND_K_TABLE } from './tables'
 
 export const RUN = {
   v0: 27, vPer: 0.0035,            // 주자 속도 ft/s (주력 50 기준, 점당 비율)
@@ -105,58 +102,38 @@ export function tagUp(ball: Ball, catcher: Man, runnerSpeed: number, to: 'third'
 
 // ── D2: 땅볼 아웃 때 병살과 주자 진루 ──
 export const GROUND = {
-  turn: 0.55,                      // 피벗 야수가 공을 받아 2루를 밟고 던지기까지(초, 수비력 50 기준, 점당 줄어듦)
-  batter: 4.5,                     // 병살 경쟁에서 타자의 1루 도달 시간(초, 주력 50 기준)
+  turn: 0.95,                      // 피벗 야수가 공을 받아 2루를 밟고 던지기까지(초, 수비력 50 기준, 점당 줄어듦)
   sForce: 0.25, sDp: 0.3,          // 2루 강제 여유·1루 여유의 흐릿함(초)
-  advA: 0.0, advS: 0.5,            // 땅볼 아웃 때 주자 진루: 여유 기준과 흐릿함(초)
-  dpMean: 0.55, advMean: 0.5,      // 병살·진루 평균 확률. 칸 정규화가 맞춘다(병살은 팀 경기당 약 0.9개가 되게)
+  advHome: 0.72, advThird: 0.49,   // 땅볼 아웃 때 주자가 뛰기로 하는 송구 여유(초): 홈은 태그 위험이 커서 더 본다
+  advS: 0.5,                       // 진루 판단의 흐릿함(초)
   cap: 0.97,
 }
 const armSpeed = (m: Man) => (FIELD.armBase + FIELD.armPer * (m.arm - 50)) * FT_PER_MPH
 const release = (m: Man) => clamp(RUN.release - FIELD.throwPer * (m.fielding - 50), 0.3, 0.8)
 
-/** 땅볼을 처리한 야수(at)의 병살 확률(정규화 전). 1루 주자가 2루에서 잡히고, 피벗이 1루에서 타자를 잡는다 */
-export function doublePlayRaw(ball: Ball, men: Men, at: Exclude<FieldPosition, 'C'>, batterSpeed: number, runnerSpeed: number, legs: Legs = NO_LEGS, runner: Run = NO_RUN): number {
+/** 땅볼을 처리한 야수(at)의 병살 확률. 1루 주자가 2루에서 잡히고, 피벗이 1루에서 타자를 잡는다 */
+export function doublePlay(ball: Ball, men: Men, at: Exclude<FieldPosition, 'C'>, batterSpeed: number, runnerSpeed: number, legs: Legs = NO_LEGS, runner: Run = NO_RUN): number {
   const m = manOf(men, at), g = groundPlay(m, ALIGN_XY[at], ball, batterSpeed, legs)
   const pivot = manOf(men, at === 'SS' ? '2B' : 'SS')
   const tAt2 = g.tBall + release(m) + setupTime(m, ALIGN_XY[at], g.P, B2, g.stretch) + dist(g.P, B2) / armSpeed(m)
   const force = (runTime(runnerSpeed, 1, RUN.accel + runner.lag, runner.pace) - RUN.lead) - tAt2
-  const turn = clamp(GROUND.turn - FIELD.throwPer * (pivot.fielding - 50), 0.3, 0.9)
-  const tBat = GROUND.batter - FIELD.runnerPer * (batterSpeed - 50) - BODY.firstRun * (legs.pace ?? 0) + legs.lag + legs.side
+  const turn = clamp(GROUND.turn - FIELD.throwPer * (pivot.fielding - 50), 0.6, 1.3)
+  const tBat = FIELD.runner - FIELD.runnerPer * (batterSpeed - 50) - BODY.firstRun * (legs.pace ?? 0) + legs.lag + legs.side
   const margin = tBat - (tAt2 + turn + dist(B2, xy(90, 90)) / armSpeed(pivot))
   return sigmoid(force / GROUND.sForce) * sigmoid(margin / GROUND.sDp)
 }
-/** 땅볼 아웃 때 3루 주자가 홈으로(from 3), 2루 주자가 3루로(from 2) 가는 확률(정규화 전) */
-export function groundAdvanceRaw(ball: Ball, men: Men, at: Exclude<FieldPosition, 'C'>, runnerSpeed: number, from: 2 | 3, run: Run = NO_RUN): number {
+/** 땅볼 아웃 때 3루 주자가 홈으로(from 3), 2루 주자가 3루로(from 2) 가는 확률 */
+export function advance(ball: Ball, men: Men, at: Exclude<FieldPosition, 'C'>, runnerSpeed: number, from: 2 | 3, run: Run = NO_RUN): number {
   const m = manOf(men, at), g = groundPlay(m, ALIGN_XY[at], ball, 50)
   const to = from === 3 ? HOME : B3, tBall = g.tBall + release(m) + setupTime(m, ALIGN_XY[at], g.P, to, g.stretch) + dist(g.P, to) / armSpeed(m)
   const margin = tBall - (runTime(runnerSpeed, 1, RUN.tagAccel + run.lag, run.pace) - RUN.lead)
-  return sigmoid((margin - GROUND.advA) / GROUND.advS)
+  return sigmoid((margin - (from === 3 ? GROUND.advHome : GROUND.advThird)) / GROUND.advS)
 }
 
-/** 칸 정규화: 땅볼 아웃으로 이어지는 표본(평균 야수·평균 주자)에서 평균이 옛 값과 같도록 */
-/** 땅볼 아웃 정규화 배수를 표본으로 계산한다(시험과 표 생성용). 경기에서는 tables.ts의 표를 쓴다 */
-export function computeGroundK(): { dp: number; adv3: number; adv2: number } {
-  const rng = createRng(0x6d2b), N = 6000, shares = Object.entries(LEAGUE.quality) as [Quality, number][]
-  let w = 0, dp = 0, a3 = 0, a2 = 0
-  for (let i = 0; i < N; i++) {
-    let u = rng.next() * shares.reduce((x, [, v]) => x + v, 0), q: Quality = 'weak'
-    for (const [k, v] of shares) { if ((u -= v) < 0) { q = k; break } }
-    const zone = pickZone('GB', pickDir(0.4, 0, rng), false, 50, rng), ball = drawBall(rng, 'GB', q, zone, 50)
-    ball.ev0 = ball.ev
-    if (zone === 'C') continue
-    const at = ZONE_FIELDERS[zone][0] as Exclude<FieldPosition, 'C'>
-    const wt = outChance(ball, zone, AVG_MEN, 50, 400)!
-    w += wt; dp += wt * doublePlayRaw(ball, AVG_MEN, at, 50, 50); a3 += wt * groundAdvanceRaw(ball, AVG_MEN, at, 50, 3); a2 += wt * groundAdvanceRaw(ball, AVG_MEN, at, 50, 2)
-  }
-  return { dp: GROUND.dpMean / (dp / w), adv3: GROUND.advMean / (a3 / w), adv2: GROUND.advMean / (a2 / w) }
-}
-const GROUND_K: { dp: number; adv3: number; adv2: number } = GROUND_K_TABLE
 export const groundDoublePlay = (ball: Ball, men: Men, at: FieldPosition, batterSpeed: number, runnerSpeed: number, legs?: Legs, runner?: Run): number | null =>
-  at === 'C' ? null : Math.min(GROUND.cap, doublePlayRaw(ball, men, at, batterSpeed, runnerSpeed, legs, runner) * GROUND_K.dp)
+  at === 'C' ? null : Math.min(GROUND.cap, doublePlay(ball, men, at, batterSpeed, runnerSpeed, legs, runner))
 export const groundAdvance = (ball: Ball, men: Men, at: FieldPosition, runnerSpeed: number, from: 2 | 3, run?: Run): number | null =>
-  at === 'C' ? null : Math.min(GROUND.cap, groundAdvanceRaw(ball, men, at, runnerSpeed, from, run) * (from === 3 ? GROUND_K.adv3 : GROUND_K.adv2))
-export { GROUND_K }
+  at === 'C' ? null : Math.min(GROUND.cap, advance(ball, men, at, runnerSpeed, from, run))
 
 // ── D3: 도루와 견제 ──
 export const STEAL_P = {

@@ -36,4 +36,3 @@ export function rollWeather(rng: Rng, team: Team, month: number, rainRate = 0.06
   }
 }
 
-export const hrMultiplier = (w: Weather): number => (w.indoor ? 1 : 1 + 0.01 * (w.tempC - 22) + 0.1 * w.windOut)
