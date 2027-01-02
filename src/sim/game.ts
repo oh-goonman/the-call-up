@@ -975,7 +975,8 @@ class GameSim {
         const before = this.h.outs
         const catcher = at && res.ball && res.ball.la >= 8 ? this.physMen()[at as Exclude<FieldPosition, 'C'>] : undefined   // 물리 엔진: 잡은 야수의 송구 대 주자(태그업)
         const from = catcher ? alignFor(this.input.park)[at as Exclude<FieldPosition, 'C'>] : undefined
-        if (res.bbType === 'FB' && bases[2] && before < 2) {
+        const airOut = res.bbType === 'FB' || (res.bbType === 'LD' && !!catcher)   // 잡힌 뜬공·직선타는 태그업할 수 있다
+        if (airOut && bases[2] && before < 2) {
           const tag = catcher ? tagUp(res.ball!, catcher, bases[2].bat.speed, 'home', 0, runOf(bases[2]), from) : null, fly = b3?.sacFly ?? 1
           const goP = tag ? clamp(tag.go * fly, 0, 0.99) : clamp((0.7 + (bases[2].bat.speed - 50) * 0.004 - this.armOf(handler) * 0.005) * fly, 0, 0.98)
           const outP = tag ? clamp(tag.out * fly, 0, 1 - goP) : 0, u = rng.next()
@@ -1021,7 +1022,7 @@ class GameSim {
           for (const r of moved.scored) score(r, batter)
         }
         // 뜬공 태그업: 2루 주자 3루 진루
-        if (this.h.outs < 3 && res.bbType === 'FB' && bases[1] && !bases[2]) {
+        if (this.h.outs < 3 && airOut && bases[1] && !bases[2]) {
           const go = this.extra(0.3, bases[1], handler, 'third', 1, catcher ? { ...tagUp(res.ball!, catcher, bases[1].bat.speed, 'third', 0, runOf(bases[1]), from), who: at as FieldPosition } : undefined)
           if (go === 'go') bases[2] = bases[1]
           if (go !== 'stay') bases[1] = null

@@ -27,6 +27,7 @@ export const RUN = {
   hitAttempt: 0.1, sHitAtt: 0.25, sHitSafe: 0.12,   // 안타 때 추가 진루: 시도 기준, 주자 판단의 흐릿함(여유를 잘못 읽는 폭), 송구·태그의 흐릿함
   scaleX: 1.07, scaleT: 1.13,      // 리그 평균 2루타·3루타 비율을 맞추는 마지막 보정(시즌 측정)
   styleSec: 1.5,                   // 주루 성향 보정 1당 여유(초)
+  tagTime: 0.35,                   // 태그업은 포스가 아니라 공을 받아 태그해야 한다(초)
   tagAttempt: -0.8,                 // 태그업 시도 기준
   tagMisread: 0.1, sTagAtt: 0.15, sTagSafe: 0.08,   // 태그업 송구 아웃: 잘못 읽고 뛰는 기준, 그 흐릿함, 송구·태그의 흐릿함
 }
@@ -93,7 +94,7 @@ export function runnerAdvance(ball: Ball, zone: Zone, men: Men, runnerSpeed: num
 /** 뜬공이 잡힌 뒤 주자가 태그업으로 더 가는(go)·뛰다 송구에 잡히는(out) 확률. 잡은 지점(낙하 지점)에서 목표까지 송구 대 주자 */
 export function tagUp(ball: Ball, catcher: Man, runnerSpeed: number, to: 'third' | 'home', bias = 0, run: Run = NO_RUN, start?: [number, number]): { go: number; out: number } {
   const f = ball.flight0 ?? flightOf(ball.ev0 ?? ball.ev, ball.la, 1, 0), P = xy(ball.sa, f.range)
-  const margin = throwTime(P, to === 'home' ? HOME : B3, catcher, start) - runTime(runnerSpeed, 1, RUN.tagAccel + run.lag, run.pace)
+  const margin = throwTime(P, to === 'home' ? HOME : B3, catcher, start) + RUN.tagTime - runTime(runnerSpeed, 1, RUN.tagAccel + run.lag, run.pace)
   const go = clamp(sigmoid((margin - RUN.tagAttempt) / RUN.sAtt) * sigmoid(margin / RUN.sSafe) + bias, 0, 0.99)
   // 득점 확률은 그대로 두고, 아슬아슬한 송구를 잘못 읽고 뛰다 잡히는 몫만 더한다(태그업은 여유가 0 근처에 몰려 시도 자체를 흐리면 희생플라이가 줄어든다)
   const out = sigmoid((margin - RUN.tagMisread) / RUN.sTagAtt) * (1 - sigmoid(margin / RUN.sTagSafe))
