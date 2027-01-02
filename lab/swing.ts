@@ -121,8 +121,9 @@ export async function runSwing(o: Opts): Promise<void> {
   styled.push(['승부처·팀배팅', { ...plain, bat: p => ({ ...plainBat(p), batStyles: { ...plainBat(p).batStyles, s3: 'teamBatting' } }), ctx: { clutch: true } }])
   styled.push(['승부처·밀어치기', { ...plain, bat: p => ({ ...plainBat(p), batStyles: { ...plainBat(p).batStyles, s3: 'oppo' } }), ctx: { clutch: true } }])
   styled.push(['승부처·침착형', { ...plain, bat: p => ({ ...plainBat(p), batStyles: { ...plainBat(p).batStyles, s3: 'calm' } }), ctx: { clutch: true } }])
-  // 정면승부 후보(아직 엔진에는 없다)
-  for (const [key, name, c] of [['try1', '정면승부 안 A(한가운데 승부)', { zone: 0.1, heart: 0.4, mph: 0.5 }], ['try2', '정면승부 안 B(약하게)', { zone: 0.05, heart: 0.25, mph: 0.3 }]] as const) {
+  styled.push(['승부처·정면승부', { ...plain, pit: p => ({ ...plainPit(p), pitchStyles: { ...plainPit(p).pitchStyles!, s3: 'strikeout' } }), ctx: { clutch: true } }])
+  // 병살유도 후보(아직 엔진에는 없다)
+  for (const [key, name, c] of [['try1', '병살유도 안 A(낮게)', { low: 8, zone: 0.04 }], ['try2', '병살유도 안 B(약하게)', { low: 5, zone: 0.02 }]] as const) {
     CLUTCH_PITCH[key] = c
     styled.push([name, { ...plain, pit: p => ({ ...plainPit(p), pitchStyles: { ...plainPit(p).pitchStyles!, s3: key as never } }), ctx: { clutch: true } }])
   }

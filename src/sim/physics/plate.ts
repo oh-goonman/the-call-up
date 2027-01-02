@@ -86,7 +86,7 @@ export function resolvePaPhysics(ctx: PaContext, rng: Rng, log?: PitchRec[], hoo
     let target = list.length === 1 ? list[0] : list[Math.floor(rng.next() * list.length)]
     if (row && rng.next() < Math.abs(row)) { const r = Math.floor(target / 5) + (row > 0 ? 1 : -1); if (r >= 0 && r <= 4) target = r * 5 + target % 5 }
     // 공
-    const aim = aimOf(target, zone), th = throwPitch(prep, type, { x: aim.x, z: aim.z + lift }, rng)
+    const aim = aimOf(target, zone), th = throwPitch(prep, type, { x: aim.x, z: aim.z + lift - cause.low }, rng)
     const cell = cellOf(th.x, th.z, zone), cls = CELL_CLASS[cell], d = zoneDistance(th.x, th.z, zone)
     const actual = prep.types[type]!, lg = league[type], r = SWING.recognized - cause.hide
     const faster = (lg.t - flightTime(prep, actual.mph)) * 1000
