@@ -11,9 +11,9 @@ import type { Rng } from '../rng'
 import type { Player } from '../types'
 import { ALIGN, AVG_MAN, type Men } from './field'
 import { DEFAULT_PARK } from './park'
-import { prepareThrow, throwPitch, PLATE_Y, type PitcherThrow } from './throw'
+import { launchAngle, prepareThrow, throwPitch, PLATE_Y, type PitcherThrow } from './throw'
 import { callStrike, cellOf, targetCell, UMPIRE, zoneDistance, zoneOf, zoneShift } from './strike-zone'
-import { anchorLate, hit, prepareHitter, see, swingChance, SWING } from './swing'
+import { anchorLate, hit, knows, prepareHitter, see, swingChance } from './swing'
 import { batCause, pitchCause } from './style-causes'
 import { play } from './play'
 import { challenge, type ChallengeRec } from './challenge'
@@ -66,9 +66,12 @@ export function resolvePaPhysics(ctx: PaContext, rng: Rng, log?: PitchRec[], hoo
   const raw = kinds.map(t => Math.min(1.15, rep[t]! / 70) * (t === 'four' ? P.fourBonus : 1)), fam = { fastball: 0, breaking: 0, offspeed: 0 }, top = { fastball: 0, breaking: 0, offspeed: 0 }
   kinds.forEach((t, i) => { const f = PITCH_INFO[t].family; fam[f] += raw[i]; top[f] = Math.max(top[f], Math.min(1.15, rep[t]! / 70)) })
   const useByCol = [0, 1, 2].map(col => kinds.map((t, i) => { const f = PITCH_INFO[t].family; const w = P.use[f][col] * (f === 'fastball' ? 1 : sameHand ? P.sameHand[f] : P.oppHand[f]) * top[f] * raw[i] / fam[f]; return (arsenal ? Math.sqrt(w) : w) * (SINKERS.has(t) ? cause.sink : 1) }))
-  // 타자가 구종을 모를 때 떠올리는 공: 이 투수의 평균(보통 카운트 비중)
-  const usual = { bx: 0, bz: 0, t: 0 }, total = useByCol[0].reduce((a, x) => a + x, 0)
-  kinds.forEach((t, i) => { const k = prep.types[t]!, w = useByCol[0][i] / total; usual.bx += w * k.bx; usual.bz += w * k.bz; usual.t += w * flightTime(prep, k.mph) })
+  // 타자가 노리고 기다리는 공: 이 투수의 속구(보통 카운트 비중). 구종을 못 알아보면 이 공으로 본다
+  const fast = kinds.some(t => PITCH_INFO[t].family === 'fastball'), base = useByCol[0].map((w, i) => (!fast || PITCH_INFO[kinds[i]].family === 'fastball' ? w : 0))
+  const sitting = { bx: 0, bz: 0, t: 0 }, total = base.reduce((a, x) => a + x, 0)
+  let angle = 0
+  kinds.forEach((t, i) => { const k = prep.types[t]!, w = base[i] / total; if (!w) return; sitting.bx += w * k.bx; sitting.bz += w * k.bz; sitting.t += w * flightTime(prep, k.mph); angle += w * launchAngle(prep, t) })
+  const pop = Object.fromEntries(kinds.map(t => [t, launchAngle(prep, t) - angle])) as Record<PitchType, number>
   // 투수의 타구 성향: 뜬공형은 높게, 땅볼형은 낮게 노린다
   const lift = 20 * (pitcher.dist.FB - pitcher.dist.GB + 0.16)
 
@@ -88,10 +91,10 @@ export function resolvePaPhysics(ctx: PaContext, rng: Rng, log?: PitchRec[], hoo
     // 공
     const th = throwPitch(prep, type, { x: aim.x, z: aim.z + lift - cause.low }, rng, COMMAND_SHARE[aim.intent])
     const cell = cellOf(th.x, th.z, zone), cls = CELL_CLASS[cell], d = zoneDistance(th.x, th.z, zone)
-    const actual = prep.types[type]!, lg = league[type], r = SWING.recognized - cause.hide
+    const actual = prep.types[type]!, lg = league[type], r = knows(hitter, pop[type], cause.hide)
     const faster = (lg.t - flightTime(prep, actual.mph)) * 1000
-    const seen = see(th, actual, { bx: r * lg.bx + (1 - r) * usual.bx, bz: r * lg.bz + (1 - r) * usual.bz, // 빠르기는 이 투수의 공에 맞춰 두되, 구종을 헷갈린 몫과 리그보다 빠른 몫만큼 어긋난다
-      t: th.t + (1 - r) * (usual.t - flightTime(prep, actual.mph)) + anchorLate(faster) / 1000 })
+    const seen = see(th, actual, { bx: r * lg.bx + (1 - r) * sitting.bx, bz: r * lg.bz + (1 - r) * sitting.bz, // 빠르기는 이 투수의 공에 맞춰 두되, 구종을 헷갈린 몫과 리그보다 빠른 몫만큼 어긋난다
+      t: th.t + (1 - r) * (sitting.t - flightTime(prep, actual.mph)) + anchorLate(faster) / 1000 })
     seen.faster = faster
     // 타자
     let count = 1

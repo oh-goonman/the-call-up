@@ -11,15 +11,17 @@ import type { Throw } from './throw'
 import { zoneDistance, type Zone } from './strike-zone'
 
 export const SWING = {
-  recognized: 0.8,                 // 예상 궤적에서 이번 구종을 알아본 몫. 나머지는 투수의 평균적인 공으로 본다
+  recognized: 0.8,                 // 예상 궤적에서 이번 구종을 알아본 몫. 나머지는 노리고 있던 속구로 본다
+  pop: 0.12, popFree: 2,           // 속구보다 위로 솟아 나오는 공(커브)은 알아보기 쉽다: popFree도를 넘는 1도마다 더 알아보는 몫
+  eyeKnow: 0.05, knowMax: 0.97,    // 선구 100이 더 알아보는 몫과 그 상한
   anchor: 0.5, anchorSoft: 8,      // 그 구종의 리그 평균보다 빠르면 늦는 몫. 느린 쪽으로는 완만하게 줄어든다(ms)
   hurryBat: 0.08,                  // 그 구종의 리그 평균보다 1ms 빨리 오는 공에 덜 가속되는 배트 속도(mph). 느리면 더 붙는다
   timeRef: 0.42, timePower: 2,     // 공이 빨리 올수록(도착 시간이 짧을수록) 눈·배트의 오차가 커진다
   see: 9,                          // 선구 50의 도착점 어림 오차(cm). 스윙 결정의 흐릿함은 이 오차뿐이다
-  inZone: 0.82, outZone: 0.05,     // 존 안·밖으로 보일 때의 스윙 몫
+  inZone: 0.78, outZone: 0.125,    // 존 안·밖으로 보일 때의 스윙 몫. 밖으로 보인 공을 참는 것은 선구안에 달렸다
   batMph: 72, batPower: 0.15, batSd: 3,   // 파워 50의 배트 속도, 점당 증가, 스윙마다의 흔들림(mph)
-  timing: 9,                       // 컨택 50의 타이밍 오차(ms)
-  height: 3, along: 4,             // 컨택 50의 배트 위치 오차(cm): 높이, 길이 방향
+  timing: 6.5,                     // 컨택 50의 타이밍 오차(ms)
+  height: 2, along: 3,             // 컨택 50의 배트 위치 오차(cm): 높이, 길이 방향
   attack: 10, attackTilt: 40,      // 어택 앵글(도)과 타자의 뜬공−땅볼 성향이 기울이는 폭
   pull: 4, pullTilt: 60,           // 당겨치는 각(도)
   spinPerMs: 2.5, spinPerCm: 0.6, spraySd: 6,   // 타이밍 1ms·몸쪽 1cm마다 배트가 도는 각(도), 남는 흩어짐
@@ -28,7 +30,7 @@ export const SWING = {
   undercut: 0.7,                   // 공을 띄우려고 배트를 공 중심보다 이만큼(cm) 아래로 넣는다(평균 발사각 약 12°)
   heightFollow: 0.95,              // 배트가 공 높이를 따라가는 몫. 낮은 공은 위를, 높은 공은 아래를 친다
   adjust: 0.4,                     // 손이 닿는 위치를 옮기고도 남는, 스윗스폿에서 벗어난 몫
-  stretch: 35,                     // 몸에서 편한 곳을 이만큼(cm) 벗어나면 배트 위치 오차가 2배(거리의 제곱)
+  stretch: 26,                     // 몸에서 편한 곳을 이만큼(cm) 벗어나면 배트 위치 오차가 2배(거리의 제곱)
   rise: 0.6,                       // 앞에서 맞을수록 배트가 더 올라가는 각: 1ms 이를 때마다(도)
   lateBat: 0.4,                    // 1ms 늦을 때마다 덜 가속된 배트 속도(mph)
   radius: 6.96,                    // 배트와 공의 반지름 합(cm)
@@ -36,13 +38,15 @@ export const SWING = {
   reachPerCm: 0.8,                 // 팔이 1cm 길면 스윗스폿이 바깥으로 가는 거리(cm)
 }
 
-export type Hitter = { left: boolean; bat: number; attack: number; pull: number; see: number; timing: number; place: number; sweet: number; cause: BatCause }
+export type Hitter = { left: boolean; chase: number; know: number; bat: number; attack: number; pull: number; see: number; timing: number; place: number; sweet: number; cause: BatCause }
 
 export function prepareHitter(batter: Player, left: boolean, delta = 0, cause: BatCause = STYLE_NONE.bat): Hitter {
   const b = batter.bat, d = batter.dist
   const scale = (rating: number) => 2 ** ((50 - (rating + delta)) / 50)
   return {
     left, cause,
+    chase: scale(b.eye),
+    know: SWING.recognized + (SWING.eyeKnow * (b.eye + delta - 50)) / 50,
     bat: SWING.batMph + SWING.batPower * (b.power + delta - 50) + cause.bat,
     attack: SWING.attack + SWING.attackTilt * (d.FB - d.GB + 0.16),
     pull: SWING.pull + SWING.pullTilt * (d.pull - 0.4) + cause.pull,
@@ -59,6 +63,8 @@ export type Seen = { x: number; z: number; late: number; faster?: number }   // 
 export function see(th: Throw, actual: { bx: number; bz: number }, expect: { bx: number; bz: number; t: number }): Seen {
   return { x: th.x - (actual.bx - expect.bx) * 100, z: th.z - (actual.bz - expect.bz) * 100, late: (expect.t - th.t) * 1000 }
 }
+/** 구종을 알아보는 몫. pop은 속구보다 위로 솟아 나오는 각(도), hide는 투수가 감추는 몫 */
+export const knows = (h: Hitter, pop: number, hide: number): number => clamp(h.know + SWING.pop * Math.max(0, pop - SWING.popFree) - hide, 0, SWING.knowMax)
 const hurry = (t: number) => (SWING.timeRef / t) ** SWING.timePower
 
 /** 구종의 리그 평균보다 ms만큼 빠른 공에 늦는 시간. 평균에서 0이고 매끄럽게 늘어난다 */
@@ -68,7 +74,7 @@ export const anchorLate = (fasterMs: number): number => SWING.anchor * SWING.anc
 export function swingChance(h: Hitter, s: Seen, th: Throw, zone: Zone, count: number, widen: number, rng: Rng): number {
   const sd = h.see * hurry(th.t)
   const inside = zoneDistance(normal(rng, s.x, sd), normal(rng, s.z, sd), zone) <= widen + h.cause.widen
-  return clamp((inside ? SWING.inZone : SWING.outZone) * count, 0, 0.97)
+  return clamp((inside ? SWING.inZone : SWING.outZone * h.chase) * count, 0, 0.97)
 }
 
 export type Contact = { ev: number; la: number; pull: number }   // pull: 가운데에서 당기는 쪽(+)으로 벌어진 각(도)

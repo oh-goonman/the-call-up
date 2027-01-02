@@ -59,6 +59,13 @@ export function prepareThrow(pitcher: Player, delta = 0): PitcherThrow {
 /** 공 하나의 비행: t초 뒤 위치 = 릴리스 + v×t + a×t²/2. x·z는 판정 면의 도착점(cm) */
 export type Throw = { mph: number; t: number; v: [number, number, number]; a: [number, number, number]; x: number; z: number }
 
+/** 존 가운데 높이로 던질 때 손에서 떠나는 상하 각(도, 위가 +) */
+export function launchAngle(p: PitcherThrow, type: PitchType): number {
+  const k = p.types[type]!, speed = k.mph * MPH, drag = DRAG * speed * speed, dist = p.y - PLATE_Y
+  const t = (speed - Math.sqrt(speed * speed - 2 * drag * dist)) / drag
+  return (Math.atan2((0.75 - p.z) / t - ((-G + (2 * k.bz) / (t * t)) * t) / 2, speed) * 180) / Math.PI
+}
+
 /** 목표(cm)로 던진다. 오차는 도착점에 더하고, 그 도착점에 닿는 처음 속도를 거꾸로 구한다.
  *  commandShare는 오차를 정하는 능력에서 커맨드의 몫(나머지는 제구, intent.ts). 크게 빠지는 공의 빈도는 늘 제구가 정한다 */
 export function throwPitch(p: PitcherThrow, type: PitchType, aim: { x: number; z: number }, rng: Rng, commandShare = 0.5): Throw {
