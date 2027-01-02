@@ -48,6 +48,7 @@ export const CLUTCH_BAT: Record<string, Partial<BatCause>> = {
 export const CLUTCH_PITCH: Record<string, Partial<PitchCause>> = {
   strikeout: { zone: 0.05, heart: 0.25, mph: 0.3 },   // 정면승부: 존 한가운데로 힘 있게
   doublePlay: { low: 5, zone: 0.04, sink: 2.5 },       // 병살유도: 낮게, 땅볼 구종으로(병살 확률은 game.ts가 맡는다)
+  mind: { tempo: 1.12, hide: 0.06 },                  // 심리전: 템포를 바꿔 타이밍을 흔들고 구종을 감춘다
 }
 /** 노림수: 노린 유형의 투수면 타이밍이 맞고 아니면 어긋난다 */
 const GUESS = { hit: 0.85, miss: 1.08 }
