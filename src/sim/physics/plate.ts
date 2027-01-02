@@ -160,8 +160,9 @@ function playPa(ctx: PaContext, rng: Rng, fouls: { foul2: number }, log?: PitchR
     if (b === 3 && s < 2) count = 0.55; else if (b === 0 && s === 0) count = 0.8 * hitter.cause.first; if (s === 2) count *= 1.25; if (hooks?.hitAndRun) count *= 1.2
     let kind: PitchRec['kind'], contact: Seen['contact'] = null, foul = false, swung = false
     let reviewed: ChallengeRec | null = null
+    const note: { late?: number } = {}
     const record = (res?: PaResult['outcome']) => {
-      log?.push({ b, s, target, cell, mph: th.mph, type, kind, ...(res && { res }), ...(reviewed && { abs: reviewed }) })
+      log?.push({ b, s, target, cell, mph: th.mph, type, kind, ...(res && { res }), ...(reviewed && { abs: reviewed }), x: Math.round(th.x), z: Math.round(th.z), d: Math.round(d * 10) / 10, ...(note.late !== undefined && { late: Math.round(note.late) }) })
       watch?.({ th, zoneD: d, swung, contact, foul })
     }
     if (hooks?.bunt && rng.next() < P.buntSwing[cls]) {
@@ -171,7 +172,7 @@ function playPa(ctx: PaContext, rng: Rng, fouls: { foul2: number }, log?: PitchR
       else { kind = 'X'; record(); return end('OUT', { bunt: true } as Partial<PaResult>) as PitchPa }
     } else if (rng.next() < swingChance(hitter, seen, th, zone, count, s === 2 ? 5 : 0, rng)) {
       swung = true
-      const c = hit(hitter, seen, th, zone, s === 2, rng)
+      const c = hit(hitter, seen, th, zone, s === 2, rng, note)
       if (!c) kind = 'S'
       else {
         contact = c
@@ -189,6 +190,7 @@ function playPa(ctx: PaContext, rng: Rng, fouls: { foul2: number }, log?: PitchR
       reviewed = challenge(ctx.abs, kind, d, b, s, { eye: batter.bat.eye + batterDelta, catcher }, rng)
       if (reviewed?.success) kind = kind === 'C' ? 'B' : 'C'
     }
+    if (ctx.frame && kind === 'C' && d > 0) { ctx.frame.n++; ctx.frame.cm += d }
     record()
     if (hooks?.after?.(cell, kind, th) === 'stop') return { stopped: true, pitches: n }
 

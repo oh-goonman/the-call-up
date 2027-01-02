@@ -10,7 +10,7 @@ import { createRng, hashSeed, pick, rngFromState, type Rng } from '../sim/rng'
 import { LEVELS, TEAMS, teamDisplayName, type Level, teamById } from '../data/teams'
 import { leagueById, type LeagueId } from '../data/leagues'
 import type { BatRating, FieldPosition, PitchRating, Player } from '../sim/types'
-import { emptyField, type BattingLine, type FieldLine, type PitchingLine } from '../sim/game'
+import { emptyCalls, emptyField, type BattingLine, type CallLine, type FieldLine, type PitchingLine } from '../sim/game'
 import type { PenRole } from '../sim/plan'
 import { createMyPlayer, extraPlayers, generatePlayer, type MyPlayerInput } from './generate'
 import { overall } from './overall'
@@ -98,11 +98,16 @@ export type PlayerStatus = {
   org?: string; orgSince?: number            // AI 선수의 이적 성향용: 지금 소속 구단과 그 구단에서 시작한 연도(해마다 갱신)
   contract: Contract | null                // null = 기본 계약(40인이면 최저 연봉, 아니면 마이너 연봉)
 }
-export type StatLine = { g: number; gs: number; bat: BattingLine; pitch: PitchingLine; field: number; fld?: Record<string, FieldLine> }   // fld: 포지션별 수비 기록(풋아웃·보살·기대 아웃 포함, 예전 저장에는 없음)
+export type StatLine = { g: number; gs: number; bat: BattingLine; pitch: PitchingLine; field: number; fld?: Record<string, FieldLine>; calls?: CallLine }   // calls: 챌린지·존 밖 스트라이크(예전 저장에는 없음). fld: 포지션별 수비 기록(풋아웃·보살·기대 아웃 포함, 예전 저장에는 없음)
 /** 수비 기록을 더한다 */
 export function addFld(line: StatLine, from: Record<string, FieldLine>): void {
   const to = (line.fld ??= {})
   for (const [pos, l] of Object.entries(from)) { const t = (to[pos] ??= emptyField()); for (const k of Object.keys(t) as (keyof FieldLine)[]) t[k] += l[k] }
+}
+/** 판정 기록을 더한다 */
+export function addCalls(line: StatLine, from: CallLine): void {
+  const to = (line.calls ??= emptyCalls())
+  to.ch += from.ch; to.ok += from.ok; to.cch += from.cch; to.cok += from.cok; to.zs += from.zs; to.zd = Math.round((to.zd + from.zd) * 10) / 10
 }
 /** list는 메이저 캠프 명단(시범경기 명단), cut은 말소된 선수, apps는 청백전·시범경기 출전 수, stats는 메이저 시범경기 성적 */
 export type CampState = { team: string; list: string[]; cut: string[]; hurt?: string[]; apps: Record<string, number>; stats: Record<string, StatLine> }
@@ -399,7 +404,7 @@ export const myStatus = (w: World): PlayerStatus => w.status[w.me.playerId]
 /** 시즌 기록들의 합 */
 export function sumSeasons(lines: SeasonLine[]): StatLine {
   const s = emptyStat()
-  for (const { stat } of lines) { s.g += stat.g; s.gs += stat.gs; s.field += stat.field; addBatting(s.bat, stat.bat); addPitching(s.pitch, stat.pitch); if (stat.fld) addFld(s, stat.fld) }
+  for (const { stat } of lines) { s.g += stat.g; s.gs += stat.gs; s.field += stat.field; addBatting(s.bat, stat.bat); addPitching(s.pitch, stat.pitch); if (stat.fld) addFld(s, stat.fld); if (stat.calls) addCalls(s, stat.calls) }
   return s
 }
 

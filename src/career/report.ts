@@ -248,6 +248,12 @@ export function fieldingRows(world: World): (string | number)[][] {
   return Object.entries(fld).filter(([, l]) => l.opp + l.po + l.a > 0).sort((a, b) => b[1].opp - a[1].opp).map(([pos, l]) => [
     POSITION_KO[pos as keyof typeof POSITION_KO] ?? pos, l.opp, l.out, l.opp ? `${Math.round((l.out / l.opp) * 100)}%` : '-', l.e, l.xo.toFixed(1), `${l.out - l.xo >= 0 ? '+' : ''}${(l.out - l.xo).toFixed(1)}`, l.po, l.a])
 }
+/** 포수 판정 기록(올 시즌): 존 밖인데 스트라이크가 된 공과 그 평균 거리, 포수로서 건 챌린지. 없으면 null */
+export function catcherCalls(world: World): string | null {
+  const c = statAt(world, world.me.playerId, reportLevel(world))?.calls
+  if (!c || c.zs + c.cch === 0) return null
+  return [c.zs ? `존 밖 스트라이크 ${c.zs}개(존에서 평균 ${(c.zd / c.zs).toFixed(1)}cm)` : '', c.cch ? `포수 챌린지 ${c.cch}회 중 성공 ${c.cok}회(${Math.round((c.cok / c.cch) * 100)}%)` : ''].filter(Boolean).join(' · ')
+}
 /** 주루 줄(올 시즌): 도루, 도루 실패, 성공률, 추가 진루 기회·성공·성공률, 진루사 */
 export function runningRow(world: World): (string | number)[] | null {
   const b = statAt(world, world.me.playerId, reportLevel(world))?.bat

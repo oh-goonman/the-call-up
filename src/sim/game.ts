@@ -98,11 +98,15 @@ export type PitchingLine = { xw?: number; ww?: number; xn?: number; outs: number
   wp?: number; bk?: number }   // 폭투·포일, 보크 횟수(보크는 투구 단위 엔진에서만)
 /** 야수 한 명의 한 포지션 수비 기록: 기회(그 야수가 맡은 인플레이 타구), 아웃, 실책, 기대 아웃(평균 수비력 기준), 풋아웃, 보살 */
 export type FieldLine = { opp: number; out: number; e: number; xo: number; po: number; a: number }
+/** 판정 기록: 타자·투수로서 ABS 챌린지를 청한 수(ch)와 성공(ok), 포수로서 청한 수(cch)와 성공(cok), 포수로서 받은 존 밖 스트라이크 수(zs)와 존에서 벗어난 거리 합(zd, cm) */
+export type CallLine = { ch: number; ok: number; cch: number; cok: number; zs: number; zd: number }
+export const emptyCalls = (): CallLine => ({ ch: 0, ok: 0, cch: 0, cok: 0, zs: 0, zd: 0 })
 export const emptyField = (): FieldLine => ({ opp: 0, out: 0, e: 0, xo: 0, po: 0, a: 0 })
 export type GameResult = {
   homeRuns: number; awayRuns: number; innings: number
   batting: Record<string, BattingLine>; pitching: Record<string, PitchingLine>; fieldingChances: Record<string, number>
   fielding?: Record<string, Record<string, FieldLine>>   // 선수 → 포지션 → 수비 기록
+  calls?: Record<string, CallLine>   // 선수 → 판정 기록
   walkOff: 'HR' | 'other' | null
   great: string[]   // 도박형의 호수비를 한 선수(한 번마다 하나)
   hurt?: string[]   // 경기 중 다쳐서 바뀐 선수(투수는 3타자 규칙 밖에서 내려간다)
@@ -255,6 +259,7 @@ class GameSim {
   batting: Record<string, BattingLine> = {}
   pitching: Record<string, PitchingLine> = {}
   fieldingChances: Record<string, number> = {}
+  calls: Record<string, CallLine> = {}
   fielding: Record<string, Record<string, FieldLine>> = {}
   starterIds = new Set<string>()
   fld(p: Player, pos: string): FieldLine { return ((this.fielding[p.id] ??= {})[pos] ??= emptyField()) }
@@ -1040,13 +1045,27 @@ class GameSim {
   }
 
   /** 새 투타 엔진이 더 받는 상황: 심판(레벨·그날), 주자·아웃·다음 타자, ABS 챌린지 */
-  physicsContext(idx: number): Pick<PaContext, 'level' | 'umpDay' | 'sit' | 'abs' | 'throwMemo' | 'zoneRule'> {
+  physicsContext(idx: number): Pick<PaContext, 'level' | 'umpDay' | 'sit' | 'abs' | 'throwMemo' | 'zoneRule' | 'frame'> {
     const { b, f } = this.h
     return {
-      level: this.input.level, umpDay: this.umpDay, throwMemo: this.throwMemo, zoneRule: this.input.zoneRule,
+      frame: { n: 0, cm: 0 }, level: this.input.level, umpDay: this.umpDay, throwMemo: this.throwMemo, zoneRule: this.input.zoneRule,
       sit: () => { const x = this.h.bases; return { on1: !!x[0], on2: !!x[1], on3: !!x[2], outs: this.h.outs, next: b.order[(idx + 1) % 9] } },
-      ...(b.challenges && f.challenges && { abs: { batting: b.challenges, fielding: f.challenges, inning: this.inning, diff: this.diff(), scoring: !!(this.h.bases[1] || this.h.bases[2]) } }),
+      ...(b.challenges && f.challenges && { abs: { batting: b.challenges, fielding: f.challenges, inning: this.inning, diff: this.diff(), scoring: !!(this.h.bases[1] || this.h.bases[2]), used: [] } }),
     }
+  }
+
+  /** 그 타석의 챌린지는 청한 사람에게, 존 밖 스트라이크는 포수에게 적는다 */
+  tallyCalls(ctx: PaContext, batter: Player, pitcher: Player): void {
+    const used = ctx.abs?.used, frame = ctx.frame
+    if (!used?.length && !frame?.n) return
+    const catcher = this.playerAt('C'), line = (id: string) => (this.calls[id] ??= emptyCalls())
+    for (const c of used ?? []) {
+      const who = c.by === 'batter' ? batter : c.by === 'pitcher' ? pitcher : catcher
+      if (!who) continue
+      const l = line(who.id)
+      if (c.by === 'catcher') { l.cch++; if (c.success) l.cok++ } else { l.ch++; if (c.success) l.ok++ }
+    }
+    if (catcher && frame?.n) { const l = line(catcher.id); l.zs += frame.n; l.zd = Math.round((l.zd + frame.cm) * 10) / 10 }
   }
 
   plateAppearance(batter: Player, idx: number, lateClose: boolean): void {
@@ -1074,6 +1093,7 @@ class GameSim {
     const hooks: PitchHooks = { bunt: this.wantsBunt(batter, lateClose), hitAndRun, before: () => this.beforePitch(), after: (_, __, at) => this.physWild(at!) }
     Object.assign(paCtx, this.physicsContext(idx))
     const res = resolvePaPhysics(paCtx, rng, rec, hooks)
+    this.tallyCalls(paCtx, batter, f.pitcher)
     if ('stopped' in res) { this.pl(f.pitcher).pitches += res.pitches; f.pitcherPitches += res.pitches; return } // 3아웃이나 끝내기: 타석은 이어지지 않는다
     if (res.bunt) { // 번트도 타석 기록에 남긴다(투구와 함께)
       const st = logging ? this.paState(batter, idx) : null, rbi0b = this.bl(batter).rbi
@@ -1190,7 +1210,7 @@ class GameSim {
     }
     const halted = this.halted
     return { homeRuns: home.runs, awayRuns: away.runs, innings: this.inning, batting: this.batting, pitching: this.pitching, fieldingChances: this.fieldingChances, fielding: this.fielding,
-      great: this.great, walkOff: this.walkOffKind, ...(halted && { halted }), ...(this.hurtIds.length && { hurt: this.hurtIds }), ...(this.pitchLog.length && { pitchLog: this.pitchLog }), ...(this.paLog.length && { paLog: this.paLog }), ...(input.box && { box: this.box() }), winnerId: this.winner, loserId: this.loser }
+      great: this.great, walkOff: this.walkOffKind, ...(Object.keys(this.calls).length && { calls: this.calls }), ...(halted && { halted }), ...(this.hurtIds.length && { hurt: this.hurtIds }), ...(this.pitchLog.length && { pitchLog: this.pitchLog }), ...(this.paLog.length && { paLog: this.paLog }), ...(input.box && { box: this.box() }), winnerId: this.winner, loserId: this.loser }
   }
 }
 

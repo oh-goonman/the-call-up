@@ -3,6 +3,7 @@ import { resolvePaPhysics } from '../../src/sim/physics/plate'
 import { createRng } from '../../src/sim/rng'
 import { simulateGame } from '../../src/sim/game'
 import type { PitchRec } from '../../src/sim/pitch'
+import { challengeText, pitchText } from '../../src/career/scout-view'
 import { indoor, makeSide } from '../support/sim'
 
 const at = (left = 2): AbsContext => ({ batting: { left }, fielding: { left }, inning: 5, diff: 0, scoring: false })
@@ -78,4 +79,29 @@ test('ABS를 쓰지 않는 대회의 경기에는 챌린지가 없다', () => {
   }
   expect(count(false)).toBe(0)
   expect(count()).toBeGreaterThan(0)
+})
+
+test('판정 기록은 투구 기록의 챌린지와 맞고, 투구마다 근거값이 남는다', () => {
+  const rng = createRng(4), home = makeSide(rng, 'h'), away = makeSide(rng, 'a')
+  const pitcher = home.startingPitcher.id
+  let seen = 0, tried = 0
+  for (let seed = 0; seed < 5; seed++) {
+    const g = simulateGame({ home, away, weather: indoor, postseason: false, pitchLogFor: pitcher }, createRng(seed))
+    for (const p of g.pitchLog!) { expect(p.x).toBeDefined(); expect(p.d).toBeDefined(); if (p.kind === 'F' && p.late !== undefined) seen++ }
+    tried += Object.values(g.calls!).reduce((a, c) => a + c.ch + c.cch, 0)
+    const mine = g.pitchLog!.filter(p => p.abs?.by === 'pitcher')
+    expect(g.calls![pitcher]?.ch ?? 0).toBeGreaterThanOrEqual(mine.length)
+    for (const c of Object.values(g.calls!)) { expect(c.ok).toBeLessThanOrEqual(c.ch); expect(c.cok).toBeLessThanOrEqual(c.cch) }
+  }
+  expect(seen).toBeGreaterThan(0)
+  expect(tried).toBeGreaterThan(0)
+})
+
+test('챌린지 문구와 예전 기록의 투구 문구', () => {
+  // [구종, 칸, 구속×10, 결과, 카운트, 좌우, 높이, 타이밍, 챌린지, 거리×10]
+  expect(challengeText([0, 12, 950, 0, 0, 5, 60, 999, 2, 21])).toBe('타자 챌린지 성공: 스트라이크 → 볼 (존 밖 2.1cm)')
+  expect(challengeText([0, 12, 950, 0, 0, 5, 60, 999, 3, 8])).toBe('포수 챌린지 실패: 볼 유지 (존 밖 0.8cm)')
+  expect(challengeText([0, 12, 950, 0, 0])).toBeNull()
+  expect(pitchText([0, 12, 950, 0, 0])).toContain('13번 · 볼')
+  expect(pitchText([0, 12, 950, 2, 0, -12, 78, 9, 0, -30])).toContain('존 안(왼쪽 12cm, 높이 78cm) · 타이밍 9ms 늦음')
 })

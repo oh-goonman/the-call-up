@@ -27,7 +27,8 @@ export const PITCH_PARAMS = {
 }
 
 export type PitchKind = 'B' | 'C' | 'S' | 'F' | 'X' | 'H'   // 볼, 루킹 스트라이크, 헛스윙, 파울, 인플레이, 몸에 맞는 공
-export type PitchRec = { b: number; s: number; target: number; cell: number; mph: number; type: PitchType; kind: PitchKind; res?: PaOutcome; abs?: ChallengeRec }
+export type PitchRec = { b: number; s: number; target: number; cell: number; mph: number; type: PitchType; kind: PitchKind; res?: PaOutcome; abs?: ChallengeRec
+  x?: number; z?: number; d?: number; late?: number }   // 도착점(cm, 포수 시점), 존까지 거리(cm, 0 이하면 걸친 공), 휘두른 타이밍 오차(ms, +면 늦음)
 /** 타석 도중에 일어나는 일(도루, 견제, 폭투 등)을 경기 쪽이 처리하는 자리. 'stop'이면 타석을 멈춘다(3아웃이나 끝내기) */
 export type PitchHooks = {
   before?: (b: number, s: number, pitchNo: number) => 'stop' | void   // 투구 전: 도루, 견제, 보크

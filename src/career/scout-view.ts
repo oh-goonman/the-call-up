@@ -1,4 +1,4 @@
-import { KIND, addAgg, addRow, aggOf, emptyAgg, teamLabel, type ScoutAgg, type ScoutRow } from './scout'
+import { CHALLENGERS, KIND, addAgg, addRow, aggOf, emptyAgg, teamLabel, type ScoutAgg, type ScoutRow } from './scout'
 import { dist, speed } from '../units'
 import { PITCH_INFO, PITCH_TYPES } from '../sim/repertoire'
 import { PEN_NAME } from './pen'
@@ -128,5 +128,33 @@ export function playText(r: ScoutRow, side: 'L' | 'R' = 'R'): string {
 }
 export function pitchText(p: number[]): string {
   const kind = { B: '볼', C: '루킹', S: '헛스윙', F: '파울', X: '인플레이', H: '몸에 맞음' }[KIND[p[3]]]
-  return `${PITCH_INFO[PITCH_TYPES[p[0]]].nameKo} ${speed(p[2] / 10)} · ${p[1] === 25 ? '격자 밖' : `${p[1] + 1}번`} · ${kind}`
+  const base = `${PITCH_INFO[PITCH_TYPES[p[0]]].nameKo} ${speed(p[2] / 10)} · ${p[1] === 25 ? '격자 밖' : `${p[1] + 1}번`} · ${kind}`
+  if (p.length <= 5) return base
+  const [, , , , , x, z, late, , d] = p
+  const where = `${d > 0 ? `존 밖 ${(d / 10).toFixed(1)}cm` : '존 안'}(${x === 0 ? '가운데' : `${x < 0 ? '왼쪽' : '오른쪽'} ${Math.abs(x)}cm`}, 높이 ${z}cm)`
+  const timing = late === 999 ? '' : ` · 타이밍 ${late === 0 ? '정확' : `${Math.abs(late)}ms ${late > 0 ? '늦음' : '빠름'}`}`
+  return `${base} · ${where}${timing}`
+}
+
+/** 내가 건 챌린지(타자 또는 투수)의 수와 성공, 존 밖인데 스트라이크가 된 공의 수와 존에서 벗어난 평균 거리(cm). 근거값이 없는 예전 기록은 빠진다 */
+export function callSummary(rows: ScoutRow[], role: Role): { ch: number; ok: number; zs: number; cm: number } {
+  const who = role === 'bat' ? 0 : 2
+  let ch = 0, ok = 0, zs = 0, cm = 0
+  for (const r of rows) for (const p of r.p) {
+    if (p.length <= 5) continue
+    if (p[8] && Math.floor((p[8] - 1) / 2) === who) { ch++; if (p[8] % 2 === 0) ok++ }
+    if (KIND[p[3]] === 'C' && p[9] > 0) { zs++; cm += p[9] / 10 }
+  }
+  return { ch, ok, zs, cm: zs ? cm / zs : 0 }
+}
+
+/** 그 공에 건 ABS 챌린지 한 줄. 없으면 null */
+export function challengeText(p: number[]): string | null {
+  const code = p[8]
+  if (!code) return null
+  const who = { batter: '타자', catcher: '포수', pitcher: '투수' }[CHALLENGERS[Math.floor((code - 1) / 2)]], success = code % 2 === 0
+  // 타자는 스트라이크에, 배터리는 볼에 건다. 공 결과(p[3])는 챌린지 뒤의 판정이다
+  const from = who === '타자' ? '스트라이크' : '볼', to = who === '타자' ? '볼' : '스트라이크', d = p[9] / 10
+  const where = d > 0 ? `존 밖 ${d.toFixed(1)}cm` : `존에 ${(-d).toFixed(1)}cm 걸침`
+  return `${who} 챌린지 ${success ? `성공: ${from} → ${to}` : `실패: ${from} 유지`} (${where})`
 }

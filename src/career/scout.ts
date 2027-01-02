@@ -27,9 +27,10 @@ export type ScoutRow = {
   fx?: 'E' | 'SF' | 'DP' | 'SH'; fp?: string          // 아웃의 사정(실책·희생플라이·병살·희생번트)과 타구를 처리한 야수의 포지션(복기용, 예전 기록에는 없다)
   bs?: number; ld?: number; sl?: number; en?: 'S' | 'PH' | 'R'; ps?: string   // 주자 배치(1루 1·2루 2·3루 4), 내 팀 기준 점수 차, 상대 타자의 타순·출전 방식·수비 위치(내가 타자면 내 것)
   rl?: 'SP' | 'RP'; pr?: string; cf?: number                                 // 내가 투수일 때 선발·구원과 불펜 보직, 그날의 자신감
-  p: number[][]                                    // 투구: [구종 번호, 칸(0~25), 구속×10, 결과 번호, 볼카운트(볼×3+스트라이크)]
+  p: number[][]                                    // 투구: [구종 번호, 칸(0~25), 구속×10, 결과 번호, 볼카운트(볼×3+스트라이크), 좌우(cm), 높이(cm), 타이밍(ms, 휘두르지 않았으면 999), 챌린지(0 없음, CHALLENGERS 번호×2+성공+1), 존까지 거리×10(cm)]. 5번 뒤는 예전 기록에 없다
 }
 export const KIND = ['B', 'C', 'S', 'F', 'X', 'H'] as const
+export const CHALLENGERS = ['batter', 'catcher', 'pitcher'] as const
 /** 한 구분의 집계: 타석, 타수, 안타, 총루타, 볼넷, 사구, 삼진, 홈런, 타점, wOBA 가중합 실제·기대, 기대 안타·총루타, 인플레이 수·강타 수·기대 대상 수 */
 /** xhr 기대 홈런, bn·bh 홈런 아닌 인플레이 타구 수와 그 안타 수, xbh 기대 안타 수(BABIP 비교용) */
 export type ScoutAgg = { xhr: number; bn: number; bh: number; xbh: number; pa: number; ab: number; h: number; tb: number; bb: number; hbp: number; k: number; hr: number; rbi: number; w: number; xw: number; xh: number; xtb: number; bip: number; hard: number; xn: number }
@@ -75,7 +76,8 @@ export function recordScout(world: World, result: GameResult, game: { home: stri
       inn: first?.inning ?? 1, outs: first?.outs ?? 0, risp: e.risp ? 1 : 0, on: e.on, o: e.o,
       ...(e.fx && { fx: e.fx }), ...(e.fp && { fp: e.fp }), ...(e.bl && { bl: e.bl, ...(game.weather && { wx: (game.weather.indoor ? [22, 0] : game.weather.windMph !== undefined ? [game.weather.tempC, Math.round(game.weather.windMph * 10), game.weather.windDir ?? 45] : [game.weather.tempC, Math.round(game.weather.windOut * 10)]) as ScoutRow['wx'] }) }),
       ...(e.bt && { bt: e.bt }), ...(e.q && { q: e.q }), ...(e.z && { z: e.z, dr: e.dr }), ...(e.x && { x: e.x.map(v => Math.round(v * 1000) / 1000) as ScoutRow['x'] }), rbi: e.rbi,
-      p: pitches.map(t => [PITCH_TYPES.indexOf(t.type), t.cell, Math.round(t.mph * 10), KIND.indexOf(t.kind), t.b * 3 + t.s]),
+      p: pitches.map(t => [PITCH_TYPES.indexOf(t.type), t.cell, Math.round(t.mph * 10), KIND.indexOf(t.kind), t.b * 3 + t.s,
+        t.x ?? 0, t.z ?? 0, t.late ?? 999, t.abs ? CHALLENGERS.indexOf(t.abs.by) * 2 + (t.abs.success ? 2 : 1) : 0, Math.round((t.d ?? 0) * 10)]),
     })
   })
 }

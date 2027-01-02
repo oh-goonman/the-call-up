@@ -29,6 +29,7 @@ export type PaContext = {
   level?: Level   // 이 경기의 레벨(심판 흔들림). 없으면 메이저
   throwMemo?: ThrowMemo // 한 경기 동안 투수의 구종 궤적을 담아 두는 곳. 없으면 매번 계산한다
   zoneRule?: ZoneRule // 규칙 통보로 옮겨 간 스트라이크존. 없으면 처음 존
+  frame?: { n: number; cm: number }   // 존 밖인데 스트라이크가 된 공의 수와 존에서 벗어난 거리 합(cm). 포수 기록용
   umpDay?: number // 그날 심판의 존 성향(cm). 없으면 0
   freshP?: number; freshB?: number   // 메이저 새 얼굴 정도(0~1): 투수·타자. 없으면 0
 }

@@ -105,10 +105,11 @@ export function collide(pitch: number, descend: number, bat: number, attack: num
 }
 
 /** 휘두른 결과. 빗나가면 null */
-export function hit(h: Hitter, s: Seen, th: Throw, zone: Zone, twoStrikes: boolean, rng: Rng): Contact | null {
+export function hit(h: Hitter, s: Seen, th: Throw, zone: Zone, twoStrikes: boolean, rng: Rng, note?: { late?: number }): Contact | null {
   const rush = hurry(th.t)
   const far = 1 + (((h.left ? -1 : 1) * th.x - h.sweet) ** 2 + (th.z - (zone.top + zone.bottom) / 2) ** 2) / SWING.stretch ** 2
   const late = normal(rng, s.late, h.timing * rush)
+  if (note) note.late = late
   const place = h.place * (twoStrikes ? h.cause.twoPlace : 1) * (s.sharp ?? 1) ** SWING.sharp
   const out = h.left ? -1 : 1   // 바깥쪽을 +로
   const speed = th.mph * 0.92   // 판정 면에 왔을 때의 구속

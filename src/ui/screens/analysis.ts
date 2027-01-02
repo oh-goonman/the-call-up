@@ -3,9 +3,9 @@ import { dist, speed, speedNum, speedUnit, temp } from '../../units'
 import { usageOf } from '../../career/analytics'
 import { npcOf } from '../../npc/state'
 import { opinionOf } from '../../career/opinion'
-import { DIM_KO, HEAT_KO, exitOf, gamesOf, gameId, groupBy, heatValue, heatmap, lineHead, lineOf, playText, pitchText, roleOf, seasonsOf, thin, totalOf, type Dim, type HeatMetric, type Role } from '../../career/scout-view'
+import { DIM_KO, HEAT_KO, exitOf, gamesOf, gameId, callSummary, challengeText, groupBy, heatValue, heatmap, lineHead, lineOf, playText, pitchText, roleOf, seasonsOf, thin, totalOf, type Dim, type HeatMetric, type Role } from '../../career/scout-view'
 import { statAt } from '../../career/perf'
-import { reportLevel, recentSeasons, baselineLine, blocks, competitiveness, consistency, fieldingRows, filterRows, luckRows, perGame, pitchGroups, pitchSummary, rolling, runningRow, segments, shapes, wobaOf, xwobaOf, type LuckRow } from '../../career/report'
+import { reportLevel, recentSeasons, baselineLine, blocks, competitiveness, consistency, catcherCalls, fieldingRows, filterRows, luckRows, perGame, pitchGroups, pitchSummary, rolling, runningRow, segments, shapes, wobaOf, xwobaOf, type LuckRow } from '../../career/report'
 import { histogram, lineChart } from '../charts'
 import { recordTables } from '../records'
 import { POSITION_KO } from '../../career/rules'
@@ -248,14 +248,18 @@ function perfPane(ctx: Ctx, rows: ScoutRow[], role: Role): HTMLElement[] {
 function summaryTables(rows: ScoutRow[], a: 'bat' | 'pit'): HTMLElement[] {
   const s = pitchSummary(rows), sh = shapes(rows)
   const kinds = ['GB', 'LD', 'FB', 'PU'].map(k => sh.type[k]), dirs = ['pull', 'center', 'oppo'].map(k => sh.dir[k])
+  const calls = callSummary(rows, a), text = [calls.ch ? `내가 건 챌린지 ${calls.ch}회 중 성공 ${calls.ok}회(${Math.round((calls.ok / calls.ch) * 100)}%)` : '', calls.zs ? `존 밖인데 스트라이크가 된 공 ${calls.zs}개(존에서 평균 ${calls.cm.toFixed(1)}cm)` : ''].filter(Boolean).join(' · ')
+  const note = text ? [h('p', { className: 'note' }, text + '.')] : []
   return a === 'bat' ? [
     h('h3', {}, '타격 지표'),
     table(['투구', '스윙률', '컨택률', '헛스윙률', '하드힛률', '땅볼', '라인드라이브', '뜬공', '팝업', '당김', '가운데', '밀어침'],
       [[s.pitches, pc(s.swing), pc(s.contact), pc(s.whiff), pc(sh.hard), ...kinds.map(pc), ...dirs.map(pc)]]),
+    ...note,
   ] : [
     h('h3', {}, '투구 지표'),
     table(['투구', `평균 구속(${speedUnit()})`, '스트라이크율', '헛스윙 유도율', '강타 허용', '땅볼', '라인드라이브', '뜬공', '팝업'],
       [[s.pitches, speedNum(s.mph).toFixed(1), pc(s.strike), pc(s.whiff), pc(sh.hard), ...kinds.map(pc)]]),
+    ...note,
   ]
 }
 
@@ -275,10 +279,11 @@ function pitchGroupPane(ctx: Ctx, rows: ScoutRow[], role: Role, by: 'type' | 'sp
 
 /** 수비·주루는 시즌 기록으로만 조회된다 */
 function fieldPane(w: NonNullable<Ctx['world']>): HTMLElement[] {
-  const rows = fieldingRows(w)
+  const rows = fieldingRows(w), calls = catcherCalls(w)
   return [
     h('h3', {}, '수비(올 시즌, 포지션별)'),
     rows.length ? table(['포지션', '기회', '아웃', '처리율', '실책', '기대 아웃', '기대 대비', '풋아웃', '보살'], rows) : h('p', {}, '아직 수비 기록이 없습니다.'),
+    ...(calls ? [h('p', {}, calls)] : []),
     h('p', { className: 'note' }, '수비와 주루는 시즌 기록으로만 조회됩니다(상대·상황별 구분은 없습니다). 기대 아웃은 평균 수비력의 야수가 같은 타구를 처리했을 때의 기대치입니다.'),
   ]
 }
@@ -373,7 +378,7 @@ function replayPane(ctx: Ctx, rows: ScoutRow[], role: 'bat' | 'pit'): HTMLElemen
   return [
     h('div', { className: 'an-card' }, h('div', { className: 'field' }, h('span', {}, '경기'), dropdown('경기', games.slice(0, 60).map(g => ({ value: g.id, label: g.label })), game, v => { game = v; detail = ''; ctx.refresh() }))),
     h('div', { className: 'an-result' }, table(['회', '아웃', role === 'bat' ? '상대 투수' : '상대 타자', '투구', '결과', '타구'], list.map((r, i) => [`${r.inn}회`, r.outs, ctx.world!.players[r.who]?.name ?? r.who,
-      h('div', {}, ...r.p.map(p => h('div', {}, pitchText(p)))), playText(r, sideOf(r)) + (r.rbi ? ` · ${r.rbi}타점` : ''), exitOf(r, i) ?? '-'])),
+      h('div', {}, ...r.p.flatMap(p => { const c = challengeText(p); return [h('div', {}, pitchText(p)), ...(c ? [h('div', { className: 'note' }, c)] : [])] })), playText(r, sideOf(r)) + (r.rbi ? ` · ${r.rbi}타점` : ''), exitOf(r, i) ?? '-'])),
     h('p', { className: 'note' }, `상대 ${teamLabel(list[0].opp)}. ` + (list.some(r => r.bl) ? '타구 속도·각도·비거리는 경기에서 실제로 뽑힌 값입니다. 값이 없는 타석은 비거리를 적지 않습니다.' : '타구 속도·각도는 타구의 종류와 질로 환산한 표시용 값이며 경기 계산에는 쓰이지 않습니다.'))),
     ...(air.length ? [h('div', { className: 'an-card' }, h('div', { className: 'field' }, h('span', {}, '타구 상세'),
       dropdown('타구 상세', air.map(r => ({ value: String(list.indexOf(r)), label: `${r.inn}회 ${playText(r, sideOf(r))} · ${speed(r.bl![0], 0)} · ${dist(r.bl![3])}` })), detail, v => { detail = v; ctx.refresh() }))),
