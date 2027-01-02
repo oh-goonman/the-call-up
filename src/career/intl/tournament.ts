@@ -110,6 +110,7 @@ export function playIntlDay(world: World, o: { call?: ManagerCall; mySide?: Side
     games: s.games[s.day], mine: nation, day, stat: s.stat, allIds: Object.values(s.rosters).flat(), rosters: n => s.rosters[n]!, teamId: intlTeamId, date: intlDate(s.kind, s.day), call: o.call, mySide: o.mySide,
     boost: mentalOf(world, id).bigGame ? BIG_GAME_BOOST : 0, greatNews: true,
     ...(s.kind === 'wbc' && { rules: wbcRules(s) }),
+    abs: false,   // 2026 WBC는 ABS 챌린지를 쓰지 않았다(프리미어12도 같이 둔다)
     // 조별 리그는 그 조의 구장, 그 뒤(2라운드·슈퍼라운드·토너먼트)는 결선 구장
     venue: g => intlVenue(world, s, g.home),
   })

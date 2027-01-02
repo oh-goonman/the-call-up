@@ -65,6 +65,7 @@ export type GameInput = {
   /** 타석이 끝날 때 타자와 투수를 다쳤는지 묻는다(바꿀 선수가 있을 때만). true면 교체한다 */
   hurt?: (p: Player, pitching: boolean, pitches: number, inning: number, onBase: boolean, ev?: HurtEvent) => boolean
   zoneRule?: ZoneRule       // 규칙 통보로 옮겨 간 스트라이크존(새 투타 엔진)
+  abs?: false               // ABS 챌린지를 쓰지 않는 대회(국제대회). 없으면 레벨의 규정대로
   level?: Level             // 이 경기의 레벨(새 투타 엔진의 심판·ABS 챌린지). 없으면 메이저
   engine?: 'pa' | 'pitch' | 'physics'   // 타석 계산 방식. 없으면 'physics'(투타 물리). 'pitch'·'pa'는 지우기 전의 옛 방식이다. 'pa'(타석 단위)는 보정 기준과 시험용으로만 남겨 둔 옛 방식이다
   park?: ParkGeometry       // 물리 엔진의 홈 구장 윤곽(없으면 표준형)
@@ -323,7 +324,7 @@ class GameSim {
     const starter = c(s.startingPitcher)
     this.pl(starter)
     return {
-      ...(this.physicsMode && { challenges: newChallenges(this.input.level ?? 'MLB') }),
+      ...(this.physicsMode && { challenges: this.input.abs === false ? null : newChallenges(this.input.level ?? 'MLB') }),
       plan: s.plan, order: s.lineup.map(x => c(x.player)), positions: s.lineup.map(x => x.position),
       bench: s.bench.map(c), bullpen: s.bullpen.map(c), pitcher: starter, isStarter: true,
       pitcherPitches: 0, pitcherRuns: 0, runs: 0, used: [{ p: starter, lead: 0, runners: 0, leftAhead: false }],
