@@ -1,7 +1,7 @@
 /**
  * 플레이스타일을 물리의 원인으로 옮기는 표(3단계). 옛 배수(styles.ts의 pa)는 쓰지 않는다.
  * 스타일의 능력치 가감은 선수 능력치에, 타구 성향(dist: 어택 앵글·당겨치기·투수의 높낮이)은 선수의 dist에 이미 들어 있어 여기 없다.
- * 승부처 스타일(s3)은 사용자와 하나씩 정해 넣는다. 아직 없는 것은 효과가 없다.
+ * 승부처 스타일(s3)은 CLUTCH_BAT·CLUTCH_PITCH에 있고 승부처 타석에만 더한다.
  */
 import type { Player } from '../types'
 
@@ -49,6 +49,7 @@ export const CLUTCH_PITCH: Record<string, Partial<PitchCause>> = {
   strikeout: { zone: 0.05, heart: 0.25, mph: 0.3 },   // 정면승부: 존 한가운데로 힘 있게
   doublePlay: { low: 5, zone: 0.04, sink: 2.5 },       // 병살유도: 낮게, 땅볼 구종으로(병살 확률은 game.ts가 맡는다)
   mind: { tempo: 1.12, hide: 0.06 },                  // 심리전: 템포를 바꿔 타이밍을 흔들고 구종을 감춘다
+  calculated: { heart: -0.18, low: 3, sink: 1.7 },    // 계산형: 한가운데를 피하고 낮게, 큰 것을 막는 구종으로
 }
 /** 노림수: 노린 유형의 투수면 타이밍이 맞고 아니면 어긋난다 */
 const GUESS = { hit: 0.85, miss: 1.08 }

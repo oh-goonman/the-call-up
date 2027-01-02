@@ -2,7 +2,6 @@ import { resolvePaPhysics, type Seen } from '../src/sim/physics/plate'
 import { resolvePaPitches, CELL_CLASS, type PitchRec } from '../src/sim/pitch'
 import { collide, SWING } from '../src/sim/physics/swing'
 import { PITCH_INFO, PITCH_TYPES, type PitchType } from '../src/sim/repertoire'
-import { CLUTCH_PITCH } from '../src/sim/physics/style-causes'
 import { BASE_DIST, BATTER_STYLES, PITCHER_STYLES, type StyleEffect } from '../src/sim/styles'
 import { cellOf, zoneOf } from '../src/sim/physics/strike-zone'
 import { MLB_PARKS } from '../src/data/parks-geometry'
@@ -101,7 +100,7 @@ export async function runSwing(o: Opts): Promise<void> {
     ['쿠어스', { ctx: { park: MLB_PARKS.COL } }], ['펫코', { ctx: { park: MLB_PARKS.SD } }]]
   console.log(table([[...HEAD, '땅볼'], ...other.map(([name, e]) => { const s = run(n, e); return [...summary(name, s), gbShare(s)] })]))
 
-  console.log('\n스타일(모두에게 같은 스타일: 능력치 가감·타구 성향·물리 원인. 승부처 스타일은 아직 없음)')
+  console.log('\n스타일(모두에게 같은 스타일: 능력치 가감·타구 성향·물리 원인)')
   const apply = (p: Player, x: StyleEffect): Player => {
     const bat = { ...p.bat }, pitch = p.pitch && { ...p.pitch }
     for (const [k, v] of Object.entries(x.ratings ?? {})) { if (k in bat) bat[k as BatRating] += v!; else if (pitch) pitch[k as PitchRating] += v! }
@@ -115,20 +114,10 @@ export async function runSwing(o: Opts): Promise<void> {
   for (const [k, x] of Object.entries(BATTER_STYLES.s2).filter(e => !e[1].legacy)) styled.push([x.nameKo, { ...plain, bat: p => ({ ...plainBat(p), batStyles: { ...plainBat(p).batStyles, s2: k as never } }), ctx: { guessTarget: k === 'guess' ? 'balanced' : null } }])
   for (const [k, x] of Object.entries(PITCHER_STYLES.s1)) styled.push([x.nameKo, { ...plain, pit: p => apply({ ...plainPit(p), pitchStyles: { ...plainPit(p).pitchStyles!, s1: k as never } }, x) }])
   for (const [k, x] of Object.entries(PITCHER_STYLES.s2).filter(e => !e[1].legacy)) styled.push([x.nameKo, { ...plain, pit: p => ({ ...plainPit(p), pitchStyles: { ...plainPit(p).pitchStyles!, s2: k as never } }) }])
-  // 승부처 스타일: 승부처 타석만 돌려 스타일 없음과 견준다
+  // 승부처 스타일: 승부처 타석만 돌려 '승부처·없음'과 견준다
   styled.push(['승부처·없음', { ...plain, ctx: { clutch: true } }])
-  styled.push(['승부처·해결사', { ...plain, bat: p => ({ ...plainBat(p), batStyles: { ...plainBat(p).batStyles, s3: 'clutch' } }), ctx: { clutch: true } }])
-  styled.push(['승부처·팀배팅', { ...plain, bat: p => ({ ...plainBat(p), batStyles: { ...plainBat(p).batStyles, s3: 'teamBatting' } }), ctx: { clutch: true } }])
-  styled.push(['승부처·밀어치기', { ...plain, bat: p => ({ ...plainBat(p), batStyles: { ...plainBat(p).batStyles, s3: 'oppo' } }), ctx: { clutch: true } }])
-  styled.push(['승부처·침착형', { ...plain, bat: p => ({ ...plainBat(p), batStyles: { ...plainBat(p).batStyles, s3: 'calm' } }), ctx: { clutch: true } }])
-  styled.push(['승부처·정면승부', { ...plain, pit: p => ({ ...plainPit(p), pitchStyles: { ...plainPit(p).pitchStyles!, s3: 'strikeout' } }), ctx: { clutch: true } }])
-  styled.push(['승부처·병살유도', { ...plain, pit: p => ({ ...plainPit(p), pitchStyles: { ...plainPit(p).pitchStyles!, s3: 'doublePlay' } }), ctx: { clutch: true } }])
-  styled.push(['승부처·심리전', { ...plain, pit: p => ({ ...plainPit(p), pitchStyles: { ...plainPit(p).pitchStyles!, s3: 'mind' } }), ctx: { clutch: true } }])
-  // 계산형 후보(아직 엔진에는 없다)
-  for (const [key, name, c] of [['try1', '계산형 안 A', { zone: -0.06, heart: -0.15, low: 3 }], ['try2', '계산형 안 B(약하게)', { zone: -0.03, heart: -0.1, low: 2 }]] as const) {
-    CLUTCH_PITCH[key] = c
-    styled.push([name, { ...plain, pit: p => ({ ...plainPit(p), pitchStyles: { ...plainPit(p).pitchStyles!, s3: key as never } }), ctx: { clutch: true } }])
-  }
+  for (const [k, x] of Object.entries(BATTER_STYLES.s3)) styled.push([`승부처·${x.nameKo}`, { ...plain, bat: p => ({ ...plainBat(p), batStyles: { ...plainBat(p).batStyles, s3: k as never } }), ctx: { clutch: true } }])
+  for (const [k, x] of Object.entries(PITCHER_STYLES.s3)) styled.push([`승부처·${x.nameKo}`, { ...plain, pit: p => ({ ...plainPit(p), pitchStyles: { ...plainPit(p).pitchStyles!, s3: k as never } }), ctx: { clutch: true } }])
   console.log(table([[...HEAD, '타석당 투구', '땅볼'], ...styled.map(([name, e]) => { const s = run(n, e), balls = s.results.filter(r => r.ball); return [...summary(name, s), avg(s.results.map(r => r.pitches)).toFixed(2), pct(balls.filter(r => r.bbType === 'GB').length, balls.length)] })]))
 
   const time = (f: typeof resolvePaPhysics) => { const rng = createRng(5), t0 = performance.now(); for (let i = 0; i < n; i++) f(base(batters[i % batters.length], pitchers[i % pitchers.length]), rng); return ((performance.now() - t0) * 1000) / n }

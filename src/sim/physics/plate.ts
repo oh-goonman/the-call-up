@@ -1,6 +1,6 @@
 /**
  * 새 투타 물리의 타석(3단계). resolvePaPitches와 같은 자리에서 같은 모양으로 돌려준다(6단계에서 바꿔 끼운다).
- * 구종과 목표를 고르는 방식은 지금 pitch.ts와 같다. 승부처 스타일은 style-causes.ts에 정해진 것만 효과가 있다.
+ * 구종과 목표를 고르는 방식은 지금 pitch.ts와 같다. 플레이스타일의 원인은 style-causes.ts에 있다.
  */
 import { styleMods, type PaContext, type PaResult } from '../pa'
 import { CELL_CLASS, CELLS, PITCH_PARAMS as P, type PitchHooks, type PitchRec } from '../pitch'
