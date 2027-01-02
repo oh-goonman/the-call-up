@@ -43,7 +43,7 @@ export const PITCH_CAUSES: Record<string, Partial<PitchCause>> = {
 }
 /** 승부처에서만 더하는 원인 */
 export const CLUTCH_BAT: Record<string, Partial<BatCause>> = {
-  clutch: { bat: 1.5, timing: 1.1 },                // 해결사: 큰 스윙
+  clutch: { bat: 0.6, timing: 1.05 },                // 해결사: 큰 스윙
   teamBatting: { bat: -0.5, timing: 0.96 },         // 팀배팅: 짧게 맞힌다(진루타·희생플라이·병살은 game.ts가 맡는다)
   oppo: { bat: -1, timing: 0.9, pull: -8 },         // 밀어치기: 맞히는 데 집중해 반대쪽으로
   calm: { see: 0.75, timing: 0.93, widen: -2, bat: -0.5 },   // 침착형: 서두르지 않고 골라 친다

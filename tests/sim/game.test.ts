@@ -90,11 +90,11 @@ test('세부 기록의 합이 타자와 투수 쪽에서 같다', () => {
   expect(qs).toBeGreaterThan(0); expect(irs).toBeGreaterThan(0); expect(irs).toBeLessThan(ir)
 })
 
-/** 두 팀 타자의 주력을 speed로 맞춘 300경기의 도루 시도 수 */
+/** 두 팀 타자의 주력을 speed로 맞춘 900경기의 도루 시도 수 */
 function attempts(speed: number, running?: { speed: number }, env?: Env): number {
   const r = createRng(11)
   let n = 0
-  for (let i = 0; i < 300; i++) {
+  for (let i = 0; i < 900; i++) {
     const home = makeSide(r, 'LAD'), away = makeSide(r, 'SF')
     for (const s of [home, away]) for (const p of [...s.lineup.map(x => x.player), ...s.bench]) { p.bat.speed = speed; p.batStyles.s2 = 'guess'; delete p.batStyles.s5 }
     const g = simulateGame({ home, away, weather: indoor, postseason: false, running, env }, r)

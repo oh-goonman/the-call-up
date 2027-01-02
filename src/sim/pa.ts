@@ -17,6 +17,7 @@ import { canHomer, carryShift, DEFAULT_PARK, driftOf, flightIn, homerOf, landing
 import type { ParkGeometry } from '../data/parks-geometry'
 import type { AbsContext } from './physics/challenge'
 import type { Situation } from './physics/intent'
+import type { ThrowMemo } from './physics/plate'
 import type { Level } from '../data/teams'
 
 export type { Quality }
@@ -32,6 +33,7 @@ export type PaContext = {
   abs?: AbsContext   // ABS 챌린지가 있는 경기의 상황(새 투타 엔진만 쓴다). 없으면 챌린지 없음
   sit?: () => Situation   // 지금 주자·아웃·다음 타자(새 투타 엔진의 투구 의도). 없으면 상황 없음
   level?: Level   // 이 경기의 레벨(새 투타 엔진의 심판 흔들림). 없으면 메이저
+  throwMemo?: ThrowMemo // 한 경기 동안 투수의 구종 궤적을 담아 두는 곳(새 투타 엔진). 없으면 매번 계산한다
   umpDay?: number // 그날 심판의 존 성향(cm, 새 투타 엔진). 없으면 0
   freshP?: number; freshB?: number   // 메이저 새 얼굴 정도(0~1): 투수·타자. 없으면 0
 }
@@ -64,8 +66,8 @@ export function styleMods(ctx: PaContext) {
     PITCHER_STYLES.s1[p.s1].pa, PITCHER_STYLES.s2[p.s2].pa,
     p.s5 && PITCHER_STYLES.s5[p.s5].pa,
   ].filter((m): m is PaMods => !!m)
-  const bClutch = ctx.clutch ? BATTER_STYLES.s3[b.s3].clutch : undefined
-  const pClutch = ctx.clutch ? PITCHER_STYLES.s3[p.s3].clutch : undefined
+  const bClutch = ctx.clutch ? BATTER_STYLES.s3[b.s3]?.clutch : undefined
+  const pClutch = ctx.clutch ? PITCHER_STYLES.s3[p.s3]?.clutch : undefined
   if (bClutch) list.push(bClutch)
   if (pClutch) list.push(pClutch)
   const finisher = ctx.clutch && p.s5 ? PITCHER_STYLES.s5[p.s5].clutch : undefined

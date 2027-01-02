@@ -10,9 +10,9 @@ import { batterLegs } from '../body'
 import type { Rng } from '../rng'
 import type { Player } from '../types'
 import { ALIGN, AVG_MAN, type Men } from './field'
-import { carryShift, DEFAULT_PARK } from './park'
-import { leagueMen, timingOf, zoneShrink } from './league'
-import { NEUTRAL } from '../env'
+import { DEFAULT_PARK } from './park'
+import { carryOf, leagueMen, timingOf, zoneShrink } from './league'
+import { NEUTRAL, type Env } from '../env'
 import { launchAngle, prepareThrow, throwPitch, PLATE_Y, type PitcherThrow } from './throw'
 import { callStrike, cellOf, targetCell, UMPIRE, zoneDistance, zoneOf, ZONE, zoneShift } from './strike-zone'
 import { anchorLate, hit, knows, prepareHitter, see, swingChance } from './swing'
@@ -38,6 +38,27 @@ function leagueBall(slot: ArmSlot, throws: 'L' | 'R') {
 const SINKERS = new Set<PitchType>(['two', 'curve', 'splitter', 'fork'])
 const flightTime = (p: PitcherThrow, mph: number): number => { const v = mph * 0.44704, a = 0.0061 * v * v; return (v - Math.sqrt(v * v - 2 * a * (p.y - PLATE_Y))) / a }
 
+// 타석마다 다시 만들지 않는다: 야수 구성(fielderStats 객체)과 환경이 같으면 지난 것을 쓴다
+const MEN_MEMO = new WeakMap<object, { env: Env; fielders: PaContext['fielders']; team: number; men: Men }>()
+function fieldersOf(ctx: PaContext, env: Env): Men {
+  const key = ctx.fielderStats
+  const hit = key && MEN_MEMO.get(key)
+  if (hit && hit.env === env && hit.fielders === ctx.fielders && hit.team === ctx.defenseFielding) return hit.men
+  const men = leagueMen(menOf(ctx), env)
+  if (key) MEN_MEMO.set(key, { env, fielders: ctx.fielders, team: ctx.defenseFielding, men })
+  return men
+}
+// 한 경기 안에서 같은 투수의 같은 컨디션(가감·움직임·구속)이면 구종별 궤적을 다시 계산하지 않는다.
+// 선수의 능력치는 경기 사이에 제자리에서 바뀌므로 담는 곳(memo)은 경기가 가진다
+export type ThrowMemo = Map<Player, { key: string; prep: PitcherThrow }>
+function throwsOf(pitcher: Player, delta: number, brk: number, mph: number, memo?: ThrowMemo): PitcherThrow {
+  const key = delta + '|' + brk + '|' + mph, hit = memo?.get(pitcher)
+  if (hit?.key === key) return hit.prep
+  const prep = prepareThrow(pitcher, delta)
+  for (const k of Object.values(prep.types)) { k.bx *= brk; k.bz *= brk; k.mph += mph }
+  memo?.set(pitcher, { key, prep })
+  return prep
+}
 const menOf = (ctx: PaContext): Men => {
   const men: Men = {}
   for (const pos of [...Object.keys(ALIGN), 'C'] as (keyof Men)[]) {
@@ -55,9 +76,11 @@ export type Seen = { th: { x: number; z: number; mph: number }; zoneD: number; s
 const TWO_STRIKE_SHARE = { up: 0.8, down: 0.55 }
 
 export function resolvePaPhysics(ctx: PaContext, rng: Rng, log?: PitchRec[], hooks?: PitchHooks, watch?: (s: Seen) => void): PitchPa | Stopped {
-  const fouls = { foul2: 0 }, mP = styleMods(ctx).mult('pitches')
+  const fouls = { foul2: 0 }
   const res = playPa(ctx, rng, fouls, log, hooks, watch)
-  if ('stopped' in res || mP === 1 || res.strikes < 2 || res.bunt) return res
+  if ('stopped' in res || res.strikes < 2 || res.bunt) return res
+  const mP = styleMods(ctx).mult('pitches')
+  if (mP === 1) return res
   const want = (mP - 1) * res.pitches / (mP > 1 ? TWO_STRIKE_SHARE.up : TWO_STRIKE_SHARE.down), u = rng.next()
   const change = want > 0 ? Math.floor(want + u) : -Math.min(fouls.foul2, Math.floor(-want + u))
   if (!change) return res
@@ -69,30 +92,43 @@ export function resolvePaPhysics(ctx: PaContext, rng: Rng, log?: PitchRec[], hoo
   return { ...res, pitches: res.pitches + change }
 }
 
-function playPa(ctx: PaContext, rng: Rng, fouls: { foul2: number }, log?: PitchRec[], hooks?: PitchHooks, watch?: (s: Seen) => void): PitchPa | Stopped {
-  const { batterDelta, pitcherDelta } = styleMods({ ...ctx, clutch: false })
-  const pitcher = ctx.pitcher, batter = ctx.batter
-  const left = batter.bats === 'L' || (batter.bats === 'S' && pitcher.throws !== 'L')
-  const prep = prepareThrow(pitcher, pitcherDelta), cause = pitchCause(pitcher, ctx.clutch)
-  for (const k of Object.values(prep.types)) { k.bx *= cause.break; k.bz *= cause.break; k.mph += cause.mph }
-  const hitter = prepareHitter(batter, left, batterDelta, batCause(batter, pitcher, ctx.guessTarget, ctx.clutch))
-  const env = ctx.env ?? NEUTRAL
-  hitter.timing *= cause.tempo * timingOf(env)
-  const zone = zoneOf(batter.heightCm, { size: -zoneShrink(env) / ZONE.sizeStep, height: 0 }), league = leagueBall(armSlotOf(pitcher), pitcher.throws)
-  const park = ctx.park ?? DEFAULT_PARK, men = leagueMen(menOf(ctx), env), carry = carryShift(env.hr), legs = batterLegs(batter, pitcher), catcher = men.C?.fielding ?? ctx.defenseFielding
-  const level = UMPIRE.sd[!ctx.level || ctx.level === 'MLB' ? 'mlb' : ctx.level === 'AAA' ? 'aaa' : ctx.level === 'AA' ? 'aa' : 'low']
-  // 투수의 구종 사용 비중(지금 엔진과 같은 규칙)
-  const rep = repertoireOf(pitcher), kinds = Object.keys(rep) as PitchType[], sameHand = left === (pitcher.throws === 'L')
+type Mix = { kinds: PitchType[]; useByCol: number[][]; sitting: { bx: number; bz: number; t: number }; pop: Record<PitchType, number> }
+// 궤적(prep)이 같으면 비중도 같다. 타자의 손(같은 손인지)마다 하나씩
+const MIX_MEMO = new WeakMap<PitcherThrow, Map<number, Mix>>()
+/** 투수의 구종 사용 비중(지금 엔진과 같은 규칙)과 타자가 노리고 기다리는 공 */
+function mixOf(pitcher: Player, prep: PitcherThrow, sameHand: boolean, sink: number): Mix {
+  let memo = MIX_MEMO.get(prep)
+  if (!memo) MIX_MEMO.set(prep, memo = new Map())
+  const key = sameHand ? sink : -sink, hit = memo.get(key)
+  if (hit) return hit
+  const rep = repertoireOf(pitcher), kinds = Object.keys(rep) as PitchType[]
   const arsenal = pitcher.pitchStyles?.s5 === 'arsenal'
   const raw = kinds.map(t => Math.min(1.15, rep[t]! / 70) * (t === 'four' ? P.fourBonus : 1)), fam = { fastball: 0, breaking: 0, offspeed: 0 }, top = { fastball: 0, breaking: 0, offspeed: 0 }
   kinds.forEach((t, i) => { const f = PITCH_INFO[t].family; fam[f] += raw[i]; top[f] = Math.max(top[f], Math.min(1.15, rep[t]! / 70)) })
-  const useByCol = [0, 1, 2].map(col => kinds.map((t, i) => { const f = PITCH_INFO[t].family; const w = P.use[f][col] * (f === 'fastball' ? 1 : sameHand ? P.sameHand[f] : P.oppHand[f]) * top[f] * raw[i] / fam[f]; return (arsenal ? Math.sqrt(w) : w) * (SINKERS.has(t) ? cause.sink : 1) }))
+  const useByCol = [0, 1, 2].map(col => kinds.map((t, i) => { const f = PITCH_INFO[t].family; const w = P.use[f][col] * (f === 'fastball' ? 1 : sameHand ? P.sameHand[f] : P.oppHand[f]) * top[f] * raw[i] / fam[f]; return (arsenal ? Math.sqrt(w) : w) * (SINKERS.has(t) ? sink : 1) }))
   // 타자가 노리고 기다리는 공: 이 투수의 속구(보통 카운트 비중). 구종을 못 알아보면 이 공으로 본다
   const fast = kinds.some(t => PITCH_INFO[t].family === 'fastball'), base = useByCol[0].map((w, i) => (!fast || PITCH_INFO[kinds[i]].family === 'fastball' ? w : 0))
   const sitting = { bx: 0, bz: 0, t: 0 }, total = base.reduce((a, x) => a + x, 0)
   let angle = 0
   kinds.forEach((t, i) => { const k = prep.types[t]!, w = base[i] / total; if (!w) return; sitting.bx += w * k.bx; sitting.bz += w * k.bz; sitting.t += w * flightTime(prep, k.mph); angle += w * launchAngle(prep, t) })
   const pop = Object.fromEntries(kinds.map(t => [t, launchAngle(prep, t) - angle])) as Record<PitchType, number>
+  const mix = { kinds, useByCol, sitting, pop }
+  memo.set(key, mix)
+  return mix
+}
+
+function playPa(ctx: PaContext, rng: Rng, fouls: { foul2: number }, log?: PitchRec[], hooks?: PitchHooks, watch?: (s: Seen) => void): PitchPa | Stopped {
+  const { batterDelta, pitcherDelta } = styleMods({ ...ctx, clutch: false })
+  const pitcher = ctx.pitcher, batter = ctx.batter
+  const left = batter.bats === 'L' || (batter.bats === 'S' && pitcher.throws !== 'L')
+  const cause = pitchCause(pitcher, ctx.clutch), prep = throwsOf(pitcher, pitcherDelta, cause.break, cause.mph, ctx.throwMemo)
+  const hitter = prepareHitter(batter, left, batterDelta, batCause(batter, pitcher, ctx.guessTarget, ctx.clutch))
+  const env = ctx.env ?? NEUTRAL
+  hitter.timing *= cause.tempo * timingOf(env)
+  const zone = zoneOf(batter.heightCm, { size: -zoneShrink(env) / ZONE.sizeStep, height: 0 }), league = leagueBall(armSlotOf(pitcher), pitcher.throws)
+  const park = ctx.park ?? DEFAULT_PARK, men = fieldersOf(ctx, env), carry = carryOf(env), legs = batterLegs(batter, pitcher), catcher = men.C?.fielding ?? ctx.defenseFielding
+  const level = UMPIRE.sd[!ctx.level || ctx.level === 'MLB' ? 'mlb' : ctx.level === 'AAA' ? 'aaa' : ctx.level === 'AA' ? 'aa' : 'low']
+  const { kinds, useByCol, sitting, pop } = mixOf(pitcher, prep, left === (pitcher.throws === 'L'), cause.sink)
   // 투수의 타구 성향: 뜬공형은 높게, 땅볼형은 낮게 노린다
   const lift = 20 * (pitcher.dist.FB - pitcher.dist.GB + 0.16)
 

@@ -69,13 +69,25 @@ const batting = (p: Player) => (p.bat.contact + p.bat.power) / 2
 export const pitchesAround = (batter: Player, sit?: Situation): boolean =>
   !!sit?.next && !sit.on1 && (sit.on2 || sit.on3) && batting(batter) >= INTENT.aroundBat && batting(batter) - batting(sit.next) >= INTENT.aroundGap
 
-export function pickIntent(b: number, s: number, around: boolean, goal: Goal | undefined, cause: Pick<PitchCause, 'zone'>, rng: Rng): Intent {
-  if (around && rng.next() < INTENT.around) return 'around'
+// 카운트·존 성향·삼진 노림이 같으면 의도 비중도 같다(공마다 다시 만들지 않는다)
+const LIST_MEMO = new Map<string, { list: [Intent, number][]; total: number }>()
+function intentList(b: number, s: number, goal: Goal | undefined, cause: Pick<PitchCause, 'zone'>): { list: [Intent, number][]; total: number } {
+  const key = b + '-' + s + (goal === 'strikeout' ? 'k' : '') + cause.zone + '|' + INTENT.zoneLean
+  const hit = LIST_MEMO.get(key)
+  if (hit) return hit
   const w = BY_COUNT[`${b}-${s}`], lean = cause.zone * INTENT.zoneLean
   const out = clamp(1 - lean, 0.4, 1.6), inside = clamp(1 + lean, 0.6, 1.4)   // 존을 노리는 성향: 존 밖 의도는 줄고 넣는 의도는 는다
   const list = (Object.keys(w) as Intent[]).map(k => [k, w[k]! * (k === 'chase' || k === 'high' || k === 'waste' ? out : k === 'corner' ? 1 : inside)] as [Intent, number])
   if (goal === 'strikeout' && b < 3) list.push(['high', INTENT.popHighWeight])
-  let pick = rng.next() * list.reduce((a, x) => a + x[1], 0), i = 0
+  const made = { list, total: list.reduce((a, x) => a + x[1], 0) }
+  LIST_MEMO.set(key, made)
+  return made
+}
+
+export function pickIntent(b: number, s: number, around: boolean, goal: Goal | undefined, cause: Pick<PitchCause, 'zone'>, rng: Rng): Intent {
+  if (around && rng.next() < INTENT.around) return 'around'
+  const { list, total } = intentList(b, s, goal, cause)
+  let pick = rng.next() * total, i = 0
   while (i < list.length - 1 && pick >= list[i][1]) { pick -= list[i][1]; i++ }
   return list[i][0]
 }
