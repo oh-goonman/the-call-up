@@ -23,6 +23,7 @@ export const SWING = {
   eyeSee: 0.4, eyeChase: 2.8,      // 선구 50점마다 어림 오차·존 밖 스윙이 2의 몇 제곱 배로 바뀌는가
   inZone: 0.78, outZone: 0.115,    // 존 안·밖으로 보일 때의 스윙 몫. 밖으로 보인 공을 참는 것은 선구안에 달렸다
   batMph: 72.1, batPower: 0.15, batSd: 4,   // 파워 50의 배트 속도, 점당 증가, 스윙마다의 흔들림(mph)
+  contact: 1.8,                    // 컨택 50점마다 타이밍·배트 위치 오차가 2의 몇 제곱 배로 바뀌는가
   timing: 7.4,                     // 컨택 50의 타이밍 오차(ms)
   height: 1.9, along: 3,             // 컨택 50의 배트 위치 오차(cm): 높이, 길이 방향
   attack: 14, attackTilt: 8,       // 어택 앵글(도)과 타자의 뜬공−땅볼 성향이 기울이는 폭
@@ -55,8 +56,8 @@ export function prepareHitter(batter: Player, left: boolean, delta = 0, cause: B
     attack: SWING.attack + SWING.attackTilt * (d.FB - d.GB + 0.16),
     pull: SWING.pull + SWING.pullTilt * (d.pull - 0.4) + cause.pull,
     see: SWING.see * scale(b.eye) ** SWING.eyeSee * cause.see,
-    timing: SWING.timing * scale(b.contact) * cause.timing,
-    place: scale(b.contact) * cause.place,
+    timing: SWING.timing * scale(b.contact) ** SWING.contact * cause.timing,
+    place: scale(b.contact) ** SWING.contact * cause.place,
     sweet: SWING.reachPerCm * (armCm(batter) - BODY.height * BODY.arm),
   }
 }

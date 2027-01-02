@@ -1,3 +1,4 @@
+import { NEUTRAL } from '../../src/sim/env'
 import { expect, test } from 'vitest'
 import { simulateGame, type GameInput } from '../../src/sim/game'
 import { createRng } from '../../src/sim/rng'
@@ -17,7 +18,7 @@ const scenarios: Record<string, (i: number) => Partial<GameInput>> = {
   rainStop: i => ({ weather: rain, stopAfter: 3 + (i % 4) }),
   resume: () => ({ resume: { inning: 5, home: 2, away: 3, winner: null, loser: null } }),
   boost: () => ({ boost: { id: 'x', amount: 15 } }),
-  env: () => ({ env: { sb: 1.4, wp: 1.3, err: 1.5 } as GameInput['env'], running: { speed: 42 }, starterScale: 0.8 }),
+  env: () => ({ env: { ...NEUTRAL, sb: 1.4, wp: 1.3, err: 1.5 }, running: { speed: 42 }, starterScale: 0.8 }),
   hurt: i => ({ hurt: (_p, pitching, pitches, inning) => (pitching ? pitches > 60 && (i + inning) % 3 === 0 : (i + inning) % 7 === 0) }),
 }
 
@@ -39,7 +40,7 @@ function run(name: string, patch: (i: number) => Partial<GameInput>): string {
   return `${name}:${h.toString(16)}`
 }
 
-const GOLDEN = ["basic:dd1fa466","postseason:c0a91ed","sevenInnings:ebae7970","exhibition:604debb9","rainStop:776a6d63","resume:473c2e85","boost:74214004","env:da401f7b","hurt:f1e06c34"]
+const GOLDEN = ["basic:34399765","postseason:ddd81881","sevenInnings:69d341e1","exhibition:c98c62d4","rainStop:bb70b1b1","resume:7114b895","boost:3a87cc65","env:c30dc658","hurt:d5df6957"]
 
 test('simulateGame 결과 지키기(리팩토링 안전장치)', () => {
   const got = Object.entries(scenarios).map(([n, f]) => run(n, f))
