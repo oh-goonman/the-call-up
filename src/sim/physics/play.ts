@@ -24,10 +24,41 @@ const zoneAt = (list: [number, Zone][], sa: number): Zone => (list.find(([hi]) =
 
 /** 비행 표는 순수한 역회전이라 실제보다 더 뻗는다. spin은 늘, side는 가운데에서 벗어난 만큼(옆회전) 덜 뻗는 타구 속도 몫 */
 export const CARRY = { spin: 0.02, side: 0.06 }
-const fly = (b: Ball, w: Weather, park: ParkGeometry): Flight => flightIn({ ...b, ev: b.ev * (1 - CARRY.spin - (CARRY.side * Math.abs(b.sa - 45)) / 45) }, w, park)
+/** 비거리를 낼 때의 타구(덜 뻗는 몫을 타구 속도에서 뺀다) */
+export const carried = (b: Ball): Ball => ({ ...b, ev: b.ev * (1 - CARRY.spin - (CARRY.side * Math.abs(b.sa - 45)) / 45) })
+const fly = (b: Ball, w: Weather, park: ParkGeometry): Flight => flightIn(carried(b), w, park)
+
+/**
+ * 맞은 공을 잡을 수 있는 순서: 앞에서부터 하나씩 아웃을 따지고, 모두 놓치면 마지막 zone의 안타다.
+ * 실제 판정(play)과 기대 결과(expected)가 같은 순서를 쓴다.
+ */
+function chain(ball: Ball, f: Flight | null): { tries: Zone[]; zone: Zone } {
+  if (!f) { const zone = ball.ev < 55 ? 'C' : zoneAt(INFIELD, ball.sa); return { tries: [zone], zone } }
+  const near = zoneAt(INFIELD, ball.sa)
+  if (f.range <= 165) return { tries: [near], zone: near }
+  const zone = zoneAt(OUTFIELD, ball.sa)
+  return { tries: f.height(125) <= 15 ? [near, zone] : [zone], zone }
+}
+const outAt = (ball: Ball, zone: Zone, men: Men, speed: number, wall: number, park: ParkGeometry, legs: Legs): number =>
+  zone === 'C' ? groundPlay(men.C ?? AVG_MAN, [0, 0], ball, speed, legs).out : outChance(ball, zone, men, speed, wall, park, legs)!
+
+/**
+ * 맞은 공(play가 돌려준 것)의 기대 결과 [홈런, 1루타, 2루타, 3루타]. 나머지는 아웃.
+ * hr은 홈런 확률이고(없으면 이 구장에서 넘어갔는지), 넘어가지 않았을 때의 몫을 수비 판정대로 나눈다.
+ */
+export function expected(ball: Ball, men: Men, speed: number, park: ParkGeometry, legs: Legs, hr?: number): [number, number, number, number] {
+  const f = ball.flight0 ?? null
+  hr ??= f && homerOf(ball, f, park) ? 1 : 0
+  const rest = 1 - hr
+  const wall = fenceAt(park, ball.sa).dist, { tries, zone } = chain(ball, f)
+  const hit = rest * tries.reduce((a, z) => a * (1 - outAt(ball, z, men, speed, wall, park, legs)), 1)
+  if (zone === 'C') return [hr, hit, 0, 0]
+  const e = batterExtra(ball, zone, men, speed, wall, park.wallBounce, park, legs), x = hit * e.x2
+  return [hr, hit - x, x * (1 - e.x3), x * e.x3]
+}
 
 /** 파울이면 null */
-export function play(ev: number, la: number, sa: number, weather: Weather, park: ParkGeometry, men: Men, speed: number, legs: Legs, rng: Rng): Play | null {
+export function play(ev: number, la: number, sa: number, weather: Weather, park: ParkGeometry, men: Men, speed: number, legs: Legs, rng: Rng, carry = 0): Play | null {
   // 거의 곧장 뒤로 뜨거나 발 앞에 박히는 공은 파울이다
   if (la >= 75 || la <= -50) return null
   const ball: Ball = { ev: Math.round(ev * 10) / 10, la: Math.round(la * 10) / 10, sa }
@@ -36,6 +67,7 @@ export function play(ev: number, la: number, sa: number, weather: Weather, park:
   if (ball.sa < 0 || ball.sa > 90) return null
   ball.sa = Math.round(ball.sa * 10) / 10
   ball.ev0 = ball.ev
+  if (carry && f) { ball.ev = Math.round((ball.ev + carry) * 10) / 10; f = fly(ball, weather, park) }
   if (f) { Object.defineProperty(ball, 'flight0', { value: f, enumerable: false, writable: true }); ball.range0 = f.range }
   const bbType = bbTypeOf(ball.la), quality = qualityOf(ball.ev), wall = fenceAt(park, ball.sa).dist
   const done = (outcome: Play['outcome'], zone: Zone): Play => {
@@ -45,20 +77,8 @@ export function play(ev: number, la: number, sa: number, weather: Weather, park:
   if (f && homerOf(ball, f, park)) return done('HR', zoneAt(OUTFIELD, ball.sa))
 
   // 아웃 판정. 내야를 넘어가는 낮은 공은 먼저 내야수가 가로챌 수 있는지 보고, 못 잡으면 외야수가 낙하 지점을 쫓는다
-  let zone: Zone
-  if (!f) {
-    zone = ball.ev < 55 ? 'C' : zoneAt(INFIELD, ball.sa)
-    const out = zone === 'C' ? groundPlay(men.C ?? AVG_MAN, [0, 0], ball, speed, legs).out : outChance(ball, zone, men, speed, wall, park, legs)!
-    if (rng.next() < out) return done('OUT', zone)
-  } else if (f.range <= 165) {
-    zone = zoneAt(INFIELD, ball.sa)
-    if (rng.next() < outChance(ball, zone, men, speed, wall, park, legs)!) return done('OUT', zone)
-  } else {
-    const near = zoneAt(INFIELD, ball.sa)
-    if (f.height(125) <= 15 && rng.next() < outChance(ball, near, men, speed, wall, park, legs)!) return done('OUT', near)
-    zone = zoneAt(OUTFIELD, ball.sa)
-    if (rng.next() < outChance(ball, zone, men, speed, wall, park, legs)!) return done('OUT', zone)
-  }
+  const { tries, zone } = chain(ball, f)
+  for (const z of tries) if (rng.next() < outAt(ball, z, men, speed, wall, park, legs)) return done('OUT', z)
   if (zone === 'C') return done('1B', zone)
   const e = batterExtra(ball, zone, men, speed, wall, park.wallBounce, park, legs)
   if (rng.next() >= e.x2) return done('1B', zone)

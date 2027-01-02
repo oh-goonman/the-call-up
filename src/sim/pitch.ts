@@ -107,7 +107,7 @@ type PitchPa = PaResult & { balls: number; strikes: number; bunt?: true }
 /** 타석 도중에 일어나는 일(도루, 견제, 폭투 등)을 경기 쪽이 처리하는 자리. 'stop'이면 타석을 멈춘다(3아웃이나 끝내기) */
 export type PitchHooks = {
   before?: (b: number, s: number, pitchNo: number) => 'stop' | void   // 투구 전: 도루, 견제, 보크
-  after?: (cell: number, kind: PitchKind) => 'stop' | void           // 투구 뒤: 폭투·포일
+  after?: (cell: number, kind: PitchKind, at?: { x: number; z: number }) => 'stop' | void   // 투구 뒤: 폭투·포일. at은 공이 홈을 지난 자리(새 투타 엔진)
   bunt?: boolean       // 이 타석은 번트를 댄다
   hitAndRun?: boolean  // 주자가 달리니 타자는 스윙 쪽으로 기운다
 }

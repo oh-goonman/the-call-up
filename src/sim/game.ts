@@ -4,11 +4,17 @@ import type { ParkGeometry } from '../data/parks-geometry'
 import { ELIGIBLE_SKILL, type BatterStyles, type BattedBallType, type FieldPosition, type PitcherStyles, type Player, type Position, type Quality } from './types'
 import { BATTER_STYLES, DEFENSE_RUN, PITCHER_STYLES } from './styles'
 import type { GamePlan, PenRole } from './plan'
-import { expectedContact, expectedOut, resolvePa, styleMods } from './pa'
+import { expectedContact, expectedOut, resolvePa, styleMods, type PaContext } from './pa'
 import { batterLegs, bodyOf, runOf } from './body'
-import { DEFAULT_PARK, withExpectedHr } from './physics/park'
+import { DEFAULT_PARK, expectedHr, withExpectedHr } from './physics/park'
 import { groundAdvance, groundDoublePlay, pickoffMult, runnerAdvance, stealEager, stealSafe, tagUp, type Advance } from './physics/running'
-import { alignFor, AVG_MAN, type Man } from './physics/field'
+import { alignFor, AVG_MAN, AVG_MEN, type Man } from './physics/field'
+import { resolvePaPhysics } from './physics/plate'
+import { carried, expected } from './physics/play'
+import { extraInning, newChallenges, type TeamChallenges } from './physics/challenge'
+import { UMPIRE } from './physics/strike-zone'
+import { normal } from './rng'
+import type { Level } from '../data/teams'
 import type { Men } from './physics/field'
 import { fenceAt } from '../data/parks-geometry'
 import type { Ball } from './physics/batted'
@@ -17,7 +23,8 @@ import { WOBA, WOBA_MILLI, xwoba } from './woba'
 import { resolvePaPitches, type PitchHooks, type PitchRec } from './pitch'
 import { BENCH, pinchScore } from './bench'
 import type { Weather } from './weather'
-import type { Env } from './env'
+import { NEUTRAL, type Env } from './env'
+import { leagueMen } from './physics/league'
 import { clamp } from '../util'
 import { pressureDelta } from './pressure'
 import { keysOf } from '../util'
@@ -28,6 +35,8 @@ const STEAL = { base: 0.0181, aggr: 0.0828, double: 16, max: 0.33, speed: 50, th
 const IBB = { bat: 58, gap: 8 }
 /** 주자가 있는 타석마다 폭투·포일·보크가 나올 확률. 제구가 double만큼 낮을 때마다 두 배가 되고, pb는 포일(비자책) 몫 */
 const WILD = { base: 0.024, double: 25, pb: 0.13 }
+/** 새 투타 엔진: 공 하나가 빠질 확률. 높이 dirtZ(cm) 아래는 바닥에 박히는 공, 좌우 wideX 밖·highZ 위는 크게 빠진 공. catcher는 포수 수비력이 이만큼 오를 때마다 절반 */
+const BLOCK = { dirtZ: 12, dirt: 0.24, wideX: 70, highZ: 190, wide: 0.24, catcher: 60 }
 /** 투구 단위 엔진: 공이 바닥에 박히는 칸(격자 밖, 버리는 공, 존 바로 바깥)에서 주자가 있을 때 폭투·포일이 나올 확률, 견제, 보크 */
 const PITCH_EVENTS = { wpOff: 0.068, wpWaste: 0.023, wpRing: 0.0055, pickoff: 0.0015, balk: 0.0004, paPitches: 3.4 }
 
@@ -55,7 +64,8 @@ export type GameInput = {
   starterOuts?: number // exhibition에서 선발이 잡는 아웃 수. 없으면 6
   /** 타석이 끝날 때 타자와 투수를 다쳤는지 묻는다(바꿀 선수가 있을 때만). true면 교체한다 */
   hurt?: (p: Player, pitching: boolean, pitches: number, inning: number, onBase: boolean, ev?: HurtEvent) => boolean
-  engine?: 'pa' | 'pitch'   // 타석 계산 방식. 없으면 투구 단위. 'pa'(타석 단위)는 보정 기준과 시험용으로만 남겨 둔 옛 방식이다
+  level?: Level             // 이 경기의 레벨(새 투타 엔진의 심판·ABS 챌린지). 없으면 메이저
+  engine?: 'pa' | 'pitch' | 'physics'   // 타석 계산 방식. 없으면 투구 단위. 'physics'는 새 투타 엔진(아직 교체 전). 'pa'(타석 단위)는 보정 기준과 시험용으로만 남겨 둔 옛 방식이다
   park?: ParkGeometry       // 물리 엔진의 홈 구장 윤곽(없으면 표준형)
   pitchLogFor?: string      // 이 선수가 타석이나 마운드에 있는 동안의 투구 기록을 남긴다
   box?: boolean             // 양 팀 기록지(타순 자리·교체·타석 결과·등판 순서)를 남긴다. 난수를 쓰지 않아 경기는 같다
@@ -180,6 +190,7 @@ const STAR_BAT = 55
 
 type Side = {
   defense?: { order: Player[]; positions: Exclude<Position, 'P'>[]; fielders: Partial<Record<FieldPosition, number>>; fielderStats: Partial<Record<FieldPosition, { speed: number; arm: number }>>; defenseFielding: number }   // defenseOf의 메모
+  challenges?: TeamChallenges | null // 남은 ABS 챌린지(새 투타 엔진)
   benchPh?: boolean
   pendDef?: string[] // 수비가 안 되는데 대타·대주자로 들어온 선수: 다음 수비 이닝에 수비 되는 선수로 바꾼다
   mustPull?: boolean // 다친 투수: 다음 타자 전에 바꾼다
@@ -281,6 +292,8 @@ class GameSim {
   pitchLog: PitchLogEntry[] = []; paLog: PaLogEntry[] = []; paCount = 0
   boxPas: BoxPa[] = []
   get pitchMode(): boolean { return this.input.engine !== 'pa' }
+  get physicsMode(): boolean { return this.input.engine === 'physics' }
+  umpDay = 0   // 그날 심판의 존 성향(cm)
 
   constructor(private input: GameInput, private rng: Rng) {
     this.home = this.makeSide(input.home); this.away = this.makeSide(input.away)
@@ -289,6 +302,7 @@ class GameSim {
     const s1Keys = keysOf(PITCHER_STYLES.s1)
     for (const p of [...this.home.order, ...this.home.bench, ...this.away.order, ...this.away.bench])
       if (p.batStyles.s2 === 'guess') this.guess.set(p.id, pick(rng, s1Keys))
+    if (this.physicsMode) this.umpDay = clamp(normal(rng, 0, UMPIRE.day), -1.2, 1.2)
     this.reg = input.innings ?? 9; this.early = 9 - this.reg
     for (const p of [...this.home.order, ...this.away.order]) this.starterIds.add(p.id) // 선발 라인업(출전 방식 기록용)
     if (input.resume) {
@@ -307,6 +321,7 @@ class GameSim {
     const starter = c(s.startingPitcher)
     this.pl(starter)
     return {
+      ...(this.physicsMode && { challenges: newChallenges(this.input.level ?? 'MLB') }),
       plan: s.plan, order: s.lineup.map(x => c(x.player)), positions: s.lineup.map(x => x.position),
       bench: s.bench.map(c), bullpen: s.bullpen.map(c), pitcher: starter, isStarter: true,
       pitcherPitches: 0, pitcherRuns: 0, runs: 0, used: [{ p: starter, lead: 0, runners: 0, leftAhead: false }],
@@ -564,8 +579,21 @@ class GameSim {
   /** 타구가 간 구역을 맡는 야수(구역이 없으면 종류별 가중 추첨) */
   /** 인플레이 타구의 기대 결과 [홈런, 1루타, 2루타, 3루타]. 물리 엔진 타구는 홈런을 30개 구장 평균 날씨의 기대 홈런으로 바꾼다 */
   expected(ctx: Parameters<typeof expectedContact>[0], res: { bbType: BattedBallType | null; quality: Quality | null; zone?: Zone; ball?: Ball }, ms = styleMods(ctx)): [number, number, number, number] {
+    // 새 투타 엔진은 타구 판정과 같은 계산으로 낸다
+    if (this.physicsMode && res.ball) return expected(res.ball, this.physMenAll(ctx), ctx.batter.bat.speed, ctx.park ?? DEFAULT_PARK, batterLegs(ctx.batter, ctx.pitcher), expectedHr(carried(res.ball), res.zone!))
     const x = expectedContact(ctx, ms, res.bbType!, res.quality!, res.ball, res.zone)
     return res.ball && res.zone ? withExpectedHr(x, res.ball, res.zone) : x
+  }
+  /** 새 투타 엔진의 기대 아웃: 같은 타구를 보통 수비가 잡을 확률(수비 기록의 기준) */
+  physicsOut(batter: Player, res: { ball?: Ball }): number {
+    const [hr, ...hits] = expected(res.ball!, leagueMen(AVG_MEN, this.input.env ?? NEUTRAL), batter.bat.speed, this.input.park ?? DEFAULT_PARK, batterLegs(batter, this.h.f.pitcher))
+    return hr ? 0 : 1 - hits.reduce((a, x) => a + x, 0)
+  }
+  /** 기대 결과를 낼 때의 수비: 지금 야수 그대로(포수 앞 땅볼 포함) */
+  physMenAll(ctx: Parameters<typeof expectedContact>[0]): Men {
+    const men = this.physMen(), c = this.playerAt('C')
+    if (c) men.C = { speed: c.bat.speed, arm: c.bat.arm, fielding: ctx.fielders?.C ?? ctx.defenseFielding, ...bodyOf(c) }
+    return leagueMen(men, ctx.env ?? NEUTRAL)
   }
   fielderFor(res: { bbType: BattedBallType | null; zone?: Zone }): FieldPosition { return res.zone ? fielderAt(res.zone, this.rng) : this.pickWeighted(res.bbType!) }
   pickWeighted(t: BattedBallType): FieldPosition {
@@ -578,6 +606,7 @@ class GameSim {
   /** 공격 시작 전: 마무리 투입, 올스타 벤치 교체, 연장 자동 주자 */
   startHalf(): void {
     const { b, f, bases } = this.h, { input, reg, inning } = this
+    if (inning > reg) for (const t of [b.challenges, f.challenges]) if (t) extraInning(t)
     // 세이브 상황 9회 이후: 지치지 않았어도 마무리 투입
     const lead0 = f.runs - b.runs
     const closer = !input.exhibition && inning >= reg && lead0 >= 1 && lead0 <= 3 && f.plan.closerId
@@ -792,6 +821,15 @@ class GameSim {
       if (this.h.outs >= 3) return 'stop'
     }
     if (rng.next() < E.balk) { if (this.advanceRunners(false, 'bk')) return 'stop'; void f }
+  }
+
+  /** 새 투타 엔진: 바닥에 박히거나 크게 빠진 공에서 폭투·포일. 포수가 잘 막을수록 드물다. 끝내기면 'stop' */
+  physWild(at: { x: number; z: number }): 'stop' | void {
+    const { bases } = this.h, E = BLOCK
+    const p = at.z < E.dirtZ ? E.dirt : Math.abs(at.x) > E.wideX || at.z > E.highZ ? E.wide : 0
+    if (!p || !bases.some(Boolean)) return
+    const c = this.playerAt('C'), block = 2 ** ((50 - (c ? effectiveFielding(c, 'C') : 50)) / E.catcher)
+    if (this.rng.next() < p * block * (this.input.env?.wp ?? 1)) { if (this.advanceRunners(this.rng.next() < WILD.pb, 'wp')) return 'stop' }
   }
 
   /** 번트를 댄 타석의 결과(공이 페어 지역에 떨어졌을 때). pitches는 그 타석에 던진 공 수 */
@@ -1030,6 +1068,16 @@ class GameSim {
     return (f.defense = { order: [...f.order], positions: [...f.positions], fielders, fielderStats, defenseFielding: defense.reduce((a, x) => a + x, 0) / defense.length })
   }
 
+  /** 새 투타 엔진이 더 받는 상황: 심판(레벨·그날), 주자·아웃·다음 타자, ABS 챌린지 */
+  physicsContext(idx: number): Pick<PaContext, 'level' | 'umpDay' | 'sit' | 'abs'> {
+    const { b, f } = this.h
+    return {
+      level: this.input.level, umpDay: this.umpDay,
+      sit: () => { const x = this.h.bases; return { on1: !!x[0], on2: !!x[1], on3: !!x[2], outs: this.h.outs, next: b.order[(idx + 1) % 9] } },
+      ...(b.challenges && f.challenges && { abs: { batting: b.challenges, fielding: f.challenges, inning: this.inning, diff: this.diff(), scoring: !!(this.h.bases[1] || this.h.bases[2]) } }),
+    }
+  }
+
   plateAppearance(batter: Player, idx: number, lateClose: boolean): void {
     const { b, f, bases } = this.h, { input, rng } = this
     // 히트앤드런
@@ -1054,8 +1102,10 @@ class GameSim {
     const rec: PitchRec[] | undefined = logging || (this.pitchMode && input.hurt) ? [] : undefined   // 부상 원인을 가리려면 구종을 알아야 한다(기록은 난수를 쓰지 않는다)
     let res: ReturnType<typeof resolvePa>
     if (this.pitchMode) {
-      const hooks: PitchHooks = { bunt: this.wantsBunt(batter, lateClose), hitAndRun, before: () => this.beforePitch(), after: cell => this.pitchWild(cell) }
-      const r = resolvePaPitches(paCtx, rng, rec, hooks)
+      const physics = this.physicsMode
+      const hooks: PitchHooks = { bunt: this.wantsBunt(batter, lateClose), hitAndRun, before: () => this.beforePitch(), after: (cell, _, at) => (physics ? this.physWild(at!) : this.pitchWild(cell)) }
+      if (physics) Object.assign(paCtx, this.physicsContext(idx))
+      const r = physics ? resolvePaPhysics(paCtx, rng, rec, hooks) : resolvePaPitches(paCtx, rng, rec, hooks)
       if ('stopped' in r) { this.pl(f.pitcher).pitches += r.pitches; f.pitcherPitches += r.pitches; return } // 3아웃이나 끝내기: 타석은 이어지지 않는다
       if (r.bunt) { // 번트도 타석 기록에 남긴다(투구와 함께)
         const st = logging ? this.paState(batter, idx) : null, rbi0b = this.bl(batter).rbi
@@ -1081,7 +1131,7 @@ class GameSim {
     const p3 = clutch ? PITCHER_STYLES.s3[f.pitcher.pitchStyles!.s3].clutch : undefined
 
     const ms = res.bbType ? styleMods(paCtx) : undefined   // 기대 아웃·기대 결과가 함께 쓴다
-    const xo = res.zone && res.bbType && res.quality ? expectedOut(paCtx, ms!, res.bbType, res.quality, res.zone, res.ball) * (1 - errorChance(50) * (input.env?.err ?? 1)) : 0
+    const xo = res.zone && res.bbType && res.quality ? (this.physicsMode ? this.physicsOut(paCtx.batter, res) : expectedOut(paCtx, ms!, res.bbType, res.quality, res.zone, res.ball)) * (1 - errorChance(50) * (input.env?.err ?? 1)) : 0
     const { outcome, fielder, handler, at } = this.fieldBall(res, xo)
     const sf0 = line.sf, gdp0 = line.gidp ?? 0
     this.applyOutcome(outcome, { batter, line, pline, res, hitAndRun, b3, p3, fielder, handler, at })

@@ -10,9 +10,11 @@ import { batterLegs } from '../body'
 import type { Rng } from '../rng'
 import type { Player } from '../types'
 import { ALIGN, AVG_MAN, type Men } from './field'
-import { DEFAULT_PARK } from './park'
+import { carryShift, DEFAULT_PARK } from './park'
+import { leagueMen, timingOf, zoneShrink } from './league'
+import { NEUTRAL } from '../env'
 import { launchAngle, prepareThrow, throwPitch, PLATE_Y, type PitcherThrow } from './throw'
-import { callStrike, cellOf, targetCell, UMPIRE, zoneDistance, zoneOf, zoneShift } from './strike-zone'
+import { callStrike, cellOf, targetCell, UMPIRE, zoneDistance, zoneOf, ZONE, zoneShift } from './strike-zone'
 import { anchorLate, hit, knows, prepareHitter, see, swingChance } from './swing'
 import { batCause, pitchCause } from './style-causes'
 import { play } from './play'
@@ -49,17 +51,36 @@ type PitchPa = PaResult & { balls: number; strikes: number; bunt?: true }
 type Stopped = { stopped: true; pitches: number }
 export type Seen = { th: { x: number; z: number; mph: number }; zoneD: number; swung: boolean; contact: { ev: number; la: number } | null; foul: boolean }
 
+/** 투구 수 배수(스타일)는 2스트라이크까지 간 타석의 파울 수로 옮긴다. 그런 타석은 원래 길어서 늘릴 때와 줄일 때의 몫이 다르다 */
+const TWO_STRIKE_SHARE = { up: 0.8, down: 0.55 }
+
 export function resolvePaPhysics(ctx: PaContext, rng: Rng, log?: PitchRec[], hooks?: PitchHooks, watch?: (s: Seen) => void): PitchPa | Stopped {
+  const fouls = { foul2: 0 }, mP = styleMods(ctx).mult('pitches')
+  const res = playPa(ctx, rng, fouls, log, hooks, watch)
+  if ('stopped' in res || mP === 1 || res.strikes < 2 || res.bunt) return res
+  const want = (mP - 1) * res.pitches / (mP > 1 ? TWO_STRIKE_SHARE.up : TWO_STRIKE_SHARE.down), u = rng.next()
+  const change = want > 0 ? Math.floor(want + u) : -Math.min(fouls.foul2, Math.floor(-want + u))
+  if (!change) return res
+  if (log?.length) {
+    const last = log[log.length - 1]
+    if (change > 0) log.splice(log.length - 1, 0, ...Array.from({ length: change }, () => ({ ...last, s: 2, kind: 'F' as const, res: undefined, abs: undefined })))
+    else { let k = -change; for (let i = log.length - 2; i >= 0 && k > 0; i--) if (log[i].kind === 'F' && log[i].s === 2) { log.splice(i, 1); k-- } }
+  }
+  return { ...res, pitches: res.pitches + change }
+}
+
+function playPa(ctx: PaContext, rng: Rng, fouls: { foul2: number }, log?: PitchRec[], hooks?: PitchHooks, watch?: (s: Seen) => void): PitchPa | Stopped {
   const { batterDelta, pitcherDelta } = styleMods({ ...ctx, clutch: false })
   const pitcher = ctx.pitcher, batter = ctx.batter
   const left = batter.bats === 'L' || (batter.bats === 'S' && pitcher.throws !== 'L')
   const prep = prepareThrow(pitcher, pitcherDelta), cause = pitchCause(pitcher, ctx.clutch)
   for (const k of Object.values(prep.types)) { k.bx *= cause.break; k.bz *= cause.break; k.mph += cause.mph }
   const hitter = prepareHitter(batter, left, batterDelta, batCause(batter, pitcher, ctx.guessTarget, ctx.clutch))
-  hitter.timing *= cause.tempo
-  const zone = zoneOf(batter.heightCm), league = leagueBall(armSlotOf(pitcher), pitcher.throws)
-  const park = ctx.park ?? DEFAULT_PARK, men = menOf(ctx), legs = batterLegs(batter, pitcher), catcher = men.C?.fielding ?? ctx.defenseFielding
-  const level = UMPIRE.sd.mlb
+  const env = ctx.env ?? NEUTRAL
+  hitter.timing *= cause.tempo * timingOf(env)
+  const zone = zoneOf(batter.heightCm, { size: -zoneShrink(env) / ZONE.sizeStep, height: 0 }), league = leagueBall(armSlotOf(pitcher), pitcher.throws)
+  const park = ctx.park ?? DEFAULT_PARK, men = leagueMen(menOf(ctx), env), carry = carryShift(env.hr), legs = batterLegs(batter, pitcher), catcher = men.C?.fielding ?? ctx.defenseFielding
+  const level = UMPIRE.sd[!ctx.level || ctx.level === 'MLB' ? 'mlb' : ctx.level === 'AAA' ? 'aaa' : ctx.level === 'AA' ? 'aa' : 'low']
   // 투수의 구종 사용 비중(지금 엔진과 같은 규칙)
   const rep = repertoireOf(pitcher), kinds = Object.keys(rep) as PitchType[], sameHand = left === (pitcher.throws === 'L')
   const arsenal = pitcher.pitchStyles?.s5 === 'arsenal'
@@ -116,7 +137,7 @@ export function resolvePaPhysics(ctx: PaContext, rng: Rng, log?: PitchRec[], hoo
       if (!c) kind = 'S'
       else {
         contact = c
-        const res = play(c.ev, c.la, left ? 45 + c.pull : 45 - c.pull, ctx.weather, park, men, batter.bat.speed, legs, rng)
+        const res = play(c.ev, c.la, left ? 45 + c.pull : 45 - c.pull, ctx.weather, park, men, batter.bat.speed, legs, rng, carry)
         if (!res) { kind = 'F'; foul = true }
         else {
           kind = 'X'; record(res.outcome)
@@ -124,21 +145,22 @@ export function resolvePaPhysics(ctx: PaContext, rng: Rng, log?: PitchRec[], hoo
           return end(res.outcome, { bbType: res.bbType, quality: res.quality, zone: res.zone, dir, ball: res.ball })
         }
       }
-    } else if ((left ? th.x : -th.x) > 62 && th.z > 20 && th.z < 190 && rng.next() < 0.5) kind = 'H'   // 타자 몸 쪽으로 크게 빠진 공(절반은 피한다)
-    else kind = callStrike(d, zoneShift(b, s, prep.command, catcher, 0), level, rng) ? 'C' : 'B'
+    } else if ((left ? th.x : -th.x) > 62 && th.z > 20 && th.z < 190 && rng.next() < 0.4) kind = 'H'   // 타자 몸 쪽으로 크게 빠진 공(절반은 피한다)
+    else kind = callStrike(d, zoneShift(b, s, prep.command, catcher, ctx.umpDay ?? 0), level, rng) ? 'C' : 'B'
     if (ctx.abs && (kind === 'C' || kind === 'B')) {   // 챌린지는 볼카운트가 넘어가기 전에
       reviewed = challenge(ctx.abs, kind, d, b, s, { eye: batter.bat.eye + batterDelta, catcher }, rng)
       if (reviewed?.success) kind = kind === 'C' ? 'B' : 'C'
     }
     record()
-    if (hooks?.after?.(cell, kind) === 'stop') return { stopped: true, pitches: n }
+    if (hooks?.after?.(cell, kind, th) === 'stop') return { stopped: true, pitches: n }
 
     if (kind === 'B') { if (++b === 4) return end('BB') }
     else if (kind === 'H') return end('HBP')
     else if (kind === 'C' || kind === 'S') { if (++s === 3) return end('K') }
     else if (s < 2) s++
+    else if (kind === 'F') fouls.foul2++
     if (n >= 40) {   // 파울이 끝없이 이어지는 일을 막는다: 약한 땅볼로 끝낸다
-      const res = play(70, -10, 45, ctx.weather, park, men, batter.bat.speed, legs, rng)!
+      const res = play(70, -10, 45, ctx.weather, park, men, batter.bat.speed, legs, rng, carry)!
       return end(res.outcome, { bbType: res.bbType, quality: res.quality, zone: res.zone, dir: 'center', ball: res.ball })
     }
   }

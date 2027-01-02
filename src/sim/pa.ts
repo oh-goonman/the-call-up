@@ -17,6 +17,7 @@ import { canHomer, carryShift, DEFAULT_PARK, driftOf, flightIn, homerOf, landing
 import type { ParkGeometry } from '../data/parks-geometry'
 import type { AbsContext } from './physics/challenge'
 import type { Situation } from './physics/intent'
+import type { Level } from '../data/teams'
 
 export type { Quality }
 export type PaOutcome = 'K' | 'BB' | 'HBP' | '1B' | '2B' | '3B' | 'HR' | 'OUT'
@@ -30,6 +31,8 @@ export type PaContext = {
   park?: ParkGeometry // 물리 엔진의 홈 구장 윤곽. 없으면 표준형
   abs?: AbsContext   // ABS 챌린지가 있는 경기의 상황(새 투타 엔진만 쓴다). 없으면 챌린지 없음
   sit?: () => Situation   // 지금 주자·아웃·다음 타자(새 투타 엔진의 투구 의도). 없으면 상황 없음
+  level?: Level   // 이 경기의 레벨(새 투타 엔진의 심판 흔들림). 없으면 메이저
+  umpDay?: number // 그날 심판의 존 성향(cm, 새 투타 엔진). 없으면 0
   freshP?: number; freshB?: number   // 메이저 새 얼굴 정도(0~1): 투수·타자. 없으면 0
 }
 export type PaResult = { outcome: PaOutcome; bbType: BattedBallType | null; quality: Quality | null; pitches: number; zone?: Zone; dir?: Dir; ball?: Ball; foul?: true }   // foul: 옆바람에 밀려 파울 라인 밖에 떨어진 타구(투구 단위 엔진은 파울로 처리하고 타석을 잇는다)

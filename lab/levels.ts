@@ -19,7 +19,7 @@ export function levelStats(level: Level, games: number, extra: Partial<GameInput
     const home = sides[i % 30], away = sides[(i + 1 + (i % 29)) % 30]
     const g = simulateGame({
       home, away, weather: indoor, postseason: false, level, ...physicsFor(level, home.teamId),
-      ...(env && { env: envFor(1, 2027, level, home.teamId) }), running: level === 'MLB' ? undefined : { speed: LEVEL_MEAN[level] }, ...extra,
+      ...(env && { env: envFor(1, 2027, level, home.teamId, extra.engine) }), running: level === 'MLB' ? undefined : { speed: LEVEL_MEAN[level] }, ...extra,
     } as GameInput, rng)
     runs += g.homeRuns + g.awayRuns
     for (const l of Object.values(g.batting)) add(bat, l)

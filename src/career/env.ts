@@ -15,6 +15,20 @@ export const LEVEL_ENV: Record<Level, Env> = {
   ROK: E({ wp: 3.51, k: 1.133, bb: 1.47, hr: 0.702, hit: 1.117, xbh: 1.15, sb: 4.3, err: 2.38 }),
 }
 
+/**
+ * 새 투타 엔진의 레벨별 환경. 배수는 결과 확률에 곱하지 않고 존 크기·타이밍·타구 비거리·야수 첫발이 된다(sim/physics/league.ts).
+ * 교체 전 엔진의 레벨별 기록에 맞춘 값(npm run lab -- levels --engine physics).
+ */
+const phys = (level: Level, e: Partial<Env>): Env => ({ ...LEVEL_ENV[level], xbh: 1, ...e })
+export const PHYS_ENV: Record<Level, Env> = {
+  MLB: phys('MLB', { k: 0.928, bb: 1.007, hr: 1.009, hit: 1.035, wp: 1, err: 1 }),
+  AAA: phys('AAA', { k: 0.969, bb: 0.961, hr: 1.115, hit: 1.064, wp: 1.08 }),
+  AA: phys('AA', { k: 0.98, bb: 0.634, hr: 0.921, hit: 1.091, wp: 0.88 }),
+  'A+': phys('A+', { k: 0.972, bb: 0.536, hr: 1.031, hit: 1.151, wp: 0.77 }),
+  A: phys('A', { k: 0.938, bb: 0.473, hr: 0.878, hit: 1.237, wp: 0.8 }),
+  ROK: phys('ROK', { k: 0.777, bb: 0.511, hr: 1.06, hit: 1.363, wp: 1.63 }),
+}
+
 /** 시즌 지수 x(±7%)에 곱하는 계수. x가 ±0.07이면 메이저 득점이 대략 ±7% 움직이게 시뮬레이션으로 맞췄다 */
 export const SEASON = { sigma: 0.035, max: 0.07, k: -0.18, bb: 0.3, hr: 0.96, hit: 0.36, xbh: 0.36 }
 
@@ -94,7 +108,7 @@ export function seasonEnv(seed: number, year: number): Env {
 }
 
 /** 한 경기의 환경: 레벨 × 시즌. 구장의 효과(홈런·장타·안타)는 담장 윤곽·고도·반발과 외야수 깊이로 물리가 정하므로 배수로 곱하지 않는다(physicsFor가 구장 윤곽을 넘긴다) */
-export const envFor = (seed: number, year: number, level: Level, _home: string): Env =>
-  combineEnv(LEVEL_ENV[level], seasonEnv(seed, year))
+export const envFor = (seed: number, year: number, level: Level, _home: string, engine?: 'pa' | 'pitch' | 'physics'): Env =>
+  combineEnv((engine === 'physics' ? PHYS_ENV : LEVEL_ENV)[level], seasonEnv(seed, year))
 /** 한 경기의 구장 입력: 홈 구단·레벨의 구장 윤곽 */
 export const physicsFor = (level: Level, home: string) => ({ park: parkGeometryOf(home, level) })
