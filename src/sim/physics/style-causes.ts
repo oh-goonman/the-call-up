@@ -37,7 +37,8 @@ export const PITCH_CAUSES: Record<string, Partial<PitchCause>> = {
   cat: { zone: -0.05, hide: 0.02 },                 // 배합으로 구종을 감춘다
   contact: { zone: 0.05 },
   tempo: { tempo: 1.08 },
-  groundball: { sink: 2.5, low: 4 },                // 낮게, 땅볼 구종으로
+  groundball: { sink: 2.5, low: 2 },                // 낮게, 땅볼 구종으로
+  funky: { zone: -0.04 },                           // 낯선 폼: 존에 덜 들어간다
   flyball: { sink: 0.4, low: -6 },                  // 높게, 땅볼 구종을 덜 던진다
   power: { sink: 0.4, low: -6 },                    // 높은 강속구
 }

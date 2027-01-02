@@ -36,7 +36,7 @@ const IBB = { bat: 58, gap: 8 }
 /** 주자가 있는 타석마다 폭투·포일·보크가 나올 확률. 제구가 double만큼 낮을 때마다 두 배가 되고, pb는 포일(비자책) 몫 */
 const WILD = { base: 0.024, double: 25, pb: 0.13 }
 /** 새 투타 엔진: 공 하나가 빠질 확률. 높이 dirtZ(cm) 아래는 바닥에 박히는 공, 좌우 wideX 밖·highZ 위는 크게 빠진 공. catcher는 포수 수비력이 이만큼 오를 때마다 절반 */
-const BLOCK = { dirtZ: 12, dirt: 0.231, wideX: 70, highZ: 190, wide: 0.231, catcher: 60 }
+const BLOCK = { dirtZ: 12, dirt: 0.26, wideX: 70, highZ: 190, wide: 0.26, catcher: 60 }
 /** 투구 단위 엔진: 공이 바닥에 박히는 칸(격자 밖, 버리는 공, 존 바로 바깥)에서 주자가 있을 때 폭투·포일이 나올 확률, 견제, 보크 */
 const PITCH_EVENTS = { wpOff: 0.068, wpWaste: 0.023, wpRing: 0.0055, pickoff: 0.0015, balk: 0.0004, paPitches: 3.4 }
 

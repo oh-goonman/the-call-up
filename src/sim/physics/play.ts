@@ -22,9 +22,9 @@ const INFIELD: [number, Zone][] = [[6, 'L3'], [19, '3B'], [29, 'G36'], [39, 'SS'
 const OUTFIELD: [number, Zone][] = [[11, 'LFL'], [28, 'LF'], [40, 'LC'], [50, 'CF'], [62, 'RC'], [79, 'RF'], [91, 'RFL']]
 const zoneAt = (list: [number, Zone][], sa: number): Zone => (list.find(([hi]) => sa < hi) ?? list[list.length - 1])[1]
 
-/** 비행 표는 순수한 역회전이라 실제보다 더 뻗는다. spin은 늘, side는 가운데에서 벗어난 만큼(옆회전) 덜 뻗는 타구 속도 몫 */
 /** 타자가 2루·3루를 노리려면 여유가 이만큼(초) 더 있어야 한다(투타 엔진의 장타 비율을 실제에 맞춘 값) */
 const HOLD = [0.1, 0.35] as const
+/** 비행 표는 순수한 역회전이라 실제보다 더 뻗는다. spin은 늘, side는 가운데에서 벗어난 만큼(옆회전) 덜 뻗는 타구 속도 몫 */
 export const CARRY = { spin: 0.02, side: 0.06 }
 /** 비거리를 낼 때의 타구(덜 뻗는 몫을 타구 속도에서 뺀다) */
 export const carried = (b: Ball): Ball => ({ ...b, ev: b.ev * (1 - CARRY.spin - (CARRY.side * Math.abs(b.sa - 45)) / 45) })

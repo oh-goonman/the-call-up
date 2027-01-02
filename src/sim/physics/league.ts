@@ -9,7 +9,7 @@ import { carryShift } from './park'
 export const LEAGUE_PHYS = { scatter: 0.5, timing: 3, lag: 0.5 }   // scatter: bb의 지수. timing: k의 지수. lag: ln(hit)마다 야수가 늦는 초
 
 /** 환경이 중립일 때의 메이저 값(lab levels로 맞춘 값). env는 여기에 곱한다 */
-export const MLB_BASE = { k: 0.895, bb: 1.016, hr: 0.739, hit: 1.125 }
+export const MLB_BASE = { k: 1.037, bb: 0.947, hr: 0.77, hit: 1.061 }
 
 export const scatterOf = (env: Env): number => (env.bb * MLB_BASE.bb) ** LEAGUE_PHYS.scatter
 export const timingOf = (env: Env): number => (env.k * MLB_BASE.k) ** LEAGUE_PHYS.timing

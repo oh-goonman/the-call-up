@@ -11,7 +11,7 @@ import type { Throw } from './throw'
 import { zoneDistance, type Zone } from './strike-zone'
 
 export const SWING = {
-  recognized: 0.86,                // 예상 궤적에서 이번 구종을 알아본 몫. 나머지는 노리고 있던 속구로 본다
+  recognized: 0.9,                 // 예상 궤적에서 이번 구종을 알아본 몫. 나머지는 노리고 있던 속구로 본다
   dull: 0.5,                       // 움직임이 보통보다 작은 공은 알아본 타자가 이 몫만큼 실제 움직임대로 읽는다
   sharp: 2.5,                      // 배트 위치 오차가 움직임 크기(보통 = 1)의 이 거듭제곱 배. 많이 휘는 공일수록 맞히기 어렵다
   pop: 0.04, popFree: 2,           // 속구보다 위로 솟아 나오는 공(커브)은 알아보기 쉽다: popFree도를 넘는 1도마다 더 알아보는 몫
