@@ -13,9 +13,9 @@ import { strikeChance, UMPIRE } from './strike-zone'
 export const ABS = {
   perTeam: 2, levels: ['MLB', 'AAA'] as readonly Level[],
   // 눈썰미: 걸친 정도를 잘못 읽는 표준편차(cm). 타자는 선구, 포수는 수비력이 50 오를 때마다 절반. 투수는 크고 고정
-  batter: 4.5, catcher: 3.8, pitcher: 7,
-  // 청하는 문턱: 판정이 틀렸을 확률이 이보다 커야 청한다
-  need: 0.43, pitcherNeed: 0.1, bigCount: 0.1, scoring: 0.05, lastOne: 0.1, early: 0.05, late: 0.1, blowout: 0.1,
+  batter: 6, catcher: 3.4, pitcher: 6,
+  // 청하는 문턱: 판정이 틀렸을 확률이 이보다 커야 청한다. 타자는 눈이 나쁘면서 더 자주 청한다(실제 성공률 타자 49%·포수 59%)
+  need: 0.45, pitcherNeed: 0.22, batterNeed: -0.1, bigCount: 0.1, scoring: 0.05, lastOne: 0.1, early: 0.05, late: 0.1, blowout: 0.1,
 }
 
 export type TeamChallenges = { left: number }
@@ -36,14 +36,14 @@ export function extraInning(team: TeamChallenges): void { if (team.left === 0) t
 export const eyeSd = (by: Challenger, rating: number): number => (by === 'pitcher' ? ABS.pitcher : ABS[by] * 2 ** ((50 - rating) / 50))
 
 // 판정이 틀린 쪽을 +로 둔 실제 위치 d(cm)에서, 그래도 그렇게 판정했을 확률(보통 심판)
-const STEP = 1, WRONG = Array.from({ length: 14 }, (_, i) => (i + 0.5) * STEP)
+const STEP = 1, WRONG = Array.from({ length: 25 }, (_, i) => (i + 0.5) * STEP)
 const MISCALL = WRONG.map(d => strikeChance(d, 0, UMPIRE.sd.mlb))
 /**
  * 눈이 seen(판정이 틀렸다는 쪽이 +, cm)으로 보았을 때 판정이 틀렸을 확률. 눈의 오차 sd와, 심판이 틀리는 일은 경계에서
  * 멀수록 드물다는 것을 함께 따진다(공의 위치는 경계 근처에서 고르게 온다고 본다)
  */
 export function wrongChance(seen: number, sd: number): number {
-  const s = Math.min(seen, 12)
+  const s = Math.min(seen, 20)
   let wrong = 0
   for (let i = 0; i < WRONG.length; i++) wrong += Math.exp(-(((s - WRONG[i]) / sd) ** 2) / 2) * MISCALL[i]
   const all = strikeChance(s, 0, Math.hypot(UMPIRE.sd.mlb, sd))   // 이 눈에 이 판정이 나올 전체 몫
@@ -59,6 +59,7 @@ export function threshold(a: AbsContext, team: TeamChallenges, by: Challenger, b
   if (a.inning >= 8) t -= ABS.late
   if (Math.abs(a.diff) >= 6) t += ABS.blowout
   if (by === 'pitcher') t += ABS.pitcherNeed
+  if (by === 'batter') t += ABS.batterNeed
   return clamp(t, 0.2, 0.9)
 }
 
