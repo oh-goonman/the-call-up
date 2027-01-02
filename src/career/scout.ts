@@ -77,7 +77,7 @@ export function recordScout(world: World, result: GameResult, game: { home: stri
       ...(e.fx && { fx: e.fx }), ...(e.fp && { fp: e.fp }), ...(e.bl && { bl: e.bl, ...(game.weather && { wx: (game.weather.indoor ? [22, 0] : game.weather.windMph !== undefined ? [game.weather.tempC, Math.round(game.weather.windMph * 10), game.weather.windDir ?? 45] : [game.weather.tempC, Math.round(game.weather.windOut * 10)]) as ScoutRow['wx'] }) }),
       ...(e.bt && { bt: e.bt }), ...(e.q && { q: e.q }), ...(e.z && { z: e.z, dr: e.dr }), ...(e.x && { x: e.x.map(v => Math.round(v * 1000) / 1000) as ScoutRow['x'] }), rbi: e.rbi,
       p: pitches.map(t => [PITCH_TYPES.indexOf(t.type), t.cell, Math.round(t.mph * 10), KIND.indexOf(t.kind), t.b * 3 + t.s,
-        t.x ?? 0, t.z ?? 0, t.late ?? 999, t.abs ? CHALLENGERS.indexOf(t.abs.by) * 2 + (t.abs.success ? 2 : 1) : 0, Math.round((t.d ?? 0) * 10)]),
+        t.x || 0, t.z || 0, (t.late ?? 999) || 0, t.abs ? CHALLENGERS.indexOf(t.abs.by) * 2 + (t.abs.success ? 2 : 1) : 0, Math.round((t.d ?? 0) * 10) || 0]), // -0은 저장을 오가면 0이 되므로 처음부터 0으로 둔다
     })
   })
 }

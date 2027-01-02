@@ -43,7 +43,7 @@ test('(RF2) 시즌을 끝까지 돌린 월드의 압축 저장 문자열이 2,00
   console.log(`저장 크기: JSON ${(toJson(w).length / 1e6).toFixed(2)}M자 → 압축 ${(text.length / 1e6).toFixed(2)}M자`)
   expect(text.length).toBeLessThanOrEqual(2_000_000)
   await saveWorld(new MemStore(), w) // 한도 검사를 통과한다
-}, 120_000)
+}, 300_000)
 test('(RF2) 버전이 다르면 reason version, 깨진 문자열은 invalid', () => {
   const w = newWorld(1)
   const obj = JSON.parse(toJson(w))

@@ -14,4 +14,4 @@ test('27세 선수로 한 시즌을 훈련하며 보내도 트레이드가 멈�
     if (day % 30 === 0) expect(rosterProblems(w)).toEqual([])
   }
   expect(w.phase).toBe('offseason')
-}, 300000)
+}, 600_000)

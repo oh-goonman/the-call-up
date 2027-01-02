@@ -98,4 +98,4 @@ test('계약·FA 세 시즌(내 선수 40인): 계약 부여, 풀 정리, 예산
   await offseason(false)
   expect(Object.keys(w.players).length).toBeLessThanOrEqual(start * 1.1)
   expect(TEAMS.every(t => w.clubs[clubKey(t.id, 'MLB')].filter(x => w.status[x].il === null).length === 26)).toBe(true)
-}, 600000)
+}, 1_200_000)

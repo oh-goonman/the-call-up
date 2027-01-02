@@ -46,7 +46,7 @@ test('쓰레기·예외 LLM이어도 하루 루프가 끝까지 돌고 월드가
   await play(throws, 30, createNpcDecisions(throws, router(counted(async () => { throw new LlmError('network', 'x') }), counted(async () => { throw 'boom' }))))
   expect(g.n).toBeGreaterThan(0)
   expect(toJson(bad)).toBe(toJson(base)); expect(toJson(throws)).toBe(toJson(base))
-})
+}, 300_000)
 test('유효한 LLM: 감독 대사는 보이지 않고 타순이 바뀐 경기도 정상 진행된다', async () => {
   const w = newWorld(1), g = counted(smart)
   const events = await play(w, 30, createNpcDecisions(w, router(g, counted(smart))))

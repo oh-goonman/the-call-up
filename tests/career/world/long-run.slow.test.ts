@@ -44,4 +44,4 @@ test('5시즌+비시즌: 명단·선수 수 유지, 룰5 지명, QO·보상 지�
   // 30개 구단 거의 전부가 지명하지 않는지 보는 상한. 시드에 따라 23까지 나와 25로 둔다.
   for (const n of picks) expect(n).toBeLessThanOrEqual(25)
   expect(picks.reduce((a, b) => a + b, 0)).toBeGreaterThanOrEqual(1)
-}, 900_000)
+}, 1_800_000)

@@ -147,11 +147,14 @@ test('changeStyle: 비시즌 전반에만, 축마다 한 번, 투수·타자 스
 test('승격: 가짜 front가 promote를 주면 레벨이 한 단계 오르고 클럽 인원이 유지된다', async () => {
   const w = strongMe(newWorld(2)); playedLog(w, 90)
   const d = fake({ front: async () => ({ move: 'promote', line: '승격!' }) })
+  // 투수는 같은 날 부상 빈자리를 아래에서 맞바꾸지 않고 채울 수 있어, 승격이 인원을 지키는지는 야수로 본다
+  const bats = (l: 'A' | 'A+') => w.clubs[clubKey(w.me.teamId, l)].filter(id => w.players[id].position !== 'P').length
+  const before = [bats('A'), bats('A+')]
   const events: CareerEvent[] = []
   for (let i = 0; i < 14; i++) events.push(...(await stepDay(w, REST, d)).events)
   expect(events.some(e => e.kind === 'promotion')).toBe(true)
   expect(w.me.level).toBe('A+')
-  for (const l of ['A', 'A+'] as const) expect(w.clubs[clubKey(w.me.teamId, l)]).toHaveLength(clubSize(l))
+  expect([bats('A'), bats('A+')]).toEqual(before)
   expect(w.clubs[clubKey(w.me.teamId, 'A+')]).toContain(w.me.playerId); expect(w.clubs[clubKey(w.me.teamId, 'A')]).not.toContain(w.me.playerId)
 })
 test('포지션 제안: 가짜 positionAdvice가 pick을 주면 pendingOffer가 생기고 수락·거절이 처리된다', async () => {
