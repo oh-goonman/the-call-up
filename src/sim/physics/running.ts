@@ -25,7 +25,7 @@ export const RUN = {
   gbRetrieve: 235, lineRetrieve: 380, gbSlow: 0.8,    // 내야를 뚫은 땅볼이 외야수에게 가는 거리와 평균 속도 배수
   pick: 0.3, release: 0.5,        // 공을 집어 드는 시간, 던지기 준비 시간(수비력 50 기준, 점당 줄어듦)
   far: 220, farFactor: 0.9,        // 이 거리보다 먼 송구는 속도가 줄어든다
-  bat2: -0.5, bat3: 0.6, sBat: 1,// 타자가 2루·3루를 시도하는 여유 기준(초)과 흐릿함
+  bat2: 0.7, bat3: 1.7, sBat: 1, // 타자가 2루·3루를 시도하는 여유 기준(초)과 흐릿함
   attempt: 0.3, sAtt: 0.08, sSafe: 0.05,   // 주자가 더 가려고 하는 여유 기준, 시도 흐릿함, 안전 흐릿함
   hitAttempt: 0.1, sHitAtt: 0.25, sHitSafe: 0.12,   // 안타 때 추가 진루: 시도 기준, 주자 판단의 흐릿함(여유를 잘못 읽는 폭), 송구·태그의 흐릿함
   scaleX: 1.07, scaleT: 1.13,      // 리그 평균 2루타·3루타 비율을 맞추는 마지막 보정(시즌 측정)
@@ -135,7 +135,7 @@ export const GROUND = {
   batter: 4.5,                     // 병살 경쟁에서 타자의 1루 도달 시간(초, 주력 50 기준)
   sForce: 0.25, sDp: 0.3,          // 2루 강제 여유·1루 여유의 흐릿함(초)
   advA: 0.0, advS: 0.5,            // 땅볼 아웃 때 주자 진루: 여유 기준과 흐릿함(초)
-  dpMean: 0.6, advMean: 0.5,       // 지금(옛 엔진) 평균 확률. 칸 정규화가 맞춘다
+  dpMean: 0.55, advMean: 0.5,      // 병살·진루 평균 확률. 칸 정규화가 맞춘다(병살은 팀 경기당 약 0.9개가 되게)
   cap: 0.97,
 }
 const armSpeed = (m: Man) => (FIELD.armBase + FIELD.armPer * (m.arm - 50)) * FT_PER_MPH

@@ -27,8 +27,8 @@ export const ALIGN: Record<Exclude<FieldPosition, 'C'>, { sa: number; d: number 
 }
 /** 보정 상수 */
 export const FIELD = {
-  v0: 22, vPer: 0.04,              // 야수 속도 ft/s (주력 50 기준, 점당)
-  react: 0.5, reactPer: 0.003, reactMax: 0.65,   // 출발이 늦는 시간(초, 수비력 50 기준, 점당 줄어듦)
+  v0: 23.6, vPer: 0.04,            // 야수 속도 ft/s (주력 50 기준, 점당)
+  react: 0.75, reactPer: 0.003, reactMax: 0.9,   // 출발이 늦는 시간(초, 수비력 50 기준, 점당 줄어듦)
   reach: 4,                          // 몸을 던지거나 뛰어올라 더 닿는 거리(피트)
   sigma: 6,                          // 도달 여유의 흐릿함(피트)
   gbSlow: 0.75,                      // 땅볼의 평균 속도 / 타구 속도
@@ -38,12 +38,12 @@ export const FIELD = {
   turn: 0.4, turnRun: 15,            // 달려온 반대쪽으로 던질 때 더 걸리는 시간(초)과, 그 값이 다 걸리는 이동 거리(피트)
   handsPer: 0.006, handsMin: 0.6, handsMax: 1.4,   // 위 두 시간은 수비력 50에서 점당 줄어든다
   armBase: 70, armPer: 0.4,          // 송구 속도 mph(어깨 50 기준, 점당)
-  runner: 4.0, runnerPer: 0.012,    // 타자의 1루 도달 시간(초, 주력 50 기준, 점당 줄어듦)
+  runner: 4.35, runnerPer: 0.016,   // 타자의 1루 도달 시간(초, 주력 50 기준, 점당 줄어듦)
   runnerSigma: 0.3,                  // 송구 경쟁의 흐릿함(초)
   overHead: 14,                      // 내야를 넘는 타구가 이 높이(피트) 위로 지나면 못 잡는다
   wallFactor: 0.35,                  // 담장에 맞는 타구를 잡을 확률 배수
   back: 2, fwd: 0.6,               // 공중 타구에서 뒤로(홈에서 멀어지는 쪽) 달리면 느리고(거리 배수) 앞으로 달리면 빠르다
-  gbReact: 0.5, gbSigma: 6,          // 땅볼 전용: 반응 시간과 흐릿함
+  gbReact: 0.37, gbSigma: 6,         // 땅볼 전용: 반응 시간과 흐릿함
   hitScale: 1.02,                    // 리그 평균 BABIP를 옛 엔진에 맞추는 마지막 보정(시즌 측정)
   floor: 0.01, cap: 0.985,
 }

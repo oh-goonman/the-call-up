@@ -57,7 +57,7 @@ test('대회가 끝나면 대표 선수의 피로와 등판 간격이 남지 않
   const w = start()
   const ids = Object.values(w.intl!.rosters).flat().filter(id => !w.intl!.temps.includes(id))
   finish(w)
-  expect(ids.some(id => w.status[id].fatigue > 0)).toBe(true)
+  Object.assign(w.status[ids[0]], { fatigue: 30, availableFromDay: w.dayIndex + 3 })   // 결승 대진에 따라 실제 선수의 피로가 다 풀릴 수 있어 직접 남긴다
   endTournament(w)
   expect(ids.filter(id => w.status[id].fatigue > 0 || w.status[id].availableFromDay > w.dayIndex)).toEqual([])
 })
