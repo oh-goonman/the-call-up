@@ -379,7 +379,7 @@ function replayPane(ctx: Ctx, rows: ScoutRow[], role: 'bat' | 'pit'): HTMLElemen
     h('div', { className: 'an-card' }, h('div', { className: 'field' }, h('span', {}, '경기'), dropdown('경기', games.slice(0, 60).map(g => ({ value: g.id, label: g.label })), game, v => { game = v; detail = ''; ctx.refresh() }))),
     h('div', { className: 'an-result' }, table(['회', '아웃', role === 'bat' ? '상대 투수' : '상대 타자', '투구', '결과', '타구'], list.map((r, i) => [`${r.inn}회`, r.outs, ctx.world!.players[r.who]?.name ?? r.who,
       h('div', {}, ...r.p.flatMap(p => { const c = challengeText(p); return [h('div', {}, pitchText(p)), ...(c ? [h('div', { className: 'note' }, c)] : [])] })), playText(r, sideOf(r)) + (r.rbi ? ` · ${r.rbi}타점` : ''), exitOf(r, i) ?? '-'])),
-    h('p', { className: 'note' }, `상대 ${teamLabel(list[0].opp)}. ` + (list.some(r => r.bl) ? '타구 속도·각도·비거리는 경기에서 실제로 뽑힌 값입니다. 값이 없는 타석은 비거리를 적지 않습니다.' : '타구 속도·각도는 타구의 종류와 질로 환산한 표시용 값이며 경기 계산에는 쓰이지 않습니다.'))),
+    h('p', { className: 'note' }, `상대 ${teamLabel(list[0].opp)}. 투구의 괄호는 포수 시점의 도착점(가운데에서 좌우 cm·땅에서 높이 cm), ms는 스윙 타이밍 오차입니다. ` + (list.some(r => r.bl) ? '타구 속도·각도·비거리는 경기에서 실제로 뽑힌 값입니다. 값이 없는 타석은 비거리를 적지 않습니다.' : '타구 속도·각도는 타구의 종류와 질로 환산한 표시용 값이며 경기 계산에는 쓰이지 않습니다.'))),
     ...(air.length ? [h('div', { className: 'an-card' }, h('div', { className: 'field' }, h('span', {}, '타구 상세'),
       dropdown('타구 상세', air.map(r => ({ value: String(list.indexOf(r)), label: `${r.inn}회 ${playText(r, sideOf(r))} · ${speed(r.bl![0], 0)} · ${dist(r.bl![3])}` })), detail, v => { detail = v; ctx.refresh() }))),
       ballDetail(list[Number(detail)], sideOf(list[Number(detail)]))] : []),

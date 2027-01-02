@@ -103,5 +103,5 @@ test('챌린지 문구와 예전 기록의 투구 문구', () => {
   expect(challengeText([0, 12, 950, 0, 0, 5, 60, 999, 3, 8])).toBe('포수 챌린지 실패: 볼 유지 (존 밖 0.8cm)')
   expect(challengeText([0, 12, 950, 0, 0])).toBeNull()
   expect(pitchText([0, 12, 950, 0, 0])).toContain('13번 · 볼')
-  expect(pitchText([0, 12, 950, 2, 0, -12, 78, 9, 0, -30])).toContain('존 안(왼쪽 12cm, 높이 78cm) · 타이밍 9ms 늦음')
+  expect(pitchText([0, 12, 950, 2, 0, -12, 78, 9, 0, -30])).toContain('존 안(좌 12·높이 78) · 9ms 늦음')
 })

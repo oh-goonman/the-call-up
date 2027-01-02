@@ -131,8 +131,8 @@ export function pitchText(p: number[]): string {
   const base = `${PITCH_INFO[PITCH_TYPES[p[0]]].nameKo} ${speed(p[2] / 10)} · ${p[1] === 25 ? '격자 밖' : `${p[1] + 1}번`} · ${kind}`
   if (p.length <= 5) return base
   const [, , , , , x, z, late, , d] = p
-  const where = `${d > 0 ? `존 밖 ${(d / 10).toFixed(1)}cm` : '존 안'}(${x === 0 ? '가운데' : `${x < 0 ? '왼쪽' : '오른쪽'} ${Math.abs(x)}cm`}, 높이 ${z}cm)`
-  const timing = late === 999 ? '' : ` · 타이밍 ${late === 0 ? '정확' : `${Math.abs(late)}ms ${late > 0 ? '늦음' : '빠름'}`}`
+  const where = `${d > 0 ? `존 밖 ${(d / 10).toFixed(1)}cm` : '존 안'}(${x === 0 ? '중앙' : `${x < 0 ? '좌' : '우'} ${Math.abs(x)}`}·높이 ${z})`
+  const timing = late === 999 ? '' : ` · ${late === 0 ? '타이밍 정확' : `${Math.abs(late)}ms ${late > 0 ? '늦음' : '빠름'}`}`
   return `${base} · ${where}${timing}`
 }
 
