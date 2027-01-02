@@ -1,6 +1,7 @@
 import { clamp, logit, sigmoid } from '../util'
 ﻿import type { Rng } from './rng'
 import { resolveContact, styleMods, type ContactLoc, type PaContext, type PaOutcome, type PaResult } from './pa'
+import type { ChallengeRec } from './physics/challenge'
 import { RATING_BETA } from './league'
 import { NEUTRAL } from './env'
 import type { BattedBallType, Quality } from './types'
@@ -101,7 +102,7 @@ function contactLoc(cell: number, ty: { gb: number; fb: number }, left: boolean)
 }
 
 type PitchKind = 'B' | 'C' | 'S' | 'F' | 'X' | 'H'   // 볼, 루킹 스트라이크, 헛스윙, 파울, 인플레이, 몸에 맞는 공
-export type PitchRec = { b: number; s: number; target: number; cell: number; mph: number; type: PitchType; kind: PitchKind; res?: PaOutcome }
+export type PitchRec = { b: number; s: number; target: number; cell: number; mph: number; type: PitchType; kind: PitchKind; res?: PaOutcome; abs?: ChallengeRec }
 type PitchPa = PaResult & { balls: number; strikes: number; bunt?: true }
 /** 타석 도중에 일어나는 일(도루, 견제, 폭투 등)을 경기 쪽이 처리하는 자리. 'stop'이면 타석을 멈춘다(3아웃이나 끝내기) */
 export type PitchHooks = {

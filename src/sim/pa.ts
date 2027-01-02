@@ -15,6 +15,7 @@ import { batterLegs } from './body'
 import { fenceAt } from '../data/parks-geometry'
 import { canHomer, carryShift, DEFAULT_PARK, driftOf, flightIn, homerOf, landingDist } from './physics/park'
 import type { ParkGeometry } from '../data/parks-geometry'
+import type { AbsContext } from './physics/challenge'
 
 export type { Quality }
 export type PaOutcome = 'K' | 'BB' | 'HBP' | '1B' | '2B' | '3B' | 'HR' | 'OUT'
@@ -26,6 +27,7 @@ export type PaContext = {
   fielders?: Partial<Record<FieldPosition, number>>   // 지금 수비 위치별 야수의 수비력. 없으면 defenseFielding(팀 평균)을 쓴다
   fielderStats?: Partial<Record<FieldPosition, { speed: number; arm: number; reach?: number; up?: number; lag?: number }>>   // 야수의 주력·어깨와 체형(물리 엔진의 수비 판정). 없으면 50·평균
   park?: ParkGeometry // 물리 엔진의 홈 구장 윤곽. 없으면 표준형
+  abs?: AbsContext   // ABS 챌린지가 있는 경기의 상황(새 투타 엔진만 쓴다). 없으면 챌린지 없음
   freshP?: number; freshB?: number   // 메이저 새 얼굴 정도(0~1): 투수·타자. 없으면 0
 }
 export type PaResult = { outcome: PaOutcome; bbType: BattedBallType | null; quality: Quality | null; pitches: number; zone?: Zone; dir?: Dir; ball?: Ball; foul?: true }   // foul: 옆바람에 밀려 파울 라인 밖에 떨어진 타구(투구 단위 엔진은 파울로 처리하고 타석을 잇는다)

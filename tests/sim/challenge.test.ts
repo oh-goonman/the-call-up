@@ -1,0 +1,62 @@
+import { challenge, extraInning, newChallenges, type AbsContext, type ChallengeRec } from '../../src/sim/physics/challenge'
+import { resolvePaPhysics } from '../../src/sim/physics/plate'
+import { createRng } from '../../src/sim/rng'
+import type { PitchRec } from '../../src/sim/pitch'
+import { indoor, makeSide } from '../support/sim'
+
+const at = (left = 2): AbsContext => ({ batting: { left }, fielding: { left }, inning: 5, diff: 0, runners: 0, scoring: false })
+const even = { eye: 50, catcher: 50 }
+
+test('MLB와 AAA에만 있고, 다 쓴 팀만 연장 이닝에 한 번 받는다', () => {
+  expect(newChallenges('mlb')).toEqual({ left: 2 })
+  expect(newChallenges('aaa')).toEqual({ left: 2 })
+  expect(newChallenges('aa')).toBeNull()
+  const spent = { left: 0 }, kept = { left: 2 }
+  extraInning(spent); extraInning(kept)
+  expect([spent.left, kept.left]).toEqual([1, 2])
+})
+
+test('성공하면 횟수가 남고 실패하면 줄며, 다 쓰면 청하지 못한다', () => {
+  const rng = createRng(1), a = at()
+  for (let i = 0; i < 50; i++) expect(challenge(a, 'C', 8, 1, 1, even, rng)?.success ?? true).toBe(true)
+  expect(a.batting.left).toBe(2)
+  const b = at(1)
+  let lost: ChallengeRec | null = null
+  for (let i = 0; i < 2000 && !lost; i++) lost = challenge(b, 'C', -0.5, 3, 2, even, rng)
+  expect(lost).toMatchObject({ by: 'batter', success: false })
+  expect(b.batting.left).toBe(0)
+  expect(challenge(b, 'C', 8, 1, 1, even, rng)).toBeNull()
+})
+
+test('선구가 좋은 타자와 수비가 좋은 포수가 더 자주 맞힌다', () => {
+  const rate = (call: 'B' | 'C', v: number) => {
+    const rng = createRng(2)
+    let n = 0, ok = 0
+    for (let i = 0; i < 40000; i++) {
+      const r = challenge(at(), call, (rng.next() - 0.5) * 20, 1, 1, { eye: v, catcher: v }, rng)
+      if (r && r.by !== 'pitcher') { n++; if (r.success) ok++ }
+    }
+    return ok / n
+  }
+  expect(rate('C', 70)).toBeGreaterThan(rate('C', 30))
+  expect(rate('B', 70)).toBeGreaterThan(rate('B', 30))
+})
+
+test('타석에서 뒤집힌 판정이 볼카운트와 결과에 든다. 챌린지가 없는 타석은 난수를 더 쓰지 않는다', () => {
+  const side = makeSide(createRng(1), 't')
+  const ctx = { batter: side.lineup[0].player, pitcher: side.startingPitcher, defenseFielding: 50, weather: indoor, clutch: false, timesFaced: 1, guessTarget: null, postseason: false }
+  let ended = 0
+  for (let seed = 0; seed < 3000; seed++) {
+    const log: PitchRec[] = [], res = resolvePaPhysics({ ...ctx, abs: at() }, createRng(seed), log)
+    if ('stopped' in res) throw new Error('훅이 없으면 타석은 끝까지 간다')
+    const balls = log.filter(p => p.kind === 'B').length
+    expect(res.balls).toBe(balls)
+    if (res.outcome === 'K') expect(res.strikes).toBe(3)
+    const last = log[log.length - 1]
+    if (last.abs?.success && (res.outcome === 'K' || res.outcome === 'BB')) ended++
+  }
+  expect(ended).toBeGreaterThan(0)   // 챌린지로 삼진·볼넷이 되는 타석이 있다
+  const a: PitchRec[] = [], b: PitchRec[] = []
+  resolvePaPhysics(ctx, createRng(7), a); resolvePaPhysics({ ...ctx, abs: at(0) }, createRng(7), b)
+  expect(b).toEqual(a)
+})

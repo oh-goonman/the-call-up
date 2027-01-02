@@ -10,6 +10,7 @@ import { nationsTask, runNations, type NationsTask } from './nations'
 import { ovrTask, runOvr, type OvrTask } from './ovr'
 import { runPitches } from './pitches'
 import { runSwing } from './swing'
+import { runAbs } from './abs'
 import { intlRostersTask, runIntlRosters, type IntlRostersTask } from './intl-rosters'
 import { profileTask, runProfile, type ProfileTask } from './profile'
 import { ratingsTask, runRatings, type RatingsTask } from './ratings'
@@ -67,6 +68,7 @@ const EXPERIMENTS: Record<string, { desc: string; run(o: Opts, pool: Pool): Prom
   nations: { desc: '국적 분포(시즌·비시즌을 여러 해 진행하며 메이저 26인 국적 비율). --years 6 --seeds 6', run: runNations },
   'intl-rosters': { desc: '국가대표 명단 출신(메이저·마이너·자국 리그·다른 나라 리그)을 실제 명단과 견준다. --seeds 6', run: runIntlRosters },
   swing: { desc: '새 타격 물리(위치별 스윙·헛스윙, 타구, 능력치 짝 비교, 속도). --pa 100000', run: runSwing },
+  abs: { desc: 'ABS 챌린지(경기당 횟수, 역할·눈썰미별 성공률, 다 쓰는 비율). --games 3000', run: runAbs },
   pitches: { desc: '새 투구·판정 물리(구종별 궤적, 심판, 프레이밍, 키). --pitches 200000 --seed 1', run: runPitches },
   bench: { desc: '엔진 속도(주 스레드, 경기당 ms와 결과 검사합). --games 500 --leagues 4 --reps 3. 프로파일은 node --cpu-prof scripts/lab.mjs bench', run: runBench },
   careers: { desc: '선수 경력 진단: 개막 메이저 선수의 다음 해 소속(나이·서비스별), 한 해 서비스, 데뷔 정착, 6년 이상의 출신. --years 8 --seeds 6', run: runCareers },

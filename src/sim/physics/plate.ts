@@ -17,6 +17,7 @@ import { aimOf, callStrike, cellOf, UMPIRE, zoneDistance, zoneOf, zoneShift } fr
 import { anchorLate, hit, prepareHitter, see, swingChance, SWING } from './swing'
 import { batCause, pitchCause } from './style-causes'
 import { play } from './play'
+import { challenge, type ChallengeRec } from './challenge'
 
 /** 리그 평균 투수(키 188, 능력치 50, 숙련도 70)의 같은 폼·같은 손 공: 타자가 그 구종을 알아봤을 때 떠올리는 궤적 */
 const LEAGUE_MEMO = new Map<string, Record<PitchType, { bx: number; bz: number; t: number }>>()
@@ -99,8 +100,9 @@ export function resolvePaPhysics(ctx: PaContext, rng: Rng, log?: PitchRec[], hoo
     let count = 1
     if (b === 3 && s < 2) count = 0.55; else if (b === 0 && s === 0) count = 0.8 * hitter.cause.first; if (s === 2) count *= 1.25; if (hooks?.hitAndRun) count *= 1.2
     let kind: PitchRec['kind'], contact: Seen['contact'] = null, foul = false, swung = false
+    let reviewed: ChallengeRec | null = null
     const record = (res?: PaResult['outcome']) => {
-      log?.push({ b, s, target, cell, mph: th.mph, type, kind, ...(res && { res }) })
+      log?.push({ b, s, target, cell, mph: th.mph, type, kind, ...(res && { res }), ...(reviewed && { abs: reviewed }) })
       watch?.({ th, zoneD: d, swung, contact, foul })
     }
     if (hooks?.bunt && rng.next() < P.buntSwing[cls]) {
@@ -124,6 +126,10 @@ export function resolvePaPhysics(ctx: PaContext, rng: Rng, log?: PitchRec[], hoo
       }
     } else if ((left ? th.x : -th.x) > 62 && th.z > 20 && th.z < 190 && rng.next() < 0.5) kind = 'H'   // 타자 몸 쪽으로 크게 빠진 공(절반은 피한다)
     else kind = callStrike(d, zoneShift(b, s, prep.command, catcher, 0), level, rng) ? 'C' : 'B'
+    if (ctx.abs && (kind === 'C' || kind === 'B')) {   // 챌린지는 볼카운트가 넘어가기 전에
+      reviewed = challenge(ctx.abs, kind, d, b, s, { eye: batter.bat.eye + batterDelta, catcher }, rng)
+      if (reviewed?.success) kind = kind === 'C' ? 'B' : 'C'
+    }
     record()
     if (hooks?.after?.(cell, kind) === 'stop') return { stopped: true, pitches: n }
 
