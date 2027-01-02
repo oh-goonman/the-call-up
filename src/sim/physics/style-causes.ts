@@ -10,11 +10,11 @@ import type { Player } from '../types'
  * first 초구 스윙 배수, pull 당겨치는 각의 가감(도, −면 밀어친다), twoBat·twoPlace 2스트라이크에서의 배트 속도 가감과 위치 오차 배수
  */
 export type BatCause = { bat: number; see: number; timing: number; place: number; widen: number; pull: number; first: number; twoBat: number; twoPlace: number }
-/** zone 존을 노리는 몫 가감, mph 구속 가감, heart 존을 노릴 때 한가운데를 노리는 몫 가감, low 목표를 낮추는 높이(cm), hide 타자가 구종을 알아보는 몫에서 빼는 값, break 회전 움직임 배수, tempo 타자의 타이밍 오차 배수 */
-export type PitchCause = { zone: number; mph: number; heart: number; low: number; hide: number; break: number; tempo: number }
+/** zone 존을 노리는 몫 가감, mph 구속 가감, heart 존을 노릴 때 한가운데를 노리는 몫 가감, low 목표를 낮추는 높이(cm), sink 땅볼 구종(투심·커브·스플리터·포크)을 던지는 비중 배수, hide 타자가 구종을 알아보는 몫에서 빼는 값, break 회전 움직임 배수, tempo 타자의 타이밍 오차 배수 */
+export type PitchCause = { zone: number; mph: number; heart: number; low: number; sink: number; hide: number; break: number; tempo: number }
 
 const BAT: BatCause = { bat: 0, see: 1, timing: 1, place: 1, widen: 0, pull: 0, first: 1, twoBat: 0, twoPlace: 1 }
-const PITCH: PitchCause = { zone: 0, mph: 0, heart: 0, low: 0, hide: 0, break: 1, tempo: 1 }
+const PITCH: PitchCause = { zone: 0, mph: 0, heart: 0, low: 0, sink: 1, hide: 0, break: 1, tempo: 1 }
 export const STYLE_NONE = { bat: BAT, pitch: PITCH }
 
 export const BAT_CAUSES: Record<string, Partial<BatCause>> = {
@@ -47,6 +47,7 @@ export const CLUTCH_BAT: Record<string, Partial<BatCause>> = {
 }
 export const CLUTCH_PITCH: Record<string, Partial<PitchCause>> = {
   strikeout: { zone: 0.05, heart: 0.25, mph: 0.3 },   // 정면승부: 존 한가운데로 힘 있게
+  doublePlay: { low: 5, zone: 0.04, sink: 2.5 },       // 병살유도: 낮게, 땅볼 구종으로(병살 확률은 game.ts가 맡는다)
 }
 /** 노림수: 노린 유형의 투수면 타이밍이 맞고 아니면 어긋난다 */
 const GUESS = { hit: 0.85, miss: 1.08 }
@@ -65,7 +66,7 @@ export function pitchCause(pitcher: Pick<Player, 'pitchStyles'>, clutch = false)
   const s = pitcher.pitchStyles, out = { ...PITCH }
   for (const c of [s && PITCH_CAUSES[s.s1], s && PITCH_CAUSES[s.s2], s && clutch ? CLUTCH_PITCH[s.s3] : undefined]) {
     if (!c) continue
-    out.zone += c.zone ?? 0; out.mph += c.mph ?? 0; out.heart += c.heart ?? 0; out.low += c.low ?? 0; out.hide += c.hide ?? 0; out.break *= c.break ?? 1; out.tempo *= c.tempo ?? 1
+    out.zone += c.zone ?? 0; out.mph += c.mph ?? 0; out.heart += c.heart ?? 0; out.low += c.low ?? 0; out.sink *= c.sink ?? 1; out.hide += c.hide ?? 0; out.break *= c.break ?? 1; out.tempo *= c.tempo ?? 1
   }
   return out
 }

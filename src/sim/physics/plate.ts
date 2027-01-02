@@ -31,6 +31,8 @@ function leagueBall(slot: ArmSlot, throws: 'L' | 'R') {
   }
   return m
 }
+/** 땅볼을 끌어내는 구종 */
+const SINKERS = new Set<PitchType>(['two', 'curve', 'splitter', 'fork'])
 const flightTime = (p: PitcherThrow, mph: number): number => { const v = mph * 0.44704, a = 0.0061 * v * v; return (v - Math.sqrt(v * v - 2 * a * (p.y - PLATE_Y))) / a }
 
 const menOf = (ctx: PaContext): Men => {
@@ -62,7 +64,7 @@ export function resolvePaPhysics(ctx: PaContext, rng: Rng, log?: PitchRec[], hoo
   const arsenal = pitcher.pitchStyles?.s5 === 'arsenal'
   const raw = kinds.map(t => Math.min(1.15, rep[t]! / 70) * (t === 'four' ? P.fourBonus : 1)), fam = { fastball: 0, breaking: 0, offspeed: 0 }, top = { fastball: 0, breaking: 0, offspeed: 0 }
   kinds.forEach((t, i) => { const f = PITCH_INFO[t].family; fam[f] += raw[i]; top[f] = Math.max(top[f], Math.min(1.15, rep[t]! / 70)) })
-  const useByCol = [0, 1, 2].map(col => kinds.map((t, i) => { const f = PITCH_INFO[t].family; const w = P.use[f][col] * (f === 'fastball' ? 1 : sameHand ? P.sameHand[f] : P.oppHand[f]) * top[f] * raw[i] / fam[f]; return arsenal ? Math.sqrt(w) : w }))
+  const useByCol = [0, 1, 2].map(col => kinds.map((t, i) => { const f = PITCH_INFO[t].family; const w = P.use[f][col] * (f === 'fastball' ? 1 : sameHand ? P.sameHand[f] : P.oppHand[f]) * top[f] * raw[i] / fam[f]; return (arsenal ? Math.sqrt(w) : w) * (SINKERS.has(t) ? cause.sink : 1) }))
   // 타자가 구종을 모를 때 떠올리는 공: 이 투수의 평균(보통 카운트 비중)
   const usual = { bx: 0, bz: 0, t: 0 }, total = useByCol[0].reduce((a, x) => a + x, 0)
   kinds.forEach((t, i) => { const k = prep.types[t]!, w = useByCol[0][i] / total; usual.bx += w * k.bx; usual.bz += w * k.bz; usual.t += w * flightTime(prep, k.mph) })

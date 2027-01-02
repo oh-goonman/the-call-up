@@ -122,8 +122,10 @@ export async function runSwing(o: Opts): Promise<void> {
   styled.push(['승부처·밀어치기', { ...plain, bat: p => ({ ...plainBat(p), batStyles: { ...plainBat(p).batStyles, s3: 'oppo' } }), ctx: { clutch: true } }])
   styled.push(['승부처·침착형', { ...plain, bat: p => ({ ...plainBat(p), batStyles: { ...plainBat(p).batStyles, s3: 'calm' } }), ctx: { clutch: true } }])
   styled.push(['승부처·정면승부', { ...plain, pit: p => ({ ...plainPit(p), pitchStyles: { ...plainPit(p).pitchStyles!, s3: 'strikeout' } }), ctx: { clutch: true } }])
-  // 병살유도 후보(아직 엔진에는 없다)
-  for (const [key, name, c] of [['try1', '병살유도 안 A(낮게)', { low: 8, zone: 0.04 }], ['try2', '병살유도 안 B(약하게)', { low: 5, zone: 0.02 }]] as const) {
+  styled.push(['승부처·병살유도', { ...plain, pit: p => ({ ...plainPit(p), pitchStyles: { ...plainPit(p).pitchStyles!, s3: 'doublePlay' } }), ctx: { clutch: true } }])
+  // 심리전: 옛 효과(타자 능력치 −4)를 견줄 기준과 후보(아직 엔진에는 없다)
+  styled.push(['지금 효과(타자 −4)', { ...plain, bat: p => { const q = plainBat(p); return { ...q, bat: { ...q.bat, contact: q.bat.contact - 4, power: q.bat.power - 4, eye: q.bat.eye - 4 } } }, ctx: { clutch: true } }])
+  for (const [key, name, c] of [['try1', '심리전 안 A', { tempo: 1.12, hide: 0.06 }], ['try2', '심리전 안 B(약하게)', { tempo: 1.07, hide: 0.03 }]] as const) {
     CLUTCH_PITCH[key] = c
     styled.push([name, { ...plain, pit: p => ({ ...plainPit(p), pitchStyles: { ...plainPit(p).pitchStyles!, s3: key as never } }), ctx: { clutch: true } }])
   }
