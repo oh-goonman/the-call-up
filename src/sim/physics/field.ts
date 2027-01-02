@@ -32,8 +32,8 @@ export const FIELD = {
   reach: 4,                          // 몸을 던지거나 뛰어올라 더 닿는 거리(피트)
   sigma: 6,                          // 도달 여유의 흐릿함(피트)
   gbSlow: 0.75,                      // 땅볼의 평균 속도 / 타구 속도
-  throwBase: 0.8, throwPer: 0.003,  // 글러브에서 손을 떠나는 시간(초, 수비력 50 기준, 점당 줄어듦)
-  throwMin: 0.6, throwMax: 1.0,
+  throwBase: 0.95, throwPer: 0.003, // 글러브에서 손을 떠나는 시간(초, 수비력 50 기준, 점당 줄어듦)
+  throwMin: 0.75, throwMax: 1.15,
   dive: 0.5,                         // 몸을 끝까지 던져 잡았을 때 더 걸리는 시간(초)
   turn: 0.4, turnRun: 15,            // 달려온 반대쪽으로 던질 때 더 걸리는 시간(초)과, 그 값이 다 걸리는 이동 거리(피트)
   handsPer: 0.006, handsMin: 0.6, handsMax: 1.4,   // 위 두 시간은 수비력 50에서 점당 줄어든다
@@ -43,8 +43,8 @@ export const FIELD = {
   overHead: 14,                      // 내야를 넘는 타구가 이 높이(피트) 위로 지나면 못 잡는다
   wallFactor: 0.35,                  // 담장에 맞는 타구를 잡을 확률 배수
   back: 2, fwd: 0.6,               // 공중 타구에서 뒤로(홈에서 멀어지는 쪽) 달리면 느리고(거리 배수) 앞으로 달리면 빠르다
-  gbReact: 0.37, gbSigma: 6,         // 땅볼 전용: 반응 시간과 흐릿함
-  hitScale: 1.02,                    // 리그 평균 BABIP를 옛 엔진에 맞추는 마지막 보정(시즌 측정)
+  gbReact: 0.33, gbSigma: 6,         // 땅볼 전용: 반응 시간과 흐릿함
+  hitScale: 1.03,                    // 리그 평균 BABIP를 옛 엔진에 맞추는 마지막 보정(시즌 측정)
   floor: 0.01, cap: 0.985,
 }
 
