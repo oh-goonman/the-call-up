@@ -10,7 +10,7 @@ import { num, table, type Opts } from './stats'
 const BASES: Record<string, number> = { BB: 1, HBP: 1, '1B': 1, '2B': 2, '3B': 3, HR: 4 }
 
 type Edit = { bat?: (p: Player) => Player; field?: number }
-function run(games: number, e: Edit = {}) {
+export function run(games: number, e: Edit = {}) {
   const rng0 = createRng(1), rng = createRng(11)
   const sides = Array.from({ length: 8 }, (_, i) => makeSide(rng0, `t${i}`, { mean: 50 }))
   const used: ChallengeRec[] = []

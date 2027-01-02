@@ -3,17 +3,19 @@
  * 팀마다 2번, 성공하면 유지한다. 다 쓴 팀은 연장 이닝마다 1번을 받는다. MLB(포스트시즌 포함)·AAA에만 있다.
  * 볼 판정은 포수나 투수가, 스트라이크 판정은 타자가 제 눈썰미로 보고 스스로 청한다(내 선수 포함).
  * 판정은 실제 도착점이 존에 걸쳤는지만 본다: 프레이밍·볼카운트·심판 성향은 들지 않는다.
+ * 청할지는 제 눈이 본 위치와 '심판은 대개 맞다'는 것을 함께 따져, 판정이 틀렸을 확률이 문턱을 넘는지로 정한다.
  */
 import type { Level } from '../../data/teams'
 import { clamp } from '../../util'
 import { normal, type Rng } from '../rng'
+import { strikeChance, UMPIRE } from './strike-zone'
 
 export const ABS = {
   perTeam: 2, levels: ['MLB', 'AAA'] as readonly Level[],
   // 눈썰미: 걸친 정도를 잘못 읽는 표준편차(cm). 타자는 선구, 포수는 수비력이 50 오를 때마다 절반. 투수는 크고 고정
-  batter: 3.2, catcher: 2.6, pitcher: 6,
-  // 청하는 문턱: 뒤집힐 것 같은 정도가 이보다 커야 청한다
-  need: 0.8, pitcherNeed: 0.1, bigCount: 0.15, scoring: 0.1, lastOne: 0.1, early: 0.05, late: 0.15, blowout: 0.15,
+  batter: 4.5, catcher: 3.8, pitcher: 7,
+  // 청하는 문턱: 판정이 틀렸을 확률이 이보다 커야 청한다
+  need: 0.43, pitcherNeed: 0.1, bigCount: 0.1, scoring: 0.05, lastOne: 0.1, early: 0.05, late: 0.1, blowout: 0.1,
 }
 
 export type TeamChallenges = { left: number }
@@ -33,8 +35,20 @@ export function extraInning(team: TeamChallenges): void { if (team.left === 0) t
 
 export const eyeSd = (by: Challenger, rating: number): number => (by === 'pitcher' ? ABS.pitcher : ABS[by] * 2 ** ((50 - rating) / 50))
 
-// 표준정규 누적확률을 대신하는 로지스틱 근사(청할지 정하는 데만 쓴다)
-const confidence = (favor: number, sd: number): number => 1 / (1 + Math.exp((-1.7 * favor) / sd))
+// 판정이 틀린 쪽을 +로 둔 실제 위치 d(cm)에서, 그래도 그렇게 판정했을 확률(보통 심판)
+const STEP = 1, WRONG = Array.from({ length: 14 }, (_, i) => (i + 0.5) * STEP)
+const MISCALL = WRONG.map(d => strikeChance(d, 0, UMPIRE.sd.mlb))
+/**
+ * 눈이 seen(판정이 틀렸다는 쪽이 +, cm)으로 보았을 때 판정이 틀렸을 확률. 눈의 오차 sd와, 심판이 틀리는 일은 경계에서
+ * 멀수록 드물다는 것을 함께 따진다(공의 위치는 경계 근처에서 고르게 온다고 본다)
+ */
+export function wrongChance(seen: number, sd: number): number {
+  const s = Math.min(seen, 12)
+  let wrong = 0
+  for (let i = 0; i < WRONG.length; i++) wrong += Math.exp(-(((s - WRONG[i]) / sd) ** 2) / 2) * MISCALL[i]
+  const all = strikeChance(s, 0, Math.hypot(UMPIRE.sd.mlb, sd))   // 이 눈에 이 판정이 나올 전체 몫
+  return Math.min(1, (wrong * STEP) / (sd * Math.sqrt(2 * Math.PI)) / Math.max(all, 1e-12))
+}
 
 export function threshold(a: AbsContext, team: TeamChallenges, by: Challenger, balls: number, strikes: number): number {
   let t = ABS.need
@@ -45,7 +59,7 @@ export function threshold(a: AbsContext, team: TeamChallenges, by: Challenger, b
   if (a.inning >= 8) t -= ABS.late
   if (Math.abs(a.diff) >= 6) t += ABS.blowout
   if (by === 'pitcher') t += ABS.pitcherNeed
-  return clamp(t, 0.4, 0.97)
+  return clamp(t, 0.2, 0.9)
 }
 
 /**
@@ -58,7 +72,7 @@ export function challenge(a: AbsContext, call: 'B' | 'C', distance: number, ball
   for (const by of call === 'C' ? (['batter'] as const) : (['catcher', 'pitcher'] as const)) {
     const sd = eyeSd(by, by === 'batter' ? rating.eye : rating.catcher), seen = normal(rng, distance, sd)
     // 타자는 존 밖으로 보일수록, 배터리는 걸친 것으로 보일수록 뒤집힐 것 같다
-    if (confidence(call === 'C' ? seen : -seen, sd) <= threshold(a, team, by, balls, strikes)) continue
+    if (wrongChance(call === 'C' ? seen : -seen, sd) <= threshold(a, team, by, balls, strikes)) continue
     const success = call === 'C' ? distance > 0 : distance <= 0
     if (!success) team.left--
     const rec = { by, call, success, distance }

@@ -1,4 +1,4 @@
-import { challenge, extraInning, newChallenges, type AbsContext, type ChallengeRec } from '../../src/sim/physics/challenge'
+import { challenge, extraInning, newChallenges, wrongChance, type AbsContext, type ChallengeRec } from '../../src/sim/physics/challenge'
 import { resolvePaPhysics } from '../../src/sim/physics/plate'
 import { createRng } from '../../src/sim/rng'
 import type { PitchRec } from '../../src/sim/pitch'
@@ -26,6 +26,13 @@ test('성공하면 횟수가 남고 실패하면 줄며, 다 쓰면 청하지 �
   expect(lost).toMatchObject({ by: 'batter', success: false })
   expect(b.batting.left).toBe(0)
   expect(challenge(b, 'C', 8, 1, 1, even, rng)).toBeNull()
+})
+
+test('심판이 대개 맞다는 것을 따진다: 애매하게 보인 공은 청할 만하지 않고, 크게 벗어나 보일수록 확률이 오른다', () => {
+  expect(wrongChance(0, 4)).toBeLessThan(0.3)
+  expect(wrongChance(2, 4)).toBeLessThan(0.5)
+  expect(wrongChance(8, 4)).toBeGreaterThan(wrongChance(4, 4))
+  expect(wrongChance(4, 2)).toBeGreaterThan(wrongChance(4, 6))   // 눈이 정확할수록 본 것을 믿는다
 })
 
 test('선구가 좋은 타자와 수비가 좋은 포수가 더 자주 맞힌다', () => {
