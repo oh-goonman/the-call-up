@@ -45,11 +45,11 @@ export const BATTER_STYLES: Table<BatterStyles> = {
   },
   s2: {
     firstPitch: { nameKo: '초구공략', descKo: '초구부터 과감하게 휘두릅니다', originalKo: '볼넷↓ · 삼진↓ · 투구 수↓', pa: { bb: 0.9, k: 0.9, pitches: 0.9 } },
-    grind: { nameKo: '끈질김', descKo: '파울로 버티며 투수를 괴롭힙니다', originalKo: '투구 수↑ · 볼넷↑ · 삼진 조금↑', pa: { pitches: 1.15, k: 1.05, bb: 1.1 } },
+    grind: { nameKo: '끈질김', descKo: '파울로 버티며 투수를 괴롭힙니다', originalKo: '투구 수↑ · 볼넷 조금↑', pa: { pitches: 1.15, k: 1.05, bb: 1.1 } },
     speed: { nameKo: '작전수행', descKo: '벤치의 작전을 잘 해냅니다', originalKo: '작전 성공↑ · 병살↓ · 강한 타구 조금↓', pa: { tactic: 1.1, dp: 0.9, hard: 0.95 } },
     guess: { nameKo: '노림수', descKo: '원하는 공을 정해 두고 기다립니다', originalKo: '노린 유형의 투수에게 강한 타구↑↑ · 아니면 조금↓' },
     onBase: { nameKo: '출루지향', descKo: '큰 것보다 살아 나가는 데 집중합니다', originalKo: '출루↑ · 장타↓', pa: { bb: 1.1, hit: 1.01, hr: 0.9 } },
-    freeSwing: { nameKo: '적극 스윙', descKo: '존을 벗어난 공에도 과감하게 배트를 냅니다', originalKo: '볼넷↓↓ · 삼진↑ · 강한 타구↑', pa: { bb: 0.7, k: 1.15, hard: 1.1, hr: 1.08 } },
+    freeSwing: { nameKo: '적극 스윙', descKo: '존을 벗어난 공에도 과감하게 배트를 냅니다', originalKo: '볼넷↓↓ · 강한 타구↑ · 홈런↑', pa: { bb: 0.7, k: 1.15, hard: 1.1, hr: 1.08 } },
   },
   s3: {
     clutch: { nameKo: '해결사', descKo: '승부처에서 한 방을 노립니다', originalKo: '승부처: 홈런·강한 타구↑ · 삼진↑', clutch: { hr: 1.1, hard: 1.1, k: 1.1 } },
