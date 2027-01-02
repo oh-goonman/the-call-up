@@ -4,11 +4,12 @@
  * 볼 판정은 포수나 투수가, 스트라이크 판정은 타자가 제 눈썰미로 보고 스스로 청한다(내 선수 포함).
  * 판정은 실제 도착점이 존에 걸쳤는지만 본다: 프레이밍·볼카운트·심판 성향은 들지 않는다.
  */
+import type { Level } from '../../data/teams'
 import { clamp } from '../../util'
 import { normal, type Rng } from '../rng'
 
 export const ABS = {
-  perTeam: 2, levels: ['mlb', 'aaa'] as readonly string[],
+  perTeam: 2, levels: ['MLB', 'AAA'] as readonly Level[],
   // 눈썰미: 걸친 정도를 잘못 읽는 표준편차(cm). 타자는 선구, 포수는 수비력이 50 오를 때마다 절반. 투수는 크고 고정
   batter: 3.2, catcher: 2.6, pitcher: 6,
   // 청하는 문턱: 뒤집힐 것 같은 정도가 이보다 커야 청한다
@@ -19,14 +20,14 @@ export type TeamChallenges = { left: number }
 export type Challenger = 'batter' | 'catcher' | 'pitcher'
 /** distance는 공 테두리에서 존까지의 거리(0 이하면 걸친 공). 원래 판정은 success면 결과의 반대다 */
 export type ChallengeRec = { by: Challenger; call: 'B' | 'C'; success: boolean; distance: number }
-/** 타석 하나에 필요한 상황. diff는 공격 팀이 앞선 점수, runners는 주자 수 */
+/** 타석 하나에 필요한 상황. diff는 공격 팀이 앞선 점수 */
 export type AbsContext = {
   batting: TeamChallenges; fielding: TeamChallenges
-  inning: number; diff: number; runners: number; scoring: boolean
+  inning: number; diff: number; scoring: boolean
   used?: ChallengeRec[]
 }
 
-export const newChallenges = (level: string): TeamChallenges | null => (ABS.levels.includes(level) ? { left: ABS.perTeam } : null)
+export const newChallenges = (level: Level): TeamChallenges | null => (ABS.levels.includes(level) ? { left: ABS.perTeam } : null)
 /** 연장 이닝을 시작할 때마다 부른다 */
 export function extraInning(team: TeamChallenges): void { if (team.left === 0) team.left = 1 }
 

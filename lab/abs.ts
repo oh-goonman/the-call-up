@@ -16,7 +16,7 @@ function run(games: number, e: Edit = {}) {
   const used: ChallengeRec[] = []
   let teams = 0, out = 0, refills = 0, pas = 0
   for (let g = 0; g < games; g++) {
-    const pair = [sides[g % 8], sides[(g + 1 + (g % 7)) % 8]], abs = [newChallenges('mlb')!, newChallenges('mlb')!]
+    const pair = [sides[g % 8], sides[(g + 1 + (g % 7)) % 8]], abs = [newChallenges('MLB')!, newChallenges('MLB')!]
     const score = [0, 0], next = [0, 0], empty = [false, false]
     for (let inning = 1; inning <= 15 && (inning <= 9 || score[0] === score[1]); inning++) {
       if (inning > 9) for (const t of abs) { if (t.left === 0) refills++; extraInning(t) }
@@ -24,7 +24,7 @@ function run(games: number, e: Edit = {}) {
         const batting = pair[half], fielding = pair[1 - half]
         let outs = 0, bases: number[] = []
         while (outs < 3 && !(inning >= 9 && half === 1 && score[1] > score[0])) {
-          const b = batting.lineup[next[half]++ % 9].player, ctx: AbsContext = { batting: abs[half], fielding: abs[1 - half], inning, diff: score[half] - score[1 - half], runners: bases.length, scoring: bases.some(x => x >= 2), used }
+          const b = batting.lineup[next[half]++ % 9].player, ctx: AbsContext = { batting: abs[half], fielding: abs[1 - half], inning, diff: score[half] - score[1 - half], scoring: bases.some(x => x >= 2), used }
           const r = resolvePaPhysics({ batter: e.bat ? e.bat(b) : b, pitcher: fielding.startingPitcher, defenseFielding: e.field ?? 50, weather: indoor, clutch: false, timesFaced: 2, guessTarget: null, postseason: false, abs: ctx }, rng)
           if ('stopped' in r) continue
           pas++

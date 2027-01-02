@@ -4,13 +4,13 @@ import { createRng } from '../../src/sim/rng'
 import type { PitchRec } from '../../src/sim/pitch'
 import { indoor, makeSide } from '../support/sim'
 
-const at = (left = 2): AbsContext => ({ batting: { left }, fielding: { left }, inning: 5, diff: 0, runners: 0, scoring: false })
+const at = (left = 2): AbsContext => ({ batting: { left }, fielding: { left }, inning: 5, diff: 0, scoring: false })
 const even = { eye: 50, catcher: 50 }
 
 test('MLB와 AAA에만 있고, 다 쓴 팀만 연장 이닝에 한 번 받는다', () => {
-  expect(newChallenges('mlb')).toEqual({ left: 2 })
-  expect(newChallenges('aaa')).toEqual({ left: 2 })
-  expect(newChallenges('aa')).toBeNull()
+  expect(newChallenges('MLB')).toEqual({ left: 2 })
+  expect(newChallenges('AAA')).toEqual({ left: 2 })
+  expect(newChallenges('AA')).toBeNull()
   const spent = { left: 0 }, kept = { left: 2 }
   extraInning(spent); extraInning(kept)
   expect([spent.left, kept.left]).toEqual([1, 2])
