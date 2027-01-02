@@ -18,11 +18,11 @@ const PITCH: PitchCause = { zone: 0, mph: 0, heart: 0, low: 0, sink: 1, hide: 0,
 export const STYLE_NONE = { bat: BAT, pitch: PITCH }
 
 export const BAT_CAUSES: Record<string, Partial<BatCause>> = {
-  power: { bat: 1.5, timing: 1.1 },                 // 크게 휘두른다: 빠르지만 타이밍이 어렵다
+  power: { bat: 0.5, timing: 1.15 },                // 크게 휘두른다: 빠르지만 타이밍이 어렵다
   contact: { bat: -0.6, timing: 0.85, place: 0.9 }, // 짧은 스윙
-  eye: { see: 0.8, widen: -2 },                     // 잘 보고 좁게 고른다
+  eye: { see: 0.92, widen: -1 },                    // 잘 보고 좁게 고른다
   gap: { place: 0.95 },
-  slugEye: { bat: 1, see: 0.85, timing: 1.1, widen: -2 },
+  slugEye: { see: 0.92, timing: 1.15, widen: -1 },
   allround: { timing: 0.97, place: 0.97 },
   glove: { bat: -0.7 },
   firstPitch: { first: 1.35 },
@@ -37,7 +37,9 @@ export const PITCH_CAUSES: Record<string, Partial<PitchCause>> = {
   cat: { zone: -0.05, hide: 0.02 },                 // 배합으로 구종을 감춘다
   contact: { zone: 0.05 },
   tempo: { tempo: 1.08 },
-  groundball: { sink: 1.8, low: 3 },                // 낮게, 땅볼 구종으로
+  groundball: { sink: 2.5, low: 4 },                // 낮게, 땅볼 구종으로
+  flyball: { sink: 0.4, low: -6 },                  // 높게, 땅볼 구종을 덜 던진다
+  power: { sink: 0.4, low: -6 },                    // 높은 강속구
 }
 /** 승부처에서만 더하는 원인 */
 export const CLUTCH_BAT: Record<string, Partial<BatCause>> = {
